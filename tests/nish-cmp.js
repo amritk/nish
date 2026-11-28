@@ -1473,6 +1473,8 @@ const s1Contracts = () => [
     ["tests/link/std_bytes_window_proved/main.ts", "bytes.ll"],
     ["tests/link/net_http_server_ws/main.ts", "std_bytes.ll"],
     ["tests/link/net_tls_rsa_server/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "bytes.ll"],
+    ["tests/link/net_http3_server_listen_wide/main.ts", "std_bytes.ll"],
   ].map(([program, file]) => ({
     program,
     file,
