@@ -431,6 +431,8 @@ export class WebTransportWaiting {
   private salt: i64 = 0
   /** Whether `salt` holds its 4 bytes from the entropy source; drawn by the first `add` that finds the source answering. */
   private salted: boolean = false
+  /** The 4 bytes `drawSalt` reads into, made once here so an `add` the source refuses allocates nothing. */
+  private entropy: u8[]
   private freeHead: i32 = -1
   /** How many streams are waiting now. */
   count: i32 = 0
@@ -451,6 +453,7 @@ export class WebTransportWaiting {
     const buckets: i32 = wtBuckets(n)
     this.heads = wtI32s(buckets)
     this.tails = wtI32s(buckets)
+    this.entropy = wtBytes(4)
     this.reset()
   }
 
@@ -464,7 +467,7 @@ export class WebTransportWaiting {
     if (this.salted) {
       return true
     }
-    const entropy: u8[] = wtBytes(4)
+    const entropy: u8[] = this.entropy
     if (!crypto.tryGetRandomValues(entropy)) {
       return false
     }

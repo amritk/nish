@@ -30536,37 +30536,38 @@ function Http3Server.constructor(this: Http3Server, quicConfig: QuicServerConfig
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Http3CidIndex.constructor
   escaping: config fd quicConfig size
-  calls: nish.BufferPool.constructor nish.Http3CidIndex.constructor nish.Http3Wheel.constructor nish.HttpDate.constructor nish.HttpDate.current nish.QuicListener.constructor nish.QuicListenerAnswer.constructor nish.QuicStreamPools.constructor nish.TlsKeySigner.constructor nish.http3ServerCheckSize nish.http3ServerFilled nish.http3ServerZeroTimes nish.quicStreamGrowFree nish_alloc_struct
+  calls: nish.BufferPool.constructor nish.Http3CidIndex.constructor nish.Http3Wheel.constructor nish.HttpDate.constructor nish.HttpDate.current nish.QuicListener.constructor nish.QuicListenerAnswer.constructor nish.QuicStreamPools.constructor nish.TlsKeySigner.constructor nish.http3ServerCheckSize nish.http3ServerCheckTimeouts nish.http3ServerFilled nish.http3ServerZeroTimes nish.quicStreamGrowFree nish_alloc_struct
   pointer this: size=288 writesThrough=true captured=false
   pointer quicConfig: size=128 writesThrough=true captured=true passedTo=nish.QuicListener.constructor#1
-  pointer config: size=32 writesThrough=true captured=true
+  pointer config: size=32 writesThrough=true captured=true passedTo=nish.http3ServerCheckTimeouts#0
   pointer listenerEntropy: size=0 writesThrough=true captured=false passedTo=nish.Http3CidIndex.constructor#2 nish.QuicListener.constructor#2
   stackSites=0 stackLocals=0
   callee +0:5 http3ServerCheckSize -> @nish.http3ServerCheckSize
-  callee +5:18 new Http3CidIndex -> @nish.Http3CidIndex.constructor
-  callee +6:21 new QuicListener -> @nish.QuicListener.constructor
-  callee +7:19 new QuicListenerAnswer -> @nish.QuicListenerAnswer.constructor
-  callee +8:18 new Http3Wheel -> @nish.Http3Wheel.constructor
-  callee +11:17 new HttpDate -> @nish.HttpDate.constructor
-  callee +13:5 HttpDate.current -> @nish.HttpDate.current
-  callee +16:21 new BufferPool -> @nish.BufferPool.constructor
-  callee +17:24 new BufferPool -> @nish.BufferPool.constructor
-  local +19:11 none: u8[] (const)
-  callee +20:5 quicStreamGrowFree -> @nish.quicStreamGrowFree
+  callee +1:5 http3ServerCheckTimeouts -> @nish.http3ServerCheckTimeouts
+  callee +6:18 new Http3CidIndex -> @nish.Http3CidIndex.constructor
+  callee +7:21 new QuicListener -> @nish.QuicListener.constructor
+  callee +8:19 new QuicListenerAnswer -> @nish.QuicListenerAnswer.constructor
+  callee +9:18 new Http3Wheel -> @nish.Http3Wheel.constructor
+  callee +12:17 new HttpDate -> @nish.HttpDate.constructor
+  callee +14:5 HttpDate.current -> @nish.HttpDate.current
+  callee +17:21 new BufferPool -> @nish.BufferPool.constructor
+  callee +18:24 new BufferPool -> @nish.BufferPool.constructor
+  local +20:11 none: u8[] (const)
   callee +21:5 quicStreamGrowFree -> @nish.quicStreamGrowFree
-  local +26:11 streamData: i64 (const)
-  local +27:11 bidi: i64 (const)
-  local +28:11 uni: i64 (const)
-  local +29:11 local: i64 (const)
-  local +31:11 most: i64 (const)
-  callee +43:26 new QuicStreamPools -> @nish.QuicStreamPools.constructor
-  callee +50:19 new TlsKeySigner -> @nish.TlsKeySigner.constructor
-  callee +51:23 http3ServerZeroTimes -> @nish.http3ServerZeroTimes
-  callee +52:18 http3ServerFilled -> @nish.http3ServerFilled
-  callee +53:22 http3ServerFilled -> @nish.http3ServerFilled
-  callee +54:23 http3ServerFilled -> @nish.http3ServerFilled
-  callee +56:17 http3ServerFilled -> @nish.http3ServerFilled
-  callee +57:19 http3ServerFilled -> @nish.http3ServerFilled
+  callee +22:5 quicStreamGrowFree -> @nish.quicStreamGrowFree
+  local +27:11 streamData: i64 (const)
+  local +28:11 bidi: i64 (const)
+  local +29:11 uni: i64 (const)
+  local +30:11 local: i64 (const)
+  local +32:11 most: i64 (const)
+  callee +44:26 new QuicStreamPools -> @nish.QuicStreamPools.constructor
+  callee +51:19 new TlsKeySigner -> @nish.TlsKeySigner.constructor
+  callee +52:23 http3ServerZeroTimes -> @nish.http3ServerZeroTimes
+  callee +53:18 http3ServerFilled -> @nish.http3ServerFilled
+  callee +54:22 http3ServerFilled -> @nish.http3ServerFilled
+  callee +55:23 http3ServerFilled -> @nish.http3ServerFilled
+  callee +57:17 http3ServerFilled -> @nish.http3ServerFilled
+  callee +58:19 http3ServerFilled -> @nish.http3ServerFilled
 function Http3Server.build(this: Http3Server): void -> @nish.Http3Server.build [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -30973,10 +30974,22 @@ function Http3Server.timeout(this: Http3Server, now: i64): i32 -> @nish.Http3Ser
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Http3Wheel.next -> @nish.Http3Wheel.next
+function http3ServerTimeoutFault(config: Http3Config): string -> @nish.http3ServerTimeoutFault
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_from_i32
+  pointer config: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function http3ServerSizeFault(size: i32): string -> @nish.http3ServerSizeFault
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
+function http3ServerCheckTimeouts(config: Http3Config): void -> @nish.http3ServerCheckTimeouts
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.http3ServerTimeoutFault nish_arena_mark nish_arena_release nish_panic
+  pointer config: size=32 writesThrough=false captured=false passedTo=nish.http3ServerTimeoutFault#0
+  stackSites=0 stackLocals=0
+  local +0:9 fault: string (const)
+  callee +0:25 http3ServerTimeoutFault -> @nish.http3ServerTimeoutFault
 function http3ServerCheckSize(size: i32): void -> @nish.http3ServerCheckSize
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: size
@@ -30984,11 +30997,6 @@ function http3ServerCheckSize(size: i32): void -> @nish.http3ServerCheckSize
   stackSites=0 stackLocals=0
   local +0:9 fault: string (const)
   callee +0:25 http3ServerSizeFault -> @nish.http3ServerSizeFault
-function http3ServerTimeoutFault(config: Http3Config): string -> @nish.http3ServerTimeoutFault
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_from_i32
-  pointer config: size=32 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
 function openHttp3Server(quicConfig: QuicServerConfig, config: Http3Config, fd: i32, size: i32, listenerEntropy: u8[]): Result<Http3Server, string> -> @nish.openHttp3Server [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Http3Server.constructor
@@ -49734,7 +49742,7 @@ struct WebTransportConfig (class) size=16 align=4 exported
   field maxPending: i32 index=1 offset=4 initialized
   field idleTimeout: i32 index=2 offset=8 initialized
   field maxDatagramsPerSecond: i32 index=3 offset=12 initialized
-struct WebTransportWaiting (class) size=72 align=8 exported
+struct WebTransportWaiting (class) size=80 align=8 exported
   field streams: i64[] index=0 offset=0
   field sessions: i64[] index=1 offset=8
   field next: i32[] index=2 offset=16
@@ -49743,8 +49751,9 @@ struct WebTransportWaiting (class) size=72 align=8 exported
   field tails: i32[] index=5 offset=40
   field salt: i64 index=6 offset=48 initialized
   field salted: boolean index=7 offset=56 initialized
-  field freeHead: i32 index=8 offset=60 initialized
-  field count: i32 index=9 offset=64 initialized
+  field entropy: u8[] index=8 offset=64
+  field freeHead: i32 index=9 offset=72 initialized
+  field count: i32 index=10 offset=76 initialized
   constructor -> @nish.WebTransportWaiting.constructor
   method drawSalt -> @nish.WebTransportWaiting.drawSalt
   method reset -> @nish.WebTransportWaiting.reset
@@ -49940,8 +49949,8 @@ function WebTransportWaiting.constructor(this: WebTransportWaiting, size: i32): 
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.WebTransportWaiting.reset
   escaping: size
-  calls: nish.WebTransportWaiting.reset nish.wtBuckets nish.wtI32s nish.wtI64s
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.WebTransportWaiting.reset#0
+  calls: nish.WebTransportWaiting.reset nish.wtBuckets nish.wtBytes nish.wtI32s nish.wtI64s
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.WebTransportWaiting.reset#0
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +1:20 wtI64s -> @nish.wtI64s
@@ -49952,37 +49961,37 @@ function WebTransportWaiting.constructor(this: WebTransportWaiting, size: i32): 
   callee +5:26 wtBuckets -> @nish.wtBuckets
   callee +6:18 wtI32s -> @nish.wtI32s
   callee +7:18 wtI32s -> @nish.wtI32s
-  callee +8:5 WebTransportWaiting.reset -> @nish.WebTransportWaiting.reset
+  callee +8:20 wtBytes -> @nish.wtBytes
+  callee +9:5 WebTransportWaiting.reset -> @nish.WebTransportWaiting.reset
 function WebTransportWaiting.drawSalt(this: WebTransportWaiting): boolean -> @nish.WebTransportWaiting.drawSalt [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:10
-  calls: nish.wtBytes nish_arena_mark nish_arena_release nish_random_try_fill
-  pointer this: size=72 writesThrough=true captured=false
+  calls: nish_random_try_fill
+  pointer this: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 entropy: u8[] (const)
-  callee -1:27 wtBytes -> @nish.wtBytes
   local +3:9 salt: i64 (let)
   local +4:14 j: i32 (let)
 function WebTransportWaiting.reset(this: WebTransportWaiting): void -> @nish.WebTransportWaiting.reset [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=72 writesThrough=true captured=false
+  pointer this: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +2:11 n: i32 (const)
   local +3:14 e: i32 (let)
 function WebTransportWaiting.bucket(this: WebTransportWaiting, session: i64): i32 -> @nish.WebTransportWaiting.bucket [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.fptosi.sat.i32.f64 nish_floor
-  pointer this: size=72 writesThrough=false captured=false
+  pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 x: i64 (const)
   local +1:11 scaled: f64 (const)
 function WebTransportWaiting.add(this: WebTransportWaiting, stream: i64, session: i64): boolean -> @nish.WebTransportWaiting.add [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: session stream
   calls: nish.WebTransportWaiting.bucket nish.WebTransportWaiting.drawSalt
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.WebTransportWaiting.drawSalt#0 nish.WebTransportWaiting.bucket#0
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.WebTransportWaiting.drawSalt#0 nish.WebTransportWaiting.bucket#0
   stackSites=0 stackLocals=0
   callee -24:10 WebTransportWaiting.drawSalt -> @nish.WebTransportWaiting.drawSalt
   local -21:11 next: i32[] (const)
@@ -50000,7 +50009,7 @@ function WebTransportWaiting.first(this: WebTransportWaiting, session: i64): i32
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: session
   calls: nish.WebTransportWaiting.bucket
-  pointer this: size=72 writesThrough=false captured=false passedTo=nish.WebTransportWaiting.bucket#0
+  pointer this: size=80 writesThrough=false captured=false passedTo=nish.WebTransportWaiting.bucket#0
   stackSites=0 stackLocals=0
   local +0:11 heads: i32[] (const)
   local +1:11 next: i32[] (const)
@@ -50014,7 +50023,7 @@ function WebTransportWaiting.take(this: WebTransportWaiting, e: i32): i64 -> @ni
   sharedWrite: +0:7
   escaping: e
   calls: nish.WebTransportWaiting.bucket
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.WebTransportWaiting.bucket#0
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.WebTransportWaiting.bucket#0
   stackSites=0 stackLocals=0
   local -23:11 next: i32[] (const)
   local -22:11 prev: i32[] (const)
@@ -50548,7 +50557,7 @@ function WebTransport.malformed(this: WebTransport, w: WebTransportSession, code
   callee +3:5 Http3Connection.discardRequest -> @nish.Http3Connection.discardRequest
   callee +6:37 WebTransport.closedEvent -> @nish.WebTransport.closedEvent
 function WebTransport.arrived(this: WebTransport, id: i64, session: i64): i32 -> @nish.WebTransport.arrived [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.WebTransport.adopt
   escaping: id session
   calls: nish.Http3Connection.awaitsRequest nish.WebTransport.adopt nish.WebTransport.refuseStream nish.WebTransport.sessionOf nish.WebTransportWaiting.add

@@ -57895,37 +57895,38 @@ function Http3Server.constructor(this: Http3Server, quicConfig: QuicServerConfig
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.Http3CidIndex.constructor
   escaping: config fd quicConfig size
-  calls: nish.BufferPool.constructor nish.Http3CidIndex.constructor nish.Http3Wheel.constructor nish.HttpDate.constructor nish.HttpDate.current nish.QuicListener.constructor nish.QuicListenerAnswer.constructor nish.QuicStreamPools.constructor nish.TlsKeySigner.constructor nish.http3ServerCheckSize nish.http3ServerFilled nish.http3ServerZeroTimes nish.quicStreamGrowFree nish_alloc_struct
+  calls: nish.BufferPool.constructor nish.Http3CidIndex.constructor nish.Http3Wheel.constructor nish.HttpDate.constructor nish.HttpDate.current nish.QuicListener.constructor nish.QuicListenerAnswer.constructor nish.QuicStreamPools.constructor nish.TlsKeySigner.constructor nish.http3ServerCheckSize nish.http3ServerCheckTimeouts nish.http3ServerFilled nish.http3ServerZeroTimes nish.quicStreamGrowFree nish_alloc_struct
   pointer this: size=288 writesThrough=true captured=false
   pointer quicConfig: size=128 writesThrough=true captured=true passedTo=nish.QuicListener.constructor#1
-  pointer config: size=32 writesThrough=true captured=true
+  pointer config: size=32 writesThrough=true captured=true passedTo=nish.http3ServerCheckTimeouts#0
   pointer listenerEntropy: size=0 writesThrough=true captured=false passedTo=nish.Http3CidIndex.constructor#2 nish.QuicListener.constructor#2
   stackSites=0 stackLocals=0
   callee +0:5 http3ServerCheckSize -> @nish.http3ServerCheckSize
-  callee +5:18 new Http3CidIndex -> @nish.Http3CidIndex.constructor
-  callee +6:21 new QuicListener -> @nish.QuicListener.constructor
-  callee +7:19 new QuicListenerAnswer -> @nish.QuicListenerAnswer.constructor
-  callee +8:18 new Http3Wheel -> @nish.Http3Wheel.constructor
-  callee +11:17 new HttpDate -> @nish.HttpDate.constructor
-  callee +13:5 HttpDate.current -> @nish.HttpDate.current
-  callee +16:21 new BufferPool -> @nish.BufferPool.constructor
-  callee +17:24 new BufferPool -> @nish.BufferPool.constructor
-  local +19:11 none: u8[] (const)
-  callee +20:5 quicStreamGrowFree -> @nish.quicStreamGrowFree
+  callee +1:5 http3ServerCheckTimeouts -> @nish.http3ServerCheckTimeouts
+  callee +6:18 new Http3CidIndex -> @nish.Http3CidIndex.constructor
+  callee +7:21 new QuicListener -> @nish.QuicListener.constructor
+  callee +8:19 new QuicListenerAnswer -> @nish.QuicListenerAnswer.constructor
+  callee +9:18 new Http3Wheel -> @nish.Http3Wheel.constructor
+  callee +12:17 new HttpDate -> @nish.HttpDate.constructor
+  callee +14:5 HttpDate.current -> @nish.HttpDate.current
+  callee +17:21 new BufferPool -> @nish.BufferPool.constructor
+  callee +18:24 new BufferPool -> @nish.BufferPool.constructor
+  local +20:11 none: u8[] (const)
   callee +21:5 quicStreamGrowFree -> @nish.quicStreamGrowFree
-  local +26:11 streamData: i64 (const)
-  local +27:11 bidi: i64 (const)
-  local +28:11 uni: i64 (const)
-  local +29:11 local: i64 (const)
-  local +31:11 most: i64 (const)
-  callee +43:26 new QuicStreamPools -> @nish.QuicStreamPools.constructor
-  callee +50:19 new TlsKeySigner -> @nish.TlsKeySigner.constructor
-  callee +51:23 http3ServerZeroTimes -> @nish.http3ServerZeroTimes
-  callee +52:18 http3ServerFilled -> @nish.http3ServerFilled
-  callee +53:22 http3ServerFilled -> @nish.http3ServerFilled
-  callee +54:23 http3ServerFilled -> @nish.http3ServerFilled
-  callee +56:17 http3ServerFilled -> @nish.http3ServerFilled
-  callee +57:19 http3ServerFilled -> @nish.http3ServerFilled
+  callee +22:5 quicStreamGrowFree -> @nish.quicStreamGrowFree
+  local +27:11 streamData: i64 (const)
+  local +28:11 bidi: i64 (const)
+  local +29:11 uni: i64 (const)
+  local +30:11 local: i64 (const)
+  local +32:11 most: i64 (const)
+  callee +44:26 new QuicStreamPools -> @nish.QuicStreamPools.constructor
+  callee +51:19 new TlsKeySigner -> @nish.TlsKeySigner.constructor
+  callee +52:23 http3ServerZeroTimes -> @nish.http3ServerZeroTimes
+  callee +53:18 http3ServerFilled -> @nish.http3ServerFilled
+  callee +54:22 http3ServerFilled -> @nish.http3ServerFilled
+  callee +55:23 http3ServerFilled -> @nish.http3ServerFilled
+  callee +57:17 http3ServerFilled -> @nish.http3ServerFilled
+  callee +58:19 http3ServerFilled -> @nish.http3ServerFilled
 function Http3Server.build(this: Http3Server): void -> @nish.Http3Server.build [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -58332,10 +58333,22 @@ function Http3Server.timeout(this: Http3Server, now: i64): i32 -> @nish.Http3Ser
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 Http3Wheel.next -> @nish.Http3Wheel.next
+function http3ServerTimeoutFault(config: Http3Config): string -> @nish.http3ServerTimeoutFault
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_from_i32
+  pointer config: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function http3ServerSizeFault(size: i32): string -> @nish.http3ServerSizeFault
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
+function http3ServerCheckTimeouts(config: Http3Config): void -> @nish.http3ServerCheckTimeouts
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.http3ServerTimeoutFault nish_arena_mark nish_arena_release nish_panic
+  pointer config: size=32 writesThrough=false captured=false passedTo=nish.http3ServerTimeoutFault#0
+  stackSites=0 stackLocals=0
+  local +0:9 fault: string (const)
+  callee +0:25 http3ServerTimeoutFault -> @nish.http3ServerTimeoutFault
 function http3ServerCheckSize(size: i32): void -> @nish.http3ServerCheckSize
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: size
@@ -58343,11 +58356,6 @@ function http3ServerCheckSize(size: i32): void -> @nish.http3ServerCheckSize
   stackSites=0 stackLocals=0
   local +0:9 fault: string (const)
   callee +0:25 http3ServerSizeFault -> @nish.http3ServerSizeFault
-function http3ServerTimeoutFault(config: Http3Config): string -> @nish.http3ServerTimeoutFault
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_from_i32
-  pointer config: size=32 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
 function openHttp3Server(quicConfig: QuicServerConfig, config: Http3Config, fd: i32, size: i32, listenerEntropy: u8[]): Result<Http3Server, string> -> @nish.openHttp3Server [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Http3Server.constructor

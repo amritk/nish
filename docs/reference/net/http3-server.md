@@ -68,7 +68,7 @@ const run = (quicConfig: QuicServerConfig, privateKey: u8[], rounds: i32): void 
 
 <scalar-card title="open​Http3​Server" icon="phosphor/regular/function" href="#openhttp3server">
 
-A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)` makes one, with a slot count out of range, which that constructor panics on, and an `idleTimeout` or `headTimeout` under 1, which each slot's connection would panic on at its first Initial, answered as an `Err` before anything is built or `listenerEntropy` is touched.
+A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)` makes one, with a slot count out of range and an `idleTimeout` or `headTimeout` under 1, which that constructor panics on, answered as an `Err` before anything is built or `listenerEntropy` is touched.
 
 </scalar-card>
 
@@ -197,10 +197,9 @@ implementation. Private names carry the `http3Server` prefix
 ### openHttp3Server
 
 A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)`
-makes one, with a slot count out of range, which that constructor panics
-on, and an `idleTimeout` or `headTimeout` under 1, which each slot's
-connection would panic on at its first Initial, answered as an `Err`
-before anything is built or `listenerEntropy` is touched.
+makes one, with a slot count out of range and an `idleTimeout` or
+`headTimeout` under 1, which that constructor panics on, answered as an
+`Err` before anything is built or `listenerEntropy` is touched.
 
 ```ts
 const openHttp3Server: (

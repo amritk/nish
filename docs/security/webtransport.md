@@ -291,4 +291,6 @@ WebTransport holds no key material; the packet keys are QUIC's and TLS's. What
 it holds is application data — a datagram, a stream's bytes in HTTP/3's
 `data`, a CLOSE reason — in buffers that are overwritten by the next and zeroed
 by nothing. The waiting room's salt (four bytes of entropy) is kept for the
-layer's life, unwiped.
+layer's life, unwiped, as is the four-byte buffer it is drawn into, which the
+room makes once in its constructor so an `add` the source refuses allocates
+nothing.

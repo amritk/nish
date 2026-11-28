@@ -14809,12 +14809,15 @@ if (dealtHere("netStartup")) {
 
   // A source that fails while a server runs: `tests/link/net_http3_server/entropy.ts`
   // sends one Initial to an `Http3Server` and files one stream in a
-  // `WebTransportWaiting` room, then prints `accepted starved busy filed`. A
+  // `WebTransportWaiting` room, then sends a WebTransport layer a stream for a
+  // session not yet asked for, and prints `accepted starved busy filed waiting
+  // rejected`. A
   // helper this check builds installs a seccomp filter that answers EPERM to
   // every `getrandom` but a 16-byte one (the Map hash seed the program draws
   // before `main`), then execs it: the connection's 104-byte draw and the
   // room's 4-byte salt fail, so the Initial is dropped and counted with no slot
-  // taken, the stream is refused, and the program exits 0. Exit status and the
+  // taken, the stream is refused, the layer stops its stream with
+  // WT_BUFFERED_STREAM_REJECTED, and the program exits 0. Exit status and the
   // program's own stdout decide, never a tool's words.
   if (
     process.platform === "linux" &&
@@ -14832,7 +14835,7 @@ if (dealtHere("netStartup")) {
       const run = spawnSync(exe, [], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
       check(
         "net_http3_server: with entropy, the Initial takes a slot and the room files the stream",
-        run.status === 0 && run.stdout === "1 0 1 true\n",
+        run.status === 0 && run.stdout === "1 0 1 true 1 false\n",
         shown(run)
       )
       const src = path.join(dir, "no-getrandom.c")
@@ -14863,7 +14866,12 @@ if (dealtHere("netStartup")) {
           const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
           check(
             "net_http3_server: with getrandom refused, the Initial is counted as starved with no slot taken and the room refuses the stream",
-            r.status === 0 && r.stdout === "0 1 0 false\n",
+            r.status === 0 && r.stdout === "0 1 0 false 0 true\n",
+            shown(r)
+          )
+          check(
+            "net_http3_server: with getrandom refused, a stream the room cannot file is stopped with WT_BUFFERED_STREAM_REJECTED",
+            r.status === 0 && r.stdout.trim().split(" ")[5] === "true",
             shown(r)
           )
         }

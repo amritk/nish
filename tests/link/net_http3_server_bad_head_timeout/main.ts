@@ -5,8 +5,8 @@
 //
 //     Http3Server: headTimeout of -1, outside 1 to 2147483647
 //
-// The constructor leaves the check to each slot's `Http3Connection`, built at
-// the slot's first Initial.
+// The constructor panics on the same when the server is made, not at a
+// peer's first Initial: net_http3_server_ctor_timeout pins that.
 import { udpBind } from "nish:net";
 import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener";
 import { openHttp3Server } from "nish/net/http3-server";

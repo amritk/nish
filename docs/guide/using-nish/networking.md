@@ -125,8 +125,8 @@ answers null where `server.connection(slot)` would panic
 and need no `--allow-panics`. HTTP/3 has the same pair:
 `openHttp3Server(quicConfig, config, fd, size, entropy)` answers a slot count
 outside 1 to 65,536, or an `idleTimeout` or `headTimeout` below one
-millisecond, as an `Err`, where `new Http3Server` would panic on the count and
-leave the timeouts to each slot's connection, built at its first Initial.
+millisecond, as an `Err`, where `new Http3Server` panics on either when the server is
+made.
 `openWebTransport(config, h3)` answers a cap outside its range, or an
 `Http3Connection` with `webtransportSessions` 0, as an `Err`; over such a
 connection `new WebTransport` makes a layer with no sessions, which answers

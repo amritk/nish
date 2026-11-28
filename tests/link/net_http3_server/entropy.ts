@@ -2,21 +2,27 @@
 // check in `tests/run.js` that runs this program twice: as it is, and under
 // a helper that makes `getrandom` answer EPERM. It hands one client Initial
 // to an `Http3Server` on no socket, then files one stream in a
-// `WebTransportWaiting`, and prints `<accepted> <starved> <busy> <filed>`.
-// With the source answering that is `1 0 1 true`; with it failing the
-// Initial is dropped before a slot is taken and the room refuses the stream,
-// `0 1 0 false`. It draws no entropy of its own: the listener's is fixed.
+// `WebTransportWaiting`, then sends a WebTransport layer a stream naming a
+// session not yet asked for, and prints `<accepted> <starved> <busy> <filed>
+// <waiting> <rejected>`, the last whether that stream was stopped with
+// WT_BUFFERED_STREAM_REJECTED. With the source answering that is
+// `1 0 1 true 1 false`; with it failing the Initial is dropped before a slot
+// is taken, the room refuses the stream, and the layer stops its stream with
+// WT_BUFFERED_STREAM_REJECTED, `0 1 0 false 0 true`. It draws no entropy of
+// its own: the listener's is fixed.
 import { netAddress } from "nish:net";
 import { Secret, secret, wipe } from "nish:secret";
 import { TLS_AES_128_GCM_SHA256 } from "nish/net/tls/schedule";
 import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener";
 import { Http3Server } from "nish/net/http3-server";
-import { WebTransportWaiting } from "nish/net/webtransport";
+import { WT_BUFFERED_STREAM_REJECTED, WebTransportWaiting } from "nish/net/webtransport";
 import { fromHex } from "../crypto_x509/hex";
 import { n32, n64 } from "../net_quic_frame/typed";
 import { leafPrivate } from "../net_tls_common/server";
 import { CLIENT_SCID, QcClient, qcCrypto, qcInitial } from "../net_quic_conn/client";
 import { H3Limits, h3Config, h3Hello, h3QuicConfig } from "../net_http3/peer";
+import { bytesOf } from "../crypto_x509/hex";
+import { WtLimits, WtPeer, wtReady } from "../net_webtransport/peer";
 
 /** The listener's entropy, fixed: 0x30, 0x31, … */
 const listenerEntropy = (): u8[] => {
@@ -41,6 +47,9 @@ export const main = (): i32 => {
   wipe(key);
   const room = new WebTransportWaiting(n32(4));
   const filed: boolean = room.add(n64(4), n64(0));
-  console.log(`${server.accepted} ${server.starved} ${server.busy()} ${filed}`);
+  const q: WtPeer = wtReady(new WtLimits());
+  q.bidi(n64(16), n64(12), bytesOf("early"), false);
+  const rejected: boolean = q.stream(n64(16)).stop === WT_BUFFERED_STREAM_REJECTED;
+  console.log(`${server.accepted} ${server.starved} ${server.busy()} ${filed} ${q.wt.waiting.count} ${rejected}`);
   return 0;
 };

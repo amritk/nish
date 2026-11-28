@@ -827,14 +827,15 @@ export class Http3Server {
    * @param quicConfig The QUIC configuration, kept by reference and shared by the listener and every slot.
    * @param config The HTTP/3 configuration, kept by reference; its `bodyChunk` and `maxFieldSectionSize`
    *   size the shared buffer pools.
-   *   `config`'s timeouts are checked by each slot's connection, built on its first Initial;
-   *   `openHttp3Server` checks them before it builds the server and answers either fault as an `Err`.
+   *   An `idleTimeout` or `headTimeout` under 1 panics here, before a peer's first Initial reaches a slot;
+   *   `openHttp3Server` answers it and a `size` out of range as an `Err` instead.
    * @param fd The bound UDP socket, kept; the server does not close it.
    * @param size How many slots, 1 to 65536; any other panics, a contract of this constructor.
    * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array.
    */
   constructor(quicConfig: QuicServerConfig, config: Http3Config, fd: i32, size: i32, listenerEntropy: u8[]) {
     http3ServerCheckSize(size)
+    http3ServerCheckTimeouts(config)
     this.quicConfig = quicConfig
     this.config = config
     this.fd = fd
@@ -1807,23 +1808,8 @@ export class Http3Server {
   }
 }
 
-/** Why `size` cannot be a server's slot count, or `""` when it can. */
-const http3ServerSizeFault = (size: i32): string => {
-  if (size < 1 || size > 65536) {
-    return `Http3Server: ${size} slots, outside 1 to 65536`
-  }
-  return ""
-}
 
-/** Panics unless `size` can be a server's slot count: a count out of range is the program's mistake. */
-const http3ServerCheckSize = (size: i32): void => {
-  const fault: string = http3ServerSizeFault(size)
-  if (fault.length > 0) {
-    panic(fault)
-  }
-}
-
-/** Why `config`'s timeouts cannot serve a connection, or `""` when they can; `Http3Connection` panics on the same. */
+/** Why `config`'s timeouts cannot make a server, or `""` when they can: an `idleTimeout` or `headTimeout` under 1. */
 const http3ServerTimeoutFault = (config: Http3Config): string => {
   if (config.idleTimeout < 1) {
     return `Http3Server: idleTimeout of ${config.idleTimeout}, outside 1 to 2147483647`
@@ -1834,12 +1820,35 @@ const http3ServerTimeoutFault = (config: Http3Config): string => {
   return ""
 }
 
+/** Why `size` cannot be a server's slot count, or `""` when it can. */
+const http3ServerSizeFault = (size: i32): string => {
+  if (size < 1 || size > 65536) {
+    return `Http3Server: ${size} slots, outside 1 to 65536`
+  }
+  return ""
+}
+
+/** Panics unless `config`'s timeouts can make a server, at its construction: a timeout under 1 is the program's mistake. */
+const http3ServerCheckTimeouts = (config: Http3Config): void => {
+  const fault: string = http3ServerTimeoutFault(config)
+  if (fault.length > 0) {
+    panic(fault)
+  }
+}
+
+/** Panics unless `size` can be a server's slot count: a count out of range is the program's mistake. */
+const http3ServerCheckSize = (size: i32): void => {
+  const fault: string = http3ServerSizeFault(size)
+  if (fault.length > 0) {
+    panic(fault)
+  }
+}
+
 /**
  * A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)`
- * makes one, with a slot count out of range, which that constructor panics
- * on, and an `idleTimeout` or `headTimeout` under 1, which each slot's
- * connection would panic on at its first Initial, answered as an `Err`
- * before anything is built or `listenerEntropy` is touched.
+ * makes one, with a slot count out of range and an `idleTimeout` or
+ * `headTimeout` under 1, which that constructor panics on, answered as an
+ * `Err` before anything is built or `listenerEntropy` is touched.
  * @param quicConfig The QUIC configuration, as the constructor keeps it.
  * @param config The HTTP/3 configuration, as the constructor keeps it.
  * @param fd The bound UDP socket, kept; the server does not close it.
