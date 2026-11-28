@@ -11,7 +11,7 @@ import quicKeys from "nish/net/quic-packet" -> function @nish.quicKeys
 import quicKeysUpdate from "nish/net/quic-packet" -> function @nish.quicKeysUpdate
 import copyOf from "../crypto_x25519/plain" -> function @copyOf
 function quicKeysOf(aead: i32, traffic: u8[]): QuicKeys | null -> @quicKeysOf [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.quicKeys
   escaping: aead
   calls: copyOf nish.QuicKeysSlot.constructor nish.quicKeys nish.secret$arr.u8 nish.wipe$$Secret$arr.u8
@@ -41,7 +41,7 @@ function quicKeyUpdateCopy(aead: i32, traffic: u8[]): u8[] | null -> @quicKeyUpd
   callee +6:23 expose<u8[], u8[], copyOf> -> @nish.expose$arr.u8$arr.u8$fn.6.copyOf
   callee +7:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
 function quicKeysUpdateOf(keys: QuicKeys, nextTraffic: u8[]): QuicKeys | null -> @quicKeysUpdateOf [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.quicKeysUpdate
   calls: copyOf nish.QuicKeysSlot.constructor nish.quicKeysUpdate nish.secret$arr.u8 nish.wipe$$Secret$arr.u8
   pointer keys: size=48 writesThrough=false captured=false passedTo=nish.quicKeysUpdate#1

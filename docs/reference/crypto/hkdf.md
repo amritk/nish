@@ -87,7 +87,7 @@ HKDF-Expand-Label with HMAC-SHA-384 (RFC 8446 §7.1): `length` bytes from `prk` 
 
 <scalar-card title="hkdf​Expand​Label​Sha384​Held" icon="phosphor/regular/function" href="#hkdfexpandlabelsha384held">
 
-`hkdfExpandLabelSha256Held` with HMAC-SHA-384: panics as `hkdfExpandLabelSha384` does.
+`hkdfExpandLabelSha256Held` with HMAC-SHA-384: answers `false`, with `dst` untouched, where `hkdfExpandLabelSha384` panics.
 
 </scalar-card>
 
@@ -241,11 +241,13 @@ hkdfExpandLabelInto(kdf, 32, prk, "key", context, 0, 0, key, 0, 16);
 
 </scalar-detail>
 
-They refuse what the functions above refuse, the same way: `hkdfExpandInto`
-answers `false` where `hkdfExpandSha256` answers `null`, and
-`hkdfExpandLabelInto` panics where `hkdfExpandLabelSha256` does. A hash
-length other than 32 or 48, or an output window outside its array, is the
-caller's bug and panics.
+They refuse what the functions above refuse: `hkdfExpandInto` answers
+`false` where `hkdfExpandSha256` answers `null`, and a hash length other
+than 32 or 48, or an output window outside its array, panics in it and in
+`hkdfExtractInto`. `hkdfExpandLabelInto` answers `false` where
+`hkdfExpandLabelSha256` panics, and on a bad hash length or window too, so
+a TLS or QUIC key schedule on the attacker-facing path turns a slip into an
+alert instead of an exit.
 
 <scalar-detail title="What the key reaches is wiped">
 
@@ -275,7 +277,9 @@ object, say, that keeps one traffic secret and ratchets it — derives into
 it with the `*Held` forms, which fill as many bytes as the `Secret` holds,
 in place, and wipe the plain output they copied from. The destination may
 be the PRK itself; `hkdfExpandLabelHeldInto` writes a plain window instead,
-for output that is plain by design, a record layer's AEAD key and IV:
+for output that is plain by design, a record layer's AEAD key and IV. Like
+`hkdfExpandLabelInto`, the `*Held` forms answer `false`, writing nothing,
+where the forms above panic:
 
 <scalar-code-group>
 
@@ -367,7 +371,8 @@ How many bytes to derive, 0 to 255 × `hashLength`.
 HKDF-Expand-Label of the held `prk` over the hash `hashLength` names into a
 plain array: `length` bytes written at `out[at]`. This is for output that is
 kept plain by design, a record layer's AEAD key and IV, say, which live in
-the arrays the cipher reads. Panics as `hkdfExpandLabelInto` does.
+the arrays the cipher reads. Answers `false`, with `out` untouched, where
+`hkdfExpandLabelInto` does.
 
 ```ts
 const hkdfExpandLabelHeldInto: (
@@ -378,7 +383,7 @@ const hkdfExpandLabelHeldInto: (
   out: u8[],
   at: i32,
   length: i32,
-) => void
+) => boolean
 ```
 
 <scalar-field name="hashLength" type="i32" required>
@@ -423,14 +428,22 @@ How many bytes to derive, 0 to 255.
 
 </scalar-field>
 
+<scalar-field name="returns" type="boolean">
+
+`true` once the bytes are written; `false`, with `out` untouched,
+  for an argument out of range.
+
+</scalar-field>
+
 ### hkdfExpandLabelInto
 
 HKDF-Expand-Label (RFC 8446 §7.1) over the hash `hashLength` names: `length`
 bytes from `prk` (RFC 8446's Secret), `"tls13 " + label` and the context
 `context[contextOff .. contextOff + contextLen)`, written at `out[at]`. It
-panics where `hkdfExpandLabelSha256` does — a length outside 0 to 255, a
-label empty or past 249 bytes, a context past 255, a secret shorter than
-HashLen — and on a context window outside its array.
+answers `false`, with `out` untouched, where `hkdfExpandLabelSha256` panics —
+a length outside 0 to 255, a label empty or past 249 bytes, a context past
+255, a secret shorter than HashLen — and on a `hashLength` other than 32 or
+48, a context window outside its array or an output window outside `out`.
 
 ```ts
 const hkdfExpandLabelInto: (
@@ -444,7 +457,7 @@ const hkdfExpandLabelInto: (
   out: u8[],
   at: i32,
   length: i32,
-) => void
+) => boolean
 ```
 
 <scalar-field name="s" type="HkdfScratch" required>
@@ -508,6 +521,13 @@ How many bytes to derive, 0 to 255.
 
 </scalar-field>
 
+<scalar-field name="returns" type="boolean">
+
+`true` once the bytes are written; `false`, with `out` untouched,
+  for an argument out of range.
+
+</scalar-field>
+
 ### hkdfExpandLabelSha256
 
 HKDF-Expand-Label with HMAC-SHA-256 (RFC 8446 §7.1): `length` bytes from
@@ -559,7 +579,9 @@ A fresh array of `length` bytes, which the caller owns.
 `hkdfExpandLabelSha256Secret` into `dst`: as many bytes as `dst` holds,
 derived from `prk`, the label and `context` and written over `dst`'s in
 place. `dst` may be `prk` itself, since the output is whole before it is
-copied: that is a ratchet. Panics as `hkdfExpandLabelSha256` does.
+copied: that is a ratchet. Answers `false`, with `dst` untouched, where
+`hkdfExpandLabelSha256` panics: a `dst` past 255 bytes, a label empty or past
+249, a context past 255 or a secret shorter than 32 bytes.
 
 ```ts
 const hkdfExpandLabelSha256Held: (
@@ -567,7 +589,7 @@ const hkdfExpandLabelSha256Held: (
   prk: Secret<u8[]>,
   label: string,
   context: u8[],
-) => void
+) => boolean
 ```
 
 <scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
@@ -593,6 +615,13 @@ The label without the `"tls13 "` prefix, 1 to 249 bytes.
 
 The public context, often a transcript hash; at most 255
   bytes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once `dst` holds the output; `false` for an argument out of
+  range.
 
 </scalar-field>
 
@@ -692,8 +721,8 @@ A fresh array of `length` bytes, which the caller owns.
 
 ### hkdfExpandLabelSha384Held
 
-`hkdfExpandLabelSha256Held` with HMAC-SHA-384: panics as
-`hkdfExpandLabelSha384` does.
+`hkdfExpandLabelSha256Held` with HMAC-SHA-384: answers `false`, with `dst`
+untouched, where `hkdfExpandLabelSha384` panics.
 
 ```ts
 const hkdfExpandLabelSha384Held: (
@@ -701,7 +730,7 @@ const hkdfExpandLabelSha384Held: (
   prk: Secret<u8[]>,
   label: string,
   context: u8[],
-) => void
+) => boolean
 ```
 
 <scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
@@ -727,6 +756,13 @@ The label without the `"tls13 "` prefix, 1 to 249 bytes.
 
 The public context, often a transcript hash; at most 255
   bytes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once `dst` holds the output; `false` for an argument out of
+  range.
 
 </scalar-field>
 
