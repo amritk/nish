@@ -21064,6 +21064,7 @@ const DECLARED = [
       "tests/link/httparena_entry/main.ts": ["json-value.ll"],
       "tests/link/json_merge_patch/main.ts": ["json-tokenizer.ll", "json-typed.ll", "main.h", "main.ll"],
       "tests/link/json_presence/main.ts": ["json-tokenizer.ll", "json-typed.ll", "main.h", "main.ll"],
+      "tests/link/json_s3_no_panic/main.ts": ["json-tokenizer.ll", "json-value.ll", "main.ll"],
       "tests/link/std_json_conformance/main.ts": ["conformance.ll", "json-tokenizer.ll", "rewrite.ll"],
       "tests/link/std_json_equal/main.ts": [
         "json-equal.ll",
@@ -23995,6 +23996,7 @@ const DECLARED = [
       "tests/link/json_enum_string/main.ts": ["bytes.ll"],
       "tests/link/json_merge_patch/main.ts": ["bytes.ll"],
       "tests/link/json_presence/main.ts": ["bytes.ll"],
+      "tests/link/json_s3_no_panic/main.ts": ["bytes.ll"],
       "tests/link/net_fetch_async/main.ts": ["bytes.ll"],
       "tests/link/net_fetch_async_deadline/main.ts": ["bytes.ll"],
       "tests/link/net_fetch_async_dns_slow/main.ts": ["bytes.ll"],
