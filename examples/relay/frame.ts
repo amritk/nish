@@ -145,6 +145,32 @@ const relayU32 = (b0: u8, b1: u8, b2: u8, b3: u8): i64 =>
   toI64(b0) | (toI64(b1) << 8) | (toI64(b2) << 16) | (toI64(b3) << 24)
 
 /**
+ * A PING's id and send time, from its 13 bytes at `buf[off]`: `RELAY_PING`,
+ * or `FRAME_TRUNCATED` when they are not all inside `buf`.
+ */
+const relayPingDecode = (f: RelayFrame, buf: u8[], off: i32): i32 => {
+  if (off < 0 || off > RELAY_WINDOW_MAX || off + 12 >= toI32(buf.length)) {
+    return FRAME_TRUNCATED
+  }
+  // A call ends what the checker knows of `buf`'s length, so all twelve bytes are read first.
+  const i0: u8 = buf[off + 1]
+  const i1: u8 = buf[off + 2]
+  const i2: u8 = buf[off + 3]
+  const i3: u8 = buf[off + 4]
+  const t0: u8 = buf[off + 5]
+  const t1: u8 = buf[off + 6]
+  const t2: u8 = buf[off + 7]
+  const t3: u8 = buf[off + 8]
+  const t4: u8 = buf[off + 9]
+  const t5: u8 = buf[off + 10]
+  const t6: u8 = buf[off + 11]
+  const t7: u8 = buf[off + 12]
+  f.id = relayU32(i0, i1, i2, i3)
+  f.sentAtMicros = relayU32(t0, t1, t2, t3) | (relayU32(t4, t5, t6, t7) << 32)
+  return RELAY_PING
+}
+
+/**
  * Decodes the frame in `buf[off .. off + len)` into `f`: its type, or
  * `FRAME_TRUNCATED`, `FRAME_UNKNOWN_TYPE` or `FRAME_UNTERMINATED`. A window
  * outside `buf` is `FRAME_TRUNCATED`, nothing of it read. Never copies; see
@@ -185,14 +211,10 @@ export const relayDecode = (f: RelayFrame, buf: u8[], off: i32, len: i32): i32 =
     return type
   }
   if (type === RELAY_PING) {
-    if (len < 13 || off + 12 >= toI32(buf.length)) {
+    if (len < 13) {
       return FRAME_TRUNCATED
     }
-    f.id = relayU32(buf[off + 1], buf[off + 2], buf[off + 3], buf[off + 4])
-    const low: i64 = relayU32(buf[off + 5], buf[off + 6], buf[off + 7], buf[off + 8])
-    const high: i64 = relayU32(buf[off + 9], buf[off + 10], buf[off + 11], buf[off + 12])
-    f.sentAtMicros = low | (high << 32)
-    return type
+    return relayPingDecode(f, buf, off)
   }
   if (type === RELAY_CLOSE) {
     if (len < 3 || off + 2 >= toI32(buf.length)) {
