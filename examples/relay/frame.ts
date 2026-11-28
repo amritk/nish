@@ -32,10 +32,10 @@
  *
  * **Encoding** writes into the caller's array at `at` and answers the frame's
  * length, or -1 when it does not fit; nothing allocates. A window outside its
- * array is the program's mistake and panics.
+ * array is answered as an error, never read or written: `FRAME_TRUNCATED` from
+ * decoding, -1 from encoding.
  */
 
-import { h3CheckWindow } from "nish/net/http3-frame"
 import { quicPacketCopy } from "nish/net/quic-packet"
 import { websocketIsUtf8 } from "nish/net/websocket"
 
@@ -104,23 +104,25 @@ export class RelayFrame {
   fromRelay: boolean = false
 }
 
-/** The little-endian u16 at `buf[at]`. */
-const relayU16 = (buf: u8[], at: i32): i32 => toI32(buf[at]) | (toI32(buf[at + 1]) << 8)
-
-/** The little-endian u32 at `buf[at]`, as an i64. */
-const relayU32 = (buf: u8[], at: i32): i64 =>
-  toI64(buf[at]) | (toI64(buf[at + 1]) << 8) | (toI64(buf[at + 2]) << 16) | (toI64(buf[at + 3]) << 24)
-
-/** The little-endian u64 at `buf[at]`, its bits in an i64. */
-const relayU64 = (buf: u8[], at: i32): i64 => relayU32(buf, at) | (relayU32(buf, at + 4) << 32)
+/**
+ * The largest offset and window length a frame call takes, just under 2^30
+ * each, so an offset plus a length plus a header fits an `i32` and the reads below are proved from
+ * the guards alone. No buffer the relay decodes or fills comes near it; a
+ * window past it is answered as one outside its array.
+ */
+const RELAY_WINDOW_MAX: i32 = 0x3ffffff0
 
 /**
  * Reads the NUL-terminated string at `buf[at .. end)` into `f`'s text window
- * and answers the offset past its NUL, or `FRAME_UNTERMINATED`.
+ * and answers the offset past its NUL, or `FRAME_UNTERMINATED`; a window
+ * outside `buf` is answered as unterminated.
  */
 const relayString = (f: RelayFrame, buf: u8[], at: i32, end: i32): i32 => {
+  if (at < 0 || at > end || end > toI32(buf.length)) {
+    return FRAME_UNTERMINATED
+  }
   let p: i32 = at
-  while (p >= 0 && p < end && p < toI32(buf.length) && buf[p] !== 0) {
+  while (p < end && p < toI32(buf.length) && buf[p] !== 0) {
     p = p + 1
   }
   if (p >= end) {
@@ -135,56 +137,69 @@ const relayString = (f: RelayFrame, buf: u8[], at: i32, end: i32): i32 => {
 const relaySentByRelay = (type: i32): boolean =>
   type === RELAY_HELLO_OK || type === RELAY_PONG || type === RELAY_STATS
 
+/** The little-endian 16-bit value of two bytes. */
+const relayU16 = (b0: u8, b1: u8): i32 => toI32(b0) | (toI32(b1) << 8)
+
+/** The little-endian value of four bytes. */
+const relayU32 = (b0: u8, b1: u8, b2: u8, b3: u8): i64 =>
+  toI64(b0) | (toI64(b1) << 8) | (toI64(b2) << 16) | (toI64(b3) << 24)
+
 /**
  * Decodes the frame in `buf[off .. off + len)` into `f`: its type, or
- * `FRAME_TRUNCATED`, `FRAME_UNKNOWN_TYPE` or `FRAME_UNTERMINATED`. Never
- * copies; see the module comment.
+ * `FRAME_TRUNCATED`, `FRAME_UNKNOWN_TYPE` or `FRAME_UNTERMINATED`. A window
+ * outside `buf` is `FRAME_TRUNCATED`, nothing of it read. Never copies; see
+ * the module comment.
  */
 export const relayDecode = (f: RelayFrame, buf: u8[], off: i32, len: i32): i32 => {
-  h3CheckWindow("relayDecode", buf, off, len)
   f.fromRelay = false
-  f.textStart = off
+  f.textStart = 0
   f.textLength = 0
-  f.payloadStart = off
+  f.payloadStart = 0
   f.payloadLength = 0
-  if (len < 1) {
+  if (off < 0 || off > RELAY_WINDOW_MAX || len < 1 || len > RELAY_WINDOW_MAX) {
     return FRAME_TRUNCATED
   }
   const end: i32 = off + len
+  if (end > toI32(buf.length) || off >= toI32(buf.length)) {
+    return FRAME_TRUNCATED
+  }
+  f.textStart = off
+  f.payloadStart = off
   const type: i32 = toI32(buf[off])
-  const at: i32 = off + 1
   f.type = type
   if (type === RELAY_HELLO) {
-    if (len < 2) {
+    if (len < 2 || off + 1 >= toI32(buf.length)) {
       return FRAME_TRUNCATED
     }
-    f.version = toI32(buf[at])
-    const past: i32 = relayString(f, buf, at + 1, end)
+    f.version = toI32(buf[off + 1])
+    const past: i32 = relayString(f, buf, off + 2, end)
     return past < 0 ? past : type
   }
   if (type === RELAY_DATA) {
-    if (len < RELAY_DATA_HEADER) {
+    if (len < RELAY_DATA_HEADER || off + 2 >= toI32(buf.length)) {
       return FRAME_TRUNCATED
     }
-    f.seq = relayU16(buf, at)
-    f.payloadStart = at + 2
-    f.payloadLength = end - (at + 2)
+    f.seq = relayU16(buf[off + 1], buf[off + 2])
+    f.payloadStart = off + RELAY_DATA_HEADER
+    f.payloadLength = len - RELAY_DATA_HEADER
     return type
   }
   if (type === RELAY_PING) {
-    if (len < 13) {
+    if (len < 13 || off + 12 >= toI32(buf.length)) {
       return FRAME_TRUNCATED
     }
-    f.id = relayU32(buf, at)
-    f.sentAtMicros = relayU64(buf, at + 4)
+    f.id = relayU32(buf[off + 1], buf[off + 2], buf[off + 3], buf[off + 4])
+    const low: i64 = relayU32(buf[off + 5], buf[off + 6], buf[off + 7], buf[off + 8])
+    const high: i64 = relayU32(buf[off + 9], buf[off + 10], buf[off + 11], buf[off + 12])
+    f.sentAtMicros = low | (high << 32)
     return type
   }
   if (type === RELAY_CLOSE) {
-    if (len < 3) {
+    if (len < 3 || off + 2 >= toI32(buf.length)) {
       return FRAME_TRUNCATED
     }
-    f.code = relayU16(buf, at)
-    const past: i32 = relayString(f, buf, at + 2, end)
+    f.code = relayU16(buf[off + 1], buf[off + 2])
+    const past: i32 = relayString(f, buf, off + 3, end)
     return past < 0 ? past : type
   }
   if (relaySentByRelay(type)) {
@@ -194,22 +209,21 @@ export const relayDecode = (f: RelayFrame, buf: u8[], off: i32, len: i32): i32 =
   return FRAME_UNKNOWN_TYPE
 }
 
-/** Writes `v`'s low `n` bytes at `out[at]`, little-endian. */
-const relayPut = (out: u8[], at: i32, v: i64, n: i32): void => {
-  for (let k: i32 = 0; k < n; k++) {
-    out[at + k] = toU8(toI32((v >> (toI64(k) << toI64(3))) & 255))
-  }
-}
+/** Byte `k` (0 for the lowest) of `v`. */
+const relayByte = (v: i64, k: i64): u8 => toU8(toI32((v >> (k * 8)) & 255))
 
 /** HELLO_OK: the session id and the largest payload the relay forwards. */
 export const relayEncodeHelloOk = (out: u8[], at: i32, sessionId: i64, maxPayload: i32): i32 => {
-  h3CheckWindow("relayEncodeHelloOk", out, at, 0)
-  if (toI32(out.length) - at < RELAY_HELLO_OK_SIZE) {
+  if (at < 0 || at > RELAY_WINDOW_MAX || at + 6 >= toI32(out.length)) {
     return -1
   }
   out[at] = toU8(RELAY_HELLO_OK)
-  relayPut(out, at + 1, sessionId & RELAY_U32, 4)
-  relayPut(out, at + 5, toI64(maxPayload & 0xffff), 2)
+  out[at + 1] = relayByte(sessionId, 0)
+  out[at + 2] = relayByte(sessionId, 1)
+  out[at + 3] = relayByte(sessionId, 2)
+  out[at + 4] = relayByte(sessionId, 3)
+  out[at + 5] = toU8(maxPayload & 0xff)
+  out[at + 6] = toU8((maxPayload >> 8) & 0xff)
   return RELAY_HELLO_OK_SIZE
 }
 
@@ -220,27 +234,41 @@ export const relayEncodeHelloOk = (out: u8[], at: i32, sessionId: i64, maxPayloa
  * buffer never leaks the previous payload into this one's length.
  */
 export const relayEncodeData = (out: u8[], at: i32, seq: i32, buf: u8[], off: i32, len: i32): i32 => {
-  h3CheckWindow("relayEncodeData", out, at, 0)
-  h3CheckWindow("relayEncodeData", buf, off, len)
-  if (toI32(out.length) - at - RELAY_DATA_HEADER < len) {
+  if (off < 0 || off > RELAY_WINDOW_MAX || len < 0 || len > RELAY_WINDOW_MAX || off + len > toI32(buf.length)) {
+    return -1
+  }
+  if (at < 0 || at > RELAY_WINDOW_MAX || at + RELAY_DATA_HEADER + len > toI32(out.length) || at + 2 >= toI32(out.length)) {
     return -1
   }
   out[at] = toU8(RELAY_DATA)
-  relayPut(out, at + 1, toI64(seq & 0xffff), 2)
+  out[at + 1] = toU8(seq & 0xff)
+  out[at + 2] = toU8((seq >> 8) & 0xff)
   quicPacketCopy(out, at + RELAY_DATA_HEADER, buf, off, len)
   return RELAY_DATA_HEADER + len
 }
 
 /** PONG: the PING's id and clock echoed, and how long the PING spent in the relay. */
 export const relayEncodePong = (out: u8[], at: i32, id: i64, sentAtMicros: i64, dwellMicros: i64): i32 => {
-  h3CheckWindow("relayEncodePong", out, at, 0)
-  if (toI32(out.length) - at < RELAY_PONG_SIZE) {
+  if (at < 0 || at > RELAY_WINDOW_MAX || at + 16 >= toI32(out.length)) {
     return -1
   }
   out[at] = toU8(RELAY_PONG)
-  relayPut(out, at + 1, id & RELAY_U32, 4)
-  relayPut(out, at + 5, sentAtMicros, 8)
-  relayPut(out, at + 13, dwellMicros & RELAY_U32, 4)
+  out[at + 1] = relayByte(id, 0)
+  out[at + 2] = relayByte(id, 1)
+  out[at + 3] = relayByte(id, 2)
+  out[at + 4] = relayByte(id, 3)
+  out[at + 5] = relayByte(sentAtMicros, 0)
+  out[at + 6] = relayByte(sentAtMicros, 1)
+  out[at + 7] = relayByte(sentAtMicros, 2)
+  out[at + 8] = relayByte(sentAtMicros, 3)
+  out[at + 9] = relayByte(sentAtMicros, 4)
+  out[at + 10] = relayByte(sentAtMicros, 5)
+  out[at + 11] = relayByte(sentAtMicros, 6)
+  out[at + 12] = relayByte(sentAtMicros, 7)
+  out[at + 13] = relayByte(dwellMicros, 0)
+  out[at + 14] = relayByte(dwellMicros, 1)
+  out[at + 15] = relayByte(dwellMicros, 2)
+  out[at + 16] = relayByte(dwellMicros, 3)
   return RELAY_PONG_SIZE
 }
 
@@ -249,22 +277,36 @@ export const relayEncodePong = (out: u8[], at: i32, id: i64, sentAtMicros: i64, 
  * relay writes is a literal); -1 for one that is not, or that does not fit.
  */
 export const relayEncodeClose = (out: u8[], at: i32, code: i32, reason: string): i32 => {
-  h3CheckWindow("relayEncodeClose", out, at, 0)
-  const n: i32 = toI32(reason.length)
-  if (toI32(out.length) - at < n + 4) {
+  if (reason.length > 0xffff) {
+    return -1
+  }
+  // The mask keeps every length the test above lets through, and gives `n`
+  // the range the sums below are proved by.
+  const n: i32 = toI32(reason.length) & 0xffff
+  if (at < 0 || at > RELAY_WINDOW_MAX || at + 2 >= toI32(out.length)) {
+    return -1
+  }
+  const size: i32 = n + 4
+  if (at + size > toI32(out.length)) {
     return -1
   }
   out[at] = toU8(RELAY_CLOSE)
-  relayPut(out, at + 1, toI64(code & 0xffff), 2)
-  for (let k: i32 = 0; k < n; k++) {
+  out[at + 1] = toU8(code & 0xff)
+  out[at + 2] = toU8((code >> 8) & 0xff)
+  let w: i32 = at + 3
+  for (let k = 0; k < reason.length; k++) {
     const c: i32 = toI32(reason.charCodeAt(k))
-    if (c < 1 || c > 127) {
+    if (c < 1 || c > 127 || w >= toI32(out.length)) {
       return -1
     }
-    out[at + 3 + k] = toU8(c)
+    out[w] = toU8(c)
+    w = w + 1
   }
-  out[at + 3 + n] = 0
-  return n + 4
+  if (w >= toI32(out.length)) {
+    return -1
+  }
+  out[w] = 0
+  return size
 }
 
 /** STATS: the path RTT in microseconds and the datagrams each way since the last STATS. */
@@ -275,13 +317,21 @@ export const relayEncodeStats = (
   fromClient: i64,
   fromUpstream: i64
 ): i32 => {
-  h3CheckWindow("relayEncodeStats", out, at, 0)
-  if (toI32(out.length) - at < RELAY_STATS_SIZE) {
+  if (at < 0 || at > RELAY_WINDOW_MAX || at + 12 >= toI32(out.length)) {
     return -1
   }
   out[at] = toU8(RELAY_STATS)
-  relayPut(out, at + 1, rttMicros & RELAY_U32, 4)
-  relayPut(out, at + 5, fromClient & RELAY_U32, 4)
-  relayPut(out, at + 9, fromUpstream & RELAY_U32, 4)
+  out[at + 1] = relayByte(rttMicros, 0)
+  out[at + 2] = relayByte(rttMicros, 1)
+  out[at + 3] = relayByte(rttMicros, 2)
+  out[at + 4] = relayByte(rttMicros, 3)
+  out[at + 5] = relayByte(fromClient, 0)
+  out[at + 6] = relayByte(fromClient, 1)
+  out[at + 7] = relayByte(fromClient, 2)
+  out[at + 8] = relayByte(fromClient, 3)
+  out[at + 9] = relayByte(fromUpstream, 0)
+  out[at + 10] = relayByte(fromUpstream, 1)
+  out[at + 11] = relayByte(fromUpstream, 2)
+  out[at + 12] = relayByte(fromUpstream, 3)
   return RELAY_STATS_SIZE
 }
