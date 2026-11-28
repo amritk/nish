@@ -549,9 +549,8 @@ The input ends inside the stream.
 
 `DEFLATE_ERR_WINDOW: i32`
 
-A window outside its array, or a negative `limit`, from the calls that
-answer it rather than panic: `deflateCompress`, `Inflater.decompress`,
-`Inflater.inflateAll` and the decoders' `decompressRange`.
+A bad window or a negative `limit`, answered rather than panicked on by
+`deflateCompress`, `Inflater.decompress`, `inflateAll` and `decompressRange`.
 
 </scalar-card>
 
