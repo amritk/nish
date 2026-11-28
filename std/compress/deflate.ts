@@ -100,10 +100,13 @@ export const DEFLATE_ERR_TRAILING: i32 = -15
 
 /**
  * A window outside its array, or a negative `limit`, from the calls that
- * answer it rather than panic: `Inflater.decompress`, `Inflater.inflateAll`
- * and the decoders' `decompressRange`.
+ * answer it rather than panic: `deflateCompress`, `Inflater.decompress`,
+ * `Inflater.inflateAll` and the decoders' `decompressRange`.
  */
 export const DEFLATE_ERR_WINDOW: i32 = -16
+
+/** `deflateCompress`: a level outside 0 to 9. */
+export const DEFLATE_ERR_LEVEL: i32 = -17
 
 /** `Inflater.inflate`: the final block has ended; `inPos` is the first byte after it. */
 export const INFLATE_DONE: i32 = 1
@@ -904,6 +907,29 @@ const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
 }
 
 /**
+ * `Deflater.compress` past its window checks: one whole raw DEFLATE stream
+ * of `src[off .. off + len)` into `out` from `at`, whose windows the caller
+ * has checked: `Deflater.compress` panics on a bad one, `deflateCompress`
+ * answers `DEFLATE_ERR_WINDOW`.
+ */
+const deflaterStream = (d: Deflater, src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 => {
+  d.reset()
+  const srcEnd: i32 = deflateWindowEnd(src, off, len)
+  d.begin(off)
+  const end: i32 = d.compressRange(src, off, srcEnd, off, true, out, at, toI32(out.length))
+  d.finish(srcEnd)
+  if (end < 0) {
+    // Every other -1 under `compressRange` (a table not its size, a code
+    // that does not build, a position past i32) cannot happen: the
+    // constructor sizes the tables, the codes are built from frequencies
+    // the class counted, and `begin` and `rebase` keep positions low. So
+    // this is a lack of room, which a larger `out` cures.
+    return DEFLATE_NO_ROOM
+  }
+  return d.flushBits(out, end, toI32(out.length))
+}
+
+/**
  * A DEFLATE compressor at one level: the match finder's tables, one block of
  * symbols, the Huffman scratch and the bit writer, allocated once. Not shared
  * between threads; reuse it for every call on one.
@@ -982,7 +1008,10 @@ export class Deflater {
    *   lazily on longer chains, `DEFLATE_DEFAULT` being 6.
    */
   constructor(level: i32) {
-    if (level < 0 || level > 9) {
+    // `level * level > 81` is `level > 9` for a level past the first test,
+    // in the product shape a caller contract reads (src/caller-contract.ts),
+    // so a caller that has checked the level proves this panic away.
+    if (level < 0 || toI64(level) * toI64(level) > toI64(81)) {
       panic(`Deflater: level ${level} is outside 0 to 9`)
     }
     this.level = level
@@ -1157,22 +1186,7 @@ export class Deflater {
   compress(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 {
     deflateWindow("Deflater.compress", src, off, len)
     deflateWindow("Deflater.compress", out, at, 0)
-    this.bitBuf = 0
-    this.bitCount = 0
-    this.overrun = false
-    const srcEnd: i32 = deflateWindowEnd(src, off, len)
-    this.begin(off)
-    const end: i32 = this.compressRange(src, off, srcEnd, off, true, out, at, toI32(out.length))
-    this.finish(srcEnd)
-    if (end < 0) {
-      // Every other -1 under `compressRange` (a table not its size, a code
-      // that does not build, a position past i32) cannot happen: the
-      // constructor sizes the tables, the codes are built from frequencies
-      // this class counted, and `begin` and `rebase` keep positions low. So
-      // this is a lack of room, which a larger `out` cures.
-      return DEFLATE_NO_ROOM
-    }
-    return this.flushBits(out, end, toI32(out.length))
+    return deflaterStream(this, src, off, len, out, at)
   }
 
   /**
@@ -4399,12 +4413,23 @@ export class Inflater {
  * @param len How many bytes of data to compress.
  * @param out The caller's array the stream is written into.
  * @param at Where in `out` the stream starts.
- * @param level How hard to compress, 0 to 9; another level panics.
+ * @param level How hard to compress, 0 to 9; another level answers
+ *   `DEFLATE_ERR_LEVEL`.
  * @returns The index in `out` one past the stream's last byte, or
- *   `DEFLATE_NO_ROOM`, as `Deflater.compress` answers.
+ *   `DEFLATE_NO_ROOM`, as `Deflater.compress` answers; `DEFLATE_ERR_LEVEL`
+ *   for a level outside 0 to 9, or `DEFLATE_ERR_WINDOW` for a window
+ *   outside its array, before anything is allocated.
  */
-export const deflateCompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 =>
-  new Deflater(level).compress(src, off, len, out, at)
+export const deflateCompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 => {
+  // The constructor's own test, so the prover reads the level as checked.
+  if (level < 0 || toI64(level) * toI64(level) > toI64(81)) {
+    return DEFLATE_ERR_LEVEL
+  }
+  if (deflateWindowEnd(src, off, len) < 0 || at < 0 || at > toI32(out.length)) {
+    return DEFLATE_ERR_WINDOW
+  }
+  return deflaterStream(new Deflater(level), src, off, len, out, at)
+}
 
 /**
  * `Inflater.decompress`, building the decompressor for this call alone.

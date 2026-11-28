@@ -1462,12 +1462,20 @@ const tryRandom = () =>
 
 /** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
 const DEFLATE_WINDOW = "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array"
+/** The changelog words of std-panics-downstream S4, a compress that answers a bad level or window. */
+const DEFLATE_LEVEL = "deflateCompress answers DEFLATE_ERR_LEVEL and DEFLATE_ERR_WINDOW instead of panicking"
 const deflateWindow = () => [
   {
     program: "tests/link/compress_decompress_window/main.ts",
     file: "exit",
     changelog: DEFLATE_WINDOW,
     why: "the program calls deflateDecompress under the default no-panic rule, which the candidate compiles because Inflater.decompress answers DEFLATE_ERR_WINDOW, and the reference refuses",
+  },
+  {
+    program: "tests/link/compress_compress_window/main.ts",
+    file: "exit",
+    changelog: DEFLATE_LEVEL,
+    why: "the program calls deflateCompress under the default no-panic rule, which the candidate compiles because deflateCompress checks the level and windows before it builds a Deflater, and the reference refuses",
   },
 ]
 /** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
