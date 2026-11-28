@@ -130,6 +130,44 @@ Nothing in flight owns array, bytes, text, cli-args, json, checksum or deflate.
 6. Every new error path lands with a check that fails when its guard is removed. A public signature that changes updates its doc comment and its `docs/guide/` page.
 7. Never merge the Release PR.
 
+## Stages
+
+Stages S1 to S4 run at once, and S5 starts when #2385's s7b merges. Their source `Owns` sets are disjoint. Every stage edits the same ratchet and registry files: `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js` `DECLARED`, the generated globs, and the module's section of `tests/run.js`. They merge in order S1, S2, S3, S4, S5, S6. Each later PR takes in `main` with `npm run sync-main`, regenerates those files and rewrites its counts, and never resolves a conflict in one of them by hand. A new negative goes in its own `tests/link/<case>/` directory where it can, so the `tests/run.js` edits stay small.
+
+### S1 — array, text and bytes
+
+Owns: `std/array.ts`, `std/text.ts`, `std/bytes.ts`, `tests/link/std_array_*/**`, `tests/link/std_text_*/**`, `tests/link/std_bytes_*/**`, `docs/guide/` pages for these modules, plus the shared files above.
+
+### S2 — cli-args
+
+Owns: `std/cli-args.ts`, `tests/link/cli_args_*/**`, `tests/cases/cli_args_*`, `docs/guide/` cli-args page, the `docs/LANGUAGE.md` lines on cli-args, `examples/**` callers of cli-args if a signature changes, plus the shared files above.
+
+### S3 — json
+
+Owns: `std/json.ts`, `std/json-tokenizer.ts`, `std/json-value.ts`, `tests/link/json_*/**`, plus the shared files above.
+
+### S4 — checksum and deflate
+
+Owns: `std/compress/checksum.ts`, `std/compress/deflate.ts`, `tests/link/compress_*/**`, `docs/guide/` compress page, plus the shared files above. Not `std/compress/gzip.ts` or `std/net/http-compress.ts`, which #2176 S11 owns.
+
+### S5 — sha256, HKDF and base64
+
+Owns: `std/base64.ts`, and `std/crypto/sha256.ts` and `std/crypto/hkdf.ts` only for what s7b leaves, plus their `tests/link` cases and the shared files above. Starts only after s7b merges.
+
+### S6 — the regression check
+
+Owns: `tests/downstream-report/**`, the check in `tests/run.js`.
+
+## Acceptance criteria
+
+1. On `main`, a program that imports std/cli-args, std/json, std/text, std/bytes, std/array and std/crypto/sha256 the way vector's `src/main.ts` does builds with `--emit-panics report.json --json` under the default rule and exits 0. Its report holds no entry with kind != "oom", proven != true and allowed != true in any std module.
+2. Each program that directly calls adler32, adler32Range, crc32, hkdfExtractSha256, hkdfExpandSha256, base64Encode, deflateCompress or deflateDecompress builds under the default rule, with no NL2458, and its report holds no such entry either.
+3. vector's `src/cli/*.ts`, `src/index.ts` and `src/spec/pr/cli.ts`, compiled against the new std unchanged, still type-check and build, unless sign-off chose a breaking cli-args API. In that case the PR body gives the exact edit vector needs.
+4. A malformed Cli declaration and a read of a handle the Cli never issued each have a test that pins the new answer. That test fails if the guard is removed.
+5. `node tests/run.js` holds a check that builds the criterion 1 and 2 programs and fails on any such report entry. Its PR shows the check failing against 0.50.0's std.
+6. No row in `bench/instructions.json` rose without a `raises` entry, and `tests/std-panics.json` shows lower counts for every touched module.
+7. The final PR names the nish version that ships all of this.
+
 ## S2 — the cli-args design
 
 `Cli.flag(cmd, spec, description): i32` and the other declarations panic on a malformed declaration. `ParseResult.flag(handle)` and the other reads panic on a handle the Cli never issued. vector calls `cli.command`, `cli.flag`, `cli.argument`, `cli.parse` and `r.flag(handle)`, so a breaking change to those signatures is a vector change too. Sign-off picks the approach.
