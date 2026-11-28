@@ -23342,6 +23342,61 @@ until `--deny-misuse`
 ([LANGUAGE.md](LANGUAGE.md#nishpanic-a-panic-for-misuse)).
 
 <!-- cookbook:begin panic-misuse -->
+```ts
+import { misuse } from "nish:panic"
+
+export const viaPanic = (mode: i32): i32 => {
+  if (mode === 0) return 10
+  panic("mode is 0")
+}
+
+export const viaMisuse = (mode: i32): i32 => {
+  if (mode === 0) return 10
+  misuse("mode is 0")
+}
+```
+
+```llvm
+@.str.0 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"mode is 0\00" }, align 8
+
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #1
+
+define noundef i32 @viaPanic(i32 noundef %mode) #0 {
+entry:
+  %0 = icmp eq i32 %mode, 0
+  br i1 %0, label %if.then, label %if.end
+
+if.then:
+  ret i32 10
+
+if.end:
+  call void @nish_panic(i8* bitcast ({ i64, [10 x i8] }* @.str.0 to i8*))
+  unreachable
+}
+
+define noundef i32 @viaMisuse(i32 noundef %mode) #0 {
+entry:
+  %0 = icmp eq i32 %mode, 0
+  br i1 %0, label %if.then, label %if.end
+
+if.then:
+  ret i32 10
+
+if.end:
+  call void @nish_panic(i8* bitcast ({ i64, [10 x i8] }* @.str.0 to i8*))
+  unreachable
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
 <!-- cookbook:end panic-misuse -->
 
 ### Literals and `push`
