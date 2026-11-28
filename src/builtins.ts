@@ -490,7 +490,7 @@ const unsafeImportMessage = (name: string): string =>
  * makes each module that takes that allowance say so at its top.
  */
 const misuseImportMessage = (): string =>
-  `\`misuse\` is a \`${PANIC_SPECIFIER}\` function and is called only through an import of it, so that each module whose panics the no-panic scope allows says so at its top: add \`import { misuse } from "${PANIC_SPECIFIER}"\``
+  `\`misuse\` is a \`${PANIC_SPECIFIER}\` name and is used only through an import of it: add \`import { misuse } from "${PANIC_SPECIFIER}"\``
 
 // ---- Namespace properties -----------------------------------------------------------
 

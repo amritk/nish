@@ -1854,6 +1854,13 @@ performance warning about the same check is not printed beside the error.
   `tests/link/no_panic_unsafe_callee`). The global spelling `tsc` accepts has
   no import to show and is refused, scope or not (NL2456,
   `reject_deny_panics_unsafe_no_import`).
+- **A `nish:panic` import is the opt-in for a panic only misuse reaches.**
+  A `misuse(message)` call panics like `panic`, but its import says the
+  author rules it out for any fixed program, so the scope allows it as a
+  `misuse` site with `"allowed": true`, and `--deny-misuse` counts it again
+  ([`nish:panic`](builtins.md#nishpanic-a-panic-for-misuse), `tests/link/misuse_allowed`,
+  `tests/link/misuse_denied`). A panic input can reach stays proven or
+  becomes a `Result`.
 - **Signed overflow is refused where it is not proven.** Every signed `+`, `-`,
   `*`, unary `-`, `++`, `--` and `op=` the bounds walk has not proven to fit is
   an `overflow` site, refused like an index or a divisor, with a hint to bound
@@ -1869,8 +1876,8 @@ performance warning about the same check is not printed beside the error.
 - **What the scope does not cover.** Out of memory is listed but never
   refused: every allocation can fail and no guard prevents it. Stack overflow
   is a fault the operating system raises, with no check in the IR to refuse.
-  So a module in the scope cannot *panic* except by running out of memory,
-  and that is the whole claim. Nor can it reach undefined behaviour through a
+  So a module in the scope cannot *panic* except by running out of memory or
+  through a `misuse` call its author wrote, and that is the whole claim. Nor can it reach undefined behaviour through a
   check the compiler left out, except where a `nish:unsafe` import says so.
 - The scope changes no byte of the IR: a program the default accepts is the
   one `--allow-panics` compiles. `--emit-ast`, which stops before the checker,
