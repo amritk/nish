@@ -364,6 +364,16 @@ bytes, is `HTTP_E_PROXY` too, where `base64Encode` used to panic
 pair is pinned by `net_http_fetch_tls`'s "and the CONNECT carries the
 proxy URL's user and password".
 
+The async client's reads and writes test their window against the buffer
+before each `netRead` and `netWrite`, as `readRaw` and `writeRaw` do, and
+after every `await` again, since a wait takes what the prover knew of a
+length (examples-strict S7b). A window outside its buffer is `HTTP_E_IO`
+("a read asked for more than the read buffer holds", "the bytes to write lie
+outside their buffer") where the slice used to panic. **Untested:** every
+caller asks for at most `HTTP_CLIENT_READ_BYTES`, the buffer's size, and
+writes a window its entry test already checked, so no check reaches either
+answer.
+
 **https.** The checks are in `tests/link/net_http_fetch_tls/main.ts`, run as
 `link/net_http_fetch_tls: exits with 0 and stdout matches expected.out`. Its
 servers are loopback TLS 1.3 servers over certificates made for the test and

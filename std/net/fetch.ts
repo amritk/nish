@@ -2551,7 +2551,8 @@ export class FetchPool {
       if (fd < 0 || routes[i] !== route) {
         continue
       }
-      const quiet: boolean = netRead(fd, this.probe, HTTP_CLIENT_ZERO, 1) === HTTP_CLIENT_WOULD_BLOCK
+      const probe: u8[] = this.probe
+      const quiet: boolean = probe.length > 0 && netRead(fd, probe, 0, 1) === HTTP_CLIENT_WOULD_BLOCK
       // Re-said after the read, which the prover takes as a write to any array.
       if (quiet && i < toI32(fds.length) && i < toI32(routes.length)) {
         fds[i] = -1
@@ -2824,7 +2825,14 @@ const httpClientReadRawAsync = async (conn: HttpClientConn, want: i32): Promise<
   if (conn.overdue()) {
     return -1
   }
-  let n: i32 = netRead(conn.fd, conn.rbuf, HTTP_CLIENT_ZERO, want)
+  // Every caller asks for at most `HTTP_CLIENT_READ_BYTES`, the buffer's
+  // size; tested before each read, as `readRaw` does, since an `await`
+  // takes what the prover knew of the length.
+  if (want < 0 || want > toI32(conn.rbuf.length)) {
+    conn.fault.fail(HTTP_E_IO, "a read asked for more than the read buffer holds")
+    return -1
+  }
+  let n: i32 = netRead(conn.fd, conn.rbuf, 0, want)
   while (n === HTTP_CLIENT_WOULD_BLOCK) {
     const ready = await httpClientWaitPeerAsync(conn, false)
     if (!ready) {
@@ -2833,7 +2841,11 @@ const httpClientReadRawAsync = async (conn: HttpClientConn, want: i32): Promise<
     if (conn.overdue()) {
       return -1
     }
-    n = netRead(conn.fd, conn.rbuf, HTTP_CLIENT_ZERO, want)
+    if (want < 0 || want > toI32(conn.rbuf.length)) {
+      conn.fault.fail(HTTP_E_IO, "a read asked for more than the read buffer holds")
+      return -1
+    }
+    n = netRead(conn.fd, conn.rbuf, 0, want)
   }
   if (n < 0) {
     conn.lost = true
@@ -2861,7 +2873,14 @@ const httpClientWriteRawAsync = async (
     if (conn.overdue()) {
       return false
     }
-    const n: i32 = netWrite(conn.fd, bytes, at, left)
+    // The window's test again, after the calls that took what the prover
+    // knew of it; it passes wherever the first one did.
+    const end: i32 = httpClientWindowEnd(bytes, at, left)
+    if (end < 0 || at > end || end > toI32(bytes.length)) {
+      conn.fault.fail(HTTP_E_IO, "the bytes to write lie outside their buffer")
+      return false
+    }
+    const n: i32 = netWrite(conn.fd, bytes, at, end - at)
     if (n > 0 && n <= left) {
       // At most `off + len`, inside `bytes`, so the window always has an
       // end; the helper measures it so that the sum is proven to fit.
