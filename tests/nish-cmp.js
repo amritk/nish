@@ -1460,6 +1460,16 @@ const tryRandom = () =>
     why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
   }))
 
+/** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
+const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
+const s8bEntropy = () =>
+  ["tests/link/net_http_server_ws/main.ts", "tests/link/net_tls_rsa_server/main.ts"].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: S8B_ENTROPY,
+    why: "Http3Server gains the `starved` counter of Initials dropped while the entropy source fails, so the header laying it out has one more field and renumbers the ones after it",
+  }))
+
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
 const exportedBindings = () =>
@@ -16046,6 +16056,7 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...tryRandom(),
+  ...s8bEntropy(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),
