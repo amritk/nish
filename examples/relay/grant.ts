@@ -34,7 +34,6 @@ import { Secret, exposeWith, wipe } from "nish:secret"
 import { base64urlDecode } from "nish/crypto/base64url"
 import { timingSafeEqualAt } from "nish/crypto/ct"
 import { SHA256_BLOCK, SHA256_SIZE } from "nish/crypto/sha256"
-import { h3CheckWindow } from "nish/net/http3-frame"
 import { quicPacketCopy } from "nish/net/quic-packet"
 import { tlsWindowString } from "nish/net/tls/codec"
 import { CLOSE_TOKEN_EXPIRED, CLOSE_TOKEN_INVALID } from "./frame"
@@ -263,14 +262,16 @@ export class GrantVerifier {
    * Verifies the token `buf[off .. off + len)` at Unix millisecond `now`
    * against `secret`: signature, then expiry, then shape. Answers `GRANT_OK` with the grant in
    * `out`, or the close code with the reason in `out.reason`. A window
-   * outside `buf` panics; nothing in it does.
+   * outside `buf` is refused as a malformed token, like anything in it.
    */
   verify(buf: u8[], off: i32, len: i32, now: i64, secret: Secret<u8[]>, out: RelayGrant): i32 {
-    h3CheckWindow("GrantVerifier.verify", buf, off, len)
+    const wide: i64 = toI64(off) + toI64(len)
+    if (off < 0 || len < 0 || wide > toI64(buf.length)) {
+      return grantReject(out, CLOSE_TOKEN_INVALID, "malformed token")
+    }
     // What the decoding allocates dies here: only numbers leave, into `out`'s arrays.
     using a = arena()
-    // Three parts, split on the dots. `h3CheckWindow` has held the window inside `buf`.
-    const wide: i64 = toI64(off) + toI64(len)
+    // Three parts, split on the dots, inside the window the test above held inside `buf`.
     const end: i32 = wide < toI64(buf.length) ? toI32(wide) : toI32(buf.length)
     let first: i32 = -1
     let second: i32 = -1
