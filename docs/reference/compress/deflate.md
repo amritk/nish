@@ -11,6 +11,7 @@ import {
   DEFLATE_ERR_BLOCK_TYPE,
   DEFLATE_ERR_DISTANCE,
   DEFLATE_ERR_HUFFMAN,
+  DEFLATE_ERR_LEVEL,
   DEFLATE_ERR_OUTPUT_LIMIT,
   DEFLATE_ERR_STORED_LENGTH,
   DEFLATE_ERR_SYMBOL,
@@ -271,14 +272,17 @@ Where in `out` the stream starts.
 
 <scalar-field name="level" type="i32" required>
 
-How hard to compress, 0 to 9; another level panics.
+How hard to compress, 0 to 9; another level answers
+  `DEFLATE_ERR_LEVEL`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 The index in `out` one past the stream's last byte, or
-  `DEFLATE_NO_ROOM`, as `Deflater.compress` answers.
+  `DEFLATE_NO_ROOM`, as `Deflater.compress` answers; `DEFLATE_ERR_LEVEL`
+  for a level outside 0 to 9, or `DEFLATE_ERR_WINDOW` for a window
+  outside its array, before anything is allocated.
 
 </scalar-field>
 
@@ -493,6 +497,14 @@ more than 286 literal/length or 30 distance codes, or no end-of-block code.
 
 </scalar-card>
 
+<scalar-card title="-17" icon="phosphor/regular/hash">
+
+`DEFLATE_ERR_LEVEL: i32`
+
+`deflateCompress`: a level outside 0 to 9.
+
+</scalar-card>
+
 <scalar-card title="-8" icon="phosphor/regular/hash">
 
 `DEFLATE_ERR_OUTPUT_LIMIT: i32`
@@ -538,8 +550,8 @@ The input ends inside the stream.
 `DEFLATE_ERR_WINDOW: i32`
 
 A window outside its array, or a negative `limit`, from the calls that
-answer it rather than panic: `Inflater.decompress`, `Inflater.inflateAll`
-and the decoders' `decompressRange`.
+answer it rather than panic: `deflateCompress`, `Inflater.decompress`,
+`Inflater.inflateAll` and the decoders' `decompressRange`.
 
 </scalar-card>
 
