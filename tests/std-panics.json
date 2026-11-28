@@ -5,7 +5,7 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 617,
+  "total": 616,
   "explicit": {
     "kept": 357,
     "toFix": 7
@@ -248,8 +248,7 @@
       "slice": 1
     },
     "std/text.ts": {
-      "panic": 1,
-      "slice": 1
+      "panic": 1
     },
     "std/threads.ts": {
       "fault": 2,
@@ -275,7 +274,7 @@
     {
       "module": "std/bytes.ts",
       "function": "copyBytes",
-      "reason": "the copy range must lie inside both arrays; a documented precondition, with tryCopyBytes available for checked copies"
+      "reason": "the copy range must lie inside both arrays; a caller contract, so a call that tests its range first proves it, with tryCopyBytes available for checked copies"
     },
     {
       "module": "std/cli-args.ts",
@@ -1500,7 +1499,7 @@
     {
       "module": "std/text.ts",
       "function": "toFixed",
-      "reason": "digits must be 0 to 100, as documented; it is almost always a literal the caller chose"
+      "reason": "digits must be 0 to 100, as documented; a caller contract, so a call with a constant count proves it"
     },
     {
       "module": "std/threads.ts",
