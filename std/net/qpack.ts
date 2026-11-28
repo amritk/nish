@@ -595,14 +595,26 @@ const qpackPushString = (
   huffman: boolean
 ): void => {
   // Never taken: `encodeLine` passes a window `encodeField` checked, or a whole array.
-  const size: i32 = toI32(src.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
+  // Widened, so the sum of two `i32`s cannot wrap.
+  const stop: i64 = toI64(off) + toI64(len)
+  if (off < 0 || len < 0 || stop > toI64(src.length)) {
     return
   }
-  const coded: i32 = huffman ? hpackHuffmanLength(h, src, off, len) : len
+  // At most the length, so the `i32` holds it exactly; `[off, end)` is the
+  // window, spelled so the bounds prover reads it.
+  const end: i32 = toI32(stop)
+  if (off > end || end > toI32(src.length)) {
+    return
+  }
+  const coded: i32 = huffman ? hpackHuffmanLength(h, src, off, end - off) : len
   if (coded < len) {
     qpackPushInteger(out, flags | huffmanBit, max, toU64(coded))
-    hpackHuffmanEncode(h, src, off, len, out)
+    // `out` may be `src`, so the push may have moved its length: never
+    // past `end` here, as `encodeLine` never passes the array it writes.
+    if (end > toI32(src.length)) {
+      return
+    }
+    hpackHuffmanEncode(h, src, off, end - off, out)
     return
   }
   qpackPushInteger(out, flags, max, toU64(len))
@@ -753,11 +765,17 @@ const qpackReadString = (d: QpackDecoder, src: u8[], huffmanBit: i32, lengthMax:
   // At most `end - start`, so the `i32` holds it exactly.
   const length: i32 = toI32(n)
   // `decode` checked `[at, end)` inside `src`, so a string inside it is too: never taken.
-  const size: i32 = toI32(src.length)
-  if (start < 0 || length < 0 || start > size || length > size - start) {
+  const stop: i64 = toI64(start) + toI64(length)
+  if (start < 0 || length < 0 || stop > toI64(src.length)) {
     return QPACK_REASON_TRUNCATED
   }
-  d.at = toI32(toI64(start) + toI64(length))
+  // At most the length, so the `i32` holds it exactly; `[start, end)` is the
+  // string, spelled so the bounds prover reads it.
+  const end: i32 = toI32(stop)
+  if (start > end || end > toI32(src.length)) {
+    return QPACK_REASON_TRUNCATED
+  }
+  d.at = end
   // `room` never passes the limit it starts at; one that did would be refused like a string past it.
   const room: i64 = d.room
   if (room < 0 || room > toI64(d.maxFieldSectionSize)) {
@@ -771,7 +789,11 @@ const qpackReadString = (d: QpackDecoder, src: u8[], huffmanBit: i32, lengthMax:
   }
   const before: i32 = toI32(d.bytes.length)
   if (huffman) {
-    if (hpackHuffmanDecode(d.huffman, src, start, length, d.bytes) !== HPACK_OK) {
+    // `qpackHuffmanFits` only reads `src`, so it still holds `[start, end)`: never taken.
+    if (end > toI32(src.length)) {
+      return QPACK_REASON_TRUNCATED
+    }
+    if (hpackHuffmanDecode(d.huffman, src, start, end - start, d.bytes) !== HPACK_OK) {
       return QPACK_REASON_HUFFMAN
     }
   } else {

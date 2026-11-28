@@ -1,11 +1,11 @@
 // WebTransport carries HTTP datagrams in QUIC DATAGRAM frames, so turning it
 // on over a QUIC connection that does not take them (`maxDatagramFrameSize`
-// 0) is the program's mistake and panics when the connection is made, with
+// 0) is the program's mistake: the connection starts closing with
+// H3_INTERNAL_ERROR, and its `fault` reads
 //
 //     Http3Connection: WebTransport needs QUIC datagrams, and the QUIC maxDatagramFrameSize is 0
 //
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// which the program prints.
 import { QuicConnection } from "nish/net/quic";
 import { Http3Connection } from "nish/net/http3";
 import { fixedEntropy } from "../net_quic_conn_replay/server";
@@ -18,6 +18,8 @@ export const main = (): i32 => {
   console.log(`the defaults make a connection: ${new Http3Connection(config, quic).webtransport}`);
   limits.datagramFrame = toI64(0);
   const without = new QuicConnection(wtQuicConfig(limits), fixedEntropy());
-  console.log(`unreachable: ${new Http3Connection(config, without).state}`);
+  const refused = new Http3Connection(config, without);
+  console.log(`refused, closing: ${refused.state === 0 ? "no" : "yes"}`);
+  console.log(refused.fault);
   return 0;
 };

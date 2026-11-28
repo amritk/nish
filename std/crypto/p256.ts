@@ -5104,8 +5104,8 @@ const p256WipeSignScratch = (sc: P256SignScratch): void => {
  * `p256SignSha256` of `msg[off .. off + len)` in `scratch`, written as `r || s`
  * at `out[at .. at + 64)`: the same 64 bytes `p256SignSha256` answers for the
  * same key and message. Answers `false`, writing nothing, for a private key
- * `p256PublicKey` would refuse. A message or signature window outside its
- * array panics before anything is read.
+ * `p256PublicKey` would refuse, and for a message or signature window outside
+ * its array, before the key or the message is read.
  *
  * It runs inside an arena block of its own and stores nothing, so a signature
  * leaves the arena where it was; every secret the scratch held — RFC 6979's
@@ -5119,7 +5119,7 @@ const p256WipeSignScratch = (sc: P256SignScratch): void => {
  * @param len The message's length in bytes.
  * @param out The array the signature is written into.
  * @param at Where the 64 bytes start in `out`.
- * @returns `true` once the signature is written, `false` for a refused key,
+ * @returns `true` once the signature is written, `false` for a refused key or window,
  *   for a scratch whose arrays a hashing step refuses (which
  *   `new P256SignScratch()` never builds), or when RFC 6979 finds no usable
  *   nonce within 64 rounds.
@@ -5133,11 +5133,8 @@ export const p256SignSha256Into = (
   out: u8[],
   at: i32
 ): boolean => {
-  if (!p256WindowFits(toI32(msg.length), off, len)) {
-    panic("p256SignSha256Into: the message window is outside its array")
-  }
-  if (!p256WindowFits(toI32(out.length), at, P256_SIGNATURE_SIZE)) {
-    panic("p256SignSha256Into: the signature window is outside its array")
+  if (!p256WindowFits(toI32(msg.length), off, len) || !p256WindowFits(toI32(out.length), at, P256_SIGNATURE_SIZE)) {
+    return false
   }
   // Whether the table is built yet is public: it is the first signature or not. It
   // is built before the arena opens, so it outlives this call.

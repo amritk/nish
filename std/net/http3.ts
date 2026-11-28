@@ -418,13 +418,15 @@ const http3CapFault = (what: string, value: i64, low: i64, high: i64): string =>
  * first broken one named.
  */
 const http3ConnectionFault = (config: Http3Config, quic: QuicConnection): string => {
-  const half: i64 = toI64(quic.streams.bufferSize / 2)
+  // The most a section may be: half a buffer less a frame header. Widened
+  // from two `i32`s, so the difference cannot wrap.
+  const room: i64 = toI64(quic.streams.bufferSize / 2) - toI64(H3_HEAD)
   const bidi: i64 = quic.streams.maxBidi
   // A HEADERS frame is read once all of it is in the stream's buffer, and QUIC
   // gives more credit only once half a buffer has been read, so the frame
   // may be at most half a buffer, its header aside, or it could stall.
   const caps: string[] = [
-    http3CapFault("maxFieldSectionSize", toI64(config.maxFieldSectionSize), toI64(1), half - toI64(H3_HEAD)),
+    http3CapFault("maxFieldSectionSize", toI64(config.maxFieldSectionSize), toI64(1), room),
     http3CapFault("the QUIC bidirectional stream limit", bidi, toI64(0), toI64(1024)),
     http3CapFault("bodyChunk", toI64(config.bodyChunk), toI64(1), toI64(H3_MAX_CHUNK)),
     http3CapFault("writeChunk", toI64(config.writeChunk), toI64(1), toI64(H3_MAX_CHUNK)),
@@ -1459,13 +1461,14 @@ export class Http3Connection {
         if (n < 0) {
           return this.fail(H3_CLOSED_CRITICAL_STREAM)
         }
-        if (n > toI32(this.data.length)) {
+        const data: u8[] = this.data
+        if (n > toI32(data.length)) {
           return this.fail(H3_INTERNAL_ERROR) // never: `readData` reads at most the buffer it fills
         }
         const result: i64 =
           phase === H3_PHASE_ENCODER
-            ? this.decoder.receiveEncoderStream(this.data, H3_ZERO, n)
-            : this.encoder.receiveDecoderStream(this.data, H3_ZERO, n)
+            ? this.decoder.receiveEncoderStream(data, 0, n)
+            : this.encoder.receiveDecoderStream(data, 0, n)
         if (result !== QPACK_OK) {
           return this.fail(result)
         }
@@ -2274,10 +2277,11 @@ export class Http3Connection {
    * checks it there.
    */
   private fieldSection(k: i32, id: i64, length: i32): i32 {
-    if (length < 0 || length > toI32(this.section.length)) {
+    const section: u8[] = this.section
+    if (length < 0 || length > toI32(section.length)) {
       return this.fail(H3_INTERNAL_ERROR) // never: `requestStep` passes a payload it holds whole in `section`
     }
-    const result: i64 = this.decoder.decode(this.section, H3_ZERO, length)
+    const result: i64 = this.decoder.decode(section, 0, length)
     if (k < 0 || k >= toI32(this.phase.length)) {
       return this.fail(H3_INTERNAL_ERROR) // never: `requestStep` holds a slot of the table, which nothing resizes
     }

@@ -224,17 +224,6 @@ const QUIC_LISTENER_FROM: i32 = 0
 export const QUIC_LISTENER_ANSWER_SIZE: i32 = QUIC_CONN_DATAGRAM_SIZE
 
 /**
- * Panics unless `[at, at + len)` lies inside `datagram`. In the window contract's shape
- * (`src/window-contract.ts`), so a caller that proved the window has proved this.
- */
-const quicListenerCheckWindow = (what: string, datagram: u8[], at: i32, len: i32): void => {
-  const size: i32 = toI32(datagram.length)
-  if (at < 0 || len < 0 || at > size || len > size - at) {
-    panic(`${what}: the window [${at}, ${at} + ${len}) is outside a datagram of ${size} bytes`)
-  }
-}
-
-/**
  * What `QuicListener.handleWindow` decided about one datagram: `kind` is a
  * `QUIC_LISTEN_*`, and `reply` the datagram to send back, empty when there
  * is none. For `QUIC_LISTEN_ACCEPT` after a Retry, `retried` is set and
@@ -553,7 +542,7 @@ export class QuicListener {
    * whose arrays are refilled in their own room. Answers `answer.kind`. See
    * the module header for the rules; nothing a peer sends makes it panic,
    * and nothing it does keeps arena memory. A window outside `datagram` is
-   * the caller's mistake, and panics.
+   * dropped unread, with no reply.
    *
    * @param datagram The array the datagram lies in; read, not kept.
    * @param at The index in `datagram` of its first byte.
@@ -566,12 +555,16 @@ export class QuicListener {
    *   `QUIC_LISTEN_RETRY`, `QUIC_LISTEN_INVALID_TOKEN` or `QUIC_LISTEN_STATELESS_RESET`.
    */
   handleWindow(datagram: u8[], at: i32, len: i32, address: u8[], now: i64, answer: QuicListenerAnswer): i32 {
-    quicListenerCheckWindow("QuicListener.handleWindow", datagram, at, len)
     answer.kind = QUIC_LISTEN_DROP
     answer.retried = false
     quicListenerResize(answer.reply, 0)
     quicListenerResize(answer.originalDcid, 0)
     quicListenerResize(answer.retryScid, 0)
+    // `[at, at + len)` inside `datagram`: `p256WindowFits`' test. Outside it,
+    // nothing is read and nothing is answered.
+    if (at < 0 || len < 0 || at > toI32(datagram.length) - len) {
+      return QUIC_LISTEN_DROP
+    }
     if (now > this.now) {
       this.now = now
     }
