@@ -432,7 +432,12 @@ const http3ConnectionFault = (config: Http3Config, quic: QuicConnection): string
     http3CapFault("writeChunk", toI64(config.writeChunk), toI64(1), toI64(H3_MAX_CHUNK)),
     http3CapFault("the QUIC unidirectional stream limit", quic.streams.maxUni, toI64(3), toI64(1024)),
     http3CapFault("the QUIC local stream limit", quic.streams.localStreams, toI64(3), toI64(1024)),
-    http3CapFault("webtransportSessions", toI64(config.webtransportSessions), toI64(0), toI64(H3_MAX_SESSIONS)),
+    http3CapFault(
+      "webtransportSessions",
+      toI64(config.webtransportSessions),
+      toI64(0),
+      toI64(H3_MAX_SESSIONS)
+    ),
     http3CapFault("resetBudget", toI64(config.resetBudget), toI64(0), toI64(2147483647)),
     http3CapFault("idleTimeout", toI64(config.idleTimeout), toI64(1), toI64(2147483647)),
     http3CapFault("headTimeout", toI64(config.headTimeout), toI64(1), toI64(2147483647)),

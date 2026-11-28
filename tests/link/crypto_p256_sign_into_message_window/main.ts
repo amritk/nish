@@ -1,7 +1,8 @@
 // A message window that runs past its array is refused by `p256SignSha256Into`
-// (it answers false) before the key or the message is read, rather than
-// signing the part that fits. The key here is a valid scalar, 1, so only the
-// window check refuses the call; the signature array keeps its bytes.
+// (it answers false) before any nonce is derived, rather than signing the part
+// that fits: `p256ShaInto` tests the window before it hashes. The key here is a
+// valid scalar, 1, so only the window test refuses the call; the signature
+// array keeps its bytes.
 import { Secret, secret, wipe } from "nish:secret";
 import { P256SignScratch, p256SignSha256Into } from "nish/crypto/p256";
 

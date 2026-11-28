@@ -5104,8 +5104,9 @@ const p256WipeSignScratch = (sc: P256SignScratch): void => {
  * `p256SignSha256` of `msg[off .. off + len)` in `scratch`, written as `r || s`
  * at `out[at .. at + 64)`: the same 64 bytes `p256SignSha256` answers for the
  * same key and message. Answers `false`, writing nothing, for a private key
- * `p256PublicKey` would refuse, and for a message or signature window outside
- * its array, before the key or the message is read.
+ * `p256PublicKey` would refuse, for a signature window outside `out` before
+ * anything is read, and for a message window outside `msg` before any nonce
+ * is derived (`p256ShaInto`'s test).
  *
  * It runs inside an arena block of its own and stores nothing, so a signature
  * leaves the arena where it was; every secret the scratch held — RFC 6979's
@@ -5133,7 +5134,7 @@ export const p256SignSha256Into = (
   out: u8[],
   at: i32
 ): boolean => {
-  if (!p256WindowFits(toI32(msg.length), off, len) || !p256WindowFits(toI32(out.length), at, P256_SIGNATURE_SIZE)) {
+  if (!p256WindowFits(toI32(out.length), at, P256_SIGNATURE_SIZE)) {
     return false
   }
   // Whether the table is built yet is public: it is the first signature or not. It
