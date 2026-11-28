@@ -937,7 +937,10 @@ const needsTypes = (node: Node): boolean => {
   }
   if (node.kind === NodeKind.Call && node.children.length > 0) {
     const callee = node.children[0]
-    if (callee.kind === NodeKind.Ident && isBuiltinFunction(callee.text)) {
+    // `misuse` is written as it is spelled whatever it resolves to: the
+    // `nish:panic` one is renamed in its import (`misuseImports`), so its
+    // spelling needs no types, and a module's own `misuse` is any call.
+    if (callee.kind === NodeKind.Ident && callee.text !== "misuse" && isBuiltinFunction(callee.text)) {
       return true
     }
   }

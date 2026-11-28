@@ -38,8 +38,15 @@ it.
 A `panic` in `pick` would be refused under the default rule. `misuse` is
 allowed, as running out of memory is: `--emit-panics` lists the call as a
 `misuse` site with `allowed: true`, and a caller in your package or in another
-one may call `pick` without a proof. The import is the opt-in: `misuse` is
-not a global, and a call without the import is an error.
+one may call `pick` without a proof. That is the allowance: a caller of
+`pick`, even one that passes `2` and certainly ends in the `misuse`, lists no
+panic of its own. The import is the opt-in: `misuse` is not a global, and a
+call without the import is an error. A function of your own named `misuse` is
+an ordinary function: a call to it is checked like any call, and a `panic` in
+its body counts against its callers.
+
+The IR's table of panic sites records a `misuse` call as a `panic` site, since
+it lowers exactly as `panic` does; only `--emit-panics` tells the two apart.
 
 Use it only for a broken contract, never for bad input. A length read from a
 file, a field from the network or a line a user typed can be wrong in a
