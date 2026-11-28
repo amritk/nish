@@ -197,6 +197,7 @@ export const relayParseArgs = (o: RelayOptions, argv: readonly string[], from: i
     }
   }
   const path: string = o.path
+  // biome-ignore lint/style/useExplicitLengthCheck: `< 1` is the form that proves `charCodeAt(0)` below; the prover does not read `=== 0`
   if (path.length < 1 || path.charCodeAt(0) !== 47) {
     o.error = `bad path ${o.path}: a path starts with /`
   }

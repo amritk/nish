@@ -150,6 +150,7 @@ export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | 
       continue
     }
     const serial: u8[] = new Array<u8>(16)
+    // biome-ignore lint/style/useExplicitLengthCheck: `< 1` is the form that proves `serial[0]` below; the prover does not read `=== 0`
     if (!crypto.tryGetRandomValues(serial) || serial.length < 1) {
       wipe(key)
       id.error = "could not mint a self-signed certificate: the system could not supply entropy"
@@ -188,7 +189,7 @@ export const relayLoadPem = (source: RelaySource, id: RelayIdentity): Secret<u8[
   }
   const read: u8[][] | null = pemToDer(certText, "CERTIFICATE")
   const chain: u8[][] = read === null ? [] : read
-  if (chain.length < 1) {
+  if (chain.length === 0) {
     id.error = `${source.cert} holds no certificate; it is empty or still being written`
     return null
   }

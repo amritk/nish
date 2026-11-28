@@ -256,10 +256,21 @@ export const relayEncodeHelloOk = (out: u8[], at: i32, sessionId: i64, maxPayloa
  * buffer never leaks the previous payload into this one's length.
  */
 export const relayEncodeData = (out: u8[], at: i32, seq: i32, buf: u8[], off: i32, len: i32): i32 => {
-  if (off < 0 || off > RELAY_WINDOW_MAX || len < 0 || len > RELAY_WINDOW_MAX || off + len > toI32(buf.length)) {
+  if (
+    off < 0 ||
+    off > RELAY_WINDOW_MAX ||
+    len < 0 ||
+    len > RELAY_WINDOW_MAX ||
+    off + len > toI32(buf.length)
+  ) {
     return -1
   }
-  if (at < 0 || at > RELAY_WINDOW_MAX || at + RELAY_DATA_HEADER + len > toI32(out.length) || at + 2 >= toI32(out.length)) {
+  if (
+    at < 0 ||
+    at > RELAY_WINDOW_MAX ||
+    at + RELAY_DATA_HEADER + len > toI32(out.length) ||
+    at + 2 >= toI32(out.length)
+  ) {
     return -1
   }
   out[at] = toU8(RELAY_DATA)

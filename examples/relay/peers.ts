@@ -180,7 +180,11 @@ export class RelayPeers {
     // Backward-shift deletion: pull later rows of the run back over the hole.
     let hole: i32 = r
     let next: i32 = relayPeerNext(r, rows)
-    for (let probe: i32 = 0; probe < rows && next >= 0 && next < toI32(counts.length) && counts[next] !== 0; probe++) {
+    for (
+      let probe: i32 = 0;
+      probe < rows && next >= 0 && next < toI32(counts.length) && counts[next] !== 0;
+      probe++
+    ) {
       const home: i32 = this.home(this.keyOf(next))
       // `next` may move into `hole` when its home is not cyclically within (hole, next].
       const between: boolean = hole <= next ? home > hole && home <= next : home > hole || home <= next

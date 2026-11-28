@@ -192,7 +192,7 @@ const relayConfigFault = (config: RelayConfig): string => {
     relayCheck("maxDatagramsPerSecond", toI64(config.maxDatagramsPerSecond), 1, 1000000),
     relayCheck("helloTimeout", config.helloTimeout, 1, RELAY_QUIC_IDLE),
     relayCheck("idleTimeout", config.idleTimeout, 1, RELAY_QUIC_IDLE),
-    relayCheck("statsInterval", config.statsInterval, 1, RELAY_KEEP_ALIVE)
+    relayCheck("statsInterval", config.statsInterval, 1, RELAY_KEEP_ALIVE),
   ]
   for (const fault of faults) {
     if (fault.length > 0) {
@@ -200,6 +200,7 @@ const relayConfigFault = (config: RelayConfig): string => {
     }
   }
   const path: string = config.path
+  // biome-ignore lint/style/useExplicitLengthCheck: `< 1` is the form that proves `charCodeAt(0)` below; the prover does not read `=== 0`
   if (path.length < 1 || path.charCodeAt(0) !== 0x2f) {
     return `Relay: the path "${path}" does not start with /`
   }
@@ -1163,7 +1164,14 @@ export class Relay {
     const length: i32 = this.batchLength
     const count: i32 = this.batchCount
     // `pump` drops a payload past `MAX_PAYLOAD_BYTES` and a batch holds fewer than `RELAY_BATCH`, so both sums fit.
-    if (length < 0 || length > RELAY_BATCH_BYTES || count < 0 || count >= RELAY_BATCH || len < 0 || len > RELAY_PAYLOAD_MAX) {
+    if (
+      length < 0 ||
+      length > RELAY_BATCH_BYTES ||
+      count < 0 ||
+      count >= RELAY_BATCH ||
+      len < 0 ||
+      len > RELAY_PAYLOAD_MAX
+    ) {
       return
     }
     quicPacketCopy(this.batch, length, buf, off, len)
@@ -1371,13 +1379,7 @@ export class Relay {
       // STATS carries the round trip in 32 bits of microseconds, so one past 71 minutes reads as the top.
       const smoothed: i64 = this.server.quic(slot).recovery.smoothedRtt
       const rtt: i64 = smoothed >= 0 && smoothed < 4294967 ? smoothed * 1000 : RELAY_U32
-      const n: i32 = relayEncodeStats(
-        this.out,
-        RELAY_ZERO,
-        rtt,
-        row.fromClient,
-        row.fromUpstream
-      )
+      const n: i32 = relayEncodeStats(this.out, RELAY_ZERO, rtt, row.fromClient, row.fromUpstream)
       const wt: WebTransport | null = this.wt(slot)
       if (wt !== null) {
         wt.sendDatagram(row.session, this.out, RELAY_ZERO, n)
