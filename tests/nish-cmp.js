@@ -1460,6 +1460,17 @@ const tryRandom = () =>
     why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
   }))
 
+/** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
+const DEFLATE_WINDOW = "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array"
+const deflateWindow = () => [
+  {
+    program: "tests/link/compress_decompress_window/main.ts",
+    file: "exit",
+    changelog: DEFLATE_WINDOW,
+    why: "the program calls deflateDecompress under the default no-panic rule, which the candidate compiles because Inflater.decompress answers DEFLATE_ERR_WINDOW, and the reference refuses",
+  },
+]
+
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
 const exportedBindings = () =>
@@ -16046,6 +16057,7 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...tryRandom(),
+  ...deflateWindow(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),
