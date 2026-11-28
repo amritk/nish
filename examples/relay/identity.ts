@@ -48,6 +48,10 @@ export const SELF_SIGNED_DAYS: i32 = 13
 /** Milliseconds in a day. */
 export const MILLIS_PER_DAY: i64 = 86400000
 
+/** i64's largest value, 2^63 - 1, spelt as arithmetic over exact literals. */
+const RELAY_I64_HALF: i64 = 2147483648 * 2147483648
+const RELAY_I64_MAX: i64 = RELAY_I64_HALF - 1 + RELAY_I64_HALF
+
 /** The common name the self-signed certificate carries. */
 const RELAY_COMMON_NAME: string = "localhost"
 
@@ -111,6 +115,21 @@ export const relayDottedHex = (bytes: u8[]): string => {
 }
 
 /**
+ * The Unix millisecond `SELF_SIGNED_DAYS` after `wall`. A clock before 1970
+ * counts from 0, and one so late the sum would pass i64 answers i64's
+ * largest value: the room left below it is a difference that always fits.
+ */
+const relayExpiry = (wall: i64): i64 => {
+  const span: i64 = toI64(SELF_SIGNED_DAYS) * MILLIS_PER_DAY
+  const from: i64 = wall < 0 ? 0 : wall
+  if (from < 0 || span < 0) {
+    return span
+  }
+  const left: i64 = RELAY_I64_MAX - from - span
+  return left < 0 ? RELAY_I64_MAX : RELAY_I64_MAX - left
+}
+
+/**
  * A fresh P-256 key and a self-signed certificate for it, valid from `wall`
  * for `SELF_SIGNED_DAYS`, into `id` with its hash: the key, or `null` with
  * `id.error` set.
@@ -118,15 +137,24 @@ export const relayDottedHex = (bytes: u8[]): string => {
 export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | null => {
   for (let attempt: i32 = 0; attempt < 8; attempt++) {
     const raw: u8[] = new Array<u8>(32)
-    crypto.getRandomValues(raw)
+    const drawn: boolean = crypto.tryGetRandomValues(raw)
     const key: Secret<u8[]> = secret(raw)
+    if (!drawn) {
+      wipe(key)
+      id.error = "could not mint a self-signed certificate: the system could not supply entropy"
+      return null
+    }
     // A scalar of zero or past the order is no key; one in 2^32 draws.
     if (p256PublicKey(key) === null) {
       wipe(key)
       continue
     }
     const serial: u8[] = new Array<u8>(16)
-    crypto.getRandomValues(serial)
+    if (!crypto.tryGetRandomValues(serial) || serial.length < 1) {
+      wipe(key)
+      id.error = "could not mint a self-signed certificate: the system could not supply entropy"
+      return null
+    }
     serial[0] = toU8((toI32(serial[0]) & 0x7f) | 0x01)
     const der: u8[] | null = x509MintSelfSigned(key, RELAY_COMMON_NAME, wall, SELF_SIGNED_DAYS, serial)
     if (der === null) {
@@ -137,7 +165,7 @@ export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | 
     id.chain = [der]
     id.pinned = true
     id.hash = relayDottedHex(x509CertificateHash(der))
-    id.expiresAt = wall + toI64(SELF_SIGNED_DAYS) * MILLIS_PER_DAY
+    id.expiresAt = relayExpiry(wall)
     id.error = ""
     return key
   }
@@ -158,8 +186,9 @@ export const relayLoadPem = (source: RelaySource, id: RelayIdentity): Secret<u8[
     id.error = `could not load ${source.cert} and ${source.key}: ${certText === null ? source.cert : source.key} cannot be read`
     return null
   }
-  const chain: u8[][] | null = pemToDer(certText, "CERTIFICATE")
-  if (chain === null || toI32(chain.length) === 0) {
+  const read: u8[][] | null = pemToDer(certText, "CERTIFICATE")
+  const chain: u8[][] = read === null ? [] : read
+  if (chain.length < 1) {
     id.error = `${source.cert} holds no certificate; it is empty or still being written`
     return null
   }
@@ -171,7 +200,7 @@ export const relayLoadPem = (source: RelaySource, id: RelayIdentity): Secret<u8[
   // A pair that each parse but do not belong together, say one file copied
   // before the other, would sign every handshake with a key the certificate
   // does not name: refused like a pair that does not load.
-  const leaf: X509Certificate | null = x509ParseCertificate(chain[0])
+  const leaf: X509Certificate | null = x509ParseCertificate(chain.length > 0 ? chain[0] : [])
   const pub: u8[] | null = p256PublicKey(key)
   if (leaf === null || !leaf.p256 || pub === null || !timingSafeEqual(pub, leaf.publicKey)) {
     wipe(key)

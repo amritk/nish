@@ -75,14 +75,13 @@ const CERT_POLL_INTERVAL: i64 = 60000
 const USAGE: string =
   "usage: relay [--port N] [--bind ADDR] [--path /P] [--secret S] [--cert-out FILE] [--cert PEM --key PEM] [--san NAME]... [--offload]\n"
 
-/** `n` bytes of entropy. */
-const random = (n: i32): u8[] => {
+/** `n` bytes of entropy, or `null` when the system cannot supply them. */
+const random = (n: i32): u8[] | null => {
   const out: u8[] = []
   while (toI32(out.length) < n) {
     out.push(toU8(0))
   }
-  crypto.getRandomValues(out)
-  return out
+  return crypto.tryGetRandomValues(out) ? out : null
 }
 
 /** The monotonic clock in milliseconds. */
@@ -215,6 +214,15 @@ export const main = (): i32 => {
     )
   }
 
+  // Drawn before the socket is bound, so a draw that fails leaves nothing open.
+  const tokenKey: u8[] | null = random(QUIC_CONN_STATIC_KEY_SIZE)
+  const resetKey: u8[] | null = random(QUIC_CONN_STATIC_KEY_SIZE)
+  const listenerEntropy: u8[] | null = random(QUIC_LISTENER_ENTROPY_SIZE)
+  if (tokenKey === null || resetKey === null || listenerEntropy === null) {
+    writeError("[relay] the system could not supply entropy: refusing to run\n")
+    wipe(key)
+    return 1
+  }
   const fd: i32 = bindClient(o)
   if (fd < 0) {
     wipe(key)
@@ -223,12 +231,8 @@ export const main = (): i32 => {
   const config = new RelayConfig()
   config.path = o.path
   config.offload = o.offload
-  const quicConfig = relayQuicConfig(
-    id.chain,
-    random(QUIC_CONN_STATIC_KEY_SIZE),
-    random(QUIC_CONN_STATIC_KEY_SIZE)
-  )
-  const relay = new Relay(config, quicConfig, fd, new GrantVerifier(), random(QUIC_LISTENER_ENTROPY_SIZE))
+  const quicConfig = relayQuicConfig(id.chain, tokenKey, resetKey)
+  const relay = new Relay(config, quicConfig, fd, new GrantVerifier(), listenerEntropy)
   // The grant secret's bytes, held from here to the last `wipe` and exposed only to the HMAC.
   const grantKey: Secret<u8[]> = secret(httpFieldBytes(o.secret))
   // Without the signal descriptor SIGINT and SIGTERM would kill the process and no session would be
