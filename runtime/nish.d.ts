@@ -737,6 +737,26 @@ declare function geteuid(): i64;
  */
 declare function isExecutableSync(path: string): boolean;
 
+// ---- Misuse (`nish:panic`) ---------------------------------------------------
+//
+// Declared as a global, as the `nish:unsafe` functions below are, so `tsc`
+// reads a program that names it, but `nish` refuses a call that is not
+// imported from `nish:panic`: the import is the module's visible opt-in. The
+// refusal reads `` `misuse` is a `nish:panic` name and is used only through an
+// import of it ``. A user function of the same name, with no import, is the
+// user's.
+
+/**
+ * `message` and a newline to stderr, then exit 1, as `panic` does: called
+ * only through an import of `nish:panic`, where it is an allowed `misuse`
+ * site in the no-panic scope (`--deny-misuse` refuses it). Statement
+ * position, and it terminates control flow. Capability: none.
+ *
+ * @param message what the caller got wrong; a string the program fixes.
+ * @returns never: the program ends.
+ */
+declare function misuse(message: string): never;
+
 // ---- Unsafe (`nish:unsafe`) --------------------------------------------------
 //
 // Declared as globals so `tsc` reads a program that imports them, as every

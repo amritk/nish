@@ -3724,7 +3724,7 @@ if (!only || "misuse".includes(only)) {
   const generic = write(
     "generic.ts",
     "const misuse = (message: string): i32 => message.length;\n\n" +
-      'function viaMisuse<T>(x: T): i32 {\n  return misuse("never");\n}\n\n' +
+      'const viaMisuse = <T>(x: T): i32 => {\n  return misuse("never");\n};\n\n' +
       'class Box<T> {\n  viaMisuse(): i32 {\n    return misuse("never");\n  }\n}\n\n' +
       'export const main = (): i32 => {\n  console.log(misuse("four"));\n  return 0;\n};\n'
   )
@@ -3736,6 +3736,27 @@ if (!only || "misuse".includes(only)) {
     "misuse: --emit-ts writes a generic body that calls a module's own misuse as spelled, not as a stub",
     genericText.split('return misuse("never");').length === 3 && !genericText.includes("a generic no instance reaches"),
     `exit ${gts.status}\n${gts.stderr}\n${genericText}`
+  )
+
+  const astRun = spawnNish([alias, "--emit-ast", "--deny-misuse"], { cwd: root, encoding: "utf8" })
+  check(
+    "misuse: --emit-ast refuses --deny-misuse, which reports on a checked program, with exit 2",
+    astRun.status === 2 && astRun.stderr.includes("`--deny-misuse` reports on a checked program"),
+    shown(astRun)
+  )
+
+  const misuseCase = path.join(root, "tests/cases/misuse_panic.ts")
+  const irOf = (extra) => {
+    const out = path.join(dir, `misuse_panic${extra.length}.ll`)
+    const built = spawnNish([misuseCase, "-o", out, "--allow-panics", ...extra], { cwd: root, encoding: "utf8" })
+    return built.status === 0 && fs.existsSync(out) ? fs.readFileSync(out, "utf8") : `exit ${built.status}\n${built.stderr}`
+  }
+  const irPlain = irOf([])
+  const irDenied = irOf(["--deny-misuse"])
+  check(
+    "misuse: --deny-misuse changes only the check: misuse_panic's IR is byte-identical with and without it",
+    irPlain.startsWith("; ") && irPlain === irDenied,
+    `${irPlain.slice(0, 400)}\n---\n${irDenied.slice(0, 400)}`
   )
 }
 

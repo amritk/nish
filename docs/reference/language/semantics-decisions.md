@@ -1748,6 +1748,17 @@ each is an `ffi-null` site above)
   that word, so it is listed with `"allowed": true` and, like `oom`, never
   makes a function one that may panic (`tests/cases/deny_panics_unsafe`)
 
+**`misuse`**: a call to `misuse` from `nish:panic`
+([`nish:panic`](builtins.md#nishpanic-a-panic-for-misuse)): a panic its author states
+only a wrong program reaches
+
+- *What proves it away:* nothing, and nothing needs to: the `nish:panic`
+  import its module must write is the opt-in, so it is listed with
+  `"allowed": true` and, like `oom`, never makes a function one that may
+  panic (`tests/cases/misuse_panic`). Under `--deny-misuse` it is still listed
+  as `misuse`, with no `"allowed"`, and is refused as a `panic` would be
+  (`tests/cases/misuse_denied`)
+
 **`oom`**: an arena allocation: the out-of-memory exit
 
 - *What proves it away:* nothing, and nothing needs to: it is listed with
@@ -1781,7 +1792,7 @@ each is an `ffi-null` site above)
   one function per line in module and declaration order, each
   `{"name","symbol","module","line","panics"}`, where `symbol` is the
   function's LLVM name; per site `{"kind","line","column"}` and then
-  `"proven"` for a check, `"callee","via"` for `call` and `"allowed": true` for `oom` and `unchecked`. Lines and
+  `"proven"` for a check, `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
@@ -1877,7 +1888,7 @@ performance warning about the same check is not printed beside the error.
   refused: every allocation can fail and no guard prevents it. Stack overflow
   is a fault the operating system raises, with no check in the IR to refuse.
   So a module in the scope cannot *panic* except by running out of memory or
-  through a `misuse` call its author wrote, and that is the whole claim. Nor can it reach undefined behaviour through a
+  through a `misuse` call, its own or a dependency's, and that is the whole claim. Nor can it reach undefined behaviour through a
   check the compiler left out, except where a `nish:unsafe` import says so.
 - The scope changes no byte of the IR: a program the default accepts is the
   one `--allow-panics` compiles. `--emit-ast`, which stops before the checker,

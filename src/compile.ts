@@ -1482,10 +1482,12 @@ const commandMain = (): number => {
   // fact about a checked program too, and the file would never be written,
   // nor a site refused. Only a scope the line asked for is refused: the
   // default one is skipped without a word, as every other check is.
-  if (emitAst && (opts.emitPanics.length > 0 || opts.denyPanicsFlag)) {
-    console.error(
-      `compile: \`${opts.denyPanicsFlag ? "--deny-panics" : "--emit-panics"}\` reports on a checked program, and --emit-ast stops before the check`
-    )
+  if (emitAst && (opts.emitPanics.length > 0 || opts.denyPanicsFlag || opts.denyMisuse)) {
+    let flag = opts.denyMisuse ? "--deny-misuse" : "--emit-panics"
+    if (opts.denyPanicsFlag) {
+      flag = "--deny-panics"
+    }
+    console.error(`compile: \`${flag}\` reports on a checked program, and --emit-ast stops before the check`)
     return 2
   }
   if (emitAst) {
