@@ -362,7 +362,7 @@ const oneAddress = (t: Suite): void => {
   rig.settle(n32(50));
   let held: i32 = 0;
   for (let slot: i32 = 0; slot < rig.relay.size(); slot++) {
-    const state: i32 = rig.relay.states[slot];
+    const state: i32 = rig.relay.state(slot);
     held = held + (state !== RELAY_FREE && state !== RELAY_CLOSING ? 1 : 0);
   }
   t.ok("handshakes alone from one address take no more global places than its cap of 2", rig.relay.live <= n32(2));
