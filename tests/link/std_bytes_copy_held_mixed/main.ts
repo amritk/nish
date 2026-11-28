@@ -6,7 +6,7 @@
 // for every caller and `copy3`'s proven call is refused too. A std module with
 // an untested call (`nish/compress/gzip`, serve, postgres, the HTTP server)
 // does the same to any program that imports it. This pins that result until
-// stage s1b of std panics downstream (#2471) fixes it, when the first error
+// stage s1b of std panics downstream (#2471) fixes it, when the only error
 // line goes. `done.ts` is only the cross-module call every linked case makes.
 import { copyBytes } from "nish/bytes"
 import { done } from "./done"

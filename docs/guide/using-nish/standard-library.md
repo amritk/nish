@@ -347,10 +347,10 @@ total: 60.00
 
 `digits` is 0 to 100, and any other count panics
 (`toFixed: digits must be 0 to 100`). The range is a contract the caller
-proves: under `--deny-panics`, a constant count from 0 to 100 compiles, and a
-count the compiler cannot bound to that range is refused at the call. `NaN`, the infinities and a number of
-magnitude `1e21` or more print as a template hole prints them, as JavaScript
-does. The answers are the same compiled and under Node.
+proves: under `--deny-panics`, a call with a constant count from 0 to 100
+compiles, and any other call is refused at the call. `NaN`, the infinities and
+a number of magnitude `1e21` or more print as a template hole prints them, as
+JavaScript does. The answers are the same compiled and under Node.
 
 `asciiUpper(text)` and `asciiLower(text)` change the letters `a` to `z` and
 `A` to `Z` and nothing else, so every other byte, the bytes of `é` and `ß`
@@ -2891,10 +2891,14 @@ The runs never panic: `to` is clamped to the array and `from` to `to`, so a
 range past the end answers the end. `copyBytes` panics with
 `copyBytes: the range lies outside an array` if either window does not fit,
 before it writes anything. The ranges are a contract the caller proves: under
-`--deny-panics`, a call whose caller first tests that `count`, `at` and `from`
-are not negative and that both windows fit compiles, and any other call is
-refused at the call. `tryCopyBytes` is the checked form: it answers `false`
-there instead, so it needs no proof.
+`--deny-panics`, a call with a constant `count` whose caller first tests that
+`at` and `from` are not negative and that both windows fit compiles, and any
+other call is refused at the call. The proof is not yet held call by call: one
+`copyBytes` call nothing proves anywhere in the program, including those inside
+`nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres` and
+`nish/net/http-server`, has every `copyBytes` call refused, the proven ones
+too. `tryCopyBytes` is the checked form: it answers `false` there instead, so
+it needs no proof.
 `skipJsonText` stops at a quote, a backslash, a
 control byte or the first byte of a malformed UTF-8 sequence — the byte your
 decoder has to look at next. `skipJsonPlain` stops at a quote, a backslash or a
