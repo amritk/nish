@@ -1,8 +1,10 @@
 // The json readers std-panics stage S3 names compile under `--deny-panics`
 // (`args`): jsonField and jsonFields (through jsonKeyEquals, jsonValueText,
 // jsonUnescape and jsonHex4), JsonTokenizer.isIntegral (through
-// jsonTokDigitsExceed) and JsonDocument.isIntegral. A call that reaches an
-// unproven site in any of them refuses this compile.
+// jsonTokDigitsExceed, on the numbers with an exponent) and
+// JsonDocument.isIntegral. A call that reaches an unproven site in any of
+// them refuses this compile, and `expected.panics` fails on a site that
+// moves, drops or turns unproven.
 import { jsonField, jsonFields } from "nish/json";
 import { JsonTokenizer, JsonLimits, JSON_TOK_NUMBER } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
@@ -24,7 +26,7 @@ export const main = (): number => {
     console.log(v === null ? "null" : v);
   }
 
-  const src = bytes("[123456789012345678901, 1.0, 2.5]");
+  const src = bytes("[123456789012345678901, 1.0, 2.5, 1.5e3, 1.25e1, 1e-2, 100e-2]");
   const tok = new JsonTokenizer(src, 0, src.length, new JsonLimits());
   let kind = tok.next();
   while (kind !== 0) {
