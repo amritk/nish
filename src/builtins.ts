@@ -1620,7 +1620,9 @@ export const terminatesControlFlow = (ctx: CheckContext, expr: Node): boolean =>
     const imported = ctx.program.builtinImport(callee.text)
     if (imported !== null) {
       return (
-        imported.canonical === "process.exit" || imported.canonical === "panic" || imported.canonical === "misuse"
+        imported.canonical === "process.exit" ||
+        imported.canonical === "panic" ||
+        imported.canonical === "misuse"
       )
     }
     return callee.text === "panic" && ctx.signature("panic") === null
