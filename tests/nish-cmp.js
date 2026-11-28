@@ -1468,7 +1468,25 @@ const s8bEntropy = () =>
     file: "main.h",
     changelog: S8B_ENTROPY,
     why: "Http3Server gains the `starved` counter of Initials dropped while the entropy source fails, so the header laying it out has one more field and renumbers the ones after it",
-  }))
+  })).concat(
+    [
+      "gzip.ll",
+      "hkdf.ll",
+      "hmac.ll",
+      "hpack.ll",
+      "http-compress.ll",
+      "http3.ll",
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "zlib.ll",
+    ].map((file) => ({
+      program: "tests/link/net_http3_server_ctor_timeout/main.ts",
+      file,
+      changelog: S8B_ENTROPY,
+      why: "a test program new in this change, pinning the Http3Server constructor's timeout guard; the reference builds it against its own std/, so each file differs as the same file of net_http3_server_bad_idle_timeout, which imports the same modules, does",
+    }))
+  )
 
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"

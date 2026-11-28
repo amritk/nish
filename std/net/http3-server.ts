@@ -1808,7 +1808,6 @@ export class Http3Server {
   }
 }
 
-
 /** Why `config`'s timeouts cannot make a server, or `""` when they can: an `idleTimeout` or `headTimeout` under 1. */
 const http3ServerTimeoutFault = (config: Http3Config): string => {
   if (config.idleTimeout < 1) {
