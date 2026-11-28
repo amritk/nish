@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 610,
+  "total": 609,
   "explicit": {
-    "kept": 353,
+    "kept": 352,
     "toFix": 7
   },
   "modules": {
@@ -30,7 +30,7 @@
       "panic": 1
     },
     "std/compress/deflate.ts": {
-      "panic": 4
+      "panic": 3
     },
     "std/compress/gzip.ts": {
       "panic": 5
@@ -383,11 +383,6 @@
       "module": "std/compress/deflate.ts",
       "function": "deflateWindow",
       "reason": "buf[off..off+len) must lie inside buf; the caller computes the window, so a Result would carry a made-up error"
-    },
-    {
-      "module": "std/compress/deflate.ts",
-      "function": "Inflater.decompress",
-      "reason": "src/out windows must lie inside their arrays and limit must be non-negative; caller-controlled arguments, stream errors return codes"
     },
     {
       "module": "std/compress/deflate.ts",
