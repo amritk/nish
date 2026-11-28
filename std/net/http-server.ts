@@ -123,7 +123,7 @@ import {
   H3_REQUEST_CANCELLED,
   H3_REQUEST_REJECTED,
 } from "nish/net/http3-frame"
-import { H3_SERVER_RECEIVE_BURST, Http3Server } from "nish/net/http3-server"
+import { H3_SERVER_RECEIVE_BURST, Http3Server, openHttp3Server } from "nish/net/http3-server"
 import { QUIC_CONN_CID_LENGTH, QuicServerConfig } from "nish/net/quic"
 import { QUIC_MAX_CID_LENGTH } from "nish/net/quic-packet"
 import {
@@ -1530,8 +1530,9 @@ export class HttpServer {
    * field on every HTTP/1.1 and HTTP/2 response. Each connection holds at most
    * `quic.maxStreamsBidi` requests and a quarter of `limits.requests`; a
    * stream past that is rejected with H3_REQUEST_REJECTED. Panics on a second
-   * HTTP/3 listener, a `maxFieldSectionSize` past `limits.maxHead`, or
-   * `webtransportSessions` above 0. Serve it with `waitSigned`.
+   * HTTP/3 listener, a `maxFieldSectionSize` past `limits.maxHead`,
+   * `webtransportSessions` above 0, or a `slots` or timeout `openHttp3Server`
+   * refuses (slots 1 to 65536, timeouts at least 1). Serve it with `waitSigned`.
    * @param fd the UDP socket's descriptor, still the program's to close
    * @param quic the QUIC and TLS settings
    * @param config the HTTP/3 caps
@@ -1553,12 +1554,16 @@ export class HttpServer {
     if (slots < 1) {
       panic(`HttpServer.listenHttp3: slots ${slots} is below 1`)
     }
+    const opened = openHttp3Server(quic, config, fd, slots, entropy)
+    if (!opened.ok) {
+      panic(`HttpServer.listenHttp3: ${opened.error}`)
+    }
     let per: i64 = toI64(toI32(this.requests.length) / 4)
     if (quic.maxStreamsBidi < per) {
       per = quic.maxStreamsBidi
     }
     this.perConnection3 = per < toI64(1) ? 1 : toI32(per)
-    this.h3 = new Http3Server(quic, config, fd, slots, entropy)
+    this.h3 = opened.value
     this.h3Fd = fd
     this.h3Gen = httpServerZeros(toI64(slots), toI32(0))
     this.h3Count = httpServerZeros(toI64(slots), toI32(0))
