@@ -135,6 +135,15 @@ stages:
       - id: s8b-fix
         content: Remove or prove the sites and any that surface after them in files no other open stage owns
         status: pending
+  - id: s8c-relay-std-rest
+    title: examples-strict S8c — the std sites relay still reaches after S8b
+    goal: The std sites relay reaches after #2464 in files no other open stage owns are removed or proved, with their callers - bytes.ts:634, crypto/p256.ts (~5137/5140), net/http3.ts (414, 673, 688, 691), qpack.ts (516, 843), hpack.ts (433, 774, 813, 960, 1247, 1886), quic-listener.ts:560, quic-stream.ts:1164, quic.ts:698, http1-server.ts's fault sites, websocket.ts (~287) if it surfaces, and any that surface after them in those files.
+    after: [s8b-relay-handoff]
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js crypto && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && bash scripts/smoke.sh && node tests/nish-cmp.js
+    todos:
+      - id: s8c-fix
+        content: Remove or prove the sites; secret intermediates stay Secret and wiped; rerun vector check and mutate on any spec'd module touched; update docs/security records whose counts change
+        status: pending
   - id: s8-relay-std
     title: examples-strict S8 — the std sites relay reaches (HTTP/3, QPACK, WebSocket, WebTransport, hmac, sha256, base64url)
     goal: The std sites relay's calls reach are removed or proved - net/http3-frame.ts:357, http3-server.ts:906/831/1106, qpack.ts:516, websocket.ts:287, webtransport.ts:758, crypto/hmac.ts:636, sha256.ts:528, base64url.ts:182/443, and any that surface after.
@@ -145,8 +154,8 @@ stages:
         status: pending
   - id: s9-relay
     title: examples-strict S9 — relay's own code
-    goal: examples/relay builds strict - its ~320 own sites (parsers become Result-returning, indexes proven, overflow bounded) and its four deliberate pinned panics become Results reported on stderr with the exit codes their tests pin (owner, 2026-11-27); README drops the flag.
-    after: [s8-relay-std, s8b-relay-handoff]
+    goal: (Runs alongside S8c and S7b; opens its PR once both merge and relay builds strict.) examples/relay builds strict - its ~320 own sites, relay.ts:371/674 included (the listen calls move to openHttp3Server/openWebTransport), (parsers become Result-returning, indexes proven, overflow bounded) and its four deliberate pinned panics become Results reported on stderr with the exit codes their tests pin (owner, 2026-11-27); README drops the flag.
+    after: [s8-relay-std, s8b-relay-handoff, s8c-relay-std-rest, s7b-crypto-tls]
     verification: node tests/run.js relay && node tests/run.js performance && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && node tests/nish-cmp.js
     todos:
       - id: s9-fix
@@ -221,11 +230,12 @@ and reviewed, then left green for the owner to merge.
 - **S7c** `std/net/{dns,dns-config,dns-resolver,dns-message}.ts`, fetch.ts's getRandomValues calls and the Result they force, `examples/http-get-json.ts`, `docs/security/dns.md`
 - **S8b** `std/net/http3-server.ts`, `std/net/hpack.ts` and the caller lines their fixes force
 - **S8** `std/net/http3-*.ts`, `std/net/qpack.ts`, `std/net/websocket.ts`, `std/net/webtransport.ts`, `std/crypto/{hmac,sha256,base64url}.ts`, `docs/security/http3.md` and the crypto/websocket records whose counts change, `contracts/**` and `test/spec/**` for those modules; widened in review (owned by no other stage): `std/net/http3.ts`, `std/net/quic.ts`, `std/crypto/p256.ts`, `std/net/buffer-pool.ts`, `std/net/http-server.ts`, their `tests/link` cases, security records and specs. Left to S2's caller-proof rule (S9 rechecks): the constructor config checks at `http3-server.ts` ~831 and `webtransport.ts` ~757; `websocket.ts` ~287 goes to S9
-- **S9** `examples/relay/**`, `tests/link/net_relay*/**`, `docs/guide/using-nish/networking.md`
+- **S8c** `std/bytes.ts` (the :634 site), `std/crypto/p256.ts`, `std/net/{http3,qpack,hpack,quic-listener,quic-stream,quic,http1-server,websocket}.ts`, their records, specs and `tests/link` cases, and the caller lines their fixes force outside S7b's files and examples/
+- **S9** `examples/relay/**`, `tests/link/net_relay*/**`, `docs/guide/using-nish/networking.md`, relay's lines in `tests/run.js` and `scripts/smoke.sh`
 - **S10** the stale opt-out block of `tests/run.js` (~6577), `AGENTS.md`
 
 **Waves.** First: S1, S3, S4, S8 (disjoint). Then S2 (after S1), S5 (after
-S1), S4b (after S4), S6 (after S1, S4b), S9 (after S8), S7 (after S2), S7b and S8b (after S7), S7e (2026-11-28, no deps), S7c (after S7e, S7b), S10 last. S8b starts before S7e merges and takes its entropy sites after. No stage runs on
+S1), S4b (after S4), S6 (after S1, S4b), S9 (after S8), S7 (after S2), S7b and S8b (after S7), S7e (2026-11-28, no deps), S7c (after S7e, S7b), S8c and S9 (2026-11-28, after S8b, beside S7b; S9 opens its PR after S8c and S7b merge), S10 last. S8b starts before S7e merges and takes its entropy sites after. No stage runs on
 Sonnet: each one designs a proof, a Result or a prover rule.
 
 ## Rules (from WP80, binding on every stage)
