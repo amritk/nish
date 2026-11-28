@@ -1,3 +1,1 @@
 authenticating data[1 .. 4) of a 3-byte buffer
-accepted: false
-tag is hmacSha384(key, "abc"): true

@@ -374,13 +374,23 @@ class Sha512Engine {
     }
   }
 
+  /** @internal Called by `Sha512` and `Sha384`, which hold the engine. */
+  absorb(data: u8[], off: i32, len: i32): void {
+    if (this.finished) {
+      panic("sha512: update after digest")
+    }
+    if (!this.tryAbsorb(data, off, len)) {
+      panic("sha512: the window is outside the buffer")
+    }
+  }
+
   /**
-   * Absorbs `data[off .. off + len)`: `false`, absorbing nothing, for a window
-   * outside `data` or an engine `finish` has ended.
+   * `absorb` for a caller that handles a bad window: `false`, absorbing
+   * nothing, for a window outside `data` or an engine `finish` has ended.
    *
-   * @internal Called by `Sha512` and `Sha384`, which hold the engine.
+   * @internal Called by `Sha512.tryUpdate` and `Sha384.tryUpdate`.
    */
-  absorb(data: u8[], off: i32, len: i32): boolean {
+  tryAbsorb(data: u8[], off: i32, len: i32): boolean {
     const size: i32 = toI32(data.length)
     if (this.finished || off < 0 || len < 0 || off > size - len) {
       return false
@@ -427,18 +437,29 @@ class Sha512Engine {
    * `absorb`. A longer one (possible under `--number-mode f64`, where `toI32`
    * of its length would saturate and leave a prefix) is walked with a `number`
    * offset instead, a block at a time through `block`, so it is absorbed
-   * whole. After `finish` it answers `false`, absorbing nothing, as `absorb`
-   * does; otherwise `true`.
+   * whole. After `finish` it panics, as `absorb` does.
    *
    * @internal Called by `sha512`, `sha384` and `nish/crypto/hmac`.
    */
-  absorbAll(data: u8[]): boolean {
+  absorbAll(data: u8[]): void {
+    if (!this.tryAbsorbAll(data)) {
+      panic("sha512: update after digest")
+    }
+  }
+
+  /**
+   * `absorbAll` for a caller that handles a finished engine: after `finish`
+   * it answers `false`, absorbing nothing; otherwise `true`.
+   *
+   * @internal Called by `nish/crypto/hkdf`.
+   */
+  tryAbsorbAll(data: u8[]): boolean {
     const n: number = data.length
     if (this.finished) {
       return false
     }
     if (n <= 2147483647) {
-      return this.absorb(data, OFFSET_ZERO, toI32(n))
+      return this.tryAbsorb(data, OFFSET_ZERO, toI32(n))
     }
     this.count += toU64(toI64(n))
     const block: u8[] = this.block
@@ -545,8 +566,8 @@ class Sha512Engine {
 /**
  * A streaming SHA-512 hasher. `update` takes a window `(data, off, len)`;
  * `digest` answers a fresh 64-byte array and ends the message: a later
- * `update` answers `false` and absorbs nothing, and a later `digest` answers
- * the same digest.
+ * `update` panics (`tryUpdate` answers `false` and absorbs nothing), and a
+ * later `digest` answers the same digest.
  */
 export class Sha512 {
   /**
@@ -566,8 +587,21 @@ export class Sha512 {
 
   /**
    * Absorbs `data[off .. off + len)`. A window outside `data`, or an update
-   * after `digest`, answers `false` and absorbs nothing: check it, since a
-   * digest over the wrong bytes looks exactly like one over the right ones.
+   * after `digest`, panics; `tryUpdate` answers `false` instead.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   */
+  update(data: u8[], off: i32, len: i32): void {
+    this.engine.absorb(data, off, len)
+  }
+
+  /**
+   * `update` for a caller that handles a bad window: a window outside `data`,
+   * or an update after `digest`, answers `false` and absorbs nothing. Check
+   * it, since a digest over the wrong bytes looks exactly like one over the
+   * right ones.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
@@ -575,8 +609,8 @@ export class Sha512 {
    * @returns `true` once the window is absorbed; `false`, absorbing nothing,
    *   for a window outside `data` or a hasher already digested.
    */
-  update(data: u8[], off: i32, len: i32): boolean {
-    return this.engine.absorb(data, off, len)
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.engine.tryAbsorb(data, off, len)
   }
 
   /**
@@ -627,8 +661,21 @@ export class Sha384 {
 
   /**
    * Absorbs `data[off .. off + len)`. A window outside `data`, or an update
-   * after `digest`, answers `false` and absorbs nothing: check it, since a
-   * digest over the wrong bytes looks exactly like one over the right ones.
+   * after `digest`, panics; `tryUpdate` answers `false` instead.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   */
+  update(data: u8[], off: i32, len: i32): void {
+    this.engine.absorb(data, off, len)
+  }
+
+  /**
+   * `update` for a caller that handles a bad window: a window outside `data`,
+   * or an update after `digest`, answers `false` and absorbs nothing. Check
+   * it, since a digest over the wrong bytes looks exactly like one over the
+   * right ones.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
@@ -636,8 +683,8 @@ export class Sha384 {
    * @returns `true` once the window is absorbed; `false`, absorbing nothing,
    *   for a window outside `data` or a hasher already digested.
    */
-  update(data: u8[], off: i32, len: i32): boolean {
-    return this.engine.absorb(data, off, len)
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.engine.tryAbsorb(data, off, len)
   }
 
   /**

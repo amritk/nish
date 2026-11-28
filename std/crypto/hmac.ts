@@ -19,12 +19,12 @@
  *     mac.update(record, off, len);
  *     const tag2: u8[] = mac.digest();
  *
- * A `digest` ends the computation: a later `update` or a second `digest`
- * panics, and so does a window outside its buffer. For SHA-384 and SHA-512
- * the inner hasher panics. For SHA-256 the inner `Sha256` answers a second
- * digest with the digest of its wiped, all-zero state, so the panic comes
- * from the outer hasher's `update`, before anything is written. The only branch on the key is on its length,
- * which HMAC does not keep secret; a received tag is compared with
+ * A `digest` ends the computation: a later `update` panics in the inner
+ * hasher, a second `digest` panics before anything is written ("the tag is
+ * already taken"), and a window outside its buffer panics. `tryUpdate`, and
+ * the scratch classes' `tryBegin`, `tryUpdate` and `tryFinishInto`, answer
+ * `false` instead, for a caller that handles it. The only branch on the key
+ * is on its length, which HMAC does not keep secret; a received tag is compared with
  * `timingSafeEqual`, never `===`.
  *
  * **What the key reaches is wiped** (CLAUDE.md, "Security"). The key block
@@ -261,17 +261,31 @@ export class HmacSha256 {
   }
 
   /**
-   * Absorbs `data[off .. off + len)`. A window outside `data`, or any window
-   * once the tag is taken, absorbs nothing and answers `false`, as
-   * `Sha256.update` does.
+   * Absorbs `data[off .. off + len)`; a window outside `data`, or any window
+   * once the tag is taken, panics in `Sha256.update`.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
    * @param len How many bytes to absorb; 0 absorbs nothing.
-   * @returns `true` once the window is absorbed; `false`, with nothing absorbed, for a window outside `data` or a computation whose tag is taken.
    */
-  update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+  update(data: u8[], off: i32, len: i32): void {
+    this.inner.update(data, off, len)
+  }
+
+  /**
+   * `update` for a caller that handles a bad window: a window outside `data`,
+   * or any window once the tag is taken, absorbs nothing and answers `false`,
+   * as `Sha256.tryUpdate` does.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, with nothing
+   *   absorbed, for a window outside `data` or a computation whose tag is
+   *   taken.
+   */
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.inner.tryUpdate(data, off, len)
   }
 
   /**
@@ -352,17 +366,31 @@ export class HmacSha384 {
   }
 
   /**
-   * Absorbs `data[off .. off + len)`. A window outside `data`, or any window
-   * once the tag is taken, absorbs nothing and answers `false`, as
-   * `Sha384.update` does.
+   * Absorbs `data[off .. off + len)`; a window outside `data`, or any window
+   * once the tag is taken, panics in `Sha384.update`.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
    * @param len How many bytes to absorb; 0 absorbs nothing.
-   * @returns `true` once the window is absorbed; `false`, with nothing absorbed, for a window outside `data` or a computation whose tag is taken.
    */
-  update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+  update(data: u8[], off: i32, len: i32): void {
+    this.inner.update(data, off, len)
+  }
+
+  /**
+   * `update` for a caller that handles a bad window: a window outside `data`,
+   * or any window once the tag is taken, absorbs nothing and answers `false`,
+   * as `Sha384.tryUpdate` does.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, with nothing
+   *   absorbed, for a window outside `data` or a computation whose tag is
+   *   taken.
+   */
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.inner.tryUpdate(data, off, len)
   }
 
   /**
@@ -419,17 +447,31 @@ export class HmacSha512 {
   }
 
   /**
-   * Absorbs `data[off .. off + len)`. A window outside `data`, or any window
-   * once the tag is taken, absorbs nothing and answers `false`, as
-   * `Sha512.update` does.
+   * Absorbs `data[off .. off + len)`; a window outside `data`, or any window
+   * once the tag is taken, panics in `Sha512.update`.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
    * @param len How many bytes to absorb; 0 absorbs nothing.
-   * @returns `true` once the window is absorbed; `false`, with nothing absorbed, for a window outside `data` or a computation whose tag is taken.
    */
-  update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+  update(data: u8[], off: i32, len: i32): void {
+    this.inner.update(data, off, len)
+  }
+
+  /**
+   * `update` for a caller that handles a bad window: a window outside `data`,
+   * or any window once the tag is taken, absorbs nothing and answers `false`,
+   * as `Sha512.tryUpdate` does.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, with nothing
+   *   absorbed, for a window outside `data` or a computation whose tag is
+   *   taken.
+   */
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.inner.tryUpdate(data, off, len)
   }
 
   /**
@@ -654,8 +696,8 @@ export const hmacCopySha384 = (from: Sha384, to: Sha384): void => {
  * The key block is wiped with `secureZero` once both hashers have absorbed
  * it, and so is every digest on the way; `wipe` zeroes the hashers too, for a
  * caller done with the key. A key, message or tag window outside its array
- * does nothing and answers `false`, as a message window does in
- * `Sha256.update`, and after a key window that does not fit, `finishInto`
+ * panics; `tryBegin`, `tryUpdate` and `tryFinishInto` do nothing and answer
+ * `false` instead, and after a key window that does not fit, `tryFinishInto`
  * answers `false` until a `begin` succeeds.
  */
 export class HmacSha256Scratch {
@@ -687,12 +729,30 @@ export class HmacSha256Scratch {
    * Keys a new computation with `key[off .. off + len)`, a key longer than 64
    * bytes by its SHA-256 (RFC 2104 §2).
    *
+   * A key window outside `key` panics; `tryBegin` answers `false` instead.
+   *
    * @param key The buffer holding the key; it is read, not kept.
    * @param off Where the key starts in `key`.
    * @param len The key's length in bytes.
-   * @returns `true` once the hashers are keyed; `false` for a key window outside `key`, after which `finishInto` writes no tag until a `begin` succeeds.
    */
-  begin(key: u8[], off: i32, len: i32): boolean {
+  begin(key: u8[], off: i32, len: i32): void {
+    if (!this.tryBegin(key, off, len)) {
+      panic("HmacSha256Scratch: the key window is outside its array")
+    }
+  }
+
+  /**
+   * `begin` for a caller that handles a bad key window: it keys nothing and
+   * answers `false`, after which `tryFinishInto` writes no tag until a
+   * `begin` or `tryBegin` succeeds.
+   *
+   * @param key The buffer holding the key; it is read, not kept.
+   * @param off Where the key starts in `key`.
+   * @param len The key's length in bytes.
+   * @returns `true` once the hashers are keyed; `false` for a key window
+   *   outside `key`.
+   */
+  tryBegin(key: u8[], off: i32, len: i32): boolean {
     if (!hmacWindowFits(toI32(key.length), off, len)) {
       // A finished outer hasher is what `finishInto` refuses: no tag until a
       // `begin` succeeds.
@@ -700,18 +760,28 @@ export class HmacSha256Scratch {
       return false
     }
     if (len <= SHA256_BLOCK) {
-      this.keyBlocks(key, off, len)
+      if (!this.keyBlocks(key, off, len)) {
+        this.outer.finished = true
+        return false
+      }
       return true
     }
     hmacCopySha256(this.fresh, this.inner)
-    this.inner.update(key, off, len)
+    if (!this.inner.tryUpdate(key, off, len)) {
+      this.outer.finished = true
+      return false
+    }
     const digest: u8[] = this.inner.digest()
     for (let i: i32 = 0; i < toI32(digest.length) && i < toI32(this.keyHash.length); i += 1) {
       this.keyHash[i] = digest[i]
     }
     secureZero(digest)
-    this.keyBlocks(this.keyHash, HMAC_FROM, SHA256_SIZE)
+    const keyed: boolean = this.keyBlocks(this.keyHash, HMAC_FROM, SHA256_SIZE)
     secureZero(this.keyHash)
+    if (!keyed) {
+      this.outer.finished = true
+      return false
+    }
     return true
   }
 
@@ -720,50 +790,88 @@ export class HmacSha256Scratch {
    * inner hasher and XOR opad into the outer one, each started again, and
    * wipes the block. A method of its own so that `begin` never keeps the
    * caller's key in a local it reassigns, which would make the key look
-   * stored to the arena analysis.
+   * stored to the arena analysis. Answers whether both hashers took their
+   * block, which a fresh hasher and a whole pad always do.
    */
-  private keyBlocks(key: u8[], off: i32, len: i32): void {
+  private keyBlocks(key: u8[], off: i32, len: i32): boolean {
     // Starting a hasher again copies only the live part of `fresh`, so the
     // last computation's block and schedule are wiped first (K1-7).
     hmacWipeSha256(this.inner)
     hmacWipeSha256(this.outer)
     hmacPadInto(this.pad, key, off, len, HMAC_IPAD)
     hmacCopySha256(this.fresh, this.inner)
-    this.inner.update(this.pad, HMAC_FROM, SHA256_BLOCK)
+    const inner: boolean = this.inner.tryUpdate(this.pad, HMAC_FROM, SHA256_BLOCK)
     hmacPadInto(this.pad, key, off, len, HMAC_OPAD)
     hmacCopySha256(this.fresh, this.outer)
-    this.outer.update(this.pad, HMAC_FROM, SHA256_BLOCK)
+    const outer: boolean = this.outer.tryUpdate(this.pad, HMAC_FROM, SHA256_BLOCK)
     secureZero(this.pad)
+    return inner && outer
   }
 
   /**
-   * Absorbs `data[off .. off + len)`, as `Sha256.update` does.
+   * Absorbs `data[off .. off + len)`; a window outside `data` panics in
+   * `Sha256.update`.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
    * @param len How many bytes to absorb; 0 absorbs nothing.
-   * @returns `true` once the window is absorbed; `false`, with nothing absorbed, for a window outside `data` or a computation already finished.
    */
-  update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+  update(data: u8[], off: i32, len: i32): void {
+    this.inner.update(data, off, len)
   }
 
   /**
-   * Writes the 32-byte tag at `out[at]` and ends the computation; a second
-   * `finishInto` writes nothing and answers `false` until a `begin` keys the
-   * hashers again.
+   * `update` for a caller that handles a bad window, as `Sha256.tryUpdate`
+   * does.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, with nothing
+   *   absorbed, for a window outside `data` or a computation already
+   *   finished.
+   */
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.inner.tryUpdate(data, off, len)
+  }
+
+  /**
+   * Writes the 32-byte tag at `out[at]` and ends the computation; a window
+   * outside `out`, or a scratch no `begin` has keyed since its last tag,
+   * panics. `tryFinishInto` answers `false` instead.
    *
    * @param out The caller's array the tag is written into.
    * @param at Where the 32 tag bytes start in `out`.
-   * @returns `true` once the tag is written; `false`, with `out` untouched, for a window outside `out` or when no `begin` has keyed the hashers since the last tag, `wipe` or refused key window.
    */
-  finishInto(out: u8[], at: i32): boolean {
+  finishInto(out: u8[], at: i32): void {
+    if (!this.tryFinishInto(out, at)) {
+      panic("HmacSha256Scratch: the tag window is outside its array, or no begin keyed it")
+    }
+  }
+
+  /**
+   * `finishInto` for a caller that handles a refusal: it writes nothing and
+   * answers `false` for a window outside `out`, or until a `begin` keys the
+   * hashers again after a tag, a `wipe` or a refused key window.
+   *
+   * @param out The caller's array the tag is written into.
+   * @param at Where the 32 tag bytes start in `out`.
+   * @returns `true` once the tag is written; `false`, with `out` untouched,
+   *   when it is refused.
+   */
+  tryFinishInto(out: u8[], at: i32): boolean {
     if (this.outer.finished || !hmacWindowFits(toI32(out.length), at, SHA256_SIZE)) {
       return false
     }
     const innerDigest: u8[] = this.inner.digest()
-    this.outer.update(innerDigest, HMAC_FROM, SHA256_SIZE)
+    const fed: boolean = this.outer.tryUpdate(innerDigest, HMAC_FROM, SHA256_SIZE)
     secureZero(innerDigest)
+    if (!fed) {
+      hmacWipeSha256(this.inner)
+      hmacWipeSha256(this.outer)
+      this.outer.finished = true
+      return false
+    }
     const tag: u8[] = this.outer.digest()
     let p: i32 = at
     for (
@@ -818,12 +926,30 @@ export class HmacSha384Scratch {
    * Keys a new computation with `key[off .. off + len)`, a key longer than 128
    * bytes by its SHA-384 (RFC 2104 §2).
    *
+   * A key window outside `key` panics; `tryBegin` answers `false` instead.
+   *
    * @param key The buffer holding the key; it is read, not kept.
    * @param off Where the key starts in `key`.
    * @param len The key's length in bytes.
-   * @returns `true` once the hashers are keyed; `false` for a key window outside `key`, after which `finishInto` writes no tag until a `begin` succeeds.
    */
-  begin(key: u8[], off: i32, len: i32): boolean {
+  begin(key: u8[], off: i32, len: i32): void {
+    if (!this.tryBegin(key, off, len)) {
+      panic("HmacSha384Scratch: the key window is outside its array")
+    }
+  }
+
+  /**
+   * `begin` for a caller that handles a bad key window: it keys nothing and
+   * answers `false`, after which `tryFinishInto` writes no tag until a
+   * `begin` or `tryBegin` succeeds.
+   *
+   * @param key The buffer holding the key; it is read, not kept.
+   * @param off Where the key starts in `key`.
+   * @param len The key's length in bytes.
+   * @returns `true` once the hashers are keyed; `false` for a key window
+   *   outside `key`.
+   */
+  tryBegin(key: u8[], off: i32, len: i32): boolean {
     if (!hmacWindowFits(toI32(key.length), off, len)) {
       // A finished outer hasher is what `finishInto` refuses: no tag until a
       // `begin` succeeds.
@@ -831,18 +957,28 @@ export class HmacSha384Scratch {
       return false
     }
     if (len <= SHA512_BLOCK) {
-      this.keyBlocks(key, off, len)
+      if (!this.keyBlocks(key, off, len)) {
+        this.outer.engine.finished = true
+        return false
+      }
       return true
     }
     hmacCopySha384(this.fresh, this.inner)
-    this.inner.update(key, off, len)
+    if (!this.inner.tryUpdate(key, off, len)) {
+      this.outer.engine.finished = true
+      return false
+    }
     const digest: u8[] = this.inner.digest()
     for (let i: i32 = 0; i < toI32(digest.length) && i < toI32(this.keyHash.length); i += 1) {
       this.keyHash[i] = digest[i]
     }
     secureZero(digest)
-    this.keyBlocks(this.keyHash, HMAC_FROM, SHA384_SIZE)
+    const keyed: boolean = this.keyBlocks(this.keyHash, HMAC_FROM, SHA384_SIZE)
     secureZero(this.keyHash)
+    if (!keyed) {
+      this.outer.engine.finished = true
+      return false
+    }
     return true
   }
 
@@ -851,50 +987,88 @@ export class HmacSha384Scratch {
    * inner hasher and XOR opad into the outer one, each started again, and
    * wipes the block. A method of its own so that `begin` never keeps the
    * caller's key in a local it reassigns, which would make the key look
-   * stored to the arena analysis.
+   * stored to the arena analysis. Answers whether both hashers took their
+   * block, which a fresh hasher and a whole pad always do.
    */
-  private keyBlocks(key: u8[], off: i32, len: i32): void {
+  private keyBlocks(key: u8[], off: i32, len: i32): boolean {
     // Starting a hasher again copies only the live part of `fresh`, so the
     // last computation's block and schedule are wiped first (K1-7).
     hmacWipeSha384(this.inner)
     hmacWipeSha384(this.outer)
     hmacPadInto(this.pad, key, off, len, HMAC_IPAD)
     hmacCopySha384(this.fresh, this.inner)
-    this.inner.update(this.pad, HMAC_FROM, SHA512_BLOCK)
+    const inner: boolean = this.inner.tryUpdate(this.pad, HMAC_FROM, SHA512_BLOCK)
     hmacPadInto(this.pad, key, off, len, HMAC_OPAD)
     hmacCopySha384(this.fresh, this.outer)
-    this.outer.update(this.pad, HMAC_FROM, SHA512_BLOCK)
+    const outer: boolean = this.outer.tryUpdate(this.pad, HMAC_FROM, SHA512_BLOCK)
     secureZero(this.pad)
+    return inner && outer
   }
 
   /**
-   * Absorbs `data[off .. off + len)`, as `Sha384.update` does.
+   * Absorbs `data[off .. off + len)`; a window outside `data` panics in
+   * `Sha384.update`.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
    * @param len How many bytes to absorb; 0 absorbs nothing.
-   * @returns `true` once the window is absorbed; `false`, with nothing absorbed, for a window outside `data` or a computation already finished.
    */
-  update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+  update(data: u8[], off: i32, len: i32): void {
+    this.inner.update(data, off, len)
   }
 
   /**
-   * Writes the 48-byte tag at `out[at]` and ends the computation; a second
-   * `finishInto` writes nothing and answers `false` until a `begin` keys the
-   * hashers again.
+   * `update` for a caller that handles a bad window, as `Sha384.tryUpdate`
+   * does.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, with nothing
+   *   absorbed, for a window outside `data` or a computation already
+   *   finished.
+   */
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.inner.tryUpdate(data, off, len)
+  }
+
+  /**
+   * Writes the 48-byte tag at `out[at]` and ends the computation; a window
+   * outside `out`, or a scratch no `begin` has keyed since its last tag,
+   * panics. `tryFinishInto` answers `false` instead.
    *
    * @param out The caller's array the tag is written into.
    * @param at Where the 48 tag bytes start in `out`.
-   * @returns `true` once the tag is written; `false`, with `out` untouched, for a window outside `out` or when no `begin` has keyed the hashers since the last tag, `wipe` or refused key window.
    */
-  finishInto(out: u8[], at: i32): boolean {
+  finishInto(out: u8[], at: i32): void {
+    if (!this.tryFinishInto(out, at)) {
+      panic("HmacSha384Scratch: the tag window is outside its array, or no begin keyed it")
+    }
+  }
+
+  /**
+   * `finishInto` for a caller that handles a refusal: it writes nothing and
+   * answers `false` for a window outside `out`, or until a `begin` keys the
+   * hashers again after a tag, a `wipe` or a refused key window.
+   *
+   * @param out The caller's array the tag is written into.
+   * @param at Where the 48 tag bytes start in `out`.
+   * @returns `true` once the tag is written; `false`, with `out` untouched,
+   *   when it is refused.
+   */
+  tryFinishInto(out: u8[], at: i32): boolean {
     if (this.outer.engine.finished || !hmacWindowFits(toI32(out.length), at, SHA384_SIZE)) {
       return false
     }
     const innerDigest: u8[] = this.inner.digest()
-    this.outer.update(innerDigest, HMAC_FROM, SHA384_SIZE)
+    const fed: boolean = this.outer.tryUpdate(innerDigest, HMAC_FROM, SHA384_SIZE)
     secureZero(innerDigest)
+    if (!fed) {
+      hmacWipeSha384(this.inner)
+      hmacWipeSha384(this.outer)
+      this.outer.engine.finished = true
+      return false
+    }
     const tag: u8[] = this.outer.digest()
     let p: i32 = at
     for (

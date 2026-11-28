@@ -59,13 +59,14 @@
  */
 import {
   HkdfScratch,
-  hkdfExpandLabelHeldInto,
   hkdfExpandLabelInto,
-  hkdfExpandLabelSha256Held,
   hkdfExpandLabelSha256Secret,
-  hkdfExpandLabelSha384Held,
   hkdfExpandLabelSha384Secret,
   hkdfExtractInto,
+  tryHkdfExpandLabelHeldInto,
+  tryHkdfExpandLabelInto,
+  tryHkdfExpandLabelSha256Held,
+  tryHkdfExpandLabelSha384Held,
 } from "nish/crypto/hkdf"
 import {
   hmacCopySha256,
@@ -471,6 +472,23 @@ export class TlsTranscript {
   }
 
   /**
+   * `update` for a caller that handles a bad window: a window outside `data`
+   * absorbs nothing and answers `false`, as `Sha256.tryUpdate` does.
+   *
+   * @internal Read by `net/tls/client.ts`.
+   * @param data The array that holds the message bytes.
+   * @param off Where in `data` the bytes to absorb start.
+   * @param len How many bytes, from `off`, to absorb.
+   * @returns `true` once the bytes are absorbed; `false`, with nothing
+   *   absorbed, for a window outside `data`.
+   */
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.hashLength === SHA384_SIZE
+      ? this.sha384.tryUpdate(data, off, len)
+      : this.sha256.tryUpdate(data, off, len)
+  }
+
+  /**
    * Writes the transcript hash of everything absorbed so far, `hashLength`
    * bytes, at `out[at]`; the transcript goes on. What the digest allocates
    * dies with the call. A window outside `out` writes what fits.
@@ -518,13 +536,29 @@ export class TlsTranscript {
    * absorbs its HelloRetryRequest.
    */
   restartWithMessageHash(): void {
+    if (!this.tryRestartWithMessageHash()) {
+      panic("tls: the transcript names no hash")
+    }
+  }
+
+  /**
+   * `restartWithMessageHash` for a caller that handles a failure: a
+   * transcript whose `hashLength` names neither hash answers `false`.
+   *
+   * @internal Read by `net/tls/client.ts`.
+   * @returns `true` once the transcript holds `message_hash`; `false` when
+   *   `hashLength` is neither 32 nor 48, with the transcript started again empty.
+   */
+  tryRestartWithMessageHash(): boolean {
     const first: u8[] = new Array<u8>(SHA384_SIZE)
     this.hashInto(first, TLS_SCHEDULE_FROM)
     const header: u8[] = [toU8(254), toU8(0), toU8(0), toU8(this.hashLength)]
     const headerLength: i32 = 4
     this.reset(this.hashLength)
-    this.update(header, TLS_SCHEDULE_FROM, headerLength)
-    this.update(first, TLS_SCHEDULE_FROM, this.hashLength)
+    if (!this.tryUpdate(header, TLS_SCHEDULE_FROM, headerLength)) {
+      return false
+    }
+    return this.tryUpdate(first, TLS_SCHEDULE_FROM, this.hashLength)
   }
 }
 
@@ -549,8 +583,8 @@ const tlsEmptyHashInto = (hashLength: i32, out: u8[]): void => {
  * `tlsDeriveSecret` in place: Derive-Secret (RFC 8446 §7.1) of `prk` with
  * `label` and the transcript hash `transcriptHash[hashOff .. hashOff +
  * hashLength)`, its HashLen bytes written at `out[0]`. The scratch is wiped
- * before it returns. It answers `false`, writing nothing, where
- * `hkdfExpandLabelInto` does, a window outside its array included.
+ * before it returns. It panics as `hkdfExpandLabelInto` does, a window outside
+ * its array included.
  *
  * @param kdf The caller's HKDF scratch, which this computes in and wipes.
  * @param hashLength The hash length, 32 or 48, which is also how many bytes are written.
@@ -559,7 +593,6 @@ const tlsEmptyHashInto = (hashLength: i32, out: u8[]): void => {
  * @param transcriptHash The array that holds the transcript hash.
  * @param hashOff Where in `transcriptHash` the `hashLength` bytes of the hash start.
  * @param out Where the derived secret is written, from index 0; the caller owns and wipes it.
- * @returns `true` once the secret is written; `false`, writing nothing, for an argument out of range.
  */
 export const tlsDeriveSecretInto = (
   kdf: HkdfScratch,
@@ -569,7 +602,7 @@ export const tlsDeriveSecretInto = (
   transcriptHash: u8[],
   hashOff: i32,
   out: u8[]
-): boolean =>
+): void => {
   hkdfExpandLabelInto(
     kdf,
     hashLength,
@@ -582,43 +615,37 @@ export const tlsDeriveSecretInto = (
     TLS_SCHEDULE_FROM,
     hashLength
   )
+}
 
 /**
  * `tlsMasterSecret` in place: HKDF-Extract of HashLen zeros under
  * `Derive-Secret(handshake, "derived", "")`, written at `out[0]`. The salt is
- * wiped before it returns, and so is the scratch. `false`, writing nothing,
- * where `tlsDeriveSecretInto` answers it.
+ * wiped before it returns, and so is the scratch.
  *
  * @param kdf The caller's HKDF scratch, which this computes in and wipes.
  * @param hashLength The hash length, 32 or 48, which is also how many bytes are written.
  * @param handshakeSecret The handshake secret, plain. It stays the caller's to wipe.
  * @param out Where the master secret is written, from index 0; the caller owns and wipes it.
- * @returns `true` once the secret is written; `false`, writing nothing, for an argument out of range.
  */
 export const tlsMasterSecretInto = (
   kdf: HkdfScratch,
   hashLength: i32,
   handshakeSecret: u8[],
   out: u8[]
-): boolean => {
+): void => {
   const empty: u8[] = tlsHashZeros(hashLength)
   tlsEmptyHashInto(hashLength, empty)
   const salt: u8[] = tlsHashZeros(hashLength)
-  if (!tlsDeriveSecretInto(kdf, hashLength, handshakeSecret, "derived", empty, TLS_SCHEDULE_FROM, salt)) {
-    secureZero(salt)
-    return false
-  }
+  tlsDeriveSecretInto(kdf, hashLength, handshakeSecret, "derived", empty, TLS_SCHEDULE_FROM, salt)
   hkdfExtractInto(kdf, hashLength, salt, tlsHashZeros(hashLength), out, TLS_SCHEDULE_FROM)
   secureZero(salt)
-  return true
 }
 
 /**
  * `tlsFinishedVerifyData` in place: the HMAC of `transcriptHash[hashOff ..
  * hashOff + hashLength)` under `finished_key = Expand-Label(baseKey,
  * "finished", "", HashLen)` (RFC 8446 §4.4.4), written at `out[at]`. The
- * finished key is wiped before it returns, and so is the scratch. `false`,
- * writing nothing, where `hkdfExpandLabelInto` answers it.
+ * finished key is wiped before it returns, and so is the scratch.
  *
  * @param kdf The caller's HKDF scratch, which this computes in and wipes.
  * @param hashLength The hash length, 32 or 48, which is also how many bytes are written.
@@ -627,7 +654,6 @@ export const tlsMasterSecretInto = (
  * @param hashOff Where in `transcriptHash` the `hashLength` bytes of the hash start.
  * @param out Where `verify_data` is written. It goes on the wire, so it is plain.
  * @param at Where in `out` the HashLen bytes of `verify_data` start.
- * @returns `true` once `verify_data` is written; `false`, writing nothing, for an argument out of range.
  */
 export const tlsFinishedVerifyDataInto = (
   kdf: HkdfScratch,
@@ -637,10 +663,10 @@ export const tlsFinishedVerifyDataInto = (
   hashOff: i32,
   out: u8[],
   at: i32
-): boolean => {
+): void => {
   const none: u8[] = []
   const finishedKey: u8[] = tlsHashZeros(hashLength)
-  const derived: boolean = hkdfExpandLabelInto(
+  hkdfExpandLabelInto(
     kdf,
     hashLength,
     baseKey,
@@ -652,11 +678,6 @@ export const tlsFinishedVerifyDataInto = (
     TLS_SCHEDULE_FROM,
     hashLength
   )
-  if (!derived) {
-    secureZero(finishedKey)
-    kdf.wipe()
-    return false
-  }
   if (hashLength === SHA384_SIZE) {
     kdf.sha384.begin(finishedKey, TLS_SCHEDULE_FROM, hashLength)
     kdf.sha384.update(transcriptHash, hashOff, hashLength)
@@ -668,7 +689,6 @@ export const tlsFinishedVerifyDataInto = (
   }
   secureZero(finishedKey)
   kdf.wipe()
-  return true
 }
 
 /**
@@ -693,17 +713,11 @@ export const tlsPskEarlySecretInto = (kdf: HkdfScratch, hashLength: i32, psk: u8
  * @param hashLength The hash length, 32 or 48, which is also how many bytes are written.
  * @param earlySecret The early secret, plain. It stays the caller's to wipe.
  * @param out Where the binder key is written, from index 0; the caller owns and wipes it.
- * @returns `true` once the key is written; `false`, writing nothing, where `tlsDeriveSecretInto` answers it.
  */
-export const tlsBinderKeyInto = (
-  kdf: HkdfScratch,
-  hashLength: i32,
-  earlySecret: u8[],
-  out: u8[]
-): boolean => {
+export const tlsBinderKeyInto = (kdf: HkdfScratch, hashLength: i32, earlySecret: u8[], out: u8[]): void => {
   const empty: u8[] = tlsHashZeros(hashLength)
   tlsEmptyHashInto(hashLength, empty)
-  return tlsDeriveSecretInto(kdf, hashLength, earlySecret, "res binder", empty, TLS_SCHEDULE_FROM, out)
+  tlsDeriveSecretInto(kdf, hashLength, earlySecret, "res binder", empty, TLS_SCHEDULE_FROM, out)
 }
 
 /**
@@ -716,17 +730,16 @@ export const tlsBinderKeyInto = (
  * @param hashLength The hash length, 32 or 48, which is also how many bytes are written.
  * @param earlySecret The early secret, plain. It stays the caller's to wipe.
  * @param out Where the salt is written, from index 0.
- * @returns `true` once the salt is written; `false`, writing nothing, where `tlsDeriveSecretInto` answers it.
  */
 export const tlsHandshakeSaltInto = (
   kdf: HkdfScratch,
   hashLength: i32,
   earlySecret: u8[],
   out: u8[]
-): boolean => {
+): void => {
   const empty: u8[] = tlsHashZeros(hashLength)
   tlsEmptyHashInto(hashLength, empty)
-  return tlsDeriveSecretInto(kdf, hashLength, earlySecret, "derived", empty, TLS_SCHEDULE_FROM, out)
+  tlsDeriveSecretInto(kdf, hashLength, earlySecret, "derived", empty, TLS_SCHEDULE_FROM, out)
 }
 
 /**
@@ -734,7 +747,7 @@ export const tlsHandshakeSaltInto = (
  * "resumption", ticketNonce[nonceOff .. nonceOff + nonceLength), HashLen)`
  * (RFC 8446 §4.6.1), written at `out[0]`. The scratch is wiped before it
  * returns. A nonce window outside `ticketNonce`, or longer than 255 bytes,
- * answers `false`, writing nothing, as `hkdfExpandLabelInto` does.
+ * panics, as `hkdfExpandLabelInto` does.
  *
  * @param kdf The caller's HKDF scratch, which this computes in and wipes.
  * @param hashLength The hash length, 32 or 48, which is also how many bytes are written.
@@ -743,7 +756,6 @@ export const tlsHandshakeSaltInto = (
  * @param nonceOff Where in `ticketNonce` the nonce starts.
  * @param nonceLength How many bytes the nonce is.
  * @param out Where the PSK is written, from index 0; the caller owns and wipes it.
- * @returns `true` once the PSK is written; `false`, writing nothing, for an argument out of range.
  */
 export const tlsResumptionPskInto = (
   kdf: HkdfScratch,
@@ -753,7 +765,7 @@ export const tlsResumptionPskInto = (
   nonceOff: i32,
   nonceLength: i32,
   out: u8[]
-): boolean =>
+): void => {
   hkdfExpandLabelInto(
     kdf,
     hashLength,
@@ -766,6 +778,7 @@ export const tlsResumptionPskInto = (
     TLS_SCHEDULE_FROM,
     hashLength
   )
+}
 
 /**
  * Whether `binder[binderOff .. binderOff + binderLength)` is the PSK binder
@@ -803,16 +816,8 @@ export const tlsBinderVerify = (
     return false
   }
   const expected: u8[] = tlsHashZeros(hashLength)
-  const verified: boolean =
-    tlsFinishedVerifyDataInto(
-      kdf,
-      hashLength,
-      binderKey,
-      truncatedHash,
-      hashOff,
-      expected,
-      TLS_SCHEDULE_FROM
-    ) && timingSafeEqualAt(binder, binderOff, expected, TLS_SCHEDULE_FROM, hashLength)
+  tlsFinishedVerifyDataInto(kdf, hashLength, binderKey, truncatedHash, hashOff, expected, TLS_SCHEDULE_FROM)
+  const verified: boolean = timingSafeEqualAt(binder, binderOff, expected, TLS_SCHEDULE_FROM, hashLength)
   secureZero(expected)
   return verified
 }
@@ -852,7 +857,7 @@ export const tlsTrafficKeysInto = (
   }
   // The tests above keep both expansions in range, so neither answers `false`.
   return (
-    hkdfExpandLabelInto(
+    tryHkdfExpandLabelInto(
       kdf,
       hashLength,
       trafficSecret,
@@ -864,7 +869,7 @@ export const tlsTrafficKeysInto = (
       TLS_SCHEDULE_FROM,
       keyLength
     ) &&
-    hkdfExpandLabelInto(
+    tryHkdfExpandLabelInto(
       kdf,
       hashLength,
       trafficSecret,
@@ -948,8 +953,8 @@ export const tlsDeriveSecretHeld = (
     return false
   }
   return hashLength === SHA384_SIZE
-    ? hkdfExpandLabelSha384Held(dst, prk, label, context)
-    : hkdfExpandLabelSha256Held(dst, prk, label, context)
+    ? tryHkdfExpandLabelSha384Held(dst, prk, label, context)
+    : tryHkdfExpandLabelSha256Held(dst, prk, label, context)
 }
 
 /**
@@ -1062,8 +1067,8 @@ export const tlsFinishedVerifyDataHeld = (
   // `tlsHeldCheck` above keeps the expansion in range, so it does not answer `false`.
   const keyed: boolean =
     hashLength === SHA384_SIZE
-      ? hkdfExpandLabelSha384Held(finishedKey, baseKey, "finished", none)
-      : hkdfExpandLabelSha256Held(finishedKey, baseKey, "finished", none)
+      ? tryHkdfExpandLabelSha384Held(finishedKey, baseKey, "finished", none)
+      : tryHkdfExpandLabelSha256Held(finishedKey, baseKey, "finished", none)
   if (!keyed) {
     wipe(finishedKey)
     return null
@@ -1109,7 +1114,7 @@ export const tlsTrafficKeysFromHeld = (
   }
   // The tests above keep both expansions in range, so neither answers `false`.
   return (
-    hkdfExpandLabelHeldInto(hashLength, trafficSecret, "key", none, key, TLS_SCHEDULE_FROM, keyLength) &&
-    hkdfExpandLabelHeldInto(hashLength, trafficSecret, "iv", none, iv, TLS_SCHEDULE_FROM, TLS_IV_SIZE)
+    tryHkdfExpandLabelHeldInto(hashLength, trafficSecret, "key", none, key, TLS_SCHEDULE_FROM, keyLength) &&
+    tryHkdfExpandLabelHeldInto(hashLength, trafficSecret, "iv", none, iv, TLS_SCHEDULE_FROM, TLS_IV_SIZE)
   )
 }

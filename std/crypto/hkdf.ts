@@ -59,13 +59,14 @@
  *     hkdfExtractInto(kdf, 32, salt, ikm, prk, 0);           // 32 bytes at prk[0]
  *     hkdfExpandLabelInto(kdf, 32, prk, "key", context, 0, 0, key, 0, 16);
  *
- * They refuse what the functions above refuse: `hkdfExpandInto` answers
- * `false` where `hkdfExpandSha256` answers `null`, and a hash length other
- * than 32 or 48, or an output window outside its array, panics in it and in
- * `hkdfExtractInto`. `hkdfExpandLabelInto` answers `false` where
- * `hkdfExpandLabelSha256` panics, and on a bad hash length or window too, so
- * a TLS or QUIC key schedule on the attacker-facing path turns a slip into an
- * alert instead of an exit.
+ * They refuse what the functions above refuse, the same way: `hkdfExpandInto`
+ * answers `false` where `hkdfExpandSha256` answers `null`, and
+ * `hkdfExpandLabelInto` panics where `hkdfExpandLabelSha256` does. A hash
+ * length other than 32 or 48, or an output window outside its array, is the
+ * caller's bug and panics. Each panicking form has a `try` twin
+ * (`tryHkdfExtractInto`, `tryHkdfExpandLabelInto`) that answers `false`,
+ * writing nothing, for the same input, so a key schedule on an
+ * attacker-facing path turns a slip into an alert instead of an exit.
  *
  * **What the key reaches is wiped** (CLAUDE.md, "Security"). Every HMAC on
  * the way wipes its key blocks and hashers (`nish/crypto/hmac`), and `expand`
@@ -85,9 +86,9 @@
  * it with the `*Held` forms, which fill as many bytes as the `Secret` holds,
  * in place, and wipe the plain output they copied from. The destination may
  * be the PRK itself; `hkdfExpandLabelHeldInto` writes a plain window instead,
- * for output that is plain by design, a record layer's AEAD key and IV. Like
- * `hkdfExpandLabelInto`, the `*Held` forms answer `false`, writing nothing,
- * where the forms above panic:
+ * for output that is plain by design, a record layer's AEAD key and IV. They
+ * panic where the forms above do, and their `try` twins
+ * (`tryHkdfExpandLabelSha256Held`, …) answer `false`, writing nothing:
  *
  *     hkdfExpandLabelSha256Held(secret, secret, "traffic upd", none);
  *     hkdfExpandLabelHeldInto(32, secret, "key", none, key, 0, 16);
@@ -656,52 +657,34 @@ const hkdfWipe = (s: HkdfScratch, hashLength: i32): void => {
 }
 
 /**
- * Keys the scratch's HMAC for `hashLength` with `key[off .. off + len)`. The
- * HMAC's answers are dropped here and in the three helpers below: every
- * caller passes a whole array or a window it has checked, after a `begin`, so
- * each answer is `true`.
+ * Keys the scratch's HMAC for `hashLength` with `key[off .. off + len)`, or
+ * answers `false` for a key window outside `key`. This and the three helpers
+ * below answer what the HMAC's `try*` form answers, and every caller passes
+ * the `false` on.
  */
-const hkdfMacBegin = (s: HkdfScratch, hashLength: i32, key: u8[], off: i32, len: i32): void => {
-  if (hashLength === SHA384_SIZE) {
-    s.sha384.begin(key, off, len)
-  } else {
-    s.sha256.begin(key, off, len)
-  }
-}
+const hkdfMacBegin = (s: HkdfScratch, hashLength: i32, key: u8[], off: i32, len: i32): boolean =>
+  hashLength === SHA384_SIZE ? s.sha384.tryBegin(key, off, len) : s.sha256.tryBegin(key, off, len)
 
 /** Feeds `data[off .. off + len)` to the scratch's HMAC for `hashLength`. */
-const hkdfMacUpdate = (s: HkdfScratch, hashLength: i32, data: u8[], off: i32, len: i32): void => {
-  if (hashLength === SHA384_SIZE) {
-    s.sha384.update(data, off, len)
-  } else {
-    s.sha256.update(data, off, len)
-  }
-}
+const hkdfMacUpdate = (s: HkdfScratch, hashLength: i32, data: u8[], off: i32, len: i32): boolean =>
+  hashLength === SHA384_SIZE ? s.sha384.tryUpdate(data, off, len) : s.sha256.tryUpdate(data, off, len)
 
 /** Feeds the whole of `data`, at any length, to the scratch's HMAC for `hashLength`. */
-const hkdfMacUpdateAll = (s: HkdfScratch, hashLength: i32, data: u8[]): void => {
-  if (hashLength === SHA384_SIZE) {
-    s.sha384.inner.engine.absorbAll(data)
-  } else {
-    s.sha256.inner.updateAll(data)
-  }
-}
+const hkdfMacUpdateAll = (s: HkdfScratch, hashLength: i32, data: u8[]): boolean =>
+  hashLength === SHA384_SIZE ? s.sha384.inner.engine.tryAbsorbAll(data) : s.sha256.inner.tryUpdateAll(data)
 
 /** Writes the HMAC for `hashLength`'s tag at `out[at]`. */
-const hkdfMacFinish = (s: HkdfScratch, hashLength: i32, out: u8[], at: i32): void => {
-  if (hashLength === SHA384_SIZE) {
-    s.sha384.finishInto(out, at)
-  } else {
-    s.sha256.finishInto(out, at)
-  }
-}
+const hkdfMacFinish = (s: HkdfScratch, hashLength: i32, out: u8[], at: i32): boolean =>
+  hashLength === SHA384_SIZE ? s.sha384.tryFinishInto(out, at) : s.sha256.tryFinishInto(out, at)
 
 /**
  * HKDF-Extract (RFC 5869 §2.2) over the hash `hashLength` names, the PRK's
  * HashLen bytes written at `out[at]`. An empty `salt` keys HMAC with no bytes,
  * which HMAC pads to the block with zeros, exactly as the HashLen zeros §2.2
  * asks for would be. The whole `ikm` is hashed, at any length, as
- * `hmacSha256` hashes its message.
+ * `hmacSha256` hashes its message. A `hashLength` other than 32 or 48, or an
+ * output window outside `out`, panics; `tryHkdfExtractInto` is the form that
+ * answers.
  *
  * @param s The scratch to compute in; what the call leaves in it is wiped.
  * @param hashLength 32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
@@ -721,16 +704,54 @@ export const hkdfExtractInto = (
 ): void => {
   hkdfCheckHash("hkdfExtractInto", hashLength)
   hkdfCheckOutput("hkdfExtractInto", out, at, hashLength)
-  hkdfMacBegin(s, hashLength, salt, HKDF_FROM, toI32(salt.length))
-  hkdfMacUpdateAll(s, hashLength, ikm)
-  hkdfMacFinish(s, hashLength, out, at)
+  if (!tryHkdfExtractInto(s, hashLength, salt, ikm, out, at)) {
+    panic("hkdfExtractInto: the HMAC refused a step")
+  }
+}
+
+/**
+ * `hkdfExtractInto` that answers instead of panicking: `false`, with `out`
+ * untouched, for a `hashLength` other than 32 or 48 or an output window
+ * outside `out`.
+ *
+ * @param s The scratch to compute in; what the call leaves in it is wiped.
+ * @param hashLength 32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
+ * @param salt The public salt; an empty one stands for HashLen zero bytes
+ *   (§2.2).
+ * @param ikm The input keying material; it is read, not kept.
+ * @param out The caller's array the PRK is written into.
+ * @param at Where the `hashLength` PRK bytes start in `out`.
+ * @returns `true` once the PRK is written; `false`, with `out` untouched, for
+ *   an argument out of range, or if the HMAC refuses a step, which a whole
+ *   salt and IKM and a checked window never make it do.
+ */
+export const tryHkdfExtractInto = (
+  s: HkdfScratch,
+  hashLength: i32,
+  salt: u8[],
+  ikm: u8[],
+  out: u8[],
+  at: i32
+): boolean => {
+  if (hashLength !== SHA256_SIZE && hashLength !== SHA384_SIZE) {
+    return false
+  }
+  if (at < 0 || at > toI32(out.length) || toI32(out.length) - at < hashLength) {
+    return false
+  }
+  const done: boolean =
+    hkdfMacBegin(s, hashLength, salt, HKDF_FROM, toI32(salt.length)) &&
+    hkdfMacUpdateAll(s, hashLength, ikm) &&
+    hkdfMacFinish(s, hashLength, out, at)
   hkdfWipe(s, hashLength)
+  return done
 }
 
 /**
  * The T(1) | T(2) | … loop of RFC 5869 §2.3, `length` bytes of it at
  * `out[at]`, with `info` the first `infoLen` bytes of `info`.
- * The callers have checked every bound.
+ * The callers have checked every bound. `false` if the HMAC refuses a step,
+ * which those bounds never make it do, with the bytes written so far zeroed.
  */
 const hkdfExpandWindow = (
   s: HkdfScratch,
@@ -741,7 +762,7 @@ const hkdfExpandWindow = (
   out: u8[],
   at: i32,
   length: i32
-): void => {
+): boolean => {
   const counterLength: i32 = 1
   // `p` runs through the window `out[at .. at + length)`; the bounds on it in
   // the loops only let the prover see what the callers checked. The counter is
@@ -750,16 +771,22 @@ const hkdfExpandWindow = (
   let done: i32 = 0
   let i: u32 = 1
   while (done < length && p >= 0 && p < toI32(out.length)) {
-    hkdfMacBegin(s, hashLength, prk, HKDF_FROM, toI32(prk.length))
-    if (i > 1) {
-      hkdfMacUpdate(s, hashLength, s.previous, HKDF_FROM, hashLength)
+    let fed: boolean = hkdfMacBegin(s, hashLength, prk, HKDF_FROM, toI32(prk.length))
+    if (fed && i > 1) {
+      fed = hkdfMacUpdate(s, hashLength, s.previous, HKDF_FROM, hashLength)
     }
-    hkdfMacUpdate(s, hashLength, info, HKDF_FROM, infoLen)
+    fed = fed && hkdfMacUpdate(s, hashLength, info, HKDF_FROM, infoLen)
     if (toI32(s.counter.length) >= 1) {
       s.counter[0] = toU8(i)
     }
-    hkdfMacUpdate(s, hashLength, s.counter, HKDF_FROM, counterLength)
-    hkdfMacFinish(s, hashLength, s.previous, HKDF_FROM)
+    fed = fed && hkdfMacUpdate(s, hashLength, s.counter, HKDF_FROM, counterLength)
+    if (!fed || !hkdfMacFinish(s, hashLength, s.previous, HKDF_FROM)) {
+      for (let z: i32 = at; z < p && z >= 0 && z < toI32(out.length); z += 1) {
+        out[z] = 0
+      }
+      hkdfWipe(s, hashLength)
+      return false
+    }
     for (
       let k: i32 = 0;
       k < hashLength && done < length && p >= 0 && p < toI32(out.length) && k < toI32(s.previous.length);
@@ -772,6 +799,7 @@ const hkdfExpandWindow = (
     i += 1
   }
   hkdfWipe(s, hashLength)
+  return true
 }
 
 /**
@@ -812,18 +840,72 @@ export const hkdfExpandInto = (
     return false
   }
   hkdfCheckOutput("hkdfExpandInto", out, at, length)
-  hkdfExpandWindow(s, hashLength, prk, info, toI32(info.length), out, at, length)
-  return true
+  return hkdfExpandWindow(s, hashLength, prk, info, toI32(info.length), out, at, length)
 }
 
 /**
  * HKDF-Expand-Label (RFC 8446 §7.1) over the hash `hashLength` names: `length`
  * bytes from `prk` (RFC 8446's Secret), `"tls13 " + label` and the context
  * `context[contextOff .. contextOff + contextLen)`, written at `out[at]`. It
- * answers `false`, with `out` untouched, where `hkdfExpandLabelSha256` panics —
- * a length outside 0 to 255, a label empty or past 249 bytes, a context past
- * 255, a secret shorter than HashLen — and on a `hashLength` other than 32 or
- * 48, a context window outside its array or an output window outside `out`.
+ * panics where `hkdfExpandLabelSha256` does — a length outside 0 to 255, a
+ * label empty or past 249 bytes, a context past 255, a secret shorter than
+ * HashLen — and on a context window outside its array;
+ * `tryHkdfExpandLabelInto` is the form that answers.
+ *
+ * @param s The scratch to compute in; what the call leaves in it is wiped.
+ * @param hashLength 32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
+ * @param prk RFC 8446's Secret, at least `hashLength` bytes; it is read, not
+ *   kept.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param context The buffer holding the context.
+ * @param contextOff Where the context starts in `context`.
+ * @param contextLen The context's length, at most 255 bytes.
+ * @param out The caller's array the output is written into.
+ * @param at Where the output starts in `out`.
+ * @param length How many bytes to derive, 0 to 255.
+ */
+export const hkdfExpandLabelInto = (
+  s: HkdfScratch,
+  hashLength: i32,
+  prk: u8[],
+  label: string,
+  context: u8[],
+  contextOff: i32,
+  contextLen: i32,
+  out: u8[],
+  at: i32,
+  length: i32
+): void => {
+  hkdfCheckHash("hkdfExpandLabelInto", hashLength)
+  if (length < 0 || length > 255) {
+    panic(`hkdfExpandLabelInto: a length of ${length} bytes, outside 0 to 255`)
+  }
+  if (label.length === 0 || label.length > 249) {
+    panic(`hkdfExpandLabelInto: a label of ${toI32(label.length)} bytes, outside 1 to 249`)
+  }
+  if (
+    contextOff < 0 ||
+    contextLen < 0 ||
+    contextLen > 255 ||
+    contextOff > toI32(context.length) - contextLen
+  ) {
+    panic("hkdfExpandLabelInto: the context window is outside its array or longer than 255 bytes")
+  }
+  if (toI32(prk.length) < hashLength) {
+    panic("hkdfExpandLabelInto: a secret shorter than HashLen")
+  }
+  hkdfCheckOutput("hkdfExpandLabelInto", out, at, length)
+  if (!tryHkdfExpandLabelInto(s, hashLength, prk, label, context, contextOff, contextLen, out, at, length)) {
+    panic("hkdfExpandLabelInto: the HMAC refused a step")
+  }
+}
+
+/**
+ * `hkdfExpandLabelInto` that answers instead of panicking: `false`, with `out`
+ * untouched, where that form panics — a length outside 0 to 255, a label
+ * empty or past 249 bytes, a context past 255, a secret shorter than HashLen,
+ * a `hashLength` other than 32 or 48, a context window outside its array or an
+ * output window outside `out`.
  *
  * @param s The scratch to compute in; what the call leaves in it is wiped.
  * @param hashLength 32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
@@ -839,7 +921,7 @@ export const hkdfExpandInto = (
  * @returns `true` once the bytes are written; `false`, with `out` untouched,
  *   for an argument out of range.
  */
-export const hkdfExpandLabelInto = (
+export const tryHkdfExpandLabelInto = (
   s: HkdfScratch,
   hashLength: i32,
   prk: u8[],
@@ -896,8 +978,7 @@ export const hkdfExpandLabelInto = (
     p += 1
     q += 1
   }
-  hkdfExpandWindow(s, hashLength, prk, info, p, out, at, length)
-  return true
+  return hkdfExpandWindow(s, hashLength, prk, info, p, out, at, length)
 }
 
 // ---- From and into a held `Secret` -----------------------------------------
@@ -918,10 +999,132 @@ const hkdfHeldLength = (bytes: u8[]): i32 => toI32(bytes.length)
 
 /**
  * HKDF-Expand-Label of the held `prk` over the hash `hashLength` names: the
+ * `length` bytes, plain, for the caller to copy and wipe. Panics naming
+ * `caller` where `hkdfExpandLabelSha256` does.
+ */
+const hkdfHeldDerive = (
+  caller: string,
+  hashLength: i32,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[],
+  length: i32
+): u8[] => {
+  hkdfCheckHash(caller, hashLength)
+  const request: HkdfExpandRequest = { info: hkdfLabel(caller, label, context, length), length: length }
+  const okm: u8[] | null =
+    hashLength === SHA256_SIZE
+      ? exposeWith(prk, request, hkdfExpandSha256Exposed)
+      : exposeWith(prk, request, hkdfExpandSha384Exposed)
+  if (okm === null) {
+    panic(
+      `${caller}: a secret shorter than ${hashLength} bytes, or more than ${toU32(hashLength) * 255} bytes asked`
+    )
+  }
+  return okm
+}
+
+/**
+ * Overwrites the bytes a `Secret` holds with `okm`, for `exposeWith` to run on
+ * the destination: it writes the value it is shown, never its argument.
+ */
+const hkdfHeldCopy = (held: u8[], okm: u8[]): void => {
+  for (let k: i32 = 0; k < toI32(held.length) && k < toI32(okm.length); k++) {
+    held[k] = okm[k]
+  }
+}
+
+/** Derives into `dst`, as many bytes as it holds, for the two exported forms. */
+const hkdfHeld = (
+  caller: string,
+  hashLength: i32,
+  dst: Secret<u8[]>,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[]
+): void => {
+  const okm: u8[] = hkdfHeldDerive(caller, hashLength, prk, label, context, expose(dst, hkdfHeldLength))
+  exposeWith(dst, okm, hkdfHeldCopy)
+  wipe(okm)
+}
+
+/**
+ * `hkdfExpandLabelSha256Secret` into `dst`: as many bytes as `dst` holds,
+ * derived from `prk`, the label and `context` and written over `dst`'s in
+ * place. `dst` may be `prk` itself, since the output is whole before it is
+ * copied: that is a ratchet. Panics as `hkdfExpandLabelSha256` does.
+ *
+ * @param dst The `Secret` to overwrite; its length is the length derived. It
+ *   may be `prk`.
+ * @param prk RFC 8446's Secret, read only inside `exposeWith`.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param context The public context, often a transcript hash; at most 255
+ *   bytes.
+ */
+export const hkdfExpandLabelSha256Held = (
+  dst: Secret<u8[]>,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[]
+): void => {
+  hkdfHeld("hkdfExpandLabelSha256Held", SHA256_SIZE, dst, prk, label, context)
+}
+
+/**
+ * `hkdfExpandLabelSha256Held` with HMAC-SHA-384: panics as
+ * `hkdfExpandLabelSha384` does.
+ *
+ * @param dst The `Secret` to overwrite; its length is the length derived. It
+ *   may be `prk`.
+ * @param prk RFC 8446's Secret, read only inside `exposeWith`.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param context The public context, often a transcript hash; at most 255
+ *   bytes.
+ */
+export const hkdfExpandLabelSha384Held = (
+  dst: Secret<u8[]>,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[]
+): void => {
+  hkdfHeld("hkdfExpandLabelSha384Held", SHA384_SIZE, dst, prk, label, context)
+}
+
+/**
+ * HKDF-Expand-Label of the held `prk` over the hash `hashLength` names into a
+ * plain array: `length` bytes written at `out[at]`. This is for output that is
+ * kept plain by design, a record layer's AEAD key and IV, say, which live in
+ * the arrays the cipher reads. Panics as `hkdfExpandLabelInto` does.
+ *
+ * @param hashLength 32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
+ * @param prk RFC 8446's Secret, read only inside `exposeWith`.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param context The public context, at most 255 bytes.
+ * @param out The caller's plain array the output is written into.
+ * @param at Where the output starts in `out`.
+ * @param length How many bytes to derive, 0 to 255.
+ */
+export const hkdfExpandLabelHeldInto = (
+  hashLength: i32,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[],
+  out: u8[],
+  at: i32,
+  length: i32
+): void => {
+  hkdfCheckOutput("hkdfExpandLabelHeldInto", out, at, length)
+  const okm: u8[] = hkdfHeldDerive("hkdfExpandLabelHeldInto", hashLength, prk, label, context, length)
+  hkdfAppend(out, at, okm)
+  wipe(okm)
+}
+
+/**
+ * HKDF-Expand-Label of the held `prk` over the hash `hashLength` names: the
  * `length` bytes, plain, for the caller to copy and wipe, or `null` where
  * `hkdfExpandLabelSha256` panics and on a `hashLength` other than 32 or 48.
  */
-const hkdfHeldDerive = (
+const hkdfHeldDeriveOrNull = (
   hashLength: i32,
   prk: Secret<u8[]>,
   label: string,
@@ -939,27 +1142,17 @@ const hkdfHeldDerive = (
 }
 
 /**
- * Overwrites the bytes a `Secret` holds with `okm`, for `exposeWith` to run on
- * the destination: it writes the value it is shown, never its argument.
- */
-const hkdfHeldCopy = (held: u8[], okm: u8[]): void => {
-  for (let k: i32 = 0; k < toI32(held.length) && k < toI32(okm.length); k++) {
-    held[k] = okm[k]
-  }
-}
-
-/**
  * Derives into `dst`, as many bytes as it holds, for the two exported forms:
- * `false`, with `dst` untouched, where `hkdfHeldDerive` answers `null`.
+ * `false`, with `dst` untouched, where `hkdfHeldDeriveOrNull` answers `null`.
  */
-const hkdfHeld = (
+const tryHkdfHeld = (
   hashLength: i32,
   dst: Secret<u8[]>,
   prk: Secret<u8[]>,
   label: string,
   context: u8[]
 ): boolean => {
-  const okm: u8[] | null = hkdfHeldDerive(hashLength, prk, label, context, expose(dst, hkdfHeldLength))
+  const okm: u8[] | null = hkdfHeldDeriveOrNull(hashLength, prk, label, context, expose(dst, hkdfHeldLength))
   if (okm === null) {
     return false
   }
@@ -969,11 +1162,8 @@ const hkdfHeld = (
 }
 
 /**
- * `hkdfExpandLabelSha256Secret` into `dst`: as many bytes as `dst` holds,
- * derived from `prk`, the label and `context` and written over `dst`'s in
- * place. `dst` may be `prk` itself, since the output is whole before it is
- * copied: that is a ratchet. Answers `false`, with `dst` untouched, where
- * `hkdfExpandLabelSha256` panics: a `dst` past 255 bytes, a label empty or past
+ * `hkdfExpandLabelSha256Held` that answers instead of panicking: `false`,
+ * with `dst` untouched, where `hkdfExpandLabelSha256` panics: a `dst` past 255 bytes, a label empty or past
  * 249, a context past 255 or a secret shorter than 32 bytes.
  *
  * @param dst The `Secret` to overwrite; its length is the length derived. It
@@ -985,16 +1175,16 @@ const hkdfHeld = (
  * @returns `true` once `dst` holds the output; `false` for an argument out of
  *   range.
  */
-export const hkdfExpandLabelSha256Held = (
+export const tryHkdfExpandLabelSha256Held = (
   dst: Secret<u8[]>,
   prk: Secret<u8[]>,
   label: string,
   context: u8[]
-): boolean => hkdfHeld(SHA256_SIZE, dst, prk, label, context)
+): boolean => tryHkdfHeld(SHA256_SIZE, dst, prk, label, context)
 
 /**
- * `hkdfExpandLabelSha256Held` with HMAC-SHA-384: answers `false`, with `dst`
- * untouched, where `hkdfExpandLabelSha384` panics.
+ * `hkdfExpandLabelSha384Held` that answers instead of panicking: `false`,
+ * with `dst` untouched, where `hkdfExpandLabelSha384` panics.
  *
  * @param dst The `Secret` to overwrite; its length is the length derived. It
  *   may be `prk`.
@@ -1005,19 +1195,16 @@ export const hkdfExpandLabelSha256Held = (
  * @returns `true` once `dst` holds the output; `false` for an argument out of
  *   range.
  */
-export const hkdfExpandLabelSha384Held = (
+export const tryHkdfExpandLabelSha384Held = (
   dst: Secret<u8[]>,
   prk: Secret<u8[]>,
   label: string,
   context: u8[]
-): boolean => hkdfHeld(SHA384_SIZE, dst, prk, label, context)
+): boolean => tryHkdfHeld(SHA384_SIZE, dst, prk, label, context)
 
 /**
- * HKDF-Expand-Label of the held `prk` over the hash `hashLength` names into a
- * plain array: `length` bytes written at `out[at]`. This is for output that is
- * kept plain by design, a record layer's AEAD key and IV, say, which live in
- * the arrays the cipher reads. Answers `false`, with `out` untouched, where
- * `hkdfExpandLabelInto` does.
+ * `hkdfExpandLabelHeldInto` that answers instead of panicking: `false`, with
+ * `out` untouched, where `tryHkdfExpandLabelInto` does.
  *
  * @param hashLength 32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
  * @param prk RFC 8446's Secret, read only inside `exposeWith`.
@@ -1029,7 +1216,7 @@ export const hkdfExpandLabelSha384Held = (
  * @returns `true` once the bytes are written; `false`, with `out` untouched,
  *   for an argument out of range.
  */
-export const hkdfExpandLabelHeldInto = (
+export const tryHkdfExpandLabelHeldInto = (
   hashLength: i32,
   prk: Secret<u8[]>,
   label: string,
@@ -1041,7 +1228,7 @@ export const hkdfExpandLabelHeldInto = (
   if (at < 0 || length < 0 || at > toI32(out.length) - length) {
     return false
   }
-  const okm: u8[] | null = hkdfHeldDerive(hashLength, prk, label, context, length)
+  const okm: u8[] | null = hkdfHeldDeriveOrNull(hashLength, prk, label, context, length)
   if (okm === null) {
     return false
   }

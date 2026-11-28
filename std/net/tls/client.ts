@@ -863,8 +863,7 @@ export class TlsClient {
     if (length < 0 || length > 65536) {
       return false
     }
-    this.transcript.update(this.input, TLS_CLIENT_FROM, 4 + length)
-    return true
+    return this.transcript.tryUpdate(this.input, TLS_CLIENT_FROM, 4 + length)
   }
 
   /** A ServerHello or HelloRetryRequest, `input[0 .. 4 + length)`. */
@@ -892,8 +891,8 @@ export class TlsClient {
     if (view.shareLength !== shareSize) {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
-    if (!this.retried) {
-      this.startTranscript(view.suite)
+    if (!this.retried && !this.startTranscript(view.suite)) {
+      return TLS_ALERT_INTERNAL_ERROR
     }
     if (!this.hashMessage(length)) {
       return TLS_ALERT_INTERNAL_ERROR
@@ -934,12 +933,16 @@ export class TlsClient {
     return 0
   }
 
-  /** Starts the transcript over `suite`'s hash, from the first ClientHello. */
-  private startTranscript(suite: i32): void {
+  /**
+   * Starts the transcript over `suite`'s hash, from the first ClientHello;
+   * false when the hash refuses the hello's window, so the caller fails the
+   * handshake.
+   */
+  private startTranscript(suite: i32): boolean {
     this.suite = suite
     this.hashLength = tlsSuiteHashLength(suite)
     this.transcript.reset(this.hashLength)
-    this.transcript.update(this.firstHello, TLS_CLIENT_FROM, toI32(this.firstHello.length))
+    return this.transcript.tryUpdate(this.firstHello, TLS_CLIENT_FROM, toI32(this.firstHello.length))
   }
 
   /**
@@ -962,8 +965,12 @@ export class TlsClient {
       return TLS_ALERT_ILLEGAL_PARAMETER
     }
     this.retried = true
-    this.startTranscript(view.suite)
-    this.transcript.restartWithMessageHash()
+    if (!this.startTranscript(view.suite)) {
+      return TLS_ALERT_INTERNAL_ERROR
+    }
+    if (!this.transcript.tryRestartWithMessageHash()) {
+      return TLS_ALERT_INTERNAL_ERROR
+    }
     if (!this.hashMessage(length)) {
       return TLS_ALERT_INTERNAL_ERROR
     }
@@ -1293,12 +1300,14 @@ export class TlsClient {
       return false
     }
     if (level === TLS_LEVEL_INITIAL) {
-      if (this.hashLength !== 0) {
-        this.transcript.update(this.outputInitial, at, end - at)
+      if (this.hashLength !== 0 && !this.transcript.tryUpdate(this.outputInitial, at, end - at)) {
+        return false
       }
       this.outputInitialLength = end
     } else {
-      this.transcript.update(this.outputHandshake, at, end - at)
+      if (!this.transcript.tryUpdate(this.outputHandshake, at, end - at)) {
+        return false
+      }
       this.outputHandshakeLength = end
     }
     return true

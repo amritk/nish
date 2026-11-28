@@ -72,9 +72,9 @@ import {
 } from "nish/net/tls/codec"
 import {
   HkdfScratch,
-  hkdfExpandLabelInto,
-  hkdfExpandLabelSha256Held,
-  hkdfExpandLabelSha384Held,
+  tryHkdfExpandLabelInto,
+  tryHkdfExpandLabelSha256Held,
+  tryHkdfExpandLabelSha384Held,
 } from "nish/crypto/hkdf"
 import { SHA384_SIZE } from "nish/crypto/sha512"
 import {
@@ -574,12 +574,13 @@ export class TlsRecordProtection {
    * expanded into this direction's `AesKey` by `aesKeyInto`. All of it runs
    * inside an arena block, so a key install leaves the arena where it was.
    * ChaCha20 has no schedule. False, with no schedule expanded, when
-   * `tlsTrafficKeysInto` refuses the secret or the arrays; what it wrote of
-   * the key stays in the direction's arrays until the next `clear`.
+   * `tlsTrafficKeysInto` refuses the secret or the arrays; whatever it wrote
+   * of the key and IV is zeroed by `clear` before it answers.
    */
   private derive(suite: i32, secret: u8[]): boolean {
     using _scope = arena()
     if (!tlsTrafficKeysInto(this.kdf, suite, secret, this.key, this.iv)) {
+      this.clear()
       return false
     }
     const aes: AesKey | null = this.aes
@@ -621,7 +622,7 @@ export class TlsRecordProtection {
     {
       using _scope = arena()
       const none: u8[] = []
-      stepped = hkdfExpandLabelInto(
+      stepped = tryHkdfExpandLabelInto(
         this.kdf,
         hashLength,
         secret,
@@ -642,7 +643,11 @@ export class TlsRecordProtection {
       secret[k] = next[k]
     }
     secureZero(next)
-    return this.install(stepped ? suite : toI32(0), secret)
+    if (!stepped) {
+      this.clear()
+      return false
+    }
+    return this.install(suite, secret)
   }
 
   /**
@@ -664,6 +669,7 @@ export class TlsRecordProtection {
     }
     this.reserve(suite)
     if (!tlsTrafficKeysFromHeld(suite, secret, this.key, this.iv)) {
+      this.clear()
       return false
     }
     const aes: AesKey | null = this.aes
@@ -698,10 +704,14 @@ export class TlsRecordProtection {
       const none: u8[] = []
       stepped =
         hashLength === SHA384_SIZE
-          ? hkdfExpandLabelSha384Held(secret, secret, "traffic upd", none)
-          : hkdfExpandLabelSha256Held(secret, secret, "traffic upd", none)
+          ? tryHkdfExpandLabelSha384Held(secret, secret, "traffic upd", none)
+          : tryHkdfExpandLabelSha256Held(secret, secret, "traffic upd", none)
     }
-    return this.installHeld(stepped ? suite : toI32(0), secret)
+    if (!stepped) {
+      this.clear()
+      return false
+    }
+    return this.installHeld(suite, secret)
   }
 
   /**
