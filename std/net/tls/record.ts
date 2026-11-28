@@ -552,7 +552,9 @@ export class TlsRecordProtection {
       return false
     }
     this.reserve(suite)
-    this.derive(suite, secret)
+    if (!this.derive(suite, secret)) {
+      return false
+    }
     this.suite = suite
     return true
   }
@@ -571,15 +573,20 @@ export class TlsRecordProtection {
    * direction's own HKDF scratch, which is wiped after, and the schedule
    * expanded into this direction's `AesKey` by `aesKeyInto`. All of it runs
    * inside an arena block, so a key install leaves the arena where it was.
-   * ChaCha20 has no schedule.
+   * ChaCha20 has no schedule. False, with no schedule expanded, when
+   * `tlsTrafficKeysInto` refuses the secret or the arrays; what it wrote of
+   * the key stays in the direction's arrays until the next `clear`.
    */
-  private derive(suite: i32, secret: u8[]): void {
+  private derive(suite: i32, secret: u8[]): boolean {
     using _scope = arena()
-    tlsTrafficKeysInto(this.kdf, suite, secret, this.key, this.iv)
+    if (!tlsTrafficKeysInto(this.kdf, suite, secret, this.key, this.iv)) {
+      return false
+    }
     const aes: AesKey | null = this.aes
     if (aes !== null && suite !== TLS_CHACHA20_POLY1305_SHA256) {
       aesKeyInto(this.key, aes)
     }
+    return true
   }
 
   /**
@@ -599,7 +606,7 @@ export class TlsRecordProtection {
    * keys are. False, as `install` answers, when the keys do not install.
    *
    * @param secret The direction's current traffic secret, plain, which is overwritten with the next one. It
-   *     stays the caller's to wipe. One shorter than the suite's hash length panics in HKDF.
+   *     stays the caller's to wipe. One not of the suite's hash length is left as it was, and answers `false`.
    * @returns `true` when the next keys are installed; `false` for a cleartext direction, or when the install
    *     fails and the direction is left cleartext.
    */
@@ -610,10 +617,11 @@ export class TlsRecordProtection {
       return false
     }
     const next: u8[] = this.next
+    let stepped: boolean = false
     {
       using _scope = arena()
       const none: u8[] = []
-      hkdfExpandLabelInto(
+      stepped = hkdfExpandLabelInto(
         this.kdf,
         hashLength,
         secret,
@@ -626,11 +634,15 @@ export class TlsRecordProtection {
         hashLength
       )
     }
-    for (let k: i32 = 0; k < toI32(secret.length) && k < hashLength && k < toI32(next.length); k++) {
+    for (
+      let k: i32 = 0;
+      stepped && k < toI32(secret.length) && k < hashLength && k < toI32(next.length);
+      k++
+    ) {
       secret[k] = next[k]
     }
     secureZero(next)
-    return this.install(suite, secret)
+    return this.install(stepped ? suite : toI32(0), secret)
   }
 
   /**
@@ -651,7 +663,9 @@ export class TlsRecordProtection {
       return false
     }
     this.reserve(suite)
-    tlsTrafficKeysFromHeld(suite, secret, this.key, this.iv)
+    if (!tlsTrafficKeysFromHeld(suite, secret, this.key, this.iv)) {
+      return false
+    }
     const aes: AesKey | null = this.aes
     if (aes !== null && suite !== TLS_CHACHA20_POLY1305_SHA256) {
       using _scope = arena()
@@ -679,15 +693,15 @@ export class TlsRecordProtection {
     if (hashLength === 0) {
       return false
     }
+    let stepped: boolean = true
     if (expose(secret, (bytes: u8[]): i32 => toI32(bytes.length)) === hashLength) {
       const none: u8[] = []
-      if (hashLength === SHA384_SIZE) {
-        hkdfExpandLabelSha384Held(secret, secret, "traffic upd", none)
-      } else {
-        hkdfExpandLabelSha256Held(secret, secret, "traffic upd", none)
-      }
+      stepped =
+        hashLength === SHA384_SIZE
+          ? hkdfExpandLabelSha384Held(secret, secret, "traffic upd", none)
+          : hkdfExpandLabelSha256Held(secret, secret, "traffic upd", none)
     }
-    return this.installHeld(suite, secret)
+    return this.installHeld(stepped ? suite : toI32(0), secret)
   }
 
   /**

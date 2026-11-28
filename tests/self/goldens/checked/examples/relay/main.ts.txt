@@ -37020,11 +37020,11 @@ function TlsRecordProtection.install(this: TlsRecordProtection, suite: i32, secr
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.TlsRecordProtection.clear#0 nish.TlsRecordProtection.reserve#0 nish.TlsRecordProtection.derive#0
   pointer secret: size=0 writesThrough=false captured=false passedTo=nish.TlsRecordProtection.derive#2
   stackSites=0 stackLocals=0
-  callee -7:5 TlsRecordProtection.clear -> @nish.TlsRecordProtection.clear
-  local -6:11 hashLength: i32 (const)
-  callee -6:29 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
-  callee -2:5 TlsRecordProtection.reserve -> @nish.TlsRecordProtection.reserve
-  callee -1:5 TlsRecordProtection.derive -> @nish.TlsRecordProtection.derive
+  callee -9:5 TlsRecordProtection.clear -> @nish.TlsRecordProtection.clear
+  local -8:11 hashLength: i32 (const)
+  callee -8:29 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
+  callee -4:5 TlsRecordProtection.reserve -> @nish.TlsRecordProtection.reserve
+  callee -3:10 TlsRecordProtection.derive -> @nish.TlsRecordProtection.derive
 function TlsRecordProtection.reserve(this: TlsRecordProtection, suite: i32): void -> @nish.TlsRecordProtection.reserve [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -37034,7 +37034,7 @@ function TlsRecordProtection.reserve(this: TlsRecordProtection, suite: i32): voi
   stackSites=0 stackLocals=0
   callee +0:16 tlsSuiteKeyLength -> @nish.tlsSuiteKeyLength
   callee +2:18 tlsSuiteKeyLength -> @nish.tlsSuiteKeyLength
-function TlsRecordProtection.derive(this: TlsRecordProtection, suite: i32, secret: u8[]): void -> @nish.TlsRecordProtection.derive [exported method]
+function TlsRecordProtection.derive(this: TlsRecordProtection, suite: i32, secret: u8[]): boolean -> @nish.TlsRecordProtection.derive [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
   escaping: suite
@@ -37043,9 +37043,9 @@ function TlsRecordProtection.derive(this: TlsRecordProtection, suite: i32, secre
   pointer secret: size=0 writesThrough=false captured=false passedTo=nish.tlsTrafficKeysInto#2
   stackSites=0 stackLocals=0
   local +0:11 _scope: i64 (const)
-  callee +1:5 tlsTrafficKeysInto -> @nish.tlsTrafficKeysInto
-  local +2:11 aes: AesKey | null (const)
-  callee +4:7 aesKeyInto -> @nish.aesKeyInto
+  callee +1:10 tlsTrafficKeysInto -> @nish.tlsTrafficKeysInto
+  local +4:11 aes: AesKey | null (const)
+  callee +6:7 aesKeyInto -> @nish.aesKeyInto
 function TlsRecordProtection.aesForSuite(this: TlsRecordProtection): AesKey | null -> @nish.TlsRecordProtection.aesForSuite [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=96 writesThrough=false captured=false
@@ -37057,14 +37057,15 @@ function TlsRecordProtection.advance(this: TlsRecordProtection, secret: u8[]): b
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.TlsRecordProtection.install#0
   pointer secret: size=0 writesThrough=true captured=false passedTo=nish.hkdfExpandLabelInto#2 nish.TlsRecordProtection.install#2
   stackSites=1 stackLocals=1
-  local -23:11 suite: i32 (const)
-  local -22:11 hashLength: i32 (const)
-  callee -22:29 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
-  local -18:11 next: u8[] (const)
-  local -16:13 _scope: i64 (const)
-  local -15:13 none: u8[] (const)
-  callee -14:7 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
-  local -1:14 k: i32 (let)
+  local -28:11 suite: i32 (const)
+  local -27:11 hashLength: i32 (const)
+  callee -27:29 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
+  local -23:11 next: u8[] (const)
+  local -22:9 stepped: boolean (let)
+  local -20:13 _scope: i64 (const)
+  local -19:13 none: u8[] (const)
+  callee -18:17 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
+  local -4:11 k: i32 (let)
   callee +3:12 TlsRecordProtection.install -> @nish.TlsRecordProtection.install
 function TlsRecordProtection.installHeld(this: TlsRecordProtection, suite: i32, secret: Secret<u8[]>): boolean -> @nish.TlsRecordProtection.installHeld [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -37074,12 +37075,12 @@ function TlsRecordProtection.installHeld(this: TlsRecordProtection, suite: i32, 
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.TlsRecordProtection.clear#0 nish.TlsRecordProtection.reserve#0
   pointer secret: size=8 writesThrough=false captured=false passedTo=nish.expose$arr.u8$i32$fn.43.nish.TlsRecordProtection.installHeld$arrow0#0 nish.tlsTrafficKeysFromHeld#1
   stackSites=0 stackLocals=0
-  callee -12:5 TlsRecordProtection.clear -> @nish.TlsRecordProtection.clear
-  local -11:11 hashLength: i32 (const)
-  callee -11:29 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
-  callee -10:29 expose<u8[], i32, (bytes) => ...> -> @nish.expose$arr.u8$i32$fn.43.nish.TlsRecordProtection.installHeld$arrow0
-  callee -7:5 TlsRecordProtection.reserve -> @nish.TlsRecordProtection.reserve
-  callee -6:5 tlsTrafficKeysFromHeld -> @nish.tlsTrafficKeysFromHeld
+  callee -14:5 TlsRecordProtection.clear -> @nish.TlsRecordProtection.clear
+  local -13:11 hashLength: i32 (const)
+  callee -13:29 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
+  callee -12:29 expose<u8[], i32, (bytes) => ...> -> @nish.expose$arr.u8$i32$fn.43.nish.TlsRecordProtection.installHeld$arrow0
+  callee -9:5 TlsRecordProtection.reserve -> @nish.TlsRecordProtection.reserve
+  callee -8:10 tlsTrafficKeysFromHeld -> @nish.tlsTrafficKeysFromHeld
   local -5:11 aes: AesKey | null (const)
   local -3:13 _scope: i64 (const)
   callee -2:7 aesKeyInto -> @nish.aesKeyInto
@@ -37093,10 +37094,11 @@ function TlsRecordProtection.advanceHeld(this: TlsRecordProtection, secret: Secr
   local +0:11 suite: i32 (const)
   local +1:11 hashLength: i32 (const)
   callee +1:29 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
-  callee +5:9 expose<u8[], i32, (bytes) => ...> -> @nish.expose$arr.u8$i32$fn.43.nish.TlsRecordProtection.advanceHeld$arrow0
-  local +6:13 none: u8[] (const)
-  callee +8:9 hkdfExpandLabelSha384Held -> @nish.hkdfExpandLabelSha384Held
-  callee +10:9 hkdfExpandLabelSha256Held -> @nish.hkdfExpandLabelSha256Held
+  local +5:9 stepped: boolean (let)
+  callee +6:9 expose<u8[], i32, (bytes) => ...> -> @nish.expose$arr.u8$i32$fn.43.nish.TlsRecordProtection.advanceHeld$arrow0
+  local +7:13 none: u8[] (const)
+  callee +10:13 hkdfExpandLabelSha384Held -> @nish.hkdfExpandLabelSha384Held
+  callee +11:13 hkdfExpandLabelSha256Held -> @nish.hkdfExpandLabelSha256Held
   callee +13:12 TlsRecordProtection.installHeld -> @nish.TlsRecordProtection.installHeld
 function TlsRecordProtection.nonceInto(this: TlsRecordProtection, nonce: u8[]): void -> @nish.TlsRecordProtection.nonceInto [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
