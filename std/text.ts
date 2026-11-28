@@ -378,9 +378,6 @@ export const splitLimit = (text: string, sep: string, limit: i32): string[] => {
   return parts
 }
 
-/** The most digits `toFixed` takes after the point; JavaScript throws a `RangeError` past it. */
-const TO_FIXED_MAX_DIGITS: i32 = 100
-
 /** Where `toFixed` stops writing fixed notation and answers `String(x)`, as JavaScript does. */
 const TO_FIXED_LIMIT: f64 = 1e21
 
@@ -479,7 +476,10 @@ const fixedDigitsAdd = (digits: u8[], doubling: boolean, amount: i32): void => {
  *   1e21 in size.
  */
 export const toFixed = (x: f64, digits: i32): string => {
-  if (digits < 0 || digits > TO_FIXED_MAX_DIGITS) {
+  // `digits * digits > 100 * 100` is `digits > 100` for a `digits` not below
+  // zero, spelled as a caller contract's product (`src/caller-contract.ts`),
+  // so a call with a constant count proves it.
+  if (digits < 0 || toI64(digits) * toI64(digits) > toI64(10000)) {
     panic("toFixed: digits must be 0 to 100")
   }
   // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
@@ -905,7 +905,7 @@ const shiftTextAsciiRange = (text: string, low: i32, high: i32, toUpper: boolean
       bytes.push(toU8(code >= low && code <= high ? moved : code))
       i += 1
     }
-    return String.fromBytes(bytes, 0, length)
+    return String.fromBytes(bytes, 0, toI32(bytes.length))
   }
   const parts: string[] = []
   let start: i32 = 0
