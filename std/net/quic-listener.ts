@@ -224,6 +224,17 @@ const QUIC_LISTENER_FROM: i32 = 0
 export const QUIC_LISTENER_ANSWER_SIZE: i32 = QUIC_CONN_DATAGRAM_SIZE
 
 /**
+ * Panics unless `[at, at + len)` lies inside `datagram`. In the window contract's shape
+ * (`src/window-contract.ts`), so a caller that proved the window has proved this.
+ */
+const quicListenerCheckWindow = (what: string, datagram: u8[], at: i32, len: i32): void => {
+  const size: i32 = toI32(datagram.length)
+  if (at < 0 || len < 0 || at > size || len > size - at) {
+    panic(`${what}: the window [${at}, ${at} + ${len}) is outside a datagram of ${size} bytes`)
+  }
+}
+
+/**
  * What `QuicListener.handleWindow` decided about one datagram: `kind` is a
  * `QUIC_LISTEN_*`, and `reply` the datagram to send back, empty when there
  * is none. For `QUIC_LISTEN_ACCEPT` after a Retry, `retried` is set and
@@ -555,12 +566,7 @@ export class QuicListener {
    *   `QUIC_LISTEN_RETRY`, `QUIC_LISTEN_INVALID_TOKEN` or `QUIC_LISTEN_STATELESS_RESET`.
    */
   handleWindow(datagram: u8[], at: i32, len: i32, address: u8[], now: i64, answer: QuicListenerAnswer): i32 {
-    // `[at, at + len)` inside `datagram`: `p256WindowFits`' test.
-    if (at < 0 || len < 0 || at > toI32(datagram.length) - len) {
-      panic(
-        `QuicListener.handleWindow: the window [${at}, ${at} + ${len}) is outside a datagram of ${toI32(datagram.length)} bytes`
-      )
-    }
+    quicListenerCheckWindow("QuicListener.handleWindow", datagram, at, len)
     answer.kind = QUIC_LISTEN_DROP
     answer.retried = false
     quicListenerResize(answer.reply, 0)

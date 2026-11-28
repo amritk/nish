@@ -510,10 +510,14 @@ const qpackStaticValue = (index: i32): string => {
       return ""
   }
 }
-/** Panics unless `buf[off, off + len)` lies inside `buf`. */
+/**
+ * Panics unless `buf[off, off + len)` lies inside `buf`. In the window contract's shape
+ * (`src/window-contract.ts`), so a caller that proved the window has proved this.
+ */
 const qpackCheckWindow = (where: string, buf: u8[], off: i32, len: i32): void => {
-  if (off < 0 || len < 0 || toI64(off) + toI64(len) > toI64(buf.length)) {
-    panic(`${where}: the window [${off}, ${off} + ${len}) is outside a buffer of ${buf.length} bytes`)
+  const size: i32 = toI32(buf.length)
+  if (off < 0 || len < 0 || off > size || len > size - off) {
+    panic(`${where}: the window [${off}, ${off} + ${len}) is outside a buffer of ${size} bytes`)
   }
 }
 
@@ -590,6 +594,11 @@ const qpackPushString = (
   len: i32,
   huffman: boolean
 ): void => {
+  // Never taken: `encodeLine` passes a window `encodeField` checked, or a whole array.
+  const size: i32 = toI32(src.length)
+  if (off < 0 || len < 0 || off > size || len > size - off) {
+    return
+  }
   const coded: i32 = huffman ? hpackHuffmanLength(h, src, off, len) : len
   if (coded < len) {
     qpackPushInteger(out, flags | huffmanBit, max, toU64(coded))
@@ -743,6 +752,11 @@ const qpackReadString = (d: QpackDecoder, src: u8[], huffmanBit: i32, lengthMax:
   }
   // At most `end - start`, so the `i32` holds it exactly.
   const length: i32 = toI32(n)
+  // `decode` checked `[at, end)` inside `src`, so a string inside it is too: never taken.
+  const size: i32 = toI32(src.length)
+  if (start < 0 || length < 0 || start > size || length > size - start) {
+    return QPACK_REASON_TRUNCATED
+  }
   d.at = toI32(toI64(start) + toI64(length))
   // `room` never passes the limit it starts at; one that did would be refused like a string past it.
   const room: i64 = d.room
@@ -836,14 +850,12 @@ export class QpackDecoder {
   /**
    * Makes a decoder with no fields, no connection error and no capacity instructions counted.
    * @param maxFieldSectionSize The largest field section `decode` accepts, as RFC 9114 §4.2.2
-   *   counts it: each field's name and value in bytes plus 32. A negative limit panics.
+   *   counts it: each field's name and value in bytes plus 32. A negative limit is taken as 0: only a
+   *   section with no fields fits.
    */
   constructor(maxFieldSectionSize: i32) {
-    if (maxFieldSectionSize < 0) {
-      panic(`QpackDecoder: a field-section limit of ${maxFieldSectionSize}`)
-    }
     this.huffman = new HpackHuffman()
-    this.maxFieldSectionSize = maxFieldSectionSize
+    this.maxFieldSectionSize = maxFieldSectionSize < 0 ? 0 : maxFieldSectionSize
     this.failed = QPACK_OK
     this.reason = QPACK_REASON_NONE
     this.capacityInstructions = 0
