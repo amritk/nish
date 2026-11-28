@@ -1475,6 +1475,10 @@ const s1Contracts = () => [
     ["tests/link/net_tls_rsa_server/main.ts", "std_bytes.ll"],
     ["tests/link/net_http3_server_ctor_timeout/main.ts", "bytes.ll"],
     ["tests/link/net_http3_server_listen_wide/main.ts", "std_bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_count/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_at/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_from/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_past_dst/main.ts", "bytes.ll"],
   ].map(([program, file]) => ({
     program,
     file,
