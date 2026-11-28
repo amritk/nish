@@ -455,8 +455,12 @@ class Sha512Engine {
    * @internal Called by `nish/crypto/hmac`.
    */
   absorbAll(data: u8[]): void {
-    if (this.finished) {
-      panic("sha512: update after digest")
+    const n: number = data.length
+    if (this.finished || n <= 2147483647) {
+      // A finished engine panics in `absorb` before it reads the window, so
+      // the saturated length of a longer array is never used.
+      this.absorb(data, OFFSET_ZERO, toI32(n))
+      return
     }
     this.absorbWhole(data)
   }

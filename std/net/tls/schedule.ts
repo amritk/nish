@@ -536,9 +536,13 @@ export class TlsTranscript {
    * absorbs its HelloRetryRequest.
    */
   restartWithMessageHash(): void {
-    if (!this.tryRestartWithMessageHash()) {
-      panic("tls: the transcript names no hash")
-    }
+    const first: u8[] = new Array<u8>(SHA384_SIZE)
+    this.hashInto(first, TLS_SCHEDULE_FROM)
+    const header: u8[] = [toU8(254), toU8(0), toU8(0), toU8(this.hashLength)]
+    const headerLength: i32 = 4
+    this.reset(this.hashLength)
+    this.update(header, TLS_SCHEDULE_FROM, headerLength)
+    this.update(first, TLS_SCHEDULE_FROM, this.hashLength)
   }
 
   /**

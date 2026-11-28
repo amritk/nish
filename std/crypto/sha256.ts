@@ -559,10 +559,15 @@ export class Sha256 {
    * @param data The message, or the rest of it; it is read, not kept.
    */
   updateAll(data: u8[]): void {
-    if (this.finished) {
-      panic("Sha256: update after digest")
+    const n: number = data.length
+    if (this.finished || n <= 2147483647) {
+      // A finished hasher panics in `update` before it reads the window, so
+      // the saturated length of a longer array is never used.
+      const from: i32 = 0
+      this.update(data, from, toI32(n))
+      return
     }
-    sha256AbsorbWhole(this, data)
+    sha256AbsorbLong(this, data)
   }
 
   /**

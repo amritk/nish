@@ -5,10 +5,10 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 578,
+  "total": 587,
   "explicit": {
-    "kept": 338,
-    "toFix": 6
+    "kept": 346,
+    "toFix": 7
   },
   "modules": {
     "std/base64.ts": {
@@ -40,7 +40,7 @@
       "panic": 7
     },
     "std/crypto/hkdf.ts": {
-      "panic": 9
+      "panic": 14
     },
     "std/crypto/hmac.ts": {
       "panic": 10
@@ -49,6 +49,12 @@
       "panic": 1
     },
     "std/crypto/p256.ts": {
+      "panic": 2
+    },
+    "std/crypto/sha256.ts": {
+      "panic": 2
+    },
+    "std/crypto/sha512.ts": {
       "panic": 2
     },
     "std/crypto/x509-random.ts": {
@@ -438,6 +444,11 @@
     },
     {
       "module": "std/crypto/hkdf.ts",
+      "function": "hkdfExpandLabelInto",
+      "reason": "hash length, label/context/length ranges, prk at least HashLen and output window are documented preconditions fixed by the caller's protocol"
+    },
+    {
+      "module": "std/crypto/hkdf.ts",
       "function": "hkdfExpandLabelSha256",
       "reason": "prk must be at least 32 bytes and label/context/length in documented ranges; fixed by the caller's TLS key schedule"
     },
@@ -455,6 +466,11 @@
       "module": "std/crypto/hkdf.ts",
       "function": "hkdfExpandLabelSha384Secret",
       "reason": "secret must be at least 48 bytes with documented label/context/length ranges; fixed by the caller's key schedule"
+    },
+    {
+      "module": "std/crypto/hkdf.ts",
+      "function": "hkdfHeldDerive",
+      "reason": "hash length must be 32/48 and the held secret at least that long; both fixed by the caller's algorithm choice"
     },
     {
       "module": "std/crypto/hkdf.ts",
@@ -478,23 +494,28 @@
     },
     {
       "module": "std/crypto/hmac.ts",
-      "function": "HmacSha256.digest",
-      "reason": "digest may be taken once; a second call is a caller call-order violation, and the wiped hashers have no tag to answer"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
       "function": "HmacSha256.digestInto",
-      "reason": "Tag window must lie inside out; the 32-byte output size is fixed by the algorithm. digest may be taken once; a second call is a caller call-order violation"
+      "reason": "Tag window must lie inside out; the 32-byte output size is fixed by the algorithm"
     },
     {
       "module": "std/crypto/hmac.ts",
-      "function": "HmacSha384.digest",
-      "reason": "digest may be taken once; a second call is a caller call-order violation, and the wiped hashers have no tag to answer"
+      "function": "HmacSha256Scratch.begin",
+      "reason": "Key window must lie inside the key array; caller-controlled bounds contract"
     },
     {
       "module": "std/crypto/hmac.ts",
-      "function": "HmacSha512.digest",
-      "reason": "digest may be taken once; a second call is a caller call-order violation, and the wiped hashers have no tag to answer"
+      "function": "HmacSha256Scratch.finishInto",
+      "reason": "32-byte tag window must lie inside out; size fixed by the algorithm"
+    },
+    {
+      "module": "std/crypto/hmac.ts",
+      "function": "HmacSha384Scratch.begin",
+      "reason": "Key window must lie inside the key array; caller-controlled bounds contract"
+    },
+    {
+      "module": "std/crypto/hmac.ts",
+      "function": "HmacSha384Scratch.finishInto",
+      "reason": "48-byte tag window must lie inside out; size fixed by the algorithm"
     },
     {
       "module": "std/crypto/jwt.ts",
@@ -507,14 +528,19 @@
       "reason": "Message window and the fixed 64-byte signature window must lie inside their arrays; caller bounds contract"
     },
     {
-      "module": "std/net/buffer-pool.ts",
-      "function": "bufferPoolCheckGive",
-      "reason": "give-back must be a pool-sized buffer, used within 0 to size, with one lent; the borrower's own mistakes"
+      "module": "std/crypto/sha256.ts",
+      "function": "Sha256.update",
+      "reason": "no update after digest, and the window must lie inside data; caller-controlled preconditions"
+    },
+    {
+      "module": "std/crypto/sha512.ts",
+      "function": "Sha512Engine.absorb",
+      "reason": "no update after digest and the window must lie inside data; call-order and window contracts of the caller"
     },
     {
       "module": "std/net/buffer-pool.ts",
-      "function": "BufferPool.take",
-      "reason": "all ceiling buffers lent means one was never given back, a borrower's leak; tryTake answers null for a borrower that can refuse"
+      "function": "bufferPoolCheckGive",
+      "reason": "give-back must be a pool-sized buffer, used within 0 to size, with one lent; the borrower's own mistakes"
     },
     {
       "module": "std/net/dns-config.ts",

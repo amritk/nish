@@ -301,17 +301,14 @@ export class HmacSha256 {
 
   /**
    * Ends the computation and wipes both hashers and the inner digest. The tag
-   * is the one allocation. A second `digest` or `digestInto` panics: the
-   * hashers are wiped, and what they would answer is no tag.
+   * is the one allocation. A second `digest` or `digestInto` panics, in the
+   * outer hasher's `update`: the hashers are wiped, and what they would answer is no tag.
    *
    * @returns A fresh 32-byte tag, which the caller owns.
    */
   digest(): u8[] {
-    if (this.inner.finished) {
-      panic("HmacSha256: the tag is already taken")
-    }
     const tag: u8[] = new Array<u8>(SHA256_SIZE)
-    this.tagInto(tag, HMAC_FROM)
+    this.checkedTagInto(tag, HMAC_FROM)
     return tag
   }
 
@@ -319,7 +316,7 @@ export class HmacSha256 {
    * Writes the 32-byte tag at `out[at .. at + 32)`, ends the computation and
    * wipes both hashers and the inner digest, with nothing allocated. A window
    * outside `out` panics before anything is written; so does a second
-   * `digest` or `digestInto`.
+   * `digest` or `digestInto`, in the outer hasher's `update`.
    *
    * @param out The caller's array the tag is written into.
    * @param at Where the 32 tag bytes start in `out`.
@@ -328,10 +325,24 @@ export class HmacSha256 {
     if (!hmacWindowFits(toI32(out.length), at, SHA256_SIZE)) {
       panic("HmacSha256: the tag window is outside its array")
     }
-    if (this.inner.finished) {
-      panic("HmacSha256: the tag is already taken")
-    }
-    this.tagInto(out, at)
+    this.checkedTagInto(out, at)
+  }
+
+  /**
+   * `tagInto` with the inner digest absorbed by the outer hasher's `update`,
+   * which panics on a computation whose tag is already taken, as it did
+   * before `tagInto` had a caller past that test.
+   *
+   * @param out The array the tag is written into, with 32 bytes free at `at`.
+   * @param at Where the 32 tag bytes start in `out`.
+   */
+  private checkedTagInto(out: u8[], at: i32): void {
+    this.inner.digestInto(this.innerDigest, HMAC_FROM)
+    this.outer.update(this.innerDigest, HMAC_FROM, SHA256_SIZE)
+    wipe(this.innerDigest)
+    this.outer.digestInto(out, at)
+    hmacWipeSha256(this.inner)
+    hmacWipeSha256(this.outer)
   }
 
   /**
@@ -416,16 +427,19 @@ export class HmacSha384 {
   }
 
   /**
-   * Ends the computation and wipes both hashers. A second `digest` panics:
-   * the hashers are wiped, and what they would answer is no tag.
+   * Ends the computation and wipes both hashers. A second `digest` panics, in
+   * the outer hasher's `update`: the hashers are wiped, and what they would answer is no tag.
    *
    * @returns A fresh 48-byte tag, which the caller owns.
    */
   digest(): u8[] {
-    if (this.inner.engine.finished) {
-      panic("HmacSha384: the tag is already taken")
-    }
-    return this.tag()
+    const innerDigest: u8[] = this.inner.digest()
+    this.outer.update(innerDigest, HMAC_FROM, SHA384_SIZE)
+    wipe(innerDigest)
+    const tag: u8[] = this.outer.digest()
+    hmacWipeSha384(this.inner)
+    hmacWipeSha384(this.outer)
+    return tag
   }
 
   /**
@@ -497,16 +511,19 @@ export class HmacSha512 {
   }
 
   /**
-   * Ends the computation and wipes both hashers. A second `digest` panics:
-   * the hashers are wiped, and what they would answer is no tag.
+   * Ends the computation and wipes both hashers. A second `digest` panics, in
+   * the outer hasher's `update`: the hashers are wiped, and what they would answer is no tag.
    *
    * @returns A fresh 64-byte tag, which the caller owns.
    */
   digest(): u8[] {
-    if (this.inner.engine.finished) {
-      panic("HmacSha512: the tag is already taken")
-    }
-    return this.tag()
+    const innerDigest: u8[] = this.inner.digest()
+    this.outer.update(innerDigest, HMAC_FROM, SHA512_SIZE)
+    wipe(innerDigest)
+    const tag: u8[] = this.outer.digest()
+    hmacWipeSha512(this.inner)
+    hmacWipeSha512(this.outer)
+    return tag
   }
 
   /**

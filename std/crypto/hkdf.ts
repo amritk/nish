@@ -658,25 +658,61 @@ const hkdfWipe = (s: HkdfScratch, hashLength: i32): void => {
   }
 }
 
+/** Keys the scratch's HMAC for `hashLength` with `key[off .. off + len)`. */
+const hkdfMacBegin = (s: HkdfScratch, hashLength: i32, key: u8[], off: i32, len: i32): void => {
+  if (hashLength === SHA384_SIZE) {
+    s.sha384.begin(key, off, len)
+  } else {
+    s.sha256.begin(key, off, len)
+  }
+}
+
+/** Feeds `data[off .. off + len)` to the scratch's HMAC for `hashLength`. */
+const hkdfMacUpdate = (s: HkdfScratch, hashLength: i32, data: u8[], off: i32, len: i32): void => {
+  if (hashLength === SHA384_SIZE) {
+    s.sha384.update(data, off, len)
+  } else {
+    s.sha256.update(data, off, len)
+  }
+}
+
+/** Feeds the whole of `data`, at any length, to the scratch's HMAC for `hashLength`. */
+const hkdfMacUpdateAll = (s: HkdfScratch, hashLength: i32, data: u8[]): void => {
+  if (hashLength === SHA384_SIZE) {
+    s.sha384.inner.engine.absorbAll(data)
+  } else {
+    s.sha256.inner.updateAll(data)
+  }
+}
+
+/** Writes the HMAC for `hashLength`'s tag at `out[at]`. */
+const hkdfMacFinish = (s: HkdfScratch, hashLength: i32, out: u8[], at: i32): void => {
+  if (hashLength === SHA384_SIZE) {
+    s.sha384.finishInto(out, at)
+  } else {
+    s.sha256.finishInto(out, at)
+  }
+}
+
 /**
  * Keys the scratch's HMAC for `hashLength` with `key[off .. off + len)`, or
  * answers `false` for a key window outside `key`. This and the three helpers
  * below answer what the HMAC's `try*` form answers, and every caller passes
  * the `false` on.
  */
-const hkdfMacBegin = (s: HkdfScratch, hashLength: i32, key: u8[], off: i32, len: i32): boolean =>
+const tryHkdfMacBegin = (s: HkdfScratch, hashLength: i32, key: u8[], off: i32, len: i32): boolean =>
   hashLength === SHA384_SIZE ? s.sha384.tryBegin(key, off, len) : s.sha256.tryBegin(key, off, len)
 
 /** Feeds `data[off .. off + len)` to the scratch's HMAC for `hashLength`. */
-const hkdfMacUpdate = (s: HkdfScratch, hashLength: i32, data: u8[], off: i32, len: i32): boolean =>
+const tryHkdfMacUpdate = (s: HkdfScratch, hashLength: i32, data: u8[], off: i32, len: i32): boolean =>
   hashLength === SHA384_SIZE ? s.sha384.tryUpdate(data, off, len) : s.sha256.tryUpdate(data, off, len)
 
 /** Feeds the whole of `data`, at any length, to the scratch's HMAC for `hashLength`. */
-const hkdfMacUpdateAll = (s: HkdfScratch, hashLength: i32, data: u8[]): boolean =>
+const tryHkdfMacUpdateAll = (s: HkdfScratch, hashLength: i32, data: u8[]): boolean =>
   hashLength === SHA384_SIZE ? s.sha384.inner.engine.tryAbsorbAll(data) : s.sha256.inner.tryUpdateAll(data)
 
 /** Writes the HMAC for `hashLength`'s tag at `out[at]`. */
-const hkdfMacFinish = (s: HkdfScratch, hashLength: i32, out: u8[], at: i32): boolean =>
+const tryHkdfMacFinish = (s: HkdfScratch, hashLength: i32, out: u8[], at: i32): boolean =>
   hashLength === SHA384_SIZE ? s.sha384.tryFinishInto(out, at) : s.sha256.tryFinishInto(out, at)
 
 /**
@@ -706,9 +742,10 @@ export const hkdfExtractInto = (
 ): void => {
   hkdfCheckHash("hkdfExtractInto", hashLength)
   hkdfCheckOutput("hkdfExtractInto", out, at, hashLength)
-  if (!tryHkdfExtractInto(s, hashLength, salt, ikm, out, at)) {
-    panic("hkdfExtractInto: the HMAC refused a step")
-  }
+  hkdfMacBegin(s, hashLength, salt, HKDF_FROM, toI32(salt.length))
+  hkdfMacUpdateAll(s, hashLength, ikm)
+  hkdfMacFinish(s, hashLength, out, at)
+  hkdfWipe(s, hashLength)
 }
 
 /**
@@ -742,11 +779,58 @@ export const tryHkdfExtractInto = (
     return false
   }
   const done: boolean =
-    hkdfMacBegin(s, hashLength, salt, HKDF_FROM, toI32(salt.length)) &&
-    hkdfMacUpdateAll(s, hashLength, ikm) &&
-    hkdfMacFinish(s, hashLength, out, at)
+    tryHkdfMacBegin(s, hashLength, salt, HKDF_FROM, toI32(salt.length)) &&
+    tryHkdfMacUpdateAll(s, hashLength, ikm) &&
+    tryHkdfMacFinish(s, hashLength, out, at)
   hkdfWipe(s, hashLength)
   return done
+}
+
+/**
+ * The T(1) | T(2) | … loop of RFC 5869 §2.3, `length` bytes of it at
+ * `out[at]`, with `info` the first `infoLen` bytes of `info`.
+ * The callers have checked every bound.
+ */
+const hkdfExpandWindow = (
+  s: HkdfScratch,
+  hashLength: i32,
+  prk: u8[],
+  info: u8[],
+  infoLen: i32,
+  out: u8[],
+  at: i32,
+  length: i32
+): void => {
+  const counterLength: i32 = 1
+  // `p` runs through the window `out[at .. at + length)`; the bounds on it in
+  // the loops only let the prover see what the callers checked. The counter is
+  // a `u32`, which wraps rather than overflows; it never passes 255.
+  let p: i32 = at
+  let done: i32 = 0
+  let i: u32 = 1
+  while (done < length && p >= 0 && p < toI32(out.length)) {
+    hkdfMacBegin(s, hashLength, prk, HKDF_FROM, toI32(prk.length))
+    if (i > 1) {
+      hkdfMacUpdate(s, hashLength, s.previous, HKDF_FROM, hashLength)
+    }
+    hkdfMacUpdate(s, hashLength, info, HKDF_FROM, infoLen)
+    if (toI32(s.counter.length) >= 1) {
+      s.counter[0] = toU8(i)
+    }
+    hkdfMacUpdate(s, hashLength, s.counter, HKDF_FROM, counterLength)
+    hkdfMacFinish(s, hashLength, s.previous, HKDF_FROM)
+    for (
+      let k: i32 = 0;
+      k < hashLength && done < length && p >= 0 && p < toI32(out.length) && k < toI32(s.previous.length);
+      k += 1
+    ) {
+      out[p] = s.previous[k]
+      p += 1
+      done += 1
+    }
+    i += 1
+  }
+  hkdfWipe(s, hashLength)
 }
 
 /**
@@ -755,7 +839,7 @@ export const tryHkdfExtractInto = (
  * The callers have checked every bound. `false` if the HMAC refuses a step,
  * which those bounds never make it do, with the bytes written so far zeroed.
  */
-const hkdfExpandWindow = (
+const tryHkdfExpandWindow = (
   s: HkdfScratch,
   hashLength: i32,
   prk: u8[],
@@ -773,16 +857,16 @@ const hkdfExpandWindow = (
   let done: i32 = 0
   let i: u32 = 1
   while (done < length && p >= 0 && p < toI32(out.length)) {
-    let fed: boolean = hkdfMacBegin(s, hashLength, prk, HKDF_FROM, toI32(prk.length))
+    let fed: boolean = tryHkdfMacBegin(s, hashLength, prk, HKDF_FROM, toI32(prk.length))
     if (fed && i > 1) {
-      fed = hkdfMacUpdate(s, hashLength, s.previous, HKDF_FROM, hashLength)
+      fed = tryHkdfMacUpdate(s, hashLength, s.previous, HKDF_FROM, hashLength)
     }
-    fed = fed && hkdfMacUpdate(s, hashLength, info, HKDF_FROM, infoLen)
+    fed = fed && tryHkdfMacUpdate(s, hashLength, info, HKDF_FROM, infoLen)
     if (toI32(s.counter.length) >= 1) {
       s.counter[0] = toU8(i)
     }
-    fed = fed && hkdfMacUpdate(s, hashLength, s.counter, HKDF_FROM, counterLength)
-    if (!fed || !hkdfMacFinish(s, hashLength, s.previous, HKDF_FROM)) {
+    fed = fed && tryHkdfMacUpdate(s, hashLength, s.counter, HKDF_FROM, counterLength)
+    if (!fed || !tryHkdfMacFinish(s, hashLength, s.previous, HKDF_FROM)) {
       for (let z: i32 = at; z < p && z >= 0 && z < toI32(out.length); z += 1) {
         out[z] = 0
       }
@@ -842,7 +926,52 @@ export const hkdfExpandInto = (
     return false
   }
   hkdfCheckOutput("hkdfExpandInto", out, at, length)
-  return hkdfExpandWindow(s, hashLength, prk, info, toI32(info.length), out, at, length)
+  return tryHkdfExpandWindow(s, hashLength, prk, info, toI32(info.length), out, at, length)
+}
+
+/**
+ * Writes RFC 8446's `HkdfLabel` struct for `label`, `context[contextOff ..
+ * contextOff + contextLen)` and `length`, as `hkdfLabel` builds it, into the
+ * scratch's label buffer, and answers how many bytes it wrote. The callers
+ * have checked every bound, and the buffer's HKDF_LABEL_MAX bytes hold the
+ * longest struct those checks let through.
+ */
+const hkdfLabelInto = (
+  s: HkdfScratch,
+  label: string,
+  context: u8[],
+  contextOff: i32,
+  contextLen: i32,
+  length: i32
+): i32 => {
+  const prefix: string = HKDF_LABEL_PREFIX
+  const prefixLength: i32 = toI32(prefix.length)
+  const labelLength: i32 = toI32(label.length)
+  const info: u8[] = s.label
+  const infoLength: i32 = toI32(info.length)
+  let p: i32 = hkdfPut(info, 0, toU8(length >> 8))
+  p = hkdfPut(info, p, toU8(length & 0xff))
+  p = hkdfPut(info, p, toU8(toU32(prefixLength) + toU32(labelLength)))
+  for (let k: i32 = 0; k < prefixLength && p >= 0 && p < infoLength; k += 1) {
+    info[p] = toU8(toI32(prefix.charCodeAt(k)))
+    p += 1
+  }
+  for (let k: i32 = 0; k < labelLength && p >= 0 && p < infoLength; k += 1) {
+    info[p] = toU8(toI32(label.charCodeAt(k)))
+    p += 1
+  }
+  p = hkdfPut(info, p, toU8(contextLen))
+  let q: i32 = contextOff
+  for (
+    let k: i32 = 0;
+    k < contextLen && q >= 0 && q < toI32(context.length) && p >= 0 && p < infoLength;
+    k += 1
+  ) {
+    info[p] = context[q]
+    p += 1
+    q += 1
+  }
+  return p
 }
 
 /**
@@ -897,9 +1026,8 @@ export const hkdfExpandLabelInto = (
     panic("hkdfExpandLabelInto: a secret shorter than HashLen")
   }
   hkdfCheckOutput("hkdfExpandLabelInto", out, at, length)
-  if (!tryHkdfExpandLabelInto(s, hashLength, prk, label, context, contextOff, contextLen, out, at, length)) {
-    panic("hkdfExpandLabelInto: the HMAC refused a step")
-  }
+  const p: i32 = hkdfLabelInto(s, label, context, contextOff, contextLen, length)
+  hkdfExpandWindow(s, hashLength, prk, s.label, p, out, at, length)
 }
 
 /**
@@ -951,36 +1079,8 @@ export const tryHkdfExpandLabelInto = (
   ) {
     return false
   }
-  // The `HkdfLabel` struct, as `hkdfLabel` builds it, into the scratch, whose
-  // HKDF_LABEL_MAX bytes hold the longest one the tests above let through.
-  const prefix: string = HKDF_LABEL_PREFIX
-  const prefixLength: i32 = toI32(prefix.length)
-  const labelLength: i32 = toI32(label.length)
-  const info: u8[] = s.label
-  const infoLength: i32 = toI32(info.length)
-  let p: i32 = hkdfPut(info, 0, toU8(length >> 8))
-  p = hkdfPut(info, p, toU8(length & 0xff))
-  p = hkdfPut(info, p, toU8(toU32(prefixLength) + toU32(labelLength)))
-  for (let k: i32 = 0; k < prefixLength && p >= 0 && p < infoLength; k += 1) {
-    info[p] = toU8(toI32(prefix.charCodeAt(k)))
-    p += 1
-  }
-  for (let k: i32 = 0; k < labelLength && p >= 0 && p < infoLength; k += 1) {
-    info[p] = toU8(toI32(label.charCodeAt(k)))
-    p += 1
-  }
-  p = hkdfPut(info, p, toU8(contextLen))
-  let q: i32 = contextOff
-  for (
-    let k: i32 = 0;
-    k < contextLen && q >= 0 && q < toI32(context.length) && p >= 0 && p < infoLength;
-    k += 1
-  ) {
-    info[p] = context[q]
-    p += 1
-    q += 1
-  }
-  return hkdfExpandWindow(s, hashLength, prk, info, p, out, at, length)
+  const p: i32 = hkdfLabelInto(s, label, context, contextOff, contextLen, length)
+  return tryHkdfExpandWindow(s, hashLength, prk, s.label, p, out, at, length)
 }
 
 // ---- From and into a held `Secret` -----------------------------------------
