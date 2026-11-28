@@ -99,8 +99,9 @@ export const DEFLATE_ERR_OUTPUT_LIMIT: i32 = -8
 export const DEFLATE_ERR_TRAILING: i32 = -15
 
 /**
- * A window outside its array, from the calls that answer it rather than
- * panic: `Inflater.inflateAll` and the decoders' `decompressRange`.
+ * A window outside its array, or a negative `limit`, from the calls that
+ * answer it rather than panic: `Inflater.decompress`, `Inflater.inflateAll`
+ * and the decoders' `decompressRange`.
  */
 export const DEFLATE_ERR_WINDOW: i32 = -16
 
@@ -4320,9 +4321,9 @@ export class Inflater {
    * from `at`, writing at most `limit` bytes and never past `out`'s end, and
    * answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the
    * stream holds more, `DEFLATE_ERR_TRAILING` when bytes follow its final
-   * block, or another negative `DEFLATE_ERR_*` for a malformed stream. A
-   * window outside its array, or a negative `limit`, panics. Allocates
-   * nothing.
+   * block, `DEFLATE_ERR_WINDOW` for a window outside its array or a negative
+   * `limit`, or another negative `DEFLATE_ERR_*` for a malformed stream.
+   * Allocates nothing.
    *
    * @param src The array that holds the raw DEFLATE stream.
    * @param off Where in `src` the stream starts.
@@ -4338,35 +4339,30 @@ export class Inflater {
    *   nothing. Either way `consumed` says how far into `src` it read.
    */
   decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 {
-    deflateWindow("Inflater.decompress", src, off, len)
-    deflateWindow("Inflater.decompress", out, at, 0)
-    if (limit < 0) {
-      panic("Inflater.decompress: a negative limit")
-    }
-    // `deflateWindow` checked `off + len` against `src` and `at` against
-    // `out`, so the stream ends `src.length` less the bytes after it, and the
-    // output `out.length` less the room it leaves; the input is read from
-    // `off` on.
-    if (off < 0 || len < 0 || at < 0) {
+    // The stream ends `src.length` less the bytes after it, and the output
+    // `out.length` less the room it leaves; the input is read from `off` on.
+    // A window outside its array, or a negative `limit`, fails one of these
+    // tests and answers `DEFLATE_ERR_WINDOW`.
+    if (off < 0 || len < 0 || at < 0 || limit < 0) {
       this.consumed = 0
-      return DEFLATE_ERR_TRUNCATED
+      return DEFLATE_ERR_WINDOW
     }
     const after: i32 = toI32(src.length) - off
     const room: i32 = toI32(out.length) - at
     if (after < 0 || room < 0) {
       this.consumed = 0
-      return DEFLATE_ERR_TRUNCATED
+      return DEFLATE_ERR_WINDOW
     }
     const inGap: i32 = after - len
     const take: i32 = limit < room ? limit : room
     if (inGap < 0 || take < 0) {
       this.consumed = 0
-      return DEFLATE_ERR_TRUNCATED
+      return DEFLATE_ERR_WINDOW
     }
     const outGap: i32 = room - take
     if (outGap < 0) {
       this.consumed = 0
-      return DEFLATE_ERR_TRUNCATED
+      return DEFLATE_ERR_WINDOW
     }
     const inEnd: i32 = toI32(src.length) - inGap
     const end: i32 = toI32(out.length) - outGap
