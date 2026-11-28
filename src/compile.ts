@@ -85,7 +85,7 @@ import {
   manifestLink,
   manifestNish,
 } from "./manifest"
-import { ALLOW_PANICS_FLAG, Options } from "./options"
+import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./options"
 import { packageDirOf, packageNameOf } from "./packages"
 import { basenameWithout, dirname, joinPath } from "./paths"
 import { hexOfI64, jsonQuote, splitByte } from "./strings"
@@ -1059,6 +1059,10 @@ const commandMain = (): number => {
       // to run the same program.
       opts.denyPanics = false
       opts.denyPanicsFlag = false
+    } else if (value === DENY_MISUSE_FLAG) {
+      // Refuses a `misuse` site the scope otherwise allows; it widens no
+      // scope, so under `--allow-panics` it holds only the `noPanic` list.
+      opts.denyMisuse = true
     } else if (value === "--deny-retention") {
       opts.denyRetention = true
     } else if (value === "--explain-memory") {

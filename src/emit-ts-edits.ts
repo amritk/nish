@@ -61,7 +61,7 @@ import { numbersRow } from "./emit-ts-numbers"
 import { recordsRow } from "./emit-ts-records"
 import { stringsRow } from "./emit-ts-strings"
 import { StringSet } from "./map"
-import { isBuiltinSpecifier, isExecutorCall, isNetExport, nishExport } from "./nish-modules"
+import { isBuiltinSpecifier, isExecutorCall, isNetExport, nishExport, PANIC_SPECIFIER } from "./nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "./nodes"
 import { CheckedProgram, Instantiation, STRUCT_INTERFACE } from "./program"
 import { sourceOrder } from "./script"
@@ -1434,6 +1434,36 @@ const lendImports = (walk: Walk, stmt: Node, edits: Edit[]): string => {
 }
 
 /**
+ * The edits that write `misuse` from `nish:panic` as the runtime's `panic`:
+ * the two are one builtin with one message and exit, and the runtime
+ * exports only `panic`, so the import names it under the local name the
+ * module calls. An aliased import keeps its alias.
+ */
+const misuseImports = (stmt: Node, edits: Edit[]): void => {
+  if (
+    stmt.text !== PANIC_SPECIFIER ||
+    stmt.children.length === 0 ||
+    stmt.children[0].kind !== NodeKind.List ||
+    (stmt.flags & FLAG_TYPE_ONLY) !== 0
+  ) {
+    return
+  }
+  for (const spec of stmt.children[0].children) {
+    if (spec.kind !== NodeKind.ImportSpec || (spec.flags & FLAG_TYPE_ONLY) !== 0) {
+      continue
+    }
+    // The parser keeps the exported name as the first child, the same node
+    // as the local one when there is no `as`.
+    const exported = spec.children.length > 0 ? spec.children[0] : spec
+    if (exported.text !== "misuse") {
+      continue
+    }
+    const renamed = exported.start !== spec.start || exported.end !== spec.end
+    edits.push(new Edit(exported.start, exported.end, renamed ? "panic" : "panic as misuse"))
+  }
+}
+
+/**
  * Walk the module's top-level statements and collect their edits, front to
  * back: `type` before an imported name that is only a type (`typeNames`), a
  * rewritten import specifier (from `specifierFrom`), and each statement that
@@ -1465,6 +1495,7 @@ export const emitModule = (walk: Walk, file: Node, edits: Edit[]): void => {
         }
       }
       const values = propertyImports(walk, stmt, edits) + lendImports(walk, stmt, edits)
+      misuseImports(stmt, edits)
       let k = 0
       while (k < walk.specifierFrom.length) {
         if (walk.specifierFrom[k] === stmt.text) {

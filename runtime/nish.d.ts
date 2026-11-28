@@ -3729,6 +3729,51 @@ declare module "nish:net" {
 }
 
 /**
+ * A panic the author states can never happen in a fixed program: one call to
+ * `misuse(message)` from a module that imports it.
+ *
+ *     import { misuse } from "nish:panic";
+ *
+ *     export const pick = (mode: i32): i32 => {
+ *       if (mode === 0) return 10;
+ *       if (mode === 1) return 20;
+ *       misuse("pick: mode is 0 or 1");
+ *     };
+ *
+ * It lowers exactly like `panic`: the same message and newline to stderr, the
+ * same exit 1. The difference is only in the no-panic scope. A `misuse` call is
+ * a `misuse` site, which the default rule allows, as it allows `oom` and
+ * `unchecked`: `--emit-panics` lists it with `allowed: true`, and a caller in
+ * the scope raises neither NL2457 nor NL2458 for it. `--deny-misuse` refuses it
+ * again, as an ordinary unproven site.
+ *
+ * It is for a panic only a wrong program reaches: a caller that passes a value
+ * its documentation rules out, with the value fixed in the caller's own code.
+ * A panic that input can reach, from a file, the network, the terminal or an
+ * argument, stays proven away or becomes a `Result`. The global spelling is
+ * refused: `misuse` is called only through an import of `nish:panic`, so each
+ * module that uses it says so at its top.
+ *
+ * **Under Node.** `--emit-ts` writes the import as the runtime's `panic`, so the
+ * emitted program ends the same way. `runtime/nish.mjs` does not answer
+ * `nish:panic` yet, so a `.ts` file run directly under Node cannot import it.
+ *
+ * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#nishpanic-a-panic-for-misuse
+ */
+declare module "nish:panic" {
+  /**
+   * `message` and a newline to stderr, then exit 1, as `panic` does, recorded
+   * as an allowed `misuse` site rather than an unproven one. Statement
+   * position, and it terminates control flow, so it is `never`. Capability:
+   * none.
+   *
+   * @param message what the caller got wrong; a string the program fixes.
+   * @returns never: the program ends.
+   */
+  export function misuse(message: string): never;
+}
+
+/**
  * Element access with no bounds check, signed arithmetic that wraps, a C
  * string or struct read through a pointer nothing proves, and the errno a C
  * call left.
