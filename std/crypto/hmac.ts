@@ -147,9 +147,9 @@ const hmacWindowFits = (length: i32, off: i32, len: i32): boolean =>
 const hmacPadsSha256 = (inner: Sha256, outer: Sha256, k: u8[]): void => {
   const pad: u8[] = new Array<u8>(SHA256_BLOCK)
   hmacPadInto(pad, k, HMAC_FROM, toI32(k.length), HMAC_IPAD)
-  inner.update(pad, HMAC_FROM, SHA256_BLOCK)
+  inner.absorbWhole(pad)
   hmacPadInto(pad, k, HMAC_FROM, toI32(k.length), HMAC_OPAD)
-  outer.update(pad, HMAC_FROM, SHA256_BLOCK)
+  outer.absorbWhole(pad)
   wipe(pad)
 }
 
@@ -164,7 +164,7 @@ const hmacKeySha256 = (inner: Sha256, outer: Sha256, key: u8[]): void => {
     return
   }
   const hasher = new Sha256()
-  hasher.updateAll(key)
+  hasher.absorbWhole(key)
   const hashed: u8[] = hasher.digest()
   hmacWipeSha256(hasher)
   hmacPadsSha256(inner, outer, hashed)
@@ -175,9 +175,9 @@ const hmacKeySha256 = (inner: Sha256, outer: Sha256, key: u8[]): void => {
 const hmacPadsSha384 = (inner: Sha384, outer: Sha384, k: u8[]): void => {
   const pad: u8[] = new Array<u8>(SHA512_BLOCK)
   hmacPadInto(pad, k, HMAC_FROM, toI32(k.length), HMAC_IPAD)
-  inner.update(pad, HMAC_FROM, SHA512_BLOCK)
+  inner.engine.absorbWhole(pad)
   hmacPadInto(pad, k, HMAC_FROM, toI32(k.length), HMAC_OPAD)
-  outer.update(pad, HMAC_FROM, SHA512_BLOCK)
+  outer.engine.absorbWhole(pad)
   wipe(pad)
 }
 
@@ -192,7 +192,7 @@ const hmacKeySha384 = (inner: Sha384, outer: Sha384, key: u8[]): void => {
     return
   }
   const hasher = new Sha384()
-  hasher.engine.absorbAll(key)
+  hasher.engine.absorbWhole(key)
   const hashed: u8[] = hasher.digest()
   hmacWipeSha384(hasher)
   hmacPadsSha384(inner, outer, hashed)
@@ -203,9 +203,9 @@ const hmacKeySha384 = (inner: Sha384, outer: Sha384, key: u8[]): void => {
 const hmacPadsSha512 = (inner: Sha512, outer: Sha512, k: u8[]): void => {
   const pad: u8[] = new Array<u8>(SHA512_BLOCK)
   hmacPadInto(pad, k, HMAC_FROM, toI32(k.length), HMAC_IPAD)
-  inner.update(pad, HMAC_FROM, SHA512_BLOCK)
+  inner.engine.absorbWhole(pad)
   hmacPadInto(pad, k, HMAC_FROM, toI32(k.length), HMAC_OPAD)
-  outer.update(pad, HMAC_FROM, SHA512_BLOCK)
+  outer.engine.absorbWhole(pad)
   wipe(pad)
 }
 
@@ -220,7 +220,7 @@ const hmacKeySha512 = (inner: Sha512, outer: Sha512, key: u8[]): void => {
     return
   }
   const hasher = new Sha512()
-  hasher.engine.absorbAll(key)
+  hasher.engine.absorbWhole(key)
   const hashed: u8[] = hasher.digest()
   hmacWipeSha512(hasher)
   hmacPadsSha512(inner, outer, hashed)
@@ -289,6 +289,17 @@ export class HmacSha256 {
   }
 
   /**
+   * `update` of all of `data`, past the tag test, for a caller that made this
+   * computation itself and has not taken its tag (the HKDF expansion). The
+   * whole array is the window, so there is no window to get wrong.
+   *
+   * @internal Called by `nish/crypto/hkdf`.
+   */
+  absorbWhole(data: u8[]): void {
+    this.inner.absorbWhole(data)
+  }
+
+  /**
    * Ends the computation and wipes both hashers and the inner digest. The tag
    * is the one allocation. A second `digest` or `digestInto` panics: the
    * hashers are wiped, and what they would answer is no tag.
@@ -334,7 +345,7 @@ export class HmacSha256 {
    */
   tagInto(out: u8[], at: i32): void {
     this.inner.digestInto(this.innerDigest, HMAC_FROM)
-    this.outer.update(this.innerDigest, HMAC_FROM, SHA256_SIZE)
+    this.outer.absorbWhole(this.innerDigest)
     wipe(this.innerDigest)
     this.outer.digestInto(out, at)
     hmacWipeSha256(this.inner)
@@ -394,6 +405,17 @@ export class HmacSha384 {
   }
 
   /**
+   * `update` of all of `data`, past the tag test, for a caller that made this
+   * computation itself and has not taken its tag (the HKDF expansion). The
+   * whole array is the window, so there is no window to get wrong.
+   *
+   * @internal Called by `nish/crypto/hkdf`.
+   */
+  absorbWhole(data: u8[]): void {
+    this.inner.engine.absorbWhole(data)
+  }
+
+  /**
    * Ends the computation and wipes both hashers. A second `digest` panics:
    * the hashers are wiped, and what they would answer is no tag.
    *
@@ -414,7 +436,7 @@ export class HmacSha384 {
    */
   tag(): u8[] {
     const innerDigest: u8[] = this.inner.digest()
-    this.outer.update(innerDigest, HMAC_FROM, SHA384_SIZE)
+    this.outer.engine.absorbWhole(innerDigest)
     wipe(innerDigest)
     const tag: u8[] = this.outer.digest()
     hmacWipeSha384(this.inner)
@@ -495,7 +517,7 @@ export class HmacSha512 {
    */
   tag(): u8[] {
     const innerDigest: u8[] = this.inner.digest()
-    this.outer.update(innerDigest, HMAC_FROM, SHA512_SIZE)
+    this.outer.engine.absorbWhole(innerDigest)
     wipe(innerDigest)
     const tag: u8[] = this.outer.digest()
     hmacWipeSha512(this.inner)
@@ -518,7 +540,7 @@ export class HmacSha512 {
  */
 export const hmacSha256 = (key: u8[], data: u8[]): u8[] => {
   const mac = new HmacSha256(key)
-  mac.inner.updateAll(data)
+  mac.inner.absorbWhole(data)
   const tag: u8[] = new Array<u8>(SHA256_SIZE)
   mac.tagInto(tag, HMAC_FROM)
   return tag
@@ -534,7 +556,7 @@ export const hmacSha256 = (key: u8[], data: u8[]): u8[] => {
  */
 export const hmacSha384 = (key: u8[], data: u8[]): u8[] => {
   const mac = new HmacSha384(key)
-  mac.inner.engine.absorbAll(data)
+  mac.inner.engine.absorbWhole(data)
   return mac.tag()
 }
 
@@ -548,7 +570,7 @@ export const hmacSha384 = (key: u8[], data: u8[]): u8[] => {
  */
 export const hmacSha512 = (key: u8[], data: u8[]): u8[] => {
   const mac = new HmacSha512(key)
-  mac.inner.engine.absorbAll(data)
+  mac.inner.engine.absorbWhole(data)
   return mac.tag()
 }
 

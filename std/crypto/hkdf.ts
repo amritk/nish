@@ -198,19 +198,20 @@ export const hkdfExpandSha256 = (prk: u8[], info: u8[], length: i32): u8[] | nul
   // At most 255 blocks of 48 bytes, so `toU16` keeps every length exactly.
   const out: u8[] = new Array<u8>(toU16(length))
   const counter: u8[] = new Array<u8>(1)
-  const counterLength: i32 = 1
   let previous: u8[] = []
   let at: i32 = 0
   // At most 255, so the byte below is the counter itself.
   let i: u32 = 1
   while (at < length) {
     const mac = new HmacSha256(prk)
-    mac.update(previous, HKDF_FROM, toI32(previous.length))
-    mac.update(info, HKDF_FROM, toI32(info.length))
+    // A fresh `mac` each block, its tag not yet taken, and each array whole:
+    // `update` past its tests.
+    mac.absorbWhole(previous)
+    mac.absorbWhole(info)
     if (toI32(counter.length) >= 1) {
       counter[0] = toU8(i)
     }
-    mac.update(counter, HKDF_FROM, counterLength)
+    mac.absorbWhole(counter)
     // A fresh `mac` each block, its tag not yet taken: `digest` past its test.
     const block: u8[] = new Array<u8>(SHA256_SIZE)
     mac.tagInto(block, HKDF_FROM)
@@ -247,19 +248,20 @@ export const hkdfExpandSha384 = (prk: u8[], info: u8[], length: i32): u8[] | nul
   // At most 255 blocks of 48 bytes, so `toU16` keeps every length exactly.
   const out: u8[] = new Array<u8>(toU16(length))
   const counter: u8[] = new Array<u8>(1)
-  const counterLength: i32 = 1
   let previous: u8[] = []
   let at: i32 = 0
   // At most 255, so the byte below is the counter itself.
   let i: u32 = 1
   while (at < length) {
     const mac = new HmacSha384(prk)
-    mac.update(previous, HKDF_FROM, toI32(previous.length))
-    mac.update(info, HKDF_FROM, toI32(info.length))
+    // A fresh `mac` each block, its tag not yet taken, and each array whole:
+    // `update` past its tests.
+    mac.absorbWhole(previous)
+    mac.absorbWhole(info)
     if (toI32(counter.length) >= 1) {
       counter[0] = toU8(i)
     }
-    mac.update(counter, HKDF_FROM, counterLength)
+    mac.absorbWhole(counter)
     // A fresh `mac` each block, its tag not yet taken: `digest` past its test.
     const block: u8[] = mac.tag()
     wipe(previous)

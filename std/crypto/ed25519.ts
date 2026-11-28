@@ -777,10 +777,12 @@ const ed25519Expand = (seed: u8[]): u8[] => {
 
 /** k = SHA-512(R || A || M) mod L (§5.1.6 step 4, §5.1.7 step 2); public. */
 const ed25519Challenge = (r: u8[], pub: u8[], msg: u8[]): u8[] => {
+  // A fresh hasher, each array whole (R and A are 32-byte encodings in both
+  // callers): `update` past its tests.
   const hasher = new Sha512()
-  hasher.update(r, ED25519_FROM, ED25519_HALF)
-  hasher.update(pub, ED25519_FROM, ED25519_HALF)
-  hasher.update(msg, ED25519_FROM, toI32(msg.length))
+  hasher.engine.absorbWhole(r)
+  hasher.engine.absorbWhole(pub)
+  hasher.engine.absorbWhole(msg)
   const k: u8[] = new Array<u8>(32)
   ed25519Reduce(k, hasher.digest())
   return k

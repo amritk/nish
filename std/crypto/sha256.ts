@@ -582,6 +582,18 @@ export class Sha256 {
   }
 
   /**
+   * `updateAll` past its finished test, for a caller holding a hasher that
+   * `digest` cannot have ended: one it made itself and has not digested (the
+   * HMAC key and pad blocks, a tag's inner digest). The whole array is the
+   * window, so there is no window to get wrong.
+   *
+   * @internal Called by `nish/crypto/hmac`.
+   */
+  absorbWhole(data: u8[]): void {
+    sha256AbsorbWhole(this, data)
+  }
+
+  /**
    * An independent hasher at the same point in the same message: updating or
    * digesting either one leaves the other as it was. This is how a caller
    * takes the hash of a prefix and keeps going. A copy of a finished hasher is
