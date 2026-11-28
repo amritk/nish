@@ -5,7 +5,8 @@
  * and `nish/net/webtransport`, with the same caps, timeouts, close codes and
  * reasons.
  *
- *     const relay = new Relay(config, quicConfig, fd, verifier, entropy);
+ *     const opened = openRelay(config, quicConfig, fd, verifier, entropy);
+ *     // an `Err` names the cap out of range; `opened.value` is the relay
  *     // each time round the loop, `now` monotonic and `wall` Unix, both milliseconds:
  *     const signalled: boolean = relay.step(now, wall, key, grantKey, relay.timeout(now));
  *
@@ -87,7 +88,7 @@ import { write } from "nish:io"
 import { Secret } from "nish:secret"
 import { H3_ALPN, H3_ERROR, H3_NEED_MORE, H3_REQUEST, Http3Config } from "nish/net/http3"
 import { h3Count } from "nish/net/http3-frame"
-import { Http3Server, Http3Wheel, H3_SERVER_WHEEL } from "nish/net/http3-server"
+import { Http3Server, Http3Wheel, H3_SERVER_WHEEL, openHttp3Server } from "nish/net/http3-server"
 import { QuicServerConfig } from "nish/net/quic"
 import { quicPacketCopy } from "nish/net/quic-packet"
 import { QUIC_RECOVERY_DEFAULT } from "nish/net/quic-recovery"
@@ -99,6 +100,7 @@ import {
   WT_STREAM,
   WebTransport,
   WebTransportConfig,
+  openWebTransport,
 } from "nish/net/webtransport"
 import {
   CLOSE_IDLE,
@@ -122,7 +124,7 @@ import {
   relayEncodeStats,
 } from "./frame"
 import { GRANT_OK, GrantVerifier, RelayGrant } from "./grant"
-import { RELAY_PEER_KEY, RelayPeers } from "./peers"
+import { RELAY_PEER_KEY, RelayPeers, openRelayPeers } from "./peers"
 
 /** QUIC's idle timeout, main.rs's `max_idle_timeout`. */
 export const RELAY_QUIC_IDLE: i64 = 30000
@@ -176,11 +178,79 @@ export class RelayConfig {
   verbose: boolean = true
 }
 
-/** Panics unless `value` lies in `[low, high]`: a cap out of range is the program's mistake. */
-const relayCheck = (what: string, value: i64, low: i64, high: i64): void => {
-  if (value < low || value > high) {
-    panic(`Relay: ${what} of ${value}, outside ${low} to ${high}`)
+/** Why `value` is outside `[low, high]`, or "" when it lies inside. */
+const relayCheck = (what: string, value: i64, low: i64, high: i64): string =>
+  value < low || value > high ? `Relay: ${what} of ${value}, outside ${low} to ${high}` : ""
+
+/** The first cap of `config` out of range, or a path that does not start with /, as a message; "" when none is. */
+const relayConfigFault = (config: RelayConfig): string => {
+  const faults: string[] = [
+    relayCheck("maxSessions", toI64(config.maxSessions), 1, 65536),
+    relayCheck("spareSlots", toI64(config.spareSlots), 0, 4096),
+    relayCheck("maxSessions + spareSlots", toI64(config.maxSessions) + toI64(config.spareSlots), 1, 65536),
+    relayCheck("maxPerPeer", toI64(config.maxPerPeer), 1, toI64(config.maxSessions)),
+    relayCheck("maxDatagramsPerSecond", toI64(config.maxDatagramsPerSecond), 1, 1000000),
+    relayCheck("helloTimeout", config.helloTimeout, 1, RELAY_QUIC_IDLE),
+    relayCheck("idleTimeout", config.idleTimeout, 1, RELAY_QUIC_IDLE),
+    relayCheck("statsInterval", config.statsInterval, 1, RELAY_KEEP_ALIVE)
+  ]
+  for (const fault of faults) {
+    if (fault.length > 0) {
+      return fault
+    }
   }
+  const path: string = config.path
+  if (path.length < 1 || path.charCodeAt(0) !== 0x2f) {
+    return `Relay: the path "${path}" does not start with /`
+  }
+  return ""
+}
+
+/**
+ * The relay on the UDP socket `fd`, already bound, serving under
+ * `quicConfig` (`relayQuicConfig`) and checking grants with `verifier`.
+ * `entropy` is the listener's `QUIC_LISTENER_ENTROPY_SIZE` random bytes;
+ * its first eight also key the per-peer table, and the listener zeroes them.
+ * @param config The caps, timeouts and path, kept.
+ * @param quicConfig The QUIC configuration the listener serves under.
+ * @param fd The bound UDP socket; the relay does not close it.
+ * @param verifier What checks each HELLO's grant.
+ * @param entropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes.
+ * @returns `Ok` with the relay, or `Err` naming the cap out of range, the
+ *   path that does not start with /, or the readiness loop the system refused.
+ */
+export const openRelay = (
+  config: RelayConfig,
+  quicConfig: QuicServerConfig,
+  fd: i32,
+  verifier: GrantVerifier,
+  entropy: u8[]
+): Result<Relay, string> => {
+  const fault: string = relayConfigFault(config)
+  if (fault.length > 0) {
+    return Err(fault)
+  }
+  // `relayConfigFault` has checked both; read into locals, the test is what proves the sum.
+  const sessions: i32 = config.maxSessions
+  const spare: i32 = config.spareSlots
+  if (sessions < 1 || sessions > 65536 || spare < 0 || spare > 4096) {
+    return Err(`Relay: maxSessions + spareSlots of ${sessions} + ${spare}, outside 1 to 65536`)
+  }
+  const slots: i32 = sessions + spare
+  // The listener's entropy is wiped by its server, so the peer table is keyed first.
+  const peers = openRelayPeers(slots * 2, entropy)
+  if (!peers.ok) {
+    return Err(peers.error)
+  }
+  const server = openHttp3Server(quicConfig, relayH3Config(), fd, slots, entropy)
+  if (!server.ok) {
+    return Err(server.error)
+  }
+  const loop: i32 = pollCreate()
+  if (loop < 0) {
+    return Err(`Relay: pollCreate answered ${loop}`)
+  }
+  return Ok(new Relay(config, server.value, peers.value, loop, fd, slots, verifier))
 }
 
 /**
@@ -341,34 +411,23 @@ export class Relay {
   groReads: i32 = 0
 
   /**
-   * The relay on the UDP socket `fd`, already bound, serving under
-   * `quicConfig` (`relayQuicConfig`) and checking grants with `verifier`.
-   * `entropy` is the listener's `QUIC_LISTENER_ENTROPY_SIZE` random bytes;
-   * its first eight also key the per-peer table. A cap out of range panics.
+   * The relay on the UDP socket `fd`, already bound, over `server` and
+   * `peers`, waiting in the readiness loop `loop`, and checking grants with
+   * `verifier`. Made by `openRelay`, which checks `config` and builds the
+   * parts first.
    */
   constructor(
     config: RelayConfig,
-    quicConfig: QuicServerConfig,
+    server: Http3Server,
+    peers: RelayPeers,
+    loop: i32,
     fd: i32,
-    verifier: GrantVerifier,
-    entropy: u8[]
+    slots: i32,
+    verifier: GrantVerifier
   ) {
-    relayCheck("maxSessions", toI64(config.maxSessions), 1, 65536)
-    relayCheck("spareSlots", toI64(config.spareSlots), 0, 4096)
-    relayCheck("maxSessions + spareSlots", toI64(config.maxSessions) + toI64(config.spareSlots), 1, 65536)
-    relayCheck("maxPerPeer", toI64(config.maxPerPeer), 1, toI64(config.maxSessions))
-    relayCheck("maxDatagramsPerSecond", toI64(config.maxDatagramsPerSecond), 1, 1000000)
-    relayCheck("helloTimeout", config.helloTimeout, 1, RELAY_QUIC_IDLE)
-    relayCheck("idleTimeout", config.idleTimeout, 1, RELAY_QUIC_IDLE)
-    relayCheck("statsInterval", config.statsInterval, 1, RELAY_KEEP_ALIVE)
-    if (toI32(config.path.length) < 1 || toI32(config.path.charCodeAt(0)) !== 0x2f) {
-      panic(`Relay: the path "${config.path}" does not start with /`)
-    }
     this.config = config
-    const slots: i32 = config.maxSessions + config.spareSlots
-    // The listener's entropy is wiped by its constructor, so the peer table is keyed first.
-    this.peers = new RelayPeers(slots * 2, entropy)
-    this.server = new Http3Server(quicConfig, relayH3Config(), fd, slots, entropy)
+    this.peers = peers
+    this.server = server
     this.verifier = verifier
     this.wheel = new Http3Wheel(slots)
     this.wtConfig = new WebTransportConfig()
@@ -408,10 +467,7 @@ export class Relay {
     this.from = new Array<u8>(RELAY_ADDRESS)
     this.meta = [RELAY_ZERO, RELAY_ZERO]
     this.batch = new Array<u8>(RELAY_BATCH * MAX_PAYLOAD_BYTES)
-    this.loop = pollCreate()
-    if (this.loop < 0) {
-      panic(`Relay: pollCreate answered ${this.loop}`)
-    }
+    this.loop = loop
     this.ready = new Array<i32>(2 * RELAY_BATCH)
     pollAdd(this.loop, fd, 1, RELAY_TOKEN_CLIENT)
   }
@@ -641,8 +697,9 @@ export class Relay {
     const session: i64 = this.sessions[slot]
     if (code >= 0 && session >= 0) {
       const n: i32 = relayEncodeClose(this.out, RELAY_ZERO, code, reason)
-      if (n > 0) {
-        this.wt(slot).sendDatagram(session, this.out, RELAY_ZERO, n)
+      const wt: WebTransport | null = this.wt(slot)
+      if (n > 0 && wt !== null) {
+        wt.sendDatagram(session, this.out, RELAY_ZERO, n)
       }
     }
     this.release(slot)
@@ -667,13 +724,21 @@ export class Relay {
    * every slot's before it: `Http3Server` builds a slot's connection on the
    * first Initial accepted into it, slots 0 up, and `connection` would build
    * one asked for before then, so binding them all at start-up would build
-   * every slot before the relay listens.
+   * every slot before the relay listens. Null only if `openWebTransport`
+   * refused the relay's own caps or an HTTP/3 connection with WebTransport
+   * off, neither of which `relayH3Config` and the constructor's `wtConfig`
+   * make: a slot it answers null for is served nothing.
    */
-  wt(slot: i32): WebTransport {
-    while (toI32(this.wts.length) <= slot) {
-      this.wts.push(new WebTransport(this.wtConfig, this.server.connection(toI32(this.wts.length))))
+  wt(slot: i32): WebTransport | null {
+    const wts: WebTransport[] = this.wts
+    while (toI32(wts.length) <= slot) {
+      const opened = openWebTransport(this.wtConfig, this.server.connection(toI32(wts.length)))
+      if (!opened.ok) {
+        return null
+      }
+      wts.push(opened.value)
     }
-    return this.wts[slot]
+    return slot >= 0 && slot < toI32(wts.length) ? wts[slot] : null
   }
 
   /** Every event `slot`'s connection has, handled. */
@@ -683,7 +748,10 @@ export class Relay {
       this.served[this.servedCount] = slot
       this.servedCount = this.servedCount + 1
     }
-    const wt: WebTransport = this.wt(slot)
+    const wt: WebTransport | null = this.wt(slot)
+    if (wt === null) {
+      return
+    }
     let event: i32 = wt.next()
     for (let guard: i32 = 0; guard < 100000 && event !== H3_NEED_MORE && event !== H3_ERROR; guard++) {
       if (event === WT_DATAGRAM) {
@@ -966,7 +1034,10 @@ export class Relay {
     }
     const fd: i32 = this.upstreams[slot]
     const to: u8[] = this.upstreamAddresses[slot]
-    const wt: WebTransport = this.wt(slot)
+    const wt: WebTransport | null = this.wt(slot)
+    if (wt === null) {
+      return
+    }
     const session: i64 = this.sessions[slot]
     const cap: i32 = this.config.offload ? RELAY_READ_COALESCED : RELAY_READ_PLAIN
     for (let reads: i32 = 0; reads < RELAY_BATCH; reads++) {
@@ -1061,7 +1132,10 @@ export class Relay {
         this.fromClient[slot],
         this.fromUpstream[slot]
       )
-      this.wt(slot).sendDatagram(this.sessions[slot], this.out, RELAY_ZERO, n)
+      const wt: WebTransport | null = this.wt(slot)
+      if (wt !== null) {
+        wt.sendDatagram(this.sessions[slot], this.out, RELAY_ZERO, n)
+      }
       this.fromClient[slot] = 0
       this.fromUpstream[slot] = 0
       this.server.touch(slot)

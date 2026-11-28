@@ -58,7 +58,7 @@ import {
   relaySourceFrom,
 } from "./identity"
 import { DEV_SECRET, RelayOptions, relayNamed, relayOptionsFromEnv, relayParseArgs } from "./options"
-import { Relay, RelayConfig, relayQuicConfig } from "./relay"
+import { Relay, RelayConfig, openRelay, relayQuicConfig } from "./relay"
 
 /**
  * Milliseconds from `start` to `now`, two `nowMs` readings, or -1 for a pair
@@ -232,7 +232,13 @@ export const main = (): i32 => {
   config.path = o.path
   config.offload = o.offload
   const quicConfig = relayQuicConfig(id.chain, tokenKey, resetKey)
-  const relay = new Relay(config, quicConfig, fd, new GrantVerifier(), listenerEntropy)
+  const opened = openRelay(config, quicConfig, fd, new GrantVerifier(), listenerEntropy)
+  if (!opened.ok) {
+    writeError(`[relay] ${opened.error}\n`)
+    wipe(key)
+    return 1
+  }
+  const relay: Relay = opened.value
   // The grant secret's bytes, held from here to the last `wipe` and exposed only to the HMAC.
   const grantKey: Secret<u8[]> = secret(httpFieldBytes(o.secret))
   // Without the signal descriptor SIGINT and SIGTERM would kill the process and no session would be
