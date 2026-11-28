@@ -2626,14 +2626,15 @@ function FetchPool.close(this: FetchPool): void -> @nish.FetchPool.close [export
   callee +1:7 FetchPool.drop -> @nish.FetchPool.drop
 function FetchPool.take(this: FetchPool, route: string): i32 -> @nish.FetchPool.take [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:30
+  sharedWrite: +0:50
   calls: nish.FetchPool.drop nish_net_read nish_panic_slice nish_str_eq
   pointer this: size=32 writesThrough=false captured=false passedTo=nish.FetchPool.drop#0
   stackSites=0 stackLocals=0
-  local -7:11 fds: i32[] (const)
-  local -6:11 routes: string[] (const)
-  local -5:14 i: i32 (let)
-  local -4:13 fd: i32 (const)
+  local -8:11 fds: i32[] (const)
+  local -7:11 routes: string[] (const)
+  local -6:14 i: i32 (let)
+  local -5:13 fd: i32 (const)
+  local -1:13 probe: u8[] (const)
   local +0:13 quiet: boolean (const)
   callee +7:7 FetchPool.drop -> @nish.FetchPool.drop
 function FetchPool.put(this: FetchPool, route: string, fd: i32): void -> @nish.FetchPool.put [exported method]
@@ -2749,24 +2750,29 @@ function httpClientReadRawAsync(conn: HttpClientConn, want: i32): i32 -> @nish.h
   calls: nish.HttpClientConn.overdue nish.HttpClientFault.fail nish.httpClientWaitPeerAsync nish_net_read nish_panic_slice nish_str_concat nish_str_from_i64
   pointer conn: size=104 writesThrough=true captured=false passedTo=nish.HttpClientConn.overdue#0 nish.httpClientWaitPeerAsync#0 nish.HttpClientConn.overdue#0
   stackSites=0 stackLocals=0
-  callee -3:7 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
+  callee -10:7 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
+  callee -3:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
   local +0:7 n: i32 (let)
   local +2:11 ready: boolean (const)
   callee +2:25 httpClientWaitPeerAsync -> @nish.httpClientWaitPeerAsync
   callee +6:9 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
-  callee +13:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
+  callee +10:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
+  callee +17:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
 function httpClientWriteRawAsync(conn: HttpClientConn, bytes: u8[], off: i32, len: i32): boolean -> @nish.httpClientWriteRawAsync
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
   calls: nish.HttpClientConn.overdue nish.HttpClientFault.fail nish.httpClientWaitPeerAsync nish.httpClientWindowEnd nish_net_write nish_panic_slice nish_str_concat nish_str_from_i64
   pointer conn: size=104 writesThrough=true captured=false passedTo=nish.HttpClientConn.overdue#0 nish.httpClientWaitPeerAsync#0
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.httpClientWindowEnd#0
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.httpClientWindowEnd#0 nish.httpClientWindowEnd#0
   stackSites=0 stackLocals=0
-  callee -26:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
-  local -23:7 at: i32 (let)
-  local -22:7 left: i32 (let)
-  callee -19:9 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
+  callee -33:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
+  local -30:7 at: i32 (let)
+  local -29:7 left: i32 (let)
+  callee -26:9 HttpClientConn.overdue -> @nish.HttpClientConn.overdue
+  local -21:11 end: i32 (const)
+  callee -21:22 httpClientWindowEnd -> @nish.httpClientWindowEnd
+  callee -19:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
   local -16:11 n: i32 (const)
   callee -12:12 httpClientWindowEnd -> @nish.httpClientWindowEnd
   callee -10:9 HttpClientFault.fail -> @nish.HttpClientFault.fail
@@ -3160,15 +3166,16 @@ function base64EncodeIfFits(src: u8[], off: i32, len: i32, dst: u8[], at: i32): 
   local -1:11 group: i32 (const)
   local +13:7 group: i32 (let)
 function base64Encode(bytes: u8[]): string -> @nish.base64Encode [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.base64EncodeInto nish.base64EncodedLength nish_panic nish_panic_slice nish_str_new
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.base64EncodeInto
+  calls: nish.base64EncodeInto nish.base64EncodedLength nish_panic_slice nish_str_new
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeInto#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 n: i32 (const)
-  local +1:9 out: u8[] (const)
-  callee +1:35 base64EncodedLength -> @nish.base64EncodedLength
-  local +2:9 end: i32 (const)
-  callee +2:20 base64EncodeInto -> @nish.base64EncodeInto
+  local +2:9 length: i32 (const)
+  callee +2:23 base64EncodedLength -> @nish.base64EncodedLength
+  local +3:9 out: u8[] (const)
+  callee +4:3 base64EncodeInto -> @nish.base64EncodeInto
 module std/net/http1-codec.ts [package nish]
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import urlIsHostPort from "nish/net/url" -> function @nish.urlIsHostPort

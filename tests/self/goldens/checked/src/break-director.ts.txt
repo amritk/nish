@@ -1996,15 +1996,16 @@ function base64EncodeIfFits(src: u8[], off: i32, len: i32, dst: u8[], at: i32): 
   local -1:11 group: i32 (const)
   local +13:7 group: i32 (let)
 function base64Encode(bytes: u8[]): string -> @nish.base64Encode [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.base64EncodeInto nish.base64EncodedLength nish_panic nish_panic_slice nish_str_new
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.base64EncodeInto
+  calls: nish.base64EncodeInto nish.base64EncodedLength nish_panic_slice nish_str_new
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeInto#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 n: i32 (const)
-  local +1:9 out: u8[] (const)
-  callee +1:35 base64EncodedLength -> @nish.base64EncodedLength
-  local +2:9 end: i32 (const)
-  callee +2:20 base64EncodeInto -> @nish.base64EncodeInto
+  local +2:9 length: i32 (const)
+  callee +2:23 base64EncodedLength -> @nish.base64EncodedLength
+  local +3:9 out: u8[] (const)
+  callee +4:3 base64EncodeInto -> @nish.base64EncodeInto
 module std/term-rate.ts [package nish]
 import ATTR_INVERSE from "nish/term" -> const ATTR_INVERSE
 import COLOR_DEFAULT from "nish/term" -> const COLOR_DEFAULT

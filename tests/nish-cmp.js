@@ -25751,6 +25751,20 @@ const DECLARED = [
     }
   ),
   ...byFinding(CRYPTO_TLS_SITES)(
+    "the HTTP/3 server reaches the changed buffer pool, HMAC scratch, HKDF and TLS record code, whose functions answer a boolean or a nullable buffer where they returned void or panicked (examples-strict S7b), so the modules that declare or call them move",
+    {
+      "tests/link/net_http3_server_ctor_timeout/main.ts": ["buffer-pool.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "quic-stream.ll", "record.ll", "rsa-sign.ll", "tls.ll"],
+      "tests/link/net_http3_server_listen_wide/main.ts": ["buffer-pool.ll", "http2-tls.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "quic-stream.ll", "record.ll", "rsa-sign.ll", "tls.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "base64Encode sizes its array from a length it tests and ends its string at the array's length (examples-strict S7b), so base64.ll's body moves",
+    {
+      "tests/link/std_base64_if_fits/main.ts": ["base64.ll"],
+      "tests/link/std_term_pixels_try/main.ts": ["base64.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
     "BufferPool's constructor no longer panics on a bad size or ceiling and `take` goes through the new `tryTake`, which answers null when every buffer is lent or the size is bad (examples-strict S7b), so buffer-pool.ll's bodies move",
     {
       "tests/link/net_grpc/main.ts": ["buffer-pool.ll"],
