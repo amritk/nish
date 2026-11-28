@@ -41737,6 +41737,7 @@ import H3_REQUEST_CANCELLED from "nish/net/http3-frame" -> const H3_REQUEST_CANC
 import H3_REQUEST_REJECTED from "nish/net/http3-frame" -> const H3_REQUEST_REJECTED
 import H3_SERVER_RECEIVE_BURST from "nish/net/http3-server" -> const H3_SERVER_RECEIVE_BURST
 import Http3Server from "nish/net/http3-server" -> struct Http3Server
+import openHttp3Server from "nish/net/http3-server" -> function @nish.openHttp3Server
 import QUIC_CONN_CID_LENGTH from "nish/net/quic" -> const QUIC_CONN_CID_LENGTH
 import QuicServerConfig from "nish/net/quic" -> struct QuicServerConfig
 import QUIC_MAX_CID_LENGTH from "nish/net/quic-packet" -> const QUIC_MAX_CID_LENGTH
@@ -42603,14 +42604,15 @@ function HttpServer.listenHttp3(this: HttpServer, fd: i32, quic: QuicServerConfi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fd slots
-  calls: nish.Http3Server.constructor nish.HttpServer.setAltSvc nish.httpFieldBytes nish.httpServerZeros$i32 nish.httpServerZeros$i64 nish_alloc_struct nish_net_local_port nish_panic nish_poll_add nish_str_concat nish_str_from_i32
+  calls: nish.HttpServer.setAltSvc nish.httpFieldBytes nish.httpServerZeros$i32 nish.httpServerZeros$i64 nish.openHttp3Server nish_net_local_port nish_panic nish_poll_add nish_str_concat nish_str_from_i32
   pointer this: size=568 writesThrough=true captured=false passedTo=nish.HttpServer.setAltSvc#0
-  pointer quic: size=128 writesThrough=true captured=true passedTo=nish.Http3Server.constructor#1
-  pointer config: size=32 writesThrough=true captured=true passedTo=nish.Http3Server.constructor#2
-  pointer entropy: size=0 writesThrough=true captured=false passedTo=nish.Http3Server.constructor#5
+  pointer quic: size=128 writesThrough=true captured=true passedTo=nish.openHttp3Server#0
+  pointer config: size=32 writesThrough=true captured=true passedTo=nish.openHttp3Server#1
+  pointer entropy: size=0 writesThrough=true captured=false passedTo=nish.openHttp3Server#4
   stackSites=0 stackLocals=0
+  local -8:11 opened: Result<Http3Server, string> (const)
+  callee -8:20 openHttp3Server -> @nish.openHttp3Server
   local -4:9 per: i64 (let)
-  callee +1:15 new Http3Server -> @nish.Http3Server.constructor
   callee +3:18 httpServerZeros<i32> -> @nish.httpServerZeros$i32
   callee +4:20 httpServerZeros<i32> -> @nish.httpServerZeros$i32
   callee +5:22 httpServerZeros<i64> -> @nish.httpServerZeros$i64

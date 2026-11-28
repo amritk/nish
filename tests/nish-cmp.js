@@ -1485,6 +1485,25 @@ const s8bEntropy = () =>
       file,
       changelog: S8B_ENTROPY,
       why: "a test program new in this change, pinning the Http3Server constructor's timeout guard; the reference builds it against its own std/, so each file differs as the same file of net_http3_server_bad_idle_timeout, which imports the same modules, does",
+    })),
+    [
+      "gzip.ll",
+      "handler.ll",
+      "hkdf.ll",
+      "hmac.ll",
+      "hpack.ll",
+      "http-compress.ll",
+      "http3.ll",
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "taken.ll",
+      "zlib.ll",
+    ].map((file) => ({
+      program: "tests/link/net_http3_server_listen_wide/main.ts",
+      file,
+      changelog: S8B_ENTROPY,
+      why: "a test program new in this change, pinning that HttpServer.listenHttp3 opens its listener with openHttp3Server; the reference builds it against its own std/, so each file differs as the same file of net_http_server_h3_slots, which imports the same modules, does",
     }))
   )
 

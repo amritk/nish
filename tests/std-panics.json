@@ -7,7 +7,7 @@
   ],
   "total": 610,
   "explicit": {
-    "kept": 352,
+    "kept": 353,
     "toFix": 7
   },
   "modules": {
@@ -112,9 +112,8 @@
     },
     "std/net/http-server.ts": {
       "array-length": 3,
-      "fault": 1,
       "io-exit": 4,
-      "panic": 45,
+      "panic": 46,
       "slice": 1,
       "window": 2
     },
