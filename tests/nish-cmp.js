@@ -13058,6 +13058,13 @@ const WRAP_CASTS_NET_PROGRAMS = [
 
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
+  // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
+  ...["json-value.ll", "main.ll"].map((file) => ({
+    program: "tests/link/json_s3_no_panic/main.ts",
+    file,
+    changelog: "panics downstream S3 — json, json-tokenizer and json-value",
+    why: "a program new with this change, whose nish/json-value since the 0.50.0 reference regrows in bulk (#2449) and so declares llvm.memmove, moving every later line of json-value.ll, and whose main.ll declares JsonDocument.append and reserve under attribute group #1 rather than #0",
+  })),
   // WP80 S9: a handler given a failed pollCreate answers HANDLER_NO_LOOP from
   // wait, a constant the reference's std does not export.
   {
@@ -21064,7 +21071,6 @@ const DECLARED = [
       "tests/link/httparena_entry/main.ts": ["json-value.ll"],
       "tests/link/json_merge_patch/main.ts": ["json-tokenizer.ll", "json-typed.ll", "main.h", "main.ll"],
       "tests/link/json_presence/main.ts": ["json-tokenizer.ll", "json-typed.ll", "main.h", "main.ll"],
-      "tests/link/json_s3_no_panic/main.ts": ["json-tokenizer.ll", "json-value.ll", "main.ll"],
       "tests/link/std_json_conformance/main.ts": ["conformance.ll", "json-tokenizer.ll", "rewrite.ll"],
       "tests/link/std_json_equal/main.ts": [
         "json-equal.ll",
@@ -23996,7 +24002,6 @@ const DECLARED = [
       "tests/link/json_enum_string/main.ts": ["bytes.ll"],
       "tests/link/json_merge_patch/main.ts": ["bytes.ll"],
       "tests/link/json_presence/main.ts": ["bytes.ll"],
-      "tests/link/json_s3_no_panic/main.ts": ["bytes.ll"],
       "tests/link/net_fetch_async/main.ts": ["bytes.ll"],
       "tests/link/net_fetch_async_deadline/main.ts": ["bytes.ll"],
       "tests/link/net_fetch_async_dns_slow/main.ts": ["bytes.ll"],
