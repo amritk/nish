@@ -236,7 +236,7 @@ const aesTranspose = (q: u64[]): void => {
  * `p = 2k + (r >> 1)`, which is the four lines in the loop.
  */
 const aesPack = (q: u64[], buf: u8[]): void => {
-  if (q.length < 8 || toI32(buf.length) < 64) {
+  if (toI32(q.length) < 8 || toI32(buf.length) < 64) {
     return
   }
   for (let i: i32 = 0; i < 8; i++) {
@@ -255,7 +255,7 @@ const aesPack = (q: u64[], buf: u8[]): void => {
 
 /** The inverse of `aesPack`: the four blocks of the state into `buf[0 .. 64)`. Spends `q`. */
 const aesUnpack = (buf: u8[], q: u64[]): void => {
-  if (q.length < 8 || toI32(buf.length) < 64) {
+  if (toI32(q.length) < 8 || toI32(buf.length) < 64) {
     return
   }
   aesTranspose(q)
@@ -581,7 +581,7 @@ const aesEncryptBatch = (rk: u64[], rounds: i32, buf: u8[], q: u64[]): void => {
  * coming out. No table, so the key schedule is as constant-time as a round.
  */
 const aesSubWord = (w: u32, q: u64[]): u32 => {
-  if (q.length < 8) {
+  if (toI32(q.length) < 8) {
     return 0
   }
   for (let b: i32 = 0; b < 8; b++) {
