@@ -24,7 +24,7 @@ until the standard library is made panic-free. The code around the calls
 builds under the default: it makes the router with `routerChecked`, which gives
 `Err` for a limit outside its range where `new Router` panics.
 
-<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts` and `std/net/router.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts`, `std/net/router.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits } from "nish/net/http-server";
@@ -424,7 +424,7 @@ three things holds:
 is copied once, into the connection's output. Pings are answered by the
 connection and never reach you.
 
-<!-- allow-panics: calls `std/net/http-server.ts`, `std/net/router.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts`, `std/net/router.ts` code that keeps panic sites, and reaches those of `std/net/http3-server.ts` and `std/net/buffer-pool.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server";
