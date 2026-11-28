@@ -1460,6 +1460,53 @@ const tryRandom = () =>
     why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
   }))
 
+/** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
+const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
+const s8bEntropy = () =>
+  ["tests/link/net_http_server_ws/main.ts", "tests/link/net_tls_rsa_server/main.ts"].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: S8B_ENTROPY,
+    why: "Http3Server gains the `starved` counter of Initials dropped while the entropy source fails, so the header laying it out has one more field and renumbers the ones after it",
+  })).concat(
+    [
+      "gzip.ll",
+      "hkdf.ll",
+      "hmac.ll",
+      "hpack.ll",
+      "http-compress.ll",
+      "http3.ll",
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "zlib.ll",
+    ].map((file) => ({
+      program: "tests/link/net_http3_server_ctor_timeout/main.ts",
+      file,
+      changelog: S8B_ENTROPY,
+      why: "a test program new in this change, pinning the Http3Server constructor's timeout guard; the reference builds it against its own std/, so each file differs as the same file of net_http3_server_bad_idle_timeout, which imports the same modules, does",
+    })),
+    [
+      "gzip.ll",
+      "handler.ll",
+      "hkdf.ll",
+      "hmac.ll",
+      "hpack.ll",
+      "http-compress.ll",
+      "http3.ll",
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "taken.ll",
+      "zlib.ll",
+    ].map((file) => ({
+      program: "tests/link/net_http3_server_listen_wide/main.ts",
+      file,
+      changelog: S8B_ENTROPY,
+      why: "a test program new in this change, pinning that HttpServer.listenHttp3 opens its listener with openHttp3Server; the reference builds it against its own std/, so each file differs as the same file of net_http_server_h3_slots, which imports the same modules, does",
+    }))
+  )
+
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
 const exportedBindings = () =>
@@ -16046,6 +16093,7 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...tryRandom(),
+  ...s8bEntropy(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),
