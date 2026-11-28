@@ -326,8 +326,7 @@ exact value the `f64` holds. That is why `toFixed(1.005, 2)` is `"1.00"`:
 1.005 is stored a little below itself. A tie rounds away from zero, so
 `toFixed(2.5, 0)` is `"3"` and `toFixed(-2.5, 0)` is `"-3"`.
 
-<!-- allow-panics: calls `std/text.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { toFixed } from "nish/text";
 
@@ -377,8 +376,7 @@ Together with `nish/regex` they turn a snake_case or kebab-case name into a
 camelCase identifier. A regex template cannot change case, so the regex only
 makes every separator an underscore, and the case helpers do the rest:
 
-<!-- allow-panics: calls `std/text.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { asciiLower, asciiUpper, split } from "nish/text";
 import { Regex, regexCompile } from "nish/regex";
