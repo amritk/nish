@@ -13137,6 +13137,13 @@ const WRAP_CASTS_NET_PROGRAMS = [
 
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
+  // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
+  ...["json-value.ll", "main.ll"].map((file) => ({
+    program: "tests/link/json_s3_no_panic/main.ts",
+    file,
+    changelog: "panics downstream S3 — json, json-tokenizer and json-value",
+    why: "a program new with this change, whose nish/json-value since the 0.50.0 reference regrows in bulk (#2449) and so declares llvm.memmove, moving every later line of json-value.ll, and whose main.ll declares JsonDocument.append and reserve under attribute group #1 rather than #0",
+  })),
   // WP80 S9: a handler given a failed pollCreate answers HANDLER_NO_LOOP from
   // wait, a constant the reference's std does not export.
   {
