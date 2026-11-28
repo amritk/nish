@@ -1479,6 +1479,7 @@ const s1Contracts = () => [
     ["tests/link/std_bytes_copy_negative_at/main.ts", "bytes.ll"],
     ["tests/link/std_bytes_copy_negative_from/main.ts", "bytes.ll"],
     ["tests/link/std_bytes_copy_past_dst/main.ts", "bytes.ll"],
+    ["tests/link/json_s3_no_panic/main.ts", "bytes.ll"],
   ].map(([program, file]) => ({
     program,
     file,
