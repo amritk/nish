@@ -3,6 +3,7 @@
 entry: src/options.ts src/context.ts src/diagnostics.ts std/cli.ts src/codes.ts src/strings.ts src/map.ts src/lexer.ts src/tokens.ts src/nodes.ts src/program.ts src/region.ts src/branding.ts src/std-modules.ts src/paths.ts src/nish-modules.ts src/packages.ts src/panics.ts src/attributes.ts src/emit-secret.ts src/emit.ts src/handles.ts src/emit-util.ts src/symbols.ts src/types.ts src/ice.ts src/parallel.ts src/constants.ts src/async-check.ts src/expressions.ts src/defaults.ts src/parser.ts src/overloads.ts src/declarations.ts src/checker.ts src/accumulate.ts src/escape.ts src/emit-arrays.ts src/arrays.ts src/secret.ts src/builtins.ts src/annotations.ts src/simd.ts src/runtime.ts src/members.ts src/result.ts src/structs.ts src/json-typed.ts src/generics.ts src/c-symbols.ts src/region-check.ts src/region-rules.ts src/fusion.ts src/fnrefs.ts src/visibility.ts src/parents.ts src/module-storage.ts src/emit-result.ts src/emit-builtins.ts src/emit-strings.ts src/bounds.ts src/caller-contract.ts src/emit-classes.ts src/emit-root.ts src/tbaa.ts src/emit-ops.ts src/emit-control.ts src/emit-parallel.ts src/ir.ts src/emit-map.ts src/validator.ts src/kernels.ts src/target.ts src/assignment.ts src/script.ts src/hygiene.ts src/statements.ts src/loop-flow.ts src/host-module.ts src/emit-region.ts src/emit-shm-window.ts src/shm-window.ts src/emit-json.ts src/emit-async.ts src/capabilities.ts src/debug.ts src/emit-fnrefs.ts src/emit-accumulate.ts src/compat.ts src/fault-contract.ts src/window-contract.ts
 import NUMBER_MODE_I32 from "./context" -> const NUMBER_MODE_I32
 const ALLOW_PANICS_FLAG: string = "--allow-panics" [exported]
+const DENY_MISUSE_FLAG: string = "--deny-misuse" [exported]
 struct Options (class) size=256 align=8 exported
   field numberMode: i32 index=0 offset=0
   field optimizeAttributes: boolean index=1 offset=4
@@ -31,30 +32,31 @@ struct Options (class) size=256 align=8 exported
   field emitPanics: string index=24 offset=128
   field denyPanics: boolean index=25 offset=136
   field denyPanicsFlag: boolean index=26 offset=137
-  field denyRetention: boolean index=27 offset=138
-  field emitArena: string index=28 offset=144
-  field explainMemory: boolean index=29 offset=152
-  field explainLayout: boolean index=30 offset=153
-  field compact: boolean index=31 offset=154
-  field noPanicListed: boolean index=32 offset=155
-  field capabilityReport: boolean index=33 offset=156
-  field allowCapabilities: i32 index=34 offset=160
-  field denyCapabilities: i32 index=35 offset=164
-  field deterministic: boolean index=36 offset=168
-  field sandbox: i32 index=37 offset=172
-  field sandboxCapabilities: i32 index=38 offset=176
-  field sandboxNetRings: i32 index=39 offset=180
-  field panicSites: boolean index=40 offset=184
-  field rootSymbols: string[] index=41 offset=192
-  field holdsRoots: boolean index=42 offset=200
-  field sandboxRead: string[] index=43 offset=208
-  field sandboxWrite: string[] index=44 offset=216
-  field sandboxExec: string[] index=45 offset=224
-  field updateCapabilityLock: boolean index=46 offset=232
-  field compat: boolean index=47 offset=233
-  field compatFlag: boolean index=48 offset=234
-  field compatFeatures: string[] index=49 offset=240
-  field numberModeFlag: boolean index=50 offset=248
+  field denyMisuse: boolean index=27 offset=138
+  field denyRetention: boolean index=28 offset=139
+  field emitArena: string index=29 offset=144
+  field explainMemory: boolean index=30 offset=152
+  field explainLayout: boolean index=31 offset=153
+  field compact: boolean index=32 offset=154
+  field noPanicListed: boolean index=33 offset=155
+  field capabilityReport: boolean index=34 offset=156
+  field allowCapabilities: i32 index=35 offset=160
+  field denyCapabilities: i32 index=36 offset=164
+  field deterministic: boolean index=37 offset=168
+  field sandbox: i32 index=38 offset=172
+  field sandboxCapabilities: i32 index=39 offset=176
+  field sandboxNetRings: i32 index=40 offset=180
+  field panicSites: boolean index=41 offset=184
+  field rootSymbols: string[] index=42 offset=192
+  field holdsRoots: boolean index=43 offset=200
+  field sandboxRead: string[] index=44 offset=208
+  field sandboxWrite: string[] index=45 offset=216
+  field sandboxExec: string[] index=46 offset=224
+  field updateCapabilityLock: boolean index=47 offset=232
+  field compat: boolean index=48 offset=233
+  field compatFlag: boolean index=49 offset=234
+  field compatFeatures: string[] index=50 offset=240
+  field numberModeFlag: boolean index=51 offset=248
   constructor -> @Options.constructor
   method recordsPanics -> @Options.recordsPanics
 function Options.constructor(this: Options): void -> @Options.constructor [exported constructor]
