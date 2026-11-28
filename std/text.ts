@@ -477,8 +477,8 @@ const fixedDigitsAdd = (digits: u8[], doubling: boolean, amount: i32): void => {
  */
 export const toFixed = (x: f64, digits: i32): string => {
   // `digits * digits > 100 * 100` is `digits > 100` for a `digits` not below
-  // zero, spelled as a caller contract's product (`src/caller-contract.ts`),
-  // so a call with a constant count proves it.
+  // zero; the cap 10000 is the caller contract's product of 100 and 100
+  // (`src/caller-contract.ts`), so a call with a constant count proves it.
   if (digits < 0 || toI64(digits) * toI64(digits) > toI64(10000)) {
     panic("toFixed: digits must be 0 to 100")
   }

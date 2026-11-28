@@ -71,9 +71,9 @@
  *     };
  *
  * **The four runs clamp their range and never panic; `copyBytes` panics on a
- * range outside its array.** Natively each is a runtime kernel
- * (docs/LANGUAGE.md, "Byte runs"), and the runs are variable-time: they are
- * for text, never for secret data.
+ * range outside its array, a contract its caller proves (or `tryCopyBytes`).**
+ * Natively each is a runtime kernel (docs/LANGUAGE.md, "Byte runs"), and the
+ * runs are variable-time: they are for text, never for secret data.
  */
 
 /**
