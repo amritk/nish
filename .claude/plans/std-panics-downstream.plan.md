@@ -4,6 +4,23 @@ overview: A program that imports std/cli-args, std/json, std/text, std/bytes, st
 priority: 240
 labels: [ready]
 stages:
+  - id: s0-misuse-panic
+    title: std panics downstream S0 — an intentional panic the default rule allows
+    goal: A panic written as `misuse(message)` from a new `nish:panic` module is a `misuse` site that the default no-panic rule allows, as it allows `oom` and `unchecked`. It is listed in --emit-panics with allowed true, never refused (no NL2457 or NL2458), and refused again under --deny-misuse.
+    verification: node tests/run.js std-panics && node tests/run.js link && node tests/run.js panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && NISH=build/nish bash docs/cookbook/regen.sh --check && bash scripts/bootstrap.sh --verify
+    todos:
+      - id: s0-kind
+        content: Add PANIC_MISUSE ("misuse") to src/panics.ts, map `misuse` in builtinPanicKind, and allow it in isAllowed unless --deny-misuse is set. Lower it exactly like `panic` (same message, same exit). src/ itself does not call it (rolling freeze) — see S0
+        status: pending
+      - id: s0-module
+        content: Add the `nish:panic` module (its `misuse(message: string): never` declaration in runtime/nish.d.ts with doc comment, the import check in src/builtins.ts, and the --deny-misuse flag in --help) — see S0
+        status: pending
+      - id: s0-tests
+        content: Add a golden .ll, an llvm-as pass, a native round trip that exits like `panic` with the message, a tests/link case whose report lists the site allowed and exits 0 under the default rule, and a negative where --deny-misuse refuses the same call (NL2458) — see S0
+        status: pending
+      - id: s0-docs
+        content: Write the docs/LANGUAGE.md rule (when a misuse panic is right, and when a proof or a Result is), the cookbook entry, the guide page and route, and the reference page — see S0
+        status: pending
   - id: s1-array-text-bytes
     title: std panics downstream S1 — array, text and bytes
     goal: std/array slice and sliceFrom, std/text toFixed, shiftTextAsciiRange, asciiUpper and asciiLower, and std/bytes copyBytes leave no unproven site in a caller's report.
@@ -20,14 +37,15 @@ stages:
         status: pending
   - id: s2-cli-args
     title: std panics downstream S2 — cli-args declarations and reads
-    goal: No Cli declaration call, helpText, checkFlag, checkArgument or ParseResult read leaves an unproven site in a caller's report, and a caller written against 0.50.0 (vector's src/cli/*.ts) still compiles.
+    goal: Every Cli declaration panic and every bad-handle panic in checkFlag and checkArgument is a `misuse` site, so no Cli call or ParseResult read leaves an unproven site in a caller's report, and vector's src/cli/*.ts compiles unchanged.
+    depends: [s0-misuse-panic]
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js link && WASI_SYSROOT=/usr node tests/run.js cli-args && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js
     todos:
       - id: s2-declare
-        content: Make Cli.group, command, alias, globalFlag, flag, defaultValue, required, repeatable, negatable, argument, epilog and helpText stop panicking, as the sign-off decision says. Each new answer gets a tests/run.js check or tests/link case that fails if its guard is removed — see S2
+        content: Turn the `panic` in Cli.group, command, alias, globalFlag, flag, defaultValue, required, repeatable, negatable, argument, epilog and helpText into `misuse`, with the same message. A tests/link case pins a malformed spec still exiting with its message, and one pins the report listing the site allowed — see S2
         status: pending
       - id: s2-reads
-        content: Make checkFlag and checkArgument, and the ParseResult flag, value, values, source, positional and positionals reads, panic-free, as the sign-off decision says — see S2
+        content: Turn checkFlag and checkArgument into `misuse`, so the ParseResult flag, value, values, source, positional and positionals reads reach only an allowed site. A foreign handle still exits with its message — see S2
         status: pending
       - id: s2-pins
         content: Regenerate the pins, goldens and reference. Add the nish-cmp entries. Update docs/guide's cli-args page and docs/LANGUAGE.md wherever it states the panic — see S2
@@ -132,7 +150,11 @@ Nothing in flight owns array, bytes, text, cli-args, json, checksum or deflate.
 
 ## Stages
 
-Stages S1 to S4 run at once, and S5 starts when #2385's s7b merges. Their source `Owns` sets are disjoint. Every stage edits the same ratchet and registry files: `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js` `DECLARED`, the generated globs, and the module's section of `tests/run.js`. They merge in order S1, S2, S3, S4, S5, S6. Each later PR takes in `main` with `npm run sync-main`, regenerates those files and rewrites its counts, and never resolves a conflict in one of them by hand. A new negative goes in its own `tests/link/<case>/` directory where it can, so the `tests/run.js` edits stay small.
+Stages S0, S1, S3 and S4 run at once. S2 starts when S0 merges, and S5 starts when #2385's s7b merges. Their source `Owns` sets are disjoint. Every stage edits the same ratchet and registry files: `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js` `DECLARED`, the generated globs, and the module's section of `tests/run.js`. They merge in order S0, S1, S3, S4, S2, S5, S6. Each later PR takes in `main` with `npm run sync-main`, regenerates those files and rewrites its counts, and never resolves a conflict in one of them by hand. A new negative goes in its own `tests/link/<case>/` directory where it can, so the `tests/run.js` edits stay small.
+
+### S0 — the misuse panic
+
+Owns: `src/panics.ts`, `src/builtins.ts`, `src/cli-style.ts` (the flag's help row), the code that reads the flag, `runtime/nish.d.ts`, `tests/link/misuse_*/**`, `tests/cases/misuse_*`, the `docs/LANGUAGE.md` rule, the cookbook entry, `docs/guide/` page and route, `examples/break-web/help.ts` and `docs/site/break/` (regenerated), plus the shared files above.
 
 ### S1 — array, text and bytes
 
@@ -162,15 +184,21 @@ Owns: `tests/downstream-report/**`, the check in `tests/run.js`.
 
 1. On `main`, a program that imports std/cli-args, std/json, std/text, std/bytes, std/array and std/crypto/sha256 the way vector's `src/main.ts` does builds with `--emit-panics report.json --json` under the default rule and exits 0. Its report holds no entry with kind != "oom", proven != true and allowed != true in any std module.
 2. Each program that directly calls adler32, adler32Range, crc32, hkdfExtractSha256, hkdfExpandSha256, base64Encode, deflateCompress or deflateDecompress builds under the default rule, with no NL2458, and its report holds no such entry either.
-3. vector's `src/cli/*.ts`, `src/index.ts` and `src/spec/pr/cli.ts`, compiled against the new std unchanged, still type-check and build, unless sign-off chose a breaking cli-args API. In that case the PR body gives the exact edit vector needs.
-4. A malformed Cli declaration and a read of a handle the Cli never issued each have a test that pins the new answer. That test fails if the guard is removed.
+3. vector's `src/cli/*.ts`, `src/index.ts` and `src/spec/pr/cli.ts`, compiled against the new std unchanged, still type-check and build, with no edit.
+4. A malformed Cli declaration and a read of a handle the Cli never issued still exit with their message, and the report lists each as a `misuse` site with allowed true. A program that calls `misuse` builds under the default rule and is refused under --deny-misuse. Each has a test.
 5. `node tests/run.js` holds a check that builds the criterion 1 and 2 programs and fails on any such report entry. Its PR shows the check failing against 0.50.0's std.
 6. No row in `bench/instructions.json` rose without a `raises` entry, and `tests/std-panics.json` shows lower counts for every touched module.
 7. The final PR names the nish version that ships all of this.
 
+## S0 — the misuse panic
+
+Decided at sign-off: some panics are intentional. A function may stop the program on a mistake in the calling program's own code, where the fix is to change that code and no input data can cause it. Rust's clap panics on a malformed `Arg`, and Go's `flag` panics on a redefined flag. Such a panic is spelled `misuse(message)`, imported from `nish:panic`. The import at the top of the module is the opt-in, as `nish:unsafe`'s is for `unchecked`. The default rule allows a `misuse` site the way it allows `oom`: the site is listed in the report with `allowed: true`, and no caller is refused. `--deny-misuse` refuses them again, for a program that wants no intentional panic either.
+
+The rule for using it: a panic that input data (a file, the network, argv, a parsed document) can reach is still proven or returns a Result. `misuse` is only for a panic that a fixed program can never reach. Reviewers check each use against that rule. A `std/` use cites it in a comment. Stages S1, S3, S4 and S5 use no `misuse`: their sites are reachable from data.
+
 ## S2 — the cli-args design
 
-`Cli.flag(cmd, spec, description): i32` and the other declarations panic on a malformed declaration. `ParseResult.flag(handle)` and the other reads panic on a handle the Cli never issued. vector calls `cli.command`, `cli.flag`, `cli.argument`, `cli.parse` and `r.flag(handle)`, so a breaking change to those signatures is a vector change too. Sign-off picks the approach.
+Every `panic` in the Cli declarations and in `checkFlag` and `checkArgument` becomes `misuse`, with its message unchanged. A malformed spec still stops the program on its first run, a caller's call no longer reaches an unproven site, and no signature changes, so vector compiles unchanged. S2 merges after S0.
 
 ## S6 — release
 
