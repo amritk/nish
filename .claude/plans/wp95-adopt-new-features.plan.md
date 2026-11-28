@@ -12,7 +12,10 @@ stages:
     issue: 2477
     todos:
       - id: s0-seed
-        content: Fetch the 0.50.0 seed (bash scripts/fetch-seed.sh --force) and write docs/wp95-adoption.md's feature table, giving each construct its release and whether src/ may use it under the rolling freeze — see WP95 S0
+        content: When S0 starts, fetch the latest release's seed (bash scripts/fetch-seed.sh --force; it was 0.50.0 when this plan was written) and take the feature set as it is then, from CHANGELOG.md's feat entries, docs/LANGUAGE.md and the plans closed since, into docs/wp95-adoption.md's feature table, giving each construct, builtin and nish module its release and whether the seed compiles it — see WP95 S0
+        status: pending
+      - id: s0-new-features
+        content: For every construct in the table that the plan's stages do not cover, add an old-idiom rule, an S1 pair and a stage to this plan, filed with plan-issues, or record in the table why it replaces no old spelling — see WP95 S0
         status: pending
       - id: s0-nish0
         content: Record in docs/wp14-selfhost.md and .claude/selfhost.md that Nish-0 now admits every construct the seed compiles, gated by the self-compile row, and list what src/ already uses (for-of, template literals, using, the nullish operators) — see WP95 S0
@@ -36,7 +39,7 @@ stages:
     issue: 2478
     todos:
       - id: s1-pairs
-        content: Add a tests/cases/wp95_<idiom>_old.ts and _new.ts pair per rewrite, covering ternary to ??, guarded field read to ?., field and index loads to destructuring, index loop to for-of, i32 kind constants to enum, prefixed to module-scoped private names, and loop-push to map, filter, some and findIndex — see WP95 S1
+        content: Add a tests/cases/wp95_<idiom>_old.ts and _new.ts pair per rewrite in S0's feature table, at least covering ternary to ??, guarded field read to ?., field and index loads to destructuring, index loop to for-of, i32 kind constants to enum, prefixed to module-scoped private names, and loop-push to map, filter, some and findIndex — see WP95 S1
         status: pending
       - id: s1-verdicts
         content: Compare each pair's .ll (native and wasm32, --profile speed), write the verdict table in docs/wp95-adoption.md, and file an issue for each slower verdict instead of adopting it — see WP95 S1
@@ -173,13 +176,14 @@ The performance machinery already exists for std/ and bench/: [`bench/instructio
 - **The IR may change; the speed may not fall (owner, 2026-11-28: pre-1.0, a different compile is fine as long as it is faster).** `scripts/same-ir.mjs` names every function a rewrite changed. An identical function needs nothing more. A changed one must be reached by a bench row or an S1 pair whose count fell or held, or the site is reverted. Where no row reaches it, the PR adds one first (S0's coverage todo), because a count only sees the paths a bench takes.
 - **One idiom per stage, and a lint rule per idiom.** CLAUDE.md requires a sweep of every site to land with a check that fails on a missed one. `scripts/old-idioms.mjs` is that check, built on the model of [`scripts/wrap-casts.mjs`](../../scripts/wrap-casts.mjs): a per-rule, per-file baseline that only shrinks and reaches zero in the rule's stage.
 - **What ships slower is a compiler issue, not an adoption.** When S1 finds a new spelling that compiles worse, it files a codegen issue and the old spelling stays. Fixing the compiler is outside this package.
-- **Only shipped constructs.** Unbuilt work (WP60 dyn dispatch, WP67 error causes, WP56 generators, WP93 closures, WP51 S3, WP32 S8 `entries()`) is out of scope. Its plans adopt it when it lands.
+- **The feature set is the one current when work starts (owner, 2026-11-28).** The list of idioms in this plan is a snapshot from when it was written. S0 takes the feature set again from the latest release, and every construct shipped by then is in scope, including any of the unbuilt work listed below that has landed. Each one gets its own rule, S1 pair and stage, or a recorded reason it has nothing old to replace. Each later stage, when it starts, checks `CHANGELOG.md` for constructs released since S0 and adds them the same way. S9 does a last check before the plan closes. What has still not shipped is out of scope, and its own plan adopts it when it lands.
 - **`src/` may use any shipped construct, under the same speed rule (decided by the owner, 2026-11-28).** Nish-0's restrictions came from two facts that are now past: generics and `Map` did not exist when `src/` was written, and stage0, a second compiler, had to accept everything `src/` used. The remaining reason, that each construct `src/` uses is one the compiler must compile correctly to build itself, is met by the fixed point and by the `self-compile` row. S0 records the widening in [`docs/wp14-selfhost.md`](../../docs/wp14-selfhost.md) §2 and [`.claude/selfhost.md`](../selfhost.md) "Nish-0", as rule 5 requires. The rolling freeze still holds: `src/` uses only what the seed compiles. Every src/ rewrite keeps the `self-compile` count no higher. If it also moves what the compiler emits, the moved programs' rows must fall or hold, the goldens are regenerated and nish-cmp gets `DECLARED` entries, as for any codegen change. Without that row there is no gate on src/, which is why S0 builds it first.
 
 ## WP95 S0 — the gates
 
-- **Seed.** Run `bash scripts/fetch-seed.sh --force` to get 0.50.0, and write the feature table into `docs/wp95-adoption.md`: each construct, its release, its plan, and whether the seed compiles it (the rolling freeze).
-- **Nish-0.** Rewrite `docs/wp14-selfhost.md` §2 and `.claude/selfhost.md` → "Nish-0" to admit every construct the seed compiles, with the rule that a `src/` rewrite may not raise the `self-compile` row or move the compiler's output. Correct the list to what `src/` already uses. The commit subject says Nish-0 grew (rule 5). Move the `src/` design notes that only described the old limit, §2.1 (one `Node` class) and §2.2 (no `Map`), to the history, and keep the parts that are still the design.
+- **Seed and feature set, at the start.** Run `bash scripts/fetch-seed.sh --force` to get the latest release, whatever it is when S0 starts (0.50.0 when this plan was written). Write the feature table into `docs/wp95-adoption.md`: each construct, builtin and `nish:` module, its release, its plan, and whether the seed compiles it (the rolling freeze). Build the table from `CHANGELOG.md`'s `feat` entries, `docs/LANGUAGE.md` and the plans closed since this one was written, not from the list below.
+- **New features.** Compare the table against the idioms S2–S8 cover. Each construct they miss gets one of two things. If an old spelling exists for it, it gets an `old-idioms.mjs` rule, an S1 pair, and a new stage in this plan, filed by rerunning `plan-issues`. If it has no old spelling to replace, it gets a line in the table saying so.
+- **Nish-0.** Rewrite `docs/wp14-selfhost.md` §2 and `.claude/selfhost.md` → "Nish-0" to admit every construct the seed compiles, with the rule that a `src/` rewrite may not raise the `self-compile` row, and where it moves the compiler's output, the moved programs' rows must fall or hold. Correct the list to what `src/` already uses. The commit subject says Nish-0 grew (rule 5). Move the `src/` design notes that only described the old limit, §2.1 (one `Node` class) and §2.2 (no `Map`), to the history, and keep the parts that are still the design.
 - **`scripts/old-idioms.mjs`.** It has one rule per idiom: `nullish`, `index-loop`, `kind-consts` (driven by S4's classification list, not a regex guess), `consecutive-loads`, `stem-prefix`, `loop-push`. It scans `src/`, `std/`, `examples/` and `bench/`, and checks `scripts/old-idioms.txt` (`rule file count`). It fails on a count above the baseline or below it (the baseline must be lowered with `--update`), and on a planted site under `--self-test`. It is wired into `npm run lint` beside `wrap-casts.mjs`, and a `tests/run.js` check runs it with a planted site.
 - **`scripts/same-ir.mjs --base <ref>`.** It checks out the base source into `build/same-ir/base` (a worktree), compiles the corpus with one `build/nish` from both trees, and diffs the IR per function after normalising the module-prefix and private-name mangling. The corpus is every program a `bench/instructions.json` row builds, every positive `tests/cases/*.ts`, and `examples/*.ts`, for native and `--target wasm32`, at `--profile speed`. It prints `identical`, `renamed-only` and `changed` counts and lists the changed functions. A stage PR pastes that output.
 - **Compiler-speed row.** Add `self-compile` to `bench/instructions.json`: the instructions `build/nish` executes compiling `src/compile.ts` to IR (no LLVM tools in the measured process). It is measured by `bench/run.mjs --instructions` like the others, so it gets the same ratchet and raise check.
@@ -258,11 +262,11 @@ The owner decided on 2026-11-28 that `src/` may use any modern construct, provid
 
 ## WP95 S9 — close-out
 
-Empty `scripts/old-idioms.txt`. Make the script refuse any baseline line, as `wrap-casts.mjs` does now. Update [`docs/AI.md`](../../docs/AI.md) and the `docs/guide/` pages whose examples spell an old idiom. Record in `docs/wp95-adoption.md` the before and after count for each instruction row that fell.
+Check `CHANGELOG.md` one last time for constructs released since S0, and add any that replace an old spelling as above before closing. Empty `scripts/old-idioms.txt`. Make the script refuse any baseline line, as `wrap-casts.mjs` does now. Update [`docs/AI.md`](../../docs/AI.md) and the `docs/guide/` pages whose examples spell an old idiom. Record in `docs/wp95-adoption.md` the before and after count for each instruction row that fell.
 
 ## Out of scope
 
-- Constructs not yet built: WP60, WP67, WP56, WP93, WP51 S3, WP32 S8.
+- Constructs still unbuilt when a stage starts. When this plan was written that was WP60, WP67, WP56, WP93, WP51 S3 and WP32 S8; any of them that has shipped by then is in scope, per Approach.
 - `return -1` sentinels to `Result` (std 728, src 237). That is an API change with its own error-path tests, not a respelling.
 - `.close()` to `using` on handle classes. The remaining sites are not `CPtr`-owning classes, so `using` refuses them.
 - Wrap casts: [WP91](wp91-wrap-casts.plan.md) owns std/, src/ and examples/. The roughly 15 cast wraps in `bench/` that `wrap-casts.mjs` does not scan are left to a WP91 follow-up.
