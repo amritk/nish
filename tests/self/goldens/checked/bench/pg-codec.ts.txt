@@ -3878,10 +3878,10 @@ function HmacSha256.digest(this: HmacSha256): u8[] -> @nish.HmacSha256.digest [e
   local +0:11 tag: u8[] (const)
   callee +1:10 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
 function HmacSha256.digestInto(this: HmacSha256, out: u8[], at: i32): boolean -> @nish.HmacSha256.digestInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HmacSha256.checkedTagInto
   escaping: at
-  calls: nish.HmacSha256.checkedTagInto nish.hmacWindowFits nish_panic
+  calls: nish.HmacSha256.checkedTagInto nish.hmacWindowFits
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.HmacSha256.checkedTagInto#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.HmacSha256.checkedTagInto#1
   stackSites=0 stackLocals=0

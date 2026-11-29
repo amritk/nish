@@ -4144,10 +4144,10 @@ function HmacSha256.digest(this: HmacSha256): u8[] -> @nish.HmacSha256.digest [e
   local +0:11 tag: u8[] (const)
   callee +1:10 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
 function HmacSha256.digestInto(this: HmacSha256, out: u8[], at: i32): boolean -> @nish.HmacSha256.digestInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HmacSha256.checkedTagInto
   escaping: at
-  calls: nish.HmacSha256.checkedTagInto nish.hmacWindowFits nish_panic
+  calls: nish.HmacSha256.checkedTagInto nish.hmacWindowFits
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.HmacSha256.checkedTagInto#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.HmacSha256.checkedTagInto#1
   stackSites=0 stackLocals=0
@@ -21015,30 +21015,32 @@ function TlsTranscript.hash(this: TlsTranscript): u8[] -> @nish.TlsTranscript.ha
   callee +2:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
 function TlsTranscript.restartWithMessageHash(this: TlsTranscript): void -> @nish.TlsTranscript.restartWithMessageHash [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TlsTranscript.hashInto
+  sharedWrite: +0:5
   calls: nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.update
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.update#0 nish.TlsTranscript.update#0
   stackSites=1 stackLocals=1
-  local +0:11 first: u8[] (const)
-  callee +1:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  local +2:11 header: u8[] (const)
-  local +3:11 headerLength: i32 (const)
-  callee +4:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
-  callee +5:5 TlsTranscript.update -> @nish.TlsTranscript.update
-  callee +6:5 TlsTranscript.update -> @nish.TlsTranscript.update
+  local -6:11 first: u8[] (const)
+  callee -5:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  local -4:11 header: u8[] (const)
+  local -3:11 headerLength: i32 (const)
+  local -2:11 wasRefused: boolean (const)
+  callee -1:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
+  callee +1:5 TlsTranscript.update -> @nish.TlsTranscript.update
+  callee +2:5 TlsTranscript.update -> @nish.TlsTranscript.update
 function TlsTranscript.tryRestartWithMessageHash(this: TlsTranscript): boolean -> @nish.TlsTranscript.tryRestartWithMessageHash [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TlsTranscript.hashInto
+  sharedWrite: +0:5
   calls: nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.tryUpdate
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.tryUpdate#0 nish.TlsTranscript.tryUpdate#0
   stackSites=1 stackLocals=1
-  local +0:11 first: u8[] (const)
-  callee +1:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  local +2:11 header: u8[] (const)
-  local +3:11 headerLength: i32 (const)
-  callee +4:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
-  callee +5:10 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
-  callee +8:12 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
+  local -6:11 first: u8[] (const)
+  callee -5:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  local -4:11 header: u8[] (const)
+  local -3:11 headerLength: i32 (const)
+  local -2:11 wasRefused: boolean (const)
+  callee -1:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
+  callee +1:10 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
+  callee +4:12 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
 function tlsEmptyHashInto(hashLength: i32, out: u8[]): void -> @nish.tlsEmptyHashInto
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsHexInto
