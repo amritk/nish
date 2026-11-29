@@ -15054,8 +15054,9 @@ string, array, `Map` and `Set` surface, and `nish/threads` (`caps_pure`). A
   function (and every instantiation of one) with its set and a witness chain
   per capability, `{ "function", "at": "path:line:col", "calls" }` per call,
   and then its `"panics"`: every [panic site](#panic-sites) the function has,
-  `{ "kind", "at": "path:line:col" }` followed by the keys `--emit-panics`
-  writes after its position (`"proven"`, `"callee"`, `"via"`, `"allowed"`).
+  `{ "kind", "at": "path:line:col" }` followed by `"proven"`, `"callee"`,
+  `"via"` and `"allowed"` as `--emit-panics` writes them after its position
+  (its `"obligation"` key is not repeated here).
   Keys are in a fixed order, sets in the order of the table above, packages,
   modules and functions sorted, and every path relative to the entry's
   directory, so the file is byte-stable and diffable (`.caps.json` beside each
@@ -17457,11 +17458,13 @@ listed function, fails; the record must exist and name the function.
 **A guard's own `panic` is its callers' obligation, not a kept site.** The
 leading check of a caller [`contract`](#panic-sites), a
 [`window`](#panic-sites) guard or a [`fault`](#panic-sites) guard panics only
-when a call breaks it, and every call into the guard is already a `contract`,
-`window` or `fault` site its caller proves or answers for. `--emit-panics`
-marks such a `panic` `"obligation": true` while it is not proven, and the
-section counts it in the file's `obligations` map, by module and function,
-instead of in `modules`, `kept` or `explicit`. The map is compared exactly,
+when a call breaks it. A call into a window or fault guard is a `window` or
+`fault` site its caller proves or answers for, and so is a call into a
+caller contract while every call holds it; a caller that leaves the contract
+unproven reaches the `panic` through a plain `call` site instead.
+`--emit-panics` marks such a `panic` `"obligation": true` while it is not
+proven, and the section counts it once, in the file's `obligations` map, by
+module and function, instead of in `modules`, `kept` or `explicit`. The map is compared exactly,
 as `residual` is, so an obligation that appears or goes fails until
 `--update-std-panics` rewrites it; it needs no reason, the guard's doc is
 the contract. The rewrite also drops a `kept` entry whose function has no

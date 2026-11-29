@@ -7125,9 +7125,12 @@ if (dealtHere("performance")) {
 //
 // A `panic` the report marks `"obligation": true` (WP96 S3) is a guard's own
 // check, in a caller contract's leading test or a window or fault guard's
-// branch: every call into it is already a `contract`, `window` or `fault`
-// site its caller must prove, so it is not counted in `modules`, `kept` or
-// `toFix`. Its `obligations` map counts those by module and function, and is
+// branch. A call into a window or fault guard is a `window` or `fault` site
+// its caller must prove, and so is a call into a contract every call holds; a
+// caller that leaves the contract unproven reaches the `panic` through a plain
+// `call` site (src/panics.ts drops its `contract` site). Either way the panic
+// is counted once, here, and not in `modules`, `kept` or `toFix`: the
+// `obligations` map counts those by module and function, and is
 // compared exactly, as `residual` is: an obligation added or removed fails
 // until the file is rewritten, so every new contract shows in the diff.
 const UPDATE_STD_PANICS = process.argv.includes("--update-std-panics")
