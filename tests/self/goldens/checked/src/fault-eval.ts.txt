@@ -9,6 +9,7 @@ import CheckedProgram from "./program" -> struct CheckedProgram
 import FunctionSig from "./program" -> struct FunctionSig
 import ROLE_FUNCTION from "./program" -> const ROLE_FUNCTION
 import StructInfo from "./program" -> struct StructInfo
+import jsonQuote from "./strings" -> function @jsonQuote
 import T_BOOL from "./types" -> const T_BOOL
 import T_I32 from "./types" -> const T_I32
 import T_I64 from "./types" -> const T_I64
@@ -26,13 +27,15 @@ const S_BREAK: i32 = 1
 const S_CONTINUE: i32 = 2
 const S_RETURN: i32 = 3
 const S_UNKNOWN: i32 = 4
-struct FaultValue (class) size=40 align=8 exported
+const FAULT_EVALS_FILE: i32[] = new Array<i32>(4097)
+struct FaultValue (class) size=48 align=8 exported
   field int: i64 index=0 offset=0
   field text: string index=1 offset=8
   field names: string[] index=2 offset=16
   field fields: FaultValue | null[] index=3 offset=24
   field kind: i32 index=4 offset=32
   field width: i32 index=5 offset=36
+  field literal: Node | null index=6 offset=40
   constructor -> @FaultValue.constructor
 struct FaultFrame (class) size=16 align=8
   field names: string[] index=0 offset=0
@@ -67,23 +70,23 @@ struct FaultRun (class) size=32 align=8
 function FaultValue.constructor(this: FaultValue, kind: i32): void -> @FaultValue.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: kind
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function evalIntValue(value: i64, width: i32): FaultValue -> @evalIntValue
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=48
   escaping: value width
   calls: FaultValue.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 out: FaultValue (const)
   callee +0:15 new FaultValue -> @FaultValue.constructor
 function evalBoolValue(value: boolean): FaultValue -> @evalBoolValue
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=48
   calls: FaultValue.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 out: FaultValue (const)
   callee +0:15 new FaultValue -> @FaultValue.constructor
 function faultString(text: string): FaultValue -> @faultString
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=40
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=48
   escaping: text
   calls: FaultValue.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
@@ -115,13 +118,23 @@ function widthOf(type: i32): i32 -> @widthOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function faultLiteralValue(node: Node, type: i32, struct: StructInfo | null): FaultValue | null -> @faultLiteralValue [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: node type
+  calls: fault_eval$.literalValue
+  pointer node: size=40 writesThrough=true captured=true passedTo=fault_eval$.literalValue#0
+  pointer struct: size=176 writesThrough=false captured=false passedTo=fault_eval$.literalValue#2
+  stackSites=0 stackLocals=0
+  local -2:9 out: FaultValue | null (const)
+  callee -2:15 literalValue -> @fault_eval$.literalValue
+function literalValue(node: Node, type: i32, struct: StructInfo | null): FaultValue | null -> @fault_eval$.literalValue
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: node type
-  calls: FaultValue.constructor evalBoolValue faultLiteralInt faultLiteralValue faultString nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq widthOf
+  calls: FaultValue.constructor evalBoolValue faultLiteralInt faultString fault_eval$.literalValue nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq widthOf
   pointer node: size=40 writesThrough=true captured=true
-  pointer struct: size=176 writesThrough=false captured=false passedTo=faultLiteralValue#2
+  pointer struct: size=176 writesThrough=false captured=false passedTo=fault_eval$.literalValue#2
   stackSites=0 stackLocals=0
-  callee +0:12 faultLiteralValue -> @faultLiteralValue
+  callee +0:12 literalValue -> @fault_eval$.literalValue
   local +3:11 negative: boolean (const)
   local +4:11 digits: Node (const)
   local +5:11 width: i32 (const)
@@ -135,7 +148,7 @@ function faultLiteralValue(node: Node, type: i32, struct: StructInfo | null): Fa
   local +22:9 field: i32 (let)
   local +23:9 at: i32 (let)
   local +24:16 info: FieldInfo (const)
-  callee +36:21 faultLiteralValue -> @faultLiteralValue
+  callee +36:21 literalValue -> @fault_eval$.literalValue
 function FaultFrame.constructor(this: FaultFrame): void -> @FaultFrame.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false
@@ -152,7 +165,7 @@ function FaultRun.charge(this: FaultRun, value: FaultValue | null): FaultValue |
   escaping: value
   calls: nish_panic_overflow
   pointer this: size=32 writesThrough=true captured=false
-  pointer value: size=40 writesThrough=true captured=true
+  pointer value: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function FaultRun.step(this: FaultRun): boolean -> @FaultRun.step [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -379,7 +392,7 @@ function FaultRun.assign(this: FaultRun, frame: FaultFrame, name: string, value:
   calls: nish_panic_index nish_str_eq ranged
   pointer this: size=32 writesThrough=false captured=false
   pointer frame: size=16 writesThrough=false captured=false
-  pointer value: size=40 writesThrough=true captured=true
+  pointer value: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -13:9 at: i32 (let)
   local -10:15 old: FaultValue (const)
@@ -452,7 +465,7 @@ function asType(value: FaultValue, type: i32): FaultValue | null -> @asType
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type value
   calls: ranged widthOf
-  pointer value: size=40 writesThrough=true captured=true
+  pointer value: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:11 width: i32 (const)
   callee +0:19 widthOf -> @widthOf
@@ -462,7 +475,7 @@ function declared(type: Node, value: FaultValue): FaultValue | null -> @declared
   escaping: value
   calls: nish_str_eq ranged
   pointer type: size=40 writesThrough=false captured=false
-  pointer value: size=40 writesThrough=true captured=true
+  pointer value: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:11 width: i32 (const)
   callee +1:65 ranged -> @ranged
@@ -470,8 +483,8 @@ function combine(op: string, left: FaultValue, right: FaultValue): FaultValue | 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: op
   calls: evalArithmetic evalBoolValue faultString nish_str_concat nish_str_eq sharedWidth
-  pointer left: size=40 writesThrough=false captured=false passedTo=sharedWidth#0 sharedWidth#0 evalArithmetic#1
-  pointer right: size=40 writesThrough=false captured=false passedTo=sharedWidth#1 sharedWidth#1 evalArithmetic#2
+  pointer left: size=48 writesThrough=false captured=false passedTo=sharedWidth#0 sharedWidth#0 evalArithmetic#1
+  pointer right: size=48 writesThrough=false captured=false passedTo=sharedWidth#1 sharedWidth#1 evalArithmetic#2
   stackSites=0 stackLocals=0
   callee +0:32 sharedWidth -> @sharedWidth
   local +4:11 same: boolean (const)
@@ -485,14 +498,14 @@ function combine(op: string, left: FaultValue, right: FaultValue): FaultValue | 
   callee +29:10 evalArithmetic -> @evalArithmetic
 function sharedWidth(left: FaultValue, right: FaultValue): i32 -> @sharedWidth
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer left: size=40 writesThrough=false captured=false
-  pointer right: size=40 writesThrough=false captured=false
+  pointer left: size=48 writesThrough=false captured=false
+  pointer right: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function evalArithmetic(op: string, left: FaultValue, right: FaultValue): FaultValue | null -> @evalArithmetic
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: evalIntValue nish_panic_div nish_panic_overflow nish_str_eq ranged sharedWidth small
-  pointer left: size=40 writesThrough=false captured=false passedTo=sharedWidth#0
-  pointer right: size=40 writesThrough=false captured=false passedTo=sharedWidth#1
+  pointer left: size=48 writesThrough=false captured=false passedTo=sharedWidth#0
+  pointer right: size=48 writesThrough=false captured=false passedTo=sharedWidth#1
   stackSites=0 stackLocals=0
   local +0:9 width: i32 (const)
   callee +0:17 sharedWidth -> @sharedWidth
@@ -510,15 +523,57 @@ function evalArithmetic(op: string, left: FaultValue, right: FaultValue): FaultV
   callee +38:42 ranged -> @ranged
   callee +40:12 evalIntValue -> @evalIntValue
 function evaluateFault(program: CheckedProgram | null, f64Mode: boolean, f: FunctionSig, arg: FaultValue): string | null -> @evaluateFault [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.call
   escaping: arg f64Mode
-  calls: FaultRun.call FaultRun.constructor
+  calls: FaultRun.call FaultRun.constructor nish_str_concat nish_str_new recordFaultEval
   pointer program: size=928 writesThrough=true captured=true passedTo=FaultRun.constructor#1
-  pointer f: size=336 writesThrough=false captured=false passedTo=FaultRun.call#1
-  pointer arg: size=40 writesThrough=true captured=true
+  pointer f: size=336 writesThrough=false captured=false passedTo=FaultRun.call#1 recordFaultEval#2
+  pointer arg: size=48 writesThrough=true captured=true passedTo=recordFaultEval#3
   stackSites=2 stackLocals=1
   local +0:9 run: FaultRun (const)
   callee +0:15 new FaultRun -> @FaultRun.constructor
   local +1:9 out: FaultValue | null (const)
   callee +1:15 FaultRun.call -> @FaultRun.call
+  local +2:7 answer: string | null (let)
+  local +6:9 length: i32 (const)
+  local +8:9 file: string (let)
+  local +9:14 i: i32 (let)
+  callee +12:5 recordFaultEval -> @recordFaultEval
+function emitFaultEvals(file: string): boolean -> @emitFaultEvals [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  stackSites=0 stackLocals=0
+  local +1:12 i: i32 (let)
+function literalSource(node: Node): string -> @literalSource
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: jsonQuote literalSource nish_str_concat nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 inner: string (const)
+  callee +0:19 literalSource -> @literalSource
+  local +7:11 inner: string (const)
+  callee +7:19 literalSource -> @literalSource
+  callee +11:12 jsonQuote -> @jsonQuote
+  local +19:7 fields: string (let)
+  local +20:14 property: Node (const)
+  local +21:11 value: string (const)
+  callee +23:11 literalSource -> @literalSource
+function recordFaultEval(file: string, f64Mode: boolean, f: FunctionSig, arg: FaultValue, answer: string | null): void -> @recordFaultEval
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_append_file
+  escaping: answer
+  calls: jsonQuote literalSource nish_append_file nish_str_concat
+  pointer f: size=336 writesThrough=false captured=false
+  pointer arg: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 origin: SourceFile | null (const)
+  local +1:9 literal: Node | null (const)
+  local +2:9 source: string (const)
+  callee +2:18 jsonQuote -> @jsonQuote
+  local +3:9 argument: string (const)
+  callee +3:20 jsonQuote -> @jsonQuote
+  callee +3:54 literalSource -> @literalSource
+  local +4:9 said: string (const)
+  callee +4:16 jsonQuote -> @jsonQuote
+  callee +7:39 jsonQuote -> @jsonQuote

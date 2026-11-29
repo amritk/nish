@@ -465,7 +465,7 @@ function literalArgument(program: CheckedProgram, caller: FunctionSig, node: Nod
   callee +16:44 readonlyFields -> @readonlyFields
 function faultLiteralProven(program: CheckedProgram, caller: FunctionSig, call: Node, target: FunctionSig): boolean -> @faultLiteralProven [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via evaluateFault
+  sharedWrite: via faultLiteralValue
   calls: CheckedProgram.structByType FunctionSig.definedIn evaluateFault faultArgumentsOf faultLiteralValue literalArgument nish_panic_index
   pointer program: size=928 writesThrough=true captured=true passedTo=literalArgument#0 CheckedProgram.structByType#0 evaluateFault#0
   pointer caller: size=336 writesThrough=false captured=false passedTo=literalArgument#1
