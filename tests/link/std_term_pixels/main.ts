@@ -240,7 +240,7 @@ export const main = (): number => {
     "kitty: a framebuffer larger than the target",
     kitty(oversize, new PixelRect(1, 0, 1, 1, 2, 1, 0.5), 3),
     "\x1b[1;2H\x1b_Ga=T,f=24,t=d,i=3,p=1,s=4,v=2,c=1,r=1,C=1,q=2,m=0;" +
-      base64Encode(rgbBytes(oversize, 0, 8)) +
+      (base64Encode(rgbBytes(oversize, 0, 8)) ?? "") +
       "\x1b\\"
   )
   // 1024 pixels are 3072 bytes, exactly one chunk.
@@ -253,7 +253,7 @@ export const main = (): number => {
     "kitty: 3072 bytes are one chunk",
     kitty(exact, pairRect, 1),
     "\x1b[5;4H\x1b_Ga=T,f=24,t=d,i=1,p=1,s=32,v=32,c=5,r=1,C=1,q=2,m=0;" +
-      base64Encode(rgbBytes(exact, 0, 1024)) +
+      (base64Encode(rgbBytes(exact, 0, 1024)) ?? "") +
       "\x1b\\"
   )
   // 2100 pixels are 6300 bytes: 3072, 3072 and 156, the keys on the first only.
@@ -265,11 +265,11 @@ export const main = (): number => {
     "kitty: three chunks",
     kitty(long, pairRect, 12),
     "\x1b[5;4H\x1b_Ga=T,f=24,t=d,i=12,p=1,s=70,v=30,c=5,r=1,C=1,q=2,m=1;" +
-      base64Encode(rgbBytes(long, 0, 1024)) +
+      (base64Encode(rgbBytes(long, 0, 1024)) ?? "") +
       "\x1b\\\x1b_Gq=2,m=1;" +
-      base64Encode(rgbBytes(long, 1024, 2048)) +
+      (base64Encode(rgbBytes(long, 1024, 2048)) ?? "") +
       "\x1b\\\x1b_Gq=2,m=0;" +
-      base64Encode(rgbBytes(long, 2048, 2100)) +
+      (base64Encode(rgbBytes(long, 2048, 2100)) ?? "") +
       "\x1b\\"
   )
 

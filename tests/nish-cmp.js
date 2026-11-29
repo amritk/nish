@@ -12000,6 +12000,10 @@ const WINDOW_FORWARD = "window contracts forward from free functions, arrow cons
 const WP80_BYTES_WINDOW = "byte getters check their window"
 const S7_HTTP_APP = "http-app builds without --allow-panics"
 
+/** The changelog words of std-panics-downstream S5: Sha256.update's refusals become `misuse` and base64Encode answers null for an over-long array. The change's commit subject carries these words verbatim. */
+const S5_CRYPTO_BASE64 = "Sha256.update and base64Encode stop panicking"
+
+
 /** The changelog words of examples-strict S8c: the std/net QUIC and HTTP/3 modules and std/crypto/p256.ts that relay reaches answer or prove where they panicked. The change's commit subject carries these words verbatim. */
 const S8C_RELAY_STD = "relay's QUIC, HTTP/3 and P-256 std sites stop panicking"
 
@@ -26997,6 +27001,42 @@ const DECLARED = [
       why: "Http3Connection.readHeader's never-taken window guard fails the connection instead of answering a zero header, so http3.ll gains the fail call and every module declaring readHeader loses its readonly this",
     }))
   ),
+  {
+    program: "bench/std-base64-encode.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers string | null, so the bench reads it with ??, which the 0.49.1 seed forbids and refuses",
+  },
+  {
+    program: "tests/link/crypto_hkdf_sha256_default/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; it reads base64Encode's string | null with ??, which the 0.49.1 seed forbids and refuses",
+  },
+  {
+    program: "tests/link/crypto_sha256_update_after_digest_denied/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change that compiles with --deny-misuse, a flag the 0.49.1 seed does not know, so the reference refuses it",
+  },
+  ...["main.h", "main.ll"].map((file) => ({
+    program: "tests/link/crypto_sha256_update_proven/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; the reference builds it against the 0.49.1 seed's std/crypto/sha256.ts, whose Sha256 has no tryUpdate and keeps its total as i64, so the struct field and the methods main.ll declares differ",
+  })),
+  {
+    program: "bench/postgres/main.ts",
+    file: "scram.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update's two refusals are misuse in place of panic, so the Sha256 methods scram.ll declares (tryUpdate, tryUpdateAll, absorbWhole, absorbWindow) and the module after them move",
+  },
+  {
+    program: "bench/http1-conn/main.ts",
+    file: "rsa-sign.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update's two refusals are misuse in place of panic; rsa-sign.ts hashes through Sha256, and the candidate writes rsa-sign.ll for this bench where the reference does not",
+  },
 ]
 
 /**

@@ -32,7 +32,7 @@ const sameBytes = (a: u8[], b: u8[]): boolean => {
 
 /** Both encoders on `bytes`, each pinned to `text`, and the decoder back. */
 const checkBoth = (t: Suite, name: string, bytes: u8[], text: string): void => {
-  const pixels: string = base64Encode(bytes);
+  const pixels: string = base64Encode(bytes) ?? "";
   t.eqStr(`nish/base64 ${name}`, pixels, text);
   t.eqStr(`base64StdPadEncode ${name}`, base64StdPadEncode(bytes), text);
   const back: u8[] | null = base64StdPadDecode(pixels);

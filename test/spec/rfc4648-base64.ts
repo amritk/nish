@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: a04bd7b3ed166a33c4647d5b81a49523e161f31d477b70576c559606a884b32a
+// vector-contract-sha256: 08c987b9abdba9052779f2e86e4e5022267a3a6a6972be6009adf6a5ba352e45
 
 import { Suite } from "nish/testing";
 import { base64Encode, base64EncodeInto, base64EncodedLength } from "nish/base64";
@@ -143,6 +143,8 @@ const strEq = (a: string | null, b: string | null): boolean => {
   }
   return true;
 };
+
+const isNullStr = (s: string | null): boolean => s === null;
 
 /** The bytes of `s`. */
 const utf8Bytes = (s: string): u8[] => {
@@ -3585,9 +3587,15 @@ const clause_P_BASE64_ENCODE = (t: Suite): boolean => {
   ];
   for (let i: i32 = 0; i < 96; i += 1) {
     const v_b: u8[] = unhex(table_b[i]);
-    const holds: boolean = strEq(base64Encode(v_b), base64StdPadEncode(v_b));
-    if (!holds) {
-      return t.fail("[P-BASE64-ENCODE] base64Encode is the standard encoding (R-GROUPS, R-ALPHABET, R-PAD-CHAR)", `sample ${i + 1} of 96 (len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const u: Unwrap = new Unwrap();
+    const v_e: string | null = base64Encode(v_b);
+    const holds: boolean = (!isNullStr(v_e) && strEq(u.str(v_e), base64StdPadEncode(v_b)));
+    if (u.sawNull || !holds) {
+      let why: string = "the assertion is false";
+      if (u.sawNull) {
+        why = "unwrap met a null";
+      }
+      return t.fail("[P-BASE64-ENCODE] base64Encode is the standard encoding (R-GROUPS, R-ALPHABET, R-PAD-CHAR)", `sample ${i + 1} of 96 (len(b) = ${toI32(v_b.length)}): ${why}`);
     }
   }
   return t.pass("[P-BASE64-ENCODE] base64Encode is the standard encoding (R-GROUPS, R-ALPHABET, R-PAD-CHAR) — 96 samples");

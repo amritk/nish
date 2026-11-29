@@ -21,7 +21,7 @@ export const main = (): i32 => {
   const dst: u8[] = new Array<u8>(base64EncodedLength(SOURCE_BYTES) + 4 * SOURCE_BYTES)
   let sum: i64 = 0
   for (let round: i32 = 0; round < n; round++) {
-    const whole: string = base64Encode(src)
+    const whole: string = base64Encode(src) ?? ""
     sum += toI64(whole.length) + toI64(whole.charCodeAt(round % whole.length))
     let p: i32 = 0
     let at: i32 = 0

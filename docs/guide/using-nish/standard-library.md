@@ -2762,24 +2762,26 @@ export const main = (): i32 => {
 group filled out with `=`. It is what kitty's graphics protocol carries an
 image in.
 
-`base64Encode(bytes)` answers a string; `base64EncodeInto(src, off, len, dst,
+`base64Encode(bytes)` answers a string, or `null` for an array past
+1,610,612,733 bytes, whose encoding is longer than any string can be;
+`base64EncodeInto(src, off, len, dst,
 at)` writes the encoding of `src[off..off+len)` into `dst` from `at`,
 allocating nothing, and answers the index after the last character, for a
 program that builds its output in one buffer. `base64EncodedLength(n)` is how
 many characters `n` bytes take, so the buffer can be sized first. A range
-outside its array panics before anything is written;
+outside its array is `misuse` (`nish:panic`: allowed by default, refused by
+`--deny-misuse`) before anything is written;
 `base64EncodeIfFits(src, off, len, dst, at)` writes the same bytes, or answers
 -1 with nothing written, for a program with an answer to a buffer too small. The module only encodes;
 the URL-safe, unpadded decoder for tokens and keys is `nish/crypto/base64url`.
 
-<!-- allow-panics: calls `std/base64.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { base64Encode, base64EncodeInto, base64EncodedLength } from "nish/base64";
 
 export const main = (): i32 => {
   const bytes: u8[] = [toU8(110), toU8(105), toU8(115), toU8(104)]; // "nish"
-  console.log(base64Encode(bytes)); // bmlzaA==
+  console.log(base64Encode(bytes) ?? "too long"); // bmlzaA==
   const size = base64EncodedLength(3);
   if (size < 4) {
     return 1;
@@ -3122,7 +3124,7 @@ test vectors. A byte string is a `u8[]`.
 
 | Module | Main exports |
 | --- | --- |
-| `nish/crypto/sha256` | `sha256(data)`, and `Sha256`, a streaming hasher (`update`, `updateAll(data)` for a whole array, `copy`, `digest`, and `digestInto(out, at)`, which writes the digest into your array and answers `false` when the window does not fit). A second `digest` or `digestInto` writes the same digest again rather than panicking, and a `copy` of a finished hasher is finished too; an `update` after the digest still panics |
+| `nish/crypto/sha256` | `sha256(data)`, and `Sha256`, a streaming hasher (`update`, `updateAll(data)` for a whole array, `copy`, `digest`, and `digestInto(out, at)`, which writes the digest into your array and answers `false` when the window does not fit). A second `digest` or `digestInto` writes the same digest again rather than panicking, and a `copy` of a finished hasher is finished too; an `update` after the digest, or with a window outside its array, is `misuse` (`nish:panic`: allowed by default, refused by `--deny-misuse`), and `tryUpdate` answers `false` for both |
 | `nish/crypto/sha512` | `sha512`, `sha384`, and the streaming `Sha512` and `Sha384` |
 | `nish/crypto/hmac` | `hmacSha256`, `hmacSha384`, `hmacSha512`, their streaming classes (`HmacSha256.digestInto(out, at)` writes the tag into your array and allocates nothing), and `hmacSha256Verify` and its siblings, which compare in constant time; and `pbkdf2HmacSha256(password, salt, iterations, dkLen)`, PBKDF2 (RFC 8018), which takes the password as a `Secret<u8[]>`, answers the key as one, and answers `null` for fewer than one iteration or a `dkLen` below one |
 | `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet |
@@ -3145,7 +3147,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/pki` | `pkiVerifyServer(chain, hostname, nowMs, store)`, whether a TLS server's chain leads to a root of `pkiTrustStore(roots)` and names the host, as a `PkiResult` of a `code` (`PKI_OK` or a `PKI_ERR_` reason, `pkiReason(code)` its sentence) and the `path`. Checks signatures, validity, CA and path-length rules, key usages, name constraints and the hostname, never the common name; revocation is not checked. [Verifying TLS certificates](./tls-certificates.md) |
 | `nish/crypto/sha1` | `sha1(data)`, **not for security**: it is here only because the WebSocket handshake is defined on it |
 
-<!-- allow-panics: calls `std/crypto/base64url.ts` and `std/crypto/sha256.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/crypto/base64url.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { base64urlEncode } from "nish/crypto/base64url";
@@ -3188,7 +3190,7 @@ WebAssembly build always takes the portable code.
 A password-derived key is a `Secret` on both sides of `pbkdf2HmacSha256`, and
 the program wipes both:
 
-<!-- allow-panics: calls `std/crypto/hmac.ts` code that reaches `std/crypto/sha256.ts` panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/crypto/hmac.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { pbkdf2HmacSha256 } from "nish/crypto/hmac";

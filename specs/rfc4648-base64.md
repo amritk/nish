@@ -81,7 +81,7 @@ export const base64StdPadDecode = (text: string): u8[] | null
 // module: nish/base64
 export const base64EncodedLength = (n: i32): i32
 export const base64EncodeInto = (src: u8[] /* window */, dst: u8[] /* out 2 * src.length + 4 */): u8[]
-export const base64Encode = (bytes: u8[]): string
+export const base64Encode = (bytes: u8[]): string | null
 ~~~
 
 # Line Feeds and Padding
@@ -244,7 +244,10 @@ forall (b: u8[] /* 0..96 */) => base64StdPadEncodeInto(b) === utf8(base64StdPadE
 ~~~ ts-property
 // P-BASE64-ENCODE covers R-GROUPS, R-ALPHABET, R-PAD-CHAR — base64Encode is the standard encoding
 // samples: 96
-forall (b: u8[] /* 0..96 */) => base64Encode(b) === base64StdPadEncode(b)
+forall (b: u8[] /* 0..96 */) => {
+  const e = base64Encode(b);
+  return e !== null && unwrap(e) === base64StdPadEncode(b);
+}
 ~~~
 
 ~~~ ts-property

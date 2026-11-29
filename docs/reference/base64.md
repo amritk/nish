@@ -20,7 +20,7 @@ import { base64Encode, base64EncodeInto, base64EncodedLength } from "nish/base64
 
 export const main = (): i32 => {
   const hi: u8[] = [72, 105];                    // "Hi"
-  const text: string = base64Encode(hi);         // "SGk="
+  const text: string | null = base64Encode(hi);  // "SGk="
   const out: u8[] = new Array<u8>(base64EncodedLength(2) + 1);
   const end: i32 = base64EncodeInto(hi, 0, 2, out, 1); // out[1..5) is "SGk=", end is 5
   return end;
@@ -33,7 +33,7 @@ export const main = (): i32 => {
 
 <scalar-card title="base64​Encode" icon="phosphor/regular/function" href="#base64encode">
 
-`bytes` as padded base64.
+`bytes` as padded base64, or `null` past 1,610,612,733 bytes, whose encoding would be longer than 2^31 - 1 characters and so would not fit a string.
 
 </scalar-card>
 
@@ -69,8 +69,9 @@ always a multiple of four long.
   `src[off..off+len)` into `dst` from `at` and allocates nothing, so a frame
   can be encoded chunk by chunk straight into its output buffer.
 - `base64EncodeIfFits(src, off, len, dst, at)` is the same write, answering
-  -1 with nothing written where `base64EncodeInto` panics on its range.
-- `base64Encode(bytes)` is the whole array as a string.
+  -1 with nothing written where `base64EncodeInto` is `misuse` on its range.
+- `base64Encode(bytes)` is the whole array as a string, or `null` for an
+  array past 1,610,612,733 bytes, whose encoding no string can hold.
 
 </scalar-detail>
 
@@ -96,11 +97,11 @@ importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
 
 ### base64Encode
 
-`bytes` as padded base64. Panics past 1,610,612,733 bytes, whose encoding
-would not fit a string.
+`bytes` as padded base64, or `null` past 1,610,612,733 bytes, whose encoding
+would be longer than 2^31 - 1 characters and so would not fit a string.
 
 ```ts
-const base64Encode: (bytes: u8[]) => string
+const base64Encode: (bytes: u8[]) => string | null
 ```
 
 <scalar-field name="bytes" type="u8[]" required>
@@ -109,9 +110,10 @@ The bytes to encode, all of them; an empty array answers `""`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string">
+<scalar-field name="returns" type="string | null">
 
-A fresh string holding the padded encoding.
+A fresh string holding the padded encoding, or `null` for an array
+  too long to encode.
 
 </scalar-field>
 
@@ -176,10 +178,10 @@ The index in `dst` just past the last character written, or -1
 
 Write the base64 of `src[off..off+len)` into `dst` from index `at`, and
 answer the index just past the last character written, which is
-`at + base64EncodedLength(len)`. Nothing is allocated. Panics when the source
-range is not inside `src` or the encoding does not fit in `dst` from `at`;
-both are checked before anything is written. `base64EncodeIfFits` answers -1
-for those instead.
+`at + base64EncodedLength(len)`. Nothing is allocated. A source range not
+inside `src`, or an encoding that does not fit in `dst` from `at`, is
+`misuse` (`nish:panic`); both are checked before anything is written.
+`base64EncodeIfFits` answers -1 for those instead.
 
 ```ts
 const base64EncodeInto: (
@@ -232,8 +234,8 @@ The index in `dst` just past the last character written.
 ### base64EncodedLength
 
 The characters `n` bytes encode to: four for every three, a short final
-group counted as a whole one. Panics when `n` is negative or the length
-would pass 2^31 - 1, which `n` above 1,610,612,733 does.
+group counted as a whole one. A negative `n`, or one above 1,610,612,733
+whose length would pass 2^31 - 1, is `misuse` (`nish:panic`).
 
 ```ts
 const base64EncodedLength: (n: i32) => i32

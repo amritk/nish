@@ -4173,6 +4173,7 @@ function exposeWith<u8[], P256SignScratch, u32[] | null, p256SignSExposed>(s: Se
   stackSites=0 stackLocals=0
   callee +0:93 p256SignSExposed -> @nish.p256SignSExposed
 module std/crypto/sha256.ts [package nish]
+import misuse from "nish:panic" -> builtin misuse
 const SHA256_SIZE: i32 = 32 [exported]
 const SHA256_BLOCK: i32 = 64 [exported]
 struct Sha256 (class) size=40 align=8 exported

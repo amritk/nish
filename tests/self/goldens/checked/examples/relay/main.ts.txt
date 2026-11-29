@@ -6115,6 +6115,7 @@ function hmacKeyedVerify(key: HmacKey, data: u8[], off: i32, len: i32, tag: u8[]
   callee +9:23 timingSafeEqualAt -> @nish.timingSafeEqualAt
   callee +10:3 wipe<u8[]> -> @nish.wipe$arr.u8
 module std/crypto/sha256.ts [package nish]
+import misuse from "nish:panic" -> builtin misuse
 const SHA256_SIZE: i32 = 32 [exported]
 const SHA256_BLOCK: i32 = 64 [exported]
 struct Sha256 (class) size=40 align=8 exported

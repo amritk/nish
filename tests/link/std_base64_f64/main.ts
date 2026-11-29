@@ -18,7 +18,7 @@ export const main = (): i32 => {
   for (let i: i32 = ZERO; i < toI32(text.length); i++) {
     src.push(toU8(text.charCodeAt(i)));
   }
-  console.log(base64Encode(src));
+  console.log(base64Encode(src) ?? "null");
   const dst: u8[] = new Array<u8>(SIZE);
   dst.fill(toU8(DOT));
   const end: i32 = base64EncodeInto(src, OFF, LEN, dst, AT);
