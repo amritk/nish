@@ -78,11 +78,12 @@ function main(): i32 -> @nish_main [exported entry]
   callee +7:35 base64EncodedLength -> @nish.base64EncodedLength
   local +8:7 sum: i64 (let)
   local +9:12 round: i32 (let)
-  local +10:11 whole: string (const)
-  callee +10:27 base64Encode -> @nish.base64Encode
-  local +12:9 p: i32 (let)
-  local +13:9 at: i32 (let)
-  local +14:9 piece: i32 (let)
-  local +16:13 len: i32 (const)
-  callee +17:12 base64EncodeInto -> @nish.base64EncodeInto
-  local +21:14 k: i32 (let)
+  local +10:11 encoded: string | null (const)
+  callee +10:36 base64Encode -> @nish.base64Encode
+  local +14:11 whole: string (const)
+  local +16:9 p: i32 (let)
+  local +17:9 at: i32 (let)
+  local +18:9 piece: i32 (let)
+  local +20:13 len: i32 (const)
+  callee +21:12 base64EncodeInto -> @nish.base64EncodeInto
+  local +25:14 k: i32 (let)

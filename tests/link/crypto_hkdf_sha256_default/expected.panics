@@ -1,5 +1,6 @@
 {"functions":[
-{"name":"main","symbol":"nish_main","module":"tests/link/crypto_hkdf_sha256_default/main.ts","line":13,"panics":[{"kind":"oom","line":14,"column":22,"allowed":true},{"kind":"oom","line":23,"column":15,"allowed":true}]},
+{"name":"shown","symbol":"shown","module":"tests/link/crypto_hkdf_sha256_default/main.ts","line":14,"panics":[]},
+{"name":"main","symbol":"nish_main","module":"tests/link/crypto_hkdf_sha256_default/main.ts","line":21,"panics":[{"kind":"oom","line":22,"column":22,"allowed":true},{"kind":"oom","line":31,"column":15,"allowed":true}]},
 {"name":"hkdfSalt","symbol":"nish.hkdfSalt","module":"std/crypto/hkdf.ts","line":126,"panics":[{"kind":"oom","line":127,"column":30,"allowed":true}]},
 {"name":"hkdfAppend","symbol":"nish.hkdfAppend","module":"std/crypto/hkdf.ts","line":133,"panics":[{"kind":"overflow","line":137,"column":68,"proven":true},{"kind":"index","line":138,"column":5,"proven":true},{"kind":"index","line":138,"column":14,"proven":true},{"kind":"overflow","line":139,"column":5,"proven":true}]},
 {"name":"hkdfPut","symbol":"nish.hkdfPut","module":"std/crypto/hkdf.ts","line":149,"panics":[{"kind":"index","line":151,"column":5,"proven":true},{"kind":"overflow","line":152,"column":12,"proven":true}]},

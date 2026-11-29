@@ -105,7 +105,13 @@ const rgbBytes = (fb: Framebuffer, from: i32, to: i32): u8[] => {
  * `base64Encode` becomes a NUL-marked text that no kitty output holds, so the
  * case fails on it instead of expecting an empty payload.
  */
-const expectedBase64 = (bytes: u8[]): string => base64Encode(bytes) ?? "\u0000base64Encode answered null"
+const expectedBase64 = (bytes: u8[]): string => {
+  const text: string | null = base64Encode(bytes)
+  if (text !== null) {
+    return text
+  }
+  return "\u0000base64Encode answered null"
+}
 
 /** How many times `part` occurs in `s`. */
 const count = (s: string, part: string): i32 => {

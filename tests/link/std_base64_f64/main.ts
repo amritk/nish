@@ -4,6 +4,14 @@
 // `i32` consts, because a bare literal is a `number` here.
 import { base64Encode, base64EncodeInto, base64EncodedLength } from "nish/base64";
 
+/** `base64Encode`'s text, or a line saying it answered `null`, which `expected.out` holds nowhere. */
+const shown = (text: string | null): string => {
+  if (text !== null) {
+    return text;
+  }
+  return "base64Encode answered null";
+};
+
 const ZERO: i32 = 0;
 const OFF: i32 = 2;
 const LEN: i32 = 5;
@@ -18,7 +26,7 @@ export const main = (): i32 => {
   for (let i: i32 = ZERO; i < toI32(text.length); i++) {
     src.push(toU8(text.charCodeAt(i)));
   }
-  console.log(base64Encode(src) ?? "null");
+  console.log(shown(base64Encode(src)));
   const dst: u8[] = new Array<u8>(SIZE);
   dst.fill(toU8(DOT));
   const end: i32 = base64EncodeInto(src, OFF, LEN, dst, AT);

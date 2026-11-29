@@ -8,8 +8,18 @@ import { Suite } from "nish/testing"
 
 const ALPHABET: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
-/** `base64Encode`, whose `null` (an array past 1,610,612,733 bytes) no case here reaches. */
-const encode = (bytes: u8[]): string => base64Encode(bytes) ?? "null"
+/**
+ * `base64Encode`, whose `null` (an array past 1,610,612,733 bytes) no case here
+ * reaches: a `null` becomes a NUL-marked text no vector holds, so the case
+ * fails on it.
+ */
+const encode = (bytes: u8[]): string => {
+  const text: string | null = base64Encode(bytes)
+  if (text !== null) {
+    return text
+  }
+  return "\u0000base64Encode answered null"
+}
 
 /** The bytes of an ASCII string, as the RFC's vectors are written. */
 const bytesOfAscii = (text: string): u8[] => {

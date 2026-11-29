@@ -10,6 +10,14 @@ import { hkdfExtractSha256, hkdfExpandSha256 } from "nish/crypto/hkdf";
 import { Sha256, sha256 } from "nish/crypto/sha256";
 import { base64Encode } from "nish/base64";
 
+/** `base64Encode`'s text, or a line saying it answered `null`, which `expected.out` holds nowhere. */
+const shown = (text: string | null): string => {
+  if (text !== null) {
+    return text;
+  }
+  return "base64Encode answered null";
+};
+
 export const main = (): i32 => {
   const salt: u8[] = [1, 2, 3];
   const ikm: u8[] = [4, 5, 6];
@@ -18,8 +26,8 @@ export const main = (): i32 => {
   const h: Sha256 = new Sha256();
   h.update(ikm, 0, 3);
   h.updateAll(salt);
-  console.log(base64Encode(h.digest()) ?? "");
-  console.log(base64Encode(sha256(ikm)) ?? "");
+  console.log(shown(base64Encode(h.digest())));
+  console.log(shown(base64Encode(sha256(ikm))));
   console.log(`${okm === null ? 0 : okm.length}`);
   return 0;
 };

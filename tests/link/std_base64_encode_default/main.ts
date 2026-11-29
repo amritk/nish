@@ -7,13 +7,21 @@
 // past 1,610,612,733 bytes, nor `base64EncodeIfFits`'s -1.
 import { base64Encode, base64EncodedLength, base64EncodeIfFits, base64EncodeInto } from "nish/base64";
 
+/** `base64Encode`'s text, or a line saying it answered `null`, which `expected.out` holds nowhere. */
+const shown = (text: string | null): string => {
+  if (text !== null) {
+    return text;
+  }
+  return "base64Encode answered null";
+};
+
 export const main = (): i32 => {
   const hi: u8[] = [72, 105];
   const empty: u8[] = [];
   const nish: u8[] = [110, 105, 115, 104];
-  console.log(base64Encode(hi) ?? "null");
-  console.log(`[${base64Encode(empty) ?? "null"}]`);
-  console.log(base64Encode(nish) ?? "null");
+  console.log(shown(base64Encode(hi)));
+  console.log(`[${shown(base64Encode(empty))}]`);
+  console.log(shown(base64Encode(nish)));
   const size: i32 = base64EncodedLength(4);
   if (size < 8) {
     return 1;
