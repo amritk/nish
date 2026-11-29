@@ -955,7 +955,7 @@ export const tlsBinderVerify = (
  * @param trafficSecret The traffic secret, plain, of the suite's hash length. It stays the caller's to wipe.
  * @param key Where the AEAD key is written: an array of exactly the suite's key length (16 or 32 bytes).
  * @param iv Where the IV is written: an array of exactly 12 bytes.
- * @returns `true` when the key and IV were written; `false`, with nothing written, for a bad suite or length.
+ * @returns `true` when the key and IV were written; `false`, with nothing written, for a bad suite or length, or, the key possibly written, if the IV's derive refuses (none in range does).
  */
 export const tlsTrafficKeysInto = (
   kdf: HkdfScratch,
@@ -1213,7 +1213,7 @@ export const tlsFinishedVerifyDataHeld = (
  * @param trafficSecret The held traffic secret, of the suite's hash length. It stays the caller's to wipe.
  * @param key Where the AEAD key is written: an array of exactly the suite's key length (16 or 32 bytes).
  * @param iv Where the IV is written: an array of exactly 12 bytes.
- * @returns `true` when the key and IV were written; `false`, with nothing written, for a bad suite or length.
+ * @returns `true` when the key and IV were written; `false`, with nothing written, for a bad suite or length, or, the key possibly written, if the IV's derive refuses (none in range does).
  */
 export const tlsTrafficKeysFromHeld = (
   suite: i32,

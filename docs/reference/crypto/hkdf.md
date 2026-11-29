@@ -399,8 +399,8 @@ How many bytes to derive, 0 to 255 × HashLen.
 
 <scalar-field name="returns" type="boolean">
 
-`true` once the bytes are written; `false`, with `out` untouched,
-  for an argument out of range.
+`true` once the bytes are written; `false`, with `out` untouched, for an argument out of range,
+  or, with the window zeroed, if the HMAC refuses a step, which no argument in range makes it do.
 
 </scalar-field>
 
@@ -560,8 +560,8 @@ How many bytes to derive, 0 to 255.
 
 <scalar-field name="returns" type="boolean">
 
-`true` once the bytes are written; `false`, with `out` untouched,
-  for an argument out of range.
+`true` once the bytes are written; `false`, with `out` untouched, for an argument out of range,
+  or, with the window zeroed, if the HMAC refuses a step, which no argument in range makes it do.
 
 </scalar-field>
 

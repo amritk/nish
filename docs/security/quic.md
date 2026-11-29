@@ -603,7 +603,16 @@ one with `quicPacketHkdfHash`. Each derivation passes the answer on:
 `quicPacketDeriveInto` answers `false` and zeroes the key and IV it wrote,
 the keys forms wipe the whole `QuicKeys` (`quicKeysWipe`) and answer `null`
 when any expand refuses, and the key-update forms answer `false`.
-**Untested:** every label, length and hash there is fixed by the AEAD, and
+A refused `quicPacketDeriveInto` in `quicKeysInto` zeroes the key and IV
+after `quicPacketPoint` has pointed the slot at them, and `quicKeysInto`
+answers `null` without wiping the rest, so the slot's AES schedules and
+header-protection key keep what an earlier derive into that slot left; no refusal reaches it, as below, so this is recorded
+rather than fixed. **Untested:** every label, length and hash there is fixed by the AEAD, and
 each secret is one the packet code derived at the AEAD's length, so no
 datagram reaches these arms; the refusals are pinned in `std/crypto/hkdf.ts`'s
 cases.
+The new arms' wipes raise `tests/wipes/quic.js`'s counts, measured on this
+stage's head: `QuicConnection.updateWriteKeys` 20 to 24, `prepareNextReadKeys`
+12 to 14, `runClocks` 220 to 222, `afterTls` 195 to 242, `applyPhase` 22 to 26
+and `openPacket` 355 to 406; those pins are not moved in this stage, so that
+check fails until they are.

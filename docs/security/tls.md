@@ -2075,7 +2075,16 @@ answers on: the one-shot derivations (`tlsBinderKey`, `tlsHandshakeSalt`,
 the `Into` forms (`tlsPskEarlySecretInto`, `tlsBinderKeyInto`, …) answer
 `boolean`. `TlsServer`, `TlsClient` and `TlsRecordProtection` read each
 answer and take the `internal_error` (or `false`) arm the held forms already
-took, with the wipes that arm runs. **Untested:** the schedule passes the
+took, with the wipes that arm runs. That alert is deferred on the server's
+side, as S7b's transcript refusals are: a refused `deriveInto`,
+`saltFromEarly` or `masterSecretStep` calls `transcript.refuse()` and the
+handshake carries on, so the server's flight still goes out, and
+`handleFinished` answers `internal_error` when the client's Finished arrives
+(`std/net/tls.ts`, "A transcript window refused on the way here"), before
+any connection is made. **Untested:** the schedule passes the
 expand only its own fixed labels, a transcript hash of the suite's length and
 secrets it derived itself, so no handshake reaches the new arms; the
 refusals themselves are pinned in `std/crypto/hkdf.ts`'s cases.
+The new arms' wipes raise `tests/wipes/tls.js`'s counts for `TlsServer.writeTicket`
+(10 to 11) and `TlsServer.issue` (11 to 12), measured on this stage's head;
+those pins are not moved in this stage, so that check fails until they are.

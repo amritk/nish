@@ -177,7 +177,7 @@ The direction's current traffic secret. This function does not wipe it.
 
 <scalar-field name="returns" type="Secret&lt;u8[]&gt; | null">
 
-A fresh `Secret` holding the next traffic secret, which the caller owns and wipes, or `null` when `hashLength` is negative or past HKDF's 255-block bound.
+A fresh `Secret` holding the next traffic secret, which the caller owns and wipes, or `null` when `hashLength` is outside 0 to 255, so no `HkdfLabel` holds it, or the secret is shorter than the hash it names (SHA-384 for 48, SHA-256 for any other).
 
 </scalar-field>
 

@@ -1664,7 +1664,7 @@ export const quicKeysUpdateInto = (
  * @param secret The current traffic secret as a plain array; only read, and not wiped.
  * @param out The array the next secret is written over, 32 bytes (48 for AES-256-GCM).
  * @returns True when `out` holds the next secret; false, `out` untouched, for a wrong length or `aead`, or
- *   where the expand answers false.
+ *   false, `out` zeroed, where the expand refuses an HMAC step, which a checked length never makes it do.
  */
 export const quicKeyUpdateSecretInto = (kdf: HkdfScratch, aead: i32, secret: u8[], out: u8[]): boolean => {
   const length: i32 = quicPacketSecretLength(aead)
@@ -1752,7 +1752,7 @@ export const quicKeyUpdateSecretHeldInto = (dst: Secret<u8[]>, src: Secret<u8[]>
  * @param length The ID's length in bytes, 0 to 20.
  * @param client The 32-byte array `client_initial_secret` is written over.
  * @param server The 32-byte array `server_initial_secret` is written over.
- * @returns True when both secrets were written; false otherwise, both untouched when a length or window is refused.
+ * @returns True when both secrets were written; false, both untouched, for a refused length or window, or false, `client` possibly still written, if a derive refuses (none in range does).
  */
 export const quicInitialSecretsInto = (
   kdf: HkdfScratch,

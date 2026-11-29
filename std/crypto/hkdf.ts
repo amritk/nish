@@ -190,7 +190,7 @@ export const hkdfExpandSha256 = (prk: u8[], info: u8[], length: i32): u8[] | nul
   ) {
     return null
   }
-  // At most 255 blocks of 48 bytes, so `toU16` keeps every length exactly.
+  // At most 255 blocks of 32 bytes, so `toU16` keeps every length exactly.
   const out: u8[] = new Array<u8>(toU16(length))
   const counter: u8[] = new Array<u8>(1)
   let previous: u8[] = []
@@ -771,8 +771,8 @@ const hkdfExpandWindow = (
  * @param out The caller's array the output is written into.
  * @param at Where the output starts in `out`.
  * @param length How many bytes to derive, 0 to 255 × HashLen.
- * @returns `true` once the bytes are written; `false`, with `out` untouched,
- *   for an argument out of range.
+ * @returns `true` once the bytes are written; `false`, with `out` untouched, for an argument out of range,
+ *   or, with the window zeroed, if the HMAC refuses a step, which no argument in range makes it do.
  */
 export const hkdfExpandInto = (
   s: HkdfScratch,
@@ -861,8 +861,8 @@ const hkdfLabelInto = (
  * @param out The caller's array the output is written into.
  * @param at Where the output starts in `out`.
  * @param length How many bytes to derive, 0 to 255.
- * @returns `true` once the bytes are written; `false`, with `out` untouched,
- *   for an argument out of range.
+ * @returns `true` once the bytes are written; `false`, with `out` untouched, for an argument out of range,
+ *   or, with the window zeroed, if the HMAC refuses a step, which no argument in range makes it do.
  */
 export const hkdfExpandLabelInto = (
   s: HkdfScratch,

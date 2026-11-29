@@ -173,7 +173,7 @@ const TLS_RECORD_FROM: i32 = 0
  *
  * @param hashLength The hash length of the connection's suite, 32 or 48, and so how many bytes are derived.
  * @param trafficSecret The direction's current traffic secret. This function does not wipe it.
- * @returns A fresh `Secret` holding the next traffic secret, which the caller owns and wipes, or `null` when `hashLength` is negative or past HKDF's 255-block bound.
+ * @returns A fresh `Secret` holding the next traffic secret, which the caller owns and wipes, or `null` when `hashLength` is outside 0 to 255, so no `HkdfLabel` holds it, or the secret is shorter than the hash it names (SHA-384 for 48, SHA-256 for any other).
  */
 export const tlsNextTrafficSecret = (hashLength: i32, trafficSecret: Secret<u8[]>): Secret<u8[]> | null => {
   const none: u8[] = []

@@ -1550,7 +1550,7 @@ Where the IV is written: an array of exactly 12 bytes.
 
 <scalar-field name="returns" type="boolean">
 
-`true` when the key and IV were written; `false`, with nothing written, for a bad suite or length.
+`true` when the key and IV were written; `false`, with nothing written, for a bad suite or length, or, the key possibly written, if the IV's derive refuses (none in range does).
 
 </scalar-field>
 
@@ -1605,7 +1605,7 @@ Where the IV is written: an array of exactly 12 bytes.
 
 <scalar-field name="returns" type="boolean">
 
-`true` when the key and IV were written; `false`, with nothing written, for a bad suite or length.
+`true` when the key and IV were written; `false`, with nothing written, for a bad suite or length, or, the key possibly written, if the IV's derive refuses (none in range does).
 
 </scalar-field>
 

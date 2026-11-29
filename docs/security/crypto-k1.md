@@ -11,7 +11,7 @@ is `main` at `882857d`.
 | `std/crypto/sha256.ts` | `Sha256` (`update`, `copy`, `digest`, `digestInto`), `sha256`, and the private `sha256Compress` and its helpers (`sha256Rotr`, `sha256BigSigma0`, `sha256BigSigma1`, `sha256SmallSigma0`, `sha256SmallSigma1`, `sha256Choose`, `sha256Majority`, `sha256LoadWord`, `sha256CopyBytes`) |
 | `std/crypto/sha512.ts` | `Sha512Engine` (`compress`, `absorb`, `copyInto`, `finish`), `Sha512`, `Sha384`, `sha512`, `sha384` |
 | `std/crypto/hmac.ts` | `HmacSha256` (`digest`, `digestInto`), `HmacSha384`, `hmacSha256`, `hmacSha384`, `hmacSha256Verify`, `hmacSha384Verify`, `hmacPadBlock`; added since (#868): `pbkdf2HmacSha256` and the private `pbkdf2HmacSha256Exposed` and `pbkdf2Finish`, see "Addendum: PBKDF2-HMAC-SHA256 (#868)" |
-| `std/crypto/hkdf.ts` | `hkdfExtractSha256/384`, `hkdfExpandSha256/384`, `hkdfSalt`, `hkdfAppend`; added since (#668): `hkdfExpandLabelSha256Held/384Held` and `hkdfExpandLabelHeldInto`, which read a held PRK only inside `exposeWith`, derive into a fresh plain buffer, copy it into the held `dst` (or the caller's plain window) and `wipe` it, counted after `opt -O2` by `tests/wipes/crypto.js` ("crypto: the wipes survive opt -O2 (the plain output of each derivation into a held Secret in HKDF, the TLS schedule and record layer, and QUIC)"); test `crypto_held_derive` |
+| `std/crypto/hkdf.ts` | `hkdfExtractSha256/384`, `hkdfExpandSha256/384`, `hkdfSalt`, `hkdfAppend`; added since (#668): `hkdfExpandLabelSha256Held/384Held` and `hkdfExpandLabelHeldInto`, which read a held PRK only inside `exposeWith`, derive into a fresh plain buffer, copy it into the held `dst` (or the caller's plain window) and `wipe` it, counted after `opt -O2` by `tests/wipes/crypto.js` ("crypto: the wipes survive opt -O2 (the plain output of each derivation into a held Secret in HKDF, the TLS schedule and record layer, and QUIC)"); test `crypto_held_derive`; changed since (KDF S2, #2517): the windowed forms take the `HkdfHash` enum where they took an `i32` hash length, and every form answers `null` (the one-shot and `Secret` Expand-Label forms) or `false` (the `*Into` and `*Held` forms) where it panicked, with the `try` names kept as aliases, see "Addendum: HKDF takes an enum hash and answers its refusals (KDF S2, #2517)" |
 | `std/crypto/ct.ts` | `timingSafeEqual`, `timingSafeEqualAt` |
 | `std/crypto/base64url.ts` | `base64urlEncode`, `base64urlDecode`, and the maps `base64urlRangeMask`, `base64urlCharOf`, `base64urlSextetOf`; the padded standard alphabet that PEM and SCRAM use, `base64StdPadEncode` and `base64StdPadDecode`, the buffer forms `base64StdPadEncodeInto` and `base64StdPadDecodedLength`, and its maps `base64StdPadCharOf`, `base64StdPadSextetOf` (moved here from `std/crypto/x509.ts`) |
 
@@ -176,14 +176,18 @@ Their arguments sit outside this record's threat model: a label is a literal,
 a length a key or hash size, a context a transcript hash, and the secret one
 the key schedule derived. So an argument out of range is a bug in the caller,
 and it panics rather than answering `null` as `expand` does for a length taken
-from a protocol field. Each refusal has a program that reaches it:
+from a protocol field. *Superseded by the [KDF S2 addendum](#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517): every
+refusal in the table below now answers `null` (`hkdfExpandLabelSha256`/`384`
+and their `Secret` forms) or `false` (the `*Into` and `*Held` forms), and
+none panics; the same programs pin the answer.* Each refusal has a program
+that reaches it:
 
 | Refused | Why | Pinned by |
 | --- | --- | --- |
 | a length above 255, or below 0 | no TLS 1.3 or QUIC output is longer than 48 bytes; `HkdfLabel.length` is unsigned | `tests/link/crypto_hkdf_expand_label_long_length`, `_negative_length` |
 | a label longer than 249 bytes, or empty | `"tls13 " + label` must fit `opaque label<7..255>`; past 249 its length byte would wrap, and the bytes would no longer be one well-formed `HkdfLabel` | `_long_label`, `_empty_label` |
 | a context longer than 255 bytes | `opaque context<0..255>`, the same wrap | `_long_context`, and `_long_context_f64`, where the length is compared as an `f64` |
-| a secret shorter than HashLen | K1-5 above: `expand` answers `null` for it, which the label functions turn into a panic | `_short_secret`, `_short_secret_sha384` |
+| a secret shorter than HashLen | K1-5 above: `expand` answers `null` for it, which the label functions turned into a panic (now `null`, KDF S2) | `_short_secret`, `_short_secret_sha384` |
 
 The answers are pinned against every HKDF-Expand-Label step RFC 8448 §3
 prints and all of RFC 9001 A.1, in both number modes
@@ -370,6 +374,12 @@ because `opt` folds each root's constant hash length and keeps only that
 hash's Expand, while `hkdfExpandLabelSha256Held` and `hkdfExpandLabelSha384Held`
 keep their 31. Every Expand still wipes what it did, and a deleted wipe still
 fails its count: the comment above that list gives each root's count.
+Superseded by the [KDF S2 addendum](#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517): each `try` name is now a
+one-line alias of its stated form, so each pair runs one body and reaches
+the same wipes. The crypto section's run at that stage's head counts, after
+`opt -O2`, `hkdfExpandLabelSha256Held` and `hkdfExpandLabelSha384Held` 16
+(one hash's Expand and the plain buffer, as their twins had), and
+`hkdfExpandLabelInto` 74, as `tryHkdfExpandLabelInto`.
 
 ## Addendum: panic sites (WP83 S1, #2147)
 
@@ -546,9 +556,18 @@ remaining panic of the module is now an answer (#2493): the one-shot
 HKDF-Expand-Label forms and the `Secret` forms answer `null`, and the
 `*Into` and `*Held` forms answer `false` (the internal `hkdfHeldDerive` they
 share answers `null`). The `try` twins stay, as aliases of the stated forms.
-Each refusal is decided before anything is derived, so a `null` or `false`
-leaves no secret intermediate behind to wipe; `tests/wipes/crypto.js` pins
-each root's wipes on the paths that derive.
+Each refusal of a length, label, context, key or window is decided before
+anything is derived, so it leaves no secret intermediate behind. The one arm
+that refuses after deriving, an HMAC step refused inside `hkdfExpandWindow`,
+which no argument in range reaches, zeroes the output it wrote and wipes the
+scratch (`hkdfWipe`) before it answers `false`. `tests/wipes/crypto.js`
+counts each root's wipes on the paths that derive; its pins for
+`hkdfExpandLabelInto` (61, now 74), `hkdfExpandLabelSha256Held` and
+`hkdfExpandLabelSha384Held` (31, now 16), `quicKeyUpdateSecretHeldInto` (62,
+now 32) and `quicKeysHeldInto` (93, now 96) still hold the counts from before
+this stage, and fail until they move: the drops are the second hash's Expand
+a fixed-hash root no longer reaches, and the rise is the wipes of the new
+refusal arms in `quicPacketDeriveInto` and `quicKeysInto`.
 The TLS schedule, the record layer and QUIC's packet keys pass each answer on
 (`docs/security/tls.md`, `docs/security/quic.md`). Each row names the case
 that pins it; every `tests/link` case exits 0 unless it is a refusal.
@@ -560,7 +579,7 @@ that pins it; every `tests/link` case exits 0 unless it is a refusal.
 | The same with a PRK shorter than HashLen | panicked | answer `null` | `crypto_hkdf_expand_label_short_secret`, `_short_secret_sha384` |
 | `hkdfExpandLabelSha256Secret` and `hkdfExpandLabelSha384Secret` with a secret shorter than HashLen | panicked | answer `null` | `crypto_hkdf_expand_label_secret_short`, `_secret_short_sha384` |
 | `hkdfExpandLabelInto` with a bad label, context, length or secret | panicked | answers `false` | `crypto_hkdf_scratch_label_label`, `_label_context`, `_label_length`, `_label_secret` |
-| `hkdfExtractInto` into a window outside its array | panicked | answers `false` | `crypto_hkdf_scratch_output` |
+| `hkdfExtractInto` into a window outside its array | panicked | answers `false`, `out` untouched | `crypto_hmac_scratch_tag_window` and `crypto_hmac_scratch_sha384_tag_window`, which fail without `finishInto`'s `hmacWindowFits` (`std/crypto/hmac.ts`), the check that refuses this window once `hkdfExtractInto`'s own pre-check is gone. That pre-check is defence in depth with no test of its own: `crypto_hkdf_scratch_output` prints the refusal, and still passes with it removed |
 | `hkdfExpandInto` into a window outside its array | panicked | answers `false` and writes nothing | `crypto_hkdf_scratch` ("a window past the output's end is refused", "so is one at a negative offset", "and neither wrote a byte") |
 | `hkdfExpandLabelSha256Held` into a 256-byte destination, a length past 255 | panicked | answers `false` | `crypto_hkdf_held_label` |
 | `hkdfExpandLabelHeldInto` into a window outside its array | panicked | answers `false` | `crypto_hkdf_held_into_output` |
