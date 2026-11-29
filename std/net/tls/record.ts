@@ -71,6 +71,7 @@ import {
   TLS_LEGACY_VERSION,
 } from "nish/net/tls/codec"
 import {
+  HkdfHash,
   HkdfScratch,
   tryHkdfExpandLabelInto,
   tryHkdfExpandLabelSha256Held,
@@ -172,9 +173,9 @@ const TLS_RECORD_FROM: i32 = 0
  *
  * @param hashLength The hash length of the connection's suite, 32 or 48, and so how many bytes are derived.
  * @param trafficSecret The direction's current traffic secret. This function does not wipe it.
- * @returns A fresh `Secret` holding the next traffic secret, which the caller owns and wipes.
+ * @returns A fresh `Secret` holding the next traffic secret, which the caller owns and wipes, or `null` when `hashLength` is negative or past HKDF's 255-block bound.
  */
-export const tlsNextTrafficSecret = (hashLength: i32, trafficSecret: Secret<u8[]>): Secret<u8[]> => {
+export const tlsNextTrafficSecret = (hashLength: i32, trafficSecret: Secret<u8[]>): Secret<u8[]> | null => {
   const none: u8[] = []
   return tlsExpandLabel(hashLength, trafficSecret, "traffic upd", none, hashLength)
 }
@@ -624,7 +625,7 @@ export class TlsRecordProtection {
       const none: u8[] = []
       stepped = tryHkdfExpandLabelInto(
         this.kdf,
-        hashLength,
+        hashLength === SHA384_SIZE ? HkdfHash.Sha384 : HkdfHash.Sha256,
         secret,
         "traffic upd",
         none,

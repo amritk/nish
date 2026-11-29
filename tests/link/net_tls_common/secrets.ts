@@ -29,8 +29,11 @@ export const secretCopy = (s: Secret<u8[]>): u8[] => expose(s, copyOf);
  */
 export const nextTrafficCopy = (hashLength: i32, traffic: u8[]): u8[] => {
   const current: Secret<u8[]> = secret(copyOf(traffic));
-  const next: Secret<u8[]> = tlsNextTrafficSecret(hashLength, current);
+  const next: Secret<u8[]> | null = tlsNextTrafficSecret(hashLength, current);
   wipe(current);
+  if (next === null) {
+    return [];
+  }
   const plain: u8[] = secretCopy(next);
   wipe(next);
   return plain;
