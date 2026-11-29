@@ -4608,15 +4608,15 @@ function Sha256.constructor(this: Sha256): void -> @nish.Sha256.constructor [exp
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:11 h: u32[] (const)
-function Sha256.update(this: Sha256, data: u8[], off: i32, len: i32): void -> @nish.Sha256.update [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function Sha256.update(this: Sha256, data: u8[], off: i32, len: i32): boolean -> @nish.Sha256.update [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256Absorb
   escaping: len off
-  calls: nish.sha256Absorb nish_panic
+  calls: nish.sha256Absorb
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256Absorb#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
   stackSites=0 stackLocals=0
-  callee +0:10 sha256Absorb -> @nish.sha256Absorb
+  callee +0:30 sha256Absorb -> @nish.sha256Absorb
 function Sha256.tryUpdate(this: Sha256, data: u8[], off: i32, len: i32): boolean -> @nish.Sha256.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256Absorb
@@ -4626,17 +4626,14 @@ function Sha256.tryUpdate(this: Sha256, data: u8[], off: i32, len: i32): boolean
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
   stackSites=0 stackLocals=0
   callee +0:30 sha256Absorb -> @nish.sha256Absorb
-function Sha256.updateAll(this: Sha256, data: u8[]): void -> @nish.Sha256.updateAll [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha256.update
-  calls: nish.Sha256.update nish.sha256AbsorbLong
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Sha256.update#0 nish.sha256AbsorbLong#0
-  pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1 nish.sha256AbsorbLong#1
+function Sha256.updateAll(this: Sha256, data: u8[]): boolean -> @nish.Sha256.updateAll [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sha256AbsorbWhole
+  calls: nish.sha256AbsorbWhole
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256AbsorbWhole#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256AbsorbWhole#1
   stackSites=0 stackLocals=0
-  local +0:11 n: i32 (const)
-  local +4:13 from: i32 (const)
-  callee +5:7 Sha256.update -> @nish.Sha256.update
-  callee +8:5 sha256AbsorbLong -> @nish.sha256AbsorbLong
+  callee +0:5 sha256AbsorbWhole -> @nish.sha256AbsorbWhole
 function Sha256.tryUpdateAll(this: Sha256, data: u8[]): boolean -> @nish.Sha256.tryUpdateAll [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256AbsorbWhole

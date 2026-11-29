@@ -12000,6 +12000,9 @@ const WINDOW_FORWARD = "window contracts forward from free functions, arrow cons
 const WP80_BYTES_WINDOW = "byte getters check their window"
 const S7_HTTP_APP = "http-app builds without --allow-panics"
 
+/** The changelog words of std-panics-downstream S5: Sha256.update's refusals answer false and base64Encode answers null for an over-long array. The change's commit subject carries these words verbatim. */
+const S5_CRYPTO_BASE64 = "Sha256.update and base64Encode stop panicking"
+
 /** The changelog words of examples-strict S8c: the std/net QUIC and HTTP/3 modules and std/crypto/p256.ts that relay reaches answer or prove where they panicked. The change's commit subject carries these words verbatim. */
 const S8C_RELAY_STD = "relay's QUIC, HTTP/3 and P-256 std sites stop panicking"
 
@@ -27139,6 +27142,99 @@ const DECLARED = [
       why: "Http3Connection.readHeader's never-taken window guard fails the connection instead of answering a zero header, so http3.ll gains the fail call and every module declaring readHeader loses its readonly this",
     }))
   ),
+  {
+    program: "bench/std-base64-encode.ts",
+    file: "std-base64-encode.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers string | null, so the bench narrows its answer with === null before it compares it, and base64Encode's body is the shared base64EncodeGroups loop",
+  },
+  ...["base64.ll", "hkdf.ll", "hmac.ll", "main.ll"].map((file) => ({
+    program: "tests/link/crypto_hkdf_sha256_default/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; the reference builds it against its own std/base64.ts and std/crypto/sha256.ts, whose base64Encode answers a string and whose Sha256.update panics, so base64.ll, the Sha256 methods hmac.ll and hkdf.ll declare, and main.ll's narrowing of base64Encode's null differ",
+  })),
+  ...["base64.ll", "main.ll"].map((file) => ({
+    program: "tests/link/std_base64_encode_default/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers null for an over-long array and shares base64EncodeGroups with base64EncodeInto and base64EncodeIfFits, so base64.ll differs, and main.ll narrows the null with !== null",
+  })),
+  {
+    program: "tests/link/std_base64_two_modules/main.ts",
+    file: "main.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers string | null, so checkBoth narrows its answer with !== null before comparing it",
+  },
+  ...["main.ll"].map((file) => ({
+    program: "tests/link/crypto_sha256_update_proven/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; the reference builds it against the 0.50.0 seed's std/crypto/sha256.ts, whose Sha256 has no tryUpdate and whose update panics, so the Sha256 methods main.ll declares differ",
+  })),
+  {
+    program: "bench/postgres/main.ts",
+    file: "scram.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update's two refusals answer false in place of panicking, so the Sha256 methods scram.ll declares and the module after them move",
+  },
+  {
+    program: "bench/http1-conn/main.ts",
+    file: "rsa-sign.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update's two refusals answer false in place of panicking; rsa-sign.ts hashes through Sha256, and the candidate writes rsa-sign.ll for this bench where the reference does not",
+  },
+  ...[
+    "tests/link/crypto_hmac_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_hmac_sha256_window/main.ts",
+    "tests/link/crypto_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_sha256_window/main.ts",
+    "tests/link/crypto_sha256_window_wrap/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update and HmacSha256.update answer a boolean in place of void, so the program prints that answer in a template literal; the reference's update is void, and it refuses the void hole",
+  })),
+  {
+    program: "tests/link/net_quic_reset_token_window/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; quicConnResetTokenInto answers a boolean, and the reference's answers void, so it refuses the boolean binding",
+  },
+  {
+    program: "tests/link/net_tls_transcript_refused/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; it calls TlsTranscript.refused, which the reference's std/net/tls/schedule.ts does not have",
+  },
+  {
+    program: "tests/link/std_base64_negative_length/main.ts",
+    file: "main.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64EncodedLength answers -1 for a negative length in place of panicking, so main.ll declares it with the attributes of a function that returns and writes nothing, and its attribute groups renumber",
+  },
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_tls_record_pool_spent/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: S5_CRYPTO_BASE64,
+    why: "TlsTranscript gains its wasRefused flag, laid out after the hashers with hashLength, so the struct the header declares for it changes",
+  })),
+  ...[
+    ["bench/http1-conn/main.ts", "hkdf.ll"],
+    ["tests/link/net_serve_idle_record/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "hkdf.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "rsa-sign.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update and updateAll answer a boolean in place of void, so the Sha256 methods this module declares change; a --no-sidecars run compares these wasm32 programs' modules",
+  })),
 ]
 
 /**

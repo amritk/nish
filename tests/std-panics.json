@@ -5,15 +5,12 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 573,
+  "total": 569,
   "explicit": {
-    "kept": 320,
+    "kept": 312,
     "toFix": 7
   },
   "modules": {
-    "std/base64.ts": {
-      "panic": 5
-    },
     "std/bytes.ts": {
       "panic": 1,
       "window": 24
@@ -40,13 +37,10 @@
       "panic": 14
     },
     "std/crypto/hmac.ts": {
-      "panic": 10
+      "panic": 9
     },
     "std/crypto/jwt.ts": {
       "panic": 1
-    },
-    "std/crypto/sha256.ts": {
-      "panic": 2
     },
     "std/crypto/sha512.ts": {
       "panic": 2
@@ -117,7 +111,8 @@
       "panic": 13
     },
     "std/net/http2.ts": {
-      "panic": 3
+      "panic": 3,
+      "window": 3
     },
     "std/net/http3-frame.ts": {
       "panic": 1,
@@ -173,7 +168,7 @@
     },
     "std/net/tls-tcp.ts": {
       "io-exit": 3,
-      "slice": 4
+      "slice": 5
     },
     "std/net/tls.ts": {
       "io-exit": 1
@@ -231,16 +226,6 @@
     }
   },
   "kept": [
-    {
-      "module": "std/base64.ts",
-      "function": "base64EncodedLength",
-      "reason": "n must be non-negative and at most 1,610,612,733 per the doc; a caller-supplied size contract"
-    },
-    {
-      "module": "std/base64.ts",
-      "function": "base64EncodeInto",
-      "reason": "source range must lie inside src and the encoding must fit dst from at; caller-sized buffers, checked before writing"
-    },
     {
       "module": "std/bytes.ts",
       "function": "copyBytes",
@@ -408,11 +393,6 @@
     },
     {
       "module": "std/crypto/hmac.ts",
-      "function": "HmacSha256.digestInto",
-      "reason": "Tag window must lie inside out; the 32-byte output size is fixed by the algorithm"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
       "function": "HmacSha256Scratch.begin",
       "reason": "Key window must lie inside the key array; caller-controlled bounds contract"
     },
@@ -435,11 +415,6 @@
       "module": "std/crypto/jwt.ts",
       "function": "JwtVerifier.constructor",
       "reason": "maxToken must be in [16, JWT_MAX_TOKEN_LIMIT]; a configured buffer size chosen by the caller"
-    },
-    {
-      "module": "std/crypto/sha256.ts",
-      "function": "Sha256.update",
-      "reason": "no update after digest, and the window must lie inside data; caller-controlled preconditions"
     },
     {
       "module": "std/crypto/sha512.ts",
