@@ -524,7 +524,11 @@ const httpGzipToZlib = (out: u8[], n: i32, level: i32, src: u8[], off: i32, len:
   for (let i: i32 = 2; i < end && i >= 0 && i + 8 < toI32(out.length); i += 1) {
     out[i] = out[i + 8]
   }
-  const a: u32 = adler32(src, off, len)
+  const a64: i64 = adler32(src, off, len)
+  if (a64 < 0) {
+    return HTTP_ZLIB_FAILED
+  }
+  const a: u32 = toU32(a64)
   out[end] = toU8(a >>> 24)
   out[end + 1] = toU8((a >>> 16) & 255)
   out[end + 2] = toU8((a >>> 8) & 255)
