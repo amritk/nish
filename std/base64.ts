@@ -120,18 +120,18 @@ export const base64EncodeInto = (src: u8[], off: i32, len: i32, dst: u8[], at: i
     o = o + 4
   }
   const rest: i64 = toI64(end) - toI64(i)
-  // A short final group of one or two bytes, padded. As in the loop, the
-  // checks above make every term after the first false.
-  if (rest === 0 || i < 0 || i >= srcLength || o < 0 || o >= dstLength - 3 || abc.length < 64) {
+  // A short final group of one or two bytes, padded; `rest` is 0, 1 or 2, tested
+  // by order (`===` 2 on an i64 misreads under runtime/nish.mjs). Every later term is false.
+  if (rest < 1 || i < 0 || i >= srcLength || o < 0 || o >= dstLength - 3 || abc.length < 64) {
     return o
   }
   let group: i32 = toI32(src[i]) << 16
-  if (rest === 2 && i < srcLength - 1) {
+  if (rest > 1 && i < srcLength - 1) {
     group = group | (toI32(src[i + 1]) << 8)
   }
   dst[o] = toU8(abc.charCodeAt((group >> 18) & 63))
   dst[o + 1] = toU8(abc.charCodeAt((group >> 12) & 63))
-  dst[o + 2] = rest === 2 ? toU8(abc.charCodeAt((group >> 6) & 63)) : toU8(BASE64_PAD)
+  dst[o + 2] = rest > 1 ? toU8(abc.charCodeAt((group >> 6) & 63)) : toU8(BASE64_PAD)
   dst[o + 3] = toU8(BASE64_PAD)
   return o + 4
 }
