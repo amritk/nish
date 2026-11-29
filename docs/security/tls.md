@@ -2085,6 +2085,7 @@ any connection is made. **Untested:** the schedule passes the
 expand only its own fixed labels, a transcript hash of the suite's length and
 secrets it derived itself, so no handshake reaches the new arms; the
 refusals themselves are pinned in `std/crypto/hkdf.ts`'s cases.
-The new arms' wipes raise `tests/wipes/tls.js`'s counts for `TlsServer.writeTicket`
-(10 to 11) and `TlsServer.issue` (11 to 12), measured on this stage's head;
-those pins are not moved in this stage, so that check fails until they are.
+The new arms' wipes raise `tests/wipes/tls.js`'s pins for `TlsServer.writeTicket`
+(10 to 11) and `TlsServer.issue` (11 to 12), measured on this stage's head and
+moved with it: the one added is `secureZero(issuing.psk)` on the arm where
+`resumptionPsk` answers that its derive refused.

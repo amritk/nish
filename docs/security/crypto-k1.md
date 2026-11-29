@@ -561,13 +561,15 @@ anything is derived, so it leaves no secret intermediate behind. The one arm
 that refuses after deriving, an HMAC step refused inside `hkdfExpandWindow`,
 which no argument in range reaches, zeroes the output it wrote and wipes the
 scratch (`hkdfWipe`) before it answers `false`. `tests/wipes/crypto.js`
-counts each root's wipes on the paths that derive; its pins for
-`hkdfExpandLabelInto` (61, now 74), `hkdfExpandLabelSha256Held` and
-`hkdfExpandLabelSha384Held` (31, now 16), `quicKeyUpdateSecretHeldInto` (62,
-now 32) and `quicKeysHeldInto` (93, now 96) still hold the counts from before
-this stage, and fail until they move: the drops are the second hash's Expand
-a fixed-hash root no longer reaches, and the rise is the wipes of the new
-refusal arms in `quicPacketDeriveInto` and `quicKeysInto`.
+counts each root's wipes on the paths that derive; its pins moved with this
+stage, measured at its head: `hkdfExpandLabelInto` 61 to 74, the refused
+step's `hkdfWipe` (13) now reached where its expand panicked;
+`hkdfExpandLabelSha256Held` and `hkdfExpandLabelSha384Held` 31 to 16, because
+the panicking `hkdfHeld` and `tryHkdfHeld` became one function whose constant
+`HkdfHash` `opt` folds, so a fixed-hash root no longer reaches the second
+hash's Expand; `quicKeyUpdateSecretHeldInto` 62 to 32, one such arm per width;
+and `quicKeysHeldInto` 93 to 96, `quicKeysWipe`'s 3 on the new refused arm.
+Each `try` alias pins the count of its stated form.
 The TLS schedule, the record layer and QUIC's packet keys pass each answer on
 (`docs/security/tls.md`, `docs/security/quic.md`). Each row names the case
 that pins it; every `tests/link` case exits 0 unless it is a refusal.

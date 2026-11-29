@@ -22,15 +22,16 @@ export const wipeChecks = [
   // nonce's 2 and `aesGcmOpen`'s 8 in `quicDecryptPayload`, 10. (ChaCha20's
   // functions are in a module this group does not run through `opt`.) The
   // connection holds its traffic secrets in `Secret` fields (#674), and
-  // derives a level's keys into its own slot through `keysFrom`, 13: the
+  // derives a level's keys into its own slot through `keysFrom`, 13 (22 with
+  // the refused arms, below): the
   // plain copy `expose` hands the derivation, 1, and the two AES schedules'
   // `aesKeyInto`, 6 each. A key update ratchets a secret in place through
-  // `nextKeys`, 8: the plain copy of the current secret and the next one, 1
+  // `nextKeys`, 8 (10 with the refused arms, below): the plain copy of the current secret and the next one, 1
   // each, and the new packet key's `aesKeyInto`, 6. Both callers ratchet
   // through `nextKeys` in one arm per secret width, and both start with the
   // replaced generation's key, IV and packet schedule, 4. `updateWriteKeys`
-  // 20: those 4, and `nextKeys` once in each arm, 16, since `opt` keeps both
-  // call sites. `prepareNextReadKeys` 12: those 4, and `nextKeys` once, 8,
+  // 20 before the refused arms: those 4, and `nextKeys` once in each arm, 16, since `opt` keeps both
+  // call sites. `prepareNextReadKeys` 12 before them: those 4, and `nextKeys` once, 8,
   // since `opt` sinks its two arms into one call over selected operands.
   // Discarding a level, `discard` 23: the read and write keys' key, IV and
   // header-protection key, 6, their packet schedules, 4, and one slot's
@@ -91,6 +92,18 @@ export const wipeChecks = [
   // `quicConnResetTokenInto` and `deriveConnectionId` to 31, `scheduleSkip`,
   // `drawChallenge` and `runClocks` 6 higher, `establish` to 35, `afterTls`
   // to 195 and `openPacket` to 355.
+  // Each derivation into a slot now has a refused arm, where HKDF answers
+  // `false` and the slot's half-derived keys are wiped before the connection
+  // drops the packet (#2493; HKDF panicked there before). `quicPacketDeriveInto`
+  // zeroes the packet key and IV, 2, and `quicKeysInto` calls `quicKeysWipe`,
+  // 7, where the header-protection key's expand refuses. That takes `keysFrom`
+  // from 13 to 22 and `nextKeys` from 8 to 10, so `updateWriteKeys` 24
+  // (`nextKeys` in each arm, 4 more), `prepareNextReadKeys` 14 (once, 2
+  // more), `applyPhase` 26 (through `updateWriteKeys`), `runClocks` 222
+  // (through `prepareNextReadKeys`), `afterTls` 242 (`keysFrom` at five call
+  // sites, 45 more, and `prepareNextReadKeys`, 2) and `openPacket` 406
+  // (`afterTls`, 47 more, and `applyPhase`, 4). They were 20, 12, 22, 220, 195
+  // and 355.
   // `quicInitialSecretsInto` 1: the Initial secret once both directions' are
   // expanded. `reset` 94: `wipeAll`, 88, and `begin`'s wipes of the next
   // connection's entropy.
@@ -103,22 +116,22 @@ export const wipeChecks = [
       ["nish.quicSealInPlace", 13],
       ["nish.quicUnprotectHeader", 3],
       ["nish.quicDecryptPayload", 10],
-      ["nish.QuicConnection.updateWriteKeys", 20],
-      ["nish.QuicConnection.prepareNextReadKeys", 12],
+      ["nish.QuicConnection.updateWriteKeys", 24],
+      ["nish.QuicConnection.prepareNextReadKeys", 14],
       ["nish.QuicConnection.discard", 23],
       ["nish.QuicConnection.wipeAll", 88],
       ["nish.QuicConnection.release", 88],
-      ["nish.QuicConnection.runClocks", 220],
+      ["nish.QuicConnection.runClocks", 222],
       ["nish.QuicConnection.drawChallenge", 32],
-      ["nish.QuicConnection.afterTls", 195],
-      ["nish.QuicConnection.applyPhase", 22],
+      ["nish.QuicConnection.afterTls", 242],
+      ["nish.QuicConnection.applyPhase", 26],
       ["nish.quicStatelessResetToken", 14],
       ["nish.quicConnResetTokenInto", 31],
       ["nish.QuicConnection.deriveConnectionId", 31],
       ["nish.QuicConnection.scheduleSkip", 32],
       ["nish.QuicConnection.begin", 2],
       ["nish.QuicConnection.establish", 35],
-      ["nish.QuicConnection.openPacket", 355],
+      ["nish.QuicConnection.openPacket", 406],
       ["nish.quicInitialSecretsInto", 1],
       ["nish.QuicConnection.reset", 94],
     ],
@@ -130,7 +143,10 @@ export const wipeChecks = [
   // the plain copy, 1, the new packet key's schedule, 6, and the schedule of
   // the header-protection key the new generation copies for its own, 6.
   // Each was 15 and 14 when the HKDF outputs were `Secret`s of their own,
-  // 3 and 2; they are now derived into the slot. The slot is the caller's
+  // 3 and 2; they are now derived into the slot. Each now counts its
+  // derivation's refused arms too (#2493): `quicKeys` 22, the 13 and
+  // `quicKeysInto`'s zeroed key and IV, 2, and `quicKeysWipe`, 7;
+  // `quicKeysUpdate` 15, the 13 and the zeroed key and IV, 2. The slot is the caller's
   // to wipe (`QuicKeysSlot.wipe`, above).
   // `quicKeysWipe` 7: the key, IV and header-protection key, 3, and both AES
   // schedules, 2 each; deleting its wipe of the key drops it to 6.
@@ -139,8 +155,8 @@ export const wipeChecks = [
     program: "tests/link/net_quic_wipes/main.ts",
     modules: QUIC_MODULES,
     roots: [
-      ["nish.quicKeys", 13],
-      ["nish.quicKeysUpdate", 13],
+      ["nish.quicKeys", 22],
+      ["nish.quicKeysUpdate", 15],
       ["nish.quicKeysWipe", 7],
     ],
   },
