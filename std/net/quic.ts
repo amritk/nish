@@ -1442,6 +1442,8 @@ export const quicStatelessResetToken = (key: u8[], cid: u8[]): u8[] => {
  * @param length The ID's length in bytes, at most 20: the caller's to keep, as nothing checks it.
  * @param out Where the 16-byte token goes; bytes that would fall past its end are not written.
  * @param outAt Where in `out` the token starts.
+ * @returns `true` once the token is written; `false`, writing nothing, when
+ *   `cid[at .. at + length)` lies outside `cid`.
  */
 export const quicConnResetTokenInto = (
   mac: HmacSha256Scratch,
@@ -1451,11 +1453,14 @@ export const quicConnResetTokenInto = (
   length: i32,
   out: u8[],
   outAt: i32
-): void => {
+): boolean => {
   using _scope = arena()
   const tag: u8[] = new Array<u8>(32)
   mac.begin(key, QUIC_CONN_FROM, toI32(key.length))
-  mac.update(cid, at, length)
+  if (!mac.update(cid, at, length)) {
+    mac.wipe()
+    return false
+  }
   mac.finishInto(tag, QUIC_CONN_FROM)
   for (let k: i32 = 0; k < QUIC_RESET_TOKEN_SIZE && k < toI32(tag.length); k += 1) {
     const i: i32 = quicConnAt(outAt, k, toI32(out.length))
@@ -1466,6 +1471,7 @@ export const quicConnResetTokenInto = (
   }
   secureZero(tag)
   mac.wipe()
+  return true
 }
 
 /** `base + k` when it indexes an array of `length` elements, else -1; the sum is taken in `i64`, so it cannot overflow. */

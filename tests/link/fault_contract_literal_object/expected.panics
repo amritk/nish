@@ -1,0 +1,11 @@
+{"functions":[
+{"name":"main","symbol":"nish_main","module":"tests/link/fault_contract_literal_object/main.ts","line":10,"panics":[{"kind":"fault","line":12,"column":3,"proven":true},{"kind":"oom","line":13,"column":15,"allowed":true}]},
+{"name":"slotsFault","symbol":"slotsFault","module":"tests/link/fault_contract_literal_object/pool.ts","line":6,"panics":[{"kind":"oom","line":8,"column":12,"allowed":true}]},
+{"name":"checkSlots","symbol":"checkSlots","module":"tests/link/fault_contract_literal_object/pool.ts","line":13,"panics":[{"kind":"panic","line":16,"column":5,"proven":false}]},
+{"name":"nameFault","symbol":"nameFault","module":"tests/link/fault_contract_literal_object/pool.ts","line":20,"panics":[{"kind":"overflow","line":24,"column":36,"proven":true},{"kind":"index","line":25,"column":9,"proven":true}]},
+{"name":"checkName","symbol":"checkName","module":"tests/link/fault_contract_literal_object/pool.ts","line":32,"panics":[{"kind":"panic","line":35,"column":5,"proven":false}]},
+{"name":"flagFault","symbol":"flagFault","module":"tests/link/fault_contract_literal_object/pool.ts","line":39,"panics":[]},
+{"name":"checkFlag","symbol":"checkFlag","module":"tests/link/fault_contract_literal_object/pool.ts","line":41,"panics":[{"kind":"panic","line":44,"column":5,"proven":false}]},
+{"name":"limitsFault","symbol":"limitsFault","module":"tests/link/fault_contract_literal_object/pool.ts","line":48,"panics":[{"kind":"oom","line":50,"column":12,"allowed":true}]},
+{"name":"checkLimits","symbol":"checkLimits","module":"tests/link/fault_contract_literal_object/pool.ts","line":55,"panics":[{"kind":"panic","line":58,"column":5,"proven":false}]}
+]}

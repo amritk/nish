@@ -1,6 +1,5 @@
 // `Sha256.digestInto` finishes the hasher as `digest` does, so an `update`
-// after it panics ("Sha256: update after digest", on stderr). Exit 1, and
-// stdout stops at the line printed before the misuse.
+// after it answers `false` and absorbs nothing, as does `updateAll`.
 import { Sha256 } from "nish/crypto/sha256";
 
 export const main = (): i32 => {
@@ -9,9 +8,8 @@ export const main = (): i32 => {
   const h: Sha256 = new Sha256();
   h.update(data, start, toI32(data.length));
   const out: u8[] = new Array<u8>(32);
-  h.digestInto(out, start);
-  console.log("digestInto: done");
-  h.update(data, start, toI32(data.length));
-  console.log("unreachable: update after digestInto returned");
+  console.log(`digestInto: ${h.digestInto(out, start)}`);
+  console.log(`update after digestInto: ${h.update(data, start, toI32(data.length))}`);
+  console.log(`updateAll after digestInto: ${h.updateAll(data)}`);
   return 0;
 };

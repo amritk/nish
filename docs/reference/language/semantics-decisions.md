@@ -1590,14 +1590,16 @@ call's is
   one (`http1ServerCheckWindow`)
 
 **`fault`**: a call to a *fault guard* whose fault function finds a fault in
-what the call passes, or to a constructor or method whose first statement
-hands one a parameter of its own that it never assigns. A guard is a free,
+what the call passes, or to a constructor, method or free function whose
+first statement hands one a parameter of its own that it never assigns
+(`tests/link/fault_contract_route_arity`, `route1(method, pattern)` checking
+`pattern`). A guard is a free,
 non-generic function of one parameter `p` returning `void` whose body is
 exactly `const fault: string = F(p)` and then
 `if (fault.length > 0) { panic(fault) }`, with `F` a free function returning
 `string` that reads only its parameters: it names only them, its own locals
 and module `const`s with a literal value, makes no object and calls only
-conversions and other such functions. A forwarding method's or
+conversions, `charCodeAt` on a `string` parameter and other such functions. A forwarding method's or
 constructor's defaults are literals, and a constructor's class starts every
 field at a literal. Any other shape, or an `F` that reads anything else
 (`tests/link/fault_contract_impure`), is no contract, and its check is
@@ -1625,6 +1627,31 @@ followed as any call's is
   one (`handlerCheckLimits`), so `openHttpHandler`, which tests
   `handlerLimitsFault` first and leaves on a fault (a failed `pollCreate`
   returns between), proves the limit check of the handler it makes
+- *What else proves it away:* the checked argument is a literal, a number, a
+  string, a boolean or an object literal of those, written at the call or
+  bound to a `const` local or module `const` that nothing assigns, and the
+  compiler runs `F` on it and gets `""` (`tests/link/fault_contract_literal_proven`;
+  `fault_contract_literal_fault` faults and stays unproven). A `const` of an
+  object type counts only when every field of its interface is `readonly`
+  (`fault_contract_literal_object`; `fault_contract_literal_mutable` stays
+  unproven). The run follows Nish's own semantics on `i32`, `i64`, `boolean`
+  and `string` values, string `.length` and `.charCodeAt(i)` and template
+  text included (a compound assignment reads its target before its right
+  side runs, `fault_contract_literal_order`), and answers *unknown*, which
+  proves nothing, on an overflow (`fault_contract_literal_overflow`, and
+  `fault_contract_literal_wide` for an `i64` past what the run computes
+  exactly), a division by zero (`fault_contract_literal_divide`), a shift
+  past the width (`fault_contract_literal_shift`), a `charCodeAt`, `toI32`
+  (`fault_contract_literal_narrow`) or `toI64` out of range, a call more
+  than 32 deep, past 100 000 steps (`fault_contract_literal_budget`), or once
+  its templates and `+`s have built more than 1 048 576 UTF-16 code units
+  of string (`fault_contract_literal_grow`). Under `--number-mode f64`, where a
+  `.length` or a `charCodeAt` is an `f64`, the run never divides, shifts or
+  prints one, so those answer unknown there (`fault_contract_literal_f64`).
+  `F`'s calls to other functions and its
+  module `const`s are read only when the call is in `F`'s own module; from
+  another module those answer unknown, so there an `F` that reads only its
+  parameter and its own locals is the one a literal proves
 
 **`contract`**: a call to a function or method whose first statements are
 `if (test) { panic(m) }`, each test an `||` of comparisons on its own
@@ -1633,8 +1660,12 @@ are `p < 0`, `p > toI32(b.length)`, `p >= toI32(b.length)`,
 `p > toI32(b.length) - q`, `toI64(q) + toI64(p) > toI64(b.length)` (the
 same window, its sum widened) and `p < q` (or `q > p`, with
 `p > toI32(b.length)` held too), `p` and `q` `i32` parameters and `b` an
-array or string one, and `toI64(p) * toI64(q) > toI64(C)` for a decimal `C`
-no larger than `2147483647`. A run may name a length first,
+array or string one, `toI64(p) * toI64(q) > toI64(C)` for a decimal `C`
+no larger than `2147483647`, and `p < C`, `p > C`, `p <= C`, `p >= C`,
+`p === C` and `p !== C`, either side first (`C > p` is `p < C`), for `C` a
+decimal literal no larger than `2147483647`, `toI32` of one, or a module
+`const` of type `i32` the checker folds; only the module `const` can be
+negative, since `-1` is a negation and not a literal. A run may name a length first,
 `const n: i32 = toI32(b.length)`, and read `n` for `toI32(b.length)` after
 it, or a product, `const a: i64 = toI64(p) * toI64(q)`, and read `a > C`;
 each name is new, never a parameter's. The run stops at the first statement
@@ -1663,7 +1694,17 @@ callee's (`caller_contract_rest_overflow`)
   `if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(C)) { return … }`
   bounds before the call, `C` at most the callee's cap
   (`caller_contract_method_guard`; without that guard,
-  `caller_contract_method_guard_unproven`). The callee's `panic` is held only
+  `caller_contract_method_guard_unproven`), or, for a comparison with a
+  constant, the argument's range on the other side of it: a literal, a
+  module constant (`scale(FACTOR)` into `p < 0` reads `FACTOR`'s value,
+  `tests/link/caller_contract_const_module`), a value a dominating guard
+  bounds, or a cast whose type bounds it (`tests/link/caller_contract_const_proven`;
+  `deflate(n)` into `level > 9`, `n` a parameter nothing bounds, leaves
+  the `panic` the callee's even beside a proven `deflate(6)`,
+  `caller_contract_const_unproven`). `p === C` is false
+  where the range leaves `C` out or, for `C` 0 or -1, where a guard like
+  `if (by === 0) { return … }` kept `p` off it, and `p !== C` only where `p`
+  is `C` itself (`tests/link/caller_contract_const_eq`). The callee's `panic` is held only
   when every call into it is proven and it is not exported to a host
   (`caller_contract_exported`), passed as a value or dispatched
   (`caller_contract_value`, `caller_contract_value_std`): then it is listed

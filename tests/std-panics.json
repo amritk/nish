@@ -6,15 +6,12 @@
     "obligations counts, by module and function, the panics the reports mark \"obligation\": true: a caller contract's leading test, or a window or fault guard's branch, whose every call is already a contract, window or fault site its caller must prove (WP96 S3). They are not counted in modules, kept or toFix; the counted ones must equal the map, function by function, so a contract added or removed fails until this file is rewritten.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 541,
+  "total": 565,
   "explicit": {
-    "kept": 284,
+    "kept": 312,
     "toFix": 7
   },
   "modules": {
-    "std/base64.ts": {
-      "panic": 4
-    },
     "std/bytes.ts": {
       "window": 24
     },
@@ -34,13 +31,10 @@
       "panic": 13
     },
     "std/crypto/hmac.ts": {
-      "panic": 10
+      "panic": 9
     },
     "std/crypto/jwt.ts": {
       "panic": 1
-    },
-    "std/crypto/sha256.ts": {
-      "panic": 2
     },
     "std/crypto/sha512.ts": {
       "panic": 2
@@ -110,8 +104,7 @@
       "panic": 12
     },
     "std/net/http2.ts": {
-      "panic": 2,
-      "window": 3
+      "panic": 3
     },
     "std/net/http3-frame.ts": {
       "window": 3
@@ -163,7 +156,7 @@
     },
     "std/net/tls-tcp.ts": {
       "io-exit": 3,
-      "slice": 5
+      "slice": 4
     },
     "std/net/tls.ts": {
       "io-exit": 1
@@ -307,6 +300,11 @@
       "reason": "source range must lie inside src and the encoding must fit dst from at; caller-sized buffers, checked before writing"
     },
     {
+      "module": "std/bytes.ts",
+      "function": "copyBytes",
+      "reason": "the copy range must lie inside both arrays; a caller contract, so a call that tests its range first proves it, with tryCopyBytes available for checked copies"
+    },
+    {
       "module": "std/cli-flags.ts",
       "function": "FlagTable.command",
       "reason": "Command path must have words without a leading dash and be unique; declared statically by the program"
@@ -428,11 +426,6 @@
     },
     {
       "module": "std/crypto/hmac.ts",
-      "function": "HmacSha256.digestInto",
-      "reason": "Tag window must lie inside out; the 32-byte output size is fixed by the algorithm"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
       "function": "HmacSha256Scratch.begin",
       "reason": "Key window must lie inside the key array; caller-controlled bounds contract"
     },
@@ -455,11 +448,6 @@
       "module": "std/crypto/jwt.ts",
       "function": "JwtVerifier.constructor",
       "reason": "maxToken must be in [16, JWT_MAX_TOKEN_LIMIT]; a configured buffer size chosen by the caller"
-    },
-    {
-      "module": "std/crypto/sha256.ts",
-      "function": "Sha256.update",
-      "reason": "no update after digest, and the window must lie inside data; caller-controlled preconditions"
     },
     {
       "module": "std/crypto/sha512.ts",

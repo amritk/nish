@@ -206,7 +206,7 @@ import {
   PanicSite,
 } from "./panics"
 import { isCallerContract } from "./caller-contract"
-import { faultProven, isFaultGuard } from "./fault-contract"
+import { faultLiteralProven, faultProven, isFaultGuard } from "./fault-contract"
 import { isWindowGuard } from "./window-contract"
 
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
@@ -2283,7 +2283,12 @@ class FactCollector {
       const forward = this.sig.faultForward
       const forwards =
         guard !== null && forward !== null && guard === callee && forward === node && isFaultGuard(callee)
-      this.noteSite(node, PANIC_FAULT, forwards || faultProven(this.unit.program, this.sig, node, callee), "")
+      const checked = this.unit.program
+      const settled =
+        forwards ||
+        faultProven(checked, this.sig, node, callee) ||
+        faultLiteralProven(checked, this.sig, node, callee)
+      this.noteSite(node, PANIC_FAULT, settled, "")
     }
     // A caller contract's leading tests (#2296), proven where `src/bounds.ts`
     // proves each comparison false from the arguments.

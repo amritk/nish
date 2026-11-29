@@ -1,0 +1,5 @@
+{"functions":[
+{"name":"main","symbol":"nish_main","module":"tests/link/fault_contract_literal_grow/main.ts","line":9,"panics":[{"kind":"fault","line":10,"column":3,"proven":true},{"kind":"fault","line":11,"column":3,"proven":false}]},
+{"name":"growFault","symbol":"growFault","module":"tests/link/fault_contract_literal_grow/pool.ts","line":1,"panics":[{"kind":"overflow","line":3,"column":36,"proven":true},{"kind":"oom","line":4,"column":12,"allowed":true}]},
+{"name":"checkGrow","symbol":"checkGrow","module":"tests/link/fault_contract_literal_grow/pool.ts","line":9,"panics":[{"kind":"panic","line":12,"column":5,"proven":false}]}
+]}
