@@ -318,17 +318,33 @@ const atomsOf = (
   return true
 }
 
-/** `{ panic(message) }`, the builtin: the branch never falls through. */
+/**
+ * Whether `callee` is the call a guard ends in: the builtin `panic`, where no
+ * declaration of the module shadows it, or `misuse` imported from
+ * `nish:panic` under any name. The two lower alike, so a guard holds its
+ * callers to its test with either; an import cannot be shadowed.
+ */
+export const isGuardPanic = (program: CheckedProgram, callee: Node): boolean => {
+  if (callee.kind !== NodeKind.Ident) {
+    return false
+  }
+  const imported = program.builtinImport(callee.text)
+  if (imported !== null && imported.canonical === "misuse") {
+    return true
+  }
+  return callee.text === "panic" && !shadowsGuardName(program, "panic")
+}
+
+/** `{ panic(message) }` or `{ misuse(message) }`, the builtins: the branch never falls through. */
 const isPanicBlock = (program: CheckedProgram, node: Node): boolean => {
-  if (node.kind !== NodeKind.Block || node.children.length !== 1 || shadowsGuardName(program, "panic")) {
+  if (node.kind !== NodeKind.Block || node.children.length !== 1) {
     return false
   }
   const stmt = node.children[0]
   return (
     stmt.kind === NodeKind.ExprStmt &&
     stmt.children[0].kind === NodeKind.Call &&
-    stmt.children[0].children[0].kind === NodeKind.Ident &&
-    stmt.children[0].children[0].text === "panic" &&
+    isGuardPanic(program, stmt.children[0].children[0]) &&
     stmt.children[0].children[1].children.length === 1
   )
 }

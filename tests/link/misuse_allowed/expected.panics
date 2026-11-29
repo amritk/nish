@@ -1,0 +1,4 @@
+{"functions":[
+{"name":"main","symbol":"nish_main","module":"tests/link/misuse_allowed/main.ts","line":9,"panics":[]},
+{"name":"pick","symbol":"pkg_pick.pick","module":"tests/link/misuse_allowed/node_modules/pkg_pick/src/index.ts","line":5,"panics":[{"kind":"misuse","line":8,"column":3,"allowed":true}]}
+]}

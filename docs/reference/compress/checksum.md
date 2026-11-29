@@ -29,7 +29,7 @@ c = crc.update(c, body, 100, toI32(body.length) - 100); // the same as one call
 
 <scalar-card title="adler32" icon="phosphor/regular/function" href="#adler32">
 
-The Adler-32 of `buf[off .. off + len)`.
+The Adler-32 of `buf[off .. off + len)`, or -1 for a window outside `buf`.
 
 </scalar-card>
 
@@ -41,7 +41,7 @@ The Adler-32 of the bytes `adler` was the Adler-32 of, followed by `buf[off .. o
 
 <scalar-card title="crc32" icon="phosphor/regular/function" href="#crc32">
 
-The CRC-32 of `buf[off .. off + len)`.
+The CRC-32 of `buf[off .. off + len)`, or -1 for a window outside `buf`.
 
 </scalar-card>
 
@@ -97,10 +97,12 @@ loop.
 
 ### adler32
 
-The Adler-32 of `buf[off .. off + len)`. A window outside `buf` panics.
+The Adler-32 of `buf[off .. off + len)`, or -1 for a window outside `buf`.
+It answers rather than panics, so a program that calls it builds under the
+default no-panic rule.
 
 ```ts
-const adler32: (buf: u8[], off: i32, len: i32) => u32
+const adler32: (buf: u8[], off: i32, len: i32) => i64
 ```
 
 <scalar-field name="buf" type="u8[]" required>
@@ -121,9 +123,11 @@ How many bytes to checksum; 0 answers 1.
 
 </scalar-field>
 
-<scalar-field name="returns" type="u32">
+<scalar-field name="returns" type="i64">
 
-The Adler-32 of the window, the value zlib's trailer carries.
+The Adler-32 of the window, the value zlib's trailer carries, as
+  a u32 widened to i64; or -1 when `off` or `len` is negative or the
+  window runs past `buf`'s end.
 
 </scalar-field>
 
@@ -176,12 +180,14 @@ The Adler-32 of everything so far, to pass as `adler` to the
 
 ### crc32
 
-The CRC-32 of `buf[off .. off + len)`. It builds a `Crc32` for the one
-call, which costs about as much as checksumming 5 KB: keep a `Crc32` for
-anything repeated. A window outside `buf` panics.
+The CRC-32 of `buf[off .. off + len)`, or -1 for a window outside `buf`.
+It builds a `Crc32` for the one call, which costs about as much as
+checksumming 5 KB: keep a `Crc32` for anything repeated. It answers rather
+than panics, so a program that calls it builds under the default no-panic
+rule.
 
 ```ts
-const crc32: (buf: u8[], off: i32, len: i32) => u32
+const crc32: (buf: u8[], off: i32, len: i32) => i64
 ```
 
 <scalar-field name="buf" type="u8[]" required>
@@ -202,9 +208,11 @@ How many bytes to checksum; 0 answers 0.
 
 </scalar-field>
 
-<scalar-field name="returns" type="u32">
+<scalar-field name="returns" type="i64">
 
-The CRC-32 of the window, the value gzip's trailer carries.
+The CRC-32 of the window, the value gzip's trailer carries, as a
+  u32 widened to i64; or -1 when `off` or `len` is negative or the window
+  runs past `buf`'s end.
 
 </scalar-field>
 

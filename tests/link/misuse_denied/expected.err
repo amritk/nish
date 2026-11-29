@@ -1,0 +1,1 @@
+main.ts:6:32: error: This call to `pick` may panic: it reaches the `misuse` site at

@@ -153,7 +153,8 @@ and the language specification.
   [modules](language/modules.md), [memory](language/memory.md),
   [function references](language/function-references.md),
   [regions](language/regions.md), [compact classes](language/compact-classes.md),
-  [vectors (SIMD)](language/simd.md) and
+  [vectors (SIMD)](language/simd.md),
+  [panicking on misuse](language/panic-on-misuse.md) and
   [async functions](language/async.md).
 - **Using Nish** — [the command-line interface](using-nish/cli.md),
   [the compatibility dialect](using-nish/compat.md),

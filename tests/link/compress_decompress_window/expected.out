@@ -1,0 +1,9 @@
+good: 2 true
+negative off: true
+past src: true
+past out: true
+negative limit: true
+adler32Range good: 20644050
+adler32Range negative off: true
+adler32Range end before off: true
+adler32Range past end: true
