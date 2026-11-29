@@ -49,7 +49,7 @@ export const main = (): number => {
     return 1;
   }
   const out: u8[] = new Array<u8>(room); // once, for the largest body
-  const end: i32 = gz.compress(body, 0, n, out, 0);
+  const end: i32 = gz.compress(body, 0, toI32(body.length), out, 0);
   console.log(`${n} bytes -> ${end}`);
 
   const gunzip = new GzipDecompressor();
@@ -114,7 +114,7 @@ export const main = (): number => {
   const zeros: u8[] = new Array<u8>(1000000);
   zeros.fill(0);
   const packed: u8[] = new Array<u8>(1100000);
-  const end: i32 = new GzipCompressor(DEFLATE_FAST).compress(zeros, 0, 1000000, packed, 0);
+  const end: i32 = new GzipCompressor(DEFLATE_FAST).compress(zeros, 0, toI32(zeros.length), packed, 0);
   console.log(`a megabyte of zeros is ${end} bytes of gzip`);
 
   const into: u8[] = new Array<u8>(65536);
@@ -159,7 +159,7 @@ export const main = (): number => {
     line.push(toU8(97 + (i % 26)));
   }
   for (let k: i32 = 0; k < 300; k++) {
-    const end: i32 = w.write(line, 0, 1000, piece, 0);
+    const end: i32 = w.write(line, 0, toI32(line.length), piece, 0);
     // `end` never passes `piece.length`; the second test proves it.
     for (let i: i32 = 0; i < end && i < piece.length; i++) {
       stream.push(piece[i]);
@@ -170,13 +170,13 @@ export const main = (): number => {
     stream.push(piece[i]);
   }
 
-  // Read it back 500 bytes of input at a time.
+  // Read it back, feeding what the reader has room for.
   const r = new GzipReader(toI64(1000000));
   const out: u8[] = new Array<u8>(4096);
   let fed: i32 = 0;
   let total: i32 = 0;
   while (true) {
-    const n: i32 = r.read(out, 0, 4096);
+    const n: i32 = r.read(out, 0, toI32(out.length));
     if (n > 0) {
       // `read` answers at most the 4096 bytes of room it was given, and the
       // reader stops at its limit, so these tests bound the sum.
@@ -186,9 +186,9 @@ export const main = (): number => {
       }
       total = total + n;
     } else if (n === GZIP_NEED_INPUT && fed >= 0 && fed < toI32(stream.length)) {
-      // `feed` takes at most the 500 bytes it is offered.
-      const took: i32 = r.feed(stream, fed, Math.min(500, toI32(stream.length) - fed));
-      if (took < 0 || took > 500 || fed > 1000000000) {
+      // `feed` takes at most the rest of `stream` it is offered.
+      const took: i32 = r.feed(stream, fed, toI32(stream.length) - fed);
+      if (took < 0 || took > toI32(stream.length) - fed) {
         return 1;
       }
       fed = fed + took;
