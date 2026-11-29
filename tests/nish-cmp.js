@@ -13424,46 +13424,21 @@ const CONSTANT_CONTRACTS_DECLARED = [
 
 // WP96 S4: a call whose constant arguments make its window, caller contract
 // or fault guard fire is a compile error (NL2828, NL2829) under every rule,
-// so a negative that ran such a call to its panic is refused by the
-// candidate, which the reference compiled.
+// so the new negatives that make one are refused by the candidate, which the
+// reference compiled.
 const CONTRACT_BREAKS = "refuse a call whose constants break its contract"
 const CONTRACT_BREAKS_DECLARED = [
-  ...["contract_violation_allow_panics", "contract_violation_const", "contract_violation_fault"].map((name) => ({
-    program: `tests/link/${name}/main.ts`,
-    file: "exit",
-    changelog: CONTRACT_BREAKS,
-    why: "a negative new with this change: its call breaks a contract with a constant, which the candidate refuses at compile time and the reference compiles",
-  })),
-  ...[
-    "net_hpack_bad_huffman_window",
-    "net_hpack_bad_indexing",
-    "net_hpack_bad_prefix_decode",
-    "net_hpack_bad_prefix_encode",
-    "net_hpack_negative_list_limit",
-    "net_hpack_negative_settings_limit",
-    "net_http2_frame_bad_write",
-    "std_bytes_copy_negative_at",
-    "std_bytes_copy_negative_count",
-    "std_bytes_copy_negative_from",
-    "std_bytes_read_be_negative",
-    "std_bytes_read_negative",
-    "std_postgres_binary_window_count_panic",
-    "std_postgres_binary_window_start_panic",
-    "std_term_pixels_negative_area",
-    "std_term_pixels_negative_delete",
-    "std_term_pixels_negative_divisor",
-    "std_term_pixels_negative_id",
-    "std_term_pixels_negative_resize",
-    "std_term_pixels_negative_size",
-    "std_text_to_fixed_negative_digits",
-    "std_text_to_fixed_too_many_digits",
-  ].map((name) => ({
-    program: `tests/link/${name}/main.ts`,
-    file: "exit",
-    changelog: CONTRACT_BREAKS,
-    why: "the negative calls a std/ function with a constant its contract refuses, so the candidate refuses the call at compile time where the reference built a program that panics",
-  })),
-]
+  "contract_violation_allow_panics",
+  "contract_violation_const",
+  "contract_violation_dead_branch",
+  "contract_violation_fault",
+  "contract_violation_generic",
+].map((name) => ({
+  program: `tests/link/${name}/main.ts`,
+  file: "exit",
+  changelog: CONTRACT_BREAKS,
+  why: "a negative new with this change: its call breaks a contract with a constant, which the candidate refuses at compile time and the reference compiles",
+}))
 
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,

@@ -1,1 +1,1 @@
-main.ts:14:33: error: this call always panics: its constant arguments break the contract of `deflate`, whose test `level > 9` holds for `level = 12`
+main.ts:14:33: error: this call breaks `deflate`'s contract: `level > 9` holds for `level = 12`

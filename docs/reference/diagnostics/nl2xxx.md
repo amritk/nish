@@ -15919,7 +15919,7 @@ Handle class `File` cannot cross an export of the entry module: the entry's expo
 The message of an error contains:
 
 ```text
-…this call always panics: its constant arguments break the contract of `
+…this call breaks `
 ```
 
 ## NL2829
@@ -15927,5 +15927,5 @@ The message of an error contains:
 The message of an error contains:
 
 ```text
-…this call always panics: the fault guard of `
+` refuses this argument: …
 ```

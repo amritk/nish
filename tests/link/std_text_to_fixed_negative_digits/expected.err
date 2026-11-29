@@ -1,1 +1,0 @@
-main.ts:8:25: error: this call always panics: its constant arguments break the contract of `toFixed`, whose test `digits < 0` holds for `digits = -1`

@@ -1,1 +1,0 @@
-main.ts:8:18: error: this call always panics: its constant arguments break the contract of `getU16BE`, whose test `off < 0` holds for `off = -1`

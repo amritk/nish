@@ -1,1 +1,0 @@
-main.ts:10:3: error: this call always panics: its constant arguments break the contract of `scaleFramebuffer`, whose test `divisor < 1` holds for `divisor = 0`

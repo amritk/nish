@@ -1,1 +1,0 @@
-main.ts:12:31: error: this call always panics: its constant arguments break the contract of `http2WriteData`, whose test `streamId === 0` holds for `streamId = 0`

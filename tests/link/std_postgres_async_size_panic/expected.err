@@ -1,1 +1,0 @@
-main.ts:9:16: error: this call always panics: its constant arguments break the contract of `PgAsyncPool.constructor`, whose test `size > 64` holds for `size = 65`

@@ -1,6 +1,5 @@
 // A binary int array parameter with a negative count panics rather than
-// writing a negative array length; a constant `-1` breaks that contract at
-// compile time, so the call is refused with NL2828.
+// writing a negative array length.
 // docs/security/postgres.md, panic sites.
 import { PG_READY, PgConfig, PgConnection } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
@@ -40,10 +39,13 @@ const bound = (): PgConnection => {
 };
 
 export const main = (): i32 => {
+  // Read from an array, so the call has no constant argument the compiler
+  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  const hidden: i32[] = [-1];
   const conn = bound();
   console.log(`a parameter ${conn.paramText("x")}`);
   const values: i64[] = [toI64(1), toI64(2)];
-  conn.paramInt8Array(values, toI32(0), toI32(-1));
+  conn.paramInt8Array(values, toI32(0), hidden[0]);
   console.log("not reached");
   return 0;
 };

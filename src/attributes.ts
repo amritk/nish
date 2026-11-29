@@ -2278,16 +2278,19 @@ class FactCollector {
     }
     // A window contract's check (#2296), proven where the window is, and at a
     // forwarding method's own call into its guard, whose callers hold it.
+    let windowHeld = proven
     if (callee.window.length > 0) {
       const guard = this.sig.windowGuard
       const forward = this.sig.windowForward
       const forwards =
         guard !== null && forward !== null && guard === callee && forward === node && isWindowGuard(callee)
-      this.noteSite(node, PANIC_WINDOW, proven || forwards, "")
+      windowHeld = proven || forwards
+      this.noteSite(node, PANIC_WINDOW, windowHeld, "")
     }
     // A fault contract's check (#2296), proven where the caller has run the
     // same fault function on the same value and left, and at a forwarder's own
     // call into its guard, whose callers hold it.
+    let faultHeld = false
     if (callee.fault !== null) {
       const guard = this.sig.faultGuard
       const forward = this.sig.faultForward
@@ -2298,6 +2301,7 @@ class FactCollector {
         forwards ||
         faultProven(checked, this.sig, node, callee) ||
         faultLiteralProven(checked, this.sig, node, callee)
+      faultHeld = settled
       this.noteSite(node, PANIC_FAULT, settled, "")
     }
     // A caller contract's leading tests (#2296), proven where `src/bounds.ts`
@@ -2305,17 +2309,26 @@ class FactCollector {
     if (isCallerContract(callee)) {
       this.noteSite(node, PANIC_CONTRACT, proven, "")
     }
-    this.noteContractBreak(node, callee, proven)
+    this.noteContractBreak(node, callee, proven, windowHeld, faultHeld)
     this.noteSite(node, PANIC_CALL, false, callee.name)
   }
 
   /**
    * WP96 S4: `node`'s call into `callee` when its constant arguments make the
    * callee's contract, window or fault guard fire (`contractViolation`). A
-   * proven call cannot, and a node the walk meets again (a fused lookup's
-   * pieces) is kept once.
+   * proven call cannot, nor can a guard the caller settles here (`windowHeld`,
+   * `faultHeld`: the fault check it ran and left on, as `noteSite` reads it).
+   * A node the walk meets again (a fused lookup's pieces) is kept once, and
+   * one that is no call or `new` (a `for...of` or a map read `walkMethodsOf`
+   * hands in) has no arguments to read.
    */
-  noteContractBreak(node: Node, callee: FunctionSig, proven: boolean): void {
+  noteContractBreak(
+    node: Node,
+    callee: FunctionSig,
+    proven: boolean,
+    windowHeld: boolean,
+    faultHeld: boolean
+  ): void {
     if (proven || (callee.window.length === 0 && callee.fault === null && !isCallerContract(callee))) {
       return
     }
@@ -2323,7 +2336,7 @@ class FactCollector {
     if (breaks.length > 0 && breaks[breaks.length - 1].node === node) {
       return
     }
-    const message = contractViolation(this.unit.program, this.sig, node, callee)
+    const message = contractViolation(this.unit.program, this.sig, node, callee, windowHeld, faultHeld)
     if (message !== null) {
       breaks.push(new ContractBreak(node, message))
     }

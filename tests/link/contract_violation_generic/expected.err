@@ -1,0 +1,1 @@
+main.ts:13:3: error: this call breaks `take`'s contract: `count > 9` holds for `count = 12`

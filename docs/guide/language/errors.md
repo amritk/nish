@@ -373,11 +373,13 @@ would take a callback, often one that captures a variable, which a
 
 ## Contracts a call must meet
 
-A call that would always reach one of those guards is refused outright, with
-or without `--allow-panics`: it is not a `panic` that might happen but one
-that will. When every operand of a guard's test is a constant at the call (a
-literal argument, a folded `const`, the length of an array literal) and the
-test holds, the error quotes the test and the values that make it hold:
+A call whose constant arguments break its callee's contract is an error,
+under every rule: with `--allow-panics` or `--deny-panics`, and inside the
+no-panic scope or outside it. Such a call panics whenever it runs, so no
+flag lets it compile. When every operand of a guard's test is a constant at
+the call (a literal argument, a folded `const`, the length of an array
+literal) and the test holds, the error, NL2828, quotes the test and the
+values that make it hold:
 
 <!-- nish:err NL2828 -->
 ```ts
@@ -389,17 +391,68 @@ const level = (n: i32): i32 => {
 };
 
 export const main = (): i32 => {
-  console.log(`${level(12)}`); // `n > 9` holds for `n = 12`
+  // error: this call breaks `level`'s contract: `n > 9` holds for `n = 12`
+  console.log(`${level(12)}`);
   return 0;
 };
 ```
 
-A window outside its buffer is refused the same way (`[1, 2, 3, 4]` at
-offset 3 for 2 bytes), and a fault guard whose `F`, run on a literal
-argument, answers a message is refused with that message, NL2829. What the
-compiler cannot work out at compile time, an argument read from input or
-computed in a loop, is never this error: that call is left to the rules
-above.
+A window outside its buffer is refused the same way: `[1, 2, 3, 4]` at
+offset 3 for 2 bytes breaks `len > buf.length - off`. A fault guard whose `F`,
+run on a literal argument, answers a message is NL2829, which quotes that
+message:
+
+<!-- nish:err NL2829 -->
+```ts
+const slotsFault = (n: i32): string => (n <= 0 ? "the slot count is not positive" : "");
+
+const checkSlots = (n: i32): void => {
+  const fault: string = slotsFault(n);
+  if (fault.length > 0) {
+    panic(fault);
+  }
+};
+
+export const main = (): i32 => {
+  // error: `checkSlots` refuses this argument: the slot count is not positive
+  checkSlots(0);
+  return 0;
+};
+```
+
+A call the caller has already settled is not refused: where `main` runs
+`slotsFault(0)` itself and returns before `checkSlots(0)` on a message, the
+guard is proved as the previous section says, and the program compiles.
+
+**The rule looks at the call, not at whether it runs.** A call under a
+condition that is always false never runs, and is refused all the same:
+
+<!-- nish:err NL2828 -->
+```ts
+const take = (count: i32): i32 => {
+  if (count > 9) {
+    panic("take: the count is above 9");
+  }
+  return count;
+};
+
+const DEBUG: boolean = false;
+
+export const main = (): i32 => {
+  if (DEBUG) {
+    return take(12); // error, though `DEBUG` is false
+  }
+  return 0;
+};
+```
+
+`if (false) { ... }` is refused the same way. Delete the call, or pass it a
+value the compiler does not fold to a constant, such as one read from an
+array (`const counts: i32[] = [12]`, then `take(counts[0])`): that call is a
+panic site that may fire, left to the rules above.
+
+What the compiler cannot work out at compile time, an argument read from
+input, from an array or computed in a loop, is never this error.
 
 ## It still type-checks as TypeScript
 

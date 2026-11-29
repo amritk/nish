@@ -1,1 +1,0 @@
-main.ts:18:31: error: this call always panics: the fault guard of `Http3Server.constructor` refuses its constant argument: Http3Server: 0 slots, outside 1 to 65536

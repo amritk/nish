@@ -251,7 +251,7 @@ function faultBroken(program: CheckedProgram, caller: FunctionSig, call: Node, c
   local +19:9 answer: string | null (const)
   callee +19:18 evaluateFault -> @evaluateFault
   callee +20:5 FunctionSig.definedIn -> @FunctionSig.definedIn
-function contractViolation(program: CheckedProgram, caller: FunctionSig, call: Node, callee: FunctionSig): string | null -> @contractViolation [exported]
+function contractViolation(program: CheckedProgram, caller: FunctionSig, call: Node, callee: FunctionSig, windowHeld: boolean, faultHeld: boolean): string | null -> @contractViolation [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via faultBroken
   calls: contractBroken faultBroken isCallerContract windowBroken

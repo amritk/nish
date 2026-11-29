@@ -1,1 +1,1 @@
-main.ts:17:13: error: this call always panics: its constant arguments break the contract of `sum`, whose test `end > toI32(xs.length)` holds for `end = 9, xs.length = 4`
+main.ts:9:5: error: `panic` may panic here

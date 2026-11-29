@@ -1,1 +1,1 @@
-main.ts:91:18: error: this call always panics: its constant arguments break the contract of `below`, whose test `n < 3` holds for `n = 2`
+main.ts:91:18: error: this call breaks `below`'s contract: `n < 3` holds for `n = 2`

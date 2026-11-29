@@ -1,1 +1,1 @@
-main.ts:10:15: error: this call always panics: its constant arguments break the contract of `toFixed`, whose test `toI64(digits) * toI64(digits) > 10000` holds for `digits = 101`
+main.ts:10:15: error: this call breaks `toFixed`'s contract: `toI64(digits) * toI64(digits) > 10000` holds for `digits = 101`

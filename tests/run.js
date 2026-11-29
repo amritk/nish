@@ -1698,10 +1698,10 @@ const TEXT_EDGES = [
   "std_text_split_limit_empty_separator",
 ]
 
-/** `toFixed`'s refused digit counts, each a link program, its panic under Node and what it prints first (read after the loop). */
+/** `toFixed`'s refused digit counts, each a link program and its panic (read after the loop). */
 const TEXT_REFUSALS = [
-  ["std_text_to_fixed_negative_digits", "toFixed: digits must be 0 to 100", "before: 2\n"],
-  ["std_text_to_fixed_too_many_digits", "toFixed: digits must be 0 to 100", "before: 102\n"],
+  ["std_text_to_fixed_negative_digits", "toFixed: digits must be 0 to 100"],
+  ["std_text_to_fixed_too_many_digits", "toFixed: digits must be 0 to 100"],
 ]
 
 /**
@@ -45288,7 +45288,7 @@ if (selects("fault-eval")) {
       // call names exactly those lines, and the probe of the rest proves each.
       const refused = spawnNish([path.join(dir, "probe.ts"), "-o", path.join(dir, "probe") + "/"], { cwd: root, encoding: "utf8" })
       const named = new Map()
-      for (const m of (refused.stderr ?? "").matchAll(/probe\.ts:(\d+):\d+: error: this call always panics: .*?refuses its constant argument: (.*)/g)) {
+      for (const m of (refused.stderr ?? "").matchAll(/probe\.ts:(\d+):\d+: error: `check\w+` refuses this argument: (.*)/g)) {
         named.set(Number(m[1]), m[2])
       }
       const passing = at.filter((site) => site.answer === "[]")
@@ -45303,8 +45303,11 @@ if (selects("fault-eval")) {
         ? JSON.parse(fs.readFileSync(listFile, "utf8")).functions.find((fn) => fn.name === "main")
         : null
       const faults = (probed?.panics ?? []).filter((p) => p.kind === "fault")
+      // A site with no native answer (the run printed too few lines) is wrong
+      // before its answer is read.
       const wrong = at.filter((site) =>
-        site.answer === "[]" ? named.has(site.line) : named.get(site.line) !== site.answer.slice(1, -1)
+        site.answer === undefined ||
+        (site.answer === "[]" ? named.has(site.line) : named.get(site.line) !== site.answer.slice(1, -1))
       )
       check(
         `fault-eval: each of ${sites.length} guard calls on a literal is refused exactly when its check, run natively, faults, and the error quotes that fault`,
@@ -50072,17 +50075,29 @@ if (!only || "std_text".includes(only) || only.startsWith("std_text")) {
       `--- native (expected.out)\n${want}--- node\n${shown(run)}`
     )
   }
-  // A constant digit count outside 0 to 100 is refused on both sides: the
-  // native build at compile time, as the call breaks `toFixed`'s contract
-  // (the link loop pins that `expected.err`), and the Node run with a panic
-  // after the call before it has printed, held here.
-  for (const [name, message, before] of TEXT_REFUSALS) {
-    const run = runUnderPrelude(path.join(linkDir, name, "main.ts"), [])
+  // A digit count outside 0 to 100 is refused the same way on both sides: a
+  // panic, whose message the link loop does not read, so it is held here from
+  // the binary the loop built and from the Node run.
+  for (const [name, message] of TEXT_REFUSALS) {
+    const dir = path.join(linkDir, name)
+    const want = fs.readFileSync(path.join(dir, "expected.out"), "utf8")
+    const run = runUnderPrelude(path.join(dir, "main.ts"), [])
     check(
-      `link/${name}: under the Node prelude it prints "${before.trim()}" and exits 1 with "${message}"`,
-      run.status === 1 && run.stdout === before && run.stderr.includes(message),
-      shown(run)
+      `link/${name}: under the Node prelude it prints expected.out and exits 1 with "${message}"`,
+      run.status === 1 && run.stdout === want && run.stderr.includes(message),
+      `--- native (expected.out)\n${want}--- node\n${shown(run)}`
     )
+    const exe = path.join(buildDir, "link", name, "app")
+    if (!HAS_CLANG) {
+      skip(`skipped: link/${name}: no clang, so there is no native binary to read the panic of`)
+    } else {
+      const native = spawnSync(exe, [], { encoding: "utf8" })
+      check(
+        `link/${name}: the native binary panics with "${message}"`,
+        native.status === 1 && native.stderr.includes(message),
+        fs.existsSync(exe) ? shown(native) : `no binary at ${exe}`
+      )
+    }
   }
 }
 

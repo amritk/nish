@@ -1,1 +1,1 @@
-main.ts:16:3: error: this call always panics: its constant arguments break the contract of `checkWindow`, whose test `len > buf.length - off` holds for `off = 3, buf.length = 4, len = 2`
+main.ts:17:3: error: this call breaks `checkWindow`'s contract: `len > buf.length - off` holds for `off = 3, buf.length = 4, len = 2`

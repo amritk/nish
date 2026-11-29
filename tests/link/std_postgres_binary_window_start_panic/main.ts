@@ -1,6 +1,5 @@
 // A binary int array parameter whose window starts before its array panics
-// rather than reading outside it; a constant `-1` breaks that contract at
-// compile time, so the call is refused with NL2828.
+// rather than reading outside it.
 // docs/security/postgres.md, panic sites.
 import { PG_READY, PgConfig, PgConnection } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
@@ -40,10 +39,13 @@ const bound = (): PgConnection => {
 };
 
 export const main = (): i32 => {
+  // Read from an array, so the call has no constant argument the compiler
+  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  const hidden: i32[] = [-1];
   const conn = bound();
   console.log(`a parameter ${conn.paramText("x")}`);
   const values: i64[] = [toI64(1), toI64(2)];
-  conn.paramInt4Array(values, toI32(-1), toI32(1));
+  conn.paramInt4Array(values, hidden[0], toI32(1));
   console.log("not reached");
   return 0;
 };

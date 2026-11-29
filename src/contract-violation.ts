@@ -172,7 +172,7 @@ const binding = (name: string, value: Known): string => `${name} = ${value.value
 
 /** The contract message for `callee`: `test` holds for `bindings`. */
 const brokenContract = (callee: FunctionSig, test: string, bindings: string): string =>
-  `this call always panics: its constant arguments break the contract of \`${callee.sourceName}\`, whose test \`${test}\` holds for \`${bindings}\``
+  `this call breaks \`${callee.sourceName}\`'s contract: \`${test}\` holds for \`${bindings}\``
 
 /** The comparison text a constant shape writes, `p op C`. */
 const constantTest = (shape: i32, p: string, c: i64): string => {
@@ -381,29 +381,36 @@ const faultBroken = (
   if (answer === null || answer.length === 0) {
     return null
   }
-  return `this call always panics: the fault guard of \`${callee.sourceName}\` refuses its constant argument: ${answer}`
+  return `\`${callee.sourceName}\` refuses this argument: ${answer}`
 }
 
 /**
  * The error `call` into `callee`, made from `caller` in `program`, earns
  * because its constant arguments break the callee's caller contract, window
  * or fault guard (NL2828, or NL2829 for a fault guard); null when they meet it
- * or when any operand is unknown. The same call answers the same each time it
- * is asked.
+ * or when any operand is unknown. `windowHeld` and `faultHeld` say the caller
+ * already settles that guard at this call (a forwarder's own call, or a fault
+ * check it ran and left on), so the call never reaches it with these
+ * arguments. The same call answers the same each time it is asked.
  */
 export const contractViolation = (
   program: CheckedProgram,
   caller: FunctionSig,
   call: Node,
-  callee: FunctionSig
+  callee: FunctionSig,
+  windowHeld: boolean,
+  faultHeld: boolean
 ): string | null => {
-  if (callee.window.length > 0) {
+  if (call.kind !== NodeKind.Call && call.kind !== NodeKind.New) {
+    return null
+  }
+  if (callee.window.length > 0 && !windowHeld) {
     const broken = windowBroken(program, call, callee)
     if (broken !== null) {
       return broken
     }
   }
-  if (callee.fault !== null) {
+  if (callee.fault !== null && !faultHeld) {
     const broken = faultBroken(program, caller, call, callee)
     if (broken !== null) {
       return broken

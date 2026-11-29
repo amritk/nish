@@ -17456,30 +17456,47 @@ performance warning about the same check is not printed beside the error.
 
 **A call whose constant arguments break its callee's contract is an error,
 under every rule**: in the [no-panic scope](#the-no-panic-scope) or out of
-it, and with `--allow-panics` or `--deny-panics`. Such a call is not a site
-that may panic but one that always does, so no flag lets it compile. Three
-contracts are read, the same three [Panic sites](#panic-sites) proves at a
-call:
+it, and with `--allow-panics` or `--deny-panics`. Such a call panics
+whenever it runs, so no flag lets it compile. Three contracts are read, the
+same three [Panic sites](#panic-sites) proves at a call:
 
 - **A caller contract** (`contract`): a test on the callee's parameters that
   guards its `panic`. Where each operand of the test is a literal argument, a
   folded constant or the length of an array literal, and the test holds, the
   call is NL2828, which quotes the test and the values that make it hold:
   `deflate(12)` against `if (level > 9) panic(...)` is refused with
-  `` `level > 9` holds for `level = 12` `` (`tests/link/contract_violation_const`).
+  `` this call breaks `deflate`'s contract: `level > 9` holds for `level = 12` ``
+  (`tests/link/contract_violation_const`).
 - **A window** (`window`): a guard's `[off, off + len)` outside its buffer. A
   negative constant offset or count is refused on its own; past the end only
   where the buffer is an array literal or a constant table, as NL2828
   with `off > buf.length` or `len > buf.length - off`
-  (`tests/link/contract_violation_window`).
+  (`tests/link/contract_violation_window` holds both).
 - **A fault guard** (`fault`): a guard that panics with what its fault
   function answers. Where the argument is a literal and the fault function,
-  run at compile time on it, answers a message, the call is NL2829, which
-  quotes that message (`tests/link/contract_violation_fault`).
+  run at compile time on it, answers a message, the call is NL2829,
+  `` `checkSlots` refuses this argument: `` and that message
+  (`tests/link/contract_violation_fault`).
+
+A call the caller already settles is not an error: one a caller-side test
+proves, a window the caller's own guard forwards, or a fault guard whose `F`
+the caller runs first, leaving on a message
+(`tests/link/contract_violation_fault_settled`).
+
+**The rule reads the call, not whether it runs.** A call under a condition
+that is constant false, `if (false)` or `if (DEBUG)` with
+`const DEBUG: boolean = false`, never runs and is refused all the same
+(`tests/link/contract_violation_dead_branch`). To keep it, delete the call, or
+pass a value the checker does not fold, such as an array element
+(`take(counts[0])`): that call is a site that may panic, under
+[Panic sites](#panic-sites) and the scope. A call in a generic function is
+one call however many types check it, and is reported once
+(`tests/link/contract_violation_generic`). This rule does not yet read a
+call in a class field's initializer (`b: Buf = new Buf(-1)`).
 
 What the checker cannot evaluate is never an error: an argument that is not a
 constant leaves the site to [Panic sites](#panic-sites) and the scope, as
-before. `--allow-panics` relaxes the scope and not this rule
+before. `--allow-panics` relaxes the scope and not this rule, for either code
 (`tests/link/contract_violation_allow_panics`). The rule changes no byte of
 the IR of a program that compiles.
 

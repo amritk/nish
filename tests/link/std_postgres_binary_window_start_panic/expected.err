@@ -1,1 +1,0 @@
-main.ts:46:3: error: this call always panics: its constant arguments break the contract of `PgConnection.paramInt4Array`, whose test `start < 0` holds for `start = -1`

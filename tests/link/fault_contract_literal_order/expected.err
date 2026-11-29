@@ -1,1 +1,1 @@
-main.ts:9:3: error: this call always panics: the fault guard of `checkOrder` refuses its constant argument: Pool: n is two
+main.ts:9:3: error: `checkOrder` refuses this argument: Pool: n is two

@@ -1,1 +1,1 @@
-main.ts:17:3: error: this call always panics: the fault guard of `checkSlots` refuses its constant argument: Pool: the slot count is not positive
+main.ts:17:3: error: `checkSlots` refuses this argument: Pool: the slot count is not positive

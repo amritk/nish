@@ -1,1 +1,0 @@
-main.ts:10:19: error: this call always panics: its constant arguments break the contract of `HpackDecoder.constructor`, whose test `maxHeaderListSize < 0` holds for `maxHeaderListSize = -1`

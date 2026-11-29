@@ -1,1 +1,1 @@
-main.ts:9:3: error: this call always panics: the fault guard of `checkSlots` refuses its constant argument: Pool: slots 0 needs at least 1
+main.ts:9:3: error: `fault` may panic here

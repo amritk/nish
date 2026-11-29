@@ -1,1 +1,1 @@
-main.ts:13:33: error: this call always panics: its constant arguments break the contract of `deflate`, whose test `level > 9` holds for `level = 12`
+main.ts:25:3: error: `checkSlots` refuses this argument: Pool: the slot count is not positive

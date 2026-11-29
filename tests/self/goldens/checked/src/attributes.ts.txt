@@ -1306,27 +1306,30 @@ function FactCollector.noteCall(this: FactCollector, node: Node, callee: Functio
   callee +10:7 FactCollector.noteSite -> @FactCollector.noteSite
   callee +12:9 isAtomicArrayMethod -> @isAtomicArrayMethod
   callee +13:7 FactCollector.noteSite -> @FactCollector.noteSite
-  local +18:13 guard: FunctionSig | null (const)
-  local +19:13 forward: Node | null (const)
-  local +20:13 forwards: boolean (const)
-  callee +21:87 isWindowGuard -> @isWindowGuard
-  callee +22:7 FactCollector.noteSite -> @FactCollector.noteSite
-  local +28:13 guard: FunctionSig | null (const)
-  local +29:13 forward: Node | null (const)
-  local +30:13 forwards: boolean (const)
-  callee +31:87 isFaultGuard -> @isFaultGuard
-  local +32:13 checked: CheckedProgram (const)
-  local +33:13 settled: boolean (const)
-  callee +35:9 faultProven -> @faultProven
-  callee +36:9 faultLiteralProven -> @faultLiteralProven
-  callee +37:7 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +41:9 isCallerContract -> @isCallerContract
-  callee +42:7 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +44:5 FactCollector.noteContractBreak -> @FactCollector.noteContractBreak
-  callee +45:5 FactCollector.noteSite -> @FactCollector.noteSite
-function FactCollector.noteContractBreak(this: FactCollector, node: Node, callee: FunctionSig, proven: boolean): void -> @FactCollector.noteContractBreak [method]
+  local +17:9 windowHeld: boolean (let)
+  local +19:13 guard: FunctionSig | null (const)
+  local +20:13 forward: Node | null (const)
+  local +21:13 forwards: boolean (const)
+  callee +22:87 isWindowGuard -> @isWindowGuard
+  callee +24:7 FactCollector.noteSite -> @FactCollector.noteSite
+  local +29:9 faultHeld: boolean (let)
+  local +31:13 guard: FunctionSig | null (const)
+  local +32:13 forward: Node | null (const)
+  local +33:13 forwards: boolean (const)
+  callee +34:87 isFaultGuard -> @isFaultGuard
+  local +35:13 checked: CheckedProgram (const)
+  local +36:13 settled: boolean (const)
+  callee +38:9 faultProven -> @faultProven
+  callee +39:9 faultLiteralProven -> @faultLiteralProven
+  callee +41:7 FactCollector.noteSite -> @FactCollector.noteSite
+  callee +45:9 isCallerContract -> @isCallerContract
+  callee +46:7 FactCollector.noteSite -> @FactCollector.noteSite
+  callee +48:5 FactCollector.noteContractBreak -> @FactCollector.noteContractBreak
+  callee +49:5 FactCollector.noteSite -> @FactCollector.noteSite
+function FactCollector.noteContractBreak(this: FactCollector, node: Node, callee: FunctionSig, proven: boolean, windowHeld: boolean, faultHeld: boolean): void -> @FactCollector.noteContractBreak [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
+  escaping: faultHeld windowHeld
   calls: ContractBreak.constructor contractViolation isCallerContract nish_alloc_struct nish_array_grow nish_panic_index
   pointer this: size=72 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=contractViolation#2 ContractBreak.constructor#1
