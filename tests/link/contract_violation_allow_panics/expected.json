@@ -1,0 +1,1 @@
+{"file":"tests/link/contract_violation_allow_panics/main.ts","line":13,"column":33,"endLine":13,"endColumn":44,"severity":"error","code":"NL2828","message":"this call always panics: its constant arguments break the contract of `deflate`, whose test `level > 9` holds for `level = 12`"}

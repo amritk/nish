@@ -1,12 +1,7 @@
 // A SETTINGS_HEADER_TABLE_SIZE is unsigned on the wire, so a negative limit
-// can only be the program's mistake, and it panics.
-//
-// It panics, on stderr, with
-//
-//     HpackDecoder.setSettingsLimit: a limit of -1
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// can only be the program's mistake, and it panics. A constant `-1` breaks
+// that contract at compile time, so the call is refused with NL2828
+// (docs/LANGUAGE.md, "Contracts a call must meet").
 import { HpackDecoder } from "nish/net/hpack";
 
 export const main = (): i32 => {

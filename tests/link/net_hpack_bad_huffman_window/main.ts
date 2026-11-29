@@ -1,12 +1,8 @@
 // The Huffman primitives take a window too, and refuse one outside the
-// buffer the same way, here with a negative offset.
-//
-// It panics, on stderr, with
-//
-//     hpackHuffmanDecode: the window is outside its buffer
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// buffer the same way, here with a negative offset. The offset is a
+// constant, so the call breaks `hpackHuffmanDecode`'s contract at compile
+// time and is refused with NL2828 (docs/LANGUAGE.md, "Contracts a call must
+// meet"); a run-time offset still panics.
 import { HpackHuffman, hpackHuffmanDecode } from "nish/net/hpack";
 
 export const main = (): i32 => {

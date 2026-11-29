@@ -1,0 +1,1 @@
+main.ts:7:18: error: this call always panics: its constant arguments break the contract of `Framebuffer.constructor`, whose test `height < 0` holds for `height = -3`

@@ -1,0 +1,1 @@
+main.ts:9:3: error: this call always panics: its constant arguments break the contract of `Framebuffer.resize`, whose test `toI64(width) * toI64(height) > 2147483647` holds for `width = 65536, height = 65536`

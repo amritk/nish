@@ -1,11 +1,7 @@
-// The header-list limit is the caller's number, so a negative one panics.
-//
-// It panics, on stderr, with
-//
-//     HpackDecoder: a header-list limit of -1
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// The header-list limit is the caller's number, so a negative one panics. A
+// constant `-1` breaks that contract at compile time, so the constructor
+// call is refused with NL2828 (docs/LANGUAGE.md, "Contracts a call must
+// meet").
 import { HpackDecoder } from "nish/net/hpack";
 
 export const main = (): i32 => {

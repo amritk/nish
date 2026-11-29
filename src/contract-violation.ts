@@ -9,10 +9,14 @@
 // included), a builtin `toI32` or `toI64` of one, a folded integer module
 // constant, or the `.length` of an array literal, a constant table or a
 // module storage. Anything else is unknown, and an unknown operand makes its
-// comparison unknown: unknown is never an error. A fault guard's argument is
-// constant when it is an inline literal or a module constant bound to one,
-// and the call is refused only where the fault function, run at compile time
-// (`evaluateFault`), answers a non-empty string.
+// comparison unknown: unknown is never an error. The fold is this module's own
+// rather than `src/bounds.ts`'s `constantValue`, which needs a bounds walk the
+// facts walk has not got and reads only non-negative values, where a negative
+// constant is the commonest break. A fault guard's argument is constant when
+// it is an inline literal, or a steady `const` local or module constant bound
+// to one (`literalArgument`, as S2's proof reads it), and the call is refused
+// only where the fault function, run at compile time (`evaluateFault`),
+// answers a non-empty string.
 
 import { isBuiltinConversion, unwrapBoundsParens } from "./bounds"
 import {
@@ -29,6 +33,7 @@ import {
   ATOM_WIDTH,
   isCallerContract,
 } from "./caller-contract"
+import { literalArgument } from "./fault-contract"
 import { evaluateFault, faultLiteralValue } from "./fault-eval"
 import { Node, NodeKind } from "./nodes"
 import { CheckedProgram, FunctionSig } from "./program"
@@ -167,7 +172,7 @@ const binding = (name: string, value: Known): string => `${name} = ${value.value
 
 /** The contract message for `callee`: `test` holds for `bindings`. */
 const brokenContract = (callee: FunctionSig, test: string, bindings: string): string =>
-  `this call breaks \`${callee.name}\`'s contract: \`${test}\` holds for \`${bindings}\``
+  `this call always panics: its constant arguments break the contract of \`${callee.sourceName}\`, whose test \`${test}\` holds for \`${bindings}\``
 
 /** The comparison text a constant shape writes, `p op C`. */
 const constantTest = (shape: i32, p: string, c: i64): string => {
@@ -245,7 +250,8 @@ const contractBroken = (program: CheckedProgram, call: Node, callee: FunctionSig
         continue
       }
       const qName = paramName(callee, q)
-      const both = `${binding(pName, pv)}, ${binding(qName, qv)}`
+      // A square (`digits * digits`) names its one parameter once.
+      const both = p === q ? binding(pName, pv) : `${binding(pName, pv)}, ${binding(qName, qv)}`
       if (shape === ATOM_BEFORE && pv.value < qv.value) {
         return brokenContract(callee, `${pName} < ${qName}`, both)
       }
@@ -339,24 +345,13 @@ const windowBroken = (program: CheckedProgram, call: Node, callee: FunctionSig):
   return null
 }
 
-/** The literal a fault guard's checked argument is: inline, or a module constant's initializer; else null. */
-const faultLiteralOf = (program: CheckedProgram, node: Node): Node | null => {
-  if (node.kind !== NodeKind.Ident) {
-    return node
-  }
-  if (program.nodeLocals[node.id] !== null) {
-    return null
-  }
-  const constant = program.nodeConstants[node.id]
-  if (constant === null || constant.decl.kind !== NodeKind.VarDecl) {
-    return null
-  }
-  const init = constant.decl.children[2]
-  return init.kind === NodeKind.Ident || init.kind === NodeKind.Object ? null : init
-}
-
 /** The message for `call`'s fault guard, when its fault function answers non-empty on the literal argument. */
-const faultBroken = (program: CheckedProgram, call: Node, callee: FunctionSig): string | null => {
+const faultBroken = (
+  program: CheckedProgram,
+  caller: FunctionSig,
+  call: Node,
+  callee: FunctionSig
+): string | null => {
   const fault = callee.fault
   const args = argumentsOf(call)
   if (
@@ -368,7 +363,7 @@ const faultBroken = (program: CheckedProgram, call: Node, callee: FunctionSig): 
     return null
   }
   const type = fault.paramTypes[0]
-  const literal = faultLiteralOf(program, args[callee.faultAt])
+  const literal = literalArgument(program, caller, args[callee.faultAt], type)
   if (literal === null) {
     return null
   }
@@ -385,17 +380,19 @@ const faultBroken = (program: CheckedProgram, call: Node, callee: FunctionSig): 
   if (answer === null || answer.length === 0) {
     return null
   }
-  return `\`${callee.name}\` refuses this argument: ${answer}`
+  return `this call always panics: the fault guard of \`${callee.sourceName}\` refuses its constant argument: ${answer}`
 }
 
 /**
- * The error `call` into `callee` earns, in `program`, because its constant
- * arguments break the callee's caller contract, window or fault guard; null
- * when they meet it or when any operand is unknown. The same call answers the
- * same each time it is asked.
+ * The error `call` into `callee`, made from `caller` in `program`, earns
+ * because its constant arguments break the callee's caller contract, window
+ * or fault guard (NL2828, or NL2829 for a fault guard); null when they meet it
+ * or when any operand is unknown. The same call answers the same each time it
+ * is asked.
  */
 export const contractViolation = (
   program: CheckedProgram,
+  caller: FunctionSig,
   call: Node,
   callee: FunctionSig
 ): string | null => {
@@ -406,10 +403,21 @@ export const contractViolation = (
     }
   }
   if (callee.fault !== null) {
-    const broken = faultBroken(program, call, callee)
+    const broken = faultBroken(program, caller, call, callee)
     if (broken !== null) {
       return broken
     }
   }
   return isCallerContract(callee) ? contractBroken(program, call, callee) : null
+}
+
+/** A call `contractViolation` refuses: where it is, and the error it earns. */
+export class ContractBreak {
+  node: Node
+  message: string
+
+  constructor(node: Node, message: string) {
+    this.node = node
+    this.message = message
+  }
 }

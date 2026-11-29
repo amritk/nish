@@ -1,5 +1,6 @@
 // A binary int array parameter whose window starts before its array panics
-// rather than reading outside it.
+// rather than reading outside it; a constant `-1` breaks that contract at
+// compile time, so the call is refused with NL2828.
 // docs/security/postgres.md, panic sites.
 import { PG_READY, PgConfig, PgConnection } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";

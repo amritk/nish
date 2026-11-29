@@ -1,0 +1,1 @@
+main.ts:46:3: error: this call always panics: its constant arguments break the contract of `PgConnection.paramInt8Array`, whose test `count < 0` holds for `count = -1`

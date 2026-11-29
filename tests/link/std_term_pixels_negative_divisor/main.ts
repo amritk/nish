@@ -1,4 +1,5 @@
-// `nish/term-pixels`: scaling by a divisor below 1 panics.
+// `nish/term-pixels`: scaling by a divisor below 1 panics; a constant `0` is
+// refused at compile time with NL2828.
 import { Framebuffer, scaleFramebuffer } from "nish/term-pixels"
 
 export const main = (): i32 => {

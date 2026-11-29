@@ -1,12 +1,8 @@
 // A writer refuses to write a frame its reader must refuse, and the frames
 // only a program can get wrong — DATA on stream 0, which no peer may accept
-// (RFC 9113 §6.1) — are the program's mistake, so it panics. It panics, on
-// stderr, with
-//
-//     http2WriteData: DATA on stream 0
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// (RFC 9113 §6.1) — are the program's mistake, so it panics. A constant
+// stream 0 breaks `http2WriteData`'s contract at compile time, so the call is
+// refused with NL2828 (docs/LANGUAGE.md, "Contracts a call must meet").
 import { http2WriteData } from "nish/net/http2-frame";
 
 export const main = (): i32 => {

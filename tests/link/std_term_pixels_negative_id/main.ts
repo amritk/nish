@@ -1,4 +1,5 @@
-// `nish/term-pixels`: a kitty image id below 1 panics; kitty reserves 0.
+// `nish/term-pixels`: a kitty image id below 1 panics, as kitty reserves 0; a
+// constant `0` is refused at compile time with NL2828.
 import { Framebuffer, PixelBytes, PixelRect, kittyDelete, kittyFrame } from "nish/term-pixels"
 
 export const main = (): i32 => {

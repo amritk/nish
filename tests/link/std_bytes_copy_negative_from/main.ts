@@ -1,10 +1,9 @@
-// `nish/bytes`'s `copyBytes` with a negative source offset: the call panics
-// before any byte of the destination is written. This fails if the contract's
-// `from < 0` clause is dropped (std/bytes.ts): the two window clauses alone let
-// this call through. No `--deny-panics` case can pin this clause, since a
-// caller that proves a window has proved its count and offset non-negative too
-// (`src/caller-contract.ts`). `std_bytes_copy_outside` is a source window past
-// its end.
+// `nish/bytes`'s `copyBytes` with a constant negative source offset: the call
+// breaks the contract's `from < 0` clause at compile time, so it is refused
+// with NL2828, naming that clause (docs/LANGUAGE.md, "Contracts a call must
+// meet"). This fails if the clause is dropped (std/bytes.ts): the two window
+// clauses alone let this call through. `std_bytes_copy_outside` is a source
+// window past its end.
 import { copyBytes } from "nish/bytes"
 
 export const main = (): i32 => {

@@ -1,0 +1,1 @@
+main.ts:11:3: error: this call always panics: its constant arguments break the contract of `hpackEncodeInteger`, whose test `prefixBits > 8` holds for `prefixBits = 9`

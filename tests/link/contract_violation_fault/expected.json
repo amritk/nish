@@ -1,0 +1,1 @@
+{"file":"tests/link/contract_violation_fault/main.ts","line":17,"column":3,"endLine":17,"endColumn":16,"severity":"error","code":"NL2829","message":"this call always panics: the fault guard of `checkSlots` refuses its constant argument: Pool: the slot count is not positive"}

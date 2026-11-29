@@ -1,0 +1,1 @@
+{"file":"tests/link/contract_violation_window/main.ts","line":16,"column":3,"endLine":16,"endColumn":34,"severity":"error","code":"NL2828","message":"this call always panics: its constant arguments break the contract of `checkWindow`, whose test `len > buf.length - off` holds for `off = 3, buf.length = 4, len = 2`"}

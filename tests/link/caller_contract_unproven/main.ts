@@ -1,9 +1,8 @@
-// A caller contract one call does not prove (docs/LANGUAGE.md, "Panic sites").
-// `sum` panics when `[start, end)` is outside `xs`. `whole` proves its call,
-// but `9` is past the end of a buffer of four, so not every call into `sum`
-// is proven, and its `panic` stays its own: `--deny-panics` (`args`) refuses
-// it, and the call nothing proves reaches it as any call does.
-// `caller_contract_proven` is the same callee with every call proven.
+// A caller contract one call breaks (docs/LANGUAGE.md, "Contracts a call must
+// meet"). `sum` panics when `[start, end)` is outside `xs`. `whole` proves its
+// call, but `9` is past the end of a buffer of four, so that call always
+// panics and is refused with NL2828, naming the test and the values it holds
+// for. `caller_contract_proven` is the same callee with every call proven.
 const sum = (xs: i32[], start: i32, end: i32): i32 => {
   if (start < 0 || end < start || end > toI32(xs.length)) {
     panic("sum: the range is outside the array")

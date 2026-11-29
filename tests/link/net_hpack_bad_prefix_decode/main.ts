@@ -1,13 +1,8 @@
 // `hpackDecodeInteger` refuses a prefix outside 1 to 8 bits as
 // `hpackEncodeInteger` does, by panicking: the width is the program's, not
-// the peer's.
-//
-// It panics, on stderr, with
-//
-//     hpackDecodeInteger: a 0-bit prefix, outside 1 to 8
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// the peer's. A constant `0` breaks that contract at compile time, so the
+// call is refused with NL2828 (docs/LANGUAGE.md, "Contracts a call must
+// meet").
 import { HpackCursor, hpackDecodeInteger } from "nish/net/hpack";
 
 export const main = (): i32 => {

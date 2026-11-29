@@ -1,6 +1,7 @@
-// `nish/bytes` out of range: a big-endian 64-bit read at a negative offset
-// panics in its window guard, naming the offset as written, after a read from
-// the array's start has answered.
+// `nish/bytes` out of range: a big-endian 64-bit read at a constant negative
+// offset breaks the read's window guard at compile time, so the call is
+// refused with NL2828, naming the offset as written (docs/LANGUAGE.md,
+// "Contracts a call must meet").
 import { getU64BE } from "nish/bytes"
 
 export const main = (): i32 => {

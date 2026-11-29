@@ -1,5 +1,6 @@
 // A binary int array parameter with a negative count panics rather than
-// writing a negative array length.
+// writing a negative array length; a constant `-1` breaks that contract at
+// compile time, so the call is refused with NL2828.
 // docs/security/postgres.md, panic sites.
 import { PG_READY, PgConfig, PgConnection } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";

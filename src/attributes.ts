@@ -208,6 +208,7 @@ import {
 import { isCallerContract } from "./caller-contract"
 import { faultLiteralProven, faultProven, isFaultGuard } from "./fault-contract"
 import { isWindowGuard } from "./window-contract"
+import { ContractBreak, contractViolation } from "./contract-violation"
 
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
 const ARRAY_HEADER_BYTES: i32 = 24
@@ -946,6 +947,14 @@ export class FunctionFacts {
    * the build asks for them (`Options.recordsPanics`).
    */
   panicSites: PanicSite[]
+  /**
+   * WP96 S4: the calls of this body whose constant arguments break their
+   * callee's contract, window or fault guard (`contractViolation`), each once,
+   * in walk order. Collected whatever `Options.recordsPanics` says, because the
+   * error holds under `--allow-panics` too; `Compilation.reportContractBreaks`
+   * reports them.
+   */
+  contractBreaks: ContractBreak[]
   /** `clearRecursiveWillReturn`'s visit number, from 1; 0 until the walk reaches this function. */
   cycleOrder: i32
   /** The lowest visit number this function reaches back to, in the same walk. */
@@ -1045,6 +1054,7 @@ export class FunctionFacts {
     this.hoistedHeaders = []
     this.hoistedScopeStarts = []
     this.panicSites = []
+    this.contractBreaks = []
     this.callerProven = false
     this.forwardGuard = ""
     this.cycleOrder = 0
@@ -2295,7 +2305,28 @@ class FactCollector {
     if (isCallerContract(callee)) {
       this.noteSite(node, PANIC_CONTRACT, proven, "")
     }
+    this.noteContractBreak(node, callee, proven)
     this.noteSite(node, PANIC_CALL, false, callee.name)
+  }
+
+  /**
+   * WP96 S4: `node`'s call into `callee` when its constant arguments make the
+   * callee's contract, window or fault guard fire (`contractViolation`). A
+   * proven call cannot, and a node the walk meets again (a fused lookup's
+   * pieces) is kept once.
+   */
+  noteContractBreak(node: Node, callee: FunctionSig, proven: boolean): void {
+    if (proven || (callee.window.length === 0 && callee.fault === null && !isCallerContract(callee))) {
+      return
+    }
+    const breaks = this.facts.contractBreaks
+    if (breaks.length > 0 && breaks[breaks.length - 1].node === node) {
+      return
+    }
+    const message = contractViolation(this.unit.program, this.sig, node, callee)
+    if (message !== null) {
+      breaks.push(new ContractBreak(node, message))
+    }
   }
 
   /**
