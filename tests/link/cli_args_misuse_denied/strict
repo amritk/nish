@@ -1,0 +1,1 @@
+The default rule is what this program tests, under --deny-misuse, so the harness adds no flag.

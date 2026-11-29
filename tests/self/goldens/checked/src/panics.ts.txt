@@ -341,8 +341,8 @@ function callMayPanic(facts: FactsTable, may: boolean[], ordered: PanicSite[][],
   pointer ordered: size=0 writesThrough=true captured=false passedTo=heldMayPanic#2
   pointer site: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:28 heldMayPanic -> @heldMayPanic
-  callee +0:77 mayPanicAt -> @mayPanicAt
+  callee +0:7 heldMayPanic -> @heldMayPanic
+  callee +1:7 mayPanicAt -> @mayPanicAt
 function heldMayPanic(facts: FactsTable, may: boolean[], ordered: PanicSite[][], name: string): boolean -> @heldMayPanic
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -527,13 +527,12 @@ function keepSites(program: CheckedProgram, facts: FactsTable, may: boolean[], r
   pointer sig: size=336 writesThrough=false captured=false passedTo=contractCheck#0 sliceCheck#0 forwardSite#0 hostProof#1
   pointer f: size=464 writesThrough=false captured=false
   stackSites=2 stackLocals=2
-  local -36:9 sites: PanicSite[] (const)
-  local -35:9 named: StringSet (const)
-  callee -35:17 new StringSet -> @StringSet.constructor
-  local -29:9 check: Node | null (const)
-  callee -29:17 contractCheck -> @contractCheck
+  local -35:9 sites: PanicSite[] (const)
+  local -34:9 named: StringSet (const)
+  callee -34:17 new StringSet -> @StringSet.constructor
   local -28:9 held: Node | null (const)
-  callee -28:87 sliceCheck -> @sliceCheck
+  callee -28:62 contractCheck -> @contractCheck
+  callee -28:84 sliceCheck -> @sliceCheck
   local -27:14 site: PanicSite (const)
   callee -26:10 isCallSite -> @isCallSite
   callee -22:25 forwardSite -> @forwardSite
