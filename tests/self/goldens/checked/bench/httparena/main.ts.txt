@@ -52498,12 +52498,12 @@ function QpackEncoder.encodeLine(this: QpackEncoder, out: u8[], name: u8[], name
   callee +20:10 qpackWindowFits -> @nish.qpackWindowFits
   callee +20:54 qpackWindowFits -> @nish.qpackWindowFits
   local +25:11 nameCoded: i32 (const)
-  callee +25:49 qpackStringLength -> @nish.qpackStringLength
-  local +26:11 valueCoded: i32 (const)
-  callee +26:29 qpackStringLength -> @nish.qpackStringLength
-  callee +29:7 qpackPushInteger -> @nish.qpackPushInteger
-  callee +31:7 qpackPushString -> @nish.qpackPushString
-  callee +33:5 qpackPushString -> @nish.qpackPushString
+  callee +26:28 qpackStringLength -> @nish.qpackStringLength
+  local +27:11 valueCoded: i32 (const)
+  callee +27:29 qpackStringLength -> @nish.qpackStringLength
+  callee +30:7 qpackPushInteger -> @nish.qpackPushInteger
+  callee +32:7 qpackPushString -> @nish.qpackPushString
+  callee +34:5 qpackPushString -> @nish.qpackPushString
 function QpackEncoder.receiveDecoderStream(this: QpackEncoder, buf: u8[], off: i32, len: i32): i64 -> @nish.QpackEncoder.receiveDecoderStream [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
