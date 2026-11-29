@@ -428,7 +428,7 @@ export class TlsTranscript {
   private twin384: Sha384
   /** 32 for SHA-256, 48 for SHA-384. */
   private hashLength: i32
-  /** Set when a SHA-256 `update` was refused a window; `reset` clears it. */
+  /** Set when an `update` was refused a window; `reset` clears it. */
   private wasRefused: boolean
 
   /**
@@ -470,9 +470,11 @@ export class TlsTranscript {
    * @param len How many bytes, from `off`, to absorb.
    */
   update(data: u8[], off: i32, len: i32): void {
-    if (this.hashLength === SHA384_SIZE) {
-      this.sha384.update(data, off, len)
-    } else if (!this.sha256.update(data, off, len)) {
+    const fed: boolean =
+      this.hashLength === SHA384_SIZE
+        ? this.sha384.update(data, off, len)
+        : this.sha256.update(data, off, len)
+    if (!fed) {
       this.wasRefused = true
     }
   }
@@ -691,9 +693,9 @@ export const tlsMasterSecretInto = (
  * @param hashOff Where in `transcriptHash` the `hashLength` bytes of the hash start.
  * @param out Where `verify_data` is written. It goes on the wire, so it is plain.
  * @param at Where in `out` the HashLen bytes of `verify_data` start.
- * @returns `true` once `verify_data` is written; `false` when a SHA-256
- *   `transcriptHash` window lies outside its array, and what `out` holds is
- *   not a `verify_data` to send or accept.
+ * @returns `true` once `verify_data` is written; `false` when the
+ *   `transcriptHash` window or the `out` window lies outside its array, and
+ *   what `out` holds is not a `verify_data` to send or accept.
  */
 export const tlsFinishedVerifyDataInto = (
   kdf: HkdfScratch,
@@ -718,15 +720,17 @@ export const tlsFinishedVerifyDataInto = (
     TLS_SCHEDULE_FROM,
     hashLength
   )
-  let fed: boolean = true
+  let fed: boolean = false
   if (hashLength === SHA384_SIZE) {
-    kdf.sha384.begin(finishedKey, TLS_SCHEDULE_FROM, hashLength)
-    kdf.sha384.update(transcriptHash, hashOff, hashLength)
-    kdf.sha384.finishInto(out, at)
+    fed =
+      kdf.sha384.begin(finishedKey, TLS_SCHEDULE_FROM, hashLength) &&
+      kdf.sha384.update(transcriptHash, hashOff, hashLength) &&
+      kdf.sha384.finishInto(out, at)
   } else {
-    kdf.sha256.begin(finishedKey, TLS_SCHEDULE_FROM, hashLength)
-    fed = kdf.sha256.update(transcriptHash, hashOff, hashLength)
-    kdf.sha256.finishInto(out, at)
+    fed =
+      kdf.sha256.begin(finishedKey, TLS_SCHEDULE_FROM, hashLength) &&
+      kdf.sha256.update(transcriptHash, hashOff, hashLength) &&
+      kdf.sha256.finishInto(out, at)
   }
   secureZero(finishedKey)
   kdf.wipe()

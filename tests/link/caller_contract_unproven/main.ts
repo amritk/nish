@@ -14,7 +14,10 @@ const sum = (xs: i32[], start: i32, end: i32): i32 => {
 const whole = (xs: i32[]): i32 => sum(xs, 0, toI32(xs.length))
 
 export const main = (): i32 => {
+  // Read from an array, so the call breaks no constant contract the compiler
+  // refuses with NL2828: it stays a call nothing proves.
+  const hidden: i32[] = [9]
   const a = whole([1, 2, 3, 4])
-  const b = sum([1, 2, 3, 4], 1, 9)
+  const b = sum([1, 2, 3, 4], 1, hidden[0])
   return a > 0 && b > 0 ? 1 : 0
 }

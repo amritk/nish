@@ -1,11 +1,12 @@
-// Constant caller contracts one past their boundary (docs/LANGUAGE.md, "Panic
-// sites"). Each of `below` to `differs` tests its parameter with one of `<`,
-// `>`, `<=`, `>=`, `===` and `!==`, three written constant first, and its one
-// call passes the first value that makes the test true, so each `panic` stays
-// its own and `--deny-panics` (`args`) refuses all six (`expected.json`). A
-// proof loosened by one at any comparison drops one of those diagnostics.
-// `atMostOk` to `notEnd` are the mirrored forms and the `=== -1` disequality
-// proven: their calls make each test false, so none of them is refused.
+// Constant caller contracts one past their boundary (docs/LANGUAGE.md,
+// "Contracts a call must meet"). Each of `below` to `differs` tests its
+// parameter with one of `<`, `>`, `<=`, `>=`, `===` and `!==`, three written
+// constant first, and its one call passes the first value that makes the test
+// true, so the call always panics and is refused with NL2828, all six of them
+// (`expected.json`). A fold loosened by one at any comparison drops one of
+// those diagnostics. `atMostOk` to `notEnd` are the mirrored forms and the
+// `=== -1` disequality proven: their calls make each test false, so none of
+// them is refused.
 const END: i32 = -1
 
 const below = (n: i32): i32 => {

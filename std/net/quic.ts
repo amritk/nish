@@ -1456,12 +1456,14 @@ export const quicConnResetTokenInto = (
 ): boolean => {
   using _scope = arena()
   const tag: u8[] = new Array<u8>(32)
-  mac.begin(key, QUIC_CONN_FROM, toI32(key.length))
-  if (!mac.update(cid, at, length)) {
+  if (
+    !mac.begin(key, QUIC_CONN_FROM, toI32(key.length)) ||
+    !mac.update(cid, at, length) ||
+    !mac.finishInto(tag, QUIC_CONN_FROM)
+  ) {
     mac.wipe()
     return false
   }
-  mac.finishInto(tag, QUIC_CONN_FROM)
   for (let k: i32 = 0; k < QUIC_RESET_TOKEN_SIZE && k < toI32(tag.length); k += 1) {
     const i: i32 = quicConnAt(outAt, k, toI32(out.length))
     if (i < 0 || i >= toI32(out.length)) {
@@ -3961,6 +3963,8 @@ export class QuicConnection {
       counter[k] = toU8(toI32((sequence >> (toI64(7 - k) * 8)) & 255))
     }
     const tag: u8[] = new Array<u8>(32)
+    // Every window is a whole array (the seed, the 8-byte counter, the
+    // 32-byte tag), so none of the three answers `false`.
     mac.begin(this.cidSeed, QUIC_CONN_FROM, toI32(this.cidSeed.length))
     mac.update(counter, QUIC_CONN_FROM, toI32(counter.length))
     mac.finishInto(tag, QUIC_CONN_FROM)

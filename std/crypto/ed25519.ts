@@ -117,9 +117,6 @@ export const ED25519_PUBLIC_KEY_SIZE: i32 = 32
 /** The length in bytes of a signature, `R || S`. */
 export const ED25519_SIGNATURE_SIZE: i32 = 64
 
-/** Where a method call starts reading an array: its first byte. */
-const ED25519_FROM: i32 = 0
-
 /** Where the prefix starts in the seed's hash, and how long R, A and a scalar are. */
 const ED25519_HALF: i32 = 32
 
@@ -763,7 +760,8 @@ const ed25519ScalarCanonical = (s: u8[]): boolean => {
  */
 const ed25519Expand = (seed: u8[]): u8[] => {
   const hasher = new Sha512()
-  hasher.update(seed, ED25519_FROM, ED25519_SEED_SIZE)
+  // The whole seed: both callers have checked it is ED25519_SEED_SIZE bytes.
+  hasher.engine.absorbWhole(seed)
   const h: u8[] = hasher.digest()
   ed25519WipeHasher(hasher)
   // SHA-512's 64 bytes, as a literal the prover reads for h[0] and h[31].
@@ -778,9 +776,11 @@ const ed25519Expand = (seed: u8[]): u8[] => {
 /** k = SHA-512(R || A || M) mod L (§5.1.6 step 4, §5.1.7 step 2); public. */
 const ed25519Challenge = (r: u8[], pub: u8[], msg: u8[]): u8[] => {
   const hasher = new Sha512()
-  hasher.update(r, ED25519_FROM, ED25519_HALF)
-  hasher.update(pub, ED25519_FROM, ED25519_HALF)
-  hasher.update(msg, ED25519_FROM, toI32(msg.length))
+  // Each array whole: R and A are 32 bytes, from `ed25519Encode` or checked
+  // by `ed25519Verify`, and the message is the whole message signed.
+  hasher.engine.absorbWhole(r)
+  hasher.engine.absorbWhole(pub)
+  hasher.engine.absorbWhole(msg)
   const k: u8[] = new Array<u8>(32)
   ed25519Reduce(k, hasher.digest())
   return k
@@ -848,8 +848,10 @@ const ed25519SignExposed = (seed: u8[], msg: u8[]): u8[] | null => {
   const pub: u8[] = ed25519Encode(point, s)
 
   const nonceHasher = new Sha512()
-  nonceHasher.update(h, ED25519_HALF, ED25519_HALF)
-  nonceHasher.update(msg, ED25519_FROM, toI32(msg.length))
+  // The prefix, h's upper half: `false` only for an `h` shorter than its 64
+  // bytes, answered as `null` once everything is wiped below.
+  const prefixFed: boolean = nonceHasher.update(h, ED25519_HALF, ED25519_HALF)
+  nonceHasher.engine.absorbWhole(msg)
   const nonceWide: u8[] = nonceHasher.digest()
   ed25519WipeHasher(nonceHasher)
   const nonce: u8[] = new Array<u8>(32)
@@ -868,7 +870,7 @@ const ed25519SignExposed = (seed: u8[], msg: u8[]): u8[] | null => {
   ed25519WipeScratch(s)
 
   const sig: u8[] = new Array<u8>(64)
-  if (toI32(r.length) < 32 || toI32(sBytes.length) < 32) {
+  if (!prefixFed || toI32(r.length) < 32 || toI32(sBytes.length) < 32) {
     return null
   }
   for (let i: i32 = 0; i < 32; i++) {

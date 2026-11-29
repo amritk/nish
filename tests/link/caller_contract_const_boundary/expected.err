@@ -1,1 +1,1 @@
-main.ts:13:5: error: `panic` may panic here
+main.ts:91:18: error: this call breaks `below`'s contract: `n < 3` holds for `n = 2`
