@@ -280,7 +280,11 @@ const mirrored = (op: string): string => {
   return op === ">=" ? "<=" : op
 }
 
-/** `p op C` or `C op p`, a parameter against a constant, or null. `p < 0` is `ATOM_NEGATIVE`, as it always was. */
+/**
+ * `p op C` or `C op p`, a parameter against a constant, or null. `p < 0` is
+ * `ATOM_NEGATIVE`, which `impliesNonNegative` proves from a `.length` or a
+ * sum of non-negative ends, facts a range alone does not hold.
+ */
 const constantAtom = (
   program: CheckedProgram,
   sig: FunctionSig,

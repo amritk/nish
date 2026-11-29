@@ -3647,10 +3647,10 @@ const provesPrecondition = (walk: BoundsWalk, state: State, target: FunctionSig,
       k = k + ATOM_WIDTH
       continue
     }
+    const b = contractArg(args, atoms[k + 3], shift)
     if (p === null || !isQuietBound(walk, p) || (q !== null && !isQuietBound(walk, q))) {
       return false
     }
-    const b = contractArg(args, atoms[k + 3], shift)
     const w: Local | null = b === null ? null : holderOf(walk, b)
     if (shape === ATOM_NEGATIVE) {
       if (!impliesNonNegative(walk, state, p)) {

@@ -17137,7 +17137,8 @@ array or string one, `toI64(p) * toI64(q) > toI64(C)` for a decimal `C`
 no larger than `2147483647`, and `p < C`, `p > C`, `p <= C`, `p >= C`,
 `p === C` and `p !== C`, either side first (`C > p` is `p < C`), for `C` a
 decimal literal no larger than `2147483647`, `toI32` of one, or a module
-`const` of type `i32` the checker folds. A run may name a length first,
+`const` of type `i32` the checker folds; only the module `const` can be
+negative, since `-1` is a negation and not a literal. A run may name a length first,
 `const n: i32 = toI32(b.length)`, and read `n` for `toI32(b.length)` after
 it, or a product, `const a: i64 = toI64(p) * toI64(q)`, and read `a > C`;
 each name is new, never a parameter's. The run stops at the first statement
