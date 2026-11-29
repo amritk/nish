@@ -1,1 +1,2 @@
-cli-args: flag("--no-color <when>"): a global flag of that name is already declared
+api: cli-args: flag("--no-color <when>"): a global flag of that name is already declared
+Run 'api --help' for usage.

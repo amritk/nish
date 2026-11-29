@@ -1,0 +1,18 @@
+Deflater good: true
+Deflater negative off: true
+Deflater negative len: true
+Deflater past src: true
+Deflater negative at: true
+Deflater past out: true
+FixedDeflater good: true
+FixedDeflater negative off: true
+FixedDeflater past src: true
+FixedDeflater negative at: true
+FixedDeflater room past out: true
+FixedDeflater negative room: true
+Inflater past src: true
+Inflater input end before start: true
+Inflater past out: true
+Inflater history after op: true
+Inflater nothing written: true
+Inflater good: true
