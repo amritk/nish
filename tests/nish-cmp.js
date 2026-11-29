@@ -13451,6 +13451,12 @@ const CONTRACT_BREAKS_DECLARED = [
     "std_postgres_binary_window_start_panic",
     "std_term_pixels_negative_area",
     "std_term_pixels_negative_delete",
+    "std_term_pixels_negative_divisor",
+    "std_term_pixels_negative_id",
+    "std_term_pixels_negative_resize",
+    "std_term_pixels_negative_size",
+    "std_text_to_fixed_negative_digits",
+    "std_text_to_fixed_too_many_digits",
   ].map((name) => ({
     program: `tests/link/${name}/main.ts`,
     file: "exit",
