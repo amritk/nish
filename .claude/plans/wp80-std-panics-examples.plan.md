@@ -174,8 +174,8 @@ stages:
         content: Lower tests/std-panics.json to the new exact per-module counts and lower each instruction count that fell to CI's figure, with the before and after table in the PR body — see WP80 S8
         status: completed
   - id: s9-http-app-residual
-    title: WP80 S9 — what http-app still reaches in handler, static, http-compress and http1-codec, freeing http-app
-    goal: examples/http-app builds without --allow-panics - the try paths copy through tryCopyBytes, openHttpHandler refuses a bad limit before it builds a body decoder, and the chunk-size digit index is proved or answered with a Result - with no src/ change and no instruction count raised.
+    title: WP80 S9 — what http-app still reaches in handler, static, router, http-compress and http1-codec, freeing http-app
+    goal: examples/http-app builds without --allow-panics and std keeps no misuse - the router windows answer a Result, route ids are typed route handles, the http-compress windows and the openHttpHandler limit answer a Result, the chunk-size digit index is proved, the try paths copy through tryCopyBytes, and the param index is a typed route handle once WP96 S2 (#2501) reads a pattern's arity - with no instruction count raised.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js net && node tests/run.js net_static && node tests/run.js http-app && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js --no-sidecars
     issue: 2399
     todos:
@@ -183,13 +183,22 @@ stages:
         content: Route the try paths of std/net/handler.ts (HttpHandler.wait) and std/net/static.ts (StaticFiles.tryServeHandler) through tryCopyBytes instead of copyBytes, so copyBytes's range panic (std/bytes.ts:526:5) is not reached; std/bytes.ts itself is not changed - see WP80 S9
         status: pending
       - id: s9-decoder
-        content: Make openHttpHandler refuse a bad limit before it builds HttpBodyDecoder, or build it through a checked twin, so the constructor's limit panic (std/net/http-compress.ts:1150:7) is not reached from the Result form; a std/compress site still reached after that is reported, not fixed - it is outside this stage - see WP80 S9
+        content: Answer the http-compress windows and the HttpBodyDecoder limit with a Result (std/net/http-compress.ts, the 9 sites), and make openHttpHandler refuse a bad limit with its Result before it builds the decoder, so none of those panics is reached from the Result form; a std/compress site still reached after that is reported, not fixed - see WP80 S9
         status: pending
       - id: s9-chunk
-        content: Prove the chunk-size digit index of std/net/http1-codec.ts (:2536:5), or answer it with a Result the server already maps to a 400, never a made-up value - see WP80 S9
+        content: Prove the chunk-size digit index of std/net/http1-codec.ts (:2536:5) with the prover, or answer it with a Result the server already maps to a 400, never a made-up value and never misuse - see WP80 S9
+        status: pending
+      - id: s9-router
+        content: Answer the router window guards (routerOutside and the other window checks in std/net/router.ts, 7 sites) with a Result or a try twin, where Router.match and paramCount already have a checked form, instead of misuse - see WP80 S9
+        status: pending
+      - id: s9-routes
+        content: Replace the route ids Router.use and routerNoRoute take (std/net/router.ts, std/net/handler.ts, 7 and 1 sites) with typed route handles the router hands back, so an id outside the table cannot be written, with no misuse and no --deny-misuse link case - see WP80 S9
+        status: pending
+      - id: s9-params
+        content: Make the param index (HttpRequest.paramBound in std/net/handler.ts and HttpServerRequest.checkParam in std/net/http-server.ts) a typed route handle whose pattern arity the compiler reads, so req.param(2) on /users/:id is a build error; waits for WP96 S2 (#2501) for the pattern's arity, and keeps the existing tryParamStart and tryParamEnd Results for a computed index - see WP80 S9
         status: pending
       - id: s9-optout
-        content: Drop http-app's opt-out header, its smoke args and the ALLOW_PANICS its tests/run.js build passes, and every guide marker and sentence the stale opt-out check reports freed (docs/guide/using-nish/api-server.md among them) - see WP80 S9
+        content: Drop http-app's opt-out header, its smoke args and the ALLOW_PANICS its tests/run.js build passes, and every guide marker and sentence the stale opt-out check reports freed (docs/guide/using-nish/api-server.md among them), once the sites above that http-app reaches are gone - see WP80 S9
         status: pending
       - id: s9-pins
         content: Regenerate the pinned std/net line numbers, the checked goldens and docs/reference, and add the nish-cmp DECLARED and file exit entries the PR's IR moves need - see WP80 S9
@@ -198,22 +207,25 @@ stages:
         content: Lower tests/std-panics.json to the new exact per-module counts and lower each instruction count that fell to CI's figure, with the before and after table in the PR body; no count may rise - see WP80 S9
         status: pending
   - id: s11-gzip-window
-    title: WP80 S11 — gzipWindow as a window guard, freeing http-app
-    goal: std/compress/gzip.ts's gzipWindow is a window guard in the shape src/window-contract.ts records, so its callers discharge the check, and examples/http-app builds without --allow-panics, with no instruction count raised.
+    title: WP80 S11 — gzipWindow answers GZIP_ERR_WINDOW, the gzip limit and max become caller contracts
+    goal: std/compress/gzip.ts answers a window outside the buffer with GZIP_ERR_WINDOW from compress, decompress, feed and read instead of a panic, its limit and max checks are caller contracts against a constant once WP96 S1 (#2500) reads them, and the std-panics count falls instead of rising by 10, with no instruction count raised.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js gzip && node tests/run.js http-app && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js --no-sidecars
     issue: 2450
     todos:
-      - id: s11-guard
-        content: Respell gzipWindow (std/compress/gzip.ts:95) in the window-guard shape src/window-contract.ts records - const size i32 = toI32(buf.length), then off < 0 || len < 0 || off > size || len > size - off, then a panic with a literal message - so the site at :97:5 moves to its callers, and prove or Result each caller site the forward leaves unproven, never a made-up value - see WP80 S11
+      - id: s11-window
+        content: Make gzipWindow (std/compress/gzip.ts) answer GZIP_ERR_WINDOW from GzipCompressor.compress, GzipFixedCompressor.compress, GzipDecompressor.decompress, GzipReader.feed and GzipReader.read (and the GzipWriter calls that reach it) instead of panicking, and have http-compress tryDecode map the code, so the window call sites leave the count - see WP80 S11
+        status: pending
+      - id: s11-contract
+        content: Keep the limit check of GzipDecompressor.decompress and the max check of GzipReader.constructor as caller contracts against a constant the checker reads at each call; waits for WP96 S1 (#2500), and until it lands the two sites stay counted as unproven, never misuse - see WP80 S11
         status: pending
       - id: s11-optout
-        content: Drop examples/http-app's opt-out header, its // smoke - args --allow-panics line and the ALLOW_PANICS its tests/run.js build passes, and every docs/guide/using-nish/api-server.md marker and sentence the stale opt-out check reports freed - see WP80 S11
+        content: Drop examples/http-app's opt-out header, its // smoke - args --allow-panics line and the ALLOW_PANICS its tests/run.js build passes, and every docs/guide/using-nish/api-server.md marker and sentence the stale opt-out check reports freed, once S9 and this stage leave http-app no site - see WP80 S11
         status: pending
       - id: s11-pins
         content: Regenerate the pinned std/compress/gzip.ts line numbers, the checked goldens and docs/reference, and add the nish-cmp DECLARED and file exit entries the PR's IR moves need - see WP80 S11
         status: pending
       - id: s11-ratchet
-        content: Lower tests/std-panics.json to the new exact per-module counts and lower each instruction count that fell to CI's figure, with the before and after table in the PR body; no count may rise - see WP80 S11
+        content: Lower tests/std-panics.json to the new exact per-module counts, which fall because the window sites go, and lower each instruction count that fell to CI's figure, with the before and after table in the PR body; no count may rise - see WP80 S11
         status: pending
 ---
 
@@ -227,7 +239,12 @@ Examples unblocked: api-cli, tasks, histogram, histogram-atomic, merge-patch (S1
 
 ## Rules every stage of this package follows
 
-1. Remove or prove each site the way #2103 did. No `nish:unsafe`. No made-up-value guard (`if (i < len) x[i] else 0` invents a value and hides the bug). Return a Result where the failure is real (bad input, a short read). Give the compiler a bounds or overflow proof it accepts where the site is unreachable. An explicit `panic(...)` on the kept list stage S1 of `.claude/plans/std-panic-free.plan.md` records stays, with its reason. A wrap is spelled, never cast (owner's rule; `CLAUDE.md`, "A wrap is spelled, never cast"): no site is cleared by casting `i32` or `i64` arithmetic through `u32` or `u64` so that it wraps (`toI32(toU32(a) + toU32(b))`). Where the wrap would hide an overflow, prove the bound or return a Result. Where wrapping is the algorithm's answer (a hash multiply, a counter mod 2^32), write `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`, the one `nish:unsafe` use this rule allows, so every deliberate wrap is greppable. A value that is `u32` or `u64` all the way through wraps by its type and needs neither.
+1. **A std panic goes in this order, and std keeps no `misuse`.** Where no panic applies, remove or prove each site the way #2103 did. No `nish:unsafe`, and no made-up-value guard (`if (i < len) x[i] else 0` invents a value and hides the bug).
+   1. **A compile error, wherever the compiler can know.** Types: an `enum` parameter instead of an `i32` code, a `readonly` field, a builder or handle type (a typed route handle, a typed flag handle). Caller contract: the check stays in the callee in a shape the checker reads at each call (the `contract`, `window` and fault rules in `docs/LANGUAGE.md`), so a literal or constant argument proves it and any other call sits behind the caller's guard or is refused at build time. Total: the call gets a defined meaning. Comparisons against a constant and fault checks on a literal config are WP96 (#2499): S1 (#2500) and S2 (#2501).
+   2. **A `Result`** (or an error code, `null` or `false` where the module already answers that way) wherever the value comes from runtime data, state or timing: a window computed from a length, a stream id, call order on a live object, a handle that can go stale, the environment.
+   3. **No `misuse`.** A route parameter index past the route's arity is a typed route handle, and a read of an undeclared flag is a typed flag handle.
+
+   A slice, index, overflow or array-length site is a proof first; one the prover cannot reach is a prover gap and stays counted until the prover catches up, never `misuse` or `kept`. A stage whose sites need WP96 S1 or S2 waits for it; the type, total and Result work starts now. A wrap is spelled, never cast (owner's rule; `CLAUDE.md`, "A wrap is spelled, never cast"): no site is cleared by casting `i32` or `i64` arithmetic through `u32` or `u64` so that it wraps (`toI32(toU32(a) + toU32(b))`). Where the wrap would hide an overflow, prove the bound or return a Result. Where wrapping is the algorithm's answer (a hash multiply, a counter mod 2^32), write `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`, the one `nish:unsafe` use this rule allows, so every deliberate wrap is greppable. A value that is `u32` or `u64` all the way through wraps by its type and needs neither.
 2. Each PR lowers `tests/std-panics.json` to the new exact counts (`node tests/run.js std-panics` fails on a fall that is not written back).
 3. Drop every opt-out the PR makes unneeded: the example's header comment, its `// smoke: args --allow-panics`, the guide markers and their sentences. The stale opt-out check (`node tests/run.js performance`) fails otherwise.
 4. Regenerate every pinned `std/<file>.ts:LINE:COL` (`tests/link/*/expected.caps.json`, `tests/wordings/*.err`, `docs/reference/diagnostics/`; grep `std/<file>.ts:[0-9]`), the checked goldens (`node tests/self/goldens.js --update`) and the reference (`node scripts/gen-reference.mjs`).
@@ -291,17 +308,20 @@ The diagnostic names only the first site per call, so more std/bytes sites may a
 
 Owns: `std/bytes.ts`, the callers of its getters and setters that a pin or a proof moves (the DNS and postgres call sites among them), `docs/guide/using-nish/standard-library.md`, `examples/merge-patch.ts`, and its own entries in the shared files.
 
-## WP80 S9 — what http-app still reaches in handler, static, http-compress and http1-codec, freeing http-app
+## WP80 S9 — what http-app still reaches in handler, static, router, http-compress and http1-codec, freeing http-app
 
-Added on the owner's decision on #2128. #2370 (S8) freed file-server and prefork-server. http-app still reaches three sites, which its header names on dd2b7abb:
+Added on the owner's decision on #2128 and re-sorted under the panic order of rule 1: a compile error where the compiler can know, then a `Result`, and no `misuse`. #2370 (S8) freed file-server and prefork-server. The 27 sites #2399 lists (`bytes.ts:635`, `handler.ts` 7, `router.ts` 7, `http-compress.ts` 9, `http1-codec.ts` 3) go as follows:
 
-- `copyBytes`'s range panic (`std/bytes.ts:526:5`), through `HttpHandler.wait` and `StaticFiles.tryServeHandler`. The `try` paths call `tryCopyBytes` instead. `std/bytes.ts` belongs to S7, so this stage does not change it.
-- The limit panic of `HttpBodyDecoder`'s constructor (`std/net/http-compress.ts:1150:7`), through `openHttpHandler`. `openHttpHandler` refuses a bad limit before it builds the decoder, or builds it through a checked twin. If a `std/compress` decoder site is still reached after that, the worker reports it and does not fix it, because that file is outside this stage's Owns.
-- The chunk-size digit index (`std/net/http1-codec.ts:2536:5`), which every answer reaches. It gets a proof or a Result. It never gets a made-up value.
+- **Router windows become a `Result`.** The window guards of `std/net/router.ts` answer a `Result` or a `try` twin, where `Router.match` and `paramCount` already have a checked form.
+- **Route ids become typed route handles.** `Router.use` and `routerNoRoute` take a handle the router hands back, so an id outside the table cannot be written. No `misuse`, and no `--deny-misuse` link case.
+- **http-compress windows become a `Result`**, and so does `HttpBodyDecoder`'s limit: `openHttpHandler` refuses a bad limit with its Result before it builds the decoder. If a `std/compress` site is still reached after that, the worker reports it and does not fix it (S11 owns gzip).
+- **The chunk-size digit index (`std/net/http1-codec.ts:2536:5`) is a proof.** Where the prover cannot reach it, it answers a Result the server maps to a 400. It never gets a made-up value.
+- **`copyBytes`'s range panic (`std/bytes.ts:526:5`)** is not reached: the `try` paths of `HttpHandler.wait` and `StaticFiles.tryServeHandler` call `tryCopyBytes`. `std/bytes.ts` belongs to S7, so this stage does not change it.
+- **The param index is a typed route handle.** `req.param(2)` on a route whose pattern `/users/:id` has one parameter becomes a build error, because the handle carries the pattern's arity. Reading that arity at the call needs WP96 S2 (#2501), so this site waits for it; `tryParamStart` and `tryParamEnd` stay the `Result` forms for a computed index.
 
-Once they are gone, http-app's opt-out header, its smoke args and the `ALLOW_PANICS` its `tests/run.js` build passes are dropped, along with the guide markers the stale opt-out check reports freed. There is no `src/` change. A new export is public std API, so it lands with its doc comment, `@param`, `@returns` and reference page.
+The type, `Result` and proof work starts now. Once http-app reaches no site, its opt-out header, its smoke args and the `ALLOW_PANICS` its `tests/run.js` build passes are dropped, along with the guide markers the stale opt-out check reports freed. There is no `src/` change in this stage; the compiler work is WP96. A new export is public std API, so it lands with its doc comment, `@param`, `@returns` and reference page.
 
-Owns: `std/net/handler.ts`, `std/net/static.ts`, `std/net/http-compress.ts`, `std/net/http1-codec.ts`, `examples/http-app/**`, the guide pages of their markers (`docs/guide/using-nish/api-server.md`), and its own entries in the shared files. S9 runs at the same time as S10, and their Owns are disjoint.
+Owns: `std/net/handler.ts`, `std/net/static.ts`, `std/net/router.ts`, `std/net/http-compress.ts`, `std/net/http1-codec.ts`, `examples/http-app/**`, the guide pages of their markers (`docs/guide/using-nish/api-server.md`), and its own entries in the shared files. S9 runs at the same time as S10, and their Owns are disjoint.
 
 ## WP80 S10 — window contracts that forward from free functions, arrow consts and fixed-width lengths
 
@@ -333,12 +353,13 @@ Each new export is public std API, so it lands with its doc comment, its `@param
 
 `examples/multi` builds strict: its `square` answers a `Result`, with the overflow in the `Err` arm. The owner's later decision for the examples-strict run (#2385, `.claude/plans/examples-strict.plan.md`) replaced the earlier one to keep `--allow-panics` there.
 
-## WP80 S11 — gzipWindow as a window guard, freeing http-app
+## WP80 S11 — gzipWindow answers GZIP_ERR_WINDOW, the gzip limit and max become caller contracts
 
-Added on the owner's decision on #2399 (comment 7235889845). #2402 (S9) cleared http-app's sites in `std/net/{handler,static,http-compress,http1-codec}.ts`. One site is left, outside S9's scope: the panic in `gzipWindow` (`std/compress/gzip.ts:97:5`). Its body tests `off > toI32(buf.length) - len` and builds a template-literal message, so it is not the guard shape `src/window-contract.ts` records, and every call stays unproven at the caller. `examples/http-app/main.ts` keeps its opt-out naming that site, as do the two `allow-panics` markers in `docs/guide/using-nish/api-server.md`.
+Added on the owner's decision on #2399 and re-sorted under rule 1 on #2450. One site is left outside S9's scope: the panic in `gzipWindow` (`std/compress/gzip.ts`), which every gzip entry point reaches and which `examples/http-app/main.ts` still names in its opt-out. gzip already answers `GZIP_ERR_*` codes, so the window is a runtime value and takes the `Result` tier, not a respelled guard and not `misuse`:
 
-This stage respells `gzipWindow` in the guard shape: `const size: i32 = toI32(buf.length)`, then `if (off < 0 || len < 0 || off > size || len > size - off)`, then a `panic` with a literal message (the shape `bytesWindow` in `std/bytes.ts` uses since S7). Each caller (`GzipCompressor.compress`, `GzipFixedCompressor.compress`, `GzipDecompressor.decompress`, `GzipWriter.write`/`flush`/`finish`, `GzipReader.feed`/`read`) then carries the check, and a caller that tests its window discharges it. A caller site the forward leaves unproven gets a proof or a Result, never a made-up value. If a site outside `std/compress/gzip.ts` is still reached after that, the worker reports it and does not fix it.
+- **`gzipWindow` becomes `GZIP_ERR_WINDOW`** from `GzipCompressor.compress`, `GzipFixedCompressor.compress`, `GzipDecompressor.decompress`, `GzipReader.feed` and `GzipReader.read`, and from the `GzipWriter` calls that reach it. The window call sites drop out of `tests/std-panics.json`, so the count falls instead of rising by 10. http-compress's `tryDecode` maps the code.
+- **The `limit` and `max` checks become caller contracts against a constant.** `GzipDecompressor.decompress`'s `limit` and `GzipReader.constructor`'s `max` stay in the callee in the shape the checker reads at each call. Comparisons against a constant are WP96 S1 (#2500), so these two sites wait for it and stay counted as unproven until it lands.
 
 Once http-app reaches no site, its opt-out header, its `// smoke: args --allow-panics`, the `ALLOW_PANICS` its `tests/run.js` build passes and the guide markers and sentences the stale opt-out check reports freed are dropped. There is no `src/` change. Rule 6 holds: no count in `bench/instructions.json` may rise.
 
-Owns: `std/compress/gzip.ts`, `examples/http-app/**`, `docs/guide/using-nish/api-server.md`, this plan file (it adds this stage), and its own entries in the shared files (`tests/run.js`, `tests/allow-panics.js`, `tests/std-panics.json`, `tests/nish-cmp.js`, the pinned `std/compress/gzip.ts:LINE:COL` quotes, the checked goldens, `docs/reference/`).
+Owns: `std/compress/gzip.ts`, `std/net/http-compress.ts` (only the `tryDecode` mapping), `examples/http-app/**`, `docs/guide/using-nish/api-server.md`, and its own entries in the shared files (`tests/run.js`, `tests/allow-panics.js`, `tests/std-panics.json`, `tests/nish-cmp.js`, the pinned `std/compress/gzip.ts:LINE:COL` quotes, the checked goldens, `docs/reference/`).

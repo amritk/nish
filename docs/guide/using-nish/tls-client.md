@@ -24,7 +24,7 @@ so resolve a name first with [`nish/net/dns`](networking.md#names-nishnetdns).
 `serverName` is what the server is checked against and is sent as SNI unless
 it is an IP literal; it is always yours, never taken from the address.
 
-The examples on this page build with
+Most examples on this page build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do): they call TLS code
 in the standard library that keeps panic sites no proof removes yet. Their
 own code builds under the default: the first one tests each byte count
@@ -142,8 +142,7 @@ randomness: 32 random bytes for the ClientHello and a 32-byte private key per
 key-exchange group. Use a fresh key from a secure random source for every
 connection; the fixed bytes below are only for the example:
 
-<!-- allow-panics: calls `std/net/tls/client.ts` code that reaches `std/crypto/sha512.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { TLS_LEVEL_INITIAL } from "nish/net/tls";
 import { TLS_CLIENT_STATE_WAIT_SERVER_HELLO, TlsClient, TlsClientConfig } from "nish/net/tls/client";
@@ -236,8 +235,7 @@ to a root you trust, that the leaf names the server, and that
 chain, leaf first. Then call `authenticate(true)`, or `reject(alert)` to
 fail the connection with that alert sent:
 
-<!-- allow-panics: calls `std/net/tls/record-client.ts` code that reaches `std/crypto/sha512.ts` and `std/crypto/aes.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client";
 

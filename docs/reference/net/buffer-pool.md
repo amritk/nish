@@ -33,7 +33,8 @@ added:
   what preallocating every slot would have cost, so a full server behaves as
   it did before and a `take` can never fail for want of memory. Reaching it
   therefore means some buffer was not given back, and `take` panics rather
-  than allocating past it.
+  than allocating past it; `tryTake` answers `null` there, for a borrower
+  that can refuse its own work.
 - **Give-back zeroes what was used.** The borrower says how far into the
   buffer it wrote, and `give` zeroes `[0, used)` before the buffer goes on
   the free list, so nothing one connection wrote is readable by the next one
@@ -75,9 +76,10 @@ class BufferPool
 
 | Member | |
 | --- | --- |
-| `new BufferPool(name: string, size: i32, ceiling: i32)` | An empty pool: it makes nothing until the first `take`. `name` is what its panics print (the owner's type and field reads best, `"Http2TlsServer.output"`). Panics, naming the pool, unless `size` is above 0 and `ceiling` at least 1: a pool of neither makes a buffer nobody can use or none at all. |
+| `new BufferPool(name: string, size: i32, ceiling: i32)` | An empty pool: it makes nothing until the first `take`. `name` is what its panics print (the owner's type and field reads best, `"Http2TlsServer.output"`). A `size` of 0 lends empty buffers. A `ceiling` at or below 0, or a `size` below 0, lends none: every `tryTake` answers `null`, and `take` panics as it does at the ceiling. |
 | `made: i32` | How many buffers the pool has made: its high-water mark, since it never frees one. |
 | `give(buf: u8[], used: i32): void` | Takes back a buffer `take` lent, after zeroing `buf[0 .. used)` with a plain fill. `used` is how far the borrower wrote: the zeroing promises nothing about bytes past it. For bytes that were never secret; a buffer that held plaintext or keys under TLS goes back through `giveSecret`.<br><br>Panics when `buf` is not `size` bytes, when `used` is outside `0 .. size`, or when nothing is lent. |
 | `giveSecret(buf: u8[], used: i32): void` | `give` for a buffer that held secret bytes: the zeroing is `secureZero`, whose stores no optimisation removes, where `give`'s fill is an ordinary store `-O2` may drop once nothing reads the buffer again. `secureZero` clears a whole array, so this zeroes all `size` bytes whenever `used` is above 0, and costs nothing for a buffer that was never written.<br><br>Panics as `give` does. |
 | `lent(): i32` | How many buffers are lent now: made, less those waiting on the free list. |
-| `take(): u8[]` | A buffer of `size` bytes: the one given back last, or a new one, all zeros, while fewer than `ceiling` exist. Every byte a previous borrower reported as used reads 0; bytes past that extent are as it left them, which is nothing when the borrower kept its promise.<br><br>Panics when all `ceiling` buffers are lent: the ceiling is what every slot holding a buffer at once would need, so one more means a buffer was never given back. |
+| `take(): u8[]` | A buffer of `size` bytes: the one given back last, or a new one, all zeros, while fewer than `ceiling` exist. Every byte a previous borrower reported as used reads 0; bytes past that extent are as it left them, which is nothing when the borrower kept its promise.<br><br>Panics when all `ceiling` buffers are lent: the ceiling is what every slot holding a buffer at once would need, so one more means a buffer was never given back. `tryTake` answers `null` there instead. |
+| `tryTake(): u8[] \| null` | `take` for a borrower that can refuse its own work: a buffer as `take` lends it, or `null` when all `ceiling` buffers are lent or `size` is below 0, with nothing made. |

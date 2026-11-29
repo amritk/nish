@@ -210,7 +210,9 @@ export const base64Encode = (bytes: u8[]): string => {
   // A longer length saturates to the largest `i32` under `--number-mode f64`,
   // which `base64EncodedLength` refuses, as it does any count past 1,610,612,733.
   const n: i32 = toI32(bytes.length)
-  const out: u8[] = new Array<u8>(base64EncodedLength(n))
-  const end: i32 = base64EncodeInto(bytes, 0, n, out, 0)
-  return String.fromBytes(out, 0, end)
+  // The encoding fills `out` exactly, so its length is where the string ends.
+  const length: i32 = base64EncodedLength(n)
+  const out: u8[] = length > 0 ? new Array<u8>(length) : []
+  base64EncodeInto(bytes, 0, n, out, 0)
+  return String.fromBytes(out, 0, toI32(out.length))
 }

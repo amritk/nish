@@ -165,7 +165,7 @@ function qcCrypto(offset: i64, data: u8[]): u8[] -> @qcCrypto [exported]
   callee +1:3 quicPushCrypto -> @nish.quicPushCrypto
   callee +1:37 n32 -> @n32
 function qcSeal(keys: QuicKeys | null, header: u8[] | null, pn: i64, payload: u8[]): u8[] -> @qcSeal
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.quicSealPacket
   escaping: pn
   calls: nish.quicSealPacket
@@ -244,7 +244,7 @@ function qcRetried(c: QcClient, retryScid: u8[], token: u8[]): void -> @qcRetrie
   callee +4:22 quicKeysOf -> @quicKeysOf
   callee +5:21 quicKeysOf -> @quicKeysOf
 function qcShortWith(c: QcClient, keys: QuicKeys | null, keyPhase: boolean, pn: i64, payload: u8[]): u8[] -> @qcShortWith [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via qcSeal
   escaping: keyPhase pn
   calls: n32 nish.quicShortHeader qcSeal

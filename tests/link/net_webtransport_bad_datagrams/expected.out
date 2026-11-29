@@ -1,1 +1,3 @@
 the defaults make a connection: true
+refused, closing: yes
+Http3Connection: WebTransport needs QUIC datagrams, and the QUIC maxDatagramFrameSize is 0

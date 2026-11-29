@@ -7,7 +7,7 @@ issue: 2151
 stages:
   - id: s1-wrappers
     title: WP84 S1 — checksum, zlib and gzip
-    goal: The checksum and container sites are cleared; the deflate and inflate benches land first and are baselined.
+    goal: The checksum and container sites are cleared; the deflate and inflate benches land first and are baselined. Waits for WP96 S1 (#2500) for the caller contract sites of `GzipDecompressor.decompress`, `GzipReader.constructor`.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js compress && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js
     issue: 2152
     todos:
@@ -25,7 +25,7 @@ stages:
         status: pending
   - id: s2-deflate
     title: WP84 S2 — deflate and inflate
-    goal: deflate.ts is cleared without raising the deflate or inflate count.
+    goal: deflate.ts is cleared without raising the deflate or inflate count. Waits for WP96 S1 (#2500) for the caller contract sites of `Deflater.constructor`.
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js compress && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js
     issue: 2153
     todos:
@@ -89,12 +89,21 @@ Examples unblocked: none named.
 
 ## Rules every stage of this package follows
 
-1. Remove or prove each site the way #2103 did. No `nish:unsafe`. No made-up-value guard (`if (i < len) x[i] else 0` invents a value and hides the bug). Return a Result where the failure is real (bad input, a short read). Give the compiler a bounds or overflow proof it accepts where the site is unreachable. An explicit `panic(...)` on the kept list stage S1 of `.claude/plans/std-panic-free.plan.md` records stays, with its reason. A `u32`-cast wrapping sum (`toI32(toU32(a) + toU32(b))`), or a mask or loop cap no wider than a maximum an invariant assumes (`per[l] & 511`, `depth < 288`), is a made-up-value guard, not a proof: when the invariant breaks it answers a wrong value instead of failing, and the site leaves the panic count without the compiler proving anything. Use a bound `src/bounds.ts` proves only where the sum really cannot overflow; where it can, return a Result (owner's decision on #2219). A wrap that is the intended answer, such as a hash multiply, is not a guard, but it is spelled, never cast: on an `i32` or `i64` it is `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`, the one `nish:unsafe` use this rule allows, and a value that is `u32` all the way through (a little-endian load, a checksum) wraps by its type (owner's rule; `CLAUDE.md`, "A wrap is spelled, never cast").
+1. **The panic order is WP80's rule 1** ([wp80-std-panics-examples.plan.md](wp80-std-panics-examples.plan.md)): a compile error where the compiler can know (types, a caller contract, a total call), then a `Result`, and no `misuse` and no `kept` panic. A slice, index, overflow or array-length site is a proof first, and a prover gap stays counted. A wrap is spelled, never cast (`CLAUDE.md`). The compiler work is WP96 (#2499): comparisons against a constant are S1 (#2500), a fault check on a literal config is S2 (#2501). A `u32`-cast wrapping sum (`toI32(toU32(a) + toU32(b))`), or a mask or loop cap no wider than a maximum an invariant assumes (`per[l] & 511`, `depth < 288`), is a made-up-value guard, not a proof: when the invariant breaks it answers a wrong value instead of failing, and the site leaves the panic count without the compiler proving anything. Use a bound `src/bounds.ts` proves only where the sum really cannot overflow; where it can, return a Result (owner's decision on #2219). A wrap that is the intended answer is spelled `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`, never cast through `u32`.
 2. Each PR lowers `tests/std-panics.json` to the new exact counts (`node tests/run.js std-panics` fails on a fall that is not written back).
 3. Drop every opt-out the PR makes unneeded: the example's header comment, its `// smoke: args --allow-panics`, the guide markers and their sentences. The stale opt-out check (`node tests/run.js performance`) fails otherwise.
 4. Regenerate every pinned `std/<file>.ts:LINE:COL` (`tests/link/*/expected.caps.json`, `tests/wordings/*.err`, `docs/reference/diagnostics/`; grep `std/<file>.ts:[0-9]`), the checked goldens (`node tests/self/goldens.js --update`) and the reference (`node scripts/gen-reference.mjs`).
 5. Declare nish-cmp moves: `DECLARED` entries in `tests/nish-cmp.js` for every corpus program whose IR moves, and `file: "exit"` entries for a program that flips between refused and compiled or calls a new `std/` export (the seed refuses it). Run nish-cmp locally with `MAX_ROWS` raised in an uncommitted scratch copy to see every row.
 6. Performance must improve as the work goes. A PR that removes a panic site may not raise any count in `bench/instructions.json` (`CLAUDE.md`, "Definition of done"); a count that falls is lowered in that PR. Where a proof needs a slower form, teach the prover instead, as #2303 did for `new Array` lengths and slice ranges; only where that cannot be done is the raise recorded in the file's `raises`, with a measured reason (`node bench/run.mjs --instructions --update --raise <row> --why "..."`; `bench/README.md`, "Raising a baseline"). CI's `lint` job compares every row against the merge-base's file and fails on a raise `raises` does not record. Every new or lowered count is taken from the table CI's runner prints (the instructions check in the bench shard), never from a local cachegrind run, and `bench/instructions.json` is never lowered from a local run. Each PR body shows the before and after table.
+
+## The tier each former kept panic takes
+
+Each function below held an explicit panic the old policy kept as a caller's contract. Under WP80's rule 1 it takes one of these tiers, and none stays as `misuse` or `kept`.
+
+- **caller contract (waits for WP96 S1 (#2500))**, the check stays in the callee as a caller contract: `GzipDecompressor.decompress`, `GzipReader.constructor`, `Deflater.constructor`.
+- **Result**, an error code, `null`, `false` or a `Result`: `checksumWindow`, `gzipWindow`, `GzipReader.commit`, `GzipReader.read`, `zlibWindow`, `ZlibDecompressor.decompress`, `deflateWindow`, `Inflater.inflate`.
+
+The types, total, `Result` and proof work starts now; a stage's caller-contract and compile-time-config sites wait for the WP96 stage named in its section.
 
 ## Stages
 
@@ -104,6 +113,8 @@ The checksum and container sites are cleared; the deflate and inflate benches la
 
 Sites as of 071ed014 (152): compress/checksum 27, compress/zlib 22, compress/gzip 103. Kinds: overflow 96, index 36, panic 16, divide 2, array-length 2.
 
+Waits for WP96 S1 (#2500) for the caller contract sites of `GzipDecompressor.decompress`, `GzipReader.constructor`.
+
 Explicit panics to fix, not kept (their reasons were internal invariants or unreachable guards, not a contract the doc states): `Crc32.update`, `GzipWriter.write`, `GzipWriter.flush`, `GzipWriter.finish`.
 
 ### S2 — deflate and inflate
@@ -111,6 +122,8 @@ Explicit panics to fix, not kept (their reasons were internal invariants or unre
 deflate.ts is cleared without raising the deflate or inflate count.
 
 Sites as of 071ed014 (398): compress/deflate 398. Kinds: overflow 322, index 35, panic 31, range 7, array-length 3.
+
+Waits for WP96 S1 (#2500) for the caller contract sites of `Deflater.constructor`.
 
 Explicit panics to fix, not kept (their reasons were internal invariants or unreachable guards, not a contract the doc states): `deflateMatchLength`, `deflateRoom`, `inflateDouble`, `Deflater.addLiteral`, `Deflater.addMatch`, `Deflater.buildRle`, `Deflater.collectGreedy`, `Deflater.compressRange`, `Deflater.insert`, `Deflater.longest`, `Deflater.writeBlock`, `Deflater.writeSymbols`, `FixedDeflater.compress`, `Inflater.build`, `Inflater.constructor`, `Inflater.fill`, `Inflater.huffman`, `Inflater.readDynamic`, `deflateCanonical`, `deflateLengths`.
 
@@ -141,7 +154,7 @@ The 31 uses from before S2 are genuine unsigned operations (little-endian loads 
    - **An error result** wherever input can reach it. deflate.ts's Result is its negative `DEFLATE_ERR_*` code, which every decoder and `Deflater.compress` already answer; zlib and gzip pass it on. An existing code is used where one fits (`DEFLATE_ERR_HUFFMAN` for an impossible tree, `DEFLATE_ERR_OUTPUT_LIMIT` or `DEFLATE_NO_ROOM` for an oversized length). A new code gets a doc comment, its guide row and the reference regeneration.
    - **An `Inflater` or `Deflater` loop cap or mask** (`depth < 288`, `& 511`) becomes a proof that the bound holds, or a check that answers the error code when it would not. It never becomes a silent stop or truncation.
 
-   No site becomes a checked sum that can panic. `tests/std-panics.json`'s deflate row may not rise above S2's, and the kept list in it is unchanged.
+   No site becomes a checked sum that can panic: a sum that input can reach is a negative `DEFLATE_ERR_*` code (the Result tier of WP80's rule 1), and a sum no input can reach is a proof. `tests/std-panics.json`'s deflate row may not rise above S2's, and no kept panic is added to it.
 
 4. **Hot loops.** Rule 6 holds: no count in [`bench/instructions.json`](../../bench/instructions.json) may rise, and counts come only from CI's table. Hoist a check rather than add one per iteration: test a length or window once at a block or call boundary so the sums inside are provable from it. A site whose only form that fits the budget would be a wrap stops the stage and goes to the owner as a `needs-decision`. It is not shipped as a wrap.
 5. **Tests.** For each new error path, a `tests/run.js` compress check feeds a corrupt, truncated or oversized input that reached a former wrap site and asserts its code, failing when the guard is removed. Repeat the acceptance session's sweep from #2213 (16,304 corrupt or truncated streams through gzip, zlib and raw inflate: no wrong output, no panic) at the PR's head, and put its counts in the PR body.
@@ -156,6 +169,6 @@ Out of scope: the same idiom in other modules (`std/regex.ts` 111 at 3f5be0d7, `
 
 docs/guide/using-nish/compression.md states what gzip keeps today and that `compressBound` and `deflateBound` answer -1 past their largest `n`. This is WP84's acceptance criterion 8 from #2213. It does not depend on S3 and may land before it.
 
-- [`docs/guide/using-nish/compression.md`](../../docs/guide/using-nish/compression.md)`:17` says `nish/compress/gzip` "keeps panic sites no proof removes yet", and so do the `allow-panics` reasons at `:29`, `:95` and `:132`. Since S1 and S2, gzip keeps only its contract panics, as deflate does (the kept list in [`tests/std-panics.json`](../../tests/std-panics.json)). Rewrite the sentence and the three reasons to say so. Each reason still names what its snippet does: the guide check requires the reason line above every `--allow-panics` marker, and `performance` fails on a marker the snippet no longer needs.
+- [`docs/guide/using-nish/compression.md`](../../docs/guide/using-nish/compression.md)`:17` says `nish/compress/gzip` "keeps panic sites no proof removes yet", and so do the `allow-panics` reasons at `:29`, `:95` and `:132`. Since S1 and S2, gzip's remaining panics are its `limit` and `max` caller contracts, and WP80 S11 (#2450) turns its window panic into `GZIP_ERR_WINDOW`; deflate's remaining panic is its level contract. Rewrite the sentence and the three reasons to say so. Each reason still names what its snippet does: the guide check requires the reason line above every `--allow-panics` marker, and `performance` fails on a marker the snippet no longer needs.
 - The example at `:46` sizes its output with `new Array<u8>(compressBound(n))`, and `:58` calls `compressBound` "the most any level writes". Neither says that [`compressBound`](../../std/compress/deflate.ts) answers -1 for `n` past 2,146,664,726, or `deflateBound` past 2,146,664,744, as their doc comments do. Say it there, and what a caller does with a -1: refuse the body, or send it uncompressed, as COMP-20 in [`docs/security/compress.md`](../../docs/security/compress.md) records for `HttpCompressor`.
 - WP84's acceptance criterion 8 ("no stale opt-out; the guide states changed API; `performance` passes") is checked again at S4's head, and the PR body states the verdict.
