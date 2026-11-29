@@ -4,15 +4,18 @@ Deflater negative len: true
 Deflater past src: true
 Deflater negative at: true
 Deflater past out: true
+Deflater nothing written: true
 FixedDeflater good: true
 FixedDeflater negative off: true
 FixedDeflater past src: true
 FixedDeflater negative at: true
 FixedDeflater room past out: true
 FixedDeflater negative room: true
+FixedDeflater nothing written: true
 Inflater past src: true
 Inflater input end before start: true
 Inflater past out: true
 Inflater history after op: true
 Inflater nothing written: true
+Inflater nothing read: true
 Inflater good: true

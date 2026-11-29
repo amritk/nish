@@ -1492,11 +1492,12 @@ export class Cli {
    * @param style how the help's names and headings are painted; a style
    *   that is off gives plain text
    * @returns a fresh string, the whole page, built on each call; empty for a
-   *   handle no declaration answered
+   *   handle no declaration answered, whose mistake is kept for `parse`
    */
   helpText(handle: i32, style: Style): string {
     const c = this.commandAt("help", handle)
     if (c.isErr()) {
+      this.keep(c.error)
       return ""
     }
     return this.helpOf(c.value, style)

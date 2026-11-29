@@ -57,6 +57,16 @@ export const main = (): i32 => {
 
   const h = fresh()
   const page: string = h.helpText(42, new Style(false, false))
-  console.log(`helpText of a foreign handle: ${page.length === 0 ? "empty" : "a page"}, ${h.declarationError().length === 0 ? "no mistake" : "a mistake"}`)
+  console.log(`helpText of a foreign handle: ${page.length === 0 ? "empty" : "a page"}`)
+  report("helpText", h, VOID)
+
+  // A NO_HANDLE fed on into later calls answers no handle again and adds no
+  // mistake of its own: the first one, the group's, is still the one kept.
+  const chain = fresh()
+  const none: i32 = chain.group(42, "users", "Manage users")
+  const later: i32 = chain.flag(none, "--limit <n>", "at most n")
+  chain.defaultValue(later, "10")
+  chain.required(later)
+  report("NO_HANDLE fed on", chain, later)
   return 0
 }
