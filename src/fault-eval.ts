@@ -938,9 +938,10 @@ const literalSource = (node: Node): string => {
   }
   let fields = ""
   for (const property of node.children) {
-    const value = property.kind === NodeKind.Property && property.children.length === 1
-      ? literalSource(property.children[0])
-      : ""
+    const value =
+      property.kind === NodeKind.Property && property.children.length === 1
+        ? literalSource(property.children[0])
+        : ""
     if (value.length === 0) {
       return ""
     }
@@ -950,7 +951,13 @@ const literalSource = (node: Node): string => {
 }
 
 /** Appends one `--emit-fault-evals` line to `file`: `f` run on `arg` answered `answer`. */
-const recordFaultEval = (file: string, f64Mode: boolean, f: FunctionSig, arg: FaultValue, answer: string | null): void => {
+const recordFaultEval = (
+  file: string,
+  f64Mode: boolean,
+  f: FunctionSig,
+  arg: FaultValue,
+  answer: string | null
+): void => {
   const origin = f.origin
   const literal = arg.literal
   const source = jsonQuote(origin === null ? "" : origin.path)
