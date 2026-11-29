@@ -910,9 +910,9 @@ Where in `out` the HashLen bytes of `verify_data` start.
 
 <scalar-field name="returns" type="boolean">
 
-`true` once `verify_data` is written; `false` when a SHA-256
-  `transcriptHash` window lies outside its array, and what `out` holds is
-  not a `verify_data` to send or accept.
+`true` once `verify_data` is written; `false` when the
+  `transcriptHash` window or the `out` window lies outside its array, and
+  what `out` holds is not a `verify_data` to send or accept.
 
 </scalar-field>
 

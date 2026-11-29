@@ -106,8 +106,8 @@ was verified instead, each with the test that now pins it.
 | SHA-256's bit length is right past 2^29, 2^31, 2^32 and up to 2^61 − 1 bytes, in both number modes | `total` is an `i64` and the length is `toU64(total) << 3`, so no counter is `number`-typed | `tests/link/crypto_sha2_lengths`, `crypto_sha2_lengths_f64` (6 SHA-256 cases, two with the length in a second block) |
 | SHA-512 and SHA-384's 128-bit length is right past 2^29, 2^32, 2^61 and at 2^64 − 1 bytes, in both modes | `count` is a `u64`, and the length is `count >> 61` then `count << 3` | the same two programs (6 cases each) |
 | Padding at the block boundaries (55/56/63/64/65 bytes; 111/112/127/128/129) | §5.1.1 / §5.1.2 | existing `crypto_sha256`, `crypto_sha512` and their `_f64` twins |
-| A window with a negative offset or length, or one past the end, is refused before anything is hashed, and so is one whose `off + len` would wrap an `i32`: `Sha256.update`, `updateAll` and `HmacSha256.update` answer `false` and absorb nothing, the SHA-512 engine's `update` panics, and the `tryUpdate` twins (examples-strict S7b) answer `false` and absorb nothing | `len > size - off` (`Sha256`) and `off > size - len` (`Sha512Engine`), with both operands non-negative first, cannot overflow | builds by default: `crypto_sha256_update_proven`; panic: existing `crypto_sha512_window`, `crypto_hmac_sha384_window`, `crypto_sha512_window_wrap`; `false`, exit 0: `crypto_sha256_window`, `crypto_sha256_window_wrap`, `crypto_hmac_sha256_window`, `crypto_sha256_window_try`, `_window_wrap_try`, `crypto_sha512_window_try`, `_window_wrap_try`, `crypto_hmac_sha256_window_try`, `crypto_hmac_sha384_window_try` |
-| A digest ends a hasher's input: a later `update` or `updateAll` answers `false` for `Sha256` and panics for SHA-512 ("sha512: update after digest"), and its `tryUpdate` twin answers `false` and absorbs nothing. A second `digest` of a `Sha256`, `Sha512` or `Sha384` answers the same digest, so a copy of a finished hasher is finished with the same state (WP83 S1 for SHA-256; SHA-512 and SHA-384 since examples-strict S7b, where it was a panic). An HMAC-SHA-256's second `digest` answers an empty array and its second `digestInto` answers `false` and writes nothing, read from its outer hasher's refused `update`; under SHA-384 and SHA-512 it stops in that `update`'s panic | `finished` is checked first in `update`, `updateAll`, `tryUpdate` and the SHA-512 engine, and `HmacSha256`'s tag writes nothing unless its outer `update` answered `true`; `Sha256.digestInto` and the SHA-512 engine pad only while `finished` is false, then write the stored state | panic: `crypto_sha512_spent`, `crypto_hmac_sha384_digest_twice`, `_update_after_digest`, `crypto_hmac_sha512_digest_twice`; `false` or an empty tag, exit 0: `crypto_sha256_update_after_digest`, `_update_after_digest_into`, `crypto_hmac_sha256_digest_twice`, `_digest_into_twice`, `_update_after_digest`, `_update_after_digest_into`, `crypto_sha256_update_after_digest_try`, `_update_after_digest_into_try`, `crypto_sha512_spent_try`, `crypto_hmac_sha256_update_after_digest_try`, `_update_after_digest_into_try`, `crypto_hmac_sha384_update_after_digest_try`; same digest, exit 0: `crypto_sha256_digest_twice`, `_digest_into_after_digest`, `_copy_after_digest`, `crypto_sha512_digest_twice` |
+| A window with a negative offset or length, or one past the end, is refused before anything is hashed, and so is one whose `off + len` would wrap an `i32`: `Sha256.update`, `updateAll` and `HmacSha256.update` answer `false` and absorb nothing, the SHA-512 engine's `update`, `HmacSha384.update` and `HmacSha512.update` answer `false` and absorb nothing (SHA-512/384 and HMAC S1, #2517; it was a panic before), and the `tryUpdate` twins (examples-strict S7b) answer `false` and absorb nothing | `len > size - off` (`Sha256`) and `off > size - len` (`Sha512Engine`), with both operands non-negative first, cannot overflow | builds by default: `crypto_sha256_update_proven`, `crypto_sha512_update_proven`; `false`, exit 0: `crypto_sha512_window`, `crypto_hmac_sha384_window`, `crypto_sha512_window_wrap`, `crypto_hmac_sha512_refusals`, `crypto_sha256_window`, `crypto_sha256_window_wrap`, `crypto_hmac_sha256_window`, `crypto_sha256_window_try`, `_window_wrap_try`, `crypto_sha512_window_try`, `_window_wrap_try`, `crypto_hmac_sha256_window_try`, `crypto_hmac_sha384_window_try` |
+| A digest ends a hasher's input: a later `update` or `updateAll` answers `false` for `Sha256` and for SHA-512 and SHA-384 (since #2517; it panicked with "sha512: update after digest" before), and its `tryUpdate` twin answers `false` and absorbs nothing. A second `digest` of a `Sha256`, `Sha512` or `Sha384` answers the same digest, so a copy of a finished hasher is finished with the same state (WP83 S1 for SHA-256; SHA-512 and SHA-384 since examples-strict S7b, where it was a panic). An HMAC-SHA-256's second `digest` answers an empty array and its second `digestInto` answers `false` and writes nothing, read from its outer hasher's refused `update`; under SHA-384 and SHA-512 it answers the same way since #2517, where it stopped in that `update`'s panic | `finished` is checked first in `update`, `updateAll`, `tryUpdate` and the SHA-512 engine, and `HmacSha256`'s tag writes nothing unless its outer `update` answered `true`; `Sha256.digestInto` and the SHA-512 engine pad only while `finished` is false, then write the stored state | `false` or an empty tag, exit 0: `crypto_sha512_spent`, `crypto_sha512_absorb_all_spent`, `crypto_hmac_sha384_digest_twice`, `crypto_hmac_sha384_update_after_digest`, `crypto_hmac_sha512_digest_twice`, `crypto_hmac_sha512_refusals`, `crypto_sha256_update_after_digest`, `_update_after_digest_into`, `crypto_hmac_sha256_digest_twice`, `_digest_into_twice`, `_update_after_digest`, `_update_after_digest_into`, `crypto_sha256_update_after_digest_try`, `_update_after_digest_into_try`, `crypto_sha512_spent_try`, `crypto_hmac_sha256_update_after_digest_try`, `_update_after_digest_into_try`, `crypto_hmac_sha384_update_after_digest_try`; same digest, exit 0: `crypto_sha256_digest_twice`, `_digest_into_after_digest`, `_copy_after_digest`, `crypto_sha512_digest_twice` |
 | HMAC hashes a key longer than the block, and only then: 64/65 bytes for SHA-256, 128/129 for SHA-384 | `toI32(key.length) > SHA256_BLOCK` / `> SHA512_BLOCK` | existing `crypto_hmac` (RFC 4231 cases 6 and 7, and the block-boundary keys checked against Python) |
 | The verifiers refuse every wrong tag: truncated, one byte longer with the right prefix, empty, one byte, the other hash's tag, and each of the 256 (SHA-256) and 384 (SHA-384) single-bit flips | `timingSafeEqual` compares lengths first and every byte after | existing `crypto_hmac`; new `crypto_hmac_k1_verify`, `crypto_hmac_k1_verify_f64` |
 | HKDF-Expand refuses L < 0, L > 255 × HashLen, and the `i32` extremes; L = 0 is empty | the bound is a comparison, not a sum | existing `crypto_hkdf`; new `crypto_hkdf_k1_bounds` and `_f64` |
@@ -336,14 +336,16 @@ gained a twin that answers instead, which the TLS path calls and handles:
   Superseded for `Sha256` and `HmacSha256` by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471): their `update` answers
   `false` too, and `crypto_sha256_window`, `_window_wrap`,
   `_update_after_digest*`, `crypto_hmac_sha256_window` and
-  `crypto_hmac_sha256_update_after_digest*` exit 0. `update` still panics for
-  `Sha512`, `Sha384`, `HmacSha384` and `HmacSha512`.
+  `crypto_hmac_sha256_update_after_digest*` exit 0. `update` panicked for
+  `Sha512`, `Sha384`, `HmacSha384` and `HmacSha512` until #2517, where it
+  answers `false` too.
 - `HmacSha256Scratch` and `HmacSha384Scratch` gained `tryBegin`, `tryUpdate`
   and `tryFinishInto`, which answer `false` for a window outside its array;
   `tryFinishInto` writes no tag until a `begin` has succeeded
   (`crypto_hmac_scratch_key_window_try`, `_sha384_key_window_try`,
   `_tag_window_try`, `_sha384_tag_window_try`). `begin`, `update` and
-  `finishInto` panic as before (the same names without `_try`).
+  `finishInto` panicked as before (the same names without `_try`); since
+  #2517 they answer `false` too (`crypto_hmac_scratch_sha384_update_refusals`).
 - `hkdfExpandLabelInto` and the held forms answer `false` or `null` where
   `hkdfExpandLabelSha256` panics: a length, label or context outside the
   refusal table above, a secret shorter than HashLen, a bad hash length or an
@@ -355,7 +357,8 @@ gained a twin that answers instead, which the TLS path calls and handles:
   `main`: it is a call-order mistake of the caller, not of the input, and the
   TLS path takes each tag once. Superseded for `HmacSha256` by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471): a
   second `digest` answers an empty array and a second `digestInto` answers
-  `false`. `HmacSha384` and `HmacSha512` still panic there.
+  `false`. `HmacSha384` and `HmacSha512` panicked there until #2517, and
+  now answer the same way.
 
 The TLS schedule, which calls the held forms, turns a `false` into the
 internal-error alert; `docs/security/tls.md` records that arm as untested.
@@ -378,7 +381,9 @@ length outside HKDF-Expand-Label's bounds) stay. `tests/std-panics.json` holds
 the counts. Superseded for `Sha256` and `HmacSha256` by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471), where a bad
 `update` window, `update` after `digest` and a bad `HmacSha256.digestInto`
 window answer instead; the stated panics stay for SHA-384, SHA-512, their
-HMACs, the scratch classes and HKDF.
+HMACs, the scratch classes and HKDF. Superseded by the [KDF S1 addendum](#addendum-sha-512384-and-hmac-answer-their-refusals-kdf-s1-2517): SHA-384,
+SHA-512, their HMACs and the HMAC scratch classes answer too, and only HKDF
+keeps its stated panics.
 
 Two findings change:
 
@@ -406,7 +411,8 @@ finished too. `update` after `digest` still panics. Tests: the
 `crypto_sha256_digest_into_*` programs and `crypto_sha256_copy_after_digest`.
 Superseded by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471): `update` after `digest` answers `false` and absorbs
 nothing (`crypto_sha256_update_after_digest`, exit 0). `Sha512` and `Sha384`
-still panic there.
+still panic there. Superseded by the [KDF S1 addendum](#addendum-sha-512384-and-hmac-answer-their-refusals-kdf-s1-2517): they answer `false` there too
+(`crypto_sha512_spent`, exit 0).
 
 Kept, because the prover cannot bound an array length wider than 16 bits
 without a change to `src/`: the dk array in `pbkdf2HmacSha256Exposed`
@@ -458,7 +464,8 @@ answers too. Each row is one behaviour, before and after, and the
 HMACs are unchanged and still panic (`crypto_hmac_sha384_window`,
 `crypto_hmac_sha384_digest_twice`, `crypto_hmac_sha512_digest_twice`), and
 their `tests/std-panics.json` and `bench/instructions.json` rows are as
-before.
+before. Superseded by the [KDF S1 addendum](#addendum-sha-512384-and-hmac-answer-their-refusals-kdf-s1-2517): those HMACs answer their refusals, and
+the three programs exit 0.
 
 | Behaviour | Before | After | Check |
 | --- | --- | --- | --- |
@@ -499,3 +506,30 @@ either check its answer or pass a window fixed by the array they made:
   `hashLength` hash it made), and the HMAC, HKDF, RSA-sign and SCRAM sites
   that feed a key block, a pad or a digest of their own fixed size.
 
+## Addendum: SHA-512/384 and HMAC answer their refusals (KDF S1, #2517)
+
+`Sha512` and `Sha384` answer `false` where they panicked: `update`,
+`tryAbsorbAll` and `absorbAll` over a window outside its array, and
+`update` after `digest`. They absorb nothing on a refusal, so `HmacSha384`
+and `HmacSha512`, whose inner and outer hashers are those, answer too, and
+so do the HMAC scratch classes' `begin`, `update` and `finishInto`. A second
+`digest` of an HMAC gives an empty tag. HKDF keeps its stated panics, which
+the next stage of #2517 takes. Each row names the `tests/link` case
+(exit 0) that pins it.
+
+| Behaviour | Before | After | Check |
+| --- | --- | --- | --- |
+| `Sha512.update` over a window outside its array | panicked | answers `false` and absorbs nothing | `crypto_sha512_window`, `crypto_sha512_window_wrap` |
+| `Sha384.update` after `digest` | panicked | answers `false`; the digest is unchanged | `crypto_sha512_spent` |
+| `Sha512Engine.absorbAll` and `tryAbsorbAll` after `digest` | panicked | answer `false` and absorb nothing | `crypto_sha512_absorb_all_spent` |
+| `HmacSha384.update` over a bad window | panicked in the inner hasher | answers `false`; the tag is the bytes absorbed before it | `crypto_hmac_sha384_window` |
+| `HmacSha384.update` after `digest` | panicked | answers `false` | `crypto_hmac_sha384_update_after_digest` |
+| A second `HmacSha384` or `HmacSha512` `digest` | panicked | an empty tag | `crypto_hmac_sha384_digest_twice`, `crypto_hmac_sha512_digest_twice` |
+| `HmacSha512.update` over a bad window, and after `digest` | panicked | answers `false` | `crypto_hmac_sha512_refusals` |
+| The SHA-384 HMAC scratch class's `update` over a bad window, and after `finishInto` | panicked | answers `false` | `crypto_hmac_scratch_sha384_update_refusals` |
+| The HMAC scratch classes' key and tag windows | panicked | answer `false` | the `crypto_hmac_scratch_*_window` programs |
+
+`crypto_sha512_update_proven` builds those calls under the default rule, with
+no flag, and its `expected.panics` pins `std/crypto/sha512.ts` with no site
+the report counts. `crypto_sha512_tls_refusals` still builds with
+`--allow-panics`, for `HkdfScratch`, which stays with HKDF.
