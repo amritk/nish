@@ -7446,10 +7446,10 @@ if (dealtHere("stdPanics")) {
 // leaves open: not `oom`, not `proven` and not `allowed`. The report lists
 // every function of every module the program compiles, reached or not, which
 // is what a downstream `no-panic` job counts. The open sites std still holds
-// are pinned in tests/downstream-report/known.json, one `module:line:col kind
-// function` per site, and the report's open sites must equal it: a new one
-// fails, and so does a fixed one until its line goes, so the list only
-// shrinks to empty.
+// are pinned in tests/downstream-report/known.json, one entry per site (its
+// `module:line:col`, kind and function, and the `owner` that clears it), and
+// the report's open sites must equal it: a new one fails, and so does a fixed
+// one until its entry goes, so the list only shrinks to empty.
 if (dealtHere("downstreamReport")) {
   const dir = path.join(buildDir, "downstream_report")
   fs.rmSync(dir, { recursive: true, force: true })
@@ -7479,18 +7479,24 @@ if (dealtHere("downstreamReport")) {
       }
     }
   }
-  const known = JSON.parse(fs.readFileSync(path.join(root, "tests", "downstream-report", "known.json"), "utf8")).open
+  const entries = JSON.parse(fs.readFileSync(path.join(root, "tests", "downstream-report", "known.json"), "utf8")).open
+  const known = entries.map((e) => `${e.site} ${e.kind} ${e.function}`)
+  // Each entry names who clears it, and an unowned one says why none does.
+  const unowned = entries
+    .filter((e) => !["#2493", "#2500", "#2501", "s7", "unowned"].includes(e.owner) || (e.owner === "unowned" && !e.reason))
+    .map((e) => `${e.site} ${e.kind} ${e.function} owner ${e.owner}${e.reason ? "" : ", no reason"}`)
   const added = [...sites].filter((s) => !known.includes(s)).sort()
   const fixed = fs.existsSync(report) ? known.filter((s) => !sites.has(s)) : []
   const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : undefined
   check(
     "std: a downstream program's --emit-panics report holds no unproven non-oom std site",
-    built.status === 0 && fs.existsSync(report) && refused.length === 0 && added.length === 0 && fixed.length === 0 && ran?.status === 0,
+    built.status === 0 && fs.existsSync(report) && refused.length === 0 && added.length === 0 && fixed.length === 0 && unowned.length === 0 && ran?.status === 0,
     [
       `build exit ${built.status}, ${refused.length} NL2458, ${fs.existsSync(report) ? "report written" : "no report"}`,
       ...errors,
       ...added.map((s) => `open, not in tests/downstream-report/known.json: ${s}`),
       ...fixed.map((s) => `fixed, drop it from tests/downstream-report/known.json: ${s}`),
+      ...unowned.map((s) => `no valid owner in tests/downstream-report/known.json: ${s}`),
       ran === undefined ? "not run" : `run ${shown(ran)}`,
       built.stderr,
     ].join("\n")
