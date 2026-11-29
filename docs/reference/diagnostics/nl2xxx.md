@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 819 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 821 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -15912,4 +15912,20 @@ export const main = (): i32 => {
 
 ```text
 Handle class `File` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
+```
+
+## NL2828
+
+The message of an error contains:
+
+```text
+…this call always panics: its constant arguments break the contract of `
+```
+
+## NL2829
+
+The message of an error contains:
+
+```text
+…this call always panics: the fault guard of `
 ```
