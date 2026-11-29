@@ -1156,8 +1156,8 @@ const keepSites = (
  *   {"name","symbol","module","line","panics":[...]}
  *
  * and per site `{"kind","line","column"}` followed by `"proven"` for a check
- * (a `parallel-length` included), then `"obligation":true` for a guard's own
- * unproven `panic` its callers answer for (`isObligation`), `"callee","via"` for a `call`
+ * (a `parallel-length` included), `"obligation":true` for a guard's own
+ * unproven `panic` (`isObligation`), `"callee","via"` for a `call`
  * (`via` is the kind of the site the callee reaches) and `"allowed":true` for
  * an `oom`, an `unchecked` and a `misuse`. `symbol` is the function's LLVM name, which is how a reader finds
  * it in the IR (`<name>.resume` for an `async` function that awaits); `callee` is the callee's name as a diagnostic spells it.
@@ -1233,9 +1233,9 @@ const siteJson = (
 /**
  * Whether `site` is a guard's own unproven `panic` that its callers answer
  * for: one inside a caller contract's leading test (`heldBy`) or a window or
- * fault guard's branch (`contractCheck`). Each call into the guard is already
- * a `contract`, `window` or `fault` site a no-panic caller must prove, so a
- * count of what `sig` keeps leaves this one out.
+ * fault guard's branch (`contractCheck`). Each Nish call into the guard is
+ * already a `contract`, `window` or `fault` site its caller must prove; a host
+ * caller, which no site stands for, still reaches the panic.
  */
 const isObligation = (sig: FunctionSig, site: PanicSite): boolean => {
   if (site.kind !== PANIC_PANIC || site.proven) {

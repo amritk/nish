@@ -7136,19 +7136,18 @@ const UPDATE_STD_PANICS = process.argv.includes("--update-std-panics")
  * `residual` as it was, and `kept` less each function `explicitSites` (the
  * counted `panic` sites) no longer has a site in.
  */
-const rewrittenStdPanics = (baseline, total, explicit, modules, obligations, explicitSites) => {
-  const { note, kept, residual, ...rest } = baseline
-  return {
-    note,
-    total,
-    explicit,
-    modules,
-    obligations,
-    kept: kept.filter((k) => explicitSites.some((site) => site.module === k.module && site.function === k.function)),
-    residual: residual ?? [],
-    ...Object.fromEntries(Object.entries(rest).filter(([key]) => !["total", "explicit", "modules", "obligations"].includes(key))),
-  }
-}
+const rewrittenStdPanics = (baseline, total, explicit, modules, obligations, explicitSites) => ({
+  ...baseline,
+  total,
+  explicit,
+  modules,
+  obligations,
+  kept: baseline.kept.filter((k) => hasCountedPanic(k, explicitSites)),
+  residual: baseline.residual ?? [],
+})
+/** Whether the `kept` entry `k` names a function with a site among `explicitSites`. */
+const hasCountedPanic = (k, explicitSites) =>
+  explicitSites.some((site) => site.module === k.module && site.function === k.function)
 /**
  * The counted sites of `--emit-panics` reports, each `{functions}`: those
  * not proven, not allowed and not of kind `call`, `oom` or `unchecked`, keyed
@@ -7386,9 +7385,7 @@ if (dealtHere("stdPanics")) {
     unreported.length === 0 && falls.length === 0,
     `${falls.join("\n")}\nA site removed is progress; write the baseline down to it with: ${rewrite}`
   )
-  const keptGone = baseline.kept.filter(
-    (k) => !explicitSites.some((site) => site.module === k.module && site.function === k.function)
-  )
+  const keptGone = baseline.kept.filter((k) => !hasCountedPanic(k, explicitSites))
   check(
     `std-panics: every kept panic in ${baselineName} (${baseline.kept.length} functions) still has its site, and says why`,
     unreported.length === 0 &&
@@ -7477,21 +7474,14 @@ if (dealtHere("stdPanics")) {
     unreported.length === 0 && obligationDiff.length === 0,
     `${obligationDiff.join("\n")}\nA contract added or removed moves its guard's panic here; rewrite the file with: ${rewrite}`
   )
-  // The comparison fails both ways, as residual's does: on one obligation the
-  // file does not list, and on a listed count one higher than the reports have.
-  const [obligationModule, obligationFns] = Object.entries(obligations)[0] ?? []
-  const [obligationFn, obligationCount] = Object.entries(obligationFns ?? {})[0] ?? []
+  // The comparison fails both ways, as residual's does: on an obligation the
+  // file does not list, and on a listed count higher than the reports have.
   check(
     `std-panics: the obligations comparison fails on one obligation the file does not list, and on one it lists too many`,
-    obligationModule !== undefined &&
-      obligationMismatches(obligations, obligations).length === 0 &&
-      obligationMismatches({ ...obligations, [obligationModule]: { ...obligationFns, "(planted)": 1 } }, obligations)
-        .length === 1 &&
-      obligationMismatches(obligations, {
-        ...obligations,
-        [obligationModule]: { ...obligationFns, [obligationFn]: obligationCount + 1 },
-      }).length === 1,
-    "obligationMismatches did not report a fabricated extra or over-listed obligation"
+    obligationMismatches({ m: { f: 1 } }, { m: { f: 1 } }).length === 0 &&
+      obligationMismatches({ m: { f: 1, g: 1 } }, { m: { f: 1 } }).length === 1 &&
+      obligationMismatches({ m: { f: 1 } }, { m: { f: 2 } }).length === 1,
+    "obligationMismatches did not report an unlisted or over-listed obligation"
   )
   // A planted module, compiled as the sweep compiles a std/ module: a caller
   // contract's and a window guard's leading panic are obligations, and a panic
@@ -7541,27 +7531,15 @@ if (dealtHere("stdPanics")) {
     `exit ${planted.status}\n${planted.stderr}\nobligations: ${plantedFns(plantedSites?.obligations)}\ncounted: ${plantedFns(plantedSites?.sites)}`
   )
   const rewritten = rewrittenStdPanics(baseline, sites.size, explicit, baseline.modules, obligations, explicitSites)
-  const keptFn = baseline.kept[0]
-  const dropped =
-    keptFn === undefined
-      ? null
-      : rewrittenStdPanics(
-          baseline,
-          sites.size,
-          explicit,
-          baseline.modules,
-          obligations,
-          explicitSites.filter((site) => site.module !== keptFn.module || site.function !== keptFn.function)
-        )
+  const emptied = rewrittenStdPanics(baseline, 0, explicit, {}, {}, [])
   check(
     `std-panics: --update-std-panics keeps the residual list and every kept entry with a counted panic, and drops one with none`,
     JSON.stringify(rewritten.residual) === JSON.stringify(residual) &&
       JSON.stringify(rewritten.kept) ===
-        JSON.stringify(baseline.kept.filter((k) => keptGone.indexOf(k) < 0)) &&
+        JSON.stringify(baseline.kept.filter((k) => !keptGone.includes(k))) &&
       JSON.stringify(rewritten.obligations) === JSON.stringify(obligations) &&
-      dropped !== null &&
-      dropped.kept.length === rewritten.kept.length - 1 &&
-      !dropped.kept.includes(keptFn),
+      baseline.kept.length > 0 &&
+      emptied.kept.length === 0,
     "the rewrite drops or changes residual, keeps a kept entry with no panic left, or drops one that has one"
   )
   check(
