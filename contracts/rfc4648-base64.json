@@ -182,7 +182,7 @@
           "type": "bytes"
         }
       ],
-      "returns": "string"
+      "returns": "string?"
     }
   ],
   "clauses": [
@@ -2612,25 +2612,53 @@
         }
       ],
       "assert": {
-        "op": "==",
-        "args": [
+        "let": [
           {
-            "call": "base64Encode",
-            "args": [
-              {
-                "var": "b"
-              }
-            ]
-          },
-          {
-            "call": "base64StdPadEncode",
-            "args": [
-              {
-                "var": "b"
-              }
-            ]
+            "name": "e",
+            "value": {
+              "call": "base64Encode",
+              "args": [
+                {
+                  "var": "b"
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "notNull",
+              "args": [
+                {
+                  "var": "e"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "unwrap",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                },
+                {
+                  "call": "base64StdPadEncode",
+                  "args": [
+                    {
+                      "var": "b"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       },
       "samples": 96
     },

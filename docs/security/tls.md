@@ -2023,3 +2023,23 @@ as row 13's `decode_error`; RFC
 byte for byte) and by `net_tls_resume` and `net_tls_resume_f64` (every row,
 over `TlsRecordServer`, each with a negative case, and the same malformed
 modes with no `pre_shared_key`, end to end).
+
+## Addendum: a refused transcript window fails closed (S5, #2471)
+
+`Sha256.update` now answers `false` for a window outside its array, where
+it panicked. `TlsTranscript.update` reads that answer under SHA-256 and
+marks the transcript refused until the next `reset`
+(`net_tls_transcript_refused`; with the mark removed a bad window reads
+`refused: false`). A HelloRetryRequest restart (`restartWithMessageHash`,
+`tryRestartWithMessageHash`) keeps the mark: the same test prints `refused
+after restartWithMessageHash: true`, which reads `false` when the restart
+drops the saved flag. The server's `handleFinished` answers
+`TLS_ALERT_INTERNAL_ERROR` on a refused transcript instead of connecting.
+`tlsFinishedVerifyDataInto` answers `false` when its transcript-hash window
+is refused; the server marks its transcript refused on that answer, and
+`tlsBinderVerify` reads it as an unverified binder. Untested: every server
+transcript window is a message the server parsed or wrote whole, and the
+three `tlsFinishedVerifyDataInto` callers pass a 48-byte array at offset 0
+with a hash length of 32 or 48, so no handshake reaches the alert. Under
+SHA-384 a refused window still panics, as before. Details:
+[crypto-k1.md](crypto-k1.md#addendum-hmac-sha-256-answers-its-refusals-s5-2471).

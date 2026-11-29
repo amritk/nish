@@ -1,1 +1,5 @@
 writing a tag at out[33 .. 65) of a 64-byte array
+digestInto: false
+out untouched: true
+digestInto a whole window: true
+matches a fresh MAC: true

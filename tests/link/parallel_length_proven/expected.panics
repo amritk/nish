@@ -8,7 +8,7 @@
 {"name":"slotOutOfRange","symbol":"nish.slotOutOfRange","module":"std/threads.ts","line":277,"panics":[{"kind":"panic","line":278,"column":3,"proven":false},{"kind":"oom","line":278,"column":9,"allowed":true}]},
 {"name":"slotWritten","symbol":"nish.slotWritten","module":"std/threads.ts","line":323,"panics":[]},
 {"name":"scope","symbol":"nish.scope","module":"std/threads.ts","line":411,"panics":[{"kind":"oom","line":411,"column":41,"allowed":true}]},
-{"name":"scopeWithStack","symbol":"nish.scopeWithStack","module":"std/threads.ts","line":434,"panics":[{"kind":"panic","line":436,"column":5,"proven":false},{"kind":"oom","line":436,"column":11,"allowed":true}]},
+{"name":"scopeWithStack","symbol":"nish.scopeWithStack","module":"std/threads.ts","line":434,"panics":[{"kind":"panic","line":436,"column":5,"proven":true},{"kind":"oom","line":436,"column":11,"allowed":true}]},
 {"name":"AtomicI32.constructor","symbol":"nish.AtomicI32.constructor","module":"std/threads.ts","line":549,"panics":[]},
 {"name":"AtomicI32.load","symbol":"nish.AtomicI32.load","module":"std/threads.ts","line":558,"panics":[]},
 {"name":"AtomicI32.store","symbol":"nish.AtomicI32.store","module":"std/threads.ts","line":567,"panics":[]},

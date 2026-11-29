@@ -238,7 +238,7 @@ function checkRepeatedCondition(ctx: CheckContext, node: Node): void -> @checkRe
   local +11:9 repeated: Node (const)
   callee +12:3 holdFinding -> @holdFinding
   callee +15:10 CheckContext.textOf -> @CheckContext.textOf
-function isZero(node: Node): boolean -> @hygiene$.isZero
+function isZero(node: Node): boolean -> @isZero
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hygieneUnwrap nish_str_eq
   pointer node: size=40 writesThrough=true captured=true passedTo=hygieneUnwrap#0
@@ -248,7 +248,7 @@ function isZero(node: Node): boolean -> @hygiene$.isZero
 function checkUnsignedZero(ctx: CheckContext, node: Node): void -> @checkUnsignedZero
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via holdFinding
-  calls: CheckContext.textOf TypeTable.typeName holdFinding hygiene$.isZero isUnsigned nish_panic_index nish_str_concat nish_str_eq
+  calls: CheckContext.textOf TypeTable.typeName holdFinding isUnsigned isZero nish_panic_index nish_str_concat nish_str_eq
   pointer ctx: size=448 writesThrough=false captured=false passedTo=holdFinding#0 CheckContext.textOf#0 CheckContext.textOf#0
   pointer node: size=40 writesThrough=false captured=false passedTo=holdFinding#1 CheckContext.textOf#1
   stackSites=0 stackLocals=0
@@ -256,10 +256,10 @@ function checkUnsignedZero(ctx: CheckContext, node: Node): void -> @checkUnsigne
   local +1:9 left: Node (const)
   local +2:9 right: Node (const)
   local +4:9 zeroRight: boolean (const)
-  callee +4:21 isZero -> @hygiene$.isZero
+  callee +4:21 isZero -> @isZero
   callee +4:38 isUnsigned -> @isUnsigned
   local +5:9 zeroLeft: boolean (const)
-  callee +5:34 isZero -> @hygiene$.isZero
+  callee +5:34 isZero -> @isZero
   callee +5:50 isUnsigned -> @isUnsigned
   local +6:9 below: boolean (const)
   local +7:9 atLeast: boolean (const)

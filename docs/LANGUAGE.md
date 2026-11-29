@@ -17160,8 +17160,12 @@ are `p < 0`, `p > toI32(b.length)`, `p >= toI32(b.length)`,
 `p > toI32(b.length) - q`, `toI64(q) + toI64(p) > toI64(b.length)` (the
 same window, its sum widened) and `p < q` (or `q > p`, with
 `p > toI32(b.length)` held too), `p` and `q` `i32` parameters and `b` an
-array or string one, and `toI64(p) * toI64(q) > toI64(C)` for a decimal `C`
-no larger than `2147483647`. A run may name a length first,
+array or string one, `toI64(p) * toI64(q) > toI64(C)` for a decimal `C`
+no larger than `2147483647`, and `p < C`, `p > C`, `p <= C`, `p >= C`,
+`p === C` and `p !== C`, either side first (`C > p` is `p < C`), for `C` a
+decimal literal no larger than `2147483647`, `toI32` of one, or a module
+`const` of type `i32` the checker folds; only the module `const` can be
+negative, since `-1` is a negation and not a literal. A run may name a length first,
 `const n: i32 = toI32(b.length)`, and read `n` for `toI32(b.length)` after
 it, or a product, `const a: i64 = toI64(p) * toI64(q)`, and read `a > C`;
 each name is new, never a parameter's. The run stops at the first statement
@@ -17190,7 +17194,17 @@ callee's (`caller_contract_rest_overflow`)
   `if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(C)) { return … }`
   bounds before the call, `C` at most the callee's cap
   (`caller_contract_method_guard`; without that guard,
-  `caller_contract_method_guard_unproven`). The callee's `panic` is held only
+  `caller_contract_method_guard_unproven`), or, for a comparison with a
+  constant, the argument's range on the other side of it: a literal, a
+  module constant (`scale(FACTOR)` into `p < 0` reads `FACTOR`'s value,
+  `tests/link/caller_contract_const_module`), a value a dominating guard
+  bounds, or a cast whose type bounds it (`tests/link/caller_contract_const_proven`;
+  `deflate(n)` into `level > 9`, `n` a parameter nothing bounds, leaves
+  the `panic` the callee's even beside a proven `deflate(6)`,
+  `caller_contract_const_unproven`). `p === C` is false
+  where the range leaves `C` out or, for `C` 0 or -1, where a guard like
+  `if (by === 0) { return … }` kept `p` off it, and `p !== C` only where `p`
+  is `C` itself (`tests/link/caller_contract_const_eq`). The callee's `panic` is held only
   when every call into it is proven and it is not exported to a host
   (`caller_contract_exported`), passed as a value or dispatched
   (`caller_contract_value`, `caller_contract_value_std`): then it is listed

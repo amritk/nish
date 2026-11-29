@@ -418,8 +418,6 @@ export const tlsTrafficIv = (suite: i32, trafficSecret: Secret<u8[]>): Secret<u8
  * connection with `reset` allocates nothing that outlives a call.
  */
 export class TlsTranscript {
-  /** 32 for SHA-256, 48 for SHA-384. */
-  private hashLength: i32
   private sha256: Sha256
   private sha384: Sha384
   /** Never fed: the initial hash values `reset` copies from. */
@@ -428,6 +426,10 @@ export class TlsTranscript {
   /** Where `hashInto` finishes a copy of the running hash, so that the transcript goes on. */
   private twin256: Sha256
   private twin384: Sha384
+  /** 32 for SHA-256, 48 for SHA-384. */
+  private hashLength: i32
+  /** Set when a SHA-256 `update` was refused a window; `reset` clears it. */
+  private wasRefused: boolean
 
   /**
    * Makes an empty transcript and all six of its hashers, once, so that `reset` can reuse them.
@@ -443,6 +445,7 @@ export class TlsTranscript {
     this.fresh384 = new Sha384()
     this.twin256 = new Sha256()
     this.twin384 = new Sha384()
+    this.wasRefused = false
   }
 
   /**
@@ -452,12 +455,15 @@ export class TlsTranscript {
    */
   reset(hashLength: i32): void {
     this.hashLength = hashLength
+    this.wasRefused = false
     hmacCopySha256(this.fresh256, this.sha256)
     hmacCopySha384(this.fresh384, this.sha384)
   }
 
   /**
    * Absorbs `data[off .. off + len)`, a whole handshake message or part of one.
+   * A window outside `data` absorbs nothing and marks the transcript
+   * `refused`, so that the handshake fails closed at its Finished check.
    *
    * @param data The array that holds the message bytes.
    * @param off Where in `data` the bytes to absorb start.
@@ -466,9 +472,30 @@ export class TlsTranscript {
   update(data: u8[], off: i32, len: i32): void {
     if (this.hashLength === SHA384_SIZE) {
       this.sha384.update(data, off, len)
-    } else {
-      this.sha256.update(data, off, len)
+    } else if (!this.sha256.update(data, off, len)) {
+      this.wasRefused = true
     }
+  }
+
+  /**
+   * Marks the transcript refused, as a refused `update` does: for a caller
+   * whose own hashing of the transcript hash was refused a window.
+   *
+   * @internal Read by `net/tls.ts`.
+   */
+  refuse(): void {
+    this.wasRefused = true
+  }
+
+  /**
+   * Whether an `update` since the last `reset` was refused a window, so the
+   * hash no longer covers the whole transcript.
+   *
+   * @internal Read by `net/tls.ts` and `net/tls/client.ts`.
+   * @returns `true` once a window was refused; `false` otherwise.
+   */
+  refused(): boolean {
+    return this.wasRefused
   }
 
   /**
@@ -533,14 +560,17 @@ export class TlsTranscript {
    * Replaces the transcript so far, which must be exactly the first
    * ClientHello, by `message_hash` (type 254, a 24-bit length of HashLen,
    * then Hash(ClientHello1)), as RFC 8446 §4.4.1 has a server do before it
-   * absorbs its HelloRetryRequest.
+   * absorbs its HelloRetryRequest. A refusal marked while ClientHello1 was
+   * absorbed stays marked, so the Finished check still fails closed.
    */
   restartWithMessageHash(): void {
     const first: u8[] = new Array<u8>(SHA384_SIZE)
     this.hashInto(first, TLS_SCHEDULE_FROM)
     const header: u8[] = [toU8(254), toU8(0), toU8(0), toU8(this.hashLength)]
     const headerLength: i32 = 4
+    const wasRefused: boolean = this.wasRefused
     this.reset(this.hashLength)
+    this.wasRefused = wasRefused
     this.update(header, TLS_SCHEDULE_FROM, headerLength)
     this.update(first, TLS_SCHEDULE_FROM, this.hashLength)
   }
@@ -552,13 +582,16 @@ export class TlsTranscript {
    * @internal Read by `net/tls/client.ts`.
    * @returns `true` once the transcript holds `message_hash`; `false` when
    *   `hashLength` is neither 32 nor 48, with the transcript started again empty.
+   *   A refusal marked before the restart stays marked either way.
    */
   tryRestartWithMessageHash(): boolean {
     const first: u8[] = new Array<u8>(SHA384_SIZE)
     this.hashInto(first, TLS_SCHEDULE_FROM)
     const header: u8[] = [toU8(254), toU8(0), toU8(0), toU8(this.hashLength)]
     const headerLength: i32 = 4
+    const wasRefused: boolean = this.wasRefused
     this.reset(this.hashLength)
+    this.wasRefused = wasRefused
     if (!this.tryUpdate(header, TLS_SCHEDULE_FROM, headerLength)) {
       return false
     }
@@ -658,6 +691,9 @@ export const tlsMasterSecretInto = (
  * @param hashOff Where in `transcriptHash` the `hashLength` bytes of the hash start.
  * @param out Where `verify_data` is written. It goes on the wire, so it is plain.
  * @param at Where in `out` the HashLen bytes of `verify_data` start.
+ * @returns `true` once `verify_data` is written; `false` when a SHA-256
+ *   `transcriptHash` window lies outside its array, and what `out` holds is
+ *   not a `verify_data` to send or accept.
  */
 export const tlsFinishedVerifyDataInto = (
   kdf: HkdfScratch,
@@ -667,7 +703,7 @@ export const tlsFinishedVerifyDataInto = (
   hashOff: i32,
   out: u8[],
   at: i32
-): void => {
+): boolean => {
   const none: u8[] = []
   const finishedKey: u8[] = tlsHashZeros(hashLength)
   hkdfExpandLabelInto(
@@ -682,17 +718,19 @@ export const tlsFinishedVerifyDataInto = (
     TLS_SCHEDULE_FROM,
     hashLength
   )
+  let fed: boolean = true
   if (hashLength === SHA384_SIZE) {
     kdf.sha384.begin(finishedKey, TLS_SCHEDULE_FROM, hashLength)
     kdf.sha384.update(transcriptHash, hashOff, hashLength)
     kdf.sha384.finishInto(out, at)
   } else {
     kdf.sha256.begin(finishedKey, TLS_SCHEDULE_FROM, hashLength)
-    kdf.sha256.update(transcriptHash, hashOff, hashLength)
+    fed = kdf.sha256.update(transcriptHash, hashOff, hashLength)
     kdf.sha256.finishInto(out, at)
   }
   secureZero(finishedKey)
   kdf.wipe()
+  return fed
 }
 
 /**
@@ -820,8 +858,17 @@ export const tlsBinderVerify = (
     return false
   }
   const expected: u8[] = tlsHashZeros(hashLength)
-  tlsFinishedVerifyDataInto(kdf, hashLength, binderKey, truncatedHash, hashOff, expected, TLS_SCHEDULE_FROM)
-  const verified: boolean = timingSafeEqualAt(binder, binderOff, expected, TLS_SCHEDULE_FROM, hashLength)
+  const computed: boolean = tlsFinishedVerifyDataInto(
+    kdf,
+    hashLength,
+    binderKey,
+    truncatedHash,
+    hashOff,
+    expected,
+    TLS_SCHEDULE_FROM
+  )
+  const verified: boolean =
+    timingSafeEqualAt(binder, binderOff, expected, TLS_SCHEDULE_FROM, hashLength) && computed
   secureZero(expected)
   return verified
 }

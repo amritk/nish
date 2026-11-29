@@ -8,6 +8,19 @@ import { Suite } from "nish/testing"
 
 const ALPHABET: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
+/**
+ * `base64Encode`, whose `null` (an array past 1,610,612,733 bytes) no case here
+ * reaches: a `null` becomes a NUL-marked text no vector holds, so the case
+ * fails on it.
+ */
+const encode = (bytes: u8[]): string => {
+  const text: string | null = base64Encode(bytes)
+  if (text !== null) {
+    return text
+  }
+  return "\u0000base64Encode answered null"
+}
+
 /** The bytes of an ASCII string, as the RFC's vectors are written. */
 const bytesOfAscii = (text: string): u8[] => {
   const out: u8[] = []
@@ -55,16 +68,16 @@ export const main = (): number => {
   const t = new Suite("base64")
 
   // --- RFC 4648 §10 ------------------------------------------------------------
-  t.eqStr("§10: empty", base64Encode(bytesOfAscii("")), "")
-  t.eqStr("§10: f", base64Encode(bytesOfAscii("f")), "Zg==")
-  t.eqStr("§10: fo", base64Encode(bytesOfAscii("fo")), "Zm8=")
-  t.eqStr("§10: foo", base64Encode(bytesOfAscii("foo")), "Zm9v")
-  t.eqStr("§10: foob", base64Encode(bytesOfAscii("foob")), "Zm9vYg==")
-  t.eqStr("§10: fooba", base64Encode(bytesOfAscii("fooba")), "Zm9vYmE=")
-  t.eqStr("§10: foobar", base64Encode(bytesOfAscii("foobar")), "Zm9vYmFy")
+  t.eqStr("§10: empty", encode(bytesOfAscii("")), "")
+  t.eqStr("§10: f", encode(bytesOfAscii("f")), "Zg==")
+  t.eqStr("§10: fo", encode(bytesOfAscii("fo")), "Zm8=")
+  t.eqStr("§10: foo", encode(bytesOfAscii("foo")), "Zm9v")
+  t.eqStr("§10: foob", encode(bytesOfAscii("foob")), "Zm9vYg==")
+  t.eqStr("§10: fooba", encode(bytesOfAscii("fooba")), "Zm9vYmE=")
+  t.eqStr("§10: foobar", encode(bytesOfAscii("foobar")), "Zm9vYmFy")
 
   // --- the two letters of §4's alphabet that §5 replaces --------------------------
-  t.eqStr("+ and /", base64Encode([toU8(0xfb), toU8(0xff), toU8(0xbf)]), "+/+/")
+  t.eqStr("+ and /", encode([toU8(0xfb), toU8(0xff), toU8(0xbf)]), "+/+/")
 
   // --- every byte value in each position of a group, and in a short final one ----
   let mismatches: i32 = 0
@@ -73,7 +86,7 @@ export const main = (): number => {
       const bytes: u8[] = new Array<u8>(pos + 1)
       bytes.fill(toU8(0x5a))
       bytes[pos] = toU8(v)
-      if (base64Encode(bytes) !== reference(bytes)) {
+      if (encode(bytes) !== reference(bytes)) {
         mismatches = mismatches + 1
       }
     }
@@ -83,7 +96,7 @@ export const main = (): number => {
   // --- every length mod 3 around the 3072-byte kitty chunk ------------------------
   for (let n: i32 = 3069; n <= 3076; n++) {
     const bytes: u8[] = pattern(n)
-    const text: string = base64Encode(bytes)
+    const text: string = encode(bytes)
     t.eqI32(`length ${n}`, toI32(text.length), base64EncodedLength(n))
     t.eqStr(`bytes ${n}`, text, reference(bytes))
   }

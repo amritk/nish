@@ -21,6 +21,12 @@ const ATOM_AT_END: i32 = 2 [exported]
 const ATOM_PAST_REST: i32 = 3 [exported]
 const ATOM_BEFORE: i32 = 4
 const ATOM_PRODUCT_OVER: i32 = 5 [exported]
+const ATOM_BELOW_CONST: i32 = 6 [exported]
+const ATOM_ABOVE_CONST: i32 = 7 [exported]
+const ATOM_AT_LEAST_CONST: i32 = 8 [exported]
+const ATOM_AT_MOST_CONST: i32 = 9 [exported]
+const ATOM_EQUALS_CONST: i32 = 10
+const ATOM_DIFFERS_CONST: i32 = 11 [exported]
 const ATOM_WIDTH: i32 = 4 [exported]
 struct Atom (class) size=16 align=4
   field shape: i32 index=0 offset=0
@@ -35,6 +41,9 @@ struct RunNames (class) size=40 align=8
   field productP: i32[] index=3 offset=24
   field productQ: i32[] index=4 offset=32
   constructor -> @RunNames.constructor
+function holdsConstant(shape: i32): boolean -> @holdsConstant [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function Atom.constructor(this: Atom, shape: i32, p: i32, q: i32, b: i32): void -> @Atom.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: b p q shape
@@ -102,24 +111,71 @@ function widenedParam(program: CheckedProgram, sig: FunctionSig, node: Node): i3
   stackSites=0 stackLocals=0
   callee +0:3 convertsBy -> @convertsBy
   callee +0:40 intParam -> @intParam
-function isZero(node: Node): boolean -> @caller_contract$.isZero
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
-  pointer node: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
 function productCap(program: CheckedProgram, node: Node): i32 -> @productCap
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via convertsBy
-  escaping: node
-  calls: convertsBy nish_panic_index nish_panic_overflow
+  calls: convertsBy decimalValue nish_panic_index
   pointer program: size=928 writesThrough=true captured=false passedTo=convertsBy#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=convertsBy#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=convertsBy#1 decimalValue#0
   stackSites=0 stackLocals=0
-  local +0:9 literal: Node (const)
-  callee +0:19 convertsBy -> @convertsBy
-  local +4:7 value: i64 (let)
-  local +5:7 k: i32 (let)
-  local +7:11 digit: i32 (const)
+  callee +0:3 decimalValue -> @decimalValue
+  callee +0:16 convertsBy -> @convertsBy
+function decimalValue(literal: Node): i32 -> @decimalValue
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow
+  pointer literal: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 value: i64 (let)
+  local +1:7 k: i32 (let)
+  local +3:11 digit: i32 (const)
+function constantOf(program: CheckedProgram, sig: FunctionSig, names: RunNames, node: Node, out: i32[]): boolean -> @constantOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: node
+  calls: CheckedProgram.constant convertsBy decimalValue isFreshName nish_array_grow nish_panic_index
+  pointer program: size=928 writesThrough=true captured=false passedTo=convertsBy#0 CheckedProgram.constant#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=isFreshName#0
+  pointer names: size=40 writesThrough=false captured=false passedTo=isFreshName#1
+  pointer node: size=40 writesThrough=true captured=true passedTo=convertsBy#1
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -3:9 literal: Node (const)
+  callee -3:19 convertsBy -> @convertsBy
+  local -2:9 value: i32 (const)
+  callee -2:17 decimalValue -> @decimalValue
+  callee +3:40 isFreshName -> @isFreshName
+  local +6:9 constant: ConstInfo | null (const)
+  callee +6:20 CheckedProgram.constant -> @CheckedProgram.constant
+function constantShape(op: string): i32 -> @constantShape
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function mirrored(op: string): string -> @mirrored
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: op
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
+function constantAtom(program: CheckedProgram, sig: FunctionSig, names: RunNames, node: Node): Atom | null -> @constantAtom
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via constantOf
+  calls: Atom.constructor constantOf constantShape intParam mirrored nish_alloc_struct nish_panic_index
+  pointer program: size=928 writesThrough=true captured=false passedTo=constantOf#0 constantOf#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=intParam#0 constantOf#1 intParam#0 constantOf#1
+  pointer names: size=40 writesThrough=false captured=false passedTo=constantOf#2 constantOf#2
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:9 value: i32[] (const)
+  local +1:7 p: i32 (let)
+  callee +1:11 intParam -> @intParam
+  local +2:7 op: string (let)
+  callee +4:10 constantOf -> @constantOf
+  callee +8:9 intParam -> @intParam
+  callee +9:19 constantOf -> @constantOf
+  callee +12:10 mirrored -> @mirrored
+  local +14:9 shape: i32 (const)
+  callee +14:17 constantShape -> @constantShape
+  callee +19:7 new Atom -> @Atom.constructor
+  callee +20:7 new Atom -> @Atom.constructor
 function productOf(program: CheckedProgram, sig: FunctionSig, names: RunNames, node: Node, out: i32[]): boolean -> @productOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -160,12 +216,12 @@ function widenedRest(program: CheckedProgram, table: TypeTable, sig: FunctionSig
 function atomOf(program: CheckedProgram, table: TypeTable, sig: FunctionSig, names: RunNames, node: Node): Atom | null -> @atomOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via productOf
-  calls: Atom.constructor caller_contract$.isZero intParam lengthParam nish_alloc_struct nish_panic_index nish_str_eq productCap productOf widenedRest
-  pointer program: size=928 writesThrough=true captured=false passedTo=productOf#0 productCap#0 widenedRest#0 lengthParam#0 lengthParam#0
+  calls: Atom.constructor constantAtom intParam lengthParam nish_alloc_struct nish_panic_index nish_str_eq productCap productOf widenedRest
+  pointer program: size=928 writesThrough=true captured=false passedTo=productOf#0 productCap#0 widenedRest#0 constantAtom#0 lengthParam#0 lengthParam#0
   pointer table: size=176 writesThrough=false captured=false passedTo=widenedRest#1 lengthParam#1 lengthParam#1
-  pointer sig: size=336 writesThrough=false captured=false passedTo=productOf#1 widenedRest#2 intParam#0 intParam#0 lengthParam#2 intParam#0 lengthParam#2 intParam#0
-  pointer names: size=40 writesThrough=false captured=false passedTo=productOf#2 widenedRest#3 lengthParam#3 lengthParam#3
-  pointer node: size=40 writesThrough=false captured=false
+  pointer sig: size=336 writesThrough=false captured=false passedTo=productOf#1 widenedRest#2 constantAtom#1 intParam#0 intParam#0 lengthParam#2 intParam#0 lengthParam#2 intParam#0
+  pointer names: size=40 writesThrough=false captured=false passedTo=productOf#2 widenedRest#3 constantAtom#2 lengthParam#3 lengthParam#3
+  pointer node: size=40 writesThrough=false captured=false passedTo=constantAtom#3
   stackSites=1 stackLocals=1
   local +0:9 left: Node (const)
   local +1:9 right: Node (const)
@@ -176,24 +232,24 @@ function atomOf(program: CheckedProgram, table: TypeTable, sig: FunctionSig, nam
   callee +6:25 new Atom -> @Atom.constructor
   local +8:11 widened: Atom | null (const)
   callee +8:21 widenedRest -> @widenedRest
-  local +13:9 p: i32 (const)
-  callee +13:13 intParam -> @intParam
-  callee +15:19 isZero -> @caller_contract$.isZero
-  callee +16:14 new Atom -> @Atom.constructor
-  local +18:11 q: i32 (const)
-  callee +18:15 intParam -> @intParam
-  callee +19:42 new Atom -> @Atom.constructor
-  local +24:9 b: i32 (const)
-  callee +24:13 lengthParam -> @lengthParam
-  callee +26:12 new Atom -> @Atom.constructor
-  local +31:9 q: i32 (const)
-  callee +31:13 intParam -> @intParam
-  callee +34:22 new Atom -> @Atom.constructor
-  local +39:9 rest: i32 (const)
-  callee +39:16 lengthParam -> @lengthParam
-  local +40:9 off: i32 (const)
-  callee +40:15 intParam -> @intParam
-  callee +41:47 new Atom -> @Atom.constructor
+  local +13:9 constant: Atom | null (const)
+  callee +13:20 constantAtom -> @constantAtom
+  local +17:9 p: i32 (const)
+  callee +17:13 intParam -> @intParam
+  local +19:11 q: i32 (const)
+  callee +19:15 intParam -> @intParam
+  callee +20:42 new Atom -> @Atom.constructor
+  local +25:9 b: i32 (const)
+  callee +25:13 lengthParam -> @lengthParam
+  callee +27:12 new Atom -> @Atom.constructor
+  local +32:9 q: i32 (const)
+  callee +32:13 intParam -> @intParam
+  callee +35:22 new Atom -> @Atom.constructor
+  local +40:9 rest: i32 (const)
+  callee +40:16 lengthParam -> @lengthParam
+  local +41:9 off: i32 (const)
+  callee +41:15 intParam -> @intParam
+  callee +42:47 new Atom -> @Atom.constructor
 function atomsOf(program: CheckedProgram, table: TypeTable, sig: FunctionSig, names: RunNames, node: Node, out: Atom[]): boolean -> @atomsOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -299,7 +355,7 @@ function forwardCall(stmt: Node): Node | null -> @forwardCall
 function forwardAtoms(program: CheckedProgram, table: TypeTable, sig: FunctionSig, names: RunNames, seen: StringSet, programs: CheckedProgram[], call: Node, atoms: Atom[]): FunctionSig | null -> @forwardAtoms
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Atom.constructor FunctionSig.definedIn caller_contract$.functionNamed caller_contract$.paramAt isCallerContract isFreshName nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq noteCallerContract
+  calls: Atom.constructor FunctionSig.definedIn caller_contract$.functionNamed caller_contract$.paramAt holdsConstant isCallerContract isFreshName nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq noteCallerContract
   pointer program: size=928 writesThrough=false captured=false passedTo=caller_contract$.functionNamed#0
   pointer table: size=176 writesThrough=false captured=false passedTo=noteCallerContract#1
   pointer sig: size=336 writesThrough=false captured=false passedTo=isFreshName#0 caller_contract$.paramAt#0
@@ -328,6 +384,8 @@ function forwardAtoms(program: CheckedProgram, table: TypeTable, sig: FunctionSi
   local -10:11 p: i32 (const)
   local -9:11 q: i32 (const)
   local -7:9 b: i32 (let)
+  callee -6:10 holdsConstant -> @holdsConstant
+  callee -3:51 holdsConstant -> @holdsConstant
   callee +0:16 new Atom -> @Atom.constructor
 function noteCallerContract(program: CheckedProgram, table: TypeTable, sig: FunctionSig, seen: StringSet, programs: CheckedProgram[]): void -> @noteCallerContract
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

@@ -135,6 +135,13 @@ collection or owned by the JS side, as `std/sqlite.ts` does (a use after
 close answers `MISUSE`). A bare `close()` is not the standard for a new
 module (`.claude/architecture.md` → "A `std/` resource").
 
+**Only a rise fails the instructions check.** `node bench/run.mjs
+--instructions --check` fails a row that rises past `bench/instructions.json`'s
+tolerance; a fall only prints a note, and `--instructions --update` locks the
+gain in. `--update` refuses a rise unless `--raise <row> --why <text>` names
+it, which records a `raises` entry; `scripts/instruction-raises.mjs` fails a
+raise with no entry.
+
 A public declaration of `std/` or `runtime/nish.d.ts` lands with a doc
 comment, a `@param` per parameter and a `@returns` for a non-`void` return:
 `node scripts/gen-reference.mjs --check` fails on any gap

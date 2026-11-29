@@ -577,3 +577,18 @@ replayed byte for byte from a Nish UDP client.
   more under the key. Past the integrity limit of packets that fail to
   authenticate over the connection it closes with AEAD_LIMIT_REACHED too
   (`net_quic_lifecycle`, with the limits lowered).
+
+## Addendum: refused HMAC windows fail closed (S5, #2471)
+
+`HmacSha256Scratch.update` now answers `false` for a window outside its
+array, where it panicked. `quicConnResetTokenInto` reads that answer: it
+answers `false` and writes no token, and the listener's `statelessReset`
+then sends no reset (`net_quic_reset_token_window` prints `false` and no
+byte written; with the check removed it answers `true` and writes a token).
+The listener's `tokenMac` answers `false` and writes no tag, so its token
+check refuses the token and a Retry is not sent. Untested: its windows are
+a header the parser read inside the datagram and the listener's own
+buffers, so no datagram reaches it. The two callers that ignore the answer
+pass `localScid` or `cidScratch`, each made once as
+`new Array<u8>(QUIC_CONN_CID_LENGTH)` and read with that length. Details:
+[crypto-k1.md](crypto-k1.md#addendum-hmac-sha-256-answers-its-refusals-s5-2471).
