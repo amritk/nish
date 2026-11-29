@@ -27091,7 +27091,7 @@ const DECLARED = [
     program,
     file,
     changelog: S5_CRYPTO_BASE64,
-    why: "Sha256.update answers a boolean in place of void and Sha256 gains tryUpdate, so the Sha256 methods this module declares change; a --no-sidecars run compares these wasm32 programs' modules",
+    why: "Sha256.update and updateAll answer a boolean in place of void, so the Sha256 methods this module declares change; a --no-sidecars run compares these wasm32 programs' modules",
   })),
 ]
 
