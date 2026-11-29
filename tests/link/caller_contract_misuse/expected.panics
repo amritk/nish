@@ -1,1 +1,7 @@
-{}
+{"functions":[
+{"name":"sum","symbol":"sum","module":"tests/link/caller_contract_misuse/main.ts","line":14,"panics":[{"kind":"misuse","line":16,"column":5,"allowed":true},{"kind":"overflow","line":18,"column":10,"proven":true}]},
+{"name":"whole","symbol":"whole","module":"tests/link/caller_contract_misuse/main.ts","line":21,"panics":[{"kind":"contract","line":21,"column":35,"proven":true}]},
+{"name":"pick","symbol":"pick","module":"tests/link/caller_contract_misuse/main.ts","line":23,"panics":[{"kind":"misuse","line":23,"column":44,"allowed":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/link/caller_contract_misuse/main.ts","line":25,"panics":[{"kind":"oom","line":27,"column":15,"allowed":true},{"kind":"oom","line":28,"column":15,"allowed":true}]},
+{"name":"done","symbol":"done","module":"tests/link/caller_contract_misuse/done.ts","line":1,"panics":[]}
+]}
