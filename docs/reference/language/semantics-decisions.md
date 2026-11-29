@@ -1590,14 +1590,16 @@ call's is
   one (`http1ServerCheckWindow`)
 
 **`fault`**: a call to a *fault guard* whose fault function finds a fault in
-what the call passes, or to a constructor or method whose first statement
-hands one a parameter of its own that it never assigns. A guard is a free,
+what the call passes, or to a constructor, method or free function whose
+first statement hands one a parameter of its own that it never assigns
+(`tests/link/fault_contract_route_arity`, `route1(method, pattern)` checking
+`pattern`). A guard is a free,
 non-generic function of one parameter `p` returning `void` whose body is
 exactly `const fault: string = F(p)` and then
 `if (fault.length > 0) { panic(fault) }`, with `F` a free function returning
 `string` that reads only its parameters: it names only them, its own locals
 and module `const`s with a literal value, makes no object and calls only
-conversions and other such functions. A forwarding method's or
+conversions, `charCodeAt` on a `string` parameter and other such functions. A forwarding method's or
 constructor's defaults are literals, and a constructor's class starts every
 field at a literal. Any other shape, or an `F` that reads anything else
 (`tests/link/fault_contract_impure`), is no contract, and its check is
@@ -1625,6 +1627,22 @@ followed as any call's is
   one (`handlerCheckLimits`), so `openHttpHandler`, which tests
   `handlerLimitsFault` first and leaves on a fault (a failed `pollCreate`
   returns between), proves the limit check of the handler it makes
+- *What else proves it away:* the checked argument is a literal, a number, a
+  string, a boolean or an object literal of those, written at the call or
+  bound to a `const` local or module `const` that nothing assigns, and the
+  compiler runs `F` on it and gets `""` (`tests/link/fault_contract_literal_proven`;
+  `fault_contract_literal_fault` faults and stays unproven). A `const` of an
+  object type counts only when every field of its interface is `readonly`
+  (`fault_contract_literal_object`; `fault_contract_literal_mutable` stays
+  unproven). The run follows Nish's own semantics on `i32`, `i64`, `boolean`
+  and `string` values, string `.length` and `.charCodeAt(i)` and template
+  text included, and answers *unknown*, which proves nothing, on an overflow,
+  a division by zero, a shift past the width, a `charCodeAt`, `toI32` or
+  `toI64` out of range, a call more than 32 deep, or past 100 000 steps
+  (`fault_contract_literal_budget`). `F`'s calls to other functions and its
+  module `const`s are read only when the call is in `F`'s own module; from
+  another module those answer unknown, so there an `F` that reads only its
+  parameter and its own locals is the one a literal proves
 
 **`contract`**: a call to a function or method whose first statements are
 `if (test) { panic(m) }`, each test an `||` of comparisons on its own

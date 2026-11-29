@@ -21,13 +21,13 @@ import { CheckedProgram, FunctionSig, ROLE_FUNCTION, StructInfo } from "./progra
 import { T_BOOL, T_I32, T_I64, T_STRING } from "./types"
 
 /** An integer; `width` says which. */
-export const FV_INT: i32 = 0
+const FV_INT: i32 = 0
 /** `true` or `false`, in `int` as 1 or 0. */
-export const FV_BOOL: i32 = 1
+const FV_BOOL: i32 = 1
 /** A string, in `text`. */
-export const FV_STRING: i32 = 2
+const FV_STRING: i32 = 2
 /** An object: `names[i]` holds `fields[i]`, `null` for a field the run cannot read. */
-export const FV_OBJECT: i32 = 3
+const FV_OBJECT: i32 = 3
 
 /** An untyped literal's width: an `i32` in range, which takes the other operand's width. */
 const W_LITERAL: i32 = 0
@@ -73,7 +73,7 @@ const boolValue = (value: boolean): FaultValue => {
 }
 
 /** The string `text`. */
-export const faultString = (text: string): FaultValue => {
+const faultString = (text: string): FaultValue => {
   const out = new FaultValue(FV_STRING)
   out.text = text
   return out
@@ -93,7 +93,7 @@ const ranged = (value: i64, width: i32): FaultValue | null =>
  * The integer a `Number` literal spells, of `width`, or `null` for a fraction,
  * an exponent or one too long to read without wrapping.
  */
-export const faultLiteralInt = (text: string, negative: boolean, width: i32): FaultValue | null => {
+const faultLiteralInt = (text: string, negative: boolean, width: i32): FaultValue | null => {
   if (text.length > 17 || isFractional(text) || text.indexOf("e") >= 0 || text.indexOf("E") >= 0) {
     return null
   }
@@ -102,7 +102,12 @@ export const faultLiteralInt = (text: string, negative: boolean, width: i32): Fa
 }
 
 /** The width a declared type gives an integer: 32 or 64, or -1 for a type the run does not hold. */
-const widthOf = (type: i32): i32 => (type === T_I32 ? 32 : type === T_I64 ? 64 : -1)
+const widthOf = (type: i32): i32 => {
+  if (type === T_I32) {
+    return 32
+  }
+  return type === T_I64 ? 64 : -1
+}
 
 /**
  * The value a literal `node` spells as a `type`, the type checked for it:
@@ -731,7 +736,10 @@ const combine = (op: string, left: FaultValue, right: FaultValue): FaultValue | 
     }
     const a = left.int
     const b = right.int
-    return boolValue(op === "<" ? a < b : op === "<=" ? a <= b : op === ">" ? a > b : a >= b)
+    if (op === "<" || op === "<=") {
+      return boolValue(op === "<" ? a < b : a <= b)
+    }
+    return boolValue(op === ">" ? a > b : a >= b)
   }
   return arithmetic(op, left, right)
 }
@@ -765,10 +773,16 @@ const arithmetic = (op: string, left: FaultValue, right: FaultValue): FaultValue
     if (width === 64 && (!small(a) || !small(b))) {
       return null
     }
-    return ranged(op === "+" ? a + b : op === "-" ? a - b : a * b, width)
+    if (op === "*") {
+      return ranged(a * b, width)
+    }
+    return ranged(op === "+" ? a + b : a - b, width)
   }
   if (op === "&" || op === "|" || op === "^") {
-    return intValue(op === "&" ? a & b : op === "|" ? a | b : a ^ b, width)
+    if (op === "^") {
+      return intValue(a ^ b, width)
+    }
+    return intValue(op === "&" ? a & b : a | b, width)
   }
   if (width === W_LITERAL || left.width === W_LITERAL) {
     return null

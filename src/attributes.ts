@@ -2283,10 +2283,12 @@ class FactCollector {
       const forward = this.sig.faultForward
       const forwards =
         guard !== null && forward !== null && guard === callee && forward === node && isFaultGuard(callee)
-      const program = this.unit.program
-        const proven =
-          forwards || faultProven(program, this.sig, node, callee) || faultLiteralProven(program, this.sig, node, callee)
-        this.noteSite(node, PANIC_FAULT, proven, "")
+      const checked = this.unit.program
+      const settled =
+        forwards ||
+        faultProven(checked, this.sig, node, callee) ||
+        faultLiteralProven(checked, this.sig, node, callee)
+      this.noteSite(node, PANIC_FAULT, settled, "")
     }
     // A caller contract's leading tests (#2296), proven where `src/bounds.ts`
     // proves each comparison false from the arguments.

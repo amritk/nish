@@ -807,7 +807,12 @@ const readonlyFields = (program: CheckedProgram, type: i32): boolean => {
  * where every field is `readonly`, so nothing between its declaration and the
  * call can change it. `null` for anything else.
  */
-const literalArgument = (program: CheckedProgram, caller: FunctionSig, node: Node, type: i32): Node | null => {
+const literalArgument = (
+  program: CheckedProgram,
+  caller: FunctionSig,
+  node: Node,
+  type: i32
+): Node | null => {
   if (node.kind !== NodeKind.Ident) {
     return node
   }
@@ -846,7 +851,12 @@ export const faultLiteralProven = (
 ): boolean => {
   const fault = target.fault
   const args = faultArgumentsOf(call)
-  if (fault === null || target.faultAt < 0 || target.faultAt >= args.length || fault.paramTypes.length !== 1) {
+  if (
+    fault === null ||
+    target.faultAt < 0 ||
+    target.faultAt >= args.length ||
+    fault.paramTypes.length !== 1
+  ) {
     return false
   }
   const type = fault.paramTypes[0]
