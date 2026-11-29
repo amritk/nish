@@ -27082,6 +27082,17 @@ const DECLARED = [
     changelog: S5_CRYPTO_BASE64,
     why: "TlsTranscript gains its wasRefused flag, laid out after the hashers with hashLength, so the struct the header declares for it changes",
   })),
+  ...[
+    ["bench/http1-conn/main.ts", "hkdf.ll"],
+    ["tests/link/net_serve_idle_record/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "hkdf.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "rsa-sign.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update answers a boolean in place of void and Sha256 gains tryUpdate, so the Sha256 methods this module declares change; a --no-sidecars run compares these wasm32 programs' modules",
+  })),
 ]
 
 /**
