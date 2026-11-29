@@ -1752,7 +1752,7 @@ export const quicKeyUpdateSecretHeldInto = (dst: Secret<u8[]>, src: Secret<u8[]>
  * @param length The ID's length in bytes, 0 to 20.
  * @param client The 32-byte array `client_initial_secret` is written over.
  * @param server The 32-byte array `server_initial_secret` is written over.
- * @returns True when both secrets were written; false, both untouched, otherwise.
+ * @returns True when both secrets were written; false otherwise, both untouched when a length or window is refused.
  */
 export const quicInitialSecretsInto = (
   kdf: HkdfScratch,

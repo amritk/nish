@@ -665,7 +665,7 @@ The 32-byte array `server_initial_secret` is written over.
 
 <scalar-field name="returns" type="boolean">
 
-True when both secrets were written; false, both untouched, otherwise.
+True when both secrets were written; false otherwise, both untouched when a length or window is refused.
 
 </scalar-field>
 
