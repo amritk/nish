@@ -887,7 +887,10 @@ export const evaluateFault = (
 ): string | null => {
   const run = new FaultRun(program, f64Mode)
   const out = run.call(f, [arg])
-  const answer = out !== null && out.kind === FV_STRING ? out.text : null
+  let answer: string | null = null
+  if (out !== null && out.kind === FV_STRING) {
+    answer = out.text
+  }
   const at = FAULT_EVALS_ARG[0]
   if (at > 0 && at < process.argv.length) {
     recordFaultEval(process.argv[at], f64Mode, f, arg, answer)
