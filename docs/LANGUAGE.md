@@ -17294,7 +17294,10 @@ only a wrong program reaches
   one function per line in module and declaration order, each
   `{"name","symbol","module","line","panics"}`, where `symbol` is the
   function's LLVM name; per site `{"kind","line","column"}` and then
-  `"proven"` for a check, `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
+  `"proven"` for a check, `"obligation": true` for the unproven `panic` of a
+  caller contract, window guard or fault guard (its callers must prove it; see
+  [Panics the standard library keeps](#panics-the-standard-library-keeps)),
+  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
@@ -17412,8 +17415,8 @@ performance warning about the same check is not printed beside the error.
 **`std/` is not panic-free yet, and the number of its panic sites only
 falls.** `node tests/run.js std-panics` compiles every git-tracked `std/`
 module with `--emit-panics` and counts, per module and per kind, the sites the
-report leaves standing: not proven, not `allowed`, and not `call`, `oom` or
-`unchecked`. `tests/std-panics.json` holds those counts. A count that rises
+report leaves standing: not proven, not `allowed`, not an obligation (see
+below), and not `call`, `oom` or `unchecked`. `tests/std-panics.json` holds those counts. A count that rises
 fails and names the new sites, a module that gains its first site fails, and
 a count that falls fails until the file is rewritten to it with
 `--update-std-panics`, so a fixed site cannot be traded for a new one.
@@ -17423,7 +17426,8 @@ same PR.** The section runs in CI's `test` shards, so the PR that adds a site
 fails on it and names it. The PR makes the new site proven, or returns the
 failure; a site it keeps, it counts with `--update-std-panics`, and each new
 explicit `panic(...)` either joins `kept` with its reason or raises
-`explicit.toFix`. A PR that removes sites lowers the counts the same way.
+`explicit.toFix`, unless it is a guard's own `panic`, which joins
+`obligations`. A PR that removes sites lowers the counts the same way.
 
 **An explicit `panic(...)` in `std/` stays only where the caller broke a
 contract the function's doc states**: an index or range outside an array the

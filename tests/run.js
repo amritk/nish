@@ -7484,7 +7484,7 @@ if (dealtHere("stdPanics")) {
     "obligationMismatches did not report an unlisted or over-listed obligation"
   )
   // A planted module, compiled as the sweep compiles a std/ module: a caller
-  // contract's and a window guard's leading panic are obligations, and a panic
+  // contract's, a window guard's and a fault guard's panic are obligations, and a panic
   // after the function's first statement is counted as any panic is.
   const plantedDir = path.join(sweepDir, "planted")
   fs.mkdirSync(path.join(plantedDir, "std"), { recursive: true })
@@ -7502,6 +7502,18 @@ if (dealtHere("stdPanics")) {
       "  const size: i32 = toI32(b.length)",
       "  if (off < 0 || len < 0 || off > size || len > size - off) {",
       '    panic("window: outside the bytes")',
+      "  }",
+      "}",
+      "const sizeFault = (n: i32): string => {",
+      "  if (n < 0) {",
+      '    return "size: negative"',
+      "  }",
+      '  return ""',
+      "}",
+      "export const checkSize = (n: i32): void => {",
+      "  const fault: string = sizeFault(n)",
+      "  if (fault.length > 0) {",
+      "    panic(fault)",
       "  }",
       "}",
       "export const pick = (xs: i32[]): i32 => {",
@@ -7525,22 +7537,32 @@ if (dealtHere("stdPanics")) {
       : null
   const plantedFns = (map) => [...(map?.values() ?? [])].map((site) => `${site.function} ${site.kind}`).sort()
   check(
-    `std-panics: a planted caller contract's and window guard's panic land in obligations, and a plain panic in the counts`,
-    JSON.stringify(plantedFns(plantedSites?.obligations)) === JSON.stringify(["span panic", "window panic"]) &&
+    `std-panics: a planted caller contract's, window guard's and fault guard's panic land in obligations, and a plain panic in the counts`,
+    JSON.stringify(plantedFns(plantedSites?.obligations)) ===
+      JSON.stringify(["checkSize panic", "span panic", "window panic"]) &&
       JSON.stringify(plantedFns(plantedSites?.sites)) === JSON.stringify(["pick panic"]),
     `exit ${planted.status}\n${planted.stderr}\nobligations: ${plantedFns(plantedSites?.obligations)}\ncounted: ${plantedFns(plantedSites?.sites)}`
   )
-  const rewritten = rewrittenStdPanics(baseline, sites.size, explicit, baseline.modules, obligations, explicitSites)
-  const emptied = rewrittenStdPanics(baseline, 0, explicit, {}, {}, [])
+  // A literal baseline: `f` keeps a counted panic, `g` has none left, and the
+  // old obligations differ from the measured ones the rewrite must take.
+  const keptF = { module: "std/a.ts", function: "f", reason: "a caller contract" }
+  const keptG = { module: "std/a.ts", function: "g", reason: "a caller contract" }
+  const residualA = [{ module: "std/a.ts", function: "h", kind: "array-length", record: "docs/security/a.md" }]
+  const rewriteMeasured = { "std/a.ts": { span: 1 } }
+  const rewrittenLiteral = rewrittenStdPanics(
+    { kept: [keptF, keptG], residual: residualA, obligations: { "std/a.ts": { gone: 2 } } },
+    1,
+    { kept: 1, toFix: 0 },
+    { "std/a.ts": { panic: 1 } },
+    rewriteMeasured,
+    [{ module: "std/a.ts", function: "f", kind: "panic" }]
+  )
   check(
-    `std-panics: --update-std-panics keeps the residual list and every kept entry with a counted panic, and drops one with none`,
-    JSON.stringify(rewritten.residual) === JSON.stringify(residual) &&
-      JSON.stringify(rewritten.kept) ===
-        JSON.stringify(baseline.kept.filter((k) => !keptGone.includes(k))) &&
-      JSON.stringify(rewritten.obligations) === JSON.stringify(obligations) &&
-      baseline.kept.length > 0 &&
-      emptied.kept.length === 0,
-    "the rewrite drops or changes residual, keeps a kept entry with no panic left, or drops one that has one"
+    `std-panics: --update-std-panics keeps the residual list and every kept entry with a counted panic, drops one with none, and takes the measured obligations`,
+    JSON.stringify(rewrittenLiteral.kept) === JSON.stringify([keptF]) &&
+      JSON.stringify(rewrittenLiteral.residual) === JSON.stringify(residualA) &&
+      JSON.stringify(rewrittenLiteral.obligations) === JSON.stringify({ "std/a.ts": { span: 1 } }),
+    JSON.stringify(rewrittenLiteral)
   )
   check(
     `std-panics: ${baselineName} counts ${explicit.kept} kept explicit panics and ${explicit.toFix} still to fix`,
