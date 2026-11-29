@@ -5,6 +5,9 @@
 // literal would (`impliesNonNegative` reads `constantValue`), and
 // `clamp(LIMIT)` proves `LIMIT <= LIMIT`. Every route into both is one of
 // these calls, so their `panic`s are listed as proven (`expected.panics`).
+// `done.ts` is only the cross-module call every linked case makes.
+import { done } from "./done"
+
 const FACTOR: i32 = 4
 const LIMIT: i32 = 100
 
@@ -25,5 +28,6 @@ const clamp = (value: i32): i32 => {
 export const main = (): i32 => {
   console.log(`${scale(FACTOR)}`)
   console.log(`${clamp(LIMIT)}`)
+  console.log(done())
   return 0
 }

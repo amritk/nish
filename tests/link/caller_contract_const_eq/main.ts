@@ -6,6 +6,9 @@
 // on 0, and `share` proves its call with `if (by === 0) { return 0 }`, which
 // bounds nothing but keeps `by` off 0. Every route into all three is one of
 // these calls, so their `panic`s are listed as proven (`expected.panics`).
+// `done.ts` is only the cross-module call every linked case makes.
+import { done } from "./done"
+
 const RESERVED: i32 = 3
 const FIRST: i32 = 1
 
@@ -51,5 +54,6 @@ export const main = (): i32 => {
   console.log(`${only(2)}`)
   console.log(`${only(toI32(2))}`)
   console.log(`${share(12, 4)}`)
+  console.log(done())
   return 0
 }

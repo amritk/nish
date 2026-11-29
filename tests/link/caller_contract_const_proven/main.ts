@@ -7,7 +7,10 @@
 // bounded (`if (level > 9) { return 0 }`), and with `toI32` of a `u8` masked
 // to a nibble. Neither callee is exported, so these calls are every route into
 // them, and their `panic`s are listed as proven (`expected.panics`).
-// `caller_contract_const_unproven` is a call nothing proves.
+// `caller_contract_const_unproven` is a call nothing proves. `done.ts` is
+// only the cross-module call every linked case makes.
+import { done } from "./done"
+
 const MAX_LEVEL: i32 = 9
 const MIN_BITS: i32 = 8
 
@@ -45,5 +48,6 @@ export const main = (): i32 => {
   console.log(`${guarded(4)}`)
   console.log(`${guarded(12)}`)
   console.log(`${nibble(255)}`)
+  console.log(done())
   return 0
 }
