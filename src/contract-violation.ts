@@ -61,7 +61,7 @@ class Known {
 const fitsI32 = (k: Known): boolean => k.value >= toI64(-2147483648) && k.value <= toI64(2147483647)
 
 /** The arguments `call` passes, a `new`'s included; a method's receiver is not among them. */
-const argumentsOf = (call: Node): Node[] =>
+const breakArguments = (call: Node): Node[] =>
   call.kind === NodeKind.New ? call.children[2].children : call.children[1].children
 
 /** The decimal integer `text` is, or null for anything else (a fraction, an exponent, a radix prefix). */
@@ -158,7 +158,7 @@ const constantOf = (program: CheckedProgram, expr: Node | null): Known | null =>
 /** The argument at parameter position `at` of `callee` (which counts `this` for a method), or null. */
 const argumentAt = (callee: FunctionSig, call: Node, at: i32): Node | null => {
   const shift = callee.paramNames.length > 0 && callee.paramNames[0] === "this" ? 1 : 0
-  const args = argumentsOf(call)
+  const args = breakArguments(call)
   const k = at - shift
   return k >= 0 && k < args.length ? args[k] : null
 }
@@ -297,7 +297,7 @@ const windowArgument = (call: Node, callee: FunctionSig, guard: FunctionSig, k: 
   if (guard === callee) {
     return argumentAt(callee, call, at)
   }
-  const args = argumentsOf(call)
+  const args = breakArguments(call)
   return at >= 0 && at < args.length ? args[at] : null
 }
 
@@ -353,7 +353,7 @@ const faultBroken = (
   callee: FunctionSig
 ): string | null => {
   const fault = callee.fault
-  const args = argumentsOf(call)
+  const args = breakArguments(call)
   if (
     fault === null ||
     callee.faultAt < 0 ||

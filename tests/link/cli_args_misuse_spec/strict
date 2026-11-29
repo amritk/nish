@@ -1,1 +1,1 @@
-The default rule is what this program tests: a malformed Cli declaration is a misuse site it allows, so the harness adds no flag.
+The default rule is what this program tests: a malformed declaration or a foreign handle is no panic site, so the harness adds no flag.

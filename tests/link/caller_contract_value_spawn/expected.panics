@@ -1,5 +1,5 @@
 {"functions":[
-{"name":"half","symbol":"half$","module":"tests/link/caller_contract_value_spawn/main.ts","line":7,"panics":[{"kind":"panic","line":9,"column":5,"proven":false},{"kind":"divide","line":11,"column":10,"proven":true}]},
+{"name":"half","symbol":"half$","module":"tests/link/caller_contract_value_spawn/main.ts","line":7,"panics":[{"kind":"panic","line":9,"column":5,"proven":false,"obligation":true},{"kind":"divide","line":11,"column":10,"proven":true}]},
 {"name":"main","symbol":"nish_main","module":"tests/link/caller_contract_value_spawn/main.ts","line":14,"panics":[{"kind":"oom","line":15,"column":22,"allowed":true},{"kind":"spawn-slot","line":19,"column":7,"proven":true},{"kind":"call","line":19,"column":7,"callee":"ThreadScope.spawn<i32, i32, half>","via":"panic"},{"kind":"oom","line":23,"column":17,"allowed":true},{"kind":"call","line":23,"column":20,"callee":"half","via":"panic"},{"kind":"index","line":23,"column":31,"proven":true}]},
 {"name":"reduceBlockCount","symbol":"nish.reduceBlockCount","module":"std/threads.ts","line":126,"panics":[]},
 {"name":"reduceBlockStart","symbol":"nish.reduceBlockStart","module":"std/threads.ts","line":140,"panics":[]},

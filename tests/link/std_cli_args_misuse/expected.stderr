@@ -1,1 +1,2 @@
-cli-args: flag("--limit <n>"): api list already has a flag of that name
+api: cli-args: flag("--limit <n>"): api list already has a flag of that name
+Run 'api --help' for usage.

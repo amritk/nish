@@ -1721,8 +1721,10 @@ callee's (`caller_contract_rest_overflow`)
   `caller_contract_field_new`, a field's `new` of a contract constructor), and a root cannot re-export a `std/` function
   (`caller_contract_reexport`). A root program's call into `std/`
   that proves the guard builds under `--deny-panics` (the `tests/run.js`
-  checks "caller contract: …" on `routerDecode`); std's own counts in
-  `tests/std-panics.json` do not move
+  checks "caller contract: …" on `routerDecode`). In `std/`'s own
+  counts the contract's unproven `panic` is its callers' obligation: it is
+  listed in `obligations` in `tests/std-panics.json`, not in `kept`
+  (see [Panics the standard library keeps](#panics-the-standard-library-keeps))
 
 **`ffi-nul`**: a `string` argument to a [`declare function`](declarations.md#calling-c) that
 holds a NUL byte, which C would read as the end of the string:
@@ -1833,7 +1835,10 @@ only a wrong program reaches
   one function per line in module and declaration order, each
   `{"name","symbol","module","line","panics"}`, where `symbol` is the
   function's LLVM name; per site `{"kind","line","column"}` and then
-  `"proven"` for a check, `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
+  `"proven"` for a check, `"obligation": true` for the unproven `panic` of a
+  caller contract, window guard or fault guard (its callers must prove it; see
+  [Panics the standard library keeps](#panics-the-standard-library-keeps)),
+  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
@@ -1951,8 +1956,8 @@ performance warning about the same check is not printed beside the error.
 **`std/` is not panic-free yet, and the number of its panic sites only
 falls.** `node tests/run.js std-panics` compiles every git-tracked `std/`
 module with `--emit-panics` and counts, per module and per kind, the sites the
-report leaves standing: not proven, not `allowed`, and not `call`, `oom` or
-`unchecked`. `tests/std-panics.json` holds those counts. A count that rises
+report leaves standing: not proven, not `allowed`, not an obligation (see
+below), and not `call`, `oom` or `unchecked`. `tests/std-panics.json` holds those counts. A count that rises
 fails and names the new sites, a module that gains its first site fails, and
 a count that falls fails until the file is rewritten to it with
 `--update-std-panics`, so a fixed site cannot be traded for a new one.
@@ -1962,7 +1967,8 @@ same PR.** The section runs in CI's `test` shards, so the PR that adds a site
 fails on it and names it. The PR makes the new site proven, or returns the
 failure; a site it keeps, it counts with `--update-std-panics`, and each new
 explicit `panic(...)` either joins `kept` with its reason or raises
-`explicit.toFix`. A PR that removes sites lowers the counts the same way.
+`explicit.toFix`, unless it is a guard's own `panic`, which joins
+`obligations`. A PR that removes sites lowers the counts the same way.
 
 **An explicit `panic(...)` in `std/` stays only where the caller broke a
 contract the function's doc states**: an index or range outside an array the
@@ -1988,6 +1994,21 @@ that would prove it is an early return, a branch in a constant-time path. In a
 module with an entry, the counted sites must be the entries, function by
 function and kind by kind, so a kept site that moves, or a new one in a
 listed function, fails; the record must exist and name the function.
+
+**A guard's own `panic` is its callers' obligation, not a kept site.** The
+leading check of a caller [`contract`](#panic-sites), a
+[`window`](#panic-sites) guard or a [`fault`](#panic-sites) guard panics only
+when a call breaks it. A call into a window or fault guard is a `window` or
+`fault` site its caller proves or answers for, and so is a call into a
+caller contract while every call holds it; a caller that leaves the contract
+unproven reaches the `panic` through a plain `call` site instead.
+`--emit-panics` marks such a `panic` `"obligation": true` while it is not
+proven, and the section counts it once, in the file's `obligations` map, by
+module and function, instead of in `modules`, `kept` or `explicit`. The map is compared exactly,
+as `residual` is, so an obligation that appears or goes fails until
+`--update-std-panics` rewrites it; it needs no reason, the guard's doc is
+the contract. The rewrite also drops a `kept` entry whose function has no
+counted panic left.
 
 **Kept means only that the ratchet accepts the site.** It is still a panic
 site: a call from the [no-panic scope](#the-no-panic-scope) that reaches it is

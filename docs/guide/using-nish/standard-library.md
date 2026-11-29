@@ -2164,17 +2164,18 @@ by a name a typo could miss. Each command gets an id you choose, which a
 A mistake in the declarations — a flag declared twice in one scope, a bad spec,
 a required argument after an optional one, a command id used twice or negative,
 a required flag on a command that holds commands or with a default, a flag a
-`--no-` negation would shadow — panics at the call that made it, naming it,
-and so does a read (`flag`, `value`, `positional`, ...) of a handle this `Cli`
-never answered. These are [`misuse`](../language/panic-on-misuse.md) panics: no
-command line reaches them, so the default rule allows them and the example
-above builds without `--allow-panics`; `--deny-misuse` refuses them. Each
-declaring method has a `try` twin (`tryGroup`, `tryCommand`, `tryFlag`,
-`tryArgument`, ...) that answers the same mistake as an `Err` instead, and
-`tryFlag` and `tryArgument` give a `CliFlag` or `CliArgument` that the
-result's `readFlag`, `readValue`, `readPositional` and their siblings read
-without a check that can panic, so a tool built with `--deny-misuse` declares
-its tree through them. A
+`--no-` negation would shadow — never panics. The call that made it answers
+`NO_HANDLE` (-1) where it answers a handle, the first mistake is kept, and
+`declarationError()` reads it (`""` when there is none). `parse` then answers
+`PARSE_ERROR` with exit code 2 and the mistake as its message, so `finish`
+prints it and exits 2 rather than running a half-declared tree. A read
+(`flag`, `value`, `positional`, ...) of a handle this `Cli` never answered
+answers as for an unset flag or argument: `null`, `false`, an empty array.
+Each declaring method has a `try` twin (`tryGroup`, `tryCommand`, `tryFlag`,
+`tryArgument`, ...) that answers the same mistake as an `Err` at the call,
+and `tryFlag` and `tryArgument` give a `CliFlag` or `CliArgument` that the
+result's `readFlag`, `readValue`, `readPositional` and their siblings read,
+for a tool that wants each mistake where it was made. A
 module constant can only be a number, a boolean or a string, so build the tree
 in `main` or in a class's constructor.
 

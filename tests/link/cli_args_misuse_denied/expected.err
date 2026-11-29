@@ -1,1 +1,0 @@
-main.ts:8:3: error: This call to `Cli.flag` may panic: it reaches the `misuse` site at std/cli-args.ts:867:7
