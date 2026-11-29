@@ -41,13 +41,13 @@ const FAULT_BYTES: i32 = 1048576
 
 /** A value the run computes. */
 export class FaultValue {
-  kind: i32
   int: i64
-  /** 32 or 64 for an `i32` or `i64`, `W_LITERAL` for an untyped literal. */
-  width: i32
   text: string
   names: string[]
   fields: (FaultValue | null)[]
+  kind: i32
+  /** 32 or 64 for an `i32` or `i64`, `W_LITERAL` for an untyped literal. */
+  width: i32
 
   constructor(kind: i32) {
     this.kind = kind
@@ -233,6 +233,9 @@ class FaultRun {
     const frame = new FaultFrame()
     let at = 0
     for (const name of sig.paramNames) {
+      if (at < 0 || at >= args.length) {
+        return null
+      }
       const value = asType(args[at], sig.paramTypes[at])
       if (value === null) {
         return null
@@ -480,28 +483,33 @@ class FaultRun {
 
   /** A template: its text, and each hole a string or an `i32`/`i64`, printed in decimal as the runtime prints it. */
   template(frame: FaultFrame, node: Node): FaultValue | null {
-    let text = ""
+    const pieces: string[] = []
+    let length: i32 = 0
     for (const part of node.children) {
+      let piece = ""
       if (part.kind === NodeKind.TemplateText) {
-        text = text + part.text
-        continue
-      }
-      const value = this.value(frame, part)
-      if (value === null) {
-        return null
-      }
-      if (value.kind === FV_STRING) {
-        if (value.text.length > FAULT_BYTES - text.length) {
+        piece = part.text
+      } else {
+        const value = this.value(frame, part)
+        if (value === null) {
           return null
         }
-        text = text + value.text
-      } else if (value.kind === FV_INT && value.width !== W_LITERAL) {
-        text = text + `${value.int}`
-      } else {
-        // An untyped number is an `f64` under `--number-mode f64`, which prints otherwise.
+        if (value.kind === FV_STRING) {
+          piece = value.text
+        } else if (value.kind === FV_INT && value.width !== W_LITERAL) {
+          piece = `${value.int}`
+        } else {
+          // An untyped number is an `f64` under `--number-mode f64`, which prints otherwise.
+          return null
+        }
+      }
+      if (piece.length > FAULT_BYTES - length) {
         return null
       }
+      length = length + piece.length
+      pieces.push(piece)
     }
+    const text = pieces.join("")
     return this.charge(faultString(text))
   }
 
