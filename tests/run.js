@@ -1791,6 +1791,7 @@ const DEALT_SECTIONS = {
   performance: { name: "the performance section", selected: selects("performance") },
   memAwfy: { name: "the mem_awfy section", selected: selects("mem_awfy") },
   stdPanics: { name: "the std-panics section", selected: selects("std-panics") },
+  downstreamReport: { name: "the downstream-report section", selected: selects("downstream-report") },
   fix: {
     name: "the tests/fix section",
     // Every run takes it, whatever its filter, as it did before it was dealt.
@@ -7430,6 +7431,96 @@ if (dealtHere("stdPanics")) {
       baseline.explicit.toFix === explicit.toFix &&
       baseline.total === sites.size,
     `the baseline says ${baseline.explicit.kept} kept, ${baseline.explicit.toFix} to fix and ${baseline.total} in all; rewrite it with: ${rewrite}`
+  )
+}
+
+// ---- downstream-report: a downstream program's --emit-panics report -------------------
+//
+// tests/downstream-report/main.ts uses std the way amritk/vector's src/main.ts
+// does (cli-args, json, text, bytes, array, sha256) and calls each export
+// NL2458 once refused (adler32, adler32Range, crc32, hkdfExtractSha256,
+// hkdfExpandSha256, base64Encode, deflateCompress, deflateDecompress),
+// checking each answer. It is built under the default rule with
+// `--emit-panics --json` and linked, and the check fails on a nonzero exit of
+// the build or the binary, on any NL2458, and on any std/ site the report
+// leaves open: not `oom`, not `proven` and not `allowed`. The report lists
+// every function of every module the program compiles, reached or not, which
+// is what a downstream `no-panic` job counts. The open sites std still holds
+// are pinned in tests/downstream-report/known.json, one entry per site (its
+// `module:line:col`, kind and function, a call's callee and route, and the
+// `owner` that clears it), and
+// the report's open sites must equal it: a new one fails, and so does a fixed
+// one until its entry goes, so the list only shrinks to empty.
+if (dealtHere("downstreamReport")) {
+  const dir = path.join(buildDir, "downstream_report")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const report = path.join(dir, "panics.json")
+  const exe = path.join(dir, "demo")
+  // strict: the check pins what std leaves open under the default panic rule
+  const built = await spawnAsync(NISH, [path.join("tests", "downstream-report", "main.ts"), "--emit-panics", report, "--json", "-o", `${dir}/`, "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 600_000,
+  })
+  // A truncated diagnostic line fails the check by name instead of crashing the run.
+  const unparsed = []
+  const diagnostics = built.stdout
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line)]
+      } catch {
+        unparsed.push(line)
+        return []
+      }
+    })
+  const refused = diagnostics.filter((d) => d.code === "NL2458")
+  const errors = diagnostics.filter((d) => d.severity === "error").map((d) => `${d.file}:${d.line}:${d.column} ${d.code}`)
+  // A site is open unless it is `oom`, proven or allowed. Stage s7 drops the `allowed` clause.
+  const open = (site) => site.kind !== "oom" && site.proven !== true && site.allowed !== true
+  // Two route-fallback calls in one function share the callee declaration's
+  // position, so a call's key carries its callee and route as well.
+  const key = (site, kind, fn, callee, via) =>
+    `${site} ${kind} ${fn}${callee === undefined ? "" : ` -> ${callee}`}${via === undefined ? "" : ` via ${via}`}`
+  const reported = []
+  if (fs.existsSync(report)) {
+    for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
+      for (const site of fn.panics) {
+        if (fn.module.startsWith("std/") && open(site)) {
+          reported.push(key(`${fn.module}:${site.line}:${site.column}`, site.kind, fn.name, site.callee, site.via))
+        }
+      }
+    }
+  }
+  const sites = new Set(reported)
+  const entries = JSON.parse(fs.readFileSync(path.join(root, "tests", "downstream-report", "known.json"), "utf8")).open
+  const known = entries.map((e) => key(e.site, e.kind, e.function, e.callee, e.via))
+  const twice = (keys) => keys.filter((k, i) => keys.indexOf(k) !== i)
+  const duplicated = [...twice(reported).map((k) => `report: ${k}`), ...twice(known).map((k) => `known.json: ${k}`)]
+  // Each entry names who clears it, and an unowned one says why none does.
+  const unowned = entries
+    .filter((e) => !["#2493", "#2500", "#2501", "s7", "unowned"].includes(e.owner) || (e.owner === "unowned" && !e.reason))
+    .map((e) => `${key(e.site, e.kind, e.function, e.callee, e.via)} owner ${e.owner}${e.reason ? "" : ", no reason"}`)
+  const added = [...sites].filter((s) => !known.includes(s)).sort()
+  const fixed = fs.existsSync(report) ? known.filter((s) => !sites.has(s)) : []
+  // A hang fails the check instead of holding the shard.
+  const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 30_000 }) : undefined
+  check(
+    "std: a downstream program's --emit-panics report holds no unproven non-oom std site",
+    built.status === 0 && fs.existsSync(report) && refused.length === 0 && added.length === 0 && fixed.length === 0 && unowned.length === 0 && duplicated.length === 0 && unparsed.length === 0 && ran?.status === 0,
+    [
+      `build exit ${built.status}, ${refused.length} NL2458, ${fs.existsSync(report) ? "report written" : "no report"}`,
+      ...errors,
+      ...unparsed.map((line) => `not JSON, in the build's --json output: ${line}`),
+      ...added.map((s) => `open, not in tests/downstream-report/known.json: ${s}`),
+      ...fixed.map((s) => `fixed, drop it from tests/downstream-report/known.json: ${s}`),
+      ...unowned.map((s) => `no valid owner in tests/downstream-report/known.json: ${s}`),
+      ...duplicated.map((s) => `the same key twice, in ${s}`),
+      ran === undefined ? "not run" : `run ${shown(ran)}`,
+      built.stderr,
+    ].join("\n")
   )
 }
 
