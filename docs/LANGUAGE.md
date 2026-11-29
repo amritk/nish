@@ -17132,7 +17132,9 @@ followed as any call's is
   string, a boolean or an object literal of those, written at the call or
   bound to a `const` local or module `const` that nothing assigns, and the
   compiler runs `F` on it and gets `""` (`tests/link/fault_contract_literal_proven`;
-  `fault_contract_literal_fault` faults and stays unproven). A `const` of an
+  a literal it faults on is refused with NL2829, `contract_violation_fault`,
+  and `fault_contract_literal_fault` reads its count from an array and stays
+  unproven). A `const` of an
   object type counts only when every field of its interface is `readonly`
   (`fault_contract_literal_object`; `fault_contract_literal_mutable` stays
   unproven). The run follows Nish's own semantics on `i32`, `i64`, `boolean`
