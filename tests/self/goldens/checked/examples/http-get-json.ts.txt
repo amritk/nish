@@ -3124,65 +3124,49 @@ function fetch(url: string, init: RequestInit | null): Result<FetchResponse, Fet
   callee +4:16 new FetchError -> @nish.FetchError.constructor
   callee +4:46 httpErrorName -> @nish.httpErrorName
 module std/base64.ts [package nish]
-import misuse from "nish:panic" -> builtin misuse
 const BASE64_ALPHABET: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 const BASE64_PAD: i32 = 61
 function base64EncodedLength(n: i32): i32 -> @nish.base64EncodedLength [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 groups: i32 (const)
-function base64EncodeGroups(src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 -> @nish.base64EncodeGroups
+function base64EncodeInto(src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 -> @nish.base64EncodeInto [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: at len off
+  escaping: at off
   pointer src: size=0 writesThrough=false captured=false
   pointer dst: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -12:9 srcLength: i32 (const)
-  local -11:9 dstLength: i32 (const)
-  local -8:9 abc: string (const)
-  local -7:7 i: i32 (let)
-  local -6:7 o: i32 (let)
-  local -5:7 rest: i32 (let)
+  local -26:9 srcLength: i32 (const)
+  local -25:9 dstLength: i32 (const)
+  local -16:9 need: i32 (const)
+  local -10:9 abc: string (const)
+  local -9:7 i: i32 (let)
+  local -8:7 o: i32 (let)
+  local -5:9 end: i32 (const)
   local -1:11 group: i32 (const)
+  local +7:9 rest: i64 (const)
   local +13:7 group: i32 (let)
-function base64EncodeInto(src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 -> @nish.base64EncodeInto [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.base64EncodeGroups
-  escaping: at len off
-  calls: nish.base64EncodeGroups nish.base64EncodedLength nish_panic
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeGroups#0
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.base64EncodeGroups#3
-  stackSites=0 stackLocals=0
-  local +0:9 srcLength: i32 (const)
-  local +1:9 dstLength: i32 (const)
-  local +5:9 need: i32 (const)
-  callee +5:21 base64EncodedLength -> @nish.base64EncodedLength
-  callee +9:10 base64EncodeGroups -> @nish.base64EncodeGroups
 function base64EncodeIfFits(src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 -> @nish.base64EncodeIfFits [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.base64EncodeGroups
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.base64EncodeInto
   escaping: at len off
-  calls: nish.base64EncodeGroups
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeGroups#0
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.base64EncodeGroups#3
+  calls: nish.base64EncodeInto
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeInto#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.base64EncodeInto#3
   stackSites=0 stackLocals=0
-  local +0:9 srcLength: i32 (const)
-  local +1:9 dstLength: i32 (const)
-  local +10:9 need: i32 (const)
-  callee +14:10 base64EncodeGroups -> @nish.base64EncodeGroups
+  callee +0:3 base64EncodeInto -> @nish.base64EncodeInto
 function base64Encode(bytes: u8[]): string | null -> @nish.base64Encode [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.base64EncodeGroups
-  calls: nish.base64EncodeGroups nish_panic_slice nish_str_new
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeGroups#0
+  sharedWrite: via nish.base64EncodeInto
+  calls: nish.base64EncodeInto nish.base64EncodedLength nish_panic_slice nish_str_new
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeInto#0
   stackSites=1 stackLocals=0
   local +0:9 n: i32 (const)
-  local +4:9 groups: i32 (const)
   local +5:9 length: i32 (const)
+  callee +5:23 base64EncodedLength -> @nish.base64EncodedLength
   local +6:9 out: u8[] (const)
-  callee +8:3 base64EncodeGroups -> @nish.base64EncodeGroups
+  callee +9:3 base64EncodeInto -> @nish.base64EncodeInto
 module std/net/http1-codec.ts [package nish]
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import urlIsHostPort from "nish/net/url" -> function @nish.urlIsHostPort
@@ -9828,7 +9812,7 @@ function exposeWith<u8[], u8[], u8[], hmacSha512>(s: Secret<u8[]>, arg: u8[], f:
   stackSites=0 stackLocals=0
   callee +0:93 hmacSha512 -> @nish.hmacSha512
 function exposeWith<u8[], Pbkdf2Request, u8[] | null, pbkdf2HmacSha256Exposed>(s: Secret<u8[]>, arg: Pbkdf2Request, f: void): u8[] | null -> @nish.exposeWith$arr.u8$$Pbkdf2Request$opt.arr.u8$fn.28.nish.pbkdf2HmacSha256Exposed [exported instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pbkdf2HmacSha256Exposed
   calls: nish.pbkdf2HmacSha256Exposed
   pointer s: size=8 writesThrough=false captured=false
@@ -14365,7 +14349,6 @@ function p256SignSha256Into(sc: P256SignScratch, priv: Secret<u8[]>, msg: u8[], 
   callee +67:9 p256SignMac -> @nish.p256SignMac
   callee +70:3 p256WipeSignScratch -> @nish.p256WipeSignScratch
 module std/crypto/sha256.ts [package nish]
-import misuse from "nish:panic" -> builtin misuse
 const SHA256_SIZE: i32 = 32 [exported]
 const SHA256_BLOCK: i32 = 64 [exported]
 struct Sha256 (class) size=40 align=8 exported
@@ -14801,15 +14784,15 @@ function Sha256.constructor(this: Sha256): void -> @nish.Sha256.constructor [exp
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:11 h: u32[] (const)
-function Sha256.update(this: Sha256, data: u8[], off: i32, len: i32): void -> @nish.Sha256.update [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function Sha256.update(this: Sha256, data: u8[], off: i32, len: i32): boolean -> @nish.Sha256.update [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256Absorb
   escaping: len off
-  calls: nish.sha256Absorb nish_panic
+  calls: nish.sha256Absorb
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256Absorb#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
   stackSites=0 stackLocals=0
-  callee +0:10 sha256Absorb -> @nish.sha256Absorb
+  callee +0:30 sha256Absorb -> @nish.sha256Absorb
 function Sha256.tryUpdate(this: Sha256, data: u8[], off: i32, len: i32): boolean -> @nish.Sha256.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256Absorb
@@ -14819,17 +14802,14 @@ function Sha256.tryUpdate(this: Sha256, data: u8[], off: i32, len: i32): boolean
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
   stackSites=0 stackLocals=0
   callee +0:30 sha256Absorb -> @nish.sha256Absorb
-function Sha256.updateAll(this: Sha256, data: u8[]): void -> @nish.Sha256.updateAll [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha256.update
-  calls: nish.Sha256.update nish.sha256AbsorbLong
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Sha256.update#0 nish.sha256AbsorbLong#0
-  pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1 nish.sha256AbsorbLong#1
+function Sha256.updateAll(this: Sha256, data: u8[]): boolean -> @nish.Sha256.updateAll [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sha256AbsorbWhole
+  calls: nish.sha256AbsorbWhole
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256AbsorbWhole#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256AbsorbWhole#1
   stackSites=0 stackLocals=0
-  local +0:11 n: i32 (const)
-  local +4:13 from: i32 (const)
-  callee +5:7 Sha256.update -> @nish.Sha256.update
-  callee +8:5 sha256AbsorbLong -> @nish.sha256AbsorbLong
+  callee +0:5 sha256AbsorbWhole -> @nish.sha256AbsorbWhole
 function Sha256.tryUpdateAll(this: Sha256, data: u8[]): boolean -> @nish.Sha256.tryUpdateAll [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256AbsorbWhole
@@ -15172,7 +15152,7 @@ function RsaSignScratch.constructor(this: RsaSignScratch): void -> @nish.RsaSign
   callee +0:18 new Sha256 -> @nish.Sha256.constructor
   callee +1:17 new Sha256 -> @nish.Sha256.constructor
 function RsaSignScratch.hashInto(this: RsaSignScratch, data: u8[], off: i32, len: i32, counter: i32, out: u8[], at: i32): boolean -> @nish.RsaSignScratch.hashInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.hmacCopySha256
   escaping: at len off
   calls: nish.Sha256.digestInto nish.Sha256.update nish.hmacCopySha256
@@ -15181,12 +15161,12 @@ function RsaSignScratch.hashInto(this: RsaSignScratch, data: u8[], off: i32, len
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Sha256.digestInto#1
   stackSites=1 stackLocals=1
   callee +0:5 hmacCopySha256 -> @nish.hmacCopySha256
-  callee +1:5 Sha256.update -> @nish.Sha256.update
-  local +3:13 c: u8[] (const)
-  callee +4:7 Sha256.update -> @nish.Sha256.update
-  callee +6:12 Sha256.digestInto -> @nish.Sha256.digestInto
+  callee +1:10 Sha256.update -> @nish.Sha256.update
+  local +5:13 c: u8[] (const)
+  callee +6:7 Sha256.update -> @nish.Sha256.update
+  callee +8:12 Sha256.digestInto -> @nish.Sha256.digestInto
 function RsaSignScratch.saltInto(this: RsaSignScratch, d: u8[], mHash: u8[], salt: u8[]): boolean -> @nish.RsaSignScratch.saltInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Sha256.digestInto nish.Sha256.update nish.hmacCopySha256 nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer this: size=16 writesThrough=false captured=false
@@ -15205,7 +15185,7 @@ function RsaSignScratch.saltInto(this: RsaSignScratch, d: u8[], mHash: u8[], sal
   callee -2:5 wipe<u8[]> -> @nish.wipe$arr.u8
   callee -1:5 wipe<u32[]> -> @nish.wipe$arr.u32
 function rsaSignPssSha256Salted(priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[] | null -> @nish.rsaSignPssSha256Salted [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.rsaSignPssEncode
   calls: nish.RsaSignScratch.constructor nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.21.nish.rsaSignPrivateOp nish.rsaPrivateKeyBits nish.rsaSignPssEncode
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.rsaPrivateKeyBits#0 nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.21.nish.rsaSignPrivateOp#0
@@ -15218,7 +15198,7 @@ function rsaSignPssSha256Salted(priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[]
   callee +6:5 rsaPrivateKeyBits -> @nish.rsaPrivateKeyBits
   callee +11:10 exposeWith<u8[], u8[], u8[] | null, rsaSignPrivateOp> -> @nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.21.nish.rsaSignPrivateOp
 function rsaSignPssSha256SaltedInto(sc: RsaSignScratch, priv: Secret<u8[]>, msg: u8[], off: i32, len: i32, salt: u8[], out: u8[], at: i32): boolean -> @nish.rsaSignPssSha256SaltedInto [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
   calls: nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.21.nish.rsaSignPrivateOp nish.rsaPrivateKeyBits nish.rsaSignPssEncode nish_arena_mark nish_arena_release
@@ -15240,7 +15220,7 @@ function rsaSignPssSha256SaltedInto(sc: RsaSignScratch, priv: Secret<u8[]>, msg:
   local -3:12 i: i32 (let)
   local -2:11 o: i32 (const)
 function rsaSignPssSha256(priv: Secret<u8[]>, msg: u8[]): u8[] | null -> @nish.rsaSignPssSha256 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.RsaSignScratch.hashInto
   calls: nish.RsaSignScratch.constructor nish.RsaSignScratch.hashInto nish.rsaSignPssSha256Salted nish.rsaSignSaltInto
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.rsaSignSaltInto#1 nish.rsaSignPssSha256Salted#0
@@ -15254,7 +15234,7 @@ function rsaSignPssSha256(priv: Secret<u8[]>, msg: u8[]): u8[] | null -> @nish.r
   callee +6:8 rsaSignSaltInto -> @nish.rsaSignSaltInto
   callee +9:10 rsaSignPssSha256Salted -> @nish.rsaSignPssSha256Salted
 function rsaSignPssSha256Into(sc: RsaSignScratch, priv: Secret<u8[]>, msg: u8[], off: i32, len: i32, out: u8[], at: i32): boolean -> @nish.rsaSignPssSha256Into [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
   escaping: at len off
   calls: nish.RsaSignScratch.hashInto nish.rsaSignPssSha256SaltedInto nish.rsaSignSaltInto nish_arena_release
@@ -15270,7 +15250,7 @@ function rsaSignPssSha256Into(sc: RsaSignScratch, priv: Secret<u8[]>, msg: u8[],
   callee +6:8 rsaSignSaltInto -> @nish.rsaSignSaltInto
   callee +9:10 rsaSignPssSha256SaltedInto -> @nish.rsaSignPssSha256SaltedInto
 function rsaSignSaltInto(sc: RsaSignScratch, priv: Secret<u8[]>, mHash: u8[], salt: u8[]): boolean -> @nish.rsaSignSaltInto
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.RsaSignScratch.saltInto
   calls: nish.RsaSignScratch.saltInto nish.expose$arr.u8$arr.u8$fn.24.nish.rsaSignExponentCopy nish.wipe$arr.u8 nish_arena_mark nish_arena_release
   pointer sc: size=16 writesThrough=false captured=false passedTo=nish.RsaSignScratch.saltInto#0
@@ -15294,7 +15274,7 @@ function rsaSignExponentCopy(key: u8[]): u8[] -> @nish.rsaSignExponentCopy
   local +5:12 i: i32 (let)
   local +6:11 j: i32 (const)
 function rsaSignPssEncode(sc: RsaSignScratch, msg: u8[], off: i32, len: i32, salt: u8[], bits: i32): u8[] | null -> @nish.rsaSignPssEncode
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.RsaSignScratch.hashInto
   escaping: len off
   calls: nish.RsaSignScratch.hashInto
@@ -16088,15 +16068,15 @@ function HmacSha256.constructor(this: HmacSha256, key: u8[]): void -> @nish.Hmac
   callee +0:18 new Sha256 -> @nish.Sha256.constructor
   callee +1:18 new Sha256 -> @nish.Sha256.constructor
   callee +3:5 hmacKeySha256 -> @nish.hmacKeySha256
-function HmacSha256.update(this: HmacSha256, data: u8[], off: i32, len: i32): void -> @nish.HmacSha256.update [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function HmacSha256.update(this: HmacSha256, data: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256.update [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.update
   escaping: len off
   calls: nish.Sha256.update
   pointer this: size=24 writesThrough=false captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1
   stackSites=0 stackLocals=0
-  callee +0:5 Sha256.update -> @nish.Sha256.update
+  callee +0:12 Sha256.update -> @nish.Sha256.update
 function HmacSha256.tryUpdate(this: HmacSha256, data: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.tryUpdate
@@ -16115,14 +16095,14 @@ function HmacSha256.absorbWhole(this: HmacSha256, data: u8[]): void -> @nish.Hma
   stackSites=0 stackLocals=0
   callee +0:5 Sha256.absorbWhole -> @nish.Sha256.absorbWhole
 function HmacSha256.digest(this: HmacSha256): u8[] -> @nish.HmacSha256.digest [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HmacSha256.checkedTagInto
   calls: nish.HmacSha256.checkedTagInto
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.HmacSha256.checkedTagInto#0
   stackSites=0 stackLocals=0
   local +0:11 tag: u8[] (const)
-  callee +1:5 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
-function HmacSha256.digestInto(this: HmacSha256, out: u8[], at: i32): void -> @nish.HmacSha256.digestInto [exported method]
+  callee +1:10 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
+function HmacSha256.digestInto(this: HmacSha256, out: u8[], at: i32): boolean -> @nish.HmacSha256.digestInto [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HmacSha256.checkedTagInto
   escaping: at
@@ -16131,9 +16111,9 @@ function HmacSha256.digestInto(this: HmacSha256, out: u8[], at: i32): void -> @n
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.HmacSha256.checkedTagInto#1
   stackSites=0 stackLocals=0
   callee +0:10 hmacWindowFits -> @nish.hmacWindowFits
-  callee +3:5 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
-function HmacSha256.checkedTagInto(this: HmacSha256, out: u8[], at: i32): void -> @nish.HmacSha256.checkedTagInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  callee +3:12 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
+function HmacSha256.checkedTagInto(this: HmacSha256, out: u8[], at: i32): boolean -> @nish.HmacSha256.checkedTagInto [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.digestInto
   escaping: at
   calls: nish.Sha256.digestInto nish.Sha256.update nish.hmacWipeSha256 nish.wipe$arr.u8
@@ -16141,11 +16121,12 @@ function HmacSha256.checkedTagInto(this: HmacSha256, out: u8[], at: i32): void -
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Sha256.digestInto#1
   stackSites=0 stackLocals=0
   callee +0:5 Sha256.digestInto -> @nish.Sha256.digestInto
-  callee +1:5 Sha256.update -> @nish.Sha256.update
+  local +1:11 fresh: boolean (const)
+  callee +1:28 Sha256.update -> @nish.Sha256.update
   callee +2:5 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +3:5 Sha256.digestInto -> @nish.Sha256.digestInto
-  callee +4:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +5:5 hmacWipeSha256 -> @nish.hmacWipeSha256
+  callee +6:5 Sha256.digestInto -> @nish.Sha256.digestInto
+  callee +7:5 hmacWipeSha256 -> @nish.hmacWipeSha256
+  callee +8:5 hmacWipeSha256 -> @nish.hmacWipeSha256
 function HmacSha256.tagInto(this: HmacSha256, out: u8[], at: i32): void -> @nish.HmacSha256.tagInto [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.digestInto
@@ -16445,15 +16426,15 @@ function HmacSha256Scratch.keyBlocks(this: HmacSha256Scratch, key: u8[], off: i3
   callee -2:5 hmacCopySha256 -> @nish.hmacCopySha256
   local -1:11 outer: boolean (const)
   callee -1:28 Sha256.tryUpdate -> @nish.Sha256.tryUpdate
-function HmacSha256Scratch.update(this: HmacSha256Scratch, data: u8[], off: i32, len: i32): void -> @nish.HmacSha256Scratch.update [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function HmacSha256Scratch.update(this: HmacSha256Scratch, data: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256Scratch.update [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.update
   escaping: len off
   calls: nish.Sha256.update
   pointer this: size=40 writesThrough=false captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1
   stackSites=0 stackLocals=0
-  callee +0:5 Sha256.update -> @nish.Sha256.update
+  callee +0:12 Sha256.update -> @nish.Sha256.update
 function HmacSha256Scratch.tryUpdate(this: HmacSha256Scratch, data: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256Scratch.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.tryUpdate
@@ -16607,7 +16588,7 @@ function HmacSha384Scratch.wipe(this: HmacSha384Scratch): void -> @nish.HmacSha3
   callee +0:5 hmacWipeSha384 -> @nish.hmacWipeSha384
   callee +1:5 hmacWipeSha384 -> @nish.hmacWipeSha384
 function pbkdf2Finish(keyedOuter: Sha256, work: Sha256, out: u8[]): void -> @nish.pbkdf2Finish
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Sha256.digest nish.Sha256.update nish.hmacCopySha256 nish.wipe$arr.u8 nish_arena_mark nish_arena_release
   pointer keyedOuter: size=40 writesThrough=false captured=false passedTo=nish.hmacCopySha256#0
@@ -16624,7 +16605,7 @@ function pbkdf2Finish(keyedOuter: Sha256, work: Sha256, out: u8[]): void -> @nis
   local -1:12 i: i32 (let)
   callee +2:3 wipe<u8[]> -> @nish.wipe$arr.u8
 function pbkdf2HmacSha256Exposed(password: u8[], request: Pbkdf2Request): u8[] | null -> @nish.pbkdf2HmacSha256Exposed
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.hmacKeySha256
   calls: nish.Sha256.constructor nish.Sha256.update nish.hmacCopySha256 nish.hmacKeySha256 nish.hmacWipeSha256 nish.pbkdf2Finish nish.wipe$arr.u8
   pointer password: size=0 writesThrough=false captured=false passedTo=nish.hmacKeySha256#2
@@ -16665,7 +16646,7 @@ function pbkdf2HmacSha256Exposed(password: u8[], request: Pbkdf2Request): u8[] |
   callee +59:3 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +60:3 hmacWipeSha256 -> @nish.hmacWipeSha256
 function pbkdf2HmacSha256(password: Secret<u8[]>, salt: u8[], iterations: i32, length: i32): Secret<u8[]> | null -> @nish.pbkdf2HmacSha256 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.exposeWith$arr.u8$$Pbkdf2Request$opt.arr.u8$fn.28.nish.pbkdf2HmacSha256Exposed
   escaping: iterations length salt
   calls: nish.exposeWith$arr.u8$$Pbkdf2Request$opt.arr.u8$fn.28.nish.pbkdf2HmacSha256Exposed nish.secret$arr.u8
@@ -20563,7 +20544,7 @@ const TLS_IV_SIZE: i32 = 12 [exported]
 const TLS_SCHEDULE_FROM: i32 = 0
 const TLS_EMPTY_HASH_SHA256: string = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 const TLS_EMPTY_HASH_SHA384: string = "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"
-struct TlsTranscript (class) size=56 align=8 exported
+struct TlsTranscript (class) size=64 align=8 exported
   field hashLength: i32 index=0 offset=0
   field sha256: Sha256 index=1 offset=8
   field sha384: Sha384 index=2 offset=16
@@ -20571,9 +20552,12 @@ struct TlsTranscript (class) size=56 align=8 exported
   field fresh384: Sha384 index=4 offset=32
   field twin256: Sha256 index=5 offset=40
   field twin384: Sha384 index=6 offset=48
+  field wasRefused: boolean index=7 offset=56
   constructor -> @nish.TlsTranscript.constructor
   method reset -> @nish.TlsTranscript.reset
   method update -> @nish.TlsTranscript.update
+  method refuse -> @nish.TlsTranscript.refuse
+  method refused -> @nish.TlsTranscript.refused
   method tryUpdate -> @nish.TlsTranscript.tryUpdate
   method hashInto -> @nish.TlsTranscript.hashInto
   method hash -> @nish.TlsTranscript.hash
@@ -20793,7 +20777,7 @@ function TlsTranscript.constructor(this: TlsTranscript, hashLength: i32): void -
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: hashLength
   calls: nish.Sha256.constructor nish.Sha384.constructor nish_alloc_struct
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:19 new Sha256 -> @nish.Sha256.constructor
   callee +1:19 new Sha384 -> @nish.Sha384.constructor
@@ -20806,26 +20790,35 @@ function TlsTranscript.reset(this: TlsTranscript, hashLength: i32): void -> @nis
   sharedWrite: +0:5
   escaping: hashLength
   calls: nish.hmacCopySha256 nish.hmacCopySha384
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +1:5 hmacCopySha256 -> @nish.hmacCopySha256
-  callee +2:5 hmacCopySha384 -> @nish.hmacCopySha384
+  callee +2:5 hmacCopySha256 -> @nish.hmacCopySha256
+  callee +3:5 hmacCopySha384 -> @nish.hmacCopySha384
 function TlsTranscript.update(this: TlsTranscript, data: u8[], off: i32, len: i32): void -> @nish.TlsTranscript.update [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha384.update
+  sharedWrite: +0:7
   escaping: len off
   calls: nish.Sha256.update nish.Sha384.update
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=true captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha384.update#1 nish.Sha256.update#1
   stackSites=0 stackLocals=0
-  callee +0:7 Sha384.update -> @nish.Sha384.update
-  callee +2:7 Sha256.update -> @nish.Sha256.update
+  callee -2:7 Sha384.update -> @nish.Sha384.update
+  callee -1:17 Sha256.update -> @nish.Sha256.update
+function TlsTranscript.refuse(this: TlsTranscript): void -> @nish.TlsTranscript.refuse [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=64 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function TlsTranscript.refused(this: TlsTranscript): boolean -> @nish.TlsTranscript.refused [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function TlsTranscript.tryUpdate(this: TlsTranscript, data: u8[], off: i32, len: i32): boolean -> @nish.TlsTranscript.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha384.tryUpdate
   escaping: len off
   calls: nish.Sha256.tryUpdate nish.Sha384.tryUpdate
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha384.tryUpdate#1 nish.Sha256.tryUpdate#1
   stackSites=0 stackLocals=0
   callee +0:9 Sha384.tryUpdate -> @nish.Sha384.tryUpdate
@@ -20834,7 +20827,7 @@ function TlsTranscript.hashInto(this: TlsTranscript, out: u8[], at: i32): void -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Sha256.digest nish.Sha384.digest nish.hmacCopySha256 nish.hmacCopySha384 nish_arena_mark nish_arena_release
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -15:9 digest: u8[] (let)
@@ -20848,7 +20841,7 @@ function TlsTranscript.hash(this: TlsTranscript): u8[] -> @nish.TlsTranscript.ha
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTranscript.hashInto
   calls: nish.TlsTranscript.hashInto nish.tlsHashZeros
-  pointer this: size=56 writesThrough=false captured=false passedTo=nish.TlsTranscript.hashInto#0
+  pointer this: size=64 writesThrough=false captured=false passedTo=nish.TlsTranscript.hashInto#0
   stackSites=0 stackLocals=0
   local +0:11 length: i32 (const)
   local +1:11 out: u8[] (const)
@@ -20858,7 +20851,7 @@ function TlsTranscript.restartWithMessageHash(this: TlsTranscript): void -> @nis
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTranscript.hashInto
   calls: nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.update
-  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.update#0 nish.TlsTranscript.update#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.update#0 nish.TlsTranscript.update#0
   stackSites=1 stackLocals=1
   local +0:11 first: u8[] (const)
   callee +1:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
@@ -20871,7 +20864,7 @@ function TlsTranscript.tryRestartWithMessageHash(this: TlsTranscript): boolean -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTranscript.hashInto
   calls: nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.tryUpdate
-  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.tryUpdate#0 nish.TlsTranscript.tryUpdate#0
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.tryUpdate#0 nish.TlsTranscript.tryUpdate#0
   stackSites=1 stackLocals=1
   local +0:11 first: u8[] (const)
   callee +1:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
@@ -20915,7 +20908,7 @@ function tlsMasterSecretInto(kdf: HkdfScratch, hashLength: i32, handshakeSecret:
   callee -2:3 tlsDeriveSecretInto -> @nish.tlsDeriveSecretInto
   callee -1:3 hkdfExtractInto -> @nish.hkdfExtractInto
   callee -1:42 tlsHashZeros -> @nish.tlsHashZeros
-function tlsFinishedVerifyDataInto(kdf: HkdfScratch, hashLength: i32, baseKey: u8[], transcriptHash: u8[], hashOff: i32, out: u8[], at: i32): void -> @nish.tlsFinishedVerifyDataInto [exported]
+function tlsFinishedVerifyDataInto(kdf: HkdfScratch, hashLength: i32, baseKey: u8[], transcriptHash: u8[], hashOff: i32, out: u8[], at: i32): boolean -> @nish.tlsFinishedVerifyDataInto [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: at hashLength hashOff
@@ -20925,15 +20918,16 @@ function tlsFinishedVerifyDataInto(kdf: HkdfScratch, hashLength: i32, baseKey: u
   pointer transcriptHash: size=0 writesThrough=false captured=false passedTo=nish.HmacSha384Scratch.update#1 nish.HmacSha256Scratch.update#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.HmacSha384Scratch.finishInto#1 nish.HmacSha256Scratch.finishInto#1
   stackSites=1 stackLocals=1
-  local -23:9 none: u8[] (const)
-  local -22:9 finishedKey: u8[] (const)
-  callee -22:29 tlsHashZeros -> @nish.tlsHashZeros
-  callee -21:3 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
+  local -24:9 none: u8[] (const)
+  local -23:9 finishedKey: u8[] (const)
+  callee -23:29 tlsHashZeros -> @nish.tlsHashZeros
+  callee -22:3 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
+  local -10:7 fed: boolean (let)
   callee -8:5 HmacSha384Scratch.begin -> @nish.HmacSha384Scratch.begin
   callee -7:5 HmacSha384Scratch.update -> @nish.HmacSha384Scratch.update
   callee -6:5 HmacSha384Scratch.finishInto -> @nish.HmacSha384Scratch.finishInto
   callee -4:5 HmacSha256Scratch.begin -> @nish.HmacSha256Scratch.begin
-  callee -3:5 HmacSha256Scratch.update -> @nish.HmacSha256Scratch.update
+  callee -3:11 HmacSha256Scratch.update -> @nish.HmacSha256Scratch.update
   callee -2:5 HmacSha256Scratch.finishInto -> @nish.HmacSha256Scratch.finishInto
   callee +1:3 HkdfScratch.wipe -> @nish.HkdfScratch.wipe
 function tlsPskEarlySecretInto(kdf: HkdfScratch, hashLength: i32, psk: u8[], out: u8[]): void -> @nish.tlsPskEarlySecretInto [exported]
@@ -20994,11 +20988,12 @@ function tlsBinderVerify(kdf: HkdfScratch, hashLength: i32, binderKey: u8[], tru
   pointer truncatedHash: size=0 writesThrough=false captured=false passedTo=nish.tlsFinishedVerifyDataInto#3
   pointer binder: size=0 writesThrough=false captured=false passedTo=nish.timingSafeEqualAt#0
   stackSites=0 stackLocals=0
-  local -3:9 expected: u8[] (const)
-  callee -3:26 tlsHashZeros -> @nish.tlsHashZeros
-  callee -2:3 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
-  local -1:9 verified: boolean (const)
-  callee -1:29 timingSafeEqualAt -> @nish.timingSafeEqualAt
+  local -12:9 expected: u8[] (const)
+  callee -12:26 tlsHashZeros -> @nish.tlsHashZeros
+  local -11:9 computed: boolean (const)
+  callee -11:29 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
+  local -2:9 verified: boolean (const)
+  callee -1:5 timingSafeEqualAt -> @nish.timingSafeEqualAt
 function tlsTrafficKeysInto(kdf: HkdfScratch, suite: i32, trafficSecret: u8[], key: u8[], iv: u8[]): boolean -> @nish.tlsTrafficKeysInto [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tryHkdfExpandLabelInto
@@ -22218,7 +22213,7 @@ function TlsRsaSigner.constructor(this: TlsRsaSigner): void -> @nish.TlsRsaSigne
   stackSites=0 stackLocals=0
   callee +0:20 new RsaSignScratch -> @nish.RsaSignScratch.constructor
 function TlsRsaSigner.sign(this: TlsRsaSigner, priv: Secret<u8[]>, content: u8[]): u8[] | null -> @nish.TlsRsaSigner.sign [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.rsaPrivateKeyBits nish.rsaSignPssSha256Into
   pointer this: size=16 writesThrough=true captured=false
@@ -22238,7 +22233,7 @@ function TlsKeySigner.constructor(this: TlsKeySigner, scheme: i32): void -> @nis
   callee +0:67 new TlsP256Signer -> @nish.TlsP256Signer.constructor
   callee +1:63 new TlsRsaSigner -> @nish.TlsRsaSigner.constructor
 function TlsKeySigner.sign(this: TlsKeySigner, priv: Secret<u8[]>, content: u8[]): u8[] | null -> @nish.TlsKeySigner.sign [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsP256Signer.sign
   calls: nish.TlsP256Signer.sign nish.TlsRsaSigner.sign
   pointer this: size=16 writesThrough=false captured=false
@@ -23076,26 +23071,27 @@ function TlsServer.writeCertificateVerify(this: TlsServer, signature: u8[]): voi
 function TlsServer.writeServerFinished(this: TlsServer, pool: TlsSecretPool): void -> @nish.TlsServer.writeServerFinished [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TlsServer.sent nish.TlsTranscript.hashInto nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsFinishedVerifyDataInto nish.tlsSum nish.tlsWriteFinished nish_arena_mark nish_arena_release nish_wipe
+  calls: nish.TlsServer.sent nish.TlsTranscript.hashInto nish.TlsTranscript.refuse nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsFinishedVerifyDataInto nish.tlsSum nish.tlsWriteFinished nish_arena_mark nish_arena_release nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.sent#0
   pointer pool: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -8:11 h: i32 (const)
-  local -7:11 _scope: i64 (const)
-  local -6:11 at: i32 (const)
-  local -4:11 body: i32 (const)
-  callee -4:23 tlsSum -> @nish.tlsSum
-  callee -3:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  local -2:11 serverHandshake: u8[] (const)
-  callee -2:35 expose<u8[], u8[], tlsHeldClone> -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
-  callee -1:5 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
+  local -20:11 h: i32 (const)
+  local -19:11 _scope: i64 (const)
+  local -18:11 at: i32 (const)
+  local -16:11 body: i32 (const)
+  callee -16:23 tlsSum -> @nish.tlsSum
+  callee -15:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  local -14:11 serverHandshake: u8[] (const)
+  callee -14:35 expose<u8[], u8[], tlsHeldClone> -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
+  callee -12:8 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
+  callee -2:7 TlsTranscript.refuse -> @nish.TlsTranscript.refuse
   local +1:11 finishedEnd: i32 (const)
   callee +1:30 tlsWriteFinished -> @nish.tlsWriteFinished
   callee +2:5 TlsServer.sent -> @nish.TlsServer.sent
 function TlsServer.masterSecretStep(this: TlsServer, pool: TlsSecretPool): void -> @nish.TlsServer.masterSecretStep [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TlsServer.deriveInto nish.TlsTranscript.hashInto nish.TlsTranscript.update nish.___std_net_tls$.tlsZeros nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsFinishedVerifyDataInto nish.tlsMasterSecretInto nish.tlsSum nish.tlsWriteFinished nish_arena_mark nish_arena_release nish_wipe
+  calls: nish.TlsServer.deriveInto nish.TlsTranscript.hashInto nish.TlsTranscript.refuse nish.TlsTranscript.update nish.___std_net_tls$.tlsZeros nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsFinishedVerifyDataInto nish.tlsMasterSecretInto nish.tlsSum nish.tlsWriteFinished nish_arena_mark nish_arena_release nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.deriveInto#0 nish.TlsServer.deriveInto#0 nish.TlsServer.deriveInto#0 nish.TlsServer.deriveInto#0
   pointer pool: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -23113,14 +23109,15 @@ function TlsServer.masterSecretStep(this: TlsServer, pool: TlsSecretPool): void 
   local +4:11 clientHandshake: u8[] (const)
   callee +4:35 expose<u8[], u8[], tlsHeldClone> -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
   local +5:11 finished: u8[] (const)
-  callee +6:5 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
-  local +12:11 clientFinished: u8[] (const)
-  callee +12:34 tlsZeros -> @nish.___std_net_tls$.tlsZeros
-  callee +12:43 tlsSum -> @nish.tlsSum
-  callee +13:5 tlsWriteFinished -> @nish.tlsWriteFinished
-  callee +14:5 TlsTranscript.update -> @nish.TlsTranscript.update
-  callee +15:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  callee +16:5 TlsServer.deriveInto -> @nish.TlsServer.deriveInto
+  callee +6:10 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
+  callee +7:7 TlsTranscript.refuse -> @nish.TlsTranscript.refuse
+  local +14:11 clientFinished: u8[] (const)
+  callee +14:34 tlsZeros -> @nish.___std_net_tls$.tlsZeros
+  callee +14:43 tlsSum -> @nish.tlsSum
+  callee +15:5 tlsWriteFinished -> @nish.tlsWriteFinished
+  callee +16:5 TlsTranscript.update -> @nish.TlsTranscript.update
+  callee +17:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  callee +18:5 TlsServer.deriveInto -> @nish.TlsServer.deriveInto
 function TlsServer.issue(this: TlsServer, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean -> @nish.TlsServer.issue [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -23164,9 +23161,10 @@ function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTick
 function TlsServer.handleFinished(this: TlsServer, length: i32): i32 -> @nish.TlsServer.handleFinished [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TlsSecretPool.zero nish.TlsServer.secrets nish.timingSafeEqualAt
+  calls: nish.TlsSecretPool.zero nish.TlsServer.secrets nish.TlsTranscript.refused nish.timingSafeEqualAt
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.secrets#0
   stackSites=0 stackLocals=0
+  callee -9:9 TlsTranscript.refused -> @nish.TlsTranscript.refused
   local -6:11 pool: TlsSecretPool (const)
   callee -6:33 TlsServer.secrets -> @nish.TlsServer.secrets
   callee -5:10 timingSafeEqualAt -> @nish.timingSafeEqualAt

@@ -1954,65 +1954,49 @@ function drawAscii(fb: Framebuffer, screen: Screen, rect: PixelRect, colors: i32
   callee +30:39 pixelsNearestAnsi16 -> @nish.pixelsNearestAnsi16
   callee +31:7 Screen.set -> @nish.Screen.set
 module std/base64.ts [package nish]
-import misuse from "nish:panic" -> builtin misuse
 const BASE64_ALPHABET: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 const BASE64_PAD: i32 = 61
 function base64EncodedLength(n: i32): i32 -> @nish.base64EncodedLength [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 groups: i32 (const)
-function base64EncodeGroups(src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 -> @nish.base64EncodeGroups
+function base64EncodeInto(src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 -> @nish.base64EncodeInto [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: at len off
+  escaping: at off
   pointer src: size=0 writesThrough=false captured=false
   pointer dst: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -12:9 srcLength: i32 (const)
-  local -11:9 dstLength: i32 (const)
-  local -8:9 abc: string (const)
-  local -7:7 i: i32 (let)
-  local -6:7 o: i32 (let)
-  local -5:7 rest: i32 (let)
+  local -26:9 srcLength: i32 (const)
+  local -25:9 dstLength: i32 (const)
+  local -16:9 need: i32 (const)
+  local -10:9 abc: string (const)
+  local -9:7 i: i32 (let)
+  local -8:7 o: i32 (let)
+  local -5:9 end: i32 (const)
   local -1:11 group: i32 (const)
+  local +7:9 rest: i64 (const)
   local +13:7 group: i32 (let)
-function base64EncodeInto(src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 -> @nish.base64EncodeInto [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.base64EncodeGroups
-  escaping: at len off
-  calls: nish.base64EncodeGroups nish.base64EncodedLength nish_panic
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeGroups#0
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.base64EncodeGroups#3
-  stackSites=0 stackLocals=0
-  local +0:9 srcLength: i32 (const)
-  local +1:9 dstLength: i32 (const)
-  local +5:9 need: i32 (const)
-  callee +5:21 base64EncodedLength -> @nish.base64EncodedLength
-  callee +9:10 base64EncodeGroups -> @nish.base64EncodeGroups
 function base64EncodeIfFits(src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 -> @nish.base64EncodeIfFits [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.base64EncodeGroups
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.base64EncodeInto
   escaping: at len off
-  calls: nish.base64EncodeGroups
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeGroups#0
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.base64EncodeGroups#3
+  calls: nish.base64EncodeInto
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeInto#0
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.base64EncodeInto#3
   stackSites=0 stackLocals=0
-  local +0:9 srcLength: i32 (const)
-  local +1:9 dstLength: i32 (const)
-  local +10:9 need: i32 (const)
-  callee +14:10 base64EncodeGroups -> @nish.base64EncodeGroups
+  callee +0:3 base64EncodeInto -> @nish.base64EncodeInto
 function base64Encode(bytes: u8[]): string | null -> @nish.base64Encode [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.base64EncodeGroups
-  calls: nish.base64EncodeGroups nish_panic_slice nish_str_new
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeGroups#0
+  sharedWrite: via nish.base64EncodeInto
+  calls: nish.base64EncodeInto nish.base64EncodedLength nish_panic_slice nish_str_new
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.base64EncodeInto#0
   stackSites=1 stackLocals=0
   local +0:9 n: i32 (const)
-  local +4:9 groups: i32 (const)
   local +5:9 length: i32 (const)
+  callee +5:23 base64EncodedLength -> @nish.base64EncodedLength
   local +6:9 out: u8[] (const)
-  callee +8:3 base64EncodeGroups -> @nish.base64EncodeGroups
+  callee +9:3 base64EncodeInto -> @nish.base64EncodeInto
 module std/term-rate.ts [package nish]
 import ATTR_INVERSE from "nish/term" -> const ATTR_INVERSE
 import COLOR_DEFAULT from "nish/term" -> const COLOR_DEFAULT

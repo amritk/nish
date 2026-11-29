@@ -20,7 +20,7 @@
     "src/break-levels.ts": "81f2265c096b32d3b912c9219f0487b0eb7f8756a27bf8ba05b7c4358bf882ce",
     "src/break-menu.ts": "caf104a59f5a7313413b572a72ad1dba1f5d90a9621eb40ef0823aa2d3ed8bb5",
     "src/break-voices.ts": "5b13de360edc5fc9622d8c94f843005a2e6dace993fb5fbcfa6fbbb4cebc4b26",
-    "std/base64.ts": "850dda27770c18c25ae68146fc659f2d4915ea8b704775604c72b2037aec3610",
+    "std/base64.ts": "c04d2d5dc0adc6e81b1524f0a33898083b283db5e94242d35759798bf4cbb6d8",
     "std/host/game.ts": "7ca4568fb21913554e15e79cdbd59f467efc4226d6a4412740e12cb333ef32a4",
     "std/host/ring.ts": "62a49a15338588f0bc2ffe2c3298d01cbd888661b1e033fddcc7ee1de3f795ae",
     "std/input.ts": "3f8c9ab34f172ad387160339f8f2ce35b22f944f02e617c2d26982396563cdc7",
@@ -32,7 +32,7 @@
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
   },
   "outputs": {
-    "game.wasm": "fb8b20b4dbc16f287834d7868608fcd90a759cbac9fc3b5293f13c68da84c8a3",
+    "game.wasm": "1267ce84c75ca4190a1b88ec5e292d86af145bd1cf7b6d234f237dafbedf9782",
     "game.mjs": "88c49b00831090b98a28c3f5a1136515085c8b593fd1ef0cacd05624aed92789",
     "break.mjs": "30b71116a94aced439fd9b8ee25e6a17f2d848e9180bc762495a087ed09bfcba",
     "shell.mjs": "9aaee4c4652cf1f47c3963224de689b1468aa57f4f763d12931634e0832fe629",
