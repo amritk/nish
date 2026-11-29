@@ -1524,7 +1524,7 @@
                 { "kind": "overflow", "at": "std/net/dns.ts:771:25", "proven": true },
                 { "kind": "panic", "at": "std/net/dns.ts:774:5", "proven": false },
                 { "kind": "call", "at": "std/net/dns.ts:780:29", "callee": "DnsClient.constructor", "via": "panic" },
-                { "kind": "call", "at": "std/net/dns.ts:780:43", "callee": "DnsResolver.constructor", "via": "panic" },
+                { "kind": "contract", "at": "std/net/dns.ts:780:43", "proven": true },
                 { "kind": "oom", "at": "std/net/dns.ts:780:43", "allowed": true },
                 { "kind": "overflow", "at": "std/net/dns.ts:785:23", "proven": true },
                 { "kind": "call", "at": "std/net/dns.ts:786:23", "callee": "DnsClient.start", "via": "panic" },
