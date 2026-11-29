@@ -11891,6 +11891,27 @@ const WINDOW_FORWARD = "window contracts forward from free functions, arrow cons
 const WP80_BYTES_WINDOW = "byte getters check their window"
 const S7_HTTP_APP = "http-app builds without --allow-panics"
 
+/** The changelog words of examples-strict S8c: the std/net QUIC and HTTP/3 modules and std/crypto/p256.ts that relay reaches answer or prove where they panicked. The change's commit subject carries these words verbatim. */
+const S8C_RELAY_STD = "relay's QUIC, HTTP/3 and P-256 std sites stop panicking"
+
+/**
+ * examples-strict S8c's IR moves, one entry a module the change edits: each
+ * names the module's own file, so it covers that module in every program that
+ * links it and nothing else those programs write.
+ */
+const s8cRelayStdDeclared = () => [
+  ...[
+    ["qpack.ll", "std/net/qpack.ts's decoder answers QPACK_REASON_TRUNCATED and its encoder writes nothing for a window outside its buffer where they panicked, and its window guard takes the window contract's shape, so the module's strings, checks and panic blocks change"],
+    ["quic-stream.ll", "std/net/quic-stream.ts's `QuicStreams.share` answers false where pools of the wrong size panicked, and its ring copies go through tryCopyBytes and answer QUIC_ERROR_INTERNAL, so the module's checks, declares and strings change"],
+    ["quic.ll", "std/net/quic.ts gains `quicWorkerFault`, which answers the rule a worker configuration breaks, and `quicWorkerCheck` panics through it, so the module gains that function"],
+    ["quic-listener.ll", "std/net/quic-listener.ts's `handleWindow` drops a window outside its buffer unread instead of panicking, so the module's checks change"],
+    ["http3.ll", "std/net/http3.ts's `Http3Connection` keeps a `fault` naming the rule a configuration breaks and fails the connection with H3_INTERNAL_ERROR where its constructor panicked, so the class's layout and the module change"],
+    ["hpack.ll", "std/net/hpack.ts checks its Huffman and cursor windows through one guard in the window contract's shape with the caller's constant message, so the module's checks, strings and panic blocks change"],
+    ["p256.ll", "std/crypto/p256.ts's `p256SignSha256Into` answers false for a message or signature window outside its array where it panicked, so the module's checks and strings change"],
+    ["net_quic_conn_client.ll", "the program's module calls `QuicStreams.share`, which answers a boolean where it panicked, so the declare's return type and the strings it no longer names change"],
+  ].map(([file, why]) => ({ file, changelog: S8C_RELAY_STD, why })),
+]
+
 /**
  * examples-strict S7's IR moves: the modules that declare or define the
  * checksum, inflater, gzip/zlib and HMAC-SHA-256 functions the change adds.
@@ -14681,6 +14702,7 @@ const DECLARED = [
     "this stage edits crypto_pki_malformed (the name-constraint cases), and in its main module the 0.42.0 seed gives PkiTrustStore's constructor declaration attribute group #0 where the candidate, like main's own compiler, gives #1",
     { "tests/link/crypto_pki_malformed/main.ts": ["main.ll"] }
   ),
+  ...s8cRelayStdDeclared(),
   ...s5PanicFreeDeclared(),
   ...s6ReadWindowsDeclared(),
   ...wirePanicFreeDeclared(),
