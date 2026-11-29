@@ -45413,8 +45413,19 @@ if (selects("fault-eval")) {
     const results = await pool([...groups.values()], defaultJobs(), async (group, g) => {
       const tree = path.join(probeRoot, `p${g}`)
       const source = path.resolve(root, group[0].module)
+      const text = fs.readFileSync(source, "utf8")
       let copy = path.join(tree, path.basename(source))
-      if (source.startsWith(linkDir + path.sep)) {
+      // An exported std F is called through its `nish/` name: a copy elsewhere
+      // loses what only its own path may declare (`std/threads.ts`'s
+      // `[Symbol.iterator]`).
+      const direct = group[0].module.startsWith("std/") &&
+        group.every((r) => new RegExp(`^export const ${r.function} = `, "m").test(text))
+      if (direct) {
+        fs.mkdirSync(tree, { recursive: true })
+        copy = path.join(tree, "direct.ts")
+        const names = [...new Set(group.map((r) => r.function))].sort()
+        fs.writeFileSync(copy, `import { ${names.join(", ")} } from "nish/${group[0].module.slice(4, -3)}"\n`)
+      } else if (source.startsWith(linkDir + path.sep)) {
         const [name, ...rest] = path.relative(linkDir, source).split(path.sep)
         const pending = [name]
         const copied = new Set()
@@ -45435,6 +45446,10 @@ if (selects("fault-eval")) {
         fs.mkdirSync(tree, { recursive: true })
         fs.copyFileSync(source, copy)
       }
+      // Only the driver may declare `main`, so a copied entry's is dropped, up
+      // to its closing brace at the start of a line: the calls it makes are
+      // the ones under test, and one the compiler refuses would refuse the copy.
+      fs.writeFileSync(copy, fs.readFileSync(copy, "utf8").replace(/^export const main = [^]*?^\};?$/m, ""))
       fs.appendFileSync(copy, group.map((r, k) => `\nexport const faultEvalProbe${k} = (): string => ${r.function}(${r.argument})\n`).join(""))
       const driver = path.join(path.dirname(copy), "fault_eval_driver.ts")
       fs.writeFileSync(
@@ -45452,13 +45467,10 @@ if (selects("fault-eval")) {
       const mode = group[0].f64 ? ["--number-mode", "f64"] : []
       const built = await spawnAsync(NISH, withAllowPanics(NISH, [driver, "--link", exe, ...mode]), { cwd: root, encoding: "utf8" })
       const ran = built.status === 0 ? await spawnAsync(exe, [], { encoding: "utf8", timeout: 60000 }) : null
-      const printed = new Map()
-      for (const part of (ran?.stdout ?? "").split(/^\[fault-eval (\d+)\]\n/m).slice(1).reduce((pairs, v, i, all) => (i % 2 === 0 ? [...pairs, [Number(v), all[i + 1]]] : pairs), [])) {
-        printed.set(part[0], part[1].replace(/\n$/, ""))
-      }
+      const printed = (ran?.stdout ?? "").split(/^\[fault-eval \d+\]\n/m).slice(1).map((t) => t.replace(/\n$/, ""))
       return group.map((record, k) => ({
         record,
-        native: printed.get(k),
+        native: printed[k],
         why: built.status !== 0 ? shown(built) : ran.status !== 0 ? shown(ran) : "",
       }))
     })
