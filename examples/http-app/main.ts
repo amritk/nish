@@ -1,10 +1,12 @@
 // Opt-out (`--allow-panics`): it answers through the `try` calls of
 // `nish/net/handler`, `nish/net/serve` and `nish/net/static`, routes through
-// `routerChecked` and `Router.tryMatch`, and still reaches: the window panic
-// of the `std/compress` gzip reader (std/compress/gzip.ts:97:5), through the
-// body decoder behind every `try` answer, which no caller's proof discharges
-// (docs/LANGUAGE.md, "Panic sites", #2296). Once it is gone, build this
-// program without `--allow-panics`.
+// `routerChecked` and `Router.tryMatch`, and still reaches, through the body
+// decoder behind every `try` answer: the window panics of `Crc32.update`
+// (std/compress/checksum.ts), of `Inflater.inflate` and `copyBytes`
+// (std/compress/deflate.ts, std/bytes.ts) and of `ZlibDecompressor.decompress`
+// (std/compress/zlib.ts), which no caller's proof discharges (docs/LANGUAGE.md,
+// "Panic sites", #2296). The gzip decompressor's window is proven at its call.
+// Once the rest are gone, build this program without `--allow-panics`.
 //
 // A small JSON API over `nish/net/handler`: notes kept in memory, routed
 // through `nish/net/router`, one log line a request, and a graceful stop on

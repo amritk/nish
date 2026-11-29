@@ -405,8 +405,9 @@ export class GzipDecompressor {
    * answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the
    * data is longer, `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE`,
    * `DEFLATE_ERR_TRUNCATED` or another `DEFLATE_ERR_*` for a malformed
-   * stream. An empty input is truncated. A window outside its array, or a
-   * negative `limit`, panics. Allocates nothing.
+   * stream. An empty input is truncated. A source window outside `src`
+   * panics; an `at` outside `out`, or a negative `limit`, is
+   * `DEFLATE_ERR_OUTPUT_LIMIT`. Allocates nothing.
    *
    * @param src The array that holds the gzip data, one member or several.
    * @param off Where in `src` the first member starts.
@@ -428,9 +429,12 @@ export class GzipDecompressor {
    */
   decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 {
     gzipWindow("GzipDecompressor.decompress: the source window does not lie inside `src`", src, off, len)
-    gzipWindow("GzipDecompressor.decompress: the output window does not lie inside `out`", out, at, 0)
-    if (limit < 0) {
-      panic("GzipDecompressor.decompress: a negative limit")
+    // Answered rather than panicked: only the first statement's window
+    // reaches the callers (`src/window-contract.ts`), and an `at` outside
+    // `out`, or a negative `limit`, leaves no room to write into, as an
+    // output that reaches `out`'s end has none.
+    if (at < 0 || at > toI32(out.length) || limit < 0) {
+      return DEFLATE_ERR_OUTPUT_LIMIT
     }
     // Positions are added in i64: the windows were checked in `gzipWindow`,
     // but the prover does not carry that across the call.

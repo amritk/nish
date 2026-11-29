@@ -1269,10 +1269,25 @@ export class HttpBodyDecoder {
       while (toI32(output.length) < size) {
         output.push(0)
       }
-      const end: i32 =
-        coding === HTTP_CODING_GZIP
-          ? this.gunzip.decompress(src, off, len, this.output, toI32(0), limit)
-          : this.unzlib.decompress(src, off, len, this.output, toI32(0), limit)
+      // The window is tested again here: `src` may be `output`, so the pushes
+      // above drop what the first test proved. Never true after that test, it
+      // is what proves the decompressor's window, spelled as an end and its
+      // distance from `off`, the form the prover reads. The sum is tested in
+      // i64, so `stop` is exact.
+      const have0: i32 = toI32(src.length)
+      if (off < 0 || len < 0 || toI64(off) + toI64(len) > toI64(have0)) {
+        return HTTP_DECODE_BAD_CALL
+      }
+      const stop: i32 = toI32(toI64(off) + toI64(len))
+      if (stop < off || stop > toI32(src.length)) {
+        return HTTP_DECODE_BAD_CALL
+      }
+      let end: i32 = 0
+      if (coding === HTTP_CODING_GZIP) {
+        end = this.gunzip.decompress(src, off, stop - off, output, toI32(0), limit)
+      } else {
+        end = this.unzlib.decompress(src, off, stop - off, output, toI32(0), limit)
+      }
       if (end >= 0) {
         return end
       }
