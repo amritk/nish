@@ -46,7 +46,7 @@ that could panic. They prove each index and sum with a test the compiler
 reads: `i < xs.length` before an index, a bound on what a sum adds,
 `if (dst.length < src.length) return` before a `parallelMapInto` call, and a
 test of the destination's length before each `spawn` that stores into it.
-The ones that call `parallelReduce`, `parallelFrom` or `scopeWithStack` still
+The ones that call `parallelReduce` or `parallelFrom` still
 build with [`--allow-panics`](cli.md#asking-what-a-program-can-do):
 `nish/threads` keeps panic sites in those that no proof removes yet.
 
