@@ -259,6 +259,12 @@ hold only the noPanic list to no panic
 
 </scalar-field>
 
+<scalar-field name="--deny-misuse">
+
+refuse a nish:panic misuse call too
+
+</scalar-field>
+
 <scalar-field name="--deny-retention">
 
 refuse retained arena memory in your package

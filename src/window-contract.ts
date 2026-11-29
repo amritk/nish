@@ -10,6 +10,7 @@
 // contract: the guard's check is then followed as any call's is.
 
 import { literalValue } from "./bounds"
+import { isGuardPanic } from "./caller-contract"
 import { shadowsGuardName } from "./checker"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "./nodes"
 import { CheckedProgram, FunctionSig, ROLE_FUNCTION, ROLE_METHOD } from "./program"
@@ -87,16 +88,16 @@ const isLengthOf = (program: CheckedProgram, node: Node, buf: string): boolean =
   )
 }
 
-/** `{ panic(message) }`, the builtin: the branch never falls through to the return. */
+/** `{ panic(message) }` or `{ misuse(message) }`, the builtins (`isGuardPanic`): the branch never falls through to the return. */
 const isPanicBlock = (program: CheckedProgram, node: Node): boolean => {
-  if (node.kind !== NodeKind.Block || node.children.length !== 1 || shadowsGuardName(program, "panic")) {
+  if (node.kind !== NodeKind.Block || node.children.length !== 1) {
     return false
   }
   const stmt = node.children[0]
   return (
     stmt.kind === NodeKind.ExprStmt &&
     stmt.children[0].kind === NodeKind.Call &&
-    windowIsName(stmt.children[0].children[0], "panic") &&
+    isGuardPanic(program, stmt.children[0].children[0]) &&
     stmt.children[0].children[1].children.length === 1
   )
 }

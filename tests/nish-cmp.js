@@ -1460,6 +1460,39 @@ const tryRandom = () =>
     why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
   }))
 
+/** The changelog words of std panics downstream S1, two std panics that become caller contracts. */
+const S1_CONTRACTS = "copyBytes and toFixed are caller contracts"
+const s1Contracts = () => [
+  ...[
+    ["bench/std-json-value-parse.ts", "bytes.ll"],
+    ["bench/std-json-value-read.ts", "bytes.ll"],
+    ["bench/std-json-value-reuse.ts", "bytes.ll"],
+    ["bench/std-yaml-json-load.ts", "bytes.ll"],
+    ["tests/link/net_handler_dead_loop/main.ts", "bytes.ll"],
+    ["tests/link/net_http1_server_checked/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_window_proved/main.ts", "bytes.ll"],
+    ["tests/link/net_http_server_ws/main.ts", "std_bytes.ll"],
+    ["tests/link/net_tls_rsa_server/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "bytes.ll"],
+    ["tests/link/net_http3_server_listen_wide/main.ts", "std_bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_count/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_at/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_from/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_past_dst/main.ts", "bytes.ll"],
+    ["tests/link/json_s3_no_panic/main.ts", "bytes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S1_CONTRACTS,
+    why: "std/bytes.ts's copyBytes opens with a caller-contract range test and calls the extracted copyBytesWalk, in place of calling tryCopyBytes, so the module that writes nish/bytes gains a function and renumbers its values",
+  })),
+  ...["tests/link/std_bytes_copy_proved/main.ts", "tests/link/std_text_to_fixed_proved/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S1_CONTRACTS,
+    why: "the program calls copyBytes or toFixed under --deny-panics with a range or count it proves, which the candidate's caller contract accepts and the reference refuses as a panic",
+  })),
+]
 /** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
 const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
 const s8bEntropy = () =>
@@ -1506,6 +1539,23 @@ const s8bEntropy = () =>
       why: "a test program new in this change, pinning that HttpServer.listenHttp3 opens its listener with openHttp3Server; the reference builds it against its own std/, so each file differs as the same file of net_http_server_h3_slots, which imports the same modules, does",
     }))
   )
+
+/** The changelog words of std panics downstream S0, `misuse` from `nish:panic`. */
+const MISUSE_PANIC = "an intentional panic the default rule allows"
+const misusePanic = () =>
+  ["tests/cases/misuse_panic.ts", "docs/cookbook/panic-misuse.ts", "tests/link/misuse_allowed/main.ts"].map(
+    (program) => ({
+      program,
+      file: "exit",
+      changelog: MISUSE_PANIC,
+      why: "the program imports `misuse` from `nish:panic`, which is new in this release, so the candidate compiles it and the reference refuses the import as an unknown builtin module",
+    }),
+  ).concat({
+    program: "tests/link/misuse_contract/main.ts",
+    file: "exit",
+    changelog: MISUSE_PANIC,
+    why: "the case compiles with `--deny-misuse` and imports `misuse` from `nish:panic`, both new in this release, so the candidate compiles it and the reference refuses the unknown flag",
+  })
 
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
@@ -13126,6 +13176,13 @@ const WRAP_CASTS_NET_PROGRAMS = [
 
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
+  // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
+  ...["json-value.ll", "main.ll"].map((file) => ({
+    program: "tests/link/json_s3_no_panic/main.ts",
+    file,
+    changelog: "panics downstream S3 — json, json-tokenizer and json-value",
+    why: "a program new with this change, whose nish/json-value since the 0.50.0 reference regrows in bulk (#2449) and so declares llvm.memmove, moving every later line of json-value.ll, and whose main.ll declares JsonDocument.append and reserve under attribute group #1 rather than #0",
+  })),
   // WP80 S9: a handler given a failed pollCreate answers HANDLER_NO_LOOP from
   // wait, a constant the reference's std does not export.
   {
@@ -16115,7 +16172,9 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...tryRandom(),
+  ...s1Contracts(),
   ...s8bEntropy(),
+  ...misusePanic(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),

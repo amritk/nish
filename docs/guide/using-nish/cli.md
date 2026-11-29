@@ -870,6 +870,9 @@ leaves the IR unchanged.
   out; of the two, the last one written wins, and neither changes the
   program the compiler builds. `--emit-ast`, which stops before the check,
   holds nothing to it and takes `--allow-panics` but not `--deny-panics`.
+- **`--deny-misuse`** refuses a `misuse` call from `nish:panic`, which the
+  default allows, wherever a module held to no panic reaches it, as it refuses
+  a `panic` ([Panicking on misuse](../language/panic-on-misuse.md)).
 - **`--explain-memory`** prints every loop and function that keeps the memory
   it allocates past its arena scope, and why
   ([Memory](../language/memory.md#what-you-do-have-to-think-about)). `nish run`
