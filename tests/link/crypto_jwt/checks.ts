@@ -273,6 +273,7 @@ const hmacKeyedChecks = (t: Suite): void => {
   let writes: boolean = true;
   let windows: boolean = true;
   let wiped: boolean = true;
+  let unread: boolean = true;
   for (let h: i32 = 0; h < toI32(hashes.length); h++) {
     for (let k: i32 = 0; k < toI32(keyLengths.length); k++) {
       const raw: u8[] = seq(keyLengths[k]);
@@ -317,6 +318,14 @@ const hmacKeyedChecks = (t: Suite): void => {
           refuses = false;
         }
       }
+      // The tag of the empty message: a refused message window that reached
+      // the hash would absorb nothing and be checked against exactly this tag,
+      // so only the window test keeps these two `false`.
+      const empty: u8[] = new Array<u8>(key.size());
+      const four: u8[] = seq(4);
+      if (!hmacKeyedInto(key, four, 0, 0, empty, 0) || hmacKeyedVerify(key, four, 2, 3, empty, 0) || hmacKeyedVerify(key, four, -1, 1, empty, 0)) {
+        unread = false;
+      }
       key.wipe();
       const after: u8[] = new Array<u8>(key.size());
       if (hmacKeyedInto(key, seq(4), 0, 4, after, 0)) {
@@ -327,6 +336,7 @@ const hmacKeyedChecks = (t: Suite): void => {
   t.ok("HmacKey: hmacKeyedInto answers true for a window that fits", writes);
   t.ok("HmacKey: hmacKeyedInto and hmacKeyedVerify answer false for a window that does not fit, and write nothing", windows);
   t.ok("HmacKey: hmacKeyedInto answers false once the key is wiped", wiped);
+  t.ok("HmacKey: hmacKeyedVerify refuses a message window that does not fit even against the empty message's tag", unread);
   t.ok("HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary", agree);
   t.ok("HmacKey: hmacKeyedVerify accepts the tag it made", verifies);
   t.ok("HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit", refuses);

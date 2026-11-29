@@ -2257,6 +2257,8 @@ const TERM_PANIC_FREE = "term-pixels, term-io, term-rate and term-probe panic-fr
 const TERM_TRY_FRAMEBUFFER = "add tryFramebuffer and Framebuffer.tryResize"
 /** The changelog words of examples-strict S7b (http-get-json's crypto and TLS sites). */
 const CRYPTO_TLS_SITES = "http-get-json's crypto and TLS sites"
+/** The changelog words of KDF S1: SHA-512/384 and HMAC answer `false` where they panicked. */
+const SHA512_HMAC_ANSWERS = "SHA-512/384 and HMAC answer false where they panicked"
 /** The changelog words of the panic prover's named constants, masks, charCodeAt and down-counting loops. */
 const PROVER_READS = "named constants, masks, charCodeAt and down-counting loops in the panic prover"
 const proverReads = byFinding(PROVER_READS)
@@ -26086,6 +26088,25 @@ const DECLARED = [
       "tests/link/net_http1_client_feed_window/main.ts": ["exit"],
       "tests/link/net_http1_client_feed_window_len/main.ts": ["exit"],
       "tests/link/net_http1_client_feed_window_off/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(SHA512_HMAC_ANSWERS)(
+    "the program reads the boolean that `Sha512`, `Sha384`, `Sha512Engine.absorbAll`, `HmacSha384`, `HmacSha512`, the HMAC scratches or `TlsTranscript.refused` answer in this release (KDF S1), where the seed's standard library returns void or panics, or has no such method, so the seed refuses it",
+    {
+      "tests/link/crypto_hmac_scratch_key_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_key_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_tag_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_update_refusals/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_tag_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha384_update_after_digest/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha384_window/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha512_refusals/main.ts": ["exit"],
+      "tests/link/crypto_sha512_absorb_all_spent/main.ts": ["exit"],
+      "tests/link/crypto_sha512_spent/main.ts": ["exit"],
+      "tests/link/crypto_sha512_tls_refusals/main.ts": ["exit"],
+      "tests/link/crypto_sha512_update_proven/main.ts": ["exit"],
+      "tests/link/crypto_sha512_window/main.ts": ["exit"],
+      "tests/link/crypto_sha512_window_wrap/main.ts": ["exit"],
     }
   ),
   ...byFinding(CRYPTO_TLS_SITES)(
