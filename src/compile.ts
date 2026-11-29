@@ -1058,8 +1058,11 @@ const commandMain = (): number => {
       if (!makeDirectoryFor(process.argv[arg])) {
         return 2
       }
+      if (!emitFaultEvals(process.argv[arg])) {
+        console.error("compile: --emit-fault-evals needs a file name of at most 4096 characters")
+        return 2
+      }
       writeFileSync(process.argv[arg], "")
-      emitFaultEvals(arg)
     } else if (value === "--deny-panics") {
       // The default spelled out, kept for the scripts that pass it.
       opts.denyPanics = true

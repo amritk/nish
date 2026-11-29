@@ -891,27 +891,40 @@ export const evaluateFault = (
   if (out !== null && out.kind === FV_STRING) {
     answer = out.text
   }
-  const at = FAULT_EVALS_ARG[0]
-  if (at > 0 && at < process.argv.length) {
-    recordFaultEval(process.argv[at], f64Mode, f, arg, answer)
+  const length = FAULT_EVALS_FILE[0]
+  if (length > 0) {
+    let file = ""
+    for (let i: i32 = 1; i <= length && i < FAULT_EVALS_FILE.length; i++) {
+      file = file + String.fromCharCode(FAULT_EVALS_FILE[i])
+    }
+    recordFaultEval(file, f64Mode, f, arg, answer)
   }
   return answer
 }
 
 /**
- * Where `--emit-fault-evals` names its file: an index into `process.argv`, or
- * 0 (the zero-filled start) when the flag is not given. Module storage, the
- * one place a module keeps state, set once by the flag's parse.
+ * The file `--emit-fault-evals` names, as its length and then its UTF-16
+ * units; a length of 0 (the zero-filled start) when the flag is not given.
+ * Module storage, the one place a module keeps state, and spelled out rather
+ * than held as an index into `process.argv`, which only an entry may read.
  */
-const FAULT_EVALS_ARG = new Int32Array(1)
+const FAULT_EVALS_FILE = new Int32Array(4097)
 
 /**
- * Turns on `--emit-fault-evals`: `evaluateFault` appends each answer to the
- * file `process.argv[at]` names. The caller has emptied the file.
- * @param at the index into `process.argv` of the file
+ * Turns on `--emit-fault-evals`: `evaluateFault` appends each answer to
+ * `file`. The caller has emptied the file.
+ * @param file the file to append to
+ * @returns false, turning nothing on, for a name longer than 4096 units
  */
-export const emitFaultEvals = (at: i32): void => {
-  FAULT_EVALS_ARG[0] = at
+export const emitFaultEvals = (file: string): boolean => {
+  if (file.length === 0 || file.length >= FAULT_EVALS_FILE.length) {
+    return false
+  }
+  FAULT_EVALS_FILE[0] = file.length
+  for (let i: i32 = 0; i < file.length && i + 1 < FAULT_EVALS_FILE.length; i++) {
+    FAULT_EVALS_FILE[i + 1] = file.charCodeAt(i)
+  }
+  return true
 }
 
 /** The TypeScript `node`, a literal `faultLiteralValue` read, spells; "" for a node it cannot spell. */
