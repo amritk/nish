@@ -1614,6 +1614,45 @@ const cliArgsMisuse = () => [
   },
 ]
 
+/** The changelog words of std-panics-downstream S7: cli-args answers its declaration and read mistakes and the streaming deflate calls answer DEFLATE_ERR_WINDOW where they panicked. The change's commit subject carries these words verbatim. */
+const S7_PANIC_REVIEW = "cli-args and deflate answer a Result where they panicked"
+const s7PanicReview = () => [
+  ...[
+    ["cli_args_mistake_sites", "NO_HANDLE"],
+    ["cli_args_misuse_argument_handle", "NO_HANDLE"],
+    ["cli_args_misuse_flag_handle", "NO_HANDLE"],
+    ["cli_args_misuse_spec", "NO_HANDLE"],
+    ["std_cli_args_misuse", "Cli.declarationError"],
+    ["std_cli_args_misuse_default", "Cli.declarationError"],
+    ["std_cli_args_misuse_negatable", "Cli.declarationError"],
+    ["std_cli_args_misuse_negation", "Cli.declarationError"],
+    ["std_cli_args_misuse_required", "Cli.declarationError"],
+  ].map(([name, what]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: S7_PANIC_REVIEW,
+    why: `the case reads \`${what}\` from nish/cli-args, which this change adds, so the seed's standard library has no such export and refuses it`,
+  })),
+  {
+    program: "tests/link/compress_stream_window/main.ts",
+    file: "exit",
+    changelog: S7_PANIC_REVIEW,
+    why: "the case imports DEFLATE_ERR_WINDOW from nish/compress/deflate, which this change exports, so the seed's standard library refuses it",
+  },
+  ...["cli-args.ll", "main.ll", "main.h"].map((file) => ({
+    program: "tests/link/std_cli_args_try/main.ts",
+    file,
+    changelog: S7_PANIC_REVIEW,
+    why: "std/cli-args.ts keeps its first declaration mistake and answers NO_HANDLE, PARSE_ERROR or an unset read where it panicked, so the `Cli` layout, the module's functions and the program's calls into them differ",
+  })),
+  {
+    program: "examples/api-cli/main.ts",
+    file: "main.h",
+    changelog: S7_PANIC_REVIEW,
+    why: "std/cli-args.ts's `Cli` gains the field that keeps its first declaration mistake, so the struct the header declares differs",
+  },
+]
+
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
 const exportedBindings = () =>
@@ -16246,6 +16285,7 @@ const DECLARED = [
   ...s8bEntropy(),
   ...misusePanic(),
   ...cliArgsMisuse(),
+  ...s7PanicReview(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),
