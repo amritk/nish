@@ -12007,6 +12007,12 @@ const s8cRelayStdDeclared = () => [
     ["p256.ll", "std/crypto/p256.ts's `p256SignSha256Into` answers false for a message or signature window outside its array where it panicked, so the module's checks and strings change"],
     ["net_quic_conn_client.ll", "the program's module calls `QuicStreams.share`, which answers a boolean where it panicked, so the declare's return type and the strings it no longer names change"],
   ].map(([file, why]) => ({ file, changelog: S8C_RELAY_STD, why })),
+  {
+    program: "tests/link/net_qpack_bad_limit/main.ts",
+    file: "exit",
+    changelog: S8C_RELAY_STD,
+    why: "the program imports QPACK_REASON_LIMIT from nish/net/qpack, which this change adds, so the seed's standard library has no such export and refuses it",
+  },
 ]
 
 /**
