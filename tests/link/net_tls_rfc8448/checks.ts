@@ -132,7 +132,11 @@ const CERTIFICATE_VERIFY_CONTEXT_HEX: string =
 /** The hex of `suite`'s traffic key from the plain traffic secret `traffic`, every `Secret` wiped. */
 const trafficKeyHex = (suite: i32, traffic: u8[]): string => {
   const held: Secret<u8[]> = secret(copyOf(traffic));
-  const key: Secret<u8[]> = tlsTrafficKey(suite, held);
+  const key: Secret<u8[]> | null = tlsTrafficKey(suite, held);
+  if (key === null) {
+    wipe(held);
+    return "";
+  }
   const hex: string = secretHex(key);
   wipe(key);
   wipe(held);
@@ -142,7 +146,11 @@ const trafficKeyHex = (suite: i32, traffic: u8[]): string => {
 /** The hex of `suite`'s traffic IV from the plain traffic secret `traffic`, every `Secret` wiped. */
 const trafficIvHex = (suite: i32, traffic: u8[]): string => {
   const held: Secret<u8[]> = secret(copyOf(traffic));
-  const iv: Secret<u8[]> = tlsTrafficIv(suite, held);
+  const iv: Secret<u8[]> | null = tlsTrafficIv(suite, held);
+  if (iv === null) {
+    wipe(held);
+    return "";
+  }
   const hex: string = secretHex(iv);
   wipe(iv);
   wipe(held);
@@ -160,7 +168,11 @@ const verifyDataHex = (h: i32, traffic: u8[], transcriptHash: u8[]): string => {
 /** The hex of `Derive-Secret(secret, label, transcriptHash)` from a plain secret, every `Secret` wiped. */
 const deriveSecretHex = (h: i32, from: u8[], label: string, transcriptHash: u8[]): string => {
   const held: Secret<u8[]> = secret(copyOf(from));
-  const derived: Secret<u8[]> = tlsDeriveSecret(h, held, label, transcriptHash);
+  const derived: Secret<u8[]> | null = tlsDeriveSecret(h, held, label, transcriptHash);
+  if (derived === null) {
+    wipe(held);
+    return "";
+  }
   const hex: string = secretHex(derived);
   wipe(derived);
   wipe(held);
@@ -181,7 +193,12 @@ export const rfc8448Checks = (): i32 => {
   // --- The key schedule, step by step ---------------------------------------
   const early: Secret<u8[]> = tlsEarlySecret(h);
   t.eqStr('{server} extract secret "early"', secretHex(early), toHex(rfc8448EarlySecret()));
-  const derivedForHandshake: Secret<u8[]> = tlsDeriveSecret(h, early, "derived", tlsEmptyHash(h));
+  const derivedForHandshake: Secret<u8[]> | null = tlsDeriveSecret(h, early, "derived", tlsEmptyHash(h));
+  if (derivedForHandshake === null) {
+    t.ok('{server} derive secret for handshake "tls13 derived"', false);
+    wipe(early);
+    return t.done();
+  }
   t.eqStr(
     '{server} derive secret for handshake "tls13 derived"',
     secretHex(derivedForHandshake),
@@ -194,21 +211,40 @@ export const rfc8448Checks = (): i32 => {
     toHex(rfc8448Ecdhe())
   );
   const ecdhe: Secret<u8[]> = secret(rfc8448Ecdhe());
-  const handshake: Secret<u8[]> = tlsHandshakeSecret(h, early, ecdhe);
+  const handshake: Secret<u8[]> | null = tlsHandshakeSecret(h, early, ecdhe);
   wipe(ecdhe);
   wipe(early);
+  if (handshake === null) {
+    t.ok('{server} extract secret "handshake"', false);
+    return t.done();
+  }
   t.eqStr('{server} extract secret "handshake"', secretHex(handshake), toHex(rfc8448HandshakeSecret()));
-  const derivedForMaster: Secret<u8[]> = tlsDeriveSecret(h, handshake, "derived", tlsEmptyHash(h));
+  const derivedForMaster: Secret<u8[]> | null = tlsDeriveSecret(h, handshake, "derived", tlsEmptyHash(h));
+  if (derivedForMaster === null) {
+    t.ok('{server} derive secret for master "tls13 derived"', false);
+    wipe(handshake);
+    return t.done();
+  }
   t.eqStr(
     '{server} derive secret for master "tls13 derived"',
     secretHex(derivedForMaster),
     toHex(rfc8448DerivedForMaster())
   );
   wipe(derivedForMaster);
-  const master: Secret<u8[]> = tlsMasterSecret(h, handshake);
+  const master: Secret<u8[]> | null = tlsMasterSecret(h, handshake);
+  if (master === null) {
+    t.ok('{server} extract secret "master"', false);
+    wipe(handshake);
+    return t.done();
+  }
   t.eqStr('{server} extract secret "master"', secretHex(master), toHex(rfc8448MasterSecret()));
   wipe(master);
-  const clientHandshakeTraffic: Secret<u8[]> = tlsDeriveSecret(h, handshake, "c hs traffic", rfc8448HelloHash());
+  const clientHandshakeTraffic: Secret<u8[]> | null = tlsDeriveSecret(h, handshake, "c hs traffic", rfc8448HelloHash());
+  if (clientHandshakeTraffic === null) {
+    t.ok('{server} derive secret "tls13 c hs traffic"', false);
+    wipe(handshake);
+    return t.done();
+  }
   t.eqStr(
     '{server} derive secret "tls13 c hs traffic"',
     secretHex(clientHandshakeTraffic),
