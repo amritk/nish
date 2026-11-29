@@ -117,7 +117,7 @@ What WP80 builds on each stage:
 
 ## WP96 S1 — caller contracts compare against a constant
 
-**Owns:** `src/caller-contract.ts`, the caller-contract branch of `src/bounds.ts` (`provesPrecondition`, `contractArg`, `impliesNonNegative`), `tests/link/caller_contract_const_*`, the `contract` rule in `docs/LANGUAGE.md`.
+**Owns:** `src/caller-contract.ts`, the caller-contract branch of `src/bounds.ts` (`provesPrecondition`, `contractArg`, `impliesNonNegative`), `tests/link/caller_contract_const_*`, the `contract` rule in `docs/LANGUAGE.md` (its comparisons and its "What proves it away" bullet, except the closing clause on `tests/std-panics.json`, which is S3's), the no-panic section of `docs/guide/language/errors.md` that names the comparisons a guard may test, and `tests/nish-cmp.js` (`DECLARED` entries only, if a newly proven call moves a corpus program's IR).
 
 `atomOf` (src/caller-contract.ts:244) accepts a literal only as `0` on `<` and as the product cap through `productCap` (:172). Add atoms for a parameter `p` against a constant `C`, where `C` is a decimal literal up to `2147483647`, `toI32` of one, or a module `const` that `program.nodeConstants` folds to an integer:
 
@@ -143,7 +143,7 @@ Tests, each with `main.ts` and `expected.err` where refused:
 
 ## WP96 S2 — a fault guard's check runs at compile time on a literal
 
-**Owns:** `src/fault-eval.ts` (new), `src/fault-contract.ts`, the `PANIC_FAULT` branch of `noteCall` in `src/attributes.ts` (~2281), `tests/link/fault_contract_literal_*`, `tests/link/fault_contract_route_arity`, the new differential check in `tests/run.js`, the `fault` rule in `docs/LANGUAGE.md`.
+**Owns:** `src/fault-eval.ts` (new), `src/fault-contract.ts`, the `PANIC_FAULT` branch of `noteCall` in `src/attributes.ts` (~2281), `tests/link/fault_contract_literal_*`, `tests/link/fault_contract_route_arity`, the new differential check in `tests/run.js` (a new section of its own, outside the std-panics section), the `fault` rule in `docs/LANGUAGE.md`, the no-panic section of `docs/guide/language/errors.md` where it describes a fault guard's proof, and `tests/nish-cmp.js` (`DECLARED` entries only, if a newly proven call moves a corpus program's IR).
 
 **The evaluator.** `evaluateFault(program, F, arg): string | null` returns `null` for unknown.
 
@@ -178,7 +178,7 @@ The `tests/run.js` differential check compiles each case's `F` with a `main` tha
 
 ## WP96 S3 — the std ratchet counts a contract's panic as the caller's
 
-**Owns:** `siteJson`/`panicsJson` in `src/panics.ts` (:1164), the std-panics section of `tests/run.js` (~7098–7430), `tests/std-panics.json`, `docs/LANGUAGE.md` → "Panics the standard library keeps" and the `contract` rule's sentence "std's own counts in `tests/std-panics.json` do not move".
+**Owns:** `siteJson`/`panicsJson` in `src/panics.ts` (:1164), the std-panics section of `tests/run.js` (~7098–7430), `tests/std-panics.json` (its schema; S1, S2 and S4 only regenerate it), `docs/LANGUAGE.md` → "Panics the standard library keeps" and the `contract` rule's sentence "std's own counts in `tests/std-panics.json` do not move", and the guide sentence that repeats that count rule, if `docs/guide/` has one.
 
 `tests/run.js` compiles each std module as a root, so a std contract's own `panic` is never held (`holdCallerContracts`, src/panics.ts:507, needs every call proven) and counts in `kept`. Yet every unproven call to it already counts at the call, as a `contract`, `window` or `fault` site, and a no-panic caller must prove it (NL2457/NL2458). So counting the guard too counts the same panic twice.
 
@@ -193,7 +193,7 @@ The `tests/run.js` differential check compiles each case's `F` with a `main` tha
 
 ## WP96 S4 — a call that breaks a contract is an error
 
-**Owns:** `src/contract-violation.ts` (new), its calls from `noteCall` in `src/attributes.ts`, two codes in `src/codes.ts`, `tests/link/contract_violation_*`, `tests/nish-cmp.js` `DECLARED` entries, `docs/guide/language/errors.md`, the new rule in `docs/LANGUAGE.md`.
+**Owns:** `src/contract-violation.ts` (new), its calls from `noteCall` in `src/attributes.ts`, two codes in `src/codes.ts`, `tests/link/contract_violation_*`, `tests/nish-cmp.js` `DECLARED` entries, `docs/guide/language/errors.md`, the new rule in `docs/LANGUAGE.md`, and any `std/**` or `examples/**` call the new error refuses (fixed in this PR). A refused call in another `src/` file is not fixed here: the PR opens as a draft naming it.
 
 **Depends on:** S1 (constant atoms) and S2 (the evaluator).
 
@@ -226,6 +226,34 @@ It fires under `--allow-panics`, outside the no-panic scope and in a function a 
 - the rule, in `docs/LANGUAGE.md` beside "The no-panic scope";
 - a "Contracts a call must meet" section in `docs/guide/language/errors.md`, showing both errors and the dead-branch case;
 - `docs/reference/`, regenerated.
+
+## Running it
+
+Refined for the `/feature` run (tracking issue `Feature: wp96-compile-time-contracts`).
+
+**Merge order.** S1 → S2 → S3 → S4, the parent issue's sub-issue order. S1, S2 and S3 are developed at once; S4 starts when S1 and S2 have merged, because it calls S1's constant atoms and S2's `evaluateFault`.
+
+**Shared files, section by section.** S1, S2 and S3 each edit their own section of `docs/LANGUAGE.md`; S2 and S3 each edit their own section of `tests/run.js`; S1 and S2 each may add `tests/nish-cmp.js` `DECLARED` entries and edit their own sentences of `docs/guide/language/errors.md`. The stage that merges later takes in `main` and keeps both sides; that is the only edit outside its own sections it makes.
+
+**Regenerated, never edited by hand,** by any stage whose change moves them: `tests/self/goldens/checked/**` (`node tests/self/goldens.js --update`), `docs/reference/**` and its `scalar.config.json` routes (`node scripts/gen-reference.mjs`), `docs/IR_COOKBOOK.md` (`NISH=build/nish bash docs/cookbook/regen.sh`), `tests/differential/**` goldens, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `docs/reference/diagnostics/**`, and the counts in `tests/std-panics.json` (`node tests/run.js std-panics --update-std-panics`) when a newly proven or refused call moves one.
+
+**Sensitive paths.** No stage owns a `CODEOWNERS` path or a hook script, so every stage can merge on its gate.
+
+**Model.** Every stage designs a checker rule, so none carries `Model: sonnet`.
+
+## Acceptance criteria
+
+Derived from the parent issue's goal and the stages' goals, for the run's acceptance pass:
+
+1. A caller-contract test of a parameter against a decimal literal, `toI32` of one, or a folded integer module `const` (`<`, `>`, `>=`, `<=`, `==`, `!=`) is read as a contract: a call proven by literals, a module const or a leaving guard builds under `--deny-panics`, and an unguarded variable argument is refused with NL2457 (`tests/link/caller_contract_const_*`).
+2. A module const passed to an existing `p < 0` contract is proven (`caller_contract_const_module`).
+3. A fault guard call whose argument is a literal argument (an inline literal, a `const` bound to one, a primitive module const, or a module const object whose type's fields are all `readonly`) is proven when the guard's `F` answers `""` at compile time, and stays unproven for a mutable object const or an `F` past the step budget (`tests/link/fault_contract_literal_*`).
+4. An `F` may read a string's `.length` and `.charCodeAt(i)`, and a free function may forward a fault guard; an `F` counting `:` segments proves `"/users/:id"` (`fault_contract_route_arity`).
+5. The compile-time evaluator's answer equals the natively compiled `F`'s printed answer on every case of the new `tests/run.js` differential check.
+6. `--emit-panics` marks the leading-check `panic` of a window guard, fault guard or caller contract `"obligation": true`, `tests/std-panics.json` lists those sites in an `obligations` map checked like `residual`, and only guard panics moved out of `kept`.
+7. A call whose constant arguments make a contract, window or fault guard fire is refused at compile time with one of two new codes, inside and outside the no-panic scope and under `--allow-panics`, and the message quotes the comparison or the guard's own fault text (`tests/link/contract_violation_*`).
+8. Unknown is never a proof and never an error: a call the new paths cannot decide is judged as it was before, and no existing `tests/link` case changes its verdict except as a `tests/nish-cmp.js` `DECLARED` entry records.
+9. `docs/LANGUAGE.md`, `docs/guide/language/errors.md` and `docs/reference/` describe each new rule, and `scripts/bootstrap.sh` builds `src/` with the new compiler.
 
 ## Out of scope
 
