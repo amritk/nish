@@ -17,6 +17,7 @@
   "diagnostics": 12,
   "performance": 18,
   "stdPanics": 8,
+  "downstreamReport": 6,
   "memAwfy": 2,
   "emitTs": 139,
   "fix": 8,
