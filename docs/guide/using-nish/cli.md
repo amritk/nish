@@ -854,7 +854,9 @@ leaves the IR unchanged.
   ([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
   `window`). So does a function or method whose first statements are
   `if (…) { panic(m) }` guards comparing its own integer parameters with `0`,
-  each other, an array's or string's length (`toI32(b.length)`), or their
+  each other, an array's or string's length (`toI32(b.length)`), a constant
+  (`p < C`, `p > C`, `p <= C`, `p >= C`, `p === C` or `p !== C`, `C` a
+  decimal literal, `toI32` of one or an `i32` module `const`), or their
   product with a constant: a call whose arguments you have
   proved make each comparison false is accepted, once every call to it in
   the program is. A constructor's guards count, and so does a leading call
