@@ -86,12 +86,7 @@
  * functions share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e).
  */
-import {
-  HmacHash,
-  HmacKey,
-  hmacKeyedInto,
-  hmacKeyedVerify,
-} from "nish/crypto/hmac"
+import { HmacHash, HmacKey, hmacKeyedInto, hmacKeyedVerify } from "nish/crypto/hmac"
 import {
   RSA_HASH_SHA256,
   RSA_HASH_SHA384,

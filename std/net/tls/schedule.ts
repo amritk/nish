@@ -471,7 +471,9 @@ export class TlsTranscript {
    */
   update(data: u8[], off: i32, len: i32): void {
     const fed: boolean =
-      this.hashLength === SHA384_SIZE ? this.sha384.update(data, off, len) : this.sha256.update(data, off, len)
+      this.hashLength === SHA384_SIZE
+        ? this.sha384.update(data, off, len)
+        : this.sha256.update(data, off, len)
     if (!fed) {
       this.wasRefused = true
     }

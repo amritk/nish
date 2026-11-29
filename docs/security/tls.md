@@ -2055,6 +2055,7 @@ array prints `sha384 bad window refused: true`, and `false` with the mark
 removed). `tlsFinishedVerifyDataInto` answers `false` for a transcript-hash
 or output window outside its array under either hash: the same test prints
 `hash window past its array: false` and `out window past its array: false`
-for hash lengths 32 and 48, where with the HMAC answers discarded it panicked
-under 48. The callers are unchanged: no handshake reaches these refusals, for
+for hash lengths 32 and 48, where before this stage both panicked under 48;
+with the `update` or the `finishInto` step dropped from the SHA-384 side's
+`&&` chain, its line reads `true`. The callers are unchanged: no handshake reaches these refusals, for
 the reason in the addendum above.
