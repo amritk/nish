@@ -37,11 +37,12 @@ struct FaultFrame (class) size=16 align=8
   field names: string[] index=0 offset=0
   field values: FaultValue[] index=1 offset=8
   constructor -> @FaultFrame.constructor
-struct FaultRun (class) size=24 align=8
+struct FaultRun (class) size=32 align=8
   field program: CheckedProgram | null index=0 offset=0
-  field steps: i32 index=1 offset=8
-  field depth: i32 index=2 offset=12
-  field returned: FaultValue | null index=3 offset=16
+  field lengthWidth: i32 index=1 offset=8
+  field steps: i32 index=2 offset=12
+  field depth: i32 index=3 offset=16
+  field returned: FaultValue | null index=4 offset=24
   constructor -> @FaultRun.constructor
   method step -> @FaultRun.step
   method call -> @FaultRun.call
@@ -136,23 +137,23 @@ function FaultFrame.constructor(this: FaultFrame): void -> @FaultFrame.construct
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function FaultRun.constructor(this: FaultRun, program: CheckedProgram | null): void -> @FaultRun.constructor [constructor]
+function FaultRun.constructor(this: FaultRun, program: CheckedProgram | null, f64Mode: boolean): void -> @FaultRun.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: program
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=32 writesThrough=true captured=false
   pointer program: size=928 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function FaultRun.step(this: FaultRun): boolean -> @FaultRun.step [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_panic_overflow
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FaultRun.call(this: FaultRun, sig: FunctionSig, args: FaultValue[]): FaultValue | null -> @FaultRun.call [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: FaultFrame.constructor FaultRun.run FaultRun.value FunctionSig.body asType nish_array_grow nish_panic_index nish_panic_overflow
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.value#0 FaultRun.run#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.value#0 FaultRun.run#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.body#0
   pointer args: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=1
@@ -173,7 +174,7 @@ function FaultRun.block(this: FaultRun, frame: FaultFrame, block: Node): i32 -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.run
   calls: FaultRun.run leave
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.run#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.run#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.run#1 leave#0
   pointer block: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -186,7 +187,7 @@ function FaultRun.run(this: FaultRun, frame: FaultFrame, stmt: Node): i32 -> @Fa
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: FaultRun.block FaultRun.effect FaultRun.loop FaultRun.run FaultRun.scoped FaultRun.step FaultRun.test FaultRun.value declared leave nish_array_grow nish_panic_index
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.step#0 FaultRun.block#0 FaultRun.value#0 FaultRun.value#0 FaultRun.test#0 FaultRun.scoped#0 FaultRun.scoped#0 FaultRun.loop#0 FaultRun.loop#0 FaultRun.run#0 FaultRun.effect#0 FaultRun.loop#0 FaultRun.value#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.step#0 FaultRun.block#0 FaultRun.value#0 FaultRun.value#0 FaultRun.test#0 FaultRun.scoped#0 FaultRun.scoped#0 FaultRun.loop#0 FaultRun.loop#0 FaultRun.run#0 FaultRun.effect#0 FaultRun.loop#0 FaultRun.value#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.block#1 FaultRun.value#1 FaultRun.value#1 FaultRun.test#1 FaultRun.scoped#1 FaultRun.scoped#1 FaultRun.loop#1 FaultRun.loop#1 FaultRun.run#1 FaultRun.effect#1 FaultRun.loop#1 leave#0 FaultRun.value#1
   pointer stmt: size=40 writesThrough=false captured=false passedTo=FaultRun.block#2
   stackSites=0 stackLocals=0
@@ -216,7 +217,7 @@ function FaultRun.scoped(this: FaultRun, frame: FaultFrame, stmt: Node): i32 -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.run
   calls: FaultRun.run leave
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.run#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.run#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.run#1 leave#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=FaultRun.run#2
   stackSites=0 stackLocals=0
@@ -228,7 +229,7 @@ function FaultRun.effect(this: FaultRun, frame: FaultFrame, node: Node): i32 -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.value
   calls: FaultRun.value
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.value#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.value#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.value#1
   pointer node: size=40 writesThrough=false captured=false passedTo=FaultRun.value#2
   stackSites=0 stackLocals=0
@@ -238,7 +239,7 @@ function FaultRun.loop(this: FaultRun, frame: FaultFrame, test: Node, body: Node
   sharedWrite: via FaultRun.test
   escaping: after
   calls: FaultRun.effect FaultRun.scoped FaultRun.step FaultRun.test
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.test#0 FaultRun.scoped#0 FaultRun.effect#0 FaultRun.step#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.test#0 FaultRun.scoped#0 FaultRun.effect#0 FaultRun.step#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.test#1 FaultRun.scoped#1 FaultRun.effect#1
   pointer test: size=40 writesThrough=false captured=false passedTo=FaultRun.test#2
   pointer body: size=40 writesThrough=false captured=false passedTo=FaultRun.scoped#2
@@ -255,7 +256,7 @@ function FaultRun.test(this: FaultRun, frame: FaultFrame, node: Node): i32 -> @F
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.value
   calls: FaultRun.value
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.value#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.value#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.value#1
   pointer node: size=40 writesThrough=false captured=false passedTo=FaultRun.value#2
   stackSites=0 stackLocals=0
@@ -265,7 +266,7 @@ function FaultRun.value(this: FaultRun, frame: FaultFrame, node: Node): FaultVal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.step
   calls: FaultRun.binary FaultRun.callNode FaultRun.member FaultRun.read FaultRun.step FaultRun.template FaultRun.test FaultRun.unary FaultRun.value evalBoolValue faultLiteralInt faultString nish_panic_index
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.step#0 FaultRun.value#0 FaultRun.read#0 FaultRun.template#0 FaultRun.member#0 FaultRun.test#0 FaultRun.value#0 FaultRun.unary#0 FaultRun.binary#0 FaultRun.callNode#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.step#0 FaultRun.value#0 FaultRun.read#0 FaultRun.template#0 FaultRun.member#0 FaultRun.test#0 FaultRun.value#0 FaultRun.unary#0 FaultRun.binary#0 FaultRun.callNode#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.value#1 FaultRun.read#1 FaultRun.template#1 FaultRun.member#1 FaultRun.test#1 FaultRun.value#1 FaultRun.unary#1 FaultRun.binary#1 FaultRun.callNode#1
   pointer node: size=40 writesThrough=false captured=false passedTo=FaultRun.template#2 FaultRun.member#2 FaultRun.unary#2 FaultRun.binary#2 FaultRun.callNode#2
   stackSites=0 stackLocals=0
@@ -288,7 +289,7 @@ function FaultRun.read(this: FaultRun, frame: FaultFrame, name: string): FaultVa
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.literal
   calls: FaultRun.literal declared nish_panic_index nish_str_eq
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.literal#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.literal#0
   pointer frame: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (let)
@@ -303,7 +304,7 @@ function FaultRun.literal(this: FaultRun, node: Node): FaultValue | null -> @Fau
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.value
   calls: FaultFrame.constructor FaultRun.value faultLiteralInt nish_panic_index nish_str_eq
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.value#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.value#0
   pointer node: size=40 writesThrough=false captured=false passedTo=FaultRun.value#2
   stackSites=1 stackLocals=0
   callee +0:14 faultLiteralInt -> @faultLiteralInt
@@ -313,7 +314,7 @@ function FaultRun.template(this: FaultRun, frame: FaultFrame, node: Node): Fault
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.value
   calls: FaultRun.value faultString nish_str_concat nish_str_from_i64
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.value#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.value#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.value#1
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -326,7 +327,7 @@ function FaultRun.member(this: FaultRun, frame: FaultFrame, node: Node): FaultVa
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.value
   calls: FaultRun.value evalIntValue nish_panic_index nish_panic_overflow nish_str_eq
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.value#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.value#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.value#1
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -339,7 +340,7 @@ function FaultRun.unary(this: FaultRun, frame: FaultFrame, node: Node): FaultVal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.read
   calls: FaultRun.assign FaultRun.read FaultRun.value evalArithmetic evalBoolValue evalIntValue nish_panic_index nish_str_eq
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.read#0 FaultRun.assign#0 FaultRun.value#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.read#0 FaultRun.assign#0 FaultRun.value#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.read#1 FaultRun.assign#1 FaultRun.value#1
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -361,7 +362,7 @@ function FaultRun.assign(this: FaultRun, frame: FaultFrame, name: string, value:
   sharedWrite: +0:9
   escaping: value
   calls: nish_panic_index nish_str_eq ranged
-  pointer this: size=24 writesThrough=false captured=false
+  pointer this: size=32 writesThrough=false captured=false
   pointer frame: size=16 writesThrough=false captured=false
   pointer value: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -373,7 +374,7 @@ function FaultRun.binary(this: FaultRun, frame: FaultFrame, node: Node): FaultVa
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.value
   calls: FaultRun.assign FaultRun.read FaultRun.test FaultRun.value combine evalBoolValue evalIsCompound nish_panic_index nish_str_eq nish_str_new
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.value#0 FaultRun.read#0 FaultRun.assign#0 FaultRun.test#0 FaultRun.test#0 FaultRun.value#0 FaultRun.value#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.value#0 FaultRun.read#0 FaultRun.assign#0 FaultRun.test#0 FaultRun.test#0 FaultRun.value#0 FaultRun.value#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.value#1 FaultRun.read#1 FaultRun.assign#1 FaultRun.test#1 FaultRun.test#1 FaultRun.value#1 FaultRun.value#1
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -401,7 +402,7 @@ function FaultRun.callNode(this: FaultRun, frame: FaultFrame, node: Node): Fault
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.value
   calls: FaultRun.call FaultRun.value evalIntValue nish_array_grow nish_panic_index nish_str_eq ranged
-  pointer this: size=24 writesThrough=true captured=false passedTo=FaultRun.value#0 FaultRun.value#0 FaultRun.call#0
+  pointer this: size=32 writesThrough=true captured=false passedTo=FaultRun.value#0 FaultRun.value#0 FaultRun.call#0
   pointer frame: size=16 writesThrough=false captured=false passedTo=FaultRun.value#1 FaultRun.value#1
   pointer node: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -491,10 +492,10 @@ function evalArithmetic(op: string, left: FaultValue, right: FaultValue): FaultV
   callee +38:14 small -> @small
   callee +38:42 ranged -> @ranged
   callee +40:12 evalIntValue -> @evalIntValue
-function evaluateFault(program: CheckedProgram | null, f: FunctionSig, arg: FaultValue): string | null -> @evaluateFault [exported]
+function evaluateFault(program: CheckedProgram | null, f64Mode: boolean, f: FunctionSig, arg: FaultValue): string | null -> @evaluateFault [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.call
-  escaping: arg
+  escaping: arg f64Mode
   calls: FaultRun.call FaultRun.constructor
   pointer program: size=928 writesThrough=true captured=true passedTo=FaultRun.constructor#1
   pointer f: size=336 writesThrough=false captured=false passedTo=FaultRun.call#1

@@ -483,4 +483,4 @@ function faultLiteralProven(program: CheckedProgram, caller: FunctionSig, call: 
   callee +15:50 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +19:9 answer: string | null (const)
   callee +19:18 evaluateFault -> @evaluateFault
-  callee +19:32 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +20:5 FunctionSig.definedIn -> @FunctionSig.definedIn
