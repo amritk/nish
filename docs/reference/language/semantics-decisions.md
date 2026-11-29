@@ -1636,10 +1636,16 @@ followed as any call's is
   (`fault_contract_literal_object`; `fault_contract_literal_mutable` stays
   unproven). The run follows Nish's own semantics on `i32`, `i64`, `boolean`
   and `string` values, string `.length` and `.charCodeAt(i)` and template
-  text included, and answers *unknown*, which proves nothing, on an overflow,
-  a division by zero, a shift past the width, a `charCodeAt`, `toI32` or
-  `toI64` out of range, a call more than 32 deep, or past 100 000 steps
-  (`fault_contract_literal_budget`). Under `--number-mode f64`, where a
+  text included (a compound assignment reads its target before its right
+  side runs, `fault_contract_literal_order`), and answers *unknown*, which
+  proves nothing, on an overflow (`fault_contract_literal_overflow`, and
+  `fault_contract_literal_wide` for an `i64` past what the run computes
+  exactly), a division by zero (`fault_contract_literal_divide`), a shift
+  past the width (`fault_contract_literal_shift`), a `charCodeAt`, `toI32`
+  (`fault_contract_literal_narrow`) or `toI64` out of range, a call more
+  than 32 deep, past 100 000 steps (`fault_contract_literal_budget`), or once
+  its templates and `+`s have built more than 1 MiB (1 048 576 bytes) of
+  string (`fault_contract_literal_grow`). Under `--number-mode f64`, where a
   `.length` or a `charCodeAt` is an `f64`, the run never divides, shifts or
   prints one, so those answer unknown there (`fault_contract_literal_f64`).
   `F`'s calls to other functions and its

@@ -36,6 +36,8 @@ const W_LITERAL: i32 = 0
 const FAULT_STEPS: i32 = 100000
 /** The deepest call chain one run follows. */
 const FAULT_DEPTH: i32 = 32
+/** The most string bytes one run builds, over all its templates and `+`s, before it answers unknown. */
+const FAULT_BYTES: i32 = 1048576
 
 /** A value the run computes. */
 export class FaultValue {
@@ -188,6 +190,8 @@ class FaultRun {
   lengthWidth: i32
   steps: i32
   depth: i32
+  /** The string bytes this run has built, against `FAULT_BYTES`. */
+  bytes: i32
   returned: FaultValue | null
 
   constructor(program: CheckedProgram | null, f64Mode: boolean) {
@@ -195,7 +199,20 @@ class FaultRun {
     this.lengthWidth = f64Mode ? W_LITERAL : 32
     this.steps = 0
     this.depth = 0
+    this.bytes = 0
     this.returned = null
+  }
+
+  /** `value`, with a string it built counted against `FAULT_BYTES`: `null` once the run has built more. */
+  charge(value: FaultValue | null): FaultValue | null {
+    if (value === null || value.kind !== FV_STRING) {
+      return value
+    }
+    if (value.text.length > FAULT_BYTES - this.bytes) {
+      return null
+    }
+    this.bytes = this.bytes + value.text.length
+    return value
   }
 
   /** Spend one step; false once the budget is gone. */
@@ -474,6 +491,9 @@ class FaultRun {
         return null
       }
       if (value.kind === FV_STRING) {
+        if (value.text.length > FAULT_BYTES - text.length) {
+          return null
+        }
         text = text + value.text
       } else if (value.kind === FV_INT && value.width !== W_LITERAL) {
         text = text + `${value.int}`
@@ -482,7 +502,7 @@ class FaultRun {
         return null
       }
     }
-    return faultString(text)
+    return this.charge(faultString(text))
   }
 
   /** `s.length` on a string, or a field of an argument object. */
@@ -571,10 +591,15 @@ class FaultRun {
       if (target.kind !== NodeKind.Ident) {
         return null
       }
+      // A compound assignment reads the target before its right side runs, as native code does:
+      // in `n += n++` the old `n` is the one before the `++`.
+      const old: FaultValue | null = op === "=" ? null : this.read(frame, target.text)
+      if (op !== "=" && old === null) {
+        return null
+      }
       let value = this.value(frame, node.children[1])
-      if (value !== null && op !== "=") {
-        const old = this.read(frame, target.text)
-        value = old === null ? null : combine(op.substring(0, op.length - 1), old, value)
+      if (value !== null && old !== null) {
+        value = this.charge(combine(op.substring(0, op.length - 1), old, value))
       }
       return value !== null && this.assign(frame, target.text, value) ? value : null
     }
@@ -594,7 +619,7 @@ class FaultRun {
       return null
     }
     const right = this.value(frame, node.children[1])
-    return right === null ? null : combine(op, left, right)
+    return right === null ? null : this.charge(combine(op, left, right))
   }
 
   /** A call: `s.charCodeAt(i)`, `toI32`/`toI64`, or a fault-pure function of the guard's module. */
@@ -730,7 +755,10 @@ const combine = (op: string, left: FaultValue, right: FaultValue): FaultValue | 
     return evalBoolValue(op === "===" ? same : !same)
   }
   if (left.kind === FV_STRING || right.kind === FV_STRING) {
-    return op === "+" && left.kind === FV_STRING && right.kind === FV_STRING
+    return op === "+" &&
+      left.kind === FV_STRING &&
+      right.kind === FV_STRING &&
+      left.text.length <= FAULT_BYTES - right.text.length
       ? faultString(left.text + right.text)
       : null
   }

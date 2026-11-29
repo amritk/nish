@@ -374,12 +374,15 @@ const fieldsStartAtLiterals = (sig: FunctionSig): boolean => {
 }
 
 /**
- * A constructor, method or free function whose first statement is `guard(p)`
- * on a parameter `p` of its own that its body never assigns: what it was
- * called with is what the guard checks. A constructor's class must start every
- * field at a literal, so nothing runs before that statement; a free function
- * that is a guard itself keeps its own `F`. Records the guard, `F`, the
- * argument `p` is, and the forwarding call.
+ * Record a forwarder: a method, a constructor, or a non-generic
+ * free function that is not itself a guard, defined in `program`, not async
+ * or a generator, with only literal defaults, whose first statement is
+ * `guard(p)` for a fault guard `guard` and a parameter `p` of its own that
+ * its body never assigns, so the argument at `p` is what the guard checks.
+ * A constructor counts only when its class starts every field at a literal,
+ * so nothing runs before that statement. A free function that is a guard is
+ * skipped: its own `F` already describes it. Records the guard, `F`, `p`'s
+ * position, and the forwarding call.
  */
 const noteFaultForward = (program: CheckedProgram, sig: FunctionSig): void => {
   const method =
