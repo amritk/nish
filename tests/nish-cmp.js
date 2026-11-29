@@ -2259,6 +2259,8 @@ const TERM_TRY_FRAMEBUFFER = "add tryFramebuffer and Framebuffer.tryResize"
 const CRYPTO_TLS_SITES = "http-get-json's crypto and TLS sites"
 /** The changelog words of KDF S1: SHA-512/384 and HMAC answer `false` where they panicked. */
 const SHA512_HMAC_ANSWERS = "SHA-512/384 and HMAC answer false where they panicked"
+/** The changelog words of KDF S2: HKDF takes an `HkdfHash` and answers `false` or `null` where it panicked. */
+const HKDF_ANSWERS = "HKDF takes an enum hash and answers false or null where it panicked"
 /** The changelog words of the panic prover's named constants, masks, charCodeAt and down-counting loops. */
 const PROVER_READS = "named constants, masks, charCodeAt and down-counting loops in the panic prover"
 const proverReads = byFinding(PROVER_READS)
@@ -26126,6 +26128,12 @@ const DECLARED = [
       "tests/link/crypto_sha512_update_proven/main.ts": ["exit"],
       "tests/link/crypto_sha512_window/main.ts": ["exit"],
       "tests/link/crypto_sha512_window_wrap/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(HKDF_ANSWERS)(
+    "`tlsNextTrafficSecret` answers `Secret<u8[]> | null` in this release (KDF S2), where it returned a `Secret` and panicked on a refused expand, so the module that declares it drops the return's `nonnull`",
+    {
+      "bench/quic-goodput.ts": ["secrets.ll"],
     }
   ),
   ...byFinding(CRYPTO_TLS_SITES)(
