@@ -2,8 +2,8 @@
 // A tag window that runs past its array is refused by `HmacSha384Scratch.finishInto`
 // rather than writing part of the tag: it answers `false` and writes nothing.
 // The computation is left as it was, so a `finishInto` into a window that fits
-// writes hmacSha384(key, "abc"). Without the check the write would run off the
-// array.
+// writes hmacSha384(key, "abc"). Without the check the call would answer `true`
+// and write the part of the tag that fits.
 import { HmacSha384Scratch, hmacSha384 } from "nish/crypto/hmac";
 
 const same = (a: u8[], b: u8[]): boolean => {

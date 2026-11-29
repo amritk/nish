@@ -1562,10 +1562,10 @@ const hmacResume512 = (h: Sha512, mid: u64[], at: i32): void => {
 }
 
 /**
- * The tag of `data[off .. off + len)` under `key`, as a fresh array the
- * caller wipes: the midstates copied out of their `Secret`, the key's two
- * hashers resumed from them, fed and finished, and the copy, the inner digest
- * and both hashers wiped before it answers.
+ * The tag of `data[off .. off + len)`, a window both callers check first (so
+ * no `update` here answers `false`), under `key`, as a fresh array the caller
+ * wipes: the midstates copied out of their `Secret`, both hashers resumed, fed
+ * and finished, and the copy, the inner digest and both hashers wiped after.
  */
 const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): u8[] => {
   const mid: u64[] = expose(key.pads, hmacCopyWords)
