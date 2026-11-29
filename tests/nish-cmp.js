@@ -27002,27 +27002,39 @@ const DECLARED = [
   ),
   {
     program: "bench/std-base64-encode.ts",
-    file: "exit",
+    file: "std-base64-encode.ll",
     changelog: S5_CRYPTO_BASE64,
-    why: "base64Encode answers string | null, so the bench reads it with ??, which the 0.49.1 seed forbids and refuses",
+    why: "base64Encode answers string | null, so the bench narrows its answer with === null before it compares it, and base64Encode's body is the shared base64EncodeGroups loop",
   },
-  {
+  ...["base64.ll", "hkdf.ll", "hmac.ll", "main.ll"].map((file) => ({
     program: "tests/link/crypto_hkdf_sha256_default/main.ts",
-    file: "exit",
+    file,
     changelog: S5_CRYPTO_BASE64,
-    why: "a test program new with this change; it reads base64Encode's string | null with ??, which the 0.49.1 seed forbids and refuses",
+    why: "a test program new with this change; the reference builds it against its own std/base64.ts and std/crypto/sha256.ts, whose base64Encode answers a string and whose Sha256.update panics, so base64.ll, the Sha256 methods hmac.ll and hkdf.ll declare, and main.ll's narrowing of base64Encode's null differ",
+  })),
+  ...["base64.ll", "main.ll"].map((file) => ({
+    program: "tests/link/std_base64_encode_default/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers null for an over-long array and shares base64EncodeGroups with base64EncodeInto and base64EncodeIfFits, so base64.ll differs, and main.ll narrows the null with !== null",
+  })),
+  {
+    program: "tests/link/std_base64_two_modules/main.ts",
+    file: "main.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers string | null, so checkBoth narrows its answer with !== null before comparing it",
   },
   {
     program: "tests/link/crypto_sha256_update_after_digest_denied/main.ts",
     file: "exit",
     changelog: S5_CRYPTO_BASE64,
-    why: "a test program new with this change that compiles with --deny-misuse, a flag the 0.49.1 seed does not know, so the reference refuses it",
+    why: "a test program new with this change that compiles with --deny-misuse, a flag the 0.50.0 seed does not know, so the reference refuses it",
   },
-  ...["main.h", "main.ll"].map((file) => ({
+  ...["main.ll"].map((file) => ({
     program: "tests/link/crypto_sha256_update_proven/main.ts",
     file,
     changelog: S5_CRYPTO_BASE64,
-    why: "a test program new with this change; the reference builds it against the 0.49.1 seed's std/crypto/sha256.ts, whose Sha256 has no tryUpdate and keeps its total as i64, so the struct field and the methods main.ll declares differ",
+    why: "a test program new with this change; the reference builds it against the 0.50.0 seed's std/crypto/sha256.ts, whose Sha256 has no tryUpdate and whose update panics, so the Sha256 methods main.ll declares differ",
   })),
   {
     program: "bench/postgres/main.ts",
