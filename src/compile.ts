@@ -92,6 +92,7 @@ import { hexOfI64, jsonQuote, splitByte } from "./strings"
 import { codeFor, TOOLCHAIN } from "./codes"
 import { Diagnostic, formatList, SourceFile } from "./diagnostics"
 import { EmittedProgram, emitTypeScript } from "./emit-ts"
+import { emitFaultEvals } from "./fault-eval"
 import { fixProgram, loadRoots } from "./fix"
 import {
   internalErrorFor,
@@ -1046,6 +1047,19 @@ const commandMain = (): number => {
         return 2
       }
       opts.emitPanics = process.argv[arg]
+    } else if (value === "--emit-fault-evals") {
+      // A test seam, not on `--help`: each answer the compile-time run of a
+      // fault guard gives is appended to the file (`src/fault-eval.ts`).
+      arg = arg + 1
+      if (arg >= process.argv.length) {
+        console.error("compile: --emit-fault-evals needs a file")
+        return 2
+      }
+      if (!makeDirectoryFor(process.argv[arg])) {
+        return 2
+      }
+      writeFileSync(process.argv[arg], "")
+      emitFaultEvals(arg)
     } else if (value === "--deny-panics") {
       // The default spelled out, kept for the scripts that pass it.
       opts.denyPanics = true

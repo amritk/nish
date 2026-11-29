@@ -14,10 +14,21 @@
  * templates with string or integer holes, string `+`, `.length` and
  * `.charCodeAt(i)`, `toI32`/`toI64`, and calls to other fault-pure functions
  * of the guard's module.
+ *
+ * The hidden flag `--emit-fault-evals <file>` (parsed in `src/compile.ts`, not
+ * on `nish --help`: it is a test seam) appends one JSON line per answer to
+ * `file`, as it is given, so a refused compile (NL2829) has written its
+ * answers before it exits: `{"module", "function", "argument", "answer",
+ * "known", "f64"}`, where `argument` is the literal's source text, `answer`
+ * is `F`'s string or "unknown" with `known` false, and `f64` is whether
+ * `--number-mode f64` was in force. `tests/run.js` (the `fault-eval`
+ * section) runs each recorded `F` natively on the argument and compares the
+ * text.
  */
 import { isFractional, parseIntegerLiteral } from "./constants"
 import { FLAG_POSTFIX, Node, NodeKind } from "./nodes"
 import { CheckedProgram, FunctionSig, ROLE_FUNCTION, StructInfo } from "./program"
+import { jsonQuote } from "./strings"
 import { T_BOOL, T_I32, T_I64, T_STRING } from "./types"
 
 /** An integer; `width` says which. */
@@ -48,9 +59,12 @@ export class FaultValue {
   kind: i32
   /** 32 or 64 for an `i32` or `i64`, `W_LITERAL` for an untyped literal. */
   width: i32
+  /** The literal a call's argument was read from, for `--emit-fault-evals`; `null` for a value the run computed. */
+  literal: Node | null
 
   constructor(kind: i32) {
     this.kind = kind
+    this.literal = null
     this.int = toI64(0)
     this.width = W_LITERAL
     this.text = ""
@@ -117,8 +131,17 @@ const widthOf = (type: i32): i32 => {
  * those whose fields `struct` lists. `null` for anything else.
  */
 export const faultLiteralValue = (node: Node, type: i32, struct: StructInfo | null): FaultValue | null => {
+  const out = literalValue(node, type, struct)
+  if (out !== null) {
+    out.literal = node
+  }
+  return out
+}
+
+/** `faultLiteralValue` without the literal kept. */
+const literalValue = (node: Node, type: i32, struct: StructInfo | null): FaultValue | null => {
   if (node.kind === NodeKind.Paren) {
-    return faultLiteralValue(node.children[0], type, struct)
+    return literalValue(node.children[0], type, struct)
   }
   if (node.kind === NodeKind.Number || (node.kind === NodeKind.Unary && node.text === "-")) {
     const negative = node.kind === NodeKind.Unary
@@ -154,7 +177,7 @@ export const faultLiteralValue = (node: Node, type: i32, struct: StructInfo | nu
     out.names.push(property.text)
     // A field the run cannot hold (a nested object, a float) is read as unknown,
     // so an `F` that never reads it still runs.
-    out.fields.push(faultLiteralValue(property.children[0], struct.fields[field].type, null))
+    out.fields.push(literalValue(property.children[0], struct.fields[field].type, null))
   }
   return out
 }
@@ -864,5 +887,75 @@ export const evaluateFault = (
 ): string | null => {
   const run = new FaultRun(program, f64Mode)
   const out = run.call(f, [arg])
-  return out !== null && out.kind === FV_STRING ? out.text : null
+  const answer = out !== null && out.kind === FV_STRING ? out.text : null
+  const at = FAULT_EVALS_ARG[0]
+  if (at > 0 && at < process.argv.length) {
+    recordFaultEval(process.argv[at], f64Mode, f, arg, answer)
+  }
+  return answer
+}
+
+/**
+ * Where `--emit-fault-evals` names its file: an index into `process.argv`, or
+ * 0 (the zero-filled start) when the flag is not given. Module storage, the
+ * one place a module keeps state, set once by the flag's parse.
+ */
+const FAULT_EVALS_ARG = new Int32Array(1)
+
+/**
+ * Turns on `--emit-fault-evals`: `evaluateFault` appends each answer to the
+ * file `process.argv[at]` names. The caller has emptied the file.
+ * @param at the index into `process.argv` of the file
+ */
+export const emitFaultEvals = (at: i32): void => {
+  FAULT_EVALS_ARG[0] = at
+}
+
+/** The TypeScript `node`, a literal `faultLiteralValue` read, spells; "" for a node it cannot spell. */
+const literalSource = (node: Node): string => {
+  if (node.kind === NodeKind.Paren && node.children.length === 1) {
+    const inner = literalSource(node.children[0])
+    return inner.length > 0 ? `(${inner})` : ""
+  }
+  if (node.kind === NodeKind.Number) {
+    return node.text
+  }
+  if (node.kind === NodeKind.Unary && node.text === "-" && node.children.length === 1) {
+    const inner = literalSource(node.children[0])
+    return inner.length > 0 ? `-${inner}` : ""
+  }
+  if (node.kind === NodeKind.String) {
+    return jsonQuote(node.text)
+  }
+  if (node.kind === NodeKind.True || node.kind === NodeKind.False) {
+    return node.kind === NodeKind.True ? "true" : "false"
+  }
+  if (node.kind !== NodeKind.Object) {
+    return ""
+  }
+  let fields = ""
+  for (const property of node.children) {
+    const value = property.kind === NodeKind.Property && property.children.length === 1
+      ? literalSource(property.children[0])
+      : ""
+    if (value.length === 0) {
+      return ""
+    }
+    fields = `${fields}${fields.length > 0 ? ", " : ""}${property.text}: ${value}`
+  }
+  return `{ ${fields} }`
+}
+
+/** Appends one `--emit-fault-evals` line to `file`: `f` run on `arg` answered `answer`. */
+const recordFaultEval = (file: string, f64Mode: boolean, f: FunctionSig, arg: FaultValue, answer: string | null): void => {
+  const origin = f.origin
+  const literal = arg.literal
+  const source = jsonQuote(origin === null ? "" : origin.path)
+  const argument = jsonQuote(literal === null ? "" : literalSource(literal))
+  const said = jsonQuote(answer === null ? "unknown" : answer)
+  appendFileSync(
+    file,
+    `{"module":${source},"function":${jsonQuote(f.sourceName)},"argument":${argument},"answer":${said},` +
+      `"known":${answer === null ? "false" : "true"},"f64":${f64Mode ? "true" : "false"}}\n`
+  )
 }
