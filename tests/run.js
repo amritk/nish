@@ -1791,6 +1791,7 @@ const DEALT_SECTIONS = {
   performance: { name: "the performance section", selected: selects("performance") },
   memAwfy: { name: "the mem_awfy section", selected: selects("mem_awfy") },
   stdPanics: { name: "the std-panics section", selected: selects("std-panics") },
+  downstreamReport: { name: "the downstream-report section", selected: selects("downstream-report") },
   fix: {
     name: "the tests/fix section",
     // Every run takes it, whatever its filter, as it did before it was dealt.
@@ -7430,6 +7431,69 @@ if (dealtHere("stdPanics")) {
       baseline.explicit.toFix === explicit.toFix &&
       baseline.total === sites.size,
     `the baseline says ${baseline.explicit.kept} kept, ${baseline.explicit.toFix} to fix and ${baseline.total} in all; rewrite it with: ${rewrite}`
+  )
+}
+
+// ---- downstream-report: a downstream program's --emit-panics report -------------------
+//
+// tests/downstream-report/main.ts uses std the way amritk/vector's src/main.ts
+// does (cli-args, json, text, bytes, array, sha256) and calls each export
+// NL2458 once refused (adler32, adler32Range, crc32, hkdfExtractSha256,
+// hkdfExpandSha256, base64Encode, deflateCompress, deflateDecompress),
+// checking each answer. It is built under the default rule with
+// `--emit-panics --json` and linked, and the check fails on a nonzero exit of
+// the build or the binary, on any NL2458, and on any std/ site the report
+// leaves open: not `oom`, not `proven` and not `allowed`. The report lists
+// every function of every module the program compiles, reached or not, which
+// is what a downstream `no-panic` job counts. The open sites std still holds
+// are pinned in tests/downstream-report/known.json, one `module:line:col kind
+// function` per site, and the report's open sites must equal it: a new one
+// fails, and so does a fixed one until its line goes, so the list only
+// shrinks to empty.
+if (dealtHere("downstreamReport")) {
+  const dir = path.join(buildDir, "downstream_report")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const report = path.join(dir, "panics.json")
+  const exe = path.join(dir, "demo")
+  const built = await spawnAsync(
+    NISH,
+    [path.join("tests", "downstream-report", "main.ts"), "--emit-panics", report, "--json", "-o", `${dir}/`, "--link", exe],
+    { cwd: root, encoding: "utf8" }
+  )
+  const diagnostics = built.stdout
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line))
+  const refused = diagnostics.filter((d) => d.code === "NL2458")
+  const errors = diagnostics.filter((d) => d.severity === "error").map((d) => `${d.file}:${d.line}:${d.column} ${d.code}`)
+  // The site kinds a downstream report may hold. Stage s7 drops the `allowed` clause.
+  const open = (site) => site.kind !== "oom" && site.proven !== true && site.allowed !== true
+  const sites = new Set()
+  if (fs.existsSync(report)) {
+    for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
+      for (const site of fn.panics) {
+        if (fn.module.startsWith("std/") && open(site)) {
+          sites.add(`${fn.module}:${site.line}:${site.column} ${site.kind} ${fn.name}`)
+        }
+      }
+    }
+  }
+  const known = JSON.parse(fs.readFileSync(path.join(root, "tests", "downstream-report", "known.json"), "utf8")).open
+  const added = [...sites].filter((s) => !known.includes(s)).sort()
+  const fixed = fs.existsSync(report) ? known.filter((s) => !sites.has(s)) : []
+  const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : undefined
+  check(
+    "std: a downstream program's --emit-panics report holds no unproven non-oom std site",
+    built.status === 0 && fs.existsSync(report) && refused.length === 0 && added.length === 0 && fixed.length === 0 && ran?.status === 0,
+    [
+      `build exit ${built.status}, ${refused.length} NL2458, ${fs.existsSync(report) ? "report written" : "no report"}`,
+      ...errors,
+      ...added.map((s) => `open, not in tests/downstream-report/known.json: ${s}`),
+      ...fixed.map((s) => `fixed, drop it from tests/downstream-report/known.json: ${s}`),
+      ran === undefined ? "not run" : `run ${shown(ran)}`,
+      built.stderr,
+    ].join("\n")
   )
 }
 
