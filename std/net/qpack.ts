@@ -1314,7 +1314,8 @@ export class QpackEncoder {
     }
     // Both lengths are read now: `out` may be `name` or `value`, and once a
     // byte is pushed the window facts no longer hold for the bounds prover.
-    const nameCoded: i32 = nameIndex >= 0 ? 0 : qpackStringLength(this.huffman, name, nameOff, nameLen, huffman)
+    const nameCoded: i32 =
+      nameIndex >= 0 ? 0 : qpackStringLength(this.huffman, name, nameOff, nameLen, huffman)
     const valueCoded: i32 = qpackStringLength(this.huffman, value, valueOff, valueLen, huffman)
     // `01 N 1` for a static name reference, `001 N` for a literal name.
     if (nameIndex >= 0) {
