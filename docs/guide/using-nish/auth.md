@@ -173,7 +173,7 @@ object. Claims outside ASCII are refused too: escape such text in the JSON
 `jwtSignKid(key, kid, bytes)` adds a `kid`. The claims are signed as given,
 so put the `exp` in yourself.
 
-<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away; calls `std/crypto/jwt.ts` code that keeps or reaches panic sites (in `std/crypto/sha512.ts`, `std/crypto/hmac.ts` and `std/crypto/base64url.ts`) no proof removes yet -->
+<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away; calls `std/crypto/jwt.ts` code that keeps or reaches panic sites (in `std/crypto/jwt.ts` and `std/crypto/base64url.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { JWT_OK, JWT_MAX_TOKEN, JwtKey, JwtVerifier, jwtEd25519SigningKey, jwtSignKid } from "nish/crypto/jwt";

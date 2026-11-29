@@ -87,9 +87,7 @@
  * (`docs/wp26-stdlib.md` §3e).
  */
 import {
-  HMAC_SHA256,
-  HMAC_SHA384,
-  HMAC_SHA512,
+  HmacHash,
   HmacKey,
   hmacKeyedInto,
   hmacKeyedVerify,
@@ -347,18 +345,15 @@ const jwtPublicKey = (
  * @returns A new key that verifies and signs, or `null`.
  */
 export const jwtHmacKey = (alg: i32, key: Secret<u8[]>): JwtKey | null => {
-  let hash: i32 = 0
-  let size: i32 = 0
-  if (alg === JWT_ALG_HS256) {
-    hash = HMAC_SHA256
-    size = 32
-  } else if (alg === JWT_ALG_HS384) {
-    hash = HMAC_SHA384
+  let hash: HmacHash = HmacHash.Sha256
+  let size: i32 = 32
+  if (alg === JWT_ALG_HS384) {
+    hash = HmacHash.Sha384
     size = 48
   } else if (alg === JWT_ALG_HS512) {
-    hash = HMAC_SHA512
+    hash = HmacHash.Sha512
     size = 64
-  } else {
+  } else if (alg !== JWT_ALG_HS256) {
     return null
   }
   if (expose(key, jwtLength) < size) {
@@ -1898,7 +1893,10 @@ export const jwtSignKid = (key: JwtKey, kid: string | null, claims: u8[]): strin
     for (let i: i32 = 0; i < size; i += 1) {
       tag.push(toU8(0))
     }
-    hmacKeyedInto(hmac, msg, 0, toI32(msg.length), tag, 0)
+    // `false` once the `HmacKey` itself is wiped.
+    if (!hmacKeyedInto(hmac, msg, 0, toI32(msg.length), tag, 0)) {
+      return null
+    }
     sig = tag
   } else if (key.alg === JWT_ALG_ES256) {
     sig = p256SignSha256(key.priv, msg)

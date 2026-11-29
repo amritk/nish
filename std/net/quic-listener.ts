@@ -526,6 +526,8 @@ export class QuicListener {
     const mac: HmacSha256Scratch = this.kdf.sha256
     {
       using _scope = arena()
+      // The seed and the block are their sizes long and the pool is 32
+      // bytes, so none of the three answers `false`.
       mac.begin(this.seed, QUIC_LISTENER_FROM, QUIC_LISTENER_ENTROPY_SIZE)
       mac.update(this.block, QUIC_LISTENER_FROM, QUIC_LISTENER_BLOCK)
       mac.finishInto(this.pool, QUIC_LISTENER_FROM)
@@ -727,16 +729,14 @@ export class QuicListener {
     let fed: boolean = false
     {
       using _scope = arena()
-      mac.begin(this.config.retryTokenKey, QUIC_LISTENER_FROM, toI32(this.config.retryTokenKey.length))
       fed =
+        mac.begin(this.config.retryTokenKey, QUIC_LISTENER_FROM, toI32(this.config.retryTokenKey.length)) &&
         mac.update(head, headAt, headLength) &&
         mac.update(lengths, QUIC_LISTENER_FROM, one) &&
         mac.update(scid, scidAt, scidLength) &&
         mac.update(lengths, one, four) &&
         mac.update(address, QUIC_LISTENER_FROM, toI32(address.length))
-      if (fed) {
-        mac.finishInto(this.tag, QUIC_LISTENER_FROM)
-      }
+      fed = fed && mac.finishInto(this.tag, QUIC_LISTENER_FROM)
     }
     mac.wipe()
     return fed

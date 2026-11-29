@@ -80,17 +80,13 @@ Out of scope: HmacSha384Scratch, a stateful, reusable form of the same functions
 
 Out of scope: HmacKey, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)
 
-Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt; its message is a `/* window */` and its (out, at) an `/* out CAP */` write, but its first parameter is the class HmacKey, which vector 0.6.0 refuses in a ts-interface block (as for hmacKeyedVerify), and it returns void where an `/* out CAP */` write returns the end offset
+Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt; its message is a `/* window */` and its (out, at) an `/* out CAP */` write, but its first parameter is the class HmacKey, which vector 0.6.0 refuses in a ts-interface block (as for hmacKeyedVerify), and it answers a boolean (false on a wiped key or a window outside its array) where an `/* out CAP */` write returns the end offset
 
 Out of scope: hmacCopySha256, copies a hasher's state into another, a helper for the stateful classes that computes no HMAC
 
 Out of scope: hmacCopySha384, copies a hasher's state into another, a helper for the stateful classes that computes no HMAC
 
-Out of scope: HMAC_SHA256, a constant that names a hash for HmacKey, not a function
-
-Out of scope: HMAC_SHA384, a constant that names a hash for HmacKey, not a function
-
-Out of scope: HMAC_SHA512, a constant that names a hash for HmacKey, not a function
+Out of scope: HmacHash, an enum that names a hash for HmacKey, not a function
 
 # Interface
 

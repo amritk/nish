@@ -11,7 +11,7 @@
 import { Suite } from "nish/testing";
 import { base64urlDecode, base64urlEncode } from "nish/crypto/base64url";
 import { Sha256 } from "nish/crypto/sha256";
-import { HMAC_SHA256, HMAC_SHA384, HMAC_SHA512, HmacKey, hmacKeyedInto, hmacKeyedVerify, hmacSha256, hmacSha384, hmacSha512 } from "nish/crypto/hmac";
+import { HmacHash, HmacKey, hmacKeyedInto, hmacKeyedVerify, hmacSha256, hmacSha384, hmacSha512 } from "nish/crypto/hmac";
 import {
   JWT_ALG_ES256,
   JWT_ALG_EDDSA,
@@ -265,11 +265,14 @@ const configured = (): JwtVerifier => {
 
 const hmacKeyedChecks = (t: Suite): void => {
   const lengths: i32[] = [0, 1, 55, 56, 63, 64, 65, 111, 112, 127, 128, 129, 300];
-  const hashes: i32[] = [HMAC_SHA256, HMAC_SHA384, HMAC_SHA512];
+  const hashes: HmacHash[] = [HmacHash.Sha256, HmacHash.Sha384, HmacHash.Sha512];
   const keyLengths: i32[] = [0, 20, 64, 129];
   let agree: boolean = true;
   let verifies: boolean = true;
   let refuses: boolean = true;
+  let writes: boolean = true;
+  let windows: boolean = true;
+  let wiped: boolean = true;
   for (let h: i32 = 0; h < toI32(hashes.length); h++) {
     for (let k: i32 = 0; k < toI32(keyLengths.length); k++) {
       const raw: u8[] = seq(keyLengths[k]);
@@ -280,9 +283,29 @@ const hmacKeyedChecks = (t: Suite): void => {
         const data: u8[] = seq(lengths[m] + 3);
         const window: u8[] = part(data, 2, 2 + lengths[m]);
         const want: u8[] =
-          hashes[h] === HMAC_SHA256 ? hmacSha256(raw, window) : hashes[h] === HMAC_SHA384 ? hmacSha384(raw, window) : hmacSha512(raw, window);
+          hashes[h] === HmacHash.Sha256 ? hmacSha256(raw, window) : hashes[h] === HmacHash.Sha384 ? hmacSha384(raw, window) : hmacSha512(raw, window);
         const tag: u8[] = new Array<u8>(key.size() + 1);
-        hmacKeyedInto(key, data, 2, lengths[m], tag, 1);
+        if (!hmacKeyedInto(key, data, 2, lengths[m], tag, 1)) {
+          writes = false;
+        }
+        // A message window past the data, an out window one byte short:
+        // `false`, nothing written (before, a panic).
+        const spare: u8[] = new Array<u8>(key.size());
+        if (
+          hmacKeyedInto(key, data, 4, lengths[m], tag, 1) ||
+          hmacKeyedInto(key, data, -1, lengths[m], tag, 1) ||
+          hmacKeyedInto(key, data, 2, lengths[m], tag, 2) ||
+          hmacKeyedInto(key, data, 2, lengths[m], spare, 1) ||
+          hmacKeyedVerify(key, data, 4, lengths[m], tag, 1) ||
+          hmacKeyedVerify(key, data, 2, -1, tag, 1)
+        ) {
+          windows = false;
+        }
+        for (let i: i32 = 0; i < toI32(spare.length); i++) {
+          if (spare[i] !== toU8(0)) {
+            windows = false;
+          }
+        }
         if (!same(part(tag, 1, toI32(tag.length)), want)) {
           agree = false;
         }
@@ -295,8 +318,15 @@ const hmacKeyedChecks = (t: Suite): void => {
         }
       }
       key.wipe();
+      const after: u8[] = new Array<u8>(key.size());
+      if (hmacKeyedInto(key, seq(4), 0, 4, after, 0)) {
+        wiped = false;
+      }
     }
   }
+  t.ok("HmacKey: hmacKeyedInto answers true for a window that fits", writes);
+  t.ok("HmacKey: hmacKeyedInto and hmacKeyedVerify answer false for a window that does not fit, and write nothing", windows);
+  t.ok("HmacKey: hmacKeyedInto answers false once the key is wiped", wiped);
   t.ok("HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary", agree);
   t.ok("HmacKey: hmacKeyedVerify accepts the tag it made", verifies);
   t.ok("HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit", refuses);
@@ -523,7 +553,7 @@ export const jwtChecks = (): i32 => {
   const confusedRaw: u8[] = seq(32);
   const confusedSecret: Secret<u8[]> = secret(seq(32));
   const confusedEmpty: Secret<u8[]> = secret(new Array<u8>(0));
-  const confused: JwtKey = new JwtKey(JWT_ALG_RS256, new HmacKey(HMAC_SHA256, confusedSecret), null, [], confusedEmpty, false);
+  const confused: JwtKey = new JwtKey(JWT_ALG_RS256, new HmacKey(HmacHash.Sha256, confusedSecret), null, [], confusedEmpty, false);
   wipe(confusedSecret);
   wipe(confusedEmpty);
   const confusedInput: string = base64urlEncode(bytesOf("{\"alg\":\"RS256\"}")) + "." + base64urlEncode(bytesOf("{\"exp\":4102444800}"));

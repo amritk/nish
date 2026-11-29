@@ -1,0 +1,8 @@
+sha384 whole window refused: false
+sha384 bad window refused: true
+32: whole windows: true
+32: hash window past its array: false
+32: out window past its array: false
+48: whole windows: true
+48: hash window past its array: false
+48: out window past its array: false

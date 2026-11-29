@@ -2041,5 +2041,20 @@ is refused; the server marks its transcript refused on that answer, and
 transcript window is a message the server parsed or wrote whole, and the
 three `tlsFinishedVerifyDataInto` callers pass a 48-byte array at offset 0
 with a hash length of 32 or 48, so no handshake reaches the alert. Under
-SHA-384 a refused window still panics, as before. Details:
+SHA-384 a refused window still panicked until KDF S1 (below). Details:
 [crypto-k1.md](crypto-k1.md#addendum-hmac-sha-256-answers-its-refusals-s5-2471).
+
+## Addendum: SHA-384 transcripts and HMAC-SHA-384 refuse too (KDF S1, #2517)
+
+`Sha384.update` and `HmacSha384Scratch`'s `begin`, `update` and
+`finishInto` now answer `false` for a window outside its array, where they
+panicked. `TlsTranscript.update` reads `Sha384.update`'s answer as it reads
+`Sha256.update`'s, and marks the transcript refused
+(`crypto_sha512_tls_refusals`: a 48-byte transcript fed a window past its
+array prints `sha384 bad window refused: true`, and `false` with the mark
+removed). `tlsFinishedVerifyDataInto` answers `false` for a transcript-hash
+or output window outside its array under either hash: the same test prints
+`hash window past its array: false` and `out window past its array: false`
+for hash lengths 32 and 48, where with the HMAC answers discarded it panicked
+under 48. The callers are unchanged: no handshake reaches these refusals, for
+the reason in the addendum above.

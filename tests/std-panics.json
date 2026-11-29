@@ -302,46 +302,6 @@
       "reason": "length 0..255, label 1..249 bytes, context at most 255 bytes per the module docs; all fixed by the caller's protocol constants"
     },
     {
-      "module": "std/crypto/hmac.ts",
-      "function": "HmacKey.constructor",
-      "reason": "hash must be HMAC_SHA256/384/512; the algorithm is chosen statically by the caller"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
-      "function": "hmacKeyedInto",
-      "reason": "Key must be live and message and tag windows inside their arrays; the tag size is fixed by the key's algorithm"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
-      "function": "hmacKeyedVerify",
-      "reason": "Message window must lie inside data; the caller controls the window statically"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
-      "function": "HmacSha256Scratch.begin",
-      "reason": "Key window must lie inside the key array; caller-controlled bounds contract"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
-      "function": "HmacSha256Scratch.finishInto",
-      "reason": "32-byte tag window must lie inside out; size fixed by the algorithm"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
-      "function": "HmacSha384Scratch.begin",
-      "reason": "Key window must lie inside the key array; caller-controlled bounds contract"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
-      "function": "HmacSha384Scratch.finishInto",
-      "reason": "48-byte tag window must lie inside out; size fixed by the algorithm"
-    },
-    {
-      "module": "std/crypto/sha512.ts",
-      "function": "Sha512Engine.absorb",
-      "reason": "no update after digest and the window must lie inside data; call-order and window contracts of the caller"
-    },
-    {
       "module": "std/net/buffer-pool.ts",
       "function": "bufferPoolCheckGive",
       "reason": "give-back must be a pool-sized buffer, used within 0 to size, with one lent; the borrower's own mistakes"
