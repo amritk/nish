@@ -18,9 +18,6 @@
       "panic": 1,
       "window": 24
     },
-    "std/cli-args.ts": {
-      "panic": 14
-    },
     "std/cli-flags.ts": {
       "panic": 9
     },
@@ -255,76 +252,6 @@
       "module": "std/bytes.ts",
       "function": "copyBytes",
       "reason": "the copy range must lie inside both arrays; a caller contract, so a call that tests its range first proves it, with tryCopyBytes available for checked copies"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.alias",
-      "reason": "alias must be a valid, non-clashing command name on a non-root command; a static declaration choice"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.argument",
-      "reason": "argument spec must be <name> or [name], on a non-group, in a valid order; a static declaration contract"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.checkArgument",
-      "reason": "argument handle must be one this Cli returned; handles come from declarations, not from argv"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.checkFlag",
-      "reason": "flag handle must be one this Cli returned; handles come from declarations, not from argv"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.command",
-      "reason": "command id must be non-negative and unique; both are static declaration choices of the program"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.defaultValue",
-      "reason": "only a value-taking, non-required flag can have a default; a static declaration contract"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.epilog",
-      "reason": "command handle must be one this Cli returned; handles are program-declared, and tryEpilog returns the mistake as a Result"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.flag",
-      "reason": "flag spec, command handle and name clashes are static declaration choices; tryFlag returns the same mistake as a Result"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.globalFlag",
-      "reason": "flag spec and name clashes are static declaration choices; tryGlobalFlag returns the same mistake as a Result"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.group",
-      "reason": "group name and parent are static declaration choices; tryGroup returns the same mistake as a Result for a caller that wants one"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.helpText",
-      "reason": "command handle must be one this Cli returned; handles are program-declared, not parsed from argv"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.negatable",
-      "reason": "only a plain boolean flag can be negated and the --no- name must be free; a static declaration contract"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.repeatable",
-      "reason": "only a value-taking flag can repeat; a static declaration contract"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.required",
-      "reason": "required flag must not be on a group or have a default; a static declaration contract"
     },
     {
       "module": "std/cli-flags.ts",

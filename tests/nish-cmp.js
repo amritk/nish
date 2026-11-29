@@ -1593,6 +1593,17 @@ const misusePanic = () =>
     why: "the case compiles with `--deny-misuse` and imports `misuse` from `nish:panic`, both new in this release, so the candidate compiles it and the reference refuses the unknown flag",
   })
 
+/** The changelog words of the std-panics-downstream S2 stage, the cli-args misuse sites. */
+const CLI_ARGS_MISUSE = "cli-args declarations and reads"
+const cliArgsMisuse = () => [
+  {
+    program: "tests/link/cli_args_misuse_denied/main.ts",
+    file: "exit",
+    changelog: CLI_ARGS_MISUSE,
+    why: "the case is new with this change and compiles with `--deny-misuse`, which the seed does not know, so the reference refuses the unknown flag",
+  },
+]
+
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
 const exportedBindings = () =>
@@ -16192,6 +16203,7 @@ const DECLARED = [
   ...s1Contracts(),
   ...s8bEntropy(),
   ...misusePanic(),
+  ...cliArgsMisuse(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),
