@@ -1,8 +1,8 @@
 // A direct caller of `hkdfExtractSha256`, `hkdfExpandSha256`,
 // `Sha256.update`/`updateAll` and `base64Encode` under the default rule: each
-// refusal on its path is a `Result`-shaped answer (`hkdfExpandSha256`'s
-// `null`, `base64Encode`'s `null`) or `misuse`, which the default rule allows,
-// so this compiles with no flag. `expected.panics` pins every function of the
+// refusal on its path is an answer (`hkdfExpandSha256`'s and
+// `base64Encode`'s `null`, `update`'s `false`), so this compiles with no
+// flag. `expected.panics` pins every function of the
 // modules it imports: `std/crypto/sha256.ts` and `std/base64.ts` report none,
 // and the sites `hkdf.ts`, `hmac.ts` and `sha512.ts` keep are in functions
 // this program does not reach (`tests/std-panics.json`).

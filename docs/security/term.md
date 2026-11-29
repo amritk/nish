@@ -204,7 +204,7 @@ the stage changed in them, not an audit.
 | Change | What a caller sees | Evidence |
 | --- | --- | --- |
 | `tryFramebuffer(width, height)` and `Framebuffer.tryResize(width, height)` | an `Err` naming the problem for a negative side or more than 2^31 - 1 pixels, where the constructor and `resize` panic; a refused `tryResize` leaves the framebuffer's size and pixels as they were | "link/std_term_pixels_try: exits with 0 and stdout matches expected.out": -1 × 2, 2 × -1 and 65536 × 65536 through `tryFramebuffer`, -3 × 1 and 46341 × 46341 through `tryResize` |
-| `base64EncodeIfFits(src, off, len, dst, at)` | -1, with nothing written, for each range `base64EncodeInto` refuses with `misuse` | "link/std_base64_if_fits: exits with 0 and stdout matches expected.out": a negative `off`, `len` and `at`, a source range past the array, and an encoding one byte too long |
+| `base64EncodeIfFits(src, off, len, dst, at)` | -1, with nothing written, for each range `base64EncodeInto` refuses with -1 | "link/std_base64_if_fits: exits with 0 and stdout matches expected.out": a negative `off`, `len` and `at`, a source range past the array, and an encoding one byte too long |
 
 **Open: untested bounds.** Read from the code, and pinned by no check that
 fails without them:
@@ -215,6 +215,11 @@ fails without them:
 - `kittyFrame` encodes through `base64EncodeIfFits` and marks its
   `PixelBytes` `full` when that answers -1, which only a `reserve` that could
   not grow the buffer leads to; no test reaches that branch.
+- `base64EncodeInto` answers -1 for an array longer than 2^31 - 1 bytes and
+  for a `len` past 1,610,612,733 (std-panics-downstream S5, where both were
+  panics); no test builds an array that large. Its range and fit checks are
+  pinned by `link/std_base64_negative_range` and `_negative_fit`, and
+  `base64EncodedLength`'s two by `link/std_base64_negative_length`.
 - `Terminal` does not send a frame marked `full`, so the last frame sent stays
   on screen and is still taken off when the framebuffer is later emptied; no
   test builds a frame that large.

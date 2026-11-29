@@ -1,11 +1,9 @@
 // `Sha256.update` and `updateAll` under the default rule: a window outside
-// `data`, and an `update` after `digest`, are `update`'s `misuse`
-// (`nish:panic`), which the default rule allows, so these calls compile with
-// no flag, and `expected.panics` pins `std/crypto/sha256.ts` with no site the
-// report counts. Every window here is a constant inside `data`; none comes
-// from input. Before, both were `panic` and this was NL2458.
-// `crypto_sha256_update_after_digest_denied` refuses the `misuse` under
-// `--deny-misuse`.
+// `data`, and an `update` after `digest`, answer `false` with nothing
+// absorbed, so these calls compile with no flag, and `expected.panics` pins
+// `std/crypto/sha256.ts` with no site the report counts. Every window here is
+// a constant inside `data`; none comes from input. Before, both were `panic`
+// and this was NL2458.
 import { Sha256 } from "nish/crypto/sha256";
 
 const hex = (bytes: u8[]): string => {

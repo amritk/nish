@@ -1,1 +1,0 @@
-main.ts:12:3: error: This call to `Sha256.update` may panic: it reaches the `misuse` site at std/crypto/sha256.ts:536:7

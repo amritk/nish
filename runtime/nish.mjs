@@ -348,8 +348,6 @@ provide("arena", shim.arena);
 // that hands back the globals installed above: its functions are globals of this module either
 // way, and the import is what the compiler requires a program to write.
 // `nish:region` is answered by a module of its own, below.
-// `nish:panic`'s `misuse` is the global `panic`: natively the two are one
-// builtin with one message and exit, as `--emit-ts` writes the import.
 // `nish:simd` is `runtime/core.mjs`, whose vectors are typed arrays made once
 // and never written after, so `--emit-ts` output and a program run as it was
 // written share one implementation.
@@ -443,7 +441,6 @@ export const free = (r) => {
 };
 `;
 const TERM_EXPORTS = ["readStdin", "waitStdin", "isTerminal", "terminalSize", "setRawMode", "setTerminalRestore"];
-const panicSource = "export const misuse = globalThis.panic;";
 const termSource = TERM_EXPORTS.map((name) => `export const ${name} = globalThis.${name};`).join("\n");
 registerHooks({
   resolve: (specifier, context, next) => {
@@ -461,9 +458,6 @@ registerHooks({
     }
     if (specifier === "nish:region") {
       return { url: `data:text/javascript,${encodeURIComponent(regionSource)}`, shortCircuit: true };
-    }
-    if (specifier === "nish:panic") {
-      return { url: `data:text/javascript,${encodeURIComponent(panicSource)}`, shortCircuit: true };
     }
     if (specifier === "nish:term") {
       return { url: `data:text/javascript,${encodeURIComponent(termSource)}`, shortCircuit: true };

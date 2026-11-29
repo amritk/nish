@@ -1,8 +1,7 @@
 // A second `HmacSha256.digest` would feed the outer hash a second inner digest
-// and answer a tag of nothing the caller sent. It panics in the outer `Sha256`
-// instead, which the first digest finished ("Sha256: update after digest", on
-// stderr): exit 1, and stdout stops at the line printed after the first digest. expected.stderr pins the message,
-// so another guard firing fails the test.
+// and answer a tag of nothing the caller sent. It answers an empty array
+// instead, because the outer `Sha256`, which the first digest finished,
+// refuses the inner digest; with that check removed it answers 32 bytes.
 import { HmacSha256 } from "nish/crypto/hmac";
 
 export const main = (): i32 => {
@@ -12,7 +11,6 @@ export const main = (): i32 => {
   const mac = new HmacSha256(key);
   mac.update(data, start, toI32(data.length));
   console.log(`first tag: ${toI32(mac.digest().length)} bytes`);
-  const again: u8[] = mac.digest();
-  console.log(`unreachable: a second digest answered ${toI32(again.length)} bytes`);
+  console.log(`second tag: ${toI32(mac.digest().length)} bytes`);
   return 0;
 };

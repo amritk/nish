@@ -39,7 +39,7 @@ export const main = (): i32 => {
 
 <scalar-card title="base64​Encode​If​Fits" icon="phosphor/regular/function" href="#base64encodeiffits">
 
-`base64EncodeInto` for a caller that has an answer for a range that does not fit: the same bytes written to the same place, or -1, with nothing written, when `src[off..off+len)` is not inside `src`, the encoding does not fit in `dst` from `at`, or either array is longer than 2^31 - 1 bytes.
+`base64EncodeInto` under its earlier name: the same bytes written to the same place, or -1, with nothing written, when `src[off..off+len)` is not inside `src`, the encoding does not fit in `dst` from `at`, or either array is longer than 2^31 - 1 bytes.
 
 </scalar-card>
 
@@ -68,8 +68,8 @@ always a multiple of four long.
 - `base64EncodeInto(src, off, len, dst, at)` writes the encoding of
   `src[off..off+len)` into `dst` from `at` and allocates nothing, so a frame
   can be encoded chunk by chunk straight into its output buffer.
-- `base64EncodeIfFits(src, off, len, dst, at)` is the same write, answering
-  -1 with nothing written where `base64EncodeInto` is `misuse` on its range.
+- `base64EncodeIfFits(src, off, len, dst, at)` is the same write and the
+  same answer, kept for callers written against it.
 - `base64Encode(bytes)` is the whole array as a string, or `null` for an
   array past 1,610,612,733 bytes, whose encoding no string can hold.
 
@@ -119,11 +119,10 @@ A fresh string holding the padded encoding, or `null` for an array
 
 ### base64EncodeIfFits
 
-`base64EncodeInto` for a caller that has an answer for a range that does not
-fit: the same bytes written to the same place, or -1, with nothing written,
-when `src[off..off+len)` is not inside `src`, the encoding does not fit in
-`dst` from `at`, or either array is longer than 2^31 - 1 bytes. It never
-panics.
+`base64EncodeInto` under its earlier name: the same bytes written to the same
+place, or -1, with nothing written, when `src[off..off+len)` is not inside
+`src`, the encoding does not fit in `dst` from `at`, or either array is
+longer than 2^31 - 1 bytes.
 
 ```ts
 const base64EncodeIfFits: (
@@ -179,9 +178,9 @@ The index in `dst` just past the last character written, or -1
 Write the base64 of `src[off..off+len)` into `dst` from index `at`, and
 answer the index just past the last character written, which is
 `at + base64EncodedLength(len)`. Nothing is allocated. A source range not
-inside `src`, or an encoding that does not fit in `dst` from `at`, is
-`misuse` (`nish:panic`); both are checked before anything is written.
-`base64EncodeIfFits` answers -1 for those instead.
+inside `src`, an encoding that does not fit in `dst` from `at`, or either
+array longer than 2^31 - 1 bytes answers -1 with nothing written: all three
+are checked before anything is written.
 
 ```ts
 const base64EncodeInto: (
@@ -227,7 +226,8 @@ Where in `dst` the first character goes.
 
 <scalar-field name="returns" type="i32">
 
-The index in `dst` just past the last character written.
+The index in `dst` just past the last character written, or -1
+  when the range does not fit.
 
 </scalar-field>
 
@@ -235,7 +235,7 @@ The index in `dst` just past the last character written.
 
 The characters `n` bytes encode to: four for every three, a short final
 group counted as a whole one. A negative `n`, or one above 1,610,612,733
-whose length would pass 2^31 - 1, is `misuse` (`nish:panic`).
+whose length would pass 2^31 - 1, answers -1.
 
 ```ts
 const base64EncodedLength: (n: i32) => i32
@@ -250,6 +250,7 @@ How many bytes are to be encoded; zero answers zero.
 <scalar-field name="returns" type="i32">
 
 The number of base64 characters, padding included, that `n` bytes
-  encode to: always a multiple of four.
+  encode to: always a multiple of four. -1 for a negative `n` or one whose
+  encoding would be longer than 2^31 - 1 characters.
 
 </scalar-field>

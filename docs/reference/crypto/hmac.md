@@ -801,10 +801,10 @@ class HmacSha256
 | `inner: Sha256` | H(K XOR ipad, …), fed the key block in the constructor and the message after. |
 | `innerDigest: u8[]` | Where `digestInto` puts the inner digest on its way into `outer`, so that it allocates nothing; zero except during that call, which wipes it. |
 | `outer: Sha256` | H(K XOR opad, …), fed the key block in the constructor and the inner digest last. |
-| `digest(): u8[]` | Ends the computation and wipes both hashers and the inner digest. The tag is the one allocation. A second `digest` or `digestInto` panics, in the outer hasher's `update`: the hashers are wiped, and what they would answer is no tag. |
-| `digestInto(out: u8[], at: i32): void` | Writes the 32-byte tag at `out[at .. at + 32)`, ends the computation and wipes both hashers and the inner digest, with nothing allocated. A window outside `out` panics before anything is written; so does a second `digest` or `digestInto`, in the outer hasher's `update`. |
-| `tryUpdate(data: u8[], off: i32, len: i32): boolean` | `update` for a caller that handles a bad window: a window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`, as `Sha256.tryUpdate` does. |
-| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`; a window outside `data`, or any window once the tag is taken, panics in `Sha256.update`. |
+| `digest(): u8[]` | Ends the computation and wipes both hashers and the inner digest. The tag is the one allocation. A second `digest` or `digestInto` answers no tag: the hashers are wiped, and what they would answer matches nothing. |
+| `digestInto(out: u8[], at: i32): boolean` | Writes the 32-byte tag at `out[at .. at + 32)`, ends the computation and wipes both hashers and the inner digest, with nothing allocated. A window outside `out` panics before anything is written. A second `digest` or `digestInto` writes nothing and answers `false`. |
+| `tryUpdate(data: u8[], off: i32, len: i32): boolean` | The same answer as `update`, kept for the callers written when `update` had none: a window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`. |
+| `update(data: u8[], off: i32, len: i32): boolean` | Absorbs `data[off .. off + len)`. A window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`, as `Sha256.update` does: check it, since a tag over the wrong bytes looks exactly like a tag over the right ones. |
 
 ### HmacSha256Scratch
 
@@ -844,7 +844,7 @@ class HmacSha256Scratch
 | `tryBegin(key: u8[], off: i32, len: i32): boolean` | `begin` for a caller that handles a bad key window: it keys nothing and answers `false`, after which `tryFinishInto` writes no tag until a `begin` or `tryBegin` succeeds. |
 | `tryFinishInto(out: u8[], at: i32): boolean` | `finishInto` for a caller that handles a refusal: it writes nothing and answers `false` for a window outside `out`, or until a `begin` keys the hashers again after a tag, a `wipe` or a refused key window. |
 | `tryUpdate(data: u8[], off: i32, len: i32): boolean` | `update` for a caller that handles a bad window, as `Sha256.tryUpdate` does. |
-| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`; a window outside `data` panics in `Sha256.update`. |
+| `update(data: u8[], off: i32, len: i32): boolean` | Absorbs `data[off .. off + len)`; a window outside `data` absorbs nothing and answers `false`, as `Sha256.update` does. |
 | `wipe(): void` | Zeroes both keyed hashers, for a caller done with the key; `begin` starts again. |
 
 ### HmacSha384

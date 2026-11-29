@@ -1,1 +1,3 @@
-first tag written
+first digestInto: true
+second digestInto: false
+out unchanged: true
