@@ -267,6 +267,12 @@ export const hkdfScratchChecks = (): i32 => {
   t.eqStr("so is a negative length", expand(kdf, h256, prk1, info1, toI32(-1)), "false");
   t.eqStr("and a PRK shorter than HashLen", expand(kdf, h384, prk1, info1, toI32(16)), "false");
   t.eqStr("zero bytes are an empty answer", expand(kdf, h256, prk1, info1, zero), "");
+  // An output window outside its array answers `false` and writes nothing
+  // (it panicked before #2493).
+  const short: u8[] = new Array<u8>(20);
+  t.ok("a window past the output's end is refused", !hkdfExpandInto(kdf, HkdfHash.Sha256, prk1, info1, short, toI32(8), toI32(16)));
+  t.ok("so is one at a negative offset", !hkdfExpandInto(kdf, HkdfHash.Sha256, prk1, info1, short, toI32(-1), toI32(4)));
+  t.ok("and neither wrote a byte", allZero(short));
 
   // --- HKDF-Expand-Label, against the one-shot functions ----------------------
   const context: u8[] = counting(0x40, 0x70);

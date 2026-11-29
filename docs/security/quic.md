@@ -592,3 +592,18 @@ buffers, so no datagram reaches it. The two callers that ignore the answer
 pass `localScid` or `cidScratch`, each made once as
 `new Array<u8>(QUIC_CONN_CID_LENGTH)` and read with that length. Details:
 [crypto-k1.md](crypto-k1.md#addendum-hmac-sha-256-answers-its-refusals-s5-2471).
+
+## Addendum: HKDF answers its refusals, and the packet keys pass them on (KDF S2, #2517)
+
+`std/crypto/hkdf.ts` now answers `null` or `false` where it panicked
+([crypto-k1.md](crypto-k1.md#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517)),
+and takes its hash as `HkdfHash`; `std/net/quic-packet.ts` maps an AEAD to
+one with `quicPacketHkdfHash`. Each derivation passes the answer on:
+`quicPacketExpandLabel` and `quicPacketExpandHeld` answer `null`,
+`quicPacketDeriveInto` answers `false` and zeroes the key and IV it wrote,
+the keys forms wipe the whole `QuicKeys` (`quicKeysWipe`) and answer `null`
+when any expand refuses, and the key-update forms answer `false`.
+**Untested:** every label, length and hash there is fixed by the AEAD, and
+each secret is one the packet code derived at the AEAD's length, so no
+datagram reaches these arms; the refusals are pinned in `std/crypto/hkdf.ts`'s
+cases.

@@ -38,3 +38,14 @@ export const nextTrafficCopy = (hashLength: i32, traffic: u8[]): u8[] => {
   wipe(next);
   return plain;
 };
+
+/**
+ * A derivation's plain answer, or an empty array where it refused: an empty
+ * verify_data or binder fails the comparison or the handshake that reads it.
+ */
+export const plainOrEmpty = (bytes: u8[] | null): u8[] => {
+  if (bytes === null) {
+    return [];
+  }
+  return bytes;
+};

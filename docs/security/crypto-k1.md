@@ -352,7 +352,9 @@ gained a twin that answers instead, which the TLS path calls and handles:
   output window outside its array (`crypto_hkdf_scratch_label_*`,
   `crypto_hkdf_held_into_*`, `crypto_hkdf_held_label`). The plain
   `hkdfExpandLabelSha256` and `hkdfExpandLabelSha384` keep their panics,
-  which the table's tests pin.
+  which the table's tests pin. Superseded by the [KDF S2 addendum](#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517): the
+  plain forms answer `null` there too, and the stated forms answer as their
+  `try` twins do.
 - An HMAC's second digest still panics in its outer hasher's `update`, as on
   `main`: it is a call-order mistake of the caller, not of the input, and the
   TLS path takes each tag once. Superseded for `HmacSha256` by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471): a
@@ -514,7 +516,7 @@ either check its answer or pass a window fixed by the array they made:
 and `HmacSha512`, whose inner and outer hashers are those, answer too, and
 so do the HMAC scratch classes' `begin`, `update` and `finishInto`. A second
 `digest` of an HMAC gives an empty tag. HKDF keeps its stated panics, which
-the next stage of #2517 takes. Each row names the `tests/link` case
+the next stage of #2517 takes (superseded by the [KDF S2 addendum](#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517)). Each row names the `tests/link` case
 (exit 0) that pins it.
 
 | Behaviour | Before | After | Check |
@@ -532,4 +534,40 @@ the next stage of #2517 takes. Each row names the `tests/link` case
 `crypto_sha512_update_proven` builds those calls under the default rule, with
 no flag, and its `expected.panics` pins `std/crypto/sha512.ts` with no site
 the report counts. `crypto_sha512_tls_refusals` still builds with
-`--allow-panics`, for `HkdfScratch`, which stays with HKDF.
+`--allow-panics`, for `HkdfScratch`, which stays with HKDF. Superseded by the
+[KDF S2 addendum](#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517): it builds with no flag.
+
+## Addendum: HKDF takes an enum hash and answers its refusals (KDF S2, #2517)
+
+`std/crypto/hkdf.ts` names its hash with the `HkdfHash` enum (`Sha256`,
+`Sha384`) where it took an `i32` hash length, so a length that names no hash
+no longer compiles, and `hkdfHashLength` gives the enum's length. Every
+remaining panic of the module is now an answer (#2493): the one-shot
+HKDF-Expand-Label forms and the `Secret` forms answer `null`, and the
+`*Into` and `*Held` forms answer `false` (the internal `hkdfHeldDerive` they
+share answers `null`). The `try` twins stay, as aliases of the stated forms.
+Each refusal is decided before anything is derived, so a `null` or `false`
+leaves no secret intermediate behind to wipe; `tests/wipes/crypto.js` pins
+each root's wipes on the paths that derive.
+The TLS schedule, the record layer and QUIC's packet keys pass each answer on
+(`docs/security/tls.md`, `docs/security/quic.md`). Each row names the case
+that pins it; every `tests/link` case exits 0 unless it is a refusal.
+
+| Behaviour | Before | After | Check |
+| --- | --- | --- | --- |
+| An `i32` hash where HKDF takes its hash | panicked on any length but 32 or 48 | does not compile: "expected HkdfHash, got i32" | `tests/cases/reject_hkdf_hash_i32`, `crypto_hkdf_scratch_hash`, `crypto_hkdf_held_into_hash`, `crypto_hkdf_held_into_hash_try` |
+| `hkdfExpandLabelSha256` and `hkdfExpandLabelSha384` with an empty or 250-byte label, a 256-byte context, or a length outside 0 to 255 | panicked | answer `null` | `crypto_hkdf_expand_label_empty_label`, `_long_label`, `_long_context`, `_long_context_f64`, `_long_length`, `_negative_length` |
+| The same with a PRK shorter than HashLen | panicked | answer `null` | `crypto_hkdf_expand_label_short_secret`, `_short_secret_sha384` |
+| `hkdfExpandLabelSha256Secret` and `hkdfExpandLabelSha384Secret` with a secret shorter than HashLen | panicked | answer `null` | `crypto_hkdf_expand_label_secret_short`, `_secret_short_sha384` |
+| `hkdfExpandLabelInto` with a bad label, context, length or secret | panicked | answers `false` | `crypto_hkdf_scratch_label_label`, `_label_context`, `_label_length`, `_label_secret` |
+| `hkdfExtractInto` into a window outside its array | panicked | answers `false` | `crypto_hkdf_scratch_output` |
+| `hkdfExpandInto` into a window outside its array | panicked | answers `false` and writes nothing | `crypto_hkdf_scratch` ("a window past the output's end is refused", "so is one at a negative offset", "and neither wrote a byte") |
+| `hkdfExpandLabelSha256Held` into a 256-byte destination, a length past 255 | panicked | answers `false` | `crypto_hkdf_held_label` |
+| `hkdfExpandLabelHeldInto` into a window outside its array | panicked | answers `false` | `crypto_hkdf_held_into_output` |
+
+The `_try` twins of those cases pin the aliases with no flag, as
+`crypto_sha512_tls_refusals` now does for `HkdfScratch`.
+`tests/link/crypto_hkdf_sha256_default/expected.panics` pins the module with
+no site the downstream report counts, and `tests/downstream-report/known.json`
+holds no #2493 entry for it.
+
