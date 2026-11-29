@@ -421,11 +421,6 @@
       "reason": "max must be at least 1; the caller chooses the output room statically"
     },
     {
-      "module": "std/compress/gzip.ts",
-      "function": "gzipWindow",
-      "reason": "buf[off, off+len) must lie inside buf; a caller-controlled bounds contract"
-    },
-    {
       "module": "std/compress/zlib.ts",
       "function": "ZlibDecompressor.decompress",
       "reason": "src and out windows inside their buffers and limit must be non-negative; caller-controlled, and bad compressed data returns codes"
