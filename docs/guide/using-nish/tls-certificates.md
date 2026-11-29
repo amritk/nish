@@ -19,14 +19,12 @@ the time to check validity at, in milliseconds since the epoch. It answers a
 `PkiResult`: `code` is `PKI_OK` or the reason it was refused, and `path` is
 the chain it accepted, the server's certificate first and the root last.
 
-The first and last examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/crypto/pki` and
-the collections code it uses keep panic sites no proof removes yet, and
-they will build under the default once the standard library is made
-panic-free.
+The last example on this page builds with
+[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/crypto/x509`
+reaches panic sites no proof removes yet, and it will build under the
+default once the standard library is made panic-free.
 
-<!-- allow-panics: calls `std/crypto/pki.ts` code that reaches the panic sites of `std/crypto/sha512.ts` that no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { PkiRoots, pkiLoadSystemRoots } from "nish/crypto/pki-roots";
 import { PKI_OK, PkiResult, PkiTrustStore, pkiReason, pkiTrustStore, pkiVerifyServer } from "nish/crypto/pki";
