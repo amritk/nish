@@ -221,7 +221,8 @@ const tlsHashZeros = (hashLength: i32): u8[] => new Array<u8>(toU16(hashLength =
 const tlsHashKnown = (hashLength: i32): boolean => hashLength === SHA256_SIZE || hashLength === SHA384_SIZE
 
 /** The `HkdfHash` a hash length names: SHA-384 for 48, SHA-256 for any other, as `tlsHashZeros` reads one. */
-const tlsHkdfHash = (hashLength: i32): HkdfHash => (hashLength === SHA384_SIZE ? HkdfHash.Sha384 : HkdfHash.Sha256)
+const tlsHkdfHash = (hashLength: i32): HkdfHash =>
+  hashLength === SHA384_SIZE ? HkdfHash.Sha384 : HkdfHash.Sha256
 
 /**
  * Derive-Secret (RFC 8446 §7.1): Expand-Label of `prk` with `label` and a transcript hash, HashLen bytes
@@ -311,7 +312,8 @@ export const tlsResumptionPsk = (
   hashLength: i32,
   resumptionMasterSecret: Secret<u8[]>,
   ticketNonce: u8[]
-): Secret<u8[]> | null => tlsExpandLabel(hashLength, resumptionMasterSecret, "resumption", ticketNonce, hashLength)
+): Secret<u8[]> | null =>
+  tlsExpandLabel(hashLength, resumptionMasterSecret, "resumption", ticketNonce, hashLength)
 
 /**
  * The handshake secret: HKDF-Extract of the ECDHE secret under
@@ -328,7 +330,12 @@ export const tlsHandshakeSecret = (
   earlySecret: Secret<u8[]>,
   ecdhe: Secret<u8[]>
 ): Secret<u8[]> | null => {
-  const derived: Secret<u8[]> | null = tlsDeriveSecret(hashLength, earlySecret, "derived", tlsEmptyHash(hashLength))
+  const derived: Secret<u8[]> | null = tlsDeriveSecret(
+    hashLength,
+    earlySecret,
+    "derived",
+    tlsEmptyHash(hashLength)
+  )
   if (derived === null) {
     return null
   }
@@ -807,7 +814,12 @@ export const tlsPskEarlySecretInto = (kdf: HkdfScratch, hashLength: i32, psk: u8
  * @param out Where the binder key is written, from index 0; the caller owns and wipes it.
  * @returns `true` once the binder key is written; `false` where `tlsDeriveSecretInto` answers it.
  */
-export const tlsBinderKeyInto = (kdf: HkdfScratch, hashLength: i32, earlySecret: u8[], out: u8[]): boolean => {
+export const tlsBinderKeyInto = (
+  kdf: HkdfScratch,
+  hashLength: i32,
+  earlySecret: u8[],
+  out: u8[]
+): boolean => {
   const empty: u8[] = tlsHashZeros(hashLength)
   tlsEmptyHashInto(hashLength, empty)
   return tlsDeriveSecretInto(kdf, hashLength, earlySecret, "res binder", empty, TLS_SCHEDULE_FROM, out)
@@ -1222,7 +1234,23 @@ export const tlsTrafficKeysFromHeld = (
   }
   // The tests above keep both expansions in range, so neither answers `false`.
   return (
-    tryHkdfExpandLabelHeldInto(tlsHkdfHash(hashLength), trafficSecret, "key", none, key, TLS_SCHEDULE_FROM, keyLength) &&
-    tryHkdfExpandLabelHeldInto(tlsHkdfHash(hashLength), trafficSecret, "iv", none, iv, TLS_SCHEDULE_FROM, TLS_IV_SIZE)
+    tryHkdfExpandLabelHeldInto(
+      tlsHkdfHash(hashLength),
+      trafficSecret,
+      "key",
+      none,
+      key,
+      TLS_SCHEDULE_FROM,
+      keyLength
+    ) &&
+    tryHkdfExpandLabelHeldInto(
+      tlsHkdfHash(hashLength),
+      trafficSecret,
+      "iv",
+      none,
+      iv,
+      TLS_SCHEDULE_FROM,
+      TLS_IV_SIZE
+    )
   )
 }

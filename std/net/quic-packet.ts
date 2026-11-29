@@ -1293,7 +1293,12 @@ const quicPacketDup = (bytes: u8[]): u8[] => quicPacketSlice(bytes, 0, toI32(byt
  * `hkdfExpandLabelSha*Secret` form, which wipes its own intermediates, and
  * `null` where it answers `null`.
  */
-const quicPacketExpandHeld = (aead: i32, prk: Secret<u8[]>, label: string, length: i32): Secret<u8[]> | null => {
+const quicPacketExpandHeld = (
+  aead: i32,
+  prk: Secret<u8[]>,
+  label: string,
+  length: i32
+): Secret<u8[]> | null => {
   const none: u8[] = []
   return aead === QUIC_AEAD_AES_256_GCM
     ? hkdfExpandLabelSha384Secret(prk, label, none, length)
@@ -1771,7 +1776,14 @@ export const quicInitialSecretsInto = (
   const none: u8[] = []
   const initial: u8[] = new Array<u8>(32)
   const derived: boolean =
-    hkdfExtractInto(kdf, HkdfHash.Sha256, quicPacketInitialSalt(), quicPacketTake(buf, at, length), initial, 0) &&
+    hkdfExtractInto(
+      kdf,
+      HkdfHash.Sha256,
+      quicPacketInitialSalt(),
+      quicPacketTake(buf, at, length),
+      initial,
+      0
+    ) &&
     hkdfExpandLabelInto(kdf, HkdfHash.Sha256, initial, "client in", none, 0, 0, client, 0, 32) &&
     hkdfExpandLabelInto(kdf, HkdfHash.Sha256, initial, "server in", none, 0, 0, server, 0, 32)
   secureZero(initial)

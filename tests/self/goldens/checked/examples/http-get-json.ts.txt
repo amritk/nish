@@ -20693,7 +20693,7 @@ function tlsResumptionPsk(hashLength: i32, resumptionMasterSecret: Secret<u8[]>,
   pointer resumptionMasterSecret: size=8 writesThrough=false captured=false passedTo=nish.tlsExpandLabel#1
   pointer ticketNonce: size=0 writesThrough=false captured=false passedTo=nish.tlsExpandLabel#3
   stackSites=0 stackLocals=0
-  callee +0:27 tlsExpandLabel -> @nish.tlsExpandLabel
+  callee +0:3 tlsExpandLabel -> @nish.tlsExpandLabel
 function tlsHandshakeSecret(hashLength: i32, earlySecret: Secret<u8[]>, ecdhe: Secret<u8[]>): Secret<u8[]> | null -> @nish.tlsHandshakeSecret [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsDeriveSecret
@@ -20704,10 +20704,10 @@ function tlsHandshakeSecret(hashLength: i32, earlySecret: Secret<u8[]>, ecdhe: S
   stackSites=0 stackLocals=0
   local +0:9 derived: Secret<u8[]> | null (const)
   callee +0:40 tlsDeriveSecret -> @nish.tlsDeriveSecret
-  callee +0:92 tlsEmptyHash -> @nish.tlsEmptyHash
-  local +4:9 handshake: Secret<u8[]> (const)
-  callee +4:35 tlsExtract -> @nish.tlsExtract
-  callee +5:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +4:5 tlsEmptyHash -> @nish.tlsEmptyHash
+  local +9:9 handshake: Secret<u8[]> (const)
+  callee +9:35 tlsExtract -> @nish.tlsExtract
+  callee +10:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
 function tlsMasterSecret(hashLength: i32, handshakeSecret: Secret<u8[]>): Secret<u8[]> | null -> @nish.tlsMasterSecret [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsDeriveSecret
@@ -21150,9 +21150,9 @@ function tlsTrafficKeysFromHeld(suite: i32, trafficSecret: Secret<u8[]>, key: u8
   callee +2:26 tlsSuiteKeyLength -> @nish.tlsSuiteKeyLength
   callee +5:5 expose<u8[], i32, tlsHeldLength> -> @nish.expose$arr.u8$i32$fn.18.nish.tlsHeldLength
   callee +13:5 tryHkdfExpandLabelHeldInto -> @nish.tryHkdfExpandLabelHeldInto
-  callee +13:32 tlsHkdfHash -> @nish.tlsHkdfHash
-  callee +14:5 tryHkdfExpandLabelHeldInto -> @nish.tryHkdfExpandLabelHeldInto
-  callee +14:32 tlsHkdfHash -> @nish.tlsHkdfHash
+  callee +14:7 tlsHkdfHash -> @nish.tlsHkdfHash
+  callee +22:5 tryHkdfExpandLabelHeldInto -> @nish.tryHkdfExpandLabelHeldInto
+  callee +23:7 tlsHkdfHash -> @nish.tlsHkdfHash
 module std/crypto/hkdf.ts [package nish]
 import HmacSha256 from "nish/crypto/hmac" -> struct HmacSha256
 import HmacSha256Scratch from "nish/crypto/hmac" -> struct HmacSha256Scratch

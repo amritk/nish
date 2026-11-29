@@ -733,10 +733,10 @@ function quicInitialSecretsInto(kdf: HkdfScratch, buf: u8[], at: i32, length: i3
   local +2:9 initial: u8[] (const)
   local +3:9 derived: boolean (const)
   callee +4:5 hkdfExtractInto -> @nish.hkdfExtractInto
-  callee +4:43 quicPacketInitialSalt -> @nish.quicPacketInitialSalt
-  callee +4:68 quicPacketTake -> @nish.quicPacketTake
-  callee +5:5 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
-  callee +6:5 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
+  callee +7:7 quicPacketInitialSalt -> @nish.quicPacketInitialSalt
+  callee +8:7 quicPacketTake -> @nish.quicPacketTake
+  callee +12:5 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
+  callee +13:5 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
 function quicPacketProtectedBits(first: i32): i32 -> @nish.quicPacketProtectedBits
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
