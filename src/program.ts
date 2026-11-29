@@ -245,6 +245,12 @@ export class FunctionSig {
   /** #2296: the forwarding method's or function's call into its guard. */
   windowForward: Node | null
   /**
+   * #2494: whether the window guard's branch, or the guard a forward hands
+   * its window to, stops the program with `misuse` rather than `panic`: an
+   * unproven call into it is then a misuse site.
+   */
+  windowMisuse: boolean
+  /**
    * #2296: for a fault guard (`src/fault-contract.ts`), the function whose
    * non-empty answer it panics with; for a constructor or method that
    * forwards to one, its guard's; else null.
@@ -258,6 +264,8 @@ export class FunctionSig {
   faultGuard: FunctionSig | null
   /** #2296: the forwarding call into the fault guard. */
   faultForward: Node | null
+  /** #2494: whether the fault guard's branch, or a forward's guard's, stops the program with `misuse`. */
+  faultMisuse: boolean
   /**
    * #2296: a caller contract's held tests (`src/caller-contract.ts`): the
    * leading `if (test) { panic(m) }` statements whose every comparison names
@@ -279,6 +287,12 @@ export class FunctionSig {
   preconditionForward: Node | null
   /** #2296: the caller contract `preconditionForward` calls; else null. */
   preconditionTarget: FunctionSig | null
+  /**
+   * #2494: whether every held test of `precondition` stops the program with
+   * `misuse`, and `preconditionTarget`, if any, is misuse too: an unproven
+   * call into the contract is then a misuse site.
+   */
+  preconditionMisuse: boolean
   /**
    * WP28 `overloads`: the bodiless signatures written before this
    * implementation under `--compat`, each collected as a signature of its
@@ -432,15 +446,18 @@ export class FunctionSig {
     this.windowCheck = null
     this.windowGuard = null
     this.windowForward = null
+    this.windowMisuse = false
     this.fault = null
     this.faultAt = -1
     this.faultCheck = null
     this.faultGuard = null
     this.faultForward = null
+    this.faultMisuse = false
     this.precondition = []
     this.preconditionAtoms = []
     this.preconditionForward = null
     this.preconditionTarget = null
+    this.preconditionMisuse = false
     this.overloads = []
   }
 }

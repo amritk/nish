@@ -202,6 +202,7 @@ import {
   PANIC_SPAWN_SLOT,
   PANIC_CONTRACT,
   PANIC_FAULT,
+  PANIC_MISUSE,
   PANIC_WINDOW,
   PanicSite,
 } from "./panics"
@@ -2223,6 +2224,24 @@ class FactCollector {
   }
 
   /**
+   * #2494: a contract's site at a call (`kind`), or, when nothing proves it
+   * and the contract's guard ends in `misuse`, a `misuse` site that stands
+   * for it (`PanicSite.guard`): the caller's mistake the author marked as
+   * one, allowed as a `misuse` call is and refused under `--deny-misuse`.
+   */
+  noteGuardSite(node: Node, kind: i32, proven: boolean, misuse: boolean): void {
+    if (proven || !misuse) {
+      this.noteSite(node, kind, proven, "")
+      return
+    }
+    const at = this.facts.panicSites.length
+    this.noteSite(node, PANIC_MISUSE, false, "")
+    if (at < this.facts.panicSites.length) {
+      this.facts.panicSites[at].guard = kind
+    }
+  }
+
+  /**
    * Put the sites `node` itself recorded, `panicSites[from]` up to `to`, next
    * in evaluation order (`PanicSite.order`). The walk calls it once the
    * node's operands are visited, because a check is made on their values and
@@ -2273,7 +2292,7 @@ class FactCollector {
       const forward = this.sig.windowForward
       const forwards =
         guard !== null && forward !== null && guard === callee && forward === node && isWindowGuard(callee)
-      this.noteSite(node, PANIC_WINDOW, proven || forwards, "")
+      this.noteGuardSite(node, PANIC_WINDOW, proven || forwards, callee.windowMisuse)
     }
     // A fault contract's check (#2296), proven where the caller has run the
     // same fault function on the same value and left, and at a forwarder's own
@@ -2283,12 +2302,18 @@ class FactCollector {
       const forward = this.sig.faultForward
       const forwards =
         guard !== null && forward !== null && guard === callee && forward === node && isFaultGuard(callee)
-      this.noteSite(node, PANIC_FAULT, forwards || faultProven(this.unit.program, this.sig, node, callee), "")
+      const held = forwards || faultProven(this.unit.program, this.sig, node, callee)
+      this.noteGuardSite(node, PANIC_FAULT, held, callee.faultMisuse)
     }
     // A caller contract's leading tests (#2296), proven where `src/bounds.ts`
     // proves each comparison false from the arguments.
+    // A holder's own forward stays a `contract` site: whether it is proven is
+    // whether its holder is held (`holdCallerContracts`).
     if (isCallerContract(callee)) {
-      this.noteSite(node, PANIC_CONTRACT, proven, "")
+      const at = this.sig.preconditionForward
+      const to = this.sig.preconditionTarget
+      const forward = at !== null && to !== null && node === at && callee === to
+      this.noteGuardSite(node, PANIC_CONTRACT, proven, callee.preconditionMisuse && !forward)
     }
     this.noteSite(node, PANIC_CALL, false, callee.name)
   }

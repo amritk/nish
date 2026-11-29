@@ -10,7 +10,7 @@
 // contract: the guard's check is then followed as any call's is.
 
 import { literalValue } from "./bounds"
-import { isGuardPanic } from "./caller-contract"
+import { endsInMisuse, isGuardPanic } from "./caller-contract"
 import { shadowsGuardName } from "./checker"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "./nodes"
 import { CheckedProgram, FunctionSig, ROLE_FUNCTION, ROLE_METHOD } from "./program"
@@ -231,6 +231,7 @@ const noteWindowGuard = (program: CheckedProgram, table: TypeTable, sig: Functio
   }
   sig.window = [b, o, l]
   sig.windowCheck = test.children[1]
+  sig.windowMisuse = endsInMisuse(program, test.children[1])
 }
 
 /** Whether `sig` is a window guard: it checks a window of its own, and hands it to no guard. */
@@ -364,6 +365,7 @@ const noteWindowForward = (program: CheckedProgram, table: TypeTable, sig: Funct
   sig.windowCount = count
   sig.windowGuard = guard
   sig.windowForward = call
+  sig.windowMisuse = guard.windowMisuse
 }
 
 /**

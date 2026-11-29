@@ -335,6 +335,27 @@ export const isGuardPanic = (program: CheckedProgram, callee: Node): boolean => 
   return callee.text === "panic" && !shadowsGuardName(program, "panic")
 }
 
+/**
+ * #2494: whether `block`, a guard's branch its recogniser accepted
+ * (`{ panic(m) }` or `{ misuse(m) }`), ends in `misuse`: an unproven call
+ * into the guard is then a misuse site, not a panic site.
+ */
+export const endsInMisuse = (program: CheckedProgram, block: Node): boolean => {
+  if (block.kind !== NodeKind.Block || block.children.length !== 1) {
+    return false
+  }
+  const stmt = block.children[0]
+  if (stmt.kind !== NodeKind.ExprStmt || stmt.children[0].kind !== NodeKind.Call) {
+    return false
+  }
+  const callee = stmt.children[0].children[0]
+  if (callee.kind !== NodeKind.Ident) {
+    return false
+  }
+  const imported = program.builtinImport(callee.text)
+  return imported !== null && imported.canonical === "misuse"
+}
+
 /** `{ panic(message) }` or `{ misuse(message) }`, the builtins: the branch never falls through. */
 const isPanicBlock = (program: CheckedProgram, node: Node): boolean => {
   if (node.kind !== NodeKind.Block || node.children.length !== 1) {
@@ -632,6 +653,12 @@ const noteCallerContract = (
   sig.preconditionAtoms = flat
   sig.preconditionForward = forward
   sig.preconditionTarget = target
+  // Misuse only when every way the contract stops the program is `misuse`.
+  let misuse = target === null || target.preconditionMisuse
+  for (const stmt of held) {
+    misuse = misuse && endsInMisuse(program, stmt.children[1])
+  }
+  sig.preconditionMisuse = misuse
 }
 
 /** Whether `sig` holds a caller contract (`noteCallerContracts`). */

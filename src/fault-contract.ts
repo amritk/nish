@@ -10,7 +10,7 @@
 // Every shape is read exactly, and anything else is no contract: the guard's
 // check is then followed as any call's is.
 
-import { isGuardPanic } from "./caller-contract"
+import { endsInMisuse, isGuardPanic } from "./caller-contract"
 import { declaresName } from "./checker"
 import { isAssignmentOperator } from "./emit-util"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "./nodes"
@@ -329,6 +329,7 @@ const noteFaultGuard = (program: CheckedProgram, sig: FunctionSig): void => {
   sig.fault = f
   sig.faultAt = 0
   sig.faultCheck = test.children[1]
+  sig.faultMisuse = endsInMisuse(program, test.children[1])
 }
 
 /** Whether `sig` is a fault guard: it checks a fault of its own, and hands it to no guard. */
@@ -404,6 +405,7 @@ const noteFaultForward = (program: CheckedProgram, sig: FunctionSig): void => {
   sig.faultAt = argumentAt(sig, name)
   sig.faultGuard = guard
   sig.faultForward = call
+  sig.faultMisuse = guard.faultMisuse
 }
 
 /** Whether `node` assigns to the name `name` anywhere inside it. */

@@ -152,7 +152,7 @@ export const PANIC_CONTRACT: i32 = 21
  * Allowed like `oom` and `unchecked`, since the module's import opted into
  * it, unless `--deny-misuse` refuses it again (`PANIC_MISUSE_DENIED`).
  */
-const PANIC_MISUSE: i32 = 22
+export const PANIC_MISUSE: i32 = 22
 
 /**
  * A `misuse` site under `--deny-misuse`: written as `misuse` in
@@ -242,6 +242,13 @@ export class PanicSite {
    * order; this decides only which site a function reaches first.
    */
   order: i32
+  /**
+   * #2494: for a `misuse` site at an unproven call into a window guard, a
+   * fault guard or a caller contract whose guard ends in `misuse`, the kind
+   * it would be with `panic` (`PANIC_WINDOW`, `PANIC_FAULT` or
+   * `PANIC_CONTRACT`), so its advice names what the call did not prove; else -1.
+   */
+  guard: i32
 
   constructor(node: Node, source: SourceFile, kind: i32, fn: string, proven: boolean, callee: string) {
     this.node = node
@@ -252,6 +259,7 @@ export class PanicSite {
     this.kind = kind
     this.proven = proven
     this.order = -1
+    this.guard = -1
   }
 }
 
@@ -467,7 +475,7 @@ export const resolvePanicSites = (
     for (const sig of program.functions) {
       const f = listedFacts(program, facts, sig)
       if (f !== null) {
-        keepSites(program, facts, reach, sig, f, hostCalls(program, strictExports, sig))
+        keepSites(program, facts, reach, sig, f, hostCalls(program, strictExports, sig), denyMisuse)
       }
     }
   }
@@ -612,7 +620,8 @@ const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExp
   for (const f of facts.list) {
     const kept: PanicSite[] = []
     for (const site of f.panicSites) {
-      if (site.kind !== PANIC_CONTRACT || heldNamed(held, alive, calleeAt(f.panicSites, site.node))) {
+      const contract = site.kind === PANIC_CONTRACT || site.guard === PANIC_CONTRACT
+      if (!contract || heldNamed(held, alive, calleeAt(f.panicSites, site.node))) {
         kept.push(site)
       }
     }
@@ -921,7 +930,8 @@ const keepSites = (
   reach: (PanicSite | null)[],
   sig: FunctionSig,
   f: FunctionFacts,
-  hostCalled: boolean
+  hostCalled: boolean,
+  denyMisuse: boolean
 ): void => {
   const sites: PanicSite[] = []
   const named = new StringSet()
@@ -936,14 +946,19 @@ const keepSites = (
       // lists its call into the guard as the host would reach it; the facts
       // its callers are settled from keep the forwarded proof.
       if (hostCalled && forwardSite(sig, site) && site.proven && !hostProof(program, sig, site)) {
-        const copy = new PanicSite(site.node, site.source, site.kind, site.fn, false, site.callee)
+        // A guard that ends in `misuse` makes the host's call a misuse site, as a caller's is.
+        const misuse = site.kind === PANIC_WINDOW ? sig.windowMisuse : sig.faultMisuse
+        const kind = !misuse ? site.kind : denyMisuse ? PANIC_MISUSE_DENIED : PANIC_MISUSE
+        const copy = new PanicSite(site.node, site.source, kind, site.fn, false, site.callee)
         copy.order = site.order
+        copy.guard = misuse ? site.kind : -1
         sites.push(copy)
         continue
       }
       if (held !== null && !site.proven && site.node.start >= held.start && site.node.end <= held.end) {
         const copy = new PanicSite(site.node, site.source, site.kind, site.fn, true, site.callee)
         copy.order = site.order
+        copy.guard = site.guard
         sites.push(copy)
         continue
       }
@@ -1273,6 +1288,15 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
     case PANIC_PANIC:
       return "`panic` stops the program, and no proof removes a call to it: return a `Result` and let the caller decide"
     case PANIC_MISUSE_DENIED:
+      if (site.guard === PANIC_WINDOW) {
+        return windowAdvice(program, node)
+      }
+      if (site.guard === PANIC_FAULT) {
+        return faultAdvice(program, table, node)
+      }
+      if (site.guard === PANIC_CONTRACT) {
+        return contractAdvice(program, table, node)
+      }
       return (
         "`misuse` stops the program, and `" +
         DENY_MISUSE_FLAG +
@@ -1434,6 +1458,42 @@ const faultAdvice = (program: CheckedProgram, table: TypeTable, call: Node): str
     `${what} panics when \`${fault.sourceName}(${arg})\` finds a fault, and nothing proves it finds none here: ` +
     `just before the call, write \`const fault = ${fault.sourceName}(${arg})\` and ` +
     `\`if (fault.length > 0) { return ... }\`, with \`${arg}\` a parameter or \`const\` that nothing between writes`
+  )
+}
+
+/**
+ * #2494: a call into a caller contract whose tests all end in `misuse`
+ * (`FunctionSig.preconditionMisuse`), refused under `--deny-misuse`, is
+ * proven where `src/bounds.ts` proves each test false from the arguments, so
+ * the advice quotes the tests as the callee writes them.
+ */
+const contractAdvice = (program: CheckedProgram, table: TypeTable, call: Node): string => {
+  const target =
+    call.kind === NodeKind.New
+      ? constructorOf(program, table, intrinsicType(program, call))
+      : program.nodeCallees[call.id]
+  const made = call.kind === NodeKind.New && call.children[0].kind === NodeKind.Ident
+  const name = made ? `new ${call.children[0].text}` : calledName(program, call)
+  const what = name.length > 0 ? `\`${name}\`` : "this call"
+  const origin: SourceFile | null = target === null ? null : target.origin
+  if (target === null || origin === null || target.precondition.length === 0) {
+    return `${what} stops the program when a test it holds is true, and nothing proves each false at this call`
+  }
+  const tests = new StringBuilder()
+  let k = 0
+  for (const held of target.precondition) {
+    const test = held.children[0]
+    tests.add(k === 0 ? "`" : "` or `")
+    tests.add(origin.text.substring(test.start, test.end))
+    k = k + 1
+  }
+  tests.add("`")
+  const forwarded = target.preconditionTarget
+  const more = forwarded === null ? "" : `, and the tests of \`${forwarded.sourceName}\` it calls,`
+  return (
+    `${what} stops the program with \`misuse\` when ${tests.toText()}${more} is true, and nothing proves it false at ` +
+    "this call: guard the call with a test that makes each false from the arguments it passes, or pass arguments " +
+    "the checker reads as in range, such as `0` and a length"
   )
 }
 
