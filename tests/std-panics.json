@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 570,
+  "total": 569,
   "explicit": {
-    "kept": 313,
+    "kept": 312,
     "toFix": 7
   },
   "modules": {
@@ -37,7 +37,7 @@
       "panic": 14
     },
     "std/crypto/hmac.ts": {
-      "panic": 10
+      "panic": 9
     },
     "std/crypto/jwt.ts": {
       "panic": 1
@@ -390,11 +390,6 @@
       "module": "std/crypto/hmac.ts",
       "function": "hmacKeyedVerify",
       "reason": "Message window must lie inside data; the caller controls the window statically"
-    },
-    {
-      "module": "std/crypto/hmac.ts",
-      "function": "HmacSha256.digestInto",
-      "reason": "Tag window must lie inside out; the 32-byte output size is fixed by the algorithm"
     },
     {
       "module": "std/crypto/hmac.ts",

@@ -19,11 +19,13 @@
  *     mac.update(record, off, len);
  *     const tag2: u8[] = mac.digest();
  *
- * A `digest` ends the computation: a later `update` panics in the inner
- * hasher, a second `digest` panics in the outer hasher's `update` before
- * anything is written, and a window outside its buffer panics. `tryUpdate`, and
- * the scratch classes' `tryBegin`, `tryUpdate` and `tryFinishInto`, answer
- * `false` instead, for a caller that handles it. The only branch on the key
+ * A `digest` ends the computation. For `HmacSha256`, a later `update` answers
+ * `false` and absorbs nothing, a second `digest` answers an empty array, a
+ * second `digestInto` answers `false`, and a window outside its buffer answers
+ * `false` with nothing absorbed or written. `HmacSha384` and `HmacSha512`
+ * still panic on each of these (follow-up #2493). Their `tryUpdate`, and the
+ * scratch classes' `tryBegin`, `tryUpdate` and `tryFinishInto`, answer `false`
+ * instead, for a caller that handles it. The only branch on the key
  * is on its length, which HMAC does not keep secret; a received tag is compared with
  * `timingSafeEqual`, never `===`.
  *
@@ -323,17 +325,18 @@ export class HmacSha256 {
   /**
    * Writes the 32-byte tag at `out[at .. at + 32)`, ends the computation and
    * wipes both hashers and the inner digest, with nothing allocated. A window
-   * outside `out` panics before anything is written. A second `digest` or
-   * `digestInto` writes nothing and answers `false`.
+   * outside `out` answers `false` with nothing written and the computation
+   * left as it was, rather than writing the part of the tag that fits. A
+   * second `digest` or `digestInto` writes nothing and answers `false`.
    *
    * @param out The caller's array the tag is written into.
    * @param at Where the 32 tag bytes start in `out`.
    * @returns `true` once the tag is written; `false`, with `out` untouched,
-   *   once the tag is taken.
+   *   for a window outside `out` or once the tag is taken.
    */
   digestInto(out: u8[], at: i32): boolean {
     if (!hmacWindowFits(toI32(out.length), at, SHA256_SIZE)) {
-      panic("HmacSha256: the tag window is outside its array")
+      return false
     }
     return this.checkedTagInto(out, at)
   }

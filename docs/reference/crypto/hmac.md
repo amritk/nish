@@ -185,11 +185,13 @@ byte 0x5c, repeated a block long. The key is absorbed into both hashers in
 the constructor, so a `HmacSha256` is a keyed inner hash waiting for the
 message and a keyed outer hash waiting for the inner digest.
 
-A `digest` ends the computation: a later `update` panics in the inner
-hasher, a second `digest` panics in the outer hasher's `update` before
-anything is written, and a window outside its buffer panics. `tryUpdate`, and
-the scratch classes' `tryBegin`, `tryUpdate` and `tryFinishInto`, answer
-`false` instead, for a caller that handles it. The only branch on the key
+A `digest` ends the computation. For `HmacSha256`, a later `update` answers
+`false` and absorbs nothing, a second `digest` answers an empty array, a
+second `digestInto` answers `false`, and a window outside its buffer answers
+`false` with nothing absorbed or written. `HmacSha384` and `HmacSha512`
+still panic on each of these (follow-up #2493). Their `tryUpdate`, and the
+scratch classes' `tryBegin`, `tryUpdate` and `tryFinishInto`, answer `false`
+instead, for a caller that handles it. The only branch on the key
 is on its length, which HMAC does not keep secret; a received tag is compared with
 `timingSafeEqual`, never `===`.
 
@@ -802,7 +804,7 @@ class HmacSha256
 | `innerDigest: u8[]` | Where `digestInto` puts the inner digest on its way into `outer`, so that it allocates nothing; zero except during that call, which wipes it. |
 | `outer: Sha256` | H(K XOR opad, …), fed the key block in the constructor and the inner digest last. |
 | `digest(): u8[]` | Ends the computation and wipes both hashers and the inner digest. The tag is the one allocation. A second `digest` or `digestInto` answers no tag: the hashers are wiped, and what they would answer matches nothing. |
-| `digestInto(out: u8[], at: i32): boolean` | Writes the 32-byte tag at `out[at .. at + 32)`, ends the computation and wipes both hashers and the inner digest, with nothing allocated. A window outside `out` panics before anything is written. A second `digest` or `digestInto` writes nothing and answers `false`. |
+| `digestInto(out: u8[], at: i32): boolean` | Writes the 32-byte tag at `out[at .. at + 32)`, ends the computation and wipes both hashers and the inner digest, with nothing allocated. A window outside `out` answers `false` with nothing written and the computation left as it was, rather than writing the part of the tag that fits. A second `digest` or `digestInto` writes nothing and answers `false`. |
 | `tryUpdate(data: u8[], off: i32, len: i32): boolean` | The same answer as `update`, kept for the callers written when `update` had none: a window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`. |
 | `update(data: u8[], off: i32, len: i32): boolean` | Absorbs `data[off .. off + len)`. A window outside `data`, or any window once the tag is taken, absorbs nothing and answers `false`, as `Sha256.update` does: check it, since a tag over the wrong bytes looks exactly like a tag over the right ones. |
 
