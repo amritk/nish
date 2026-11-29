@@ -180,12 +180,19 @@ const S_UNKNOWN: i32 = 4
 class FaultRun {
   /** The guard's own module, or `null` when the call is in another: then helper calls and constants answer unknown. */
   program: CheckedProgram | null
+  /**
+   * The width of a `.length` or a `charCodeAt`: an `i32`, or under
+   * `--number-mode f64`, where both are an `f64`, an untyped literal, which the
+   * run never divides, shifts or prints.
+   */
+  lengthWidth: i32
   steps: i32
   depth: i32
   returned: FaultValue | null
 
-  constructor(program: CheckedProgram | null) {
+  constructor(program: CheckedProgram | null, f64Mode: boolean) {
     this.program = program
+    this.lengthWidth = f64Mode ? W_LITERAL : 32
     this.steps = 0
     this.depth = 0
     this.returned = null
@@ -485,7 +492,7 @@ class FaultRun {
       return null
     }
     if (receiver.kind === FV_STRING) {
-      return node.text === "length" ? evalIntValue(toI64(receiver.text.length), 32) : null
+      return node.text === "length" ? evalIntValue(toI64(receiver.text.length), this.lengthWidth) : null
     }
     if (receiver.kind !== FV_OBJECT) {
       return null
@@ -615,7 +622,7 @@ class FaultRun {
       if (index.kind !== FV_INT || index.int < toI64(0) || index.int >= toI64(receiver.text.length)) {
         return null
       }
-      return evalIntValue(toI64(receiver.text.charCodeAt(toI32(index.int))), 32)
+      return evalIntValue(toI64(receiver.text.charCodeAt(toI32(index.int))), this.lengthWidth)
     }
     if (callee.kind !== NodeKind.Ident) {
       return null
@@ -811,14 +818,15 @@ const evalArithmetic = (op: string, left: FaultValue, right: FaultValue): FaultV
  * What `f` returns on `arg`, its one argument, or `null` where the run cannot
  * be sure. `program` is `f`'s own module, where helper calls and module
  * constants are found; `null` when the call is in another, and then those
- * answer unknown.
+ * answer unknown. `f64Mode` is whether `--number-mode f64` is in force.
  */
 export const evaluateFault = (
   program: CheckedProgram | null,
+  f64Mode: boolean,
   f: FunctionSig,
   arg: FaultValue
 ): string | null => {
-  const run = new FaultRun(program)
+  const run = new FaultRun(program, f64Mode)
   const out = run.call(f, [arg])
   return out !== null && out.kind === FV_STRING ? out.text : null
 }

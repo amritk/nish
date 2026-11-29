@@ -868,6 +868,11 @@ export const faultLiteralProven = (
   if (value === null) {
     return false
   }
-  const answer = evaluateFault(fault.definedIn(program.source) ? program : null, fault, value)
+  const answer = evaluateFault(
+    fault.definedIn(program.source) ? program : null,
+    program.f64Mode,
+    fault,
+    value
+  )
   return answer !== null && answer.length === 0
 }
