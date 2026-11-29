@@ -11,8 +11,9 @@
 // callee's.
 //
 // The comparisons read, with `p` and `q` `i32` parameters, `b` an array or
-// string parameter whose length is `toI32(b.length)`, and `C` an integer
-// literal:
+// string parameter whose length is `toI32(b.length)`, and `C` a constant: a
+// decimal literal up to 2^31 - 1, `toI32` of one, or a module `const` of type
+// `i32` the checker folds:
 //
 //   p < 0                              the caller proves p >= 0
 //   p > toI32(b.length)                p <= b.length
@@ -21,6 +22,11 @@
 //   toI64(q) + toI64(p) > toI64(b.length)  the same window, its sum widened
 //   p < q, or q > p                    q <= p, with `p > toI32(b.length)` held too
 //   toI64(p) * toI64(q) > toI64(C)     p and q constants whose product is at most C
+//   p < C, p > C, p <= C, p >= C       p's range lies on the other side of C
+//   p === C                            p's range leaves C out, or a guard kept p off it
+//   p !== C                            p is C
+//
+// A comparison with `C` may name it first (`C > p` is `p < C`).
 //
 // The caller proves a little more than the comparison in some (the index's
 // floor, the window's offset, the range's end, constant factors), which it
@@ -63,7 +69,7 @@ export const ATOM_AT_LEAST_CONST: i32 = 8
 /** `p <= C`. */
 export const ATOM_AT_MOST_CONST: i32 = 9
 /** `p === C`. */
-export const ATOM_EQUALS_CONST: i32 = 10
+const ATOM_EQUALS_CONST: i32 = 10
 /** `p !== C`. */
 export const ATOM_DIFFERS_CONST: i32 = 11
 
@@ -210,7 +216,13 @@ const decimalValue = (literal: Node): i32 => {
  * before any contract is read (`src/compilation.ts`), and a module constant
  * never changes, so the value read here is the one every call sees.
  */
-const constantOf = (program: CheckedProgram, sig: FunctionSig, names: RunNames, node: Node, out: i32[]): boolean => {
+const constantOf = (
+  program: CheckedProgram,
+  sig: FunctionSig,
+  names: RunNames,
+  node: Node,
+  out: i32[]
+): boolean => {
   const literal = convertsBy(program, node, "toI32") ? node.children[1].children[0] : node
   const value = decimalValue(literal)
   if (value >= 0) {
@@ -269,7 +281,12 @@ const mirrored = (op: string): string => {
 }
 
 /** `p op C` or `C op p`, a parameter against a constant, or null. `p < 0` is `ATOM_NEGATIVE`, as it always was. */
-const constantAtom = (program: CheckedProgram, sig: FunctionSig, names: RunNames, node: Node): Atom | null => {
+const constantAtom = (
+  program: CheckedProgram,
+  sig: FunctionSig,
+  names: RunNames,
+  node: Node
+): Atom | null => {
   const value: i32[] = []
   let p = intParam(sig, node.children[0])
   let op = node.text
@@ -288,7 +305,9 @@ const constantAtom = (program: CheckedProgram, sig: FunctionSig, names: RunNames
   if (shape < 0) {
     return null
   }
-  return shape === ATOM_BELOW_CONST && value[0] === 0 ? new Atom(ATOM_NEGATIVE, p, -1, -1) : new Atom(shape, p, -1, value[0])
+  return shape === ATOM_BELOW_CONST && value[0] === 0
+    ? new Atom(ATOM_NEGATIVE, p, -1, -1)
+    : new Atom(shape, p, -1, value[0])
 }
 
 /** The factors of `toI64(p) * toI64(q)` or of a name the run bound to one, onto `out` as `[p, q]`; false for anything else. */
