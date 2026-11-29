@@ -1603,6 +1603,17 @@ const misusePanic = () =>
     why: "the case compiles with `--deny-misuse` and imports `misuse` from `nish:panic`, both new in this release, so the candidate compiles it and the reference refuses the unknown flag",
   })
 
+/** The changelog words of WP80 S11, gzip's window code. */
+const GZIP_WINDOW = "gzip answers GZIP_ERR_WINDOW for a window outside its array"
+const gzipWindow = () => [
+  {
+    program: "tests/link/std_gzip_window_codes/main.ts",
+    file: "exit",
+    changelog: GZIP_WINDOW,
+    why: "a test program new in this change, pinning that every gzip window outside its array answers GZIP_ERR_WINDOW; it imports that code, which the reference's std/compress/gzip.ts does not export, so the reference refuses it",
+  },
+]
+
 /** The changelog words of the std-panics-downstream S2 stage, the cli-args misuse sites. */
 const CLI_ARGS_MISUSE = "cli-args declarations and reads"
 const cliArgsMisuse = () => [
@@ -16447,6 +16458,7 @@ const DECLARED = [
   ...s1bHeld(),
   ...s8bEntropy(),
   ...misusePanic(),
+  ...gzipWindow(),
   ...cliArgsMisuse(),
   ...s7PanicReview(),
   ...ownedHandles(),
