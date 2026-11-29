@@ -1,1 +1,3 @@
 a megabyte of window holds sixteen sections: true
+refused, closing: yes
+Http3Connection: a connection window of 65536, under 16416 bytes for each of 16 request streams' field sections

@@ -17,9 +17,11 @@ protocol stack starts from evidence.
 refused with that code — a connection error as an application
 CONNECTION_CLOSE, a stream error as a reset of that stream — and every other
 refusal is a status the program never sees or a counted drop; none is a panic,
-and a panic is only the program's own mistake (a cap out of range, a window
-outside its buffer, WebTransport turned on over a connection that takes no
-datagrams).
+and a panic is only the program's own mistake (a `WebTransport` cap out of
+range, a window outside its buffer). An `Http3Connection` cap out of range, or
+WebTransport turned on over a connection that takes no datagrams, fails that
+connection from the start with H3_INTERNAL_ERROR instead, its `fault` naming
+the rule.
 
 Every cap is a number fixed at start-up and checked against the
 array it sizes. A warm session echoing datagrams and streams allocates
@@ -215,11 +217,14 @@ stream or after the connection failed, a write to the client's unidirectional st
 `discardRequest`, `writeDataWhole` (H3_INVALID before the head, H3_TOO_LARGE
 past a buffer) and `openStream` with WebTransport off.
 
-**The program's mistakes panic**, each in its own program: a
-`webtransportSessions` past 256 (`net_webtransport_bad_sessions`);
-WebTransport over a QUIC connection that takes no datagrams
-(`net_webtransport_bad_datagrams`), and QUIC datagrams advertised with
-WebTransport off (`net_webtransport_bad_datagrams_off`); a `WebTransport` over
+**The program's mistakes** each have their own program. Three are the
+`Http3Connection`'s and, since examples-strict S8c, fail it from the start
+with H3_INTERNAL_ERROR, `fault` naming the rule, and exit 0 after printing
+`refused, closing: yes` and the fault: a `webtransportSessions` past 256
+(`net_webtransport_bad_sessions`); WebTransport over a QUIC connection that
+takes no datagrams (`net_webtransport_bad_datagrams`), and QUIC datagrams
+advertised with WebTransport off (`net_webtransport_bad_datagrams_off`). The
+rest panic: a `WebTransport` over
 `maxStreams` of 0 or past 4,096 (`net_webtransport_bad_streams`,
 `_bad_streams_high`); and `maxPending` negative or past 4,096
 (`net_webtransport_bad_pending`, `_bad_pending_high`). `openWebTransport`

@@ -426,20 +426,22 @@ const hpackWindowEnd = (buf: u8[], off: i32, len: i32): i32 => {
 }
 
 /**
- * The panic of a window outside `buf`, `hpackCheckedWindowEnd`'s, kept apart from its test so that the
- * test stays small enough to inline; the window is the caller's.
+ * Panics with `message` unless `[off, off + len)` lies inside `buf`. In the window contract's shape
+ * (`src/window-contract.ts`), so a caller that proved the window has proved this. The message is
+ * the caller's constant rather than one built from the window: building it would open an arena scope
+ * on every call, failing or not, wherever this inlines.
  */
-const hpackCheckWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
-  panic(`${what}: the window [${off}, ${off} + ${len}) is outside a buffer of ${toI32(buf.length)} bytes`)
+const hpackCheckWindow = (message: string, buf: u8[], off: i32, len: i32): void => {
+  const size: i32 = toI32(buf.length)
+  if (off < 0 || len < 0 || off > size || len > size - off) {
+    panic(message)
+  }
 }
 
 /** Panics unless `[off, off + len)` lies inside `buf`, and answers the window's end, `off + len`. */
-const hpackCheckedWindowEnd = (what: string, buf: u8[], off: i32, len: i32): i32 => {
-  const end: i32 = hpackWindowEnd(buf, off, len)
-  if (end < 0) {
-    hpackCheckWindow(what, buf, off, len)
-  }
-  return end
+const hpackCheckedWindowEnd = (message: string, buf: u8[], off: i32, len: i32): i32 => {
+  hpackCheckWindow(message, buf, off, len)
+  return hpackWindowEnd(buf, off, len)
 }
 
 /**
@@ -581,7 +583,7 @@ export class HpackHuffman {
  *   internal fields).
  */
 export const hpackHuffmanLength = (h: HpackHuffman, src: u8[], off: i32, len: i32): i32 => {
-  hpackCheckedWindowEnd("hpackHuffmanLength", src, off, len)
+  hpackCheckWindow("hpackHuffmanLength: the window is outside its buffer", src, off, len)
   // Unsigned: at most 30 bits for each of fewer than 2^31 octets, far below 2^64.
   let bits: u64 = 0
   // Widened, so `off + len` cannot wrap. The window check has already proved
@@ -618,7 +620,23 @@ export const hpackHuffmanLength = (h: HpackHuffman, src: u8[], off: i32, len: i3
  * @param out Where the coded bytes go: appended after what it holds, `hpackHuffmanLength` of them.
  */
 export const hpackHuffmanEncode = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void => {
-  hpackCheckedWindowEnd("hpackHuffmanEncode", src, off, len)
+  hpackCheckWindow("hpackHuffmanEncode: the window is outside its buffer", src, off, len)
+  hpackHuffmanAppend(h, src, off, len, out)
+}
+
+/**
+ * `hpackHuffmanEncode` with no window check, for a caller that checked the
+ * window before it wrote anything and has since pushed to an array the
+ * window may share: it codes only the octets of `src[off, off + len)` that
+ * lie inside `src`, so it cannot panic, and for a window inside `src` it
+ * appends what `hpackHuffmanEncode` does.
+ * @param h The code to encode with.
+ * @param src The octets to encode; only read.
+ * @param off Where the window starts, an index into `src`; a negative one codes nothing.
+ * @param len How many octets from `off` on to encode.
+ * @param out Where the coded bytes go, appended after what it holds.
+ */
+export const hpackHuffmanAppend = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void => {
   let acc: u64 = 0
   // Unsigned: fewer than eight waiting bits plus one code of at most 31, so it never wraps.
   let bits: u32 = 0
@@ -665,7 +683,7 @@ export const hpackHuffmanEncode = (h: HpackHuffman, src: u8[], off: i32, len: i3
  *   which only a table cut short (by writing its internal fields) allows.
  */
 export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): i32 => {
-  hpackCheckedWindowEnd("hpackHuffmanDecode", src, off, len)
+  hpackCheckWindow("hpackHuffmanDecode: the window is outside its buffer", src, off, len)
   // Unsigned, and `bits` never passes 30: the code is complete, so thirty bits always end a symbol,
   // and the row test below gives up before a 31st.
   let code: u32 = 0
@@ -743,7 +761,7 @@ export class HpackCursor {
   constructor(buf: u8[], off: i32, len: i32) {
     this.buf = buf
     this.pos = off
-    this.end = hpackCheckedWindowEnd("HpackCursor", buf, off, len)
+    this.end = hpackCheckedWindowEnd("HpackCursor: the window is outside its buffer", buf, off, len)
   }
 
   /**
@@ -753,7 +771,7 @@ export class HpackCursor {
   reset(buf: u8[], off: i32, len: i32): void {
     this.buf = buf
     this.pos = off
-    this.end = hpackCheckedWindowEnd("HpackCursor", buf, off, len)
+    this.end = hpackCheckedWindowEnd("HpackCursor: the window is outside its buffer", buf, off, len)
   }
 }
 
