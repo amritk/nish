@@ -1540,6 +1540,23 @@ const s8bEntropy = () =>
     }))
   )
 
+/** The changelog words of std panics downstream S0, `misuse` from `nish:panic`. */
+const MISUSE_PANIC = "an intentional panic the default rule allows"
+const misusePanic = () =>
+  ["tests/cases/misuse_panic.ts", "docs/cookbook/panic-misuse.ts", "tests/link/misuse_allowed/main.ts"].map(
+    (program) => ({
+      program,
+      file: "exit",
+      changelog: MISUSE_PANIC,
+      why: "the program imports `misuse` from `nish:panic`, which is new in this release, so the candidate compiles it and the reference refuses the import as an unknown builtin module",
+    }),
+  ).concat({
+    program: "tests/link/misuse_contract/main.ts",
+    file: "exit",
+    changelog: MISUSE_PANIC,
+    why: "the case compiles with `--deny-misuse` and imports `misuse` from `nish:panic`, both new in this release, so the candidate compiles it and the reference refuses the unknown flag",
+  })
+
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
 const exportedBindings = () =>
@@ -16135,6 +16152,7 @@ const DECLARED = [
   ...tryRandom(),
   ...s1Contracts(),
   ...s8bEntropy(),
+  ...misusePanic(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),

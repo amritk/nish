@@ -32,6 +32,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:unsafe`](../nish-unsafe.md) | unchecked access, wrapping arithmetic |
 | [`nish:async`](../nish-async.md) | tasks: spawn, await, wait, cancel |
 | [`nish:simd`](../nish-simd.md) | sixteen-byte vectors |
+| [`nish:panic`](../nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](../nish-fs.md)** exports `readFileSync`,
 `readFileSyncOrNull`, `readFileBytesSync`, `writeFileSync`,
@@ -584,6 +585,54 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
   and a line naming its replacement (`` `--wrapping` is gone ``,
   `tests/nish/cli.ts`): an opt-out is written at the site, where `--emit-checked`
   and the no-panic scope can see it.
+
+## `nish:panic`: a panic for misuse
+
+`misuse(message)` from `nish:panic` is a panic its author states no fixed
+program reaches: a caller passed a value the function's documentation rules
+out, and the value is written in the caller's own code. It ends the program
+exactly as `panic` does, and the only difference is what the
+[no-panic scope](semantics-decisions.md#the-no-panic-scope) makes of it.
+
+```ts
+import { misuse } from "nish:panic";
+
+export const pick = (mode: i32): i32 => {
+  if (mode === 0) return 10;
+  if (mode === 1) return 20;
+  misuse("pick: mode is 0 or 1");
+};
+```
+
+Reference: [`nish:panic`](../nish-panic.md).
+
+- **It lowers exactly like `panic`.** The message and a newline go to stderr,
+  then the program exits 1, through the same panic tail, and the call
+  terminates control flow, so a non-`void` function may end with it
+  (`tests/cases/misuse_panic`, whose `.c` driver runs the call in a child and
+  prints its message and exit status). Its argument must be a `string`.
+- **It is a `misuse` site the default rule allows.** `--emit-panics` lists
+  each call as `{"kind":"misuse",…,"allowed":true}`, a module in the scope
+  may hold one, and a call from the scope into a function whose only unproven
+  sites are `misuse` sites is not a `call` site (NL2458 is not raised;
+  `tests/link/misuse_allowed`).
+- **`--deny-misuse` refuses it again**: under the flag a `misuse` site is an
+  unproven site like any other, NL2457 in a module of the scope and NL2458 at
+  a call into one from the scope (`tests/link/misuse_denied`). The flag
+  changes no byte of the IR.
+- **The import is the opt-in.** `misuse` is called only through
+  `import { misuse } from "nish:panic"`, so each module whose panics the
+  scope allows says so at its top. The global spelling `tsc` accepts is
+  refused, scope or not. Any package may import it; it reaches no
+  capability.
+- **It is not for input.** A panic that a file, the network, the terminal, the
+  environment or an argument can reach is not misuse: it stays proven away,
+  or the function returns a `Result`. `misuse` is only for a panic a fixed
+  program can never reach, whatever its input, so a program that passes its
+  own tests cannot meet one in the field.
+- `--emit-ts` writes the import as the runtime's `panic`, so the emitted
+  program ends the same way. `runtime/nish.mjs` does not answer `nish:panic`
+  yet, so a `.ts` file run directly under Node cannot import it.
 
 ## `nish:simd`: sixteen-byte vectors
 
