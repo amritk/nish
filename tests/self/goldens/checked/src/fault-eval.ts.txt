@@ -526,18 +526,18 @@ function evaluateFault(program: CheckedProgram | null, f64Mode: boolean, f: Func
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FaultRun.call
   escaping: arg f64Mode
-  calls: FaultRun.call FaultRun.constructor nish_str_concat nish_str_new recordFaultEval
+  calls: FaultRun.call FaultRun.constructor nish_alloc_struct nish_array_grow nish_str_new recordFaultEval
   pointer program: size=928 writesThrough=true captured=true passedTo=FaultRun.constructor#1
   pointer f: size=336 writesThrough=false captured=false passedTo=FaultRun.call#1 recordFaultEval#2
   pointer arg: size=48 writesThrough=true captured=true passedTo=recordFaultEval#3
-  stackSites=2 stackLocals=1
+  stackSites=3 stackLocals=2
   local +0:9 run: FaultRun (const)
   callee +0:15 new FaultRun -> @FaultRun.constructor
   local +1:9 out: FaultValue | null (const)
   callee +1:15 FaultRun.call -> @FaultRun.call
   local +2:7 answer: string | null (let)
   local +6:9 length: i32 (const)
-  local +8:9 file: string (let)
+  local +8:11 units: string[] (const)
   local +9:14 i: i32 (let)
   callee +12:5 recordFaultEval -> @recordFaultEval
 function emitFaultEvals(file: string): boolean -> @emitFaultEvals [exported]
@@ -547,15 +547,15 @@ function emitFaultEvals(file: string): boolean -> @emitFaultEvals [exported]
   local +1:12 i: i32 (let)
 function literalSource(node: Node): string -> @literalSource
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: jsonQuote literalSource nish_str_concat nish_str_eq
+  calls: jsonQuote literalSource nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq
   pointer node: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   local +0:11 inner: string (const)
   callee +0:19 literalSource -> @literalSource
   local +7:11 inner: string (const)
   callee +7:19 literalSource -> @literalSource
   callee +11:12 jsonQuote -> @jsonQuote
-  local +19:7 fields: string (let)
+  local +19:9 fields: string[] (const)
   local +20:14 property: Node (const)
   local +21:11 value: string (const)
   callee +23:11 literalSource -> @literalSource

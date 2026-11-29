@@ -893,11 +893,11 @@ export const evaluateFault = (
   }
   const length = FAULT_EVALS_FILE[0]
   if (length > 0) {
-    let file = ""
+    const units: string[] = []
     for (let i: i32 = 1; i <= length && i < FAULT_EVALS_FILE.length; i++) {
-      file = file + String.fromCharCode(FAULT_EVALS_FILE[i])
+      units.push(String.fromCharCode(FAULT_EVALS_FILE[i]))
     }
-    recordFaultEval(file, f64Mode, f, arg, answer)
+    recordFaultEval(units.join(""), f64Mode, f, arg, answer)
   }
   return answer
 }
@@ -949,7 +949,7 @@ const literalSource = (node: Node): string => {
   if (node.kind !== NodeKind.Object) {
     return ""
   }
-  let fields = ""
+  const fields: string[] = []
   for (const property of node.children) {
     const value =
       property.kind === NodeKind.Property && property.children.length === 1
@@ -958,9 +958,9 @@ const literalSource = (node: Node): string => {
     if (value.length === 0) {
       return ""
     }
-    fields = `${fields}${fields.length > 0 ? ", " : ""}${property.text}: ${value}`
+    fields.push(`${property.text}: ${value}`)
   }
-  return `{ ${fields} }`
+  return `{ ${fields.join(", ")} }`
 }
 
 /** Appends one `--emit-fault-evals` line to `file`: `f` run on `arg` answered `answer`. */
