@@ -45359,9 +45359,11 @@ if (selects("fault-eval")) {
           return /Fault\b/.test(text) || [...text.matchAll(/from "(nish\/[^"]+)"/g)].some((m) => reaches(m[1]))
         })
       )
-    // No corpus program hands a std limits guard a literal in its own module,
-    // and a caller elsewhere answers unknown, so each is reached by a copy of
-    // its module with a call appended.
+    // No corpus program hands routerLimitsFault a literal in its own module,
+    // and a caller elsewhere answers unknown, so it is reached by a copy of
+    // its module with calls appended. handlerLimitsFault has no compile-time
+    // answer at all: its argument is a `new HandlerLimits()`, which the
+    // evaluator does not read (docs/wp96-fault-eval.md).
     const seedDir = path.join(dir, "seed")
     fs.mkdirSync(seedDir, { recursive: true })
     const seeds = [
@@ -45369,7 +45371,6 @@ if (selects("fault-eval")) {
         "routerCheckLimits({ maxPatternBytes: 1024, maxSegments: 32, maxParams: 16, maxRoutes: 4096, maxMethods: 16 })",
         "routerCheckLimits({ maxPatternBytes: 1024, maxSegments: 0, maxParams: 16, maxRoutes: 4096, maxMethods: 16 })",
       ]],
-      ["std/net/handler.ts", ["handlerCheckLimits(new HandlerLimits())"]],
     ]
     const origin = new Map()
     for (const [file, calls] of seeds) {
@@ -45477,7 +45478,7 @@ if (selects("fault-eval")) {
     const compared = results.flat()
     const wrong = compared.filter((c) => c.native !== c.record.answer)
     const names = [...new Set(compared.filter((c) => !c.record.planted && c.native === c.record.answer).map((c) => c.record.function))].sort()
-    const required = ["routerLimitsFault", "handlerLimitsFault", "atomicArrayLengthFault"]
+    const required = ["routerLimitsFault", "atomicArrayLengthFault", "httpBodyDecoderFault", "http3ServerSizeFault"]
     check(
       `fault-eval: each of ${known.length} known compile-time fault answers from ${jobs.length} compiles equals the compiled F run natively on the same argument`,
       known.length > 0 && wrong.length === 1 && wrong[0].record.planted === true,
