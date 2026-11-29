@@ -418,8 +418,6 @@ export const tlsTrafficIv = (suite: i32, trafficSecret: Secret<u8[]>): Secret<u8
  * connection with `reset` allocates nothing that outlives a call.
  */
 export class TlsTranscript {
-  /** 32 for SHA-256, 48 for SHA-384. */
-  private hashLength: i32
   private sha256: Sha256
   private sha384: Sha384
   /** Never fed: the initial hash values `reset` copies from. */
@@ -428,6 +426,8 @@ export class TlsTranscript {
   /** Where `hashInto` finishes a copy of the running hash, so that the transcript goes on. */
   private twin256: Sha256
   private twin384: Sha384
+  /** 32 for SHA-256, 48 for SHA-384. */
+  private hashLength: i32
   /** Set when a SHA-256 `update` was refused a window; `reset` clears it. */
   private wasRefused: boolean
 

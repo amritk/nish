@@ -27024,12 +27024,6 @@ const DECLARED = [
     changelog: S5_CRYPTO_BASE64,
     why: "base64Encode answers string | null, so checkBoth narrows its answer with !== null before comparing it",
   },
-  {
-    program: "tests/link/crypto_sha256_update_after_digest_denied/main.ts",
-    file: "exit",
-    changelog: S5_CRYPTO_BASE64,
-    why: "a test program new with this change that compiles with --deny-misuse, a flag the 0.50.0 seed does not know, so the reference refuses it",
-  },
   ...["main.ll"].map((file) => ({
     program: "tests/link/crypto_sha256_update_proven/main.ts",
     file,
@@ -27048,6 +27042,46 @@ const DECLARED = [
     changelog: S5_CRYPTO_BASE64,
     why: "Sha256.update's two refusals answer false in place of panicking; rsa-sign.ts hashes through Sha256, and the candidate writes rsa-sign.ll for this bench where the reference does not",
   },
+  ...[
+    "tests/link/crypto_hmac_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_hmac_sha256_window/main.ts",
+    "tests/link/crypto_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_sha256_window/main.ts",
+    "tests/link/crypto_sha256_window_wrap/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update and HmacSha256.update answer a boolean in place of void, so the program prints that answer in a template literal; the reference's update is void, and it refuses the void hole",
+  })),
+  {
+    program: "tests/link/net_quic_reset_token_window/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; quicConnResetTokenInto answers a boolean, and the reference's answers void, so it refuses the boolean binding",
+  },
+  {
+    program: "tests/link/net_tls_transcript_refused/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; it calls TlsTranscript.refused, which the reference's std/net/tls/schedule.ts does not have",
+  },
+  {
+    program: "tests/link/std_base64_negative_length/main.ts",
+    file: "main.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64EncodedLength answers -1 for a negative length in place of panicking, so main.ll declares it with the attributes of a function that returns and writes nothing, and its attribute groups renumber",
+  },
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_tls_record_pool_spent/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: S5_CRYPTO_BASE64,
+    why: "TlsTranscript gains its wasRefused flag, laid out after the hashers with hashLength, so the struct the header declares for it changes",
+  })),
 ]
 
 /**

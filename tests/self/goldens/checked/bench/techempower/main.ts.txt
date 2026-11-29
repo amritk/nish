@@ -20352,15 +20352,15 @@ const TLS_IV_SIZE: i32 = 12 [exported]
 const TLS_SCHEDULE_FROM: i32 = 0
 const TLS_EMPTY_HASH_SHA256: string = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 const TLS_EMPTY_HASH_SHA384: string = "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"
-struct TlsTranscript (class) size=64 align=8 exported
-  field hashLength: i32 index=0 offset=0
-  field sha256: Sha256 index=1 offset=8
-  field sha384: Sha384 index=2 offset=16
-  field fresh256: Sha256 index=3 offset=24
-  field fresh384: Sha384 index=4 offset=32
-  field twin256: Sha256 index=5 offset=40
-  field twin384: Sha384 index=6 offset=48
-  field wasRefused: boolean index=7 offset=56
+struct TlsTranscript (class) size=56 align=8 exported
+  field sha256: Sha256 index=0 offset=0
+  field sha384: Sha384 index=1 offset=8
+  field fresh256: Sha256 index=2 offset=16
+  field fresh384: Sha384 index=3 offset=24
+  field twin256: Sha256 index=4 offset=32
+  field twin384: Sha384 index=5 offset=40
+  field hashLength: i32 index=6 offset=48
+  field wasRefused: boolean index=7 offset=52
   constructor -> @nish.TlsTranscript.constructor
   method reset -> @nish.TlsTranscript.reset
   method update -> @nish.TlsTranscript.update
@@ -20585,7 +20585,7 @@ function TlsTranscript.constructor(this: TlsTranscript, hashLength: i32): void -
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: hashLength
   calls: nish.Sha256.constructor nish.Sha384.constructor nish_alloc_struct
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:19 new Sha256 -> @nish.Sha256.constructor
   callee +1:19 new Sha384 -> @nish.Sha384.constructor
@@ -20598,7 +20598,7 @@ function TlsTranscript.reset(this: TlsTranscript, hashLength: i32): void -> @nis
   sharedWrite: +0:5
   escaping: hashLength
   calls: nish.hmacCopySha256 nish.hmacCopySha384
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +2:5 hmacCopySha256 -> @nish.hmacCopySha256
   callee +3:5 hmacCopySha384 -> @nish.hmacCopySha384
@@ -20607,7 +20607,7 @@ function TlsTranscript.update(this: TlsTranscript, data: u8[], off: i32, len: i3
   sharedWrite: +0:7
   escaping: len off
   calls: nish.Sha256.update nish.Sha384.update
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha384.update#1 nish.Sha256.update#1
   stackSites=0 stackLocals=0
   callee -2:7 Sha384.update -> @nish.Sha384.update
@@ -20615,18 +20615,18 @@ function TlsTranscript.update(this: TlsTranscript, data: u8[], off: i32, len: i3
 function TlsTranscript.refuse(this: TlsTranscript): void -> @nish.TlsTranscript.refuse [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function TlsTranscript.refused(this: TlsTranscript): boolean -> @nish.TlsTranscript.refused [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsTranscript.tryUpdate(this: TlsTranscript, data: u8[], off: i32, len: i32): boolean -> @nish.TlsTranscript.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha384.tryUpdate
   escaping: len off
   calls: nish.Sha256.tryUpdate nish.Sha384.tryUpdate
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha384.tryUpdate#1 nish.Sha256.tryUpdate#1
   stackSites=0 stackLocals=0
   callee +0:9 Sha384.tryUpdate -> @nish.Sha384.tryUpdate
@@ -20635,7 +20635,7 @@ function TlsTranscript.hashInto(this: TlsTranscript, out: u8[], at: i32): void -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Sha256.digest nish.Sha384.digest nish.hmacCopySha256 nish.hmacCopySha384 nish_arena_mark nish_arena_release
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -15:9 digest: u8[] (let)
@@ -20649,7 +20649,7 @@ function TlsTranscript.hash(this: TlsTranscript): u8[] -> @nish.TlsTranscript.ha
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTranscript.hashInto
   calls: nish.TlsTranscript.hashInto nish.tlsHashZeros
-  pointer this: size=64 writesThrough=false captured=false passedTo=nish.TlsTranscript.hashInto#0
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.TlsTranscript.hashInto#0
   stackSites=0 stackLocals=0
   local +0:11 length: i32 (const)
   local +1:11 out: u8[] (const)
@@ -20659,7 +20659,7 @@ function TlsTranscript.restartWithMessageHash(this: TlsTranscript): void -> @nis
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTranscript.hashInto
   calls: nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.update
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.update#0 nish.TlsTranscript.update#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.update#0 nish.TlsTranscript.update#0
   stackSites=1 stackLocals=1
   local +0:11 first: u8[] (const)
   callee +1:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
@@ -20672,7 +20672,7 @@ function TlsTranscript.tryRestartWithMessageHash(this: TlsTranscript): boolean -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTranscript.hashInto
   calls: nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.tryUpdate
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.tryUpdate#0 nish.TlsTranscript.tryUpdate#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.tryUpdate#0 nish.TlsTranscript.tryUpdate#0
   stackSites=1 stackLocals=1
   local +0:11 first: u8[] (const)
   callee +1:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
