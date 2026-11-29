@@ -1,1 +1,4 @@
+update: true
 digest: 32 bytes
+update after digest: false
+updateAll after digest: false

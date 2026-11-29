@@ -863,7 +863,7 @@ const tlsFinishedVerifyDataInto: (
   hashOff: i32,
   out: u8[],
   at: i32,
-) => void
+) => boolean
 ```
 
 <scalar-field name="kdf" type="HkdfScratch" required>
@@ -905,6 +905,14 @@ Where `verify_data` is written. It goes on the wire, so it is plain.
 <scalar-field name="at" type="i32" required>
 
 Where in `out` the HashLen bytes of `verify_data` start.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once `verify_data` is written; `false` when a SHA-256
+  `transcriptHash` window lies outside its array, and what `out` holds is
+  not a `verify_data` to send or accept.
 
 </scalar-field>
 
@@ -1576,8 +1584,8 @@ class TlsTranscript
 | --- | --- |
 | `new TlsTranscript(hashLength: i32)` | Makes an empty transcript and all six of its hashers, once, so that `reset` can reuse them. |
 | `hash(): u8[]` | The transcript hash of everything absorbed so far, in a fresh array; the transcript goes on. |
-| `restartWithMessageHash(): void` | Replaces the transcript so far, which must be exactly the first ClientHello, by `message_hash` (type 254, a 24-bit length of HashLen, then Hash(ClientHello1)), as RFC 8446 §4.4.1 has a server do before it absorbs its HelloRetryRequest. |
-| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`, a whole handshake message or part of one. |
+| `restartWithMessageHash(): void` | Replaces the transcript so far, which must be exactly the first ClientHello, by `message_hash` (type 254, a 24-bit length of HashLen, then Hash(ClientHello1)), as RFC 8446 §4.4.1 has a server do before it absorbs its HelloRetryRequest. A refusal marked while ClientHello1 was absorbed stays marked, so the Finished check still fails closed. |
+| `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`, a whole handshake message or part of one. A window outside `data` absorbs nothing and marks the transcript `refused`, so that the handshake fails closed at its Finished check. |
 
 ## Constants
 
