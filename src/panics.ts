@@ -554,6 +554,19 @@ const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExp
       targets.add(target.name)
     }
   }
+  // Contracts given as a function argument (`apply(copyBytes, n)`): the instance's call
+  // names one function for every caller, so it stays all or nothing.
+  const passed = new StringSet()
+  for (const unit of units) {
+    for (const sig of unit.program.functions) {
+      const instance = sig.instance
+      if (instance !== null) {
+        for (const fn of instance.functionArgs) {
+          passed.add(fn.name)
+        }
+      }
+    }
+  }
   const held: FunctionSig[] = []
   // Contracts some call leaves unproven, whose proven calls still hold them.
   const split = new StringSet()
@@ -571,7 +584,7 @@ const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExp
       ) {
         if (!unproven.has(sig.name)) {
           held.push(sig)
-        } else if (sig.preconditionForward === null && !targets.has(sig.name)) {
+        } else if (sig.preconditionForward === null && !targets.has(sig.name) && !passed.has(sig.name)) {
           split.add(sig.name)
           for (const site of f.panicSites) {
             if (!site.proven && !isCallSite(site) && heldBy(sig, site.node)) {

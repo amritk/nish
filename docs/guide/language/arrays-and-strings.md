@@ -151,7 +151,9 @@ its own loop that calls it directly. Three things differ from JavaScript:
   `--allow-panics` a bad range stops the program. A negative
   index does not count from the end, and an end past the length is not
   clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
-  from `start` to the end.
+  from `start` to the end. The range check is the caller's: `--emit-panics`
+  lists it at your call, so a call you proved shows no `std/array.ts` site,
+  and one you did not shows its own.
 
 ### Walking an array
 

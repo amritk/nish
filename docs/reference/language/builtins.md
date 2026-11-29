@@ -3798,9 +3798,13 @@ or the program **panics** with
 JavaScript counts a negative index from the end and clamps the rest. It
 takes zero to two arguments (NL2699), each a `number`, where `s.slice` takes
 any integer type. It works on a `readonly T[]`, and the copy is a mutable
-`T[]`.
+`T[]`. The range check is a caller contract: `--emit-panics` lists it as the
+caller's `slice` site, at the call, so a proven caller sees no `std/array.ts`
+site and an unproven one sees its own, for `xs.slice(start)` too.
 
-- *Tests:* `arr_slice`, `arr_slice_bounds`; `reject_arr_slice_args`.
+- *Tests:* `arr_slice`, `arr_slice_bounds`; `reject_arr_slice_args`;
+  `tests/link/std_array_slice_proven`, `std_array_slice_unproven`,
+  `std_array_slice_from_unproven`.
 
 **`s.length`** is a `number`, the UTF-8 byte length.
 
