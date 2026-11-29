@@ -32,7 +32,7 @@ len)`, the output goes into `out` from `at`, and the answer is where the output
 ends. Build the compressor once and keep it — it holds its tables, about
 330 KB — and a call allocates nothing:
 
-<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room) -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/compress/checksum.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate";
@@ -111,7 +111,7 @@ negative error code and never panics:
 | `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE` | gzip's header, CRC-32 or length is wrong, or something other than another gzip member follows one |
 | `ZLIB_ERR_HEADER`, `ZLIB_ERR_ADLER`, `ZLIB_ERR_DICTIONARY` | zlib's header or Adler-32 is wrong, or the stream needs a preset dictionary |
 
-<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room) -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/compress/checksum.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_ERR_OUTPUT_LIMIT, DEFLATE_FAST } from "nish/compress/deflate";
@@ -244,7 +244,7 @@ output has no room for it yet (`H1_WRITE` says when to call again) and
 hold. On HTTP/2 and HTTP/3, read the field yourself and add the fields the
 compressor builds:
 
-<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts` and `std/compress/deflate.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`, `std/compress/deflate.ts` and `std/compress/checksum.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST } from "nish/compress/deflate";
@@ -348,7 +348,7 @@ about a third larger. Larger bodies use the level you gave. To force one
 encoder for every size, set `encoder` to `HTTP_ENCODER_FIXED` or
 `HTTP_ENCODER_LEVEL`.
 
-<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts` and `std/compress/deflate.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`, `std/compress/deflate.ts` and `std/compress/checksum.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST } from "nish/compress/deflate";
