@@ -7447,7 +7447,8 @@ if (dealtHere("stdPanics")) {
 // every function of every module the program compiles, reached or not, which
 // is what a downstream `no-panic` job counts. The open sites std still holds
 // are pinned in tests/downstream-report/known.json, one entry per site (its
-// `module:line:col`, kind and function, and the `owner` that clears it), and
+// `module:line:col`, kind and function, a call's callee and route, and the
+// `owner` that clears it), and
 // the report's open sites must equal it: a new one fails, and so does a fixed
 // one until its entry goes, so the list only shrinks to empty.
 if (dealtHere("downstreamReport")) {
@@ -7459,7 +7460,7 @@ if (dealtHere("downstreamReport")) {
   const built = await spawnAsync(
     NISH,
     [path.join("tests", "downstream-report", "main.ts"), "--emit-panics", report, "--json", "-o", `${dir}/`, "--link", exe],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf8", timeout: 600_000 }
   )
   const diagnostics = built.stdout
     .split("\n")
@@ -7469,34 +7470,43 @@ if (dealtHere("downstreamReport")) {
   const errors = diagnostics.filter((d) => d.severity === "error").map((d) => `${d.file}:${d.line}:${d.column} ${d.code}`)
   // The site kinds a downstream report may hold. Stage s7 drops the `allowed` clause.
   const open = (site) => site.kind !== "oom" && site.proven !== true && site.allowed !== true
-  const sites = new Set()
+  // Two route-fallback calls in one function share the callee declaration's
+  // position, so a call's key carries its callee and route as well.
+  const key = (site, kind, fn, callee, via) =>
+    `${site} ${kind} ${fn}${callee === undefined ? "" : ` -> ${callee}`}${via === undefined ? "" : ` via ${via}`}`
+  const reported = []
   if (fs.existsSync(report)) {
     for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
       for (const site of fn.panics) {
         if (fn.module.startsWith("std/") && open(site)) {
-          sites.add(`${fn.module}:${site.line}:${site.column} ${site.kind} ${fn.name}`)
+          reported.push(key(`${fn.module}:${site.line}:${site.column}`, site.kind, fn.name, site.callee, site.via))
         }
       }
     }
   }
+  const sites = new Set(reported)
   const entries = JSON.parse(fs.readFileSync(path.join(root, "tests", "downstream-report", "known.json"), "utf8")).open
-  const known = entries.map((e) => `${e.site} ${e.kind} ${e.function}`)
+  const known = entries.map((e) => key(e.site, e.kind, e.function, e.callee, e.via))
+  const twice = (keys) => keys.filter((k, i) => keys.indexOf(k) !== i)
+  const duplicated = [...twice(reported).map((k) => `report: ${k}`), ...twice(known).map((k) => `known.json: ${k}`)]
   // Each entry names who clears it, and an unowned one says why none does.
   const unowned = entries
     .filter((e) => !["#2493", "#2500", "#2501", "s7", "unowned"].includes(e.owner) || (e.owner === "unowned" && !e.reason))
-    .map((e) => `${e.site} ${e.kind} ${e.function} owner ${e.owner}${e.reason ? "" : ", no reason"}`)
+    .map((e) => `${key(e.site, e.kind, e.function, e.callee, e.via)} owner ${e.owner}${e.reason ? "" : ", no reason"}`)
   const added = [...sites].filter((s) => !known.includes(s)).sort()
   const fixed = fs.existsSync(report) ? known.filter((s) => !sites.has(s)) : []
-  const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : undefined
+  // A hang fails the check instead of holding the shard.
+  const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 30_000 }) : undefined
   check(
     "std: a downstream program's --emit-panics report holds no unproven non-oom std site",
-    built.status === 0 && fs.existsSync(report) && refused.length === 0 && added.length === 0 && fixed.length === 0 && unowned.length === 0 && ran?.status === 0,
+    built.status === 0 && fs.existsSync(report) && refused.length === 0 && added.length === 0 && fixed.length === 0 && unowned.length === 0 && duplicated.length === 0 && ran?.status === 0,
     [
       `build exit ${built.status}, ${refused.length} NL2458, ${fs.existsSync(report) ? "report written" : "no report"}`,
       ...errors,
       ...added.map((s) => `open, not in tests/downstream-report/known.json: ${s}`),
       ...fixed.map((s) => `fixed, drop it from tests/downstream-report/known.json: ${s}`),
       ...unowned.map((s) => `no valid owner in tests/downstream-report/known.json: ${s}`),
+      ...duplicated.map((s) => `the same key twice, in ${s}`),
       ran === undefined ? "not run" : `run ${shown(ran)}`,
       built.stderr,
     ].join("\n")
