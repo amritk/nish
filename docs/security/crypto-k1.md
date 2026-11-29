@@ -381,7 +381,9 @@ length outside HKDF-Expand-Label's bounds) stay. `tests/std-panics.json` holds
 the counts. Superseded for `Sha256` and `HmacSha256` by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471), where a bad
 `update` window, `update` after `digest` and a bad `HmacSha256.digestInto`
 window answer instead; the stated panics stay for SHA-384, SHA-512, their
-HMACs, the scratch classes and HKDF.
+HMACs, the scratch classes and HKDF. Superseded by the [KDF S1 addendum](#addendum-sha-512384-and-hmac-answer-their-refusals-kdf-s1-2517): SHA-384,
+SHA-512, their HMACs and the HMAC scratch classes answer too, and only HKDF
+keeps its stated panics.
 
 Two findings change:
 
@@ -409,7 +411,8 @@ finished too. `update` after `digest` still panics. Tests: the
 `crypto_sha256_digest_into_*` programs and `crypto_sha256_copy_after_digest`.
 Superseded by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471): `update` after `digest` answers `false` and absorbs
 nothing (`crypto_sha256_update_after_digest`, exit 0). `Sha512` and `Sha384`
-still panic there.
+still panic there. Superseded by the [KDF S1 addendum](#addendum-sha-512384-and-hmac-answer-their-refusals-kdf-s1-2517): they answer `false` there too
+(`crypto_sha512_spent`, exit 0).
 
 Kept, because the prover cannot bound an array length wider than 16 bits
 without a change to `src/`: the dk array in `pbkdf2HmacSha256Exposed`
@@ -461,7 +464,8 @@ answers too. Each row is one behaviour, before and after, and the
 HMACs are unchanged and still panic (`crypto_hmac_sha384_window`,
 `crypto_hmac_sha384_digest_twice`, `crypto_hmac_sha512_digest_twice`), and
 their `tests/std-panics.json` and `bench/instructions.json` rows are as
-before.
+before. Superseded by the [KDF S1 addendum](#addendum-sha-512384-and-hmac-answer-their-refusals-kdf-s1-2517): those HMACs answer their refusals, and
+the three programs exit 0.
 
 | Behaviour | Before | After | Check |
 | --- | --- | --- | --- |
@@ -502,3 +506,30 @@ either check its answer or pass a window fixed by the array they made:
   `hashLength` hash it made), and the HMAC, HKDF, RSA-sign and SCRAM sites
   that feed a key block, a pad or a digest of their own fixed size.
 
+## Addendum: SHA-512/384 and HMAC answer their refusals (KDF S1, #2517)
+
+`Sha512` and `Sha384` answer `false` where they panicked: `update`,
+`tryAbsorbAll` and `absorbAll` over a window outside its array, and
+`update` after `digest`. They absorb nothing on a refusal, so `HmacSha384`
+and `HmacSha512`, whose inner and outer hashers are those, answer too, and
+so do the HMAC scratch classes' `begin`, `update` and `finishInto`. A second
+`digest` of an HMAC gives an empty tag. HKDF keeps its stated panics, which
+the next stage of #2517 takes. Each row names the `tests/link` case
+(exit 0) that pins it.
+
+| Behaviour | Before | After | Check |
+| --- | --- | --- | --- |
+| `Sha512.update` over a window outside its array | panicked | answers `false` and absorbs nothing | `crypto_sha512_window`, `crypto_sha512_window_wrap` |
+| `Sha384.update` after `digest` | panicked | answers `false`; the digest is unchanged | `crypto_sha512_spent` |
+| `Sha512Engine.absorbAll` and `tryAbsorbAll` after `digest` | panicked | answer `false` and absorb nothing | `crypto_sha512_absorb_all_spent` |
+| `HmacSha384.update` over a bad window | panicked in the inner hasher | answers `false`; the tag is the bytes absorbed before it | `crypto_hmac_sha384_window` |
+| `HmacSha384.update` after `digest` | panicked | answers `false` | `crypto_hmac_sha384_update_after_digest` |
+| A second `HmacSha384` or `HmacSha512` `digest` | panicked | an empty tag | `crypto_hmac_sha384_digest_twice`, `crypto_hmac_sha512_digest_twice` |
+| `HmacSha512.update` over a bad window, and after `digest` | panicked | answers `false` | `crypto_hmac_sha512_refusals` |
+| The SHA-384 HMAC scratch class's `update` over a bad window, and after `finishInto` | panicked | answers `false` | `crypto_hmac_scratch_sha384_update_refusals` |
+| The HMAC scratch classes' key and tag windows | panicked | answer `false` | the `crypto_hmac_scratch_*_window` programs |
+
+`crypto_sha512_update_proven` builds those calls under the default rule, with
+no flag, and its `expected.panics` pins `std/crypto/sha512.ts` with no site
+the report counts. `crypto_sha512_tls_refusals` still builds with
+`--allow-panics`, for `HkdfScratch`, which stays with HKDF.
