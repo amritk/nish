@@ -281,16 +281,25 @@ const crc32Walk = (t: u32[], bt: u32[], crc: u32, buf: u8[], off: i32, len: i32)
 }
 
 /**
- * The CRC-32 of `buf[off .. off + len)`. It builds a `Crc32` for the one
- * call, which costs about as much as checksumming 5 KB: keep a `Crc32` for
- * anything repeated. A window outside `buf` panics.
+ * The CRC-32 of `buf[off .. off + len)`, or -1 for a window outside `buf`.
+ * It builds a `Crc32` for the one call, which costs about as much as
+ * checksumming 5 KB: keep a `Crc32` for anything repeated. It answers rather
+ * than panics, so a program that calls it builds under the default no-panic
+ * rule.
  *
  * @param buf The array that holds the bytes to checksum.
  * @param off Where in `buf` the bytes start.
  * @param len How many bytes to checksum; 0 answers 0.
- * @returns The CRC-32 of the window, the value gzip's trailer carries.
+ * @returns The CRC-32 of the window, the value gzip's trailer carries, as a
+ *   u32 widened to i64; or -1 when `off` or `len` is negative or the window
+ *   runs past `buf`'s end.
  */
-export const crc32 = (buf: u8[], off: i32, len: i32): u32 => new Crc32().update(toU32(0), buf, off, len)
+export const crc32 = (buf: u8[], off: i32, len: i32): i64 => {
+  if (off < 0 || len < 0 || off > toI32(buf.length) - len) {
+    return -1
+  }
+  return new Crc32().ofRange(buf, off, toI32(toI64(off) + toI64(len)))
+}
 
 /**
  * The Adler-32 of the bytes `adler` was the Adler-32 of, followed by
@@ -352,14 +361,23 @@ const adler32Walk = (adler: u32, buf: u8[], off: i32, len: i32): u32 => {
 }
 
 /**
- * The Adler-32 of `buf[off .. off + len)`. A window outside `buf` panics.
+ * The Adler-32 of `buf[off .. off + len)`, or -1 for a window outside `buf`.
+ * It answers rather than panics, so a program that calls it builds under the
+ * default no-panic rule.
  *
  * @param buf The array that holds the bytes to checksum.
  * @param off Where in `buf` the bytes start.
  * @param len How many bytes to checksum; 0 answers 1.
- * @returns The Adler-32 of the window, the value zlib's trailer carries.
+ * @returns The Adler-32 of the window, the value zlib's trailer carries, as
+ *   a u32 widened to i64; or -1 when `off` or `len` is negative or the
+ *   window runs past `buf`'s end.
  */
-export const adler32 = (buf: u8[], off: i32, len: i32): u32 => adler32Update(toU32(1), buf, off, len)
+export const adler32 = (buf: u8[], off: i32, len: i32): i64 => {
+  if (off < 0 || len < 0 || off > toI32(buf.length) - len) {
+    return -1
+  }
+  return toI64(adler32Walk(toU32(1), buf, off, len))
+}
 
 /**
  * `adler32` over `buf[off .. end)`, a range given by its two ends, or -1 for

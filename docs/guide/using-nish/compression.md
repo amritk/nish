@@ -453,6 +453,21 @@ build once, and `crc32` for a one-off) and Adler-32 (`adler32`,
 pieces: start CRC-32 from 0 and Adler-32 from 1. Neither is a cryptographic
 hash; use [`nish/crypto`](standard-library.md#nishcrypto) for that.
 
+The one-off `crc32(buf, off, len)` and `adler32(buf, off, len)` answer an
+`i64`: the checksum widened, or -1 when `off` or `len` is negative or the
+window runs past `buf`'s end. They never panic, so a program that calls them
+builds under the default no-panic rule. Check for -1, then take the value
+with `toU32` to continue it with `Crc32.update` or `adler32Update`, which
+still panic on a bad window:
+
+```ts
+const sum: i64 = adler32(buf, 0, n)
+if (sum < 0) {
+  return -1
+}
+const running: u32 = adler32Update(toU32(sum), more, 0, m)
+```
+
 A native build on a CPU with the instructions for it computes CRC-32 there:
 PCLMULQDQ on x86-64, the ARMv8 CRC32 instructions on AArch64. The binary
 still runs on any CPU of its target, because the choice is made when the

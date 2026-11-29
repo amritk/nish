@@ -346,11 +346,11 @@ export const main = (): number => {
 
   // --- Checksums --------------------------------------------------------------
   const check: u8[] = ascii("123456789")
-  t.ok("crc32: the check value of 123456789 is cbf43926", crc32(check, 0, 9) === toU32(CRC_CHECK))
-  t.ok("crc32: of nothing is 0", crc32(check, 0, 0) === toU32(0))
-  t.ok("adler32: the check value of 123456789 is 091e01de", adler32(check, 0, 9) === toU32(0x091e01de))
-  t.ok("adler32: of nothing is 1", adler32(check, 0, 0) === toU32(1))
-  t.ok("crc32: of a window", crc32(ascii("xx123456789yy"), 2, 9) === toU32(CRC_CHECK))
+  t.ok("crc32: the check value of 123456789 is cbf43926", crc32(check, 0, 9) === CRC_CHECK)
+  t.ok("crc32: of nothing is 0", crc32(check, 0, 0) === 0)
+  t.ok("adler32: the check value of 123456789 is 091e01de", adler32(check, 0, 9) === 0x091e01de)
+  t.ok("adler32: of nothing is 1", adler32(check, 0, 0) === 1)
+  t.ok("crc32: of a window", crc32(ascii("xx123456789yy"), 2, 9) === CRC_CHECK)
   {
     const big: u8[] = noise(rng, 100003)
     const crc = new Crc32()
@@ -389,7 +389,7 @@ export const main = (): number => {
       }
     }
     t.ok("crc32: every length, braided or not, is the bitwise definition", agree)
-    t.ok("adler32: pieces of random lengths equal the whole", adler === adler32(big, 0, 100003))
+    t.ok("adler32: pieces of random lengths equal the whole", toI64(adler) === adler32(big, 0, 100003))
     // Adler-32's sums wrap past 5552 bytes of 0xff without reduction.
     const ones: u8[] = new Array<u8>(20000)
     ones.fill(255)
@@ -399,7 +399,7 @@ export const main = (): number => {
       s1 = (s1 + 255) % 65521
       s2 = (s2 + s1) % 65521
     }
-    t.ok("adler32: 20000 bytes of ff against the definition", toI64(adler32(ones, 0, 20000)) === s2 * 65536 + s1)
+    t.ok("adler32: 20000 bytes of ff against the definition", adler32(ones, 0, 20000) === s2 * 65536 + s1)
   }
 
   // --- Round trips ------------------------------------------------------------
@@ -603,7 +603,7 @@ export const main = (): number => {
       full.push(c)
     }
     full.push(0)
-    const hcrc: u32 = crc32(full, 0, toI32(full.length)) & 0xffff
+    const hcrc: u32 = toU32(crc32(full, 0, toI32(full.length))) & 0xffff
     full.push(toU8(hcrc & 255))
     full.push(toU8(hcrc >>> 8))
     const headerLength: i32 = toI32(full.length)
