@@ -1680,8 +1680,10 @@ callee's (`caller_contract_rest_overflow`)
   `caller_contract_field_new`, a field's `new` of a contract constructor), and a root cannot re-export a `std/` function
   (`caller_contract_reexport`). A root program's call into `std/`
   that proves the guard builds under `--deny-panics` (the `tests/run.js`
-  checks "caller contract: …" on `routerDecode`); std's own counts in
-  `tests/std-panics.json` do not move
+  checks "caller contract: …" on `routerDecode`). In `std/`'s own
+  counts the contract's unproven `panic` is its callers' obligation: it is
+  listed in `obligations` in `tests/std-panics.json`, not in `kept`
+  (see [Panics the standard library keeps](#panics-the-standard-library-keeps))
 
 **`ffi-nul`**: a `string` argument to a [`declare function`](declarations.md#calling-c) that
 holds a NUL byte, which C would read as the end of the string:
@@ -1947,6 +1949,19 @@ that would prove it is an early return, a branch in a constant-time path. In a
 module with an entry, the counted sites must be the entries, function by
 function and kind by kind, so a kept site that moves, or a new one in a
 listed function, fails; the record must exist and name the function.
+
+**A guard's own `panic` is its callers' obligation, not a kept site.** The
+leading check of a caller [`contract`](#panic-sites), a
+[`window`](#panic-sites) guard or a [`fault`](#panic-sites) guard panics only
+when a call breaks it, and every call into the guard is already a `contract`,
+`window` or `fault` site its caller proves or answers for. `--emit-panics`
+marks such a `panic` `"obligation": true` while it is not proven, and the
+section counts it in the file's `obligations` map, by module and function,
+instead of in `modules`, `kept` or `explicit`. The map is compared exactly,
+as `residual` is, so an obligation that appears or goes fails until
+`--update-std-panics` rewrites it; it needs no reason, the guard's doc is
+the contract. The rewrite also drops a `kept` entry whose function has no
+counted panic left.
 
 **Kept means only that the ratchet accepts the site.** It is still a panic
 site: a call from the [no-panic scope](#the-no-panic-scope) that reaches it is
