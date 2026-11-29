@@ -34,6 +34,7 @@ import {
   hpackDecodeString,
   hpackEncodeInteger,
   hpackEncodeString,
+  hpackHuffmanAppend,
   hpackHuffmanDecode,
   hpackHuffmanEncode,
   hpackHuffmanLength,
@@ -83,6 +84,12 @@ Appends `value` as a §5.1 integer with a `prefixBits`-bit prefix, the first byt
 <scalar-card title="hpack​Encode​String" icon="phosphor/regular/function" href="#hpackencodestring">
 
 Appends `data` as a §5.2 string literal: Huffman-coded when `huffman` is true and the coded length fits below 2^31 - 1, else raw.
+
+</scalar-card>
+
+<scalar-card title="hpack​Huffman​Append" icon="phosphor/regular/function" href="#hpackhuffmanappend">
+
+`hpackHuffmanEncode` with no window check, for a caller that checked the window before it wrote anything and has since pushed to an array the window may share: it codes only the octets of `src[off, off + len)` that lie inside `src`, so it cannot panic, and for a window inside `src` it appends what `hpackHuffmanEncode` does.
 
 </scalar-card>
 
@@ -376,6 +383,54 @@ The octets to write, all of them; only read.
 <scalar-field name="huffman" type="boolean" required>
 
 Whether to Huffman-code them, even when that is longer than raw.
+
+</scalar-field>
+
+### hpackHuffmanAppend
+
+`hpackHuffmanEncode` with no window check, for a caller that checked the
+window before it wrote anything and has since pushed to an array the
+window may share: it codes only the octets of `src[off, off + len)` that
+lie inside `src`, so it cannot panic, and for a window inside `src` it
+appends what `hpackHuffmanEncode` does.
+
+```ts
+const hpackHuffmanAppend: (
+  h: HpackHuffman,
+  src: u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+) => void
+```
+
+<scalar-field name="h" type="HpackHuffman" required>
+
+The code to encode with.
+
+</scalar-field>
+
+<scalar-field name="src" type="u8[]" required>
+
+The octets to encode; only read.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the window starts, an index into `src`; a negative one codes nothing.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many octets from `off` on to encode.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+Where the coded bytes go, appended after what it holds.
 
 </scalar-field>
 

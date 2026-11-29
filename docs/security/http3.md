@@ -325,7 +325,10 @@ and tracks no stream. Each of `net_http3_bad_config`, `_bad_body_chunk`,
 `_bad_write_chunk`, `_bad_reset_budget`, `_bad_uni_limit`,
 `_bad_local_limit`, `_bad_credit`, `net_webtransport_bad_sessions`,
 `_bad_datagrams` and `_bad_datagrams_off` prints `refused, closing: yes`
-and the fault and exits 0. `Http3Server` refuses a slot size out of range
+and the fault and exits 0. `net_http3_bad_body_chunk` also prints that
+`errorCode` is H3_INTERNAL_ERROR and the QUIC connection is closed, and that
+after `quic.reset` and `restart` the connection is failed again the same way,
+QUIC closed once more. `Http3Server` refuses a slot size out of range
 in its constructor (`net_http3_server_bad_config`), and `openHttp3Server` answers a slot count or a
 timeout out of range as an `Err` before it builds anything
 (`net_http3_server_bad_idle_timeout`, `net_http3_server_bad_head_timeout`); it does not run the connection's rules,
@@ -410,7 +413,7 @@ without the sites the prover discharges:
 | File | Before | After | What is left |
 | --- | --- | --- | --- |
 | `std/net/http3-frame.ts` | 21 | 4 | `h3CheckWindow`: a window outside the caller's buffer, and the three exported readers' calls of it (`h3ReadFrameHeader`, `h3ReadSettings`, `h3ReadIdPayload`), which each pass the window on to their caller; `std/net/http3.ts` and `std/net/webtransport.ts` prove theirs |
-| `std/net/qpack.ts` | 38 | 6 | `qpackPushStreamCancellation`'s stream ID, and the five public methods that pass `qpackCheckWindow`'s window on to their caller (`QpackDecoder.decode`, `receiveEncoderStream`, `QpackEncoder.receiveDecoderStream`, and `encodeField`'s name and value); a negative `QpackDecoder` limit is taken as 0 (examples-strict S8c), and `std/net/http3.ts` proves its windows |
+| `std/net/qpack.ts` | 38 | 6 | `qpackPushStreamCancellation`'s stream ID, and the five public methods that pass `qpackCheckWindow`'s window on to their caller (`QpackDecoder.decode`, `receiveEncoderStream`, `QpackEncoder.receiveDecoderStream`, and `encodeField`'s name and value); a negative `QpackDecoder` limit is refused by every `decode` with `QPACK_REASON_LIMIT` (examples-strict S8c), and `std/net/http3.ts` proves its windows |
 | `std/net/http3.ts` | 248 | 0 | none: a configuration out of range fails the connection and names the rule in `fault` (examples-strict S8c) |
 | `std/net/http3-server.ts` | 153 | 3 | the constructor's three fault contracts, `http3ServerCheckSize(size)`, `http3ServerCheckTimeouts(config)` and, through `new QuicListener`, `quicWorkerCheck` (a fault contract since examples-strict S8c, `quicWorkerFault` its test), each passed on to the constructor's caller; `openHttp3Server` runs `http3ServerTimeoutFault` and `http3ServerSizeFault` first and answers an `Err` for either, and does not run `quicWorkerFault`; the two runtime exits when `crypto.getRandomValues` failed are gone (H3-10) |
 
@@ -518,9 +521,18 @@ These changes alter what a caller sees:
   connection is failed with H3_INTERNAL_ERROR from the start and on every
   `restart`, and its new `fault` field names the rule in the words the
   panic used (the ten `bad_*` cases above).
-- `QpackDecoder` takes a negative field-section limit as 0, where it
-  panicked: under it only a section with no fields fits
-  (`net_qpack_bad_limit`, which prints a limit of 0 bytes for -1 and exits 0).
+- `QpackDecoder` keeps a negative field-section limit, where it panicked,
+  and every `decode` under it answers QPACK_DECOMPRESSION_FAILED with
+  `QPACK_REASON_LIMIT` (13) before reading a byte, even for a section with no
+  fields (`net_qpack_bad_limit`: a limit of 0 accepts the empty section, -1
+  refuses it twice with reason 13; with the refusal removed, -1 accepts it).
+- `QpackEncoder` reads every string's length, and checks both windows,
+  before it writes the first byte of a field line, so a window outside its
+  array writes no part of the field. Before, `qpackPushString` checked its
+  window again after the length prefix was out, since `out` may be the
+  source, and on that test's failure left the prefix with no string after
+  it. The prefix is now followed by `hpackHuffmanAppend`, `hpackHuffmanEncode`
+  without the window check, which codes only octets inside its source.
 - Untested arms of examples-strict S8c, each read from the code: no test
   reaches them, since every caller passes a window its own parse proved.
   `Http3Connection` answers H3_INTERNAL_ERROR where what `readData` read
@@ -528,9 +540,10 @@ These changes alter what a caller sees:
   section (`length < 0 || length > section.length`) would run past its
   buffer; `qpackReadString` answers
   QPACK_REASON_TRUNCATED for a string window outside its input after the
-  length prefix was checked against it; and `qpackPushString` writes nothing
-  for a window outside its source, its second test kept for the prover
-  though `qpackCheckWindow` ran first. An unset `fault` under a
+  length prefix was checked against it; and `QpackEncoder.encodeLine` writes
+  nothing for a name or value window outside its array, and
+  `qpackStringLength` answers the raw length for one, both tests kept for the
+  prover though `qpackCheckWindow` ran first. An unset `fault` under a
   configuration the constructor refuses is H3-12, open.
 
 `Http3Connection` gained one public field, `fault`; no signature changed.

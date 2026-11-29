@@ -621,6 +621,22 @@ export const hpackHuffmanLength = (h: HpackHuffman, src: u8[], off: i32, len: i3
  */
 export const hpackHuffmanEncode = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void => {
   hpackCheckWindow("hpackHuffmanEncode: the window is outside its buffer", src, off, len)
+  hpackHuffmanAppend(h, src, off, len, out)
+}
+
+/**
+ * `hpackHuffmanEncode` with no window check, for a caller that checked the
+ * window before it wrote anything and has since pushed to an array the
+ * window may share: it codes only the octets of `src[off, off + len)` that
+ * lie inside `src`, so it cannot panic, and for a window inside `src` it
+ * appends what `hpackHuffmanEncode` does.
+ * @param h The code to encode with.
+ * @param src The octets to encode; only read.
+ * @param off Where the window starts, an index into `src`; a negative one codes nothing.
+ * @param len How many octets from `off` on to encode.
+ * @param out Where the coded bytes go, appended after what it holds.
+ */
+export const hpackHuffmanAppend = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void => {
   let acc: u64 = 0
   // Unsigned: fewer than eight waiting bits plus one code of at most 31, so it never wraps.
   let bits: u32 = 0

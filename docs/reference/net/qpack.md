@@ -23,6 +23,7 @@ import {
   QPACK_REASON_INSERT,
   QPACK_REASON_INSERT_COUNT,
   QPACK_REASON_INTEGER,
+  QPACK_REASON_LIMIT,
   QPACK_REASON_NONE,
   QPACK_REASON_STATIC_INDEX,
   QPACK_REASON_TRUNCATED,
@@ -374,6 +375,15 @@ A field section whose Required Insert Count is not 0 (§4.5.1.1).
 `QPACK_REASON_INTEGER: i32`
 
 An integer past 2^62 - 1, or padded past nine continuation bytes (§4.1.1).
+
+</scalar-card>
+
+<scalar-card title="13" icon="phosphor/regular/hash">
+
+`QPACK_REASON_LIMIT: i32`
+
+A `QpackDecoder` made with a negative `maxFieldSectionSize`, a limit no
+section can be held to: every `decode` refuses with it, before reading.
 
 </scalar-card>
 

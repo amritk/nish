@@ -1,3 +1,6 @@
 an out-of-range cap, everything else valid: the connection refuses it
 refused, closing: yes
 Http3Connection: bodyChunk of 0, outside 1 to 1048576
+H3_INTERNAL_ERROR: true, QUIC closed: true
+after quic.reset, QUIC closed: false
+after restart, closing: yes, H3_INTERNAL_ERROR: true, QUIC closed: true

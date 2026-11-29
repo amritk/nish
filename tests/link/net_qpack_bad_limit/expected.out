@@ -1,2 +1,3 @@
-a limit of 0 bytes
-a limit of 0 bytes from -1
+a limit of 0 bytes: 0, 0 fields
+a limit of -1 bytes: 512, the limit reason true
+and again: 512

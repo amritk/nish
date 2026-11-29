@@ -82,8 +82,8 @@
 import {
   HPACK_OK,
   HpackHuffman,
+  hpackHuffmanAppend,
   hpackHuffmanDecode,
-  hpackHuffmanEncode,
   hpackHuffmanLength,
 } from "nish/net/hpack"
 
@@ -161,6 +161,12 @@ export const QPACK_REASON_ACKNOWLEDGMENT: i32 = 11
 
 /** An Insert Count Increment (§4.4.3). */
 export const QPACK_REASON_INCREMENT: i32 = 12
+
+/**
+ * A `QpackDecoder` made with a negative `maxFieldSectionSize`, a limit no
+ * section can be held to: every `decode` refuses with it, before reading.
+ */
+export const QPACK_REASON_LIMIT: i32 = 13
 
 /**
  * Where the instruction counters stop. A peer may send a legal one-byte
@@ -521,6 +527,12 @@ const qpackCheckWindow = (where: string, buf: u8[], off: i32, len: i32): void =>
   }
 }
 
+/** Whether `buf[off, off + len)` lies inside `buf`: the test `qpackCheckWindow` panics on. */
+const qpackWindowFits = (buf: u8[], off: i32, len: i32): boolean => {
+  const size: i32 = toI32(buf.length)
+  return off >= 0 && len >= 0 && off <= size && len <= size - off
+}
+
 /** Whether `buf[off, off + len)` spells `text`, which is ASCII. */
 const qpackSameText = (buf: u8[], off: i32, len: i32, text: string): boolean => {
   if (len !== toI32(text.length)) {
@@ -577,11 +589,35 @@ const qpackPushInteger = (out: u8[], flags: i32, max: i32, value: u64): void => 
 }
 
 /**
+ * The bytes the string `src[off, off + len)` takes on the wire before its
+ * length prefix: its Huffman length when `huffman` is true and that is
+ * shorter, else `len`. The caller has checked the window.
+ */
+const qpackStringLength = (h: HpackHuffman, src: u8[], off: i32, len: i32, huffman: boolean): i32 => {
+  // Never taken: `encodeLine` checked the window. Widened, so the sum of two
+  // `i32`s cannot wrap.
+  const stop: i64 = toI64(off) + toI64(len)
+  if (!huffman || off < 0 || len < 0 || stop > toI64(src.length)) {
+    return len
+  }
+  // At most the length, so the `i32` holds it exactly; `[off, end)` is the
+  // window, spelled so the bounds prover reads it.
+  const end: i32 = toI32(stop)
+  if (off > end || end > toI32(src.length)) {
+    return len
+  }
+  const coded: i32 = hpackHuffmanLength(h, src, off, end - off)
+  return coded < len ? coded : len
+}
+
+/**
  * Appends `src[off, off + len)` as a §4.1.2 string literal: the Huffman
  * flag is the bit `huffmanBit`, the length an integer whose prefix is `max`
  * (every bit below the flag set), and `flags` the bits above.
- * When `huffman` is true the string is Huffman-coded if that makes it
- * shorter, and sent raw otherwise, as an empty string always is.
+ * `coded` is what `qpackStringLength` answered for the same window, read
+ * before anything was written: the string is Huffman-coded when it is less
+ * than `len`, and sent raw otherwise. It checks nothing and cannot panic, so
+ * it may follow a push to an array the window shares.
  */
 const qpackPushString = (
   h: HpackHuffman,
@@ -592,29 +628,11 @@ const qpackPushString = (
   src: u8[],
   off: i32,
   len: i32,
-  huffman: boolean
+  coded: i32
 ): void => {
-  // Never taken: `encodeLine` passes a window `encodeField` checked, or a whole array.
-  // Widened, so the sum of two `i32`s cannot wrap.
-  const stop: i64 = toI64(off) + toI64(len)
-  if (off < 0 || len < 0 || stop > toI64(src.length)) {
-    return
-  }
-  // At most the length, so the `i32` holds it exactly; `[off, end)` is the
-  // window, spelled so the bounds prover reads it.
-  const end: i32 = toI32(stop)
-  if (off > end || end > toI32(src.length)) {
-    return
-  }
-  const coded: i32 = huffman ? hpackHuffmanLength(h, src, off, end - off) : len
   if (coded < len) {
     qpackPushInteger(out, flags | huffmanBit, max, toU64(coded))
-    // `out` may be `src`, so the push may have moved its length: never
-    // past `end` here, as `encodeLine` never passes the array it writes.
-    if (end > toI32(src.length)) {
-      return
-    }
-    hpackHuffmanEncode(h, src, off, end - off, out)
+    hpackHuffmanAppend(h, src, off, len, out)
     return
   }
   qpackPushInteger(out, flags, max, toU64(len))
@@ -872,12 +890,12 @@ export class QpackDecoder {
   /**
    * Makes a decoder with no fields, no connection error and no capacity instructions counted.
    * @param maxFieldSectionSize The largest field section `decode` accepts, as RFC 9114 §4.2.2
-   *   counts it: each field's name and value in bytes plus 32. A negative limit is taken as 0: only a
-   *   section with no fields fits.
+   *   counts it: each field's name and value in bytes plus 32. A negative limit is kept, and every
+   *   `decode` answers QPACK_DECOMPRESSION_FAILED for it with `QPACK_REASON_LIMIT`.
    */
   constructor(maxFieldSectionSize: i32) {
     this.huffman = new HpackHuffman()
-    this.maxFieldSectionSize = maxFieldSectionSize < 0 ? 0 : maxFieldSectionSize
+    this.maxFieldSectionSize = maxFieldSectionSize
     this.failed = QPACK_OK
     this.reason = QPACK_REASON_NONE
     this.capacityInstructions = 0
@@ -1040,6 +1058,9 @@ export class QpackDecoder {
    * each told apart by its first byte's pattern (§4.5.2 to §4.5.6).
    */
   private decodeLines(src: u8[]): i64 {
+    if (this.maxFieldSectionSize < 0) {
+      return this.refuse(QPACK_REASON_LIMIT)
+    }
     const insertCount: i64 = qpackReadInteger(this, src, 255)
     if (insertCount < 0) {
       return this.refuseInteger(insertCount)
@@ -1285,13 +1306,23 @@ export class QpackEncoder {
         }
       }
     }
+    // Never taken: `encodeField` checked both windows and `encodeWholeField`
+    // passes whole arrays. Checked here, before the first byte goes out, so
+    // a window outside its array writes no part of the field.
+    if (!qpackWindowFits(name, nameOff, nameLen) || !qpackWindowFits(value, valueOff, valueLen)) {
+      return
+    }
+    // Both lengths are read now: `out` may be `name` or `value`, and once a
+    // byte is pushed the window facts no longer hold for the bounds prover.
+    const nameCoded: i32 = nameIndex >= 0 ? 0 : qpackStringLength(this.huffman, name, nameOff, nameLen, huffman)
+    const valueCoded: i32 = qpackStringLength(this.huffman, value, valueOff, valueLen, huffman)
     // `01 N 1` for a static name reference, `001 N` for a literal name.
     if (nameIndex >= 0) {
       qpackPushInteger(out, neverIndexed ? 112 : 80, 15, toU64(nameIndex))
     } else {
-      qpackPushString(this.huffman, out, neverIndexed ? 48 : 32, 8, 7, name, nameOff, nameLen, huffman)
+      qpackPushString(this.huffman, out, neverIndexed ? 48 : 32, 8, 7, name, nameOff, nameLen, nameCoded)
     }
-    qpackPushString(this.huffman, out, 0, 128, 127, value, valueOff, valueLen, huffman)
+    qpackPushString(this.huffman, out, 0, 128, 127, value, valueOff, valueLen, valueCoded)
   }
 
   /**
