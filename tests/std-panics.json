@@ -5,24 +5,18 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 1049,
+  "total": 577,
   "explicit": {
-    "kept": 360,
+    "kept": 320,
     "toFix": 7
   },
   "modules": {
     "std/base64.ts": {
-      "array-length": 1,
-      "panic": 5,
-      "slice": 1
+      "panic": 5
     },
     "std/bytes.ts": {
-      "index": 28,
-      "overflow": 4,
-      "panic": 1
-    },
-    "std/cli-args.ts": {
-      "panic": 14
+      "panic": 1,
+      "window": 24
     },
     "std/cli-flags.ts": {
       "panic": 9
@@ -31,7 +25,7 @@
       "panic": 1
     },
     "std/compress/deflate.ts": {
-      "panic": 5
+      "panic": 3
     },
     "std/compress/gzip.ts": {
       "panic": 5
@@ -39,16 +33,8 @@
     "std/compress/zlib.ts": {
       "panic": 2
     },
-    "std/crypto/aes.ts": {
-      "array-length": 2,
-      "index": 7
-    },
     "std/crypto/base64url.ts": {
-      "array-length": 2,
       "panic": 7
-    },
-    "std/crypto/chacha20poly1305.ts": {
-      "array-length": 1
     },
     "std/crypto/hkdf.ts": {
       "panic": 14
@@ -59,37 +45,20 @@
     "std/crypto/jwt.ts": {
       "panic": 1
     },
-    "std/crypto/p256.ts": {
-      "panic": 2
-    },
-    "std/crypto/pki-roots.ts": {
-      "overflow": 1
-    },
     "std/crypto/sha256.ts": {
       "panic": 2
     },
     "std/crypto/sha512.ts": {
-      "panic": 3
+      "panic": 2
     },
     "std/crypto/x509-random.ts": {
       "io-exit": 2
     },
-    "std/json-equal.ts": {
-      "index": 4,
-      "pop": 2
-    },
-    "std/json-tokenizer.ts": {
-      "slice": 1
-    },
     "std/json-typed.ts": {
       "slice": 1
     },
-    "std/json-value.ts": {
-      "array-length": 1
-    },
     "std/net/buffer-pool.ts": {
-      "array-length": 1,
-      "panic": 6
+      "panic": 4
     },
     "std/net/dns-config.ts": {
       "panic": 21
@@ -107,8 +76,7 @@
     },
     "std/net/fetch.ts": {
       "io-exit": 3,
-      "panic": 1,
-      "slice": 8
+      "panic": 1
     },
     "std/net/grpc.ts": {
       "overflow": 2,
@@ -116,23 +84,22 @@
     },
     "std/net/handler.ts": {
       "fault": 1,
-      "panic": 8
+      "panic": 7
     },
     "std/net/hpack.ts": {
-      "panic": 8
+      "panic": 7,
+      "window": 7
     },
     "std/net/http-compress.ts": {
-      "panic": 9
+      "fault": 1,
+      "panic": 8
     },
     "std/net/http-server.ts": {
       "array-length": 3,
       "io-exit": 4,
-      "panic": 45,
+      "panic": 46,
       "slice": 1,
       "window": 2
-    },
-    "std/net/http1-client-codec.ts": {
-      "panic": 1
     },
     "std/net/http1-codec.ts": {
       "panic": 3
@@ -150,18 +117,15 @@
       "panic": 13
     },
     "std/net/http2.ts": {
-      "panic": 3
+      "panic": 3,
+      "window": 3
     },
     "std/net/http3-frame.ts": {
-      "panic": 1
+      "panic": 1,
+      "window": 3
     },
     "std/net/http3-server.ts": {
-      "io-exit": 2,
-      "panic": 3,
-      "slice": 4
-    },
-    "std/net/http3.ts": {
-      "panic": 4
+      "fault": 3
     },
     "std/net/oidc.ts": {
       "overflow": 3,
@@ -187,13 +151,11 @@
       "panic": 1
     },
     "std/net/qpack.ts": {
-      "panic": 3
+      "panic": 1,
+      "window": 5
     },
     "std/net/quic-listener.ts": {
-      "panic": 1
-    },
-    "std/net/quic-stream.ts": {
-      "panic": 1
+      "fault": 1
     },
     "std/net/quic.ts": {
       "panic": 1
@@ -217,9 +179,6 @@
     "std/net/tls.ts": {
       "io-exit": 1
     },
-    "std/net/tls/schedule.ts": {
-      "panic": 3
-    },
     "std/net/tls/ticket.ts": {
       "io-exit": 3,
       "panic": 1
@@ -229,23 +188,17 @@
       "slice": 1
     },
     "std/net/url.ts": {
-      "array-length": 2,
-      "panic": 2,
-      "slice": 6
+      "panic": 2
     },
     "std/net/websocket.ts": {
       "window": 2
     },
     "std/net/webtransport.ts": {
-      "io-exit": 1,
-      "overflow": 2,
-      "panic": 2
+      "fault": 1,
+      "overflow": 2
     },
     "std/random.ts": {
       "panic": 1
-    },
-    "std/raster.ts": {
-      "array-length": 12
     },
     "std/release.ts": {
       "slice": 6
@@ -261,23 +214,12 @@
       "panic": 1,
       "slice": 1
     },
-    "std/term-io.ts": {
-      "slice": 2
-    },
     "std/term-pixels.ts": {
-      "array-length": 6,
       "panic": 12,
-      "slice": 2
-    },
-    "std/term-rate.ts": {
-      "overflow": 3
-    },
-    "std/term.ts": {
       "slice": 1
     },
     "std/text.ts": {
-      "panic": 1,
-      "slice": 1
+      "panic": 1
     },
     "std/threads.ts": {
       "fault": 2,
@@ -285,22 +227,8 @@
       "overflow": 4,
       "panic": 3
     },
-    "std/yaml-json.ts": {
-      "index": 18,
-      "overflow": 39
-    },
-    "std/yaml-lines.ts": {
-      "overflow": 12
-    },
-    "std/yaml-write.ts": {
-      "overflow": 13
-    },
     "std/yaml.ts": {
-      "array-length": 3,
-      "index": 12,
-      "overflow": 275,
-      "panic": 1,
-      "slice": 3
+      "panic": 1
     }
   },
   "kept": [
@@ -317,77 +245,7 @@
     {
       "module": "std/bytes.ts",
       "function": "copyBytes",
-      "reason": "the copy range must lie inside both arrays; a documented precondition, with tryCopyBytes available for checked copies"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.alias",
-      "reason": "alias must be a valid, non-clashing command name on a non-root command; a static declaration choice"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.argument",
-      "reason": "argument spec must be <name> or [name], on a non-group, in a valid order; a static declaration contract"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.checkArgument",
-      "reason": "argument handle must be one this Cli returned; handles come from declarations, not from argv"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.checkFlag",
-      "reason": "flag handle must be one this Cli returned; handles come from declarations, not from argv"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.command",
-      "reason": "command id must be non-negative and unique; both are static declaration choices of the program"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.defaultValue",
-      "reason": "only a value-taking, non-required flag can have a default; a static declaration contract"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.epilog",
-      "reason": "command handle must be one this Cli returned; handles are program-declared, and tryEpilog returns the mistake as a Result"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.flag",
-      "reason": "flag spec, command handle and name clashes are static declaration choices; tryFlag returns the same mistake as a Result"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.globalFlag",
-      "reason": "flag spec and name clashes are static declaration choices; tryGlobalFlag returns the same mistake as a Result"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.group",
-      "reason": "group name and parent are static declaration choices; tryGroup returns the same mistake as a Result for a caller that wants one"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.helpText",
-      "reason": "command handle must be one this Cli returned; handles are program-declared, not parsed from argv"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.negatable",
-      "reason": "only a plain boolean flag can be negated and the --no- name must be free; a static declaration contract"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.repeatable",
-      "reason": "only a value-taking flag can repeat; a static declaration contract"
-    },
-    {
-      "module": "std/cli-args.ts",
-      "function": "Cli.required",
-      "reason": "required flag must not be on a group or have a default; a static declaration contract"
+      "reason": "the copy range must lie inside both arrays; a caller contract, so a call that tests its range first proves it, with tryCopyBytes available for checked copies"
     },
     {
       "module": "std/cli-flags.ts",
@@ -428,11 +286,6 @@
       "module": "std/compress/deflate.ts",
       "function": "deflateWindow",
       "reason": "buf[off..off+len) must lie inside buf; the caller computes the window, so a Result would carry a made-up error"
-    },
-    {
-      "module": "std/compress/deflate.ts",
-      "function": "Inflater.decompress",
-      "reason": "src/out windows must lie inside their arrays and limit must be non-negative; caller-controlled arguments, stream errors return codes"
     },
     {
       "module": "std/compress/deflate.ts",
@@ -585,11 +438,6 @@
       "reason": "maxToken must be in [16, JWT_MAX_TOKEN_LIMIT]; a configured buffer size chosen by the caller"
     },
     {
-      "module": "std/crypto/p256.ts",
-      "function": "p256SignSha256Into",
-      "reason": "Message window and the fixed 64-byte signature window must lie inside their arrays; caller bounds contract"
-    },
-    {
       "module": "std/crypto/sha256.ts",
       "function": "Sha256.update",
       "reason": "no update after digest, and the window must lie inside data; caller-controlled preconditions"
@@ -598,16 +446,6 @@
       "module": "std/crypto/sha512.ts",
       "function": "Sha512Engine.absorb",
       "reason": "no update after digest and the window must lie inside data; call-order and window contracts of the caller"
-    },
-    {
-      "module": "std/crypto/sha512.ts",
-      "function": "Sha512Engine.finish",
-      "reason": "digest may be taken once; a second call is a caller call-order violation"
-    },
-    {
-      "module": "std/net/buffer-pool.ts",
-      "function": "BufferPool.constructor",
-      "reason": "size must be above 0 and ceiling at least 1; both are static sizing choices of the program"
     },
     {
       "module": "std/net/buffer-pool.ts",
@@ -766,11 +604,6 @@
     },
     {
       "module": "std/net/handler.ts",
-      "function": "HttpHandler.constructor",
-      "reason": "limits below the documented minimums or a failed pollCreate; openHttpHandler answers both as Err, and the doc points there"
-    },
-    {
-      "module": "std/net/handler.ts",
       "function": "HttpHandler.field",
       "reason": "field requires a request taken and not yet answered, and at most HANDLER_MAX_ADDED fields per answer; a caller sequencing contract and a static cap"
     },
@@ -813,11 +646,6 @@
       "module": "std/net/static.ts",
       "function": "StaticFiles.serveHandler",
       "reason": "a request whose field spans disagree with its own header() answers, the handler's invariant; it was HttpRequest.valueStart's panic before; tryServeHandler answers Err instead"
-    },
-    {
-      "module": "std/net/hpack.ts",
-      "function": "hpackCheckWindow",
-      "reason": "[off, off+len) must lie inside buf; the window is the caller's"
     },
     {
       "module": "std/net/hpack.ts",
@@ -878,11 +706,6 @@
       "module": "std/net/http-compress.ts",
       "function": "httpSegments",
       "reason": "segment size must be above 0, as documented; the caller picks it"
-    },
-    {
-      "module": "std/net/http-compress.ts",
-      "function": "HttpBodyDecoder.constructor",
-      "reason": "limit must be at least 1, as documented; static configuration"
     },
     {
       "module": "std/net/http-compress.ts",
@@ -1000,11 +823,6 @@
       "reason": "trailers follow a started HTTP/2 response declared HTTP1_CHUNKED whose body is fully written, with names and values the carrier accepts; a caller sequencing and field contract like end"
     },
     {
-      "module": "std/net/http1-client-codec.ts",
-      "function": "Http1ResponseParser.feed",
-      "reason": "The off/len window must lie inside data; the caller reports bytes it read into that buffer"
-    },
-    {
       "module": "std/net/http1-codec.ts",
       "function": "http1Chunk",
       "reason": "the window must lie inside data; the caller controls off and len"
@@ -1103,21 +921,6 @@
       "module": "std/net/http3-frame.ts",
       "function": "h3CheckWindow",
       "reason": "buf[off, off+len) must lie inside buf; the doc calls a window outside its buffer the program's mistake"
-    },
-    {
-      "module": "std/net/http3-server.ts",
-      "function": "Http3Server.constructor",
-      "reason": "slot count must be 1 to 65536 and idle/head timeouts at least 1; static server configuration"
-    },
-    {
-      "module": "std/net/http3.ts",
-      "function": "http3CheckCap",
-      "reason": "a configuration cap must lie in its documented range; the caller's static config choice"
-    },
-    {
-      "module": "std/net/http3.ts",
-      "function": "Http3Connection.constructor",
-      "reason": "config caps, QUIC stream limits, connection window and datagram setting must be mutually consistent; all the program's static configuration"
     },
     {
       "module": "std/net/postgres-async.ts",
@@ -1351,28 +1154,8 @@
     },
     {
       "module": "std/net/qpack.ts",
-      "function": "qpackCheckWindow",
-      "reason": "the window must lie inside buf; the offsets are the caller's own"
-    },
-    {
-      "module": "std/net/qpack.ts",
-      "function": "QpackDecoder.constructor",
-      "reason": "field-section limit must be non-negative, as documented; a static configuration value"
-    },
-    {
-      "module": "std/net/qpack.ts",
-      "function": "qpackPushInteger",
-      "reason": "value must be 0 to 2^62 - 1 with a 1 to 8 bit prefix, as the doc says; both are the program's choice"
-    },
-    {
-      "module": "std/net/quic-listener.ts",
-      "function": "QuicListener.handleWindow",
-      "reason": "the at/len window must lie inside the datagram array; the caller's own receive-buffer bookkeeping"
-    },
-    {
-      "module": "std/net/quic-stream.ts",
-      "function": "QuicStreams.share",
-      "reason": "pool buffer size must equal bufferSize; set up statically by the server"
+      "function": "qpackPushStreamCancellation",
+      "reason": "the stream ID must be 0 to 2^62 - 1, as the doc says; the program's choice"
     },
     {
       "module": "std/net/quic.ts",
@@ -1398,16 +1181,6 @@
       "module": "std/net/router.ts",
       "function": "routerCheckRanges",
       "reason": "the match range must lie inside its buffer; a caller precondition of Router.match"
-    },
-    {
-      "module": "std/net/tls/schedule.ts",
-      "function": "tlsHeldCheck",
-      "reason": "hash length must be 32 or 48 and the secret exactly that long; fixed by the caller's cipher-suite choice"
-    },
-    {
-      "module": "std/net/tls/schedule.ts",
-      "function": "tlsHeldWindow",
-      "reason": "the transcript hash's window must lie inside transcriptHash; the caller's own hash offset, a contract tlsDeriveSecretHeld and tlsFinishedVerifyDataHeld document"
     },
     {
       "module": "std/net/tls/ticket.ts",
@@ -1438,16 +1211,6 @@
       "module": "std/net/url.ts",
       "function": "urlDecodeChecked",
       "reason": "The source window must lie inside src and at must be within out; caller-controlled bounds, not the decoded content. tryPercentDecode answers URL_DECODE_ERR_WINDOW instead"
-    },
-    {
-      "module": "std/net/webtransport.ts",
-      "function": "WebTransport.constructor",
-      "reason": "The Http3Connection must have webtransportSessions above 0 and caps in range; static setup chosen by the caller"
-    },
-    {
-      "module": "std/net/webtransport.ts",
-      "function": "webtransportCheckCap",
-      "reason": "A WebTransport cap must lie in its documented range; the doc calls it the program's mistake, fixed statically"
     },
     {
       "module": "std/random.ts",
@@ -1536,11 +1299,6 @@
     },
     {
       "module": "std/term-pixels.ts",
-      "function": "PixelBytes.reserve",
-      "reason": "an escape sequence past 2^31 - 1 bytes, which an i32 length cannot hold; the caller's framebuffer size sets it"
-    },
-    {
-      "module": "std/term-pixels.ts",
       "function": "pixelsArea",
       "reason": "width and height must be non-negative with product at most 2^31 - 1; the caller chooses the framebuffer size"
     },
@@ -1557,7 +1315,7 @@
     {
       "module": "std/text.ts",
       "function": "toFixed",
-      "reason": "digits must be 0 to 100, as documented; it is almost always a literal the caller chose"
+      "reason": "digits must be 0 to 100, as documented; a caller contract, so a call with a constant count proves it"
     },
     {
       "module": "std/threads.ts",
@@ -1580,78 +1338,5 @@
       "reason": "options.maxDepth must be 1 to 1000; the caller sets it statically, and the YAML text itself yields diagnostics"
     }
   ],
-  "residual": [
-    {
-      "module": "std/crypto/aes.ts",
-      "function": "aesSbox",
-      "sites": {
-        "index": 1
-      },
-      "reason": "a constant-time bitsliced step's first read of a state or key array its exported caller passes in; the read proves the rest, and a length guard would be an early return in a constant-time path, so the bounds check stays as the one site",
-      "record": "docs/security/crypto-aead.md"
-    },
-    {
-      "module": "std/crypto/aes.ts",
-      "function": "aesShiftRows",
-      "sites": {
-        "index": 1
-      },
-      "reason": "a constant-time bitsliced step's first read of a state or key array its exported caller passes in; the read proves the rest, and a length guard would be an early return in a constant-time path, so the bounds check stays as the one site",
-      "record": "docs/security/crypto-aead.md"
-    },
-    {
-      "module": "std/crypto/aes.ts",
-      "function": "aesMixColumns",
-      "sites": {
-        "index": 1
-      },
-      "reason": "a constant-time bitsliced step's first read of a state or key array its exported caller passes in; the read proves the rest, and a length guard would be an early return in a constant-time path, so the bounds check stays as the one site",
-      "record": "docs/security/crypto-aead.md"
-    },
-    {
-      "module": "std/crypto/aes.ts",
-      "function": "aesAddRoundKey",
-      "sites": {
-        "index": 3
-      },
-      "reason": "the constant-time AddRoundKey's first reads of the round keys (rk[base], rk[base + 7]) and of the state (q[7]); they prove the other thirteen, and a length guard would be an early return in a constant-time path",
-      "record": "docs/security/crypto-aead.md"
-    },
-    {
-      "module": "std/crypto/aes.ts",
-      "function": "ghashMultiply",
-      "sites": {
-        "index": 1
-      },
-      "reason": "the constant-time GHASH multiply's first read of y, an exported function's argument; it proves the second, and a length guard would be an early return in a constant-time path",
-      "record": "docs/security/crypto-aead.md"
-    },
-    {
-      "module": "std/crypto/aes.ts",
-      "function": "aesGcmSeal",
-      "sites": {
-        "array-length": 1
-      },
-      "reason": "new Array(n) with n the plaintext length plus the 16-byte tag, below 2^31 by Seal's guard: the prover does not prove that length non-negative here (NL2457 under --deny-panics), and the length is the caller's input, so the array-length check stays",
-      "record": "docs/security/crypto-aead.md"
-    },
-    {
-      "module": "std/crypto/aes.ts",
-      "function": "aesGcmOpen",
-      "sites": {
-        "array-length": 1
-      },
-      "reason": "new Array(n) with n the sealed length less the tag: the prover does not prove that length non-negative here (NL2457 under --deny-panics), and the length is the caller's input, so the array-length check stays",
-      "record": "docs/security/crypto-aead.md"
-    },
-    {
-      "module": "std/crypto/chacha20poly1305.ts",
-      "function": "chacha20Poly1305Open",
-      "sites": {
-        "array-length": 1
-      },
-      "reason": "new Array(n) with n the sealed length less the tag: the prover does not prove that length non-negative here (NL2457 under --deny-panics), and the length is the caller's input, so the array-length check stays",
-      "record": "docs/security/crypto-aead.md"
-    }
-  ]
+  "residual": []
 }

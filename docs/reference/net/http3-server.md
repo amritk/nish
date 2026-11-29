@@ -13,6 +13,7 @@ import {
   Http3CidIndex,
   Http3Server,
   Http3Wheel,
+  openHttp3Server,
 } from "nish/net/http3-server";
 ```
 
@@ -27,7 +28,7 @@ import { Http3Server } from "nish/net/http3-server";
 import { QuicServerConfig } from "nish/net/quic";
 import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener";
 
-// `quicConfig.alpn` is ["h3"]; `privateKey` is the P-256 key of its certificate.
+// `quicConfig.alpn` is ["h3"]; `privateKey` is its certificate's key, P-256 or RSA.
 const run = (quicConfig: QuicServerConfig, privateKey: u8[], rounds: i32): void => {
   const fd: i32 = udpBind("0.0.0.0", 4433, 0);
   const listenerEntropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE);
@@ -64,6 +65,12 @@ const run = (quicConfig: QuicServerConfig, privateKey: u8[], rounds: i32): void 
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="open​Http3​Server" icon="phosphor/regular/function" href="#openhttp3server">
+
+A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)` makes one, with a slot count out of range and an `idleTimeout` or `headTimeout` under 1, which that constructor panics on, answered as an `Err` before anything is built or `listenerEntropy` is touched.
+
+</scalar-card>
 
 <scalar-card title="Http3​Cid​Index" icon="phosphor/regular/cube" href="#http3cidindex">
 
@@ -185,6 +192,62 @@ Written from RFC 9114 §3 and RFC 9000 §5.2, not ported from another
 implementation. Private names carry the `http3Server` prefix
 (`docs/wp26-stdlib.md` §3e).
 
+## Functions
+
+### openHttp3Server
+
+A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)`
+makes one, with a slot count out of range and an `idleTimeout` or
+`headTimeout` under 1, which that constructor panics on, answered as an
+`Err` before anything is built or `listenerEntropy` is touched.
+
+```ts
+const openHttp3Server: (
+  quicConfig: QuicServerConfig,
+  config: Http3Config,
+  fd: i32,
+  size: i32,
+  listenerEntropy: u8[],
+) => Result<Http3Server, string>
+```
+
+<scalar-field name="quicConfig" type="QuicServerConfig" required>
+
+The QUIC configuration, as the constructor keeps it.
+
+</scalar-field>
+
+<scalar-field name="config" type="Http3Config" required>
+
+The HTTP/3 configuration, as the constructor keeps it.
+
+</scalar-field>
+
+<scalar-field name="fd" type="i32" required>
+
+The bound UDP socket, kept; the server does not close it.
+
+</scalar-field>
+
+<scalar-field name="size" type="i32" required>
+
+How many slots, 1 to 65536.
+
+</scalar-field>
+
+<scalar-field name="listenerEntropy" type="u8[]" required>
+
+`QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array
+  when the server is built.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;Http3Server, string&gt;">
+
+`Ok` with the server, or `Err` saying which of `size`, `idleTimeout` and `headTimeout` is out of range.
+
+</scalar-field>
+
 ## Classes
 
 ### Http3CidIndex
@@ -228,7 +291,7 @@ class Http3Server
 | `dataPool: BufferPool` | The `bodyChunk`-byte read buffers every slot's `Http3Connection` borrows, one at most each. |
 | `date: HttpDate` | The `date` every slot's responses carry, formatted once a second for all of them: each slot's `Http3Connection.date` is its bytes, refreshed by `connection` and `ready`. `date.pin` fixes its clock. |
 | `ecn: boolean` | Whether the platform sends ECN marks: true until a marked send answers -95, and every slot's `ecnMarking` with it. |
-| `entropy: u8[]` | `QUIC_CONN_ENTROPY_SIZE` bytes of scratch, refilled from `crypto.getRandomValues` for each slot built and each connection accepted; it holds the last one's until the next, and `stop` zeroes it. |
+| `entropy: u8[]` | `QUIC_CONN_ENTROPY_SIZE` bytes of scratch, filled from `crypto.tryGetRandomValues` for each connection accepted and zeroed by the connection that copies it, so it holds zeros between accepts; `stop` zeroes it too. |
 | `fd: i32` | The UDP socket every datagram is read from and sent on, as the constructor was given it. |
 | `index: Http3CidIndex` | The connection IDs of every slot holding a connection, which route each datagram to its slot. |
 | `limited: i32` | Datagrams no slot owns dropped past the answer budget before the listener read them, saturating. |
@@ -237,6 +300,7 @@ class Http3Server
 | `quics: QuicConnection[]` | The slots built so far, 0 up: each built on the first Initial accepted into it, or the first ask for it. |
 | `refused: i32` | Initials dropped because no slot was free, saturating at 2^31 - 1. |
 | `sectionPool: BufferPool` | The `maxFieldSectionSize`-byte HEADERS buffers every slot's `Http3Connection` borrows around a decode. |
+| `starved: i32` | Initials dropped because the entropy source failed (`crypto.tryGetRandomValues` answered false) before a slot was taken, saturating at 2^31 - 1; the slot stays free. |
 | `streamPools: QuicStreamPools \| null` | The stream buffers every slot's connection borrows from, made by the constructor for the stream table `quicConfig` gives every slot: `null` when its streams have none. Each pool makes a buffer only when a stream first needs one, so an idle server holds none (QUIC-3). It is made even for a configuration `quicConnConfigFits` refuses; a slot's connection shares it only when its stream buffers are the pools' size. |
 | `wheel: Http3Wheel` | Each slot's next deadline, filed by `flush` and run by `tick`; `timeout` reads it. |
 | `busy(): i32` | How many slots hold a connection. |
@@ -247,7 +311,7 @@ class Http3Server
 | `holds(slot: i32): boolean` | Whether `slot` holds a connection. |
 | `quic(slot: i32): QuicConnection` | The QUIC connection of `slot`, built as `connection` builds it; a slot out of range names the first. |
 | `ready(): i32` | The next slot with news for the program: call its connection's `next` until it has none. |
-| `receive(now: i64, key: Secret<u8[]>): i32` | Reads every datagram waiting on the socket, in at most `H3_SERVER_RECEIVE_BURST` receives, and hands each to its slot or the listener, signing a handshake's CertificateVerify with `key` (ECDSA P-256) when one asks. A GRO receive is cut into its datagrams in place. Answers how many datagrams it read. |
+| `receive(now: i64, key: Secret<u8[]>): i32` | Reads every datagram waiting on the socket, in at most `H3_SERVER_RECEIVE_BURST` receives, and hands each to its slot or the listener, signing a handshake's CertificateVerify with `key` (in `signatureScheme`) when one asks. A GRO receive is cut into its datagrams in place. Answers how many datagrams it read. |
 | `serve(slot: i32, buf: u8[], at: i32, len: i32, address: u8[], now: i64, key: Secret<u8[]>): void` | Hands `slot`'s connection a datagram from `address`, signs when the handshake asks, and refiles its IDs and timer. The connection decides from the address whether the client moved (RFC 9000 §9.3); an address that is not 18 bytes long leaves it where it is. |
 | `size(): i32` | How many slots the pool has, built or not. |
 | `stop(): void` | Stops the server for good and wipes the keys it holds: every built slot's connection is released (`QuicConnection.release`, which sends nothing), as is one built after, by `connection` or `quic`; the listener is released; and the configuration's `statelessResetKey` and `retryTokenKey`, the index's salt, the connections' entropy scratch and the listener's last answer (a Retry's or a reset's token) are zeroed. From then on every datagram is dropped and no connection is accepted.<br><br>The configuration's two keys are the server's once it is made with them: a program that keeps a copy of either, to start the next server with, wipes its own copy. The keys are zeroed in place, so give each server a `QuicServerConfig` of its own: any other listener, connection or server made with the same one would go on MACing Retry tokens and deriving stateless reset tokens under an all-zero key, which anyone can forge. |

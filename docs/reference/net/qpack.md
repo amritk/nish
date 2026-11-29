@@ -23,6 +23,7 @@ import {
   QPACK_REASON_INSERT,
   QPACK_REASON_INSERT_COUNT,
   QPACK_REASON_INTEGER,
+  QPACK_REASON_LIMIT,
   QPACK_REASON_NONE,
   QPACK_REASON_STATIC_INDEX,
   QPACK_REASON_TRUNCATED,
@@ -234,6 +235,7 @@ class QpackEncoder
 | `reason: i32` | Which rule the decoder stream broke, a `QPACK_REASON_*`; `QPACK_REASON_NONE` until `receiveDecoderStream` answers QPACK_DECODER_STREAM_ERROR. Reset by `http3.ts`'s `restart`. |
 | `beginSection(out: u8[]): void` | Appends the prefix every field section of this encoder begins with: a Required Insert Count of 0 and a Base of 0, the bytes `00 00`. |
 | `encodeField(out: u8[], name: u8[], nameOff: i32, nameLen: i32, value: u8[], valueOff: i32, valueLen: i32, neverIndexed: boolean, huffman: boolean): void` | Appends one field line, `name[nameOff, + nameLen)` and `value[valueOff, + valueLen)`, to the section in `out`. A field the static table holds whole is one Indexed Field Line; otherwise it is a literal, with its name by static index when the table has the name, the lowest index first, and each of its strings Huffman-coded when `huffman` is true and the code is the shorter spelling.<br><br>A field marked `neverIndexed` is always a literal with the N bit set, even when the static table holds it, so that an intermediary re-encoding it keeps it out of every dynamic table downstream (§4.5.4, §7.1.3).<br><br>A window outside its buffer panics. |
+| `encodeWholeField(out: u8[], name: u8[], value: u8[], neverIndexed: boolean, huffman: boolean): void` | `encodeField` for a field whose name and value are each a whole array, which has no window to check and so cannot panic. |
 | `receiveDecoderStream(buf: u8[], off: i32, len: i32): i64` | Reads the decoder stream's next bytes, `buf[off, off + len)`, and answers `QPACK_OK` or QPACK_DECODER_STREAM_ERROR. A Stream Cancellation is accepted and counted, its stream ID read across calls when the bytes split it. A Section Acknowledgment and an Insert Count Increment are refused on their first byte: this encoder sent no section that needs acknowledging and inserted nothing to count. |
 
 ## Constants
@@ -373,6 +375,15 @@ A field section whose Required Insert Count is not 0 (§4.5.1.1).
 `QPACK_REASON_INTEGER: i32`
 
 An integer past 2^62 - 1, or padded past nine continuation bytes (§4.1.1).
+
+</scalar-card>
+
+<scalar-card title="13" icon="phosphor/regular/hash">
+
+`QPACK_REASON_LIMIT: i32`
+
+A `QpackDecoder` made with a negative `maxFieldSectionSize`, a limit no
+section can be held to: every `decode` refuses with it, before reading.
 
 </scalar-card>
 

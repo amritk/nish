@@ -52,6 +52,7 @@ import {
   quicStatelessResetToken,
   quicWorkerByte,
   quicWorkerCheck,
+  quicWorkerFault,
 } from "nish/net/quic";
 ```
 
@@ -59,13 +60,14 @@ import {
 
 ```ts example.ts
 import { QuicConnection, QuicServerConfig } from "nish/net/quic";
-import { tlsSignEcdsaP256 } from "nish/net/tls";
+import { TlsKeySigner } from "nish/net/tls";
 
+const signer = new TlsKeySigner(config.signatureScheme);  // config: QuicServerConfig; P-256 or RSA-PSS
 const conn = new QuicConnection(config, entropy);   // entropy: QUIC_CONN_ENTROPY_SIZE random bytes
 conn.receiveWindow(buf, off, len, now);              // every datagram the client sends; now in ms
 const input: u8[] | null = conn.signatureInput();
 if (input !== null) {
-  const signature: u8[] | null = tlsSignEcdsaP256(key, input);   // key: Secret<u8[]>
+  const signature: u8[] | null = signer.sign(key, input);   // key: Secret<u8[]>, the leaf's own key
   if (signature !== null) { conn.sign(signature); }
 }
 let n: i32 = conn.takeDatagramInto(out, 0, now);     // out: at least QUIC_CONN_DATAGRAM_SIZE bytes
@@ -99,7 +101,13 @@ The byte a server writes at the start of every connection ID it issues: `config.
 
 <scalar-card title="quic​Worker​Check" icon="phosphor/regular/function" href="#quicworkercheck">
 
-Panics, with the pair in the message, unless `config`'s worker fields are both unset (`workerIndex` -1 and `workerCount` 0) or name a worker of a steered group (0 <= k < N <= 255).
+Panics, with the pair in the message, when `quicWorkerFault` finds one.
+
+</scalar-card>
+
+<scalar-card title="quic​Worker​Fault" icon="phosphor/regular/function" href="#quicworkerfault">
+
+Why `config`'s worker fields are not a pair a server can run under, or "" when they are both unset (`workerIndex` -1 and `workerCount` 0) or name a worker of a steered group (0 <= k < N <= 255).
 
 </scalar-card>
 
@@ -494,10 +502,11 @@ The worker index k, from 0 to 254, or -1 when the IDs carry no worker.
 
 ### quicWorkerCheck
 
-Panics, with the pair in the message, unless `config`'s worker fields are
-both unset (`workerIndex` -1 and `workerCount` 0) or name a worker of a
-steered group (0 <= k < N <= 255). `QuicListener` calls it when it is built,
-before it reads a datagram, so an `Http3Server` panics through its listener.
+Panics, with the pair in the message, when `quicWorkerFault` finds one.
+`QuicListener` calls it when it is built, before it reads a datagram, so
+an `Http3Server` panics through its listener; a caller that ran
+`quicWorkerFault` on the same configuration and left on a fault has
+proved it cannot.
 
 ```ts
 const quicWorkerCheck: (config: QuicServerConfig) => void
@@ -506,6 +515,30 @@ const quicWorkerCheck: (config: QuicServerConfig) => void
 <scalar-field name="config" type="QuicServerConfig" required>
 
 The configuration whose `workerIndex` and `workerCount` are checked.
+
+</scalar-field>
+
+### quicWorkerFault
+
+Why `config`'s worker fields are not a pair a server can run under, or ""
+when they are both unset (`workerIndex` -1 and `workerCount` 0) or name a
+worker of a steered group (0 <= k < N <= 255). A caller that ran it and
+left on a fault has made `quicWorkerCheck`'s check (the fault contract,
+`src/fault-contract.ts`).
+
+```ts
+const quicWorkerFault: (config: QuicServerConfig) => string
+```
+
+<scalar-field name="config" type="QuicServerConfig" required>
+
+The configuration whose `workerIndex` and `workerCount` are read.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+"" for a valid pair, else the message naming it.
 
 </scalar-field>
 

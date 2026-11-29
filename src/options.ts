@@ -24,6 +24,13 @@ import { NUMBER_MODE_I32 } from "./context"
  */
 export const ALLOW_PANICS_FLAG: string = "--allow-panics"
 
+/**
+ * The flag that refuses a `misuse` call from `nish:panic` the way `panic` is
+ * refused, spelled once for the help row, the flag loop and the advice a
+ * refused site gets (`src/panics.ts`).
+ */
+export const DENY_MISUSE_FLAG: string = "--deny-misuse"
+
 export class Options {
   /** How the `number` keyword is lowered: `NUMBER_MODE_I32` or `NUMBER_MODE_F64`. */
   numberMode: i32
@@ -225,6 +232,13 @@ export class Options {
    */
   denyPanicsFlag: boolean
   /**
+   * `DENY_MISUSE_FLAG`: a `misuse` call from `nish:panic`, which the no-panic
+   * scope otherwise allows, is a site it refuses like `panic`
+   * (`resolvePanicSites` in `src/panics.ts`). Like `--deny-panics` it
+   * changes no byte of the IR.
+   */
+  denyMisuse: boolean
+  /**
    * `--deny-retention`: every arena-retention warning in the program's own
    * modules (NL9002, NL9003, NL9011, NL9016, NL9018, NL9019) is an error instead
    * (`Compilation.denyRetention`). Like `--deny-panics` it changes no byte of
@@ -389,6 +403,7 @@ export class Options {
     this.emitPanics = ""
     this.denyPanics = true
     this.denyPanicsFlag = false
+    this.denyMisuse = false
     this.denyRetention = false
     this.emitArena = ""
     this.explainMemory = false

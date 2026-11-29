@@ -52,8 +52,8 @@
  * the length limit is the Kraft-sum repair of the counts per length. Not
  * ported from another implementation.
  */
-import { uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub } from "nish:unsafe"
-import { copyBytes, tryCopyBytes } from "nish/bytes"
+import { uncheckedGet, uncheckedSet, wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe"
+import { tryCopyBytes } from "nish/bytes"
 
 /** Level 0: stored blocks only, the input copied with five bytes of framing per 65,535. */
 export const DEFLATE_STORE: i32 = 0
@@ -98,6 +98,12 @@ export const DEFLATE_ERR_OUTPUT_LIMIT: i32 = -8
 /** `decompress`: bytes follow the final block. */
 export const DEFLATE_ERR_TRAILING: i32 = -15
 
+/**
+ * A bad window or a negative `limit`, answered rather than panicked on by
+ * `deflateCompress`, `Inflater.decompress`, `inflateAll` and `decompressRange`.
+ */
+export const DEFLATE_ERR_WINDOW: i32 = -16
+
 /** `Inflater.inflate`: the final block has ended; `inPos` is the first byte after it. */
 export const INFLATE_DONE: i32 = 1
 
@@ -122,8 +128,8 @@ const DEFLATE_BLOCK_TOKENS: i32 = 16384
 /** A table position this far up is slid back down before the next block. */
 const DEFLATE_REBASE: i32 = 1073741824
 
-/** Huffman's multiplier for the hash (Knuth's 2^32 / phi). */
-const DEFLATE_HASH_MUL: i64 = 2654435761
+/** Huffman's multiplier for the hash (Knuth's 2^32 / phi, 2654435761, in 32 signed bits). */
+const DEFLATE_HASH_MUL: i32 = -1640531535
 
 /** `FixedDeflater`'s largest hash table, 2^14 entries; a call clears only as much as its input needs. */
 const FIXED_HASH_BITS: i32 = 14
@@ -240,6 +246,16 @@ const deflateLoad32 = (b: u8[], p: integer<0, 2147483639>): u32 =>
   (toU32(uncheckedGet(b, p + 1)) << 8) |
   (toU32(uncheckedGet(b, p + 2)) << 16) |
   (toU32(uncheckedGet(b, p + 3)) << 24)
+
+/**
+ * The multiplicative hash of a little-endian `word`: the top `32 - shift`
+ * bits of its product with `DEFLATE_HASH_MUL`, a head-table index.
+ */
+const deflateHash = (word: u32, shift: i32): i32 =>
+  // Multiplicative hashing keeps the low 32 bits of the product and reads its
+  // top bits, so the multiply wraps by design; the shift, not the product,
+  // bounds the index.
+  wrappingMul(toI32(word), DEFLATE_HASH_MUL) >>> shift
 
 /**
  * The little-endian 64-bit word at `b[p .. p + 8)`; the caller has checked the
@@ -965,7 +981,10 @@ export class Deflater {
    *   lazily on longer chains, `DEFLATE_DEFAULT` being 6.
    */
   constructor(level: i32) {
-    if (level < 0 || level > 9) {
+    // `level * level > 81` is `level > 9` for a level past the first test,
+    // in the product shape a caller contract reads (src/caller-contract.ts),
+    // so a caller that has checked the level proves this panic away.
+    if (level < 0 || toI64(level) * toI64(level) > toI64(81)) {
       panic(`Deflater: level ${level} is outside 0 to 9`)
     }
     this.level = level
@@ -1140,22 +1159,7 @@ export class Deflater {
   compress(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 {
     deflateWindow("Deflater.compress", src, off, len)
     deflateWindow("Deflater.compress", out, at, 0)
-    this.bitBuf = 0
-    this.bitCount = 0
-    this.overrun = false
-    const srcEnd: i32 = deflateWindowEnd(src, off, len)
-    this.begin(off)
-    const end: i32 = this.compressRange(src, off, srcEnd, off, true, out, at, toI32(out.length))
-    this.finish(srcEnd)
-    if (end < 0) {
-      // Every other -1 under `compressRange` (a table not its size, a code
-      // that does not build, a position past i32) cannot happen: the
-      // constructor sizes the tables, the codes are built from frequencies
-      // this class counted, and `begin` and `rebase` keep positions low. So
-      // this is a lack of room, which a larger `out` cures.
-      return DEFLATE_NO_ROOM
-    }
-    return this.flushBits(out, end, toI32(out.length))
+    return deflaterStream(this, src, off, len, out, at)
   }
 
   /**
@@ -1470,10 +1474,7 @@ export class Deflater {
     }
     const at: integer<0, 2147483639> = p
     const word: u32 = deflateLoad32(src, at)
-    const h: i32 =
-      minMatch === 3
-        ? toI32(((word << 8) * toU32(DEFLATE_HASH_MUL)) >>> 17)
-        : toI32((word * toU32(DEFLATE_HASH_MUL)) >>> 17)
+    const h: i32 = minMatch === 3 ? deflateHash(word << 8, 17) : deflateHash(word, 17)
     let cand: i32 = uncheckedGet(head, h)
     uncheckedSet(head, h, v)
     uncheckedSet(prev, v & (DEFLATE_WINDOW - 1), cand)
@@ -1626,7 +1627,7 @@ export class Deflater {
         at0 = v
         const at: integer<0, 2147483639> = p
         const word: u32 = deflateLoad32(src, at)
-        const h: i32 = toI32((word * toU32(DEFLATE_HASH_MUL)) >>> 17)
+        const h: i32 = deflateHash(word, 17)
         let cand: i32 = uncheckedGet(head, h)
         uncheckedSet(head, h, v)
         uncheckedSet(prev, v & (DEFLATE_WINDOW - 1), cand)
@@ -1711,7 +1712,7 @@ export class Deflater {
         for (let k: i32 = 1; k < cnt && k < 258; k += 1) {
           const q: i32 = p + k
           const vq: i32 = v + k
-          const hq: i32 = toI32((deflateLoad32(src, q) * toU32(DEFLATE_HASH_MUL)) >>> 17)
+          const hq: i32 = deflateHash(deflateLoad32(src, q), 17)
           uncheckedSet(prev, vq & (DEFLATE_WINDOW - 1), uncheckedGet(head, hq))
           uncheckedSet(head, hq, vq)
         }
@@ -1847,9 +1848,7 @@ export class Deflater {
         while (q < insertEnd && q >= 0 && q <= 2147483639 && vq >= 0 && vq < 2147483647) {
           const qa: integer<0, 2147483639> = q
           const word: u32 = deflateLoad32(src, qa)
-          const hq: i32 = three
-            ? toI32(((word << 8) * toU32(DEFLATE_HASH_MUL)) >>> 17)
-            : toI32((word * toU32(DEFLATE_HASH_MUL)) >>> 17)
+          const hq: i32 = three ? deflateHash(word << 8, 17) : deflateHash(word, 17)
           uncheckedSet(prev, vq & (DEFLATE_WINDOW - 1), uncheckedGet(head, hq))
           uncheckedSet(head, hq, vq)
           q += 1
@@ -2448,6 +2447,29 @@ export class Deflater {
 }
 
 /**
+ * `Deflater.compress` past its window checks: one whole raw DEFLATE stream
+ * of `src[off .. off + len)` into `out` from `at`, whose windows the caller
+ * has checked: `Deflater.compress` panics on a bad one, `deflateCompress`
+ * answers `DEFLATE_ERR_WINDOW`.
+ */
+const deflaterStream = (d: Deflater, src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 => {
+  d.reset()
+  const srcEnd: i32 = deflateWindowEnd(src, off, len)
+  d.begin(off)
+  const end: i32 = d.compressRange(src, off, srcEnd, off, true, out, at, toI32(out.length))
+  d.finish(srcEnd)
+  if (end < 0) {
+    // Every other -1 under `compressRange` (a table not its size, a code
+    // that does not build, a position past i32) cannot happen: the
+    // constructor sizes the tables, the codes are built from frequencies
+    // the class counted, and `begin` and `rebase` keep positions low. So
+    // this is a lack of room, which a larger `out` cures.
+    return DEFLATE_NO_ROOM
+  }
+  return d.flushBits(out, end, toI32(out.length))
+}
+
+/**
  * The most bytes `FixedDeflater.compress` writes for `n` bytes of input: nine
  * bits a byte, the block's header and end code, and the eight bytes of slack
  * its word-wide bit writer stores past the last whole byte. A negative `n`
@@ -2609,7 +2631,7 @@ export class FixedDeflater {
       bits += 1
     }
     head.fill(0, 0, 1 << bits)
-    const shift: u32 = toU32(32 - bits)
+    const shift: i32 = 32 - bits
     // `deflateWindow` has checked both windows, so neither end is -1.
     const end: i32 = deflateWindowEnd(src, off, len)
     const outEnd: i32 = deflateWindowEnd(out, at, room)
@@ -2640,7 +2662,7 @@ export class FixedDeflater {
       if (pc <= last && pc <= 2147483639) {
         const pi: integer<0, 2147483639> = pc
         const w: u64 = deflateLoad64(src, pi)
-        const h: i32 = toI32((toU32(w) * toU32(DEFLATE_HASH_MUL)) >>> shift)
+        const h: i32 = deflateHash(toU32(w), shift)
         // The table holds 0 or `q - off + 1` for an earlier position `q`, so
         // the candidate `pc - dist` lies in [off - 1, pc).
         const seen: i32 = uncheckedGet(head, h)
@@ -2714,7 +2736,7 @@ export class FixedDeflater {
         const q: i32 = next - 2
         if (q >= off && q <= last && q <= 2147483639) {
           const qi: integer<0, 2147483639> = q
-          const hq: i32 = toI32((deflateLoad32(src, qi) * toU32(DEFLATE_HASH_MUL)) >>> shift)
+          const hq: i32 = deflateHash(deflateLoad32(src, qi), shift)
           uncheckedSet(head, hq, q - off + 1)
         }
         p = next
@@ -3688,11 +3710,54 @@ export class Inflater {
     outEnd: i32,
     histStart: i32
   ): i32 {
+    const r: i32 = this.window(src, ip, inEnd, more, out, op, outEnd, histStart)
+    if (r === DEFLATE_ERR_WINDOW) {
+      panic("Inflater.inflate: a window outside its array")
+    }
+    return r
+  }
+
+  /**
+   * `inflate` for a whole stream in one call: `more` is false and matches
+   * copy from `op` on, which is what a one-shot decoder passes. A window
+   * outside its array is `DEFLATE_ERR_WINDOW`, with nothing read or written.
+   *
+   * @internal Called by the one-shot decoders of std/compress/gzip.ts and
+   * std/compress/zlib.ts.
+   * @param src The array that holds the compressed stream.
+   * @param ip Where in `src` the stream starts.
+   * @param inEnd One past the stream's last byte; running out before the
+   *   final block is `DEFLATE_ERR_TRUNCATED`.
+   * @param out The array the decoded bytes are written into.
+   * @param op Where in `out` the first decoded byte goes.
+   * @param outEnd One past the last byte of `out` this call may write.
+   * @returns As `inflate` answers, never `INFLATE_NEED_INPUT`; or
+   *   `DEFLATE_ERR_WINDOW` for a window outside its array.
+   */
+  inflateAll(src: u8[], ip: i32, inEnd: i32, out: u8[], op: i32, outEnd: i32): i32 {
+    return this.window(src, ip, inEnd, false, out, op, outEnd, op)
+  }
+
+  /**
+   * `inflate` and `inflateAll`: checks both windows, answering
+   * `DEFLATE_ERR_WINDOW` for one outside its array, then runs the state
+   * machine. Its one call of `step` keeps that inlined.
+   */
+  private window(
+    src: u8[],
+    ip: i32,
+    inEnd: i32,
+    more: boolean,
+    out: u8[],
+    op: i32,
+    outEnd: i32,
+    histStart: i32
+  ): i32 {
     if (ip < 0 || ip > inEnd || inEnd > toI32(src.length)) {
-      panic("Inflater.inflate: an input window outside its array")
+      return DEFLATE_ERR_WINDOW
     }
     if (histStart < 0 || histStart > op || op > outEnd || outEnd > toI32(out.length)) {
-      panic("Inflater.inflate: an output window outside its array")
+      return DEFLATE_ERR_WINDOW
     }
     this.inPos = ip
     this.outPos = op
@@ -3787,46 +3852,9 @@ export class Inflater {
           return DEFLATE_ERR_BLOCK_TYPE
         }
       } else if (s === INF_S_STORED) {
-        const ip: i32 = this.inPos
-        const opos: i32 = this.outPos
-        // `inflate` checked `inPos <= inEnd` and `outPos <= outEnd`, and
-        // every step keeps both.
-        if (ip < 0 || ip > inEnd || opos < 0 || opos > outEnd) {
-          return DEFLATE_ERR_TRUNCATED
-        }
-        const inAvail: i32 = inEnd - ip
-        const outAvail: i32 = outEnd - opos
-        if (inAvail < 0 || outAvail < 0 || inEnd < 0 || outEnd < 0) {
-          return DEFLATE_ERR_TRUNCATED
-        }
-        // A stored length is 16 bits.
-        const left: i32 = this.storedLeft
-        if (left < 0 || left > 65535) {
-          return DEFLATE_ERR_STORED_LENGTH
-        }
-        let n: i32 = left
-        if (n > inAvail) {
-          n = inAvail
-        }
-        if (n > outAvail) {
-          n = outAvail
-        }
-        // `n` is at most each room, and each room at least zero: `ip + n`
-        // and `opos + n` are the ends less what is left of each room.
-        const inGap: i32 = inAvail - n
-        const outGap: i32 = outAvail - n
-        if (inGap < 0 || outGap < 0) {
-          return DEFLATE_ERR_TRUNCATED
-        }
-        copyBytes(out, opos, src, ip, n)
-        this.inPos = inEnd - inGap
-        this.outPos = outEnd - outGap
-        this.storedLeft = left - n
-        if (this.storedLeft > 0) {
-          if (this.outPos === outEnd) {
-            return INFLATE_NEED_OUTPUT
-          }
-          return more ? INFLATE_NEED_INPUT : DEFLATE_ERR_TRUNCATED
+        const r: i32 = this.stored(src, inEnd, more, out, outEnd)
+        if (r !== 0) {
+          return r
         }
         this.state = INF_S_BLOCK
       } else {
@@ -3836,6 +3864,61 @@ export class Inflater {
         }
       }
     }
+  }
+
+  /**
+   * One stored block's copy: as much of what is left of it as both rooms
+   * hold. Answers 0 once the block is done, `INFLATE_NEED_OUTPUT` or
+   * `INFLATE_NEED_INPUT` when a room ran out first, and
+   * `DEFLATE_ERR_TRUNCATED` or `DEFLATE_ERR_STORED_LENGTH` for a window or a
+   * length `step` and `inflate` rule out.
+   */
+  private stored(src: u8[], inEnd: i32, more: boolean, out: u8[], outEnd: i32): i32 {
+    const ip: i32 = this.inPos
+    const opos: i32 = this.outPos
+    // `inflate` checked `inPos <= inEnd` and `outPos <= outEnd`, and
+    // every step keeps both.
+    if (ip < 0 || ip > inEnd || opos < 0 || opos > outEnd) {
+      return DEFLATE_ERR_TRUNCATED
+    }
+    const inAvail: i32 = inEnd - ip
+    const outAvail: i32 = outEnd - opos
+    if (inAvail < 0 || outAvail < 0 || inEnd < 0 || outEnd < 0) {
+      return DEFLATE_ERR_TRUNCATED
+    }
+    // A stored length is 16 bits.
+    const left: i32 = this.storedLeft
+    if (left < 0 || left > 65535) {
+      return DEFLATE_ERR_STORED_LENGTH
+    }
+    let n: i32 = left
+    if (n > inAvail) {
+      n = inAvail
+    }
+    if (n > outAvail) {
+      n = outAvail
+    }
+    // `n` is at most each room, and each room at least zero: `ip + n`
+    // and `opos + n` are the ends less what is left of each room.
+    const inGap: i32 = inAvail - n
+    const outGap: i32 = outAvail - n
+    if (inGap < 0 || outGap < 0) {
+      return DEFLATE_ERR_TRUNCATED
+    }
+    // `inflate` checked both windows, so the copy always fits; the prover
+    // cannot follow them through the fields. One that did not answers
+    // `DEFLATE_ERR_TRUNCATED` through the same exit as a block cut short.
+    const copied: boolean = tryCopyBytes(out, opos, src, ip, n)
+    this.inPos = inEnd - inGap
+    this.outPos = outEnd - outGap
+    this.storedLeft = left - n
+    if (!copied || this.storedLeft > 0) {
+      if (copied && this.outPos === outEnd) {
+        return INFLATE_NEED_OUTPUT
+      }
+      return more && copied ? INFLATE_NEED_INPUT : DEFLATE_ERR_TRUNCATED
+    }
+    return 0
   }
 
   /**
@@ -4248,9 +4331,9 @@ export class Inflater {
    * from `at`, writing at most `limit` bytes and never past `out`'s end, and
    * answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the
    * stream holds more, `DEFLATE_ERR_TRAILING` when bytes follow its final
-   * block, or another negative `DEFLATE_ERR_*` for a malformed stream. A
-   * window outside its array, or a negative `limit`, panics. Allocates
-   * nothing.
+   * block, `DEFLATE_ERR_WINDOW` for a window outside its array or a negative
+   * `limit`, or another negative `DEFLATE_ERR_*` for a malformed stream.
+   * Allocates nothing.
    *
    * @param src The array that holds the raw DEFLATE stream.
    * @param off Where in `src` the stream starts.
@@ -4266,40 +4349,37 @@ export class Inflater {
    *   nothing. Either way `consumed` says how far into `src` it read.
    */
   decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 {
-    deflateWindow("Inflater.decompress", src, off, len)
-    deflateWindow("Inflater.decompress", out, at, 0)
-    if (limit < 0) {
-      panic("Inflater.decompress: a negative limit")
-    }
-    // `deflateWindow` checked `off + len` against `src` and `at` against
-    // `out`, so the stream ends `src.length` less the bytes after it, and the
-    // output `out.length` less the room it leaves; the input is read from
-    // `off` on.
-    if (off < 0 || len < 0 || at < 0) {
+    // The stream ends `src.length` less the bytes after it, and the output
+    // `out.length` less the room it leaves; the input is read from `off` on.
+    // A window outside its array, or a negative `limit`, fails one of these
+    // tests and answers `DEFLATE_ERR_WINDOW`.
+    if (off < 0 || len < 0 || at < 0 || limit < 0) {
       this.consumed = 0
-      return DEFLATE_ERR_TRUNCATED
+      return DEFLATE_ERR_WINDOW
     }
     const after: i32 = toI32(src.length) - off
     const room: i32 = toI32(out.length) - at
     if (after < 0 || room < 0) {
       this.consumed = 0
-      return DEFLATE_ERR_TRUNCATED
+      return DEFLATE_ERR_WINDOW
     }
     const inGap: i32 = after - len
     const take: i32 = limit < room ? limit : room
     if (inGap < 0 || take < 0) {
       this.consumed = 0
-      return DEFLATE_ERR_TRUNCATED
+      return DEFLATE_ERR_WINDOW
     }
     const outGap: i32 = room - take
     if (outGap < 0) {
       this.consumed = 0
-      return DEFLATE_ERR_TRUNCATED
+      return DEFLATE_ERR_WINDOW
     }
     const inEnd: i32 = toI32(src.length) - inGap
     const end: i32 = toI32(out.length) - outGap
     this.reset()
-    const r: i32 = this.inflate(src, off, inEnd, false, out, at, end, at)
+    // The tests above put both windows inside their arrays, so `inflateAll`
+    // answers no `DEFLATE_ERR_WINDOW` here.
+    const r: i32 = this.inflateAll(src, off, inEnd, out, at, end)
     const pos: i32 = this.inPos
     if (pos < 0) {
       this.consumed = 0
@@ -4319,6 +4399,9 @@ export class Inflater {
   }
 }
 
+/** `deflateCompress`: a level outside 0 to 9. */
+export const DEFLATE_ERR_LEVEL: i32 = -17
+
 /**
  * `Deflater.compress` at `level`, building the compressor for this call
  * alone: 330 KB allocated and filled each time, so keep a `Deflater` for
@@ -4329,12 +4412,23 @@ export class Inflater {
  * @param len How many bytes of data to compress.
  * @param out The caller's array the stream is written into.
  * @param at Where in `out` the stream starts.
- * @param level How hard to compress, 0 to 9; another level panics.
+ * @param level How hard to compress, 0 to 9; another level answers
+ *   `DEFLATE_ERR_LEVEL`.
  * @returns The index in `out` one past the stream's last byte, or
- *   `DEFLATE_NO_ROOM`, as `Deflater.compress` answers.
+ *   `DEFLATE_NO_ROOM`, as `Deflater.compress` answers; `DEFLATE_ERR_LEVEL`
+ *   for a level outside 0 to 9, or `DEFLATE_ERR_WINDOW` for a window
+ *   outside its array, before anything is allocated.
  */
-export const deflateCompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 =>
-  new Deflater(level).compress(src, off, len, out, at)
+export const deflateCompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 => {
+  // The constructor's own test, so the prover reads the level as checked.
+  if (level < 0 || toI64(level) * toI64(level) > toI64(81)) {
+    return DEFLATE_ERR_LEVEL
+  }
+  if (deflateWindowEnd(src, off, len) < 0 || at < 0 || at > toI32(out.length)) {
+    return DEFLATE_ERR_WINDOW
+  }
+  return deflaterStream(new Deflater(level), src, off, len, out, at)
+}
 
 /**
  * `Inflater.decompress`, building the decompressor for this call alone.

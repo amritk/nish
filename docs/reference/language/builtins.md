@@ -32,6 +32,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:unsafe`](../nish-unsafe.md) | unchecked access, wrapping arithmetic |
 | [`nish:async`](../nish-async.md) | tasks: spawn, await, wait, cancel |
 | [`nish:simd`](../nish-simd.md) | sixteen-byte vectors |
+| [`nish:panic`](../nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](../nish-fs.md)** exports `readFileSync`,
 `readFileSyncOrNull`, `readFileBytesSync`, `writeFileSync`,
@@ -584,6 +585,54 @@ Reference: [`nish:unsafe`](../nish-unsafe.md).
   and a line naming its replacement (`` `--wrapping` is gone ``,
   `tests/nish/cli.ts`): an opt-out is written at the site, where `--emit-checked`
   and the no-panic scope can see it.
+
+## `nish:panic`: a panic for misuse
+
+`misuse(message)` from `nish:panic` is a panic its author states no fixed
+program reaches: a caller passed a value the function's documentation rules
+out, and the value is written in the caller's own code. It ends the program
+exactly as `panic` does, and the only difference is what the
+[no-panic scope](semantics-decisions.md#the-no-panic-scope) makes of it.
+
+```ts
+import { misuse } from "nish:panic";
+
+export const pick = (mode: i32): i32 => {
+  if (mode === 0) return 10;
+  if (mode === 1) return 20;
+  misuse("pick: mode is 0 or 1");
+};
+```
+
+Reference: [`nish:panic`](../nish-panic.md).
+
+- **It lowers exactly like `panic`.** The message and a newline go to stderr,
+  then the program exits 1, through the same panic tail, and the call
+  terminates control flow, so a non-`void` function may end with it
+  (`tests/cases/misuse_panic`, whose `.c` driver runs the call in a child and
+  prints its message and exit status). Its argument must be a `string`.
+- **It is a `misuse` site the default rule allows.** `--emit-panics` lists
+  each call as `{"kind":"misuse",…,"allowed":true}`, a module in the scope
+  may hold one, and a call from the scope into a function whose only unproven
+  sites are `misuse` sites is not a `call` site (NL2458 is not raised;
+  `tests/link/misuse_allowed`).
+- **`--deny-misuse` refuses it again**: under the flag a `misuse` site is an
+  unproven site like any other, NL2457 in a module of the scope and NL2458 at
+  a call into one from the scope (`tests/link/misuse_denied`). The flag
+  changes no byte of the IR.
+- **The import is the opt-in.** `misuse` is called only through
+  `import { misuse } from "nish:panic"`, so each module whose panics the
+  scope allows says so at its top. The global spelling `tsc` accepts is
+  refused, scope or not. Any package may import it; it reaches no
+  capability.
+- **It is not for input.** A panic that a file, the network, the terminal, the
+  environment or an argument can reach is not misuse: it stays proven away,
+  or the function returns a `Result`. `misuse` is only for a panic a fixed
+  program can never reach, whatever its input, so a program that passes its
+  own tests cannot meet one in the field.
+- `--emit-ts` writes the import as the runtime's `panic`, so the emitted
+  program ends the same way. `runtime/nish.mjs` does not answer `nish:panic`
+  yet, so a `.ts` file run directly under Node cannot import it.
 
 ## `nish:simd`: sixteen-byte vectors
 
@@ -2245,6 +2294,7 @@ Reference: [`nish:fs`](../nish-fs.md), [`nish:process`](../nish-process.md), and
 | --- | --- | --- | --- |
 | `Date.now` | nothing | `f64` | write |
 | `crypto.getRandomValues` | `u8[]` | `void` | write |
+| `crypto.tryGetRandomValues` | `u8[]` | `boolean` | write |
 | `statMtimeSync` | `string` | `f64` | write |
 | `signalFd` | nothing | `i32` | write |
 | `readSignal` | `i32` | `i32` | write |
@@ -2278,6 +2328,29 @@ substituted.
   `reject_os_random_readonly`, `reject_os_random_value`,
   `reject_os_random_arity`, `reject_os_crypto_member`,
   `reject_os_crypto_value`, `reject_thread_region_random`.
+
+**`crypto.tryGetRandomValues(bytes: u8[]): boolean`** is its twin for code
+held to [no panic](semantics-decisions.md#the-no-panic-scope): the same fill from the same source
+under the same rules, a `u8[]` only, written, and at most 65,536 bytes, but
+**where `getRandomValues` exits it answers `false`**: past the limit, and when
+the source fails, which may leave a prefix of `bytes` written. It answers
+`true` when every byte was filled. Nothing weaker is substituted on `false`
+either; the bytes are not a key, and the caller is told so. It is an
+expression, not a statement, so a caller turns the `false` into its own
+error, and it is **no panic site**: `getRandomValues` is an `io-exit` site,
+refused under the no-panic default with advice naming the twin
+(`tests/link/deny_panics_entropy`), and the twin is not
+(`tests/link/deny_panics_entropy_try`). It is named `try…` and answers a
+`boolean` as the standard library's fill twins do (`tryCopyBytes`,
+`trySetU32LE`): an `…OrNull` twin answers a value, and the value here would
+be a second name for the caller's buffer.
+
+- *Lowering:* `nish_random_try_fill`, the fill `nish_random_fill` shares,
+  answering `zeroext i1`.
+- *Tests:* `os_random_try` (built with `--deny-panics`; 65,537 bytes answer
+  `false`), the `os_` block's run with `getrandom` failing under a seccomp
+  filter, where `getRandomValues` exits 1 and the twin answers `false`;
+  `reject_os_random_try_wasm`.
 
 **`statMtimeSync(path: string): f64`** answers the modification time in
 milliseconds since the epoch, **with the sub-millisecond fraction** kept. It
@@ -2323,7 +2396,9 @@ member is `Date.now()`, the wall clock in milliseconds `` (NL2401;
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one
-`crypto` member is `crypto.getRandomValues(bytes)` `` (NL2403). The array
+`crypto` member is `crypto.getRandomValues(bytes)`, with its twin
+`crypto.tryGetRandomValues(bytes)`, which answers `false` instead of exiting ``
+(NL2403). The array
 `getRandomValues` fills is written, so a `readonly u8[]` is refused as a store
 through it is, a parameter it fills is never `readonly` in the IR, and inside a
 scope's region it is refused on an array a task may read, as `fill` is. Anything
@@ -2342,10 +2417,11 @@ caught signal to its default (`os_signal`). Signals other than SIGTERM and
 SIGINT are not in the language.
 
 **On wasm.** A `wasm32` target and the `wasi` profile have no host for these to
-reach, and `runtime-host.c` is empty there, so all five are refused by the
+reach, and `runtime-host.c` is empty there, so all six are refused by the
 checker: `` `Date.now` reaches the operating system, and a wasm32 build has none
 to reach `` (NL2404; `reject_os_now_wasm`, `reject_os_random_wasm`,
-`reject_os_mtime_wasm`, `reject_os_signal_fd_wasm`, `reject_os_read_signal_wasm`).
+`reject_os_mtime_wasm`, `reject_os_signal_fd_wasm`, `reject_os_read_signal_wasm`,
+`reject_os_random_try_wasm`).
 
 **The TypeScript reading** ([wp33-round-trip.md](https://github.com/amritk/nish/blob/main/docs/wp33-round-trip.md) §2).
 `Date.now` is **class A**: Node's is the same floored `CLOCK_REALTIME`, and the
@@ -2358,7 +2434,11 @@ native build and the prelude both to print Node's `mtimeMs` for it.
 it: Node's own takes only a typed array and a `u8[]` is a plain `Array` there,
 so the prelude replaces the method on Node's `crypto` with one that fills a
 plain array too and panics past 65,536 with the native words; `os_random` and
-`os_random_limit` run unmodified under it. `signalFd` and `readSignal` are
+`os_random_limit` run unmodified under it. `crypto.tryGetRandomValues` is
+**class C**: the prelude does not define it, and `--emit-ts` writes it as the
+length test and the runtime's fill, `bytes.length <= 65536 &&
+getRandomValues(bytes) === bytes`, since a JavaScript host's source reports no
+failure but the limit. `signalFd` and `readSignal` are
 **class C**, with no synchronous reading at all: Node delivers a signal only to
 its event loop, which a blocking `readSignal` never returns to, so the prelude's
 versions throw rather than answer. The row in
@@ -3718,9 +3798,14 @@ or the program **panics** with
 JavaScript counts a negative index from the end and clamps the rest. It
 takes zero to two arguments (NL2699), each a `number`, where `s.slice` takes
 any integer type. It works on a `readonly T[]`, and the copy is a mutable
-`T[]`.
+`T[]`. The range check is a caller contract: `--emit-panics` lists it as the
+caller's `slice` site, at the call, so a proven caller sees no unproven
+`std/array.ts` site and an unproven one sees its own, for `xs.slice(start)`
+too.
 
-- *Tests:* `arr_slice`, `arr_slice_bounds`; `reject_arr_slice_args`.
+- *Tests:* `arr_slice`, `arr_slice_bounds`; `reject_arr_slice_args`;
+  `tests/link/std_array_slice_proven`, `std_array_slice_unproven`,
+  `std_array_slice_from_unproven`.
 
 **`s.length`** is a `number`, the UTF-8 byte length.
 
@@ -5268,7 +5353,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | Capability | Builtins |
 | --- | --- |
 | `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
-| `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
+| `entropy` | `crypto.getRandomValues`, `crypto.tryGetRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |

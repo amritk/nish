@@ -11,7 +11,7 @@
  *
  *     const pools = new QuicStreamPools(65536, 111, 64)         // 64 connections of 100 + 3 + 8 slots
  *     const streams = new QuicStreams(100, 3, 8, 65536, 1048576) // client bidi, client uni, own; bytes
- *     streams.share(pools)                                       // before any stream has borrowed
+ *     streams.share(pools)                                       // before any stream has borrowed; false on a size mismatch
  *     streams.setPeerLimits(maxData, bidiLocal, bidiRemote, uni, maxStreamsBidi, maxStreamsUni)
  *     streams.prime(packetLength)                                // per packet, before its frames: fills the reserve
  *     const error: i64 = streams.onStream(frame.streamId, frame.offset, payload, frame.dataStart,
@@ -117,7 +117,8 @@ import {
   quicStreamOverhead,
 } from "nish/net/quic-frame"
 import { BufferPool } from "nish/net/buffer-pool"
-import { copyBytes } from "nish/bytes"
+import { tryCopyBytes } from "nish/bytes"
+import { wrappingAdd, wrappingSub } from "nish:unsafe"
 
 // ---- What the stream calls answer -----------------------------------------------
 
@@ -354,28 +355,28 @@ const quicStreamRingRun = (bits: u8[], size: i32, slot: i32, count: i32, on: boo
 /**
  * Copies `count` bytes of `src` from `from` into the ring `ring` at index `slot`, wrapping at its end: at most two slices.
  * Every caller passes `slot` from `QuicStream.at`, so below the ring's length, and a `count` of a ring at most:
- * `onStream` keeps a frame's last ring's worth, and `write` clamps to `room()`. So both slices are in range,
- * and `copyBytes` panicking on one that is not marks a broken invariant, not a byte to skip.
+ * `onStream` keeps a frame's last ring's worth, and `write` clamps to `room()`. So both slices are in range, and
+ * the `false` a slice out of range answers marks a broken invariant, which each caller turns into its internal error.
  */
-const quicStreamRingIn = (ring: u8[], slot: i32, src: u8[], from: i32, count: i32): void => {
+const quicStreamRingIn = (ring: u8[], slot: i32, src: u8[], from: i32, count: i32): boolean => {
   const first: i32 = quicStreamFirstRun(toI32(ring.length), slot, count)
-  copyBytes(ring, slot, src, from, first)
-  if (count > first) {
-    copyBytes(ring, 0, src, quicStreamAdd(from, first), quicStreamSub(count, first))
+  if (!tryCopyBytes(ring, slot, src, from, first)) {
+    return false
   }
+  return count <= first || tryCopyBytes(ring, 0, src, quicStreamAdd(from, first), quicStreamSub(count, first))
 }
 
 /**
  * Copies `count` bytes of the ring `ring` from index `slot`, wrapping at its end, into `dst` at `at`: at most two slices.
  * `read` passes a `count` of at most what is contiguous past `recvRead`, never more than a ring, so, as for
- * `quicStreamRingIn`, both slices are in range.
+ * `quicStreamRingIn`, both slices are in range, and `false` marks a broken invariant.
  */
-const quicStreamRingOut = (dst: u8[], at: i32, ring: u8[], slot: i32, count: i32): void => {
+const quicStreamRingOut = (dst: u8[], at: i32, ring: u8[], slot: i32, count: i32): boolean => {
   const first: i32 = quicStreamFirstRun(toI32(ring.length), slot, count)
-  copyBytes(dst, at, ring, slot, first)
-  if (count > first) {
-    copyBytes(dst, quicStreamAdd(at, first), ring, 0, quicStreamSub(count, first))
+  if (!tryCopyBytes(dst, at, ring, slot, first)) {
+    return false
   }
+  return count <= first || tryCopyBytes(dst, quicStreamAdd(at, first), ring, 0, quicStreamSub(count, first))
 }
 
 /** The bytes of a bitmap holding a bit for each of `bytes` bytes: `bytes` over 8, rounded up. */
@@ -408,16 +409,17 @@ const quicStreamZeros = (count: i32): i32[] => {
 }
 
 /** 2^63 − 1, the largest `i64`, which a sum past it is held at. */
-const quicStreamTop = (): i64 => toI64((toU64(1) << toU64(63)) - toU64(1))
+const quicStreamTop = (): i64 => toI64(-1) >>> toI64(1)
 
 /**
  * `a + b`, held at 2^63 − 1 when the true sum is past it and at −2^63 when it is below. Stream
  * offsets, counts and limits are varints, below 2^62, so a held sum is one no peer can send:
- * a limit that is never reached. Taken in `u64`, whose `+` wraps, and read back as the `i64`
- * with the same bits, which is the true sum whenever that fits.
+ * a limit that is never reached. The wrap is how the overflow is seen, not an answer:
+ * `wrappingAdd` is the true sum whenever that fits, and its sign crosses only when it does
+ * not, which is held instead.
  */
 const quicStreamSum = (a: i64, b: i64): i64 => {
-  const sum: i64 = toI64(toU64(a) + toU64(b))
+  const sum: i64 = wrappingAdd(a, b)
   if (a >= 0 && b >= 0 && sum < 0) {
     return quicStreamTop()
   }
@@ -429,7 +431,7 @@ const quicStreamSum = (a: i64, b: i64): i64 => {
 
 /** `a − b`, held at 2^63 − 1 / −2^63 where the true difference passes either, as `quicStreamSum` holds a sum. */
 const quicStreamLess = (a: i64, b: i64): i64 => {
-  const diff: i64 = toI64(toU64(a) - toU64(b))
+  const diff: i64 = wrappingSub(a, b)
   if (a >= 0 && b < 0 && diff < 0) {
     return quicStreamTop()
   }
@@ -1152,19 +1154,20 @@ export class QuicStreams {
   /**
    * Borrows the stream buffers from `pools` from now on, in place of the
    * table's own: how a server's connections share one set. Call it before
-   * any stream has borrowed, or after `reset`. Panics when the pools' buffers
-   * are not `bufferSize` bytes.
+   * any stream has borrowed, or after `reset`. Pools whose buffers are not
+   * `bufferSize` bytes are refused: the table keeps the pools it had and
+   * answers `false`.
    *
    * @param pools The pools to borrow from, kept by reference; usually shared with other connections.
+   * @returns `true` when the table borrows from `pools` from now on, `false` when their buffer size differs.
    */
-  share(pools: QuicStreamPools): void {
+  share(pools: QuicStreamPools): boolean {
     if (pools.data.size !== this.bufferSize) {
-      panic(
-        `QuicStreams: pools of ${pools.data.size}-byte buffers shared with streams of ${this.bufferSize} bytes`
-      )
+      return false
     }
     this.giveBack()
     this.pools = pools
+    return true
   }
 
   /**
@@ -1837,7 +1840,9 @@ export class QuicStreams {
       if (low >= 0 && low < high) {
         const slot: i32 = stream.at(quicStreamSum(offset, toI64(low)))
         // `from + low` is at most `from + length`, inside `buf`: exact.
-        quicStreamRingIn(stream.recvBuf, slot, buf, quicStreamAdd(from, low), high - low)
+        if (!quicStreamRingIn(stream.recvBuf, slot, buf, quicStreamAdd(from, low), high - low)) {
+          return QUIC_ERROR_INTERNAL
+        }
         quicStreamMarkRing(stream.recvHave, size, slot, high - low, true)
       }
       if (contiguous < highest) {
@@ -2085,7 +2090,9 @@ export class QuicStreams {
     }
     // No buffer (length 0) is the one way this fails: a pool buffer is always `bufferSize` bytes.
     if (n > 0 && toI32(stream.sendBuf.length) === stream.size) {
-      quicStreamRingIn(stream.sendBuf, stream.at(stream.sendEnd), buf, from, n)
+      if (!quicStreamRingIn(stream.sendBuf, stream.at(stream.sendEnd), buf, from, n)) {
+        return QUIC_STREAM_ERR_UNKNOWN
+      }
     }
     stream.sendEnd = quicStreamSum(stream.sendEnd, toI64(n))
     this.writtenTotal = quicStreamSum(this.writtenTotal, toI64(n))
@@ -2142,7 +2149,9 @@ export class QuicStreams {
     // With bytes owed, the buffer is held (the test above), and a held buffer is `bufferSize` bytes.
     if (n > 0 && size === stream.size) {
       const slot: i32 = stream.at(stream.recvRead)
-      quicStreamRingOut(buf, at, stream.recvBuf, slot, n)
+      if (!quicStreamRingOut(buf, at, stream.recvBuf, slot, n)) {
+        return QUIC_STREAM_ERR_UNKNOWN
+      }
       quicStreamMarkRing(stream.recvHave, size, slot, n, false)
     }
     stream.recvRead = quicStreamSum(stream.recvRead, toI64(n))

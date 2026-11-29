@@ -85,7 +85,7 @@ import {
   manifestLink,
   manifestNish,
 } from "./manifest"
-import { ALLOW_PANICS_FLAG, Options } from "./options"
+import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./options"
 import { packageDirOf, packageNameOf } from "./packages"
 import { basenameWithout, dirname, joinPath } from "./paths"
 import { hexOfI64, jsonQuote, splitByte } from "./strings"
@@ -1059,6 +1059,10 @@ const commandMain = (): number => {
       // to run the same program.
       opts.denyPanics = false
       opts.denyPanicsFlag = false
+    } else if (value === DENY_MISUSE_FLAG) {
+      // Refuses a `misuse` site the scope otherwise allows; it widens no
+      // scope, so under `--allow-panics` it holds only the `noPanic` list.
+      opts.denyMisuse = true
     } else if (value === "--deny-retention") {
       opts.denyRetention = true
     } else if (value === "--explain-memory") {
@@ -1478,10 +1482,12 @@ const commandMain = (): number => {
   // fact about a checked program too, and the file would never be written,
   // nor a site refused. Only a scope the line asked for is refused: the
   // default one is skipped without a word, as every other check is.
-  if (emitAst && (opts.emitPanics.length > 0 || opts.denyPanicsFlag)) {
-    console.error(
-      `compile: \`${opts.denyPanicsFlag ? "--deny-panics" : "--emit-panics"}\` reports on a checked program, and --emit-ast stops before the check`
-    )
+  if (emitAst && (opts.emitPanics.length > 0 || opts.denyPanicsFlag || opts.denyMisuse)) {
+    let flag = opts.denyMisuse ? "--deny-misuse" : "--emit-panics"
+    if (opts.denyPanicsFlag) {
+      flag = "--deny-panics"
+    }
+    console.error(`compile: \`${flag}\` reports on a checked program, and --emit-ast stops before the check`)
     return 2
   }
   if (emitAst) {

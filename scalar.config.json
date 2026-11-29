@@ -252,6 +252,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/language/simd" }]
                 }
               },
+              "/panic-on-misuse": {
+                "type": "page",
+                "title": "Panicking on misuse",
+                "filepath": "docs/guide/language/panic-on-misuse.md",
+                "head": {
+                  "title": "Panicking on misuse · Nish",
+                  "meta": [{ "property": "og:title", "content": "Panicking on misuse" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/language/panic-on-misuse" }]
+                }
+              },
               "/async": {
                 "type": "page",
                 "title": "Async functions",
@@ -885,6 +895,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/builtins/nish-net"
+                            }
+                          ]
+                        }
+                      },
+                      "/nish-panic": {
+                        "type": "page",
+                        "title": "nish:panic",
+                        "filepath": "docs/reference/nish-panic.md",
+                        "head": {
+                          "title": "nish:panic · Nish",
+                          "meta": [{ "property": "og:title", "content": "nish:panic" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/builtins/nish-panic"
                             }
                           ]
                         }
@@ -2775,6 +2800,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/rsa"
+                            }
+                          ]
+                        }
+                      },
+                      "/rsa-sign": {
+                        "type": "page",
+                        "title": "rsa-sign",
+                        "filepath": "docs/reference/crypto/rsa-sign.md",
+                        "head": {
+                          "title": "rsa-sign · Nish",
+                          "meta": [{ "property": "og:title", "content": "rsa-sign" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/rsa-sign"
                             }
                           ]
                         }

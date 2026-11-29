@@ -1,0 +1,2 @@
+accepted after the tag: false
+tag is hmacSha384(key, "abc"): true

@@ -1,0 +1,5 @@
+{
+  "name": "misuse-denied",
+  "private": true,
+  "nish": { "noPanic": ["main.ts"] }
+}

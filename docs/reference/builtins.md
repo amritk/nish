@@ -150,6 +150,12 @@ One `lstat` of `path`, so a symbolic link answers for itself and not for what it
 
 </scalar-card>
 
+<scalar-card title="misuse" icon="phosphor/regular/function" href="#misuse">
+
+`message` and a newline to stderr, then exit 1, as `panic` does: called only through an import of `nish:panic`, where it is an allowed `misuse` site in the no-panic scope (`--deny-misuse` refuses it).
+
+</scalar-card>
+
 <scalar-card title="mkdir​Sync" icon="phosphor/regular/function" href="#mkdirsync">
 
 One directory, not recursive, mode `0777 & ~umask`, exactly like Node's `fs.mkdirSync(p)` with no options, so a missing parent is a failure and not a reason to create it.
@@ -776,7 +782,7 @@ The arena the runtime allocates from, read.
 
 <scalar-card title="crypto" icon="phosphor/regular/cube" href="#crypto">
 
-The system's random source, with its one member.
+The system's random source, with its one member and that member's answering twin.
 
 </scalar-card>
 
@@ -1555,6 +1561,29 @@ the path to stat, not followed through a final link.
 <scalar-field name="returns" type="i64">
 
 `(uid << 32) | st_mode`, or -1.
+
+</scalar-field>
+
+### misuse
+
+`message` and a newline to stderr, then exit 1, as `panic` does: called
+only through an import of `nish:panic`, where it is an allowed `misuse`
+site in the no-panic scope (`--deny-misuse` refuses it). Statement
+position, and it terminates control flow. Capability: none.
+
+```ts
+const misuse: (message: string) => never
+```
+
+<scalar-field name="message" type="string" required>
+
+what the caller got wrong; a string the program fixes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="never">
+
+never: the program ends.
 
 </scalar-field>
 
@@ -5242,15 +5271,18 @@ interface StringConstructor
 The disposable protocol `using` reads: declared here so that a program using
 `nish/threads`'s scope, a `Mutex`'s lock, `arena()` or a handle class needs
 no `"ESNext.Disposable"` in its `lib`. `nish` takes `using` only for a
-`scope()`, a `lock()`, an `arena()` or a `new` of a handle class, and any
-other `using` initialiser is refused.
+`scope()`, a `lock()`, an `arena()`, or a handle class's `new` or factory
+call, and any other `using` initialiser is refused.
 
-A handle class is a class with exactly one `readonly` `CPtr` or `CPtr | null`
-field: it owns the C resource the pointer names, and its `[Symbol.dispose]():
-void` is `close(this.file);` or `const p = this.file; if (p !== null) {
-close(p); }` for a `declare function` `close` of one parameter. `using` of a
-handle class closes it at every exit of its block, once, in the reverse of
-the order the declarators opened; a panic and `process.exit` do not close.
+A handle class is a class that owns one or more `readonly` fields, each a
+`CPtr`, an opaque `declare class`, a `HostHandle` or another handle class
+(each but a `HostHandle` perhaps `| null`). Its `[Symbol.dispose](): void`
+closes each native field, the last declared first, as `close(this.file);`
+or `const p = this.file; if (p !== null) { close(p); }` for a `declare
+function` `close` of one parameter.
+`using` of a handle class closes it at every exit of its block, once, in the
+reverse of the order the declarators opened; a panic and `process.exit` do
+not close.
 `--deny ffi` refuses that `using`. Any other class that declares
 `[Symbol.dispose]` is refused.
 
@@ -5288,7 +5320,7 @@ const Arena: { ... }
 
 ### crypto
 
-The system's random source, with its one member.
+The system's random source, with its one member and that member's answering twin.
 
 ```ts
 const crypto: { ... }
@@ -5296,7 +5328,8 @@ const crypto: { ... }
 
 | Member | |
 | --- | --- |
-| `getRandomValues(bytes: u8[]): void` | Every byte of `bytes` from the kernel's CSPRNG (`getrandom(2)` on Linux, looping over `EINTR` and short reads; `getentropy(3)` in 256-byte chunks on macOS); at most 65,536 bytes a call. A `u8[]` only, where the Web API takes any integer typed array: the byte is the unit a key or a nonce is written in, and anything else is refused at compile time (NL2402). A statement, where the Web API also answers its argument, which the caller already holds. An empty array is filled with nothing.<br><br>The array is written, so a `readonly u8[]` is refused (and, inside a `scope()` region, an array a task may read). More than 65,536 bytes is a panic, `crypto.getRandomValues: <n> bytes asked for, and one call fills at most 65536`, exit 1. A source that fails is a panic too; nothing weaker is ever substituted. It is the source for a key. `crypto` has no other member (NL2403, for example `crypto.randomUUID`). Refused at compile time on wasm32 and the WASI profile (NL2404). Under Node the prelude fills a plain `u8[]` too and panics past 65,536 with the same words; without the prelude it takes only a typed array. Capability: entropy. |
+| `getRandomValues(bytes: u8[]): void` | Every byte of `bytes` from the kernel's CSPRNG (`getrandom(2)` on Linux, looping over `EINTR` and short reads; `getentropy(3)` in 256-byte chunks on macOS); at most 65,536 bytes a call. A `u8[]` only, where the Web API takes any integer typed array: the byte is the unit a key or a nonce is written in, and anything else is refused at compile time (NL2402). A statement, where the Web API also answers its argument, which the caller already holds. An empty array is filled with nothing.<br><br>The array is written, so a `readonly u8[]` is refused (and, inside a `scope()` region, an array a task may read). More than 65,536 bytes is a panic, `crypto.getRandomValues: <n> bytes asked for, and one call fills at most 65536`, exit 1. A source that fails is a panic too; nothing weaker is ever substituted. It is the source for a key. `crypto` has no other member but its twin `tryGetRandomValues` (NL2403, for example `crypto.randomUUID`). Refused at compile time on wasm32 and the WASI profile (NL2404). Under Node the prelude fills a plain `u8[]` too and panics past 65,536 with the same words; without the prelude it takes only a typed array. Capability: entropy. |
+| `tryGetRandomValues(bytes: u8[]): boolean` | `getRandomValues`'s twin for code built without `--allow-panics`: the same fill from the same source under the same rules (a `u8[]` only, written, refused on wasm32 and the WASI profile, capability entropy), but where `getRandomValues` exits it answers `false`: more than 65,536 bytes, or a source that fails, which may leave a prefix of `bytes` written. Nothing weaker is ever substituted. An expression, so a caller can turn the `false` into its own `Result`; it is no panic site. `--emit-ts` writes it as a length test and the runtime's fill; the Node prelude that runs a source file as TypeScript does not define it. |
 
 ## Types
 

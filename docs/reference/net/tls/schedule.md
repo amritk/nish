@@ -506,8 +506,9 @@ A fresh `Secret` holding the HashLen derived bytes, which the caller owns and wi
 `tlsDeriveSecret` into a held `Secret`: Derive-Secret (RFC 8446 §7.1) of
 `prk` with `label` and the transcript hash `transcriptHash[hashOff ..
 hashOff + hashLength)`, written over the HashLen bytes `dst` holds. `dst`
-may be `prk`. Panics unless `hashLength` is 32 or 48, both hold HashLen
-bytes and the transcript hash's window is inside `transcriptHash`.
+may be `prk`. `false`, with `dst` untouched, unless `hashLength` is 32 or
+48, both hold HashLen bytes and the transcript hash's window is inside
+`transcriptHash`.
 
 ```ts
 const tlsDeriveSecretHeld: (
@@ -517,7 +518,7 @@ const tlsDeriveSecretHeld: (
   transcriptHash: u8[],
   hashOff: i32,
   dst: Secret<u8[]>,
-) => void
+) => boolean
 ```
 
 <scalar-field name="hashLength" type="i32" required>
@@ -553,6 +554,12 @@ Where in `transcriptHash` the `hashLength` bytes of the hash start.
 <scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
 
 The held secret whose bytes the result overwrites. The caller still owns and wipes it.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once `dst` holds the secret; `false`, with `dst` untouched, for a bad length or window.
 
 </scalar-field>
 
@@ -797,7 +804,7 @@ The HashLen bytes of `verify_data`, plain, in a fresh array.
 the HMAC of `transcriptHash[hashOff .. hashOff + hashLength)` under
 `finished_key = Expand-Label(baseKey, "finished", "", HashLen)` (RFC 8446
 §4.4.4). The finished key is held and wiped before it returns;
-`verify_data` goes on the wire, so it is plain. Panics unless `hashLength`
+`verify_data` goes on the wire, so it is plain. `null` unless `hashLength`
 is 32 or 48, `baseKey` holds HashLen bytes and the transcript hash's window
 is inside `transcriptHash`.
 
@@ -807,7 +814,7 @@ const tlsFinishedVerifyDataHeld: (
   baseKey: Secret<u8[]>,
   transcriptHash: u8[],
   hashOff: i32,
-) => u8[]
+) => u8[] | null
 ```
 
 <scalar-field name="hashLength" type="i32" required>
@@ -834,9 +841,9 @@ Where in `transcriptHash` the `hashLength` bytes of the hash start.
 
 </scalar-field>
 
-<scalar-field name="returns" type="u8[]">
+<scalar-field name="returns" type="u8[] | null">
 
-The HashLen bytes of `verify_data`, plain, in a fresh array.
+The HashLen bytes of `verify_data`, plain, in a fresh array; `null` for a bad length or window.
 
 </scalar-field>
 
@@ -1013,9 +1020,9 @@ A fresh `Secret` holding the handshake secret, which the caller owns and wipes.
 
 `tlsHandshakeSecret` into a held `Secret`: HKDF-Extract of `ecdhe` under
 `Derive-Secret(early, "derived", "")`, written over `dst`'s HashLen bytes.
-The salt is wiped before it returns; `dst` may be `earlySecret`. Panics
-unless `hashLength` is 32 or 48 and `earlySecret` and `dst` hold HashLen
-bytes.
+The salt is wiped before it returns; `dst` may be `earlySecret`. `false`,
+with `dst` untouched, unless `hashLength` is 32 or 48 and `earlySecret` and
+`dst` hold HashLen bytes.
 
 ```ts
 const tlsHandshakeSecretHeld: (
@@ -1023,7 +1030,7 @@ const tlsHandshakeSecretHeld: (
   earlySecret: Secret<u8[]>,
   ecdhe: Secret<u8[]>,
   dst: Secret<u8[]>,
-) => void
+) => boolean
 ```
 
 <scalar-field name="hashLength" type="i32" required>
@@ -1047,6 +1054,12 @@ The held shared secret of the key exchange. It stays the caller's to wipe.
 <scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
 
 The held secret whose bytes the handshake secret overwrites. The caller still owns and wipes it.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once `dst` holds the secret; `false`, with `dst` untouched, for a bad length.
 
 </scalar-field>
 
@@ -1086,15 +1099,15 @@ A fresh `Secret` holding the master secret, which the caller owns and wipes.
 `tlsMasterSecret` into a held `Secret`: HKDF-Extract of HashLen zeros under
 `Derive-Secret(handshake, "derived", "")`, written over `dst`'s HashLen
 bytes. The salt and the zeros are wiped before it returns; `dst` may be
-`handshakeSecret`. Panics unless `hashLength` is 32 or 48 and both hold
-HashLen bytes.
+`handshakeSecret`. `false`, with `dst` untouched, unless `hashLength` is 32
+or 48 and both hold HashLen bytes.
 
 ```ts
 const tlsMasterSecretHeld: (
   hashLength: i32,
   handshakeSecret: Secret<u8[]>,
   dst: Secret<u8[]>,
-) => void
+) => boolean
 ```
 
 <scalar-field name="hashLength" type="i32" required>
@@ -1112,6 +1125,12 @@ The held handshake secret. It is only overwritten when it is also `dst`.
 <scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
 
 The held secret whose bytes the master secret overwrites. The caller still owns and wipes it.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once `dst` holds the secret; `false`, with `dst` untouched, for a bad length.
 
 </scalar-field>
 

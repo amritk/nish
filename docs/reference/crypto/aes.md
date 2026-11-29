@@ -230,8 +230,9 @@ private functions share the importing program's flat symbol namespace
 
 One full middle round of the cipher on bitsliced state — SubBytes,
 ShiftRows, MixColumns, then the round key of eight words from `at` — for
-four blocks at once. Straight-line code with no branch and no index but
-`at`, which is a round number times eight. Exported so that
+four blocks at once. No branch but each step's test of the state's and the
+keys' lengths, which no secret moves, and no index but `at`, which is a
+round number times eight. Exported so that
 `tests/link/crypto_aes` can hold the copy the disassembly check reads to
 this one; a caller has no other use for it.
 
@@ -576,8 +577,9 @@ seven bits lands back in the low half (Gueron and Kounavis, §4 of the
 paper cited in the header).
 
 The 128 × 128 product is Karatsuba twice over: three 64 × 64 products, each
-of three 32 × 32 ones from `ghashMul32`. Straight-line code; exported, like
-`aesBitslicedRound`, so the disassembly check's copy can be held to it.
+of three 32 × 32 ones from `ghashMul32`. Straight-line code past one test of
+`y`'s length, which no secret moves; exported, like `aesBitslicedRound`, so
+the disassembly check's copy can be held to it.
 
 ```ts
 const ghashMultiply: (y: u64[], hHi: u64, hLo: u64) => void
@@ -585,7 +587,8 @@ const ghashMultiply: (y: u64[], hHi: u64, hLo: u64) => void
 
 <scalar-field name="y" type="u64[]" required>
 
-The running GHASH value, two words, multiplied in place.
+The running GHASH value, two words, multiplied in place; a shorter
+  array is left as it was.
 
 </scalar-field>
 

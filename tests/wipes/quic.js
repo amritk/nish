@@ -85,6 +85,12 @@ export const wipeChecks = [
   // through `afterTls`, and 268 before that: `afterTls` was 136, 15 fewer,
   // `applyPhase` 13, 9 fewer, and `establish` 28, without the wipe of the
   // ephemeral key.
+  // Each scratch HMAC tag now counts 6 more: `HmacSha256Scratch.finishInto`
+  // is `tryFinishInto` and a panic on `false`, and the refused arm wipes both
+  // hashers, 3 arrays each, before it answers. That takes
+  // `quicConnResetTokenInto` and `deriveConnectionId` to 31, `scheduleSkip`,
+  // `drawChallenge` and `runClocks` 6 higher, `establish` to 35, `afterTls`
+  // to 195 and `openPacket` to 355.
   // `quicInitialSecretsInto` 1: the Initial secret once both directions' are
   // expanded. `reset` 94: `wipeAll`, 88, and `begin`'s wipes of the next
   // connection's entropy.
@@ -102,17 +108,17 @@ export const wipeChecks = [
       ["nish.QuicConnection.discard", 23],
       ["nish.QuicConnection.wipeAll", 88],
       ["nish.QuicConnection.release", 88],
-      ["nish.QuicConnection.runClocks", 214],
-      ["nish.QuicConnection.drawChallenge", 26],
-      ["nish.QuicConnection.afterTls", 177],
+      ["nish.QuicConnection.runClocks", 220],
+      ["nish.QuicConnection.drawChallenge", 32],
+      ["nish.QuicConnection.afterTls", 195],
       ["nish.QuicConnection.applyPhase", 22],
       ["nish.quicStatelessResetToken", 14],
-      ["nish.quicConnResetTokenInto", 25],
-      ["nish.QuicConnection.deriveConnectionId", 25],
-      ["nish.QuicConnection.scheduleSkip", 26],
+      ["nish.quicConnResetTokenInto", 31],
+      ["nish.QuicConnection.deriveConnectionId", 31],
+      ["nish.QuicConnection.scheduleSkip", 32],
       ["nish.QuicConnection.begin", 2],
-      ["nish.QuicConnection.establish", 29],
-      ["nish.QuicConnection.openPacket", 319],
+      ["nish.QuicConnection.establish", 35],
+      ["nish.QuicConnection.openPacket", 355],
       ["nish.quicInitialSecretsInto", 1],
       ["nish.QuicConnection.reset", 94],
     ],

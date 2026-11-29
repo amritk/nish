@@ -11,11 +11,13 @@ import {
   DEFLATE_ERR_BLOCK_TYPE,
   DEFLATE_ERR_DISTANCE,
   DEFLATE_ERR_HUFFMAN,
+  DEFLATE_ERR_LEVEL,
   DEFLATE_ERR_OUTPUT_LIMIT,
   DEFLATE_ERR_STORED_LENGTH,
   DEFLATE_ERR_SYMBOL,
   DEFLATE_ERR_TRAILING,
   DEFLATE_ERR_TRUNCATED,
+  DEFLATE_ERR_WINDOW,
   DEFLATE_FAST,
   DEFLATE_NO_ROOM,
   DEFLATE_STORE,
@@ -270,14 +272,17 @@ Where in `out` the stream starts.
 
 <scalar-field name="level" type="i32" required>
 
-How hard to compress, 0 to 9; another level panics.
+How hard to compress, 0 to 9; another level answers
+  `DEFLATE_ERR_LEVEL`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 The index in `out` one past the stream's last byte, or
-  `DEFLATE_NO_ROOM`, as `Deflater.compress` answers.
+  `DEFLATE_NO_ROOM`, as `Deflater.compress` answers; `DEFLATE_ERR_LEVEL`
+  for a level outside 0 to 9, or `DEFLATE_ERR_WINDOW` for a window
+  outside its array, before anything is allocated.
 
 </scalar-field>
 
@@ -442,7 +447,7 @@ class Inflater
 | `consumed: i32` | The input bytes the last `decompress` read, its final block included. |
 | `inPos: i32` | Where the last `inflate` stopped in its input: the first byte it did not use, or after `INFLATE_DONE` the first byte after the final block. |
 | `outPos: i32` | Where the last `inflate` stopped in its output: one past the last byte it wrote. |
-| `decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32` | Decompresses the raw DEFLATE stream `src[off .. off + len)` into `out` from `at`, writing at most `limit` bytes and never past `out`'s end, and answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the stream holds more, `DEFLATE_ERR_TRAILING` when bytes follow its final block, or another negative `DEFLATE_ERR_*` for a malformed stream. A window outside its array, or a negative `limit`, panics. Allocates nothing. |
+| `decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32` | Decompresses the raw DEFLATE stream `src[off .. off + len)` into `out` from `at`, writing at most `limit` bytes and never past `out`'s end, and answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the stream holds more, `DEFLATE_ERR_TRAILING` when bytes follow its final block, `DEFLATE_ERR_WINDOW` for a window outside its array or a negative `limit`, or another negative `DEFLATE_ERR_*` for a malformed stream. Allocates nothing. |
 | `inflate(src: u8[], ip: i32, inEnd: i32, more: boolean, out: u8[], op: i32, outEnd: i32, histStart: i32): i32` | Decodes from `src[ip .. inEnd)` into `out[op .. outEnd)`, resuming where the last call stopped: the resumable step under `decompress`, for a stream that arrives in pieces or an output buffer that is drained between calls. `GzipDecompressor`, `GzipReader` and `ZlibDecompressor` are built on it. `inPos` and `outPos` say where it stopped. Windows outside their arrays panic. Allocates nothing. |
 | `reset(): void` | Starts a new stream: the next `inflate` reads a first block header and whatever the last stream left in the bit buffer is dropped. A new `Inflater` is already at the start, and `decompress` resets itself; call this before reusing one for another stream through `inflate`. |
 
@@ -492,6 +497,14 @@ more than 286 literal/length or 30 distance codes, or no end-of-block code.
 
 </scalar-card>
 
+<scalar-card title="-17" icon="phosphor/regular/hash">
+
+`DEFLATE_ERR_LEVEL: i32`
+
+`deflateCompress`: a level outside 0 to 9.
+
+</scalar-card>
+
 <scalar-card title="-8" icon="phosphor/regular/hash">
 
 `DEFLATE_ERR_OUTPUT_LIMIT: i32`
@@ -529,6 +542,15 @@ A code the block's tables do not define, or literal/length 286 or 287, or distan
 `DEFLATE_ERR_TRUNCATED: i32`
 
 The input ends inside the stream.
+
+</scalar-card>
+
+<scalar-card title="-16" icon="phosphor/regular/hash">
+
+`DEFLATE_ERR_WINDOW: i32`
+
+A bad window or a negative `limit`, answered rather than panicked on by
+`deflateCompress`, `Inflater.decompress`, `inflateAll` and `decompressRange`.
 
 </scalar-card>
 

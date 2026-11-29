@@ -2094,7 +2094,11 @@ export const step = (): void => {
   method and `X.length =` are
   `` Module storage `X` has a fixed length and a fixed place, so `X.m` is not available: index it, and keep a count beside it for the slots in use ``
   (NL2688, `reject_storage_push`, `_pop`, `_sort`, `_length_assign`).
-  `X[i]` and `X.length` are what remain.
+  `X[i]` and `X.length` are what remain. Because the length is fixed, an
+  index into `X` is proven as an index into a local array is: `X[3]` of a
+  storage of 4, or `X[i]` under `i < X.length`, or under `i < N` for the
+  constant `N` it was made with, keeps no check
+  ([panic sites](#panic-sites)).
 - **Its name is a place, not a value.** Binding, returning, storing or
   passing `X` itself is
   `` Module storage `X` is a place, not a value: index it (`X[i]`) or read `X.length`, lend it only to a parameter declared `u8[]`, `Int32Array`, `Float32Array`, `Float64Array` or `BigInt64Array` or to a host function's buffer window, and never alias, return or store the array itself ``
@@ -6649,8 +6653,19 @@ export const main = (): i32 => {
 - **`copyBytes` panics on a range outside its array.** A negative `count`, or
   a window that does not lie inside `src` or `dst`, panics
   `copyBytes: the range lies outside an array` before any byte is written
-  (`tests/link/std_bytes_copy_outside`). Overlapping ranges of one array copy
-  as if every byte were read before any was written, as `copyWithin` does.
+  (`tests/link/std_bytes_copy_outside`, `tests/link/std_bytes_copy_past_dst`,
+  and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
+  one array copy as if every byte were read before any was written, as
+  `copyWithin` does. The range test is a caller contract
+  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  `count` whose caller first tests that `at` and `from` are not negative and
+  that both windows fit is proven and compiles
+  (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
+  (`std_bytes_copy_unproven`, `_unproven_clause`, `_unproven_dst`). The proof
+  is per call: an unproven call elsewhere in the program, including the
+  untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
+  and `nish/net/http-server`, leaves a proven call proven
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers
@@ -7466,7 +7481,10 @@ declare function compress(
 **A class with a `CPtr` or `CPtr | null` field is a handle class: it owns the C
 resource the pointer names, and its `[Symbol.dispose]` names the C function
 that closes it** (`tests/cases/ffi_handle_positions`, `docs/wp53-ffi-buffers-handles.md`
-§4a–§4d).
+§4a–§4d). A class whose field is an opaque `declare class`, a `HostHandle` or
+another handle class is one too, and a handle class may own several such
+fields (WP89 S5a, `ffi_handle_owned`, `ffi_handle_host`,
+`tests/link/ffi_handle_owned`).
 
 ```ts
 declare function fopen(path: string, mode: string): CPtr | null;
@@ -7527,15 +7545,42 @@ through `_exit(1)`, which does not, so bytes written to a `FILE *` with
 `fwrite` and not yet flushed are lost on a bounds panic. Flush (`fflush`)
 before code that may panic when those bytes matter.
 
-- **The class.** Exactly one `CPtr` or `CPtr | null` field, `readonly` and with
-  no initialiser (`reject_ffi_handle_two_fields`, `_field_mutable`,
-  `_field_initialiser`). No type parameters, no `implements`, no `export`
-  (`_generic_class`, `_implements`, `_export`), and no `static readonly json`
-  (`_json`).
-- **The write.** The constructor writes the field once, as
+- **The class.** Each field it owns is a `CPtr`, an opaque `declare class`
+  (declared in its module or imported), a `HostHandle<K>` or another handle
+  class, each but a `HostHandle` perhaps `| null` (a `HostHandle` is a
+  scalar, whose none is `0`, so `Canvas | null` is refused like `i32 | null`:
+  `reject_ffi_handle_host_nullable`), `readonly` and with no initialiser
+  (`reject_ffi_handle_field_mutable`, `_field_initialiser`). A field that is
+  another handle class may not be one that holds this class, directly or
+  through another owner (`_owner_cycle`). No type parameters and no
+  `implements` (`_generic_class`, `_implements`), and no `static readonly
+  json` (`_json`). A handle class may be `export`ed, and an importing module
+  opens, lends, closes and owns it as its own module does: the close is the
+  exporting module's dispose, inlined (`tests/link/ffi_handle_owned`). The
+  entry module is the exception: its exports are C symbols, and a C caller
+  given or lent a handle runs no close, so it exports no handle class and no
+  function whose parameters or result name one: `` Handle
+  class `File` cannot cross an export of the entry module ``
+  (`tests/link/reject_handle_entry_export`). A library module's handle
+  class and the functions that name one link to its importers but stay out
+  of `--emit-header`, `--emit-dts` and `--emit-napi`
+  (`tests/link/ffi_handle_sidecar`).
+- **The write.** The constructor writes a native field once, as
   `this.file = g(...)` at its top level, with `g` a `declare function` and no
   exit before it (`_field_copy`, `_field_copy_twice`, `_field_copy_branch`,
-  `_field_copy_non_foreign`).
+  `_field_copy_non_foreign`). It writes a field that owns another handle class
+  once, as `this.child = c` at its top level, where `c` is a constructor
+  parameter of that type or a handle opened right there (`new Child()` or a
+  factory call), or `null` for a `Child | null` field: `` The field `child` of
+  handle class `Owner` owns a handle and is written only once ``
+  (`tests/link/reject_handle_child_write`, `_walk_ctor_param`). A caller moves
+  a handle into that parameter only by opening it in the argument,
+  `new Owner(new Child())`; a handle it was lent stays the lender's
+  (`_walk_ctor_param`). No later argument of that `new` may leave the
+  function, as `.orReturn()` does, since the handle is open by then and the
+  owner that would close it is never built: `` A `Child` opened as an argument
+  of a `new` that takes ownership of it cannot be followed by an argument that
+  may leave the function `` (`tests/link/reject_handle_sink_leave`).
 - **The read.** The pointer is read only as `this.file` inside a method of the
   class, passed straight to a `declare function` or bound once to a `const`
   (`_field_read_outside`, `_field_other_instance`, `_field_alias_copy`,
@@ -7543,14 +7588,21 @@ before code that may panic when those bytes matter.
   `File` cannot be used here ``.
 - **The close.** `[Symbol.dispose](): void` is `close(this.file);` or
   `const p = this.file; if (p !== null) { close(p); }` for a `declare
-  function` `close` of one parameter (`_no_dispose`, `_dispose_body`,
+  function` `close` of one parameter, once for each native field, the last
+  declared closed first (`_two_fields`). A field that is a handle class is not
+  closed by the dispose: the close walks the owned fields in the reverse of
+  their declaration, and closes a handle-class field in its place there by
+  its own class's closes, so `Stack`, declaring `pair` before `top`, closes
+  its pointer and then the `Pair`'s two (`ffi_handle_owned`); a class that owns only handle-class
+  fields has an empty dispose (`_no_dispose`, `_dispose_body`,
   `_dispose_arity`, `_dispose_arg_type`, `_dispose_unknown`, `_dispose_forms`,
   `_dispose_shapes`). A class declares one, with no modifier
   (`_dispose_twice`, `_dispose_static`). Nothing else may
   call that close on the field, in a method or in the constructor
   (`_close_call`), and `[Symbol.dispose]` is never called by name
   (`_dispose_call`).
-- **Where a `File` may be.** It is opened by `using` (once lowered), called
+- **Where a `File` may be.** It is opened by `using` (once lowered), returned
+  by a factory that opens it, moved into an owning field, called
   (`f.read()`), or lent to a parameter of type `File`, which may lend it on.
   Everything else is `` A `File` cannot be used here `` (`_position`): `new`
   outside a `using` initialiser, `this` leaving the constructor, a copy into
@@ -7558,12 +7610,23 @@ before code that may panic when those bytes matter.
   argument, a comparison (`_new_outside_using`, `_this_escapes`, `_alias`,
   `_array`, `_object_literal`, `_closure_capture`, `_builtin_arg`,
   `_walk_compare`).
-- **Where `File` may be written.** Only as the type of such a parameter. A
-  local's annotation, a field, a return, a `Result` arm, a nullable, a type
-  argument and an exported function's parameter are `` `File` is a handle
-  class, and its name may be written only as the type of a parameter that
-  borrows one `` (`_type_position`, `_field`, `_return`, `_result`,
-  `_nullable`, `_type_argument`, `_exported_param`).
+- **Where `File` may be written.** As the type of such a parameter, an
+  exported function's included; as the type of an owning field of a handle
+  class; and as the result of a factory: a top-level function, or a top-level
+  `const` arrow, whose result is `File`, `File | null` or `Result<File, E>`
+  and whose every `return` is a handle it opens: `new File(...)`, another
+  factory's call, `null`, `Ok(new File(...))` or an `Err`. Nish has no static
+  methods, so a method is never a factory. The caller opens a factory's result
+  with `using`: `using g = openGpu(1).expect("a device")` for a `Result`, and
+  `using p = openPool(2, 64)` for a `Pool | null`, tested against `null`
+  inside the block, which closes it only when it is not `null`
+  (`tests/link/ffi_handle_owned`). A local's
+  annotation, a field of a class that owns no handle, a method's result, a
+  type argument, and the result of a function that returns a handle it was
+  lent are refused: `` `File` is a handle class, and its name may be written
+  only as the type of a parameter that borrows one `` or `` A `File` cannot be
+  used here `` (`_type_position`, `_field`, `_return`, `_result`,
+  `_type_argument`, `_factory`).
 - **Not after its close, and not kept past a lend.** A `using` binding's scope
   is its block, which ends where the close is emitted, so a handle named after
   its block — after it, in the loop's next iteration, in a `do` loop's
@@ -9634,6 +9697,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:unsafe`](reference/nish-unsafe.md) | unchecked access, wrapping arithmetic |
 | [`nish:async`](reference/nish-async.md) | tasks: spawn, await, wait, cancel |
 | [`nish:simd`](reference/nish-simd.md) | sixteen-byte vectors |
+| [`nish:panic`](reference/nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](reference/nish-fs.md)** exports `readFileSync`,
 `readFileSyncOrNull`, `readFileBytesSync`, `writeFileSync`,
@@ -10186,6 +10250,54 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   and a line naming its replacement (`` `--wrapping` is gone ``,
   `tests/nish/cli.ts`): an opt-out is written at the site, where `--emit-checked`
   and the no-panic scope can see it.
+
+### `nish:panic`: a panic for misuse
+
+`misuse(message)` from `nish:panic` is a panic its author states no fixed
+program reaches: a caller passed a value the function's documentation rules
+out, and the value is written in the caller's own code. It ends the program
+exactly as `panic` does, and the only difference is what the
+[no-panic scope](#the-no-panic-scope) makes of it.
+
+```ts
+import { misuse } from "nish:panic";
+
+export const pick = (mode: i32): i32 => {
+  if (mode === 0) return 10;
+  if (mode === 1) return 20;
+  misuse("pick: mode is 0 or 1");
+};
+```
+
+Reference: [`nish:panic`](reference/nish-panic.md).
+
+- **It lowers exactly like `panic`.** The message and a newline go to stderr,
+  then the program exits 1, through the same panic tail, and the call
+  terminates control flow, so a non-`void` function may end with it
+  (`tests/cases/misuse_panic`, whose `.c` driver runs the call in a child and
+  prints its message and exit status). Its argument must be a `string`.
+- **It is a `misuse` site the default rule allows.** `--emit-panics` lists
+  each call as `{"kind":"misuse",…,"allowed":true}`, a module in the scope
+  may hold one, and a call from the scope into a function whose only unproven
+  sites are `misuse` sites is not a `call` site (NL2458 is not raised;
+  `tests/link/misuse_allowed`).
+- **`--deny-misuse` refuses it again**: under the flag a `misuse` site is an
+  unproven site like any other, NL2457 in a module of the scope and NL2458 at
+  a call into one from the scope (`tests/link/misuse_denied`). The flag
+  changes no byte of the IR.
+- **The import is the opt-in.** `misuse` is called only through
+  `import { misuse } from "nish:panic"`, so each module whose panics the
+  scope allows says so at its top. The global spelling `tsc` accepts is
+  refused, scope or not. Any package may import it; it reaches no
+  capability.
+- **It is not for input.** A panic that a file, the network, the terminal, the
+  environment or an argument can reach is not misuse: it stays proven away,
+  or the function returns a `Result`. `misuse` is only for a panic a fixed
+  program can never reach, whatever its input, so a program that passes its
+  own tests cannot meet one in the field.
+- `--emit-ts` writes the import as the runtime's `panic`, so the emitted
+  program ends the same way. `runtime/nish.mjs` does not answer `nish:panic`
+  yet, so a `.ts` file run directly under Node cannot import it.
 
 ### `nish:simd`: sixteen-byte vectors
 
@@ -11847,6 +11959,7 @@ Reference: [`nish:fs`](reference/nish-fs.md), [`nish:process`](reference/nish-pr
 | --- | --- | --- | --- |
 | `Date.now` | nothing | `f64` | write |
 | `crypto.getRandomValues` | `u8[]` | `void` | write |
+| `crypto.tryGetRandomValues` | `u8[]` | `boolean` | write |
 | `statMtimeSync` | `string` | `f64` | write |
 | `signalFd` | nothing | `i32` | write |
 | `readSignal` | `i32` | `i32` | write |
@@ -11880,6 +11993,29 @@ substituted.
   `reject_os_random_readonly`, `reject_os_random_value`,
   `reject_os_random_arity`, `reject_os_crypto_member`,
   `reject_os_crypto_value`, `reject_thread_region_random`.
+
+**`crypto.tryGetRandomValues(bytes: u8[]): boolean`** is its twin for code
+held to [no panic](#the-no-panic-scope): the same fill from the same source
+under the same rules, a `u8[]` only, written, and at most 65,536 bytes, but
+**where `getRandomValues` exits it answers `false`**: past the limit, and when
+the source fails, which may leave a prefix of `bytes` written. It answers
+`true` when every byte was filled. Nothing weaker is substituted on `false`
+either; the bytes are not a key, and the caller is told so. It is an
+expression, not a statement, so a caller turns the `false` into its own
+error, and it is **no panic site**: `getRandomValues` is an `io-exit` site,
+refused under the no-panic default with advice naming the twin
+(`tests/link/deny_panics_entropy`), and the twin is not
+(`tests/link/deny_panics_entropy_try`). It is named `try…` and answers a
+`boolean` as the standard library's fill twins do (`tryCopyBytes`,
+`trySetU32LE`): an `…OrNull` twin answers a value, and the value here would
+be a second name for the caller's buffer.
+
+- *Lowering:* `nish_random_try_fill`, the fill `nish_random_fill` shares,
+  answering `zeroext i1`.
+- *Tests:* `os_random_try` (built with `--deny-panics`; 65,537 bytes answer
+  `false`), the `os_` block's run with `getrandom` failing under a seccomp
+  filter, where `getRandomValues` exits 1 and the twin answers `false`;
+  `reject_os_random_try_wasm`.
 
 **`statMtimeSync(path: string): f64`** answers the modification time in
 milliseconds since the epoch, **with the sub-millisecond fraction** kept. It
@@ -11925,7 +12061,9 @@ member is `Date.now()`, the wall clock in milliseconds `` (NL2401;
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one
-`crypto` member is `crypto.getRandomValues(bytes)` `` (NL2403). The array
+`crypto` member is `crypto.getRandomValues(bytes)`, with its twin
+`crypto.tryGetRandomValues(bytes)`, which answers `false` instead of exiting ``
+(NL2403). The array
 `getRandomValues` fills is written, so a `readonly u8[]` is refused as a store
 through it is, a parameter it fills is never `readonly` in the IR, and inside a
 scope's region it is refused on an array a task may read, as `fill` is. Anything
@@ -11944,10 +12082,11 @@ caught signal to its default (`os_signal`). Signals other than SIGTERM and
 SIGINT are not in the language.
 
 **On wasm.** A `wasm32` target and the `wasi` profile have no host for these to
-reach, and `runtime-host.c` is empty there, so all five are refused by the
+reach, and `runtime-host.c` is empty there, so all six are refused by the
 checker: `` `Date.now` reaches the operating system, and a wasm32 build has none
 to reach `` (NL2404; `reject_os_now_wasm`, `reject_os_random_wasm`,
-`reject_os_mtime_wasm`, `reject_os_signal_fd_wasm`, `reject_os_read_signal_wasm`).
+`reject_os_mtime_wasm`, `reject_os_signal_fd_wasm`, `reject_os_read_signal_wasm`,
+`reject_os_random_try_wasm`).
 
 **The TypeScript reading** ([wp33-round-trip.md](wp33-round-trip.md) §2).
 `Date.now` is **class A**: Node's is the same floored `CLOCK_REALTIME`, and the
@@ -11960,7 +12099,11 @@ native build and the prelude both to print Node's `mtimeMs` for it.
 it: Node's own takes only a typed array and a `u8[]` is a plain `Array` there,
 so the prelude replaces the method on Node's `crypto` with one that fills a
 plain array too and panics past 65,536 with the native words; `os_random` and
-`os_random_limit` run unmodified under it. `signalFd` and `readSignal` are
+`os_random_limit` run unmodified under it. `crypto.tryGetRandomValues` is
+**class C**: the prelude does not define it, and `--emit-ts` writes it as the
+length test and the runtime's fill, `bytes.length <= 65536 &&
+getRandomValues(bytes) === bytes`, since a JavaScript host's source reports no
+failure but the limit. `signalFd` and `readSignal` are
 **class C**, with no synchronous reading at all: Node delivers a signal only to
 its event loop, which a blocking `readSignal` never returns to, so the prelude's
 versions throw rather than answer. The row in
@@ -13320,9 +13463,14 @@ or the program **panics** with
 JavaScript counts a negative index from the end and clamps the rest. It
 takes zero to two arguments (NL2699), each a `number`, where `s.slice` takes
 any integer type. It works on a `readonly T[]`, and the copy is a mutable
-`T[]`.
+`T[]`. The range check is a caller contract: `--emit-panics` lists it as the
+caller's `slice` site, at the call, so a proven caller sees no unproven
+`std/array.ts` site and an unproven one sees its own, for `xs.slice(start)`
+too.
 
-- *Tests:* `arr_slice`, `arr_slice_bounds`; `reject_arr_slice_args`.
+- *Tests:* `arr_slice`, `arr_slice_bounds`; `reject_arr_slice_args`;
+  `tests/link/std_array_slice_proven`, `std_array_slice_unproven`,
+  `std_array_slice_from_unproven`.
 
 **`s.length`** is a `number`, the UTF-8 byte length.
 
@@ -14868,7 +15016,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | Capability | Builtins |
 | --- | --- |
 | `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
-| `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
+| `entropy` | `crypto.getRandomValues`, `crypto.tryGetRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
@@ -16725,6 +16873,11 @@ are not all in `[0, length)`; and the second check of a compound store
   `reject_deny_panics_downcount_write`, `reject_deny_panics_downcount_reassign`);
   nothing removes the second check of a compound store, which is made after
   the call however the first was proved (`tests/cases/panics_index_recheck`).
+  An index into [module storage](#module-storage) is proven the same ways,
+  from the length it was made with, which never changes: a constant below it,
+  a loop below the storage's `.length` or below that constant, or a guard on
+  either (`tests/cases/deny_panics_storage_index`); a guard that lets the
+  index reach the length is refused (`tests/link/storage_index_unbounded`).
   A `nish:simd` access is proven exactly where its check is left out (the
   guard on its last lane under
   [`loadI32x4`](#nishsimd-sixteen-byte-vectors)), so a program held
@@ -16848,8 +17001,11 @@ integer, a `u32` under `--number-mode i32`)
 
 **`panic`**: `panic(message)`
 
-- *What proves it away:* nothing: a path the program never takes is still a
-  site (`tests/cases/panics_panic`)
+- *What proves it away:* a leading guard every call into its function proves
+  false, a [`contract`](#panic-sites) the callers hold
+  (`tests/cases/deny_panics_caller`); anywhere else, nothing: a path the
+  program never takes is still a site, and a guard one call leaves open
+  stays the callee's (`tests/link/panic_caller_unproven`)
 
 **`expect`**: `r.expect(message)` on an `Err`
 
@@ -16860,7 +17016,9 @@ integer, a `u32` under `--number-mode i32`)
 `crypto.getRandomValues`, which exit inside the runtime on failure
 
 - *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`)
+  answers `null` instead (`tests/cases/panics_io_exit`), and
+  `crypto.tryGetRandomValues` the one that answers `false`
+  (`tests/link/deny_panics_entropy_try`)
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`
@@ -16882,13 +17040,18 @@ not a slot of `dst`, which `spawn` checks before it takes the task
   site at the call is the only one the caller answers for
 
 **`window`**: a call to a *window guard* whose `[off, off + len)` is not inside
-its `buf`, or to a method that hands its own window to one first. A guard is
+its `buf`, or to a method, free function or arrow `const` that hands its own
+window to one first. A guard is
 a free function returning `void` whose body is exactly
 `const size: i32 = toI32(buf.length)` and then
 `if (off < 0 || len < 0 || off > size || len > size - off) { panic(m) }`, with
-`buf` an array parameter and `off` and `len` `i32` ones; a forwarding method's
-first statement is the guard's call on its own parameters, each window
-parameter named once and the others string literals or parameters. Any other
+`buf` an array parameter and `off` and `len` `i32` ones; a forwarder's first
+statement is the guard's call on its own parameters, each window parameter
+named once and the others string literals or parameters, except that `len`
+may be a non-negative integer literal
+(`tests/link/window_contract_free_function`,
+`window_contract_arrow_literal`). A forwarder is a method, or a free
+non-generic function or arrow `const` that is no guard itself. Any other
 shape, the tests reordered (`tests/link/window_contract_not_a_guard`) or a
 statement before the call, is no contract, and its check is followed as any
 call's is
@@ -16896,14 +17059,27 @@ call's is
 - *What proves it away:* what proves `buf.slice(off, off + len)` at the call:
   `off` and `len` literals or the whole `buf.length` behind a length test, or
   `end - off` behind `off >= 0 && off <= end && end <= buf.length`
-  (`tests/link/window_contract_proven`, `window_contract_unproven`); an
+  (`tests/link/window_contract_proven`, `window_contract_unproven`). A
+  forwarder that passes a literal `len` leaves only `off` to its caller:
+  `off >= 0 && off + 4 <= buf.length` proves a count of 4
+  (`window_contract_arrow_literal`, `window_contract_literal_unproven`); an
   assignment between the test and the call undoes it
-  (`window_contract_guard_then_mutate`). A forwarding method's own call is
-  proven, because each of its callers holds the window
+  (`window_contract_guard_then_mutate`). A forwarder's own call is proven,
+  because each of its callers holds the window
   (`window_contract_late_forward` is a method that writes first and forwards
-  nothing). A guard passed as a value is judged in each instance it is
-  passed into, whose call is to the guard itself
-  (`window_contract_unnamed`). A call is judged in any function, one with
+  nothing). After a guard's call returns, an index inside the window it
+  checked is proven: `buf[off]` to `buf[off + 3]` after a count of 4, and
+  neither `buf[off + 4]` nor `buf[off - 1]`; after any other count, `off`
+  is known to be at least 0, and `off` and `len` at most `buf.length`; an
+  assignment to `off` after the call undoes both
+  (`window_contract_guard_facts`). A forwarder's call records nothing, since
+  its body may change `buf` after its guard returns. A guard or forwarder
+  passed as a value is judged in each instance it is passed into, whose call
+  is to it (`window_contract_unnamed`); one a function is handed through a
+  value parameter is never proven by that function's callers, whatever they
+  pass (`window_contract_value_forward`). A forwarder a host can call is
+  refused under `--deny-panics` as a guard is
+  (`window_contract_host_called`, `window_contract_host_forward`). A call is judged in any function, one with
   nothing else to prove included. A window read from an object's fields is
   never proven (`window_kept_field`), and neither is one a statement or a
   later argument between the test and the call shortens or rebinds
@@ -16949,6 +17125,63 @@ followed as any call's is
   one (`handlerCheckLimits`), so `openHttpHandler`, which tests
   `handlerLimitsFault` first and leaves on a fault (a failed `pollCreate`
   returns between), proves the limit check of the handler it makes
+
+**`contract`**: a call to a function or method whose first statements are
+`if (test) { panic(m) }`, each test an `||` of comparisons on its own
+parameters, with arguments that make one of them true. The comparisons read
+are `p < 0`, `p > toI32(b.length)`, `p >= toI32(b.length)`,
+`p > toI32(b.length) - q`, `toI64(q) + toI64(p) > toI64(b.length)` (the
+same window, its sum widened) and `p < q` (or `q > p`, with
+`p > toI32(b.length)` held too), `p` and `q` `i32` parameters and `b` an
+array or string one, and `toI64(p) * toI64(q) > toI64(C)` for a decimal `C`
+no larger than `2147483647`. A run may name a length first,
+`const n: i32 = toI32(b.length)`, and read `n` for `toI32(b.length)` after
+it, or a product, `const a: i64 = toI64(p) * toI64(q)`, and read `a > C`;
+each name is new, never a parameter's. The run stops at the first statement
+that is not one of these; what follows is the function's own. A
+constructor holds one as a function does. A run may end in a **forward**: a
+call, alone or as a `const`'s value, into another function's contract whose
+arguments are the holder's own parameters of the same type or literals, so
+that contract's comparisons become the holder's own. A task, a generator, a
+function with a default or rest parameter, and a window or fault guard hold
+no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
+site of its own, which no contract proof stands in for: a run that tests
+`q < 0` first proves it (`tests/link/caller_contract_shapes`), and without
+that test a caller's `q = -2147483647` leaves it, and the `panic`, the
+callee's (`caller_contract_rest_overflow`)
+
+- *What proves it away:* the caller's own proof that each comparison is
+  false for the arguments it passes: literals into a buffer whose length a
+  literal fixes, `toI32(b.length)` itself, or a range behind
+  `start >= 0 && start <= end && end <= b.length`
+  (`tests/link/caller_contract_proven`, `tests/cases/deny_panics_caller`),
+  or, for the product, two constants whose product fits, as in
+  `new Grid(640, 480)` and `new Grid(0, 0)`
+  (`tests/link/caller_contract_forward`, and `caller_contract_forward_import`
+  with `area` in another module of the package, the contract read where it
+  is defined), or factors the caller's own
+  `if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(C)) { return … }`
+  bounds before the call, `C` at most the callee's cap
+  (`caller_contract_method_guard`; without that guard,
+  `caller_contract_method_guard_unproven`). The callee's `panic` is held only
+  when every call into it is proven and it is not exported to a host
+  (`caller_contract_exported`), passed as a value or dispatched
+  (`caller_contract_value`, `caller_contract_value_std`): then it is listed
+  proven at its own line and a call answers for it only through its
+  `contract` site. A forward's own call is proven exactly when its holder's
+  `panic`s would be held, so a forward a host may call holds nothing
+  (`caller_contract_exported_forward`). One call nothing proves leaves the
+  `panic` the callee's, and every call reaches it as any call does
+  (`tests/link/caller_contract_unproven`, `caller_contract_shapes_unproven`,
+  and `caller_contract_forward_unproven`, a `new Grid(n, n)` whose size its
+  caller chooses). No call into one hides outside a function: a module
+  constant's or a field's initializer is no proven call
+  (`caller_contract_initializer`, `caller_contract_field`, and
+  `caller_contract_field_new`, a field's `new` of a contract constructor), and a root cannot re-export a `std/` function
+  (`caller_contract_reexport`). A root program's call into `std/`
+  that proves the guard builds under `--deny-panics` (the `tests/run.js`
+  checks "caller contract: …" on `routerDecode`); std's own counts in
+  `tests/std-panics.json` do not move
 
 **`ffi-nul`**: a `string` argument to a [`declare function`](#calling-c) that
 holds a NUL byte, which C would read as the end of the string:
@@ -17015,6 +17248,17 @@ each is an `ffi-null` site above)
   that word, so it is listed with `"allowed": true` and, like `oom`, never
   makes a function one that may panic (`tests/cases/deny_panics_unsafe`)
 
+**`misuse`**: a call to `misuse` from `nish:panic`
+([`nish:panic`](#nishpanic-a-panic-for-misuse)): a panic its author states
+only a wrong program reaches
+
+- *What proves it away:* nothing, and nothing needs to: the `nish:panic`
+  import its module must write is the opt-in, so it is listed with
+  `"allowed": true` and, like `oom`, never makes a function one that may
+  panic (`tests/cases/misuse_panic`). Under `--deny-misuse` it is still listed
+  as `misuse`, with no `"allowed"`, and is refused as a `panic` would be
+  (`tests/cases/misuse_denied`)
+
 **`oom`**: an arena allocation: the out-of-memory exit
 
 - *What proves it away:* nothing, and nothing needs to: it is listed with
@@ -17048,7 +17292,7 @@ each is an `ffi-null` site above)
   one function per line in module and declaration order, each
   `{"name","symbol","module","line","panics"}`, where `symbol` is the
   function's LLVM name; per site `{"kind","line","column"}` and then
-  `"proven"` for a check, `"callee","via"` for `call` and `"allowed": true` for `oom` and `unchecked`. Lines and
+  `"proven"` for a check, `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
@@ -17121,6 +17365,13 @@ performance warning about the same check is not printed beside the error.
   `tests/link/no_panic_unsafe_callee`). The global spelling `tsc` accepts has
   no import to show and is refused, scope or not (NL2456,
   `reject_deny_panics_unsafe_no_import`).
+- **A `nish:panic` import is the opt-in for a panic only misuse reaches.**
+  A `misuse(message)` call panics like `panic`, but its import says the
+  author rules it out for any fixed program, so the scope allows it as a
+  `misuse` site with `"allowed": true`, and `--deny-misuse` counts it again
+  ([`nish:panic`](#nishpanic-a-panic-for-misuse), `tests/link/misuse_allowed`,
+  `tests/link/misuse_denied`). A panic input can reach stays proven or
+  becomes a `Result`.
 - **Signed overflow is refused where it is not proven.** Every signed `+`, `-`,
   `*`, unary `-`, `++`, `--` and `op=` the bounds walk has not proven to fit is
   an `overflow` site, refused like an index or a divisor, with a hint to bound
@@ -17136,8 +17387,8 @@ performance warning about the same check is not printed beside the error.
 - **What the scope does not cover.** Out of memory is listed but never
   refused: every allocation can fail and no guard prevents it. Stack overflow
   is a fault the operating system raises, with no check in the IR to refuse.
-  So a module in the scope cannot *panic* except by running out of memory,
-  and that is the whole claim. Nor can it reach undefined behaviour through a
+  So a module in the scope cannot *panic* except by running out of memory or
+  through a `misuse` call, its own or a dependency's, and that is the whole claim. Nor can it reach undefined behaviour through a
   check the compiler left out, except where a `nish:unsafe` import says so.
 - The scope changes no byte of the IR: a program the default accepts is the
   one `--allow-panics` compiles. `--emit-ast`, which stops before the checker,
@@ -17203,7 +17454,8 @@ refused (NL2458), and the same `panic` in a module of the scope is NL2457. A
 caller in the scope calls the checked twin where there is one, or proves the
 contract at the call where the site is the caller's own, as a
 [`spawn-slot`](#panic-sites), a [`parallel-length`](#panic-sites), a
-[`window`](#panic-sites) or a [`fault`](#panic-sites) is.
+[`window`](#panic-sites), a [`fault`](#panic-sites) or a
+[`contract`](#panic-sites) is.
 
 ### The compatibility dialect
 
