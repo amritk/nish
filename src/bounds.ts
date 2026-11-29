@@ -140,12 +140,18 @@ import { terminatesControlFlow } from "./builtins"
 import { builtinAnswerTop } from "./members"
 import { parseIntegerLiteral } from "./constants"
 import {
+  ATOM_ABOVE_CONST,
   ATOM_AT_END,
+  ATOM_AT_LEAST_CONST,
+  ATOM_AT_MOST_CONST,
+  ATOM_BELOW_CONST,
+  ATOM_DIFFERS_CONST,
   ATOM_NEGATIVE,
   ATOM_PAST_END,
   ATOM_PAST_REST,
   ATOM_PRODUCT_OVER,
   ATOM_WIDTH,
+  holdsConstant,
   isCallerContract,
 } from "./caller-contract"
 import { CheckContext } from "./context"
@@ -2457,8 +2463,9 @@ const differenceFacts = (walk: BoundsWalk, state: State, v: Local, w: Local, c: 
 }
 
 /**
- * Whether the value of `expr` cannot be negative. A literal and a `.length`
- * say so outright, a variable says so when the state does, and a sum says so
+ * Whether the value of `expr` cannot be negative. A constant
+ * (`constantValue`: a literal, a folded module constant, a `const` of one)
+ * and a `.length` say so outright, a variable says so when the state does, and a sum says so
  * when both ends do — under `nsw`, where a sum that would pass `INT_MAX` is
  * undefined behaviour rather than a wrap into the negatives. That last rule is
  * what gives `let j = i + 1` its lower bound, which is half of every proof
@@ -2467,7 +2474,7 @@ const differenceFacts = (walk: BoundsWalk, state: State, v: Local, w: Local, c: 
 const impliesNonNegative = (walk: BoundsWalk, state: State, expr: Node): boolean => {
   const ctx = walk.ctx
   const e = unwrapBoundsParens(expr)
-  if (literalValue(e) >= 0) {
+  if (constantValue(walk, e) >= 0) {
     return true
   }
   if (lengthOf(walk, e) !== null) {
@@ -3631,10 +3638,19 @@ const provesPrecondition = (walk: BoundsWalk, state: State, target: FunctionSig,
       k = k + ATOM_WIDTH
       continue
     }
-    const b = contractArg(args, atoms[k + 3], shift)
+    if (holdsConstant(shape)) {
+      // A constant shape reads only `p`'s value, which no argument changes
+      // (`quietArguments`, asked before this), so any shape `valueRange` reads will do.
+      if (p === null || !provesAgainstConstant(walk, state, shape, p, atoms[k + 3])) {
+        return false
+      }
+      k = k + ATOM_WIDTH
+      continue
+    }
     if (p === null || !isQuietBound(walk, p) || (q !== null && !isQuietBound(walk, q))) {
       return false
     }
+    const b = contractArg(args, atoms[k + 3], shift)
     const w: Local | null = b === null ? null : holderOf(walk, b)
     if (shape === ATOM_NEGATIVE) {
       if (!impliesNonNegative(walk, state, p)) {
@@ -3661,6 +3677,38 @@ const provesPrecondition = (walk: BoundsWalk, state: State, target: FunctionSig,
     k = k + ATOM_WIDTH
   }
   return true
+}
+
+/**
+ * Whether `p op c`, the comparison `shape` names, is false for the argument
+ * `p`: the range it holds here (`valueRange`, which reads a constant, a
+ * conversion's range and the bounds the caller's guards left) lies wholly on
+ * the side the comparison does not test. `p === c` is false also where the
+ * state excludes `c`, which it records for 0 and -1 (`addDisequalityFacts`).
+ */
+const provesAgainstConstant = (walk: BoundsWalk, state: State, shape: i32, p: Node, c: i32): boolean => {
+  const range = valueRange(walk, state, p, T_I32)
+  const at = toI64(c)
+  if (shape === ATOM_BELOW_CONST) {
+    return range.lo >= at
+  }
+  if (shape === ATOM_ABOVE_CONST) {
+    return range.hi <= at
+  }
+  if (shape === ATOM_AT_LEAST_CONST) {
+    return range.hi < at
+  }
+  if (shape === ATOM_AT_MOST_CONST) {
+    return range.lo > at
+  }
+  if (shape === ATOM_DIFFERS_CONST) {
+    return range.lo === at && range.hi === at
+  }
+  if (range.lo > at || range.hi < at) {
+    return true
+  }
+  const v = indexLocal(walk.ctx, p)
+  return v !== null && knownExcludes(state, v, c)
 }
 
 /** The argument for parameter `k` (`shift` is 1 past a method's `this`), or null. */

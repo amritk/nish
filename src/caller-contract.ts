@@ -54,6 +54,21 @@ export const ATOM_PAST_REST: i32 = 3
 const ATOM_BEFORE: i32 = 4
 /** `toI64(p) * toI64(q) > toI64(C)`: `b` holds `C`, a literal in `[0, 2^31 - 1]`, not a position. */
 export const ATOM_PRODUCT_OVER: i32 = 5
+/** `p < C`, `C` not 0 (`ATOM_NEGATIVE` is that case): `b` holds `C`, as each constant shape's does. */
+export const ATOM_BELOW_CONST: i32 = 6
+/** `p > C`. */
+export const ATOM_ABOVE_CONST: i32 = 7
+/** `p >= C`. */
+export const ATOM_AT_LEAST_CONST: i32 = 8
+/** `p <= C`. */
+export const ATOM_AT_MOST_CONST: i32 = 9
+/** `p === C`. */
+export const ATOM_EQUALS_CONST: i32 = 10
+/** `p !== C`. */
+export const ATOM_DIFFERS_CONST: i32 = 11
+
+/** Whether `shape` holds a constant in its `b` slot rather than a parameter position. */
+export const holdsConstant = (shape: i32): boolean => shape === ATOM_PRODUCT_OVER || shape >= ATOM_BELOW_CONST
 
 /** The number of entries one comparison takes in `FunctionSig.preconditionAtoms`: shape, `p`, `q`, `b`. */
 export const ATOM_WIDTH: i32 = 4
@@ -165,12 +180,12 @@ const lengthParam = (
 const widenedParam = (program: CheckedProgram, sig: FunctionSig, node: Node): i32 =>
   convertsBy(program, node, "toI64") ? intParam(sig, node.children[1].children[0]) : -1
 
-/** Whether `node` is the integer literal `0`. */
-const isZero = (node: Node): boolean => node.kind === NodeKind.Number && node.text === "0"
-
 /** The value of a decimal literal in `[0, 2^31 - 1]`, as `C` or `toI64(C)`, or -1. */
-const productCap = (program: CheckedProgram, node: Node): i32 => {
-  const literal = convertsBy(program, node, "toI64") ? node.children[1].children[0] : node
+const productCap = (program: CheckedProgram, node: Node): i32 =>
+  decimalValue(convertsBy(program, node, "toI64") ? node.children[1].children[0] : node)
+
+/** The value of the decimal literal `literal` when it is in `[0, 2^31 - 1]`, or -1. */
+const decimalValue = (literal: Node): i32 => {
   if (literal.kind !== NodeKind.Number || literal.text.length === 0 || literal.text.length > 10) {
     return -1
   }
@@ -185,6 +200,95 @@ const productCap = (program: CheckedProgram, node: Node): i32 => {
     k = k + 1
   }
   return value > toI64(2147483647) ? -1 : toI32(value)
+}
+
+/**
+ * The `i32` constant `node` is, a decimal literal in `[0, 2^31 - 1]`, `toI32`
+ * of one, or a module `const` of type `i32` the checker folded, into
+ * `out[0]`; false for anything else. A parameter or a name the run bound
+ * shadows a module constant of its name, so neither is one. The constants fold
+ * before any contract is read (`src/compilation.ts`), and a module constant
+ * never changes, so the value read here is the one every call sees.
+ */
+const constantOf = (program: CheckedProgram, sig: FunctionSig, names: RunNames, node: Node, out: i32[]): boolean => {
+  const literal = convertsBy(program, node, "toI32") ? node.children[1].children[0] : node
+  const value = decimalValue(literal)
+  if (value >= 0) {
+    out.push(value)
+    return true
+  }
+  if (node.kind !== NodeKind.Ident || !isFreshName(sig, names, node.text)) {
+    return false
+  }
+  const constant = program.constant(node.text)
+  if (
+    constant === null ||
+    !constant.folded ||
+    constant.type !== T_I32 ||
+    constant.intValue < toI64(-2147483648) ||
+    constant.intValue > toI64(2147483647)
+  ) {
+    return false
+  }
+  out.push(toI32(constant.intValue))
+  return true
+}
+
+/** The shape of `p op C`, or -1 for an operator no constant shape reads. */
+const constantShape = (op: string): i32 => {
+  if (op === "<") {
+    return ATOM_BELOW_CONST
+  }
+  if (op === ">") {
+    return ATOM_ABOVE_CONST
+  }
+  if (op === ">=") {
+    return ATOM_AT_LEAST_CONST
+  }
+  if (op === "<=") {
+    return ATOM_AT_MOST_CONST
+  }
+  if (op === "===") {
+    return ATOM_EQUALS_CONST
+  }
+  return op === "!==" ? ATOM_DIFFERS_CONST : -1
+}
+
+/** The operator that reads `C op p` as `p op' C`. */
+const mirrored = (op: string): string => {
+  if (op === "<") {
+    return ">"
+  }
+  if (op === ">") {
+    return "<"
+  }
+  if (op === "<=") {
+    return ">="
+  }
+  return op === ">=" ? "<=" : op
+}
+
+/** `p op C` or `C op p`, a parameter against a constant, or null. `p < 0` is `ATOM_NEGATIVE`, as it always was. */
+const constantAtom = (program: CheckedProgram, sig: FunctionSig, names: RunNames, node: Node): Atom | null => {
+  const value: i32[] = []
+  let p = intParam(sig, node.children[0])
+  let op = node.text
+  if (p >= 0) {
+    if (!constantOf(program, sig, names, node.children[1], value)) {
+      return null
+    }
+  } else {
+    p = intParam(sig, node.children[1])
+    if (p < 0 || !constantOf(program, sig, names, node.children[0], value)) {
+      return null
+    }
+    op = mirrored(op)
+  }
+  const shape = constantShape(op)
+  if (shape < 0) {
+    return null
+  }
+  return shape === ATOM_BELOW_CONST && value[0] === 0 ? new Atom(ATOM_NEGATIVE, p, -1, -1) : new Atom(shape, p, -1, value[0])
 }
 
 /** The factors of `toI64(p) * toI64(q)` or of a name the run bound to one, onto `out` as `[p, q]`; false for anything else. */
@@ -264,11 +368,12 @@ const atomOf = (
       return widened
     }
   }
+  const constant = constantAtom(program, sig, names, node)
+  if (constant !== null) {
+    return constant
+  }
   const p = intParam(sig, left)
   if (node.text === "<") {
-    if (p >= 0 && isZero(right)) {
-      return new Atom(ATOM_NEGATIVE, p, -1, -1)
-    }
     const q = intParam(sig, right)
     return p >= 0 && q >= 0 && p !== q ? new Atom(ATOM_BEFORE, p, q, -1) : null
   }
@@ -540,12 +645,12 @@ const forwardAtoms = (
     const shape = flat[k]
     const p = at[flat[k + 1]]
     const q = flat[k + 2] >= 0 ? at[flat[k + 2]] : -1
-    // A product's `b` is its cap, a literal; any other's is a parameter position.
+    // A product's `b` is its cap and a constant shape's its constant; any other's is a parameter position.
     let b = flat[k + 3]
-    if (shape !== ATOM_PRODUCT_OVER) {
+    if (!holdsConstant(shape)) {
       b = flat[k + 3] >= 0 ? at[flat[k + 3]] : -1
     }
-    if (p < 0 || (flat[k + 2] >= 0 && q < 0) || (shape !== ATOM_PRODUCT_OVER && flat[k + 3] >= 0 && b < 0)) {
+    if (p < 0 || (flat[k + 2] >= 0 && q < 0) || (!holdsConstant(shape) && flat[k + 3] >= 0 && b < 0)) {
       return null
     }
     atoms.push(new Atom(shape, p, q, b))
