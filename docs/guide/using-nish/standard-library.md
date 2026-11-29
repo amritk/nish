@@ -2935,8 +2935,7 @@ compiler refuses every road out of it but one: `expose(s, f)` or
 `exposeWith(s, arg, f)` hands the value to a function. `wipe(s)` zeroes it
 with a store the optimiser may not remove.
 
-<!-- allow-panics: calls `std/crypto/hmac.ts` code that reaches `std/crypto/sha256.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Secret, exposeWith, secret, wipe } from "nish:secret";
 import { hmacSha256 } from "nish/crypto/hmac";
