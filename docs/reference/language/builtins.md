@@ -5391,8 +5391,9 @@ string, array, `Map` and `Set` surface, and `nish/threads` (`caps_pure`). A
   function (and every instantiation of one) with its set and a witness chain
   per capability, `{ "function", "at": "path:line:col", "calls" }` per call,
   and then its `"panics"`: every [panic site](semantics-decisions.md#panic-sites) the function has,
-  `{ "kind", "at": "path:line:col" }` followed by the keys `--emit-panics`
-  writes after its position (`"proven"`, `"callee"`, `"via"`, `"allowed"`).
+  `{ "kind", "at": "path:line:col" }` followed by `"proven"`, `"callee"`,
+  `"via"` and `"allowed"` as `--emit-panics` writes them after its position
+  (its `"obligation"` key is not repeated here).
   Keys are in a fixed order, sets in the order of the table above, packages,
   modules and functions sorted, and every path relative to the entry's
   directory, so the file is byte-stable and diffable (`.caps.json` beside each
