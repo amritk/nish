@@ -17,7 +17,9 @@ The examples on this page build with
 `nish/compress/gzip` and `nish/compress/deflate` keep only the panics of their
 contract (a window outside its buffer, a level outside 0 to 9, a negative
 `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room),
-so a call to them is refused by default. `deflateCompress` and
+so a call to them is refused by default. The gzip classes answer
+`GZIP_ERR_WINDOW` for a window outside its array instead, with nothing read or
+written, so the window is the one case of that list they do not panic on. `deflateCompress` and
 `deflateDecompress` are the exception: they answer `DEFLATE_ERR_LEVEL` or
 `DEFLATE_ERR_WINDOW` for those cases instead, so a program that calls only
 them builds without the flag. The code around the calls tests what
@@ -52,7 +54,7 @@ export const main = (): number => {
     return 1;
   }
   const out: u8[] = new Array<u8>(room); // once, for the largest body
-  const end: i32 = gz.compress(body, 0, toI32(body.length), out, 0);
+  const end: i32 = gz.compress(body, 0, n, out, 0);
   console.log(`${n} bytes -> ${end}`);
 
   const gunzip = new GzipDecompressor();
@@ -103,8 +105,9 @@ negative error code and never panics:
 | `DEFLATE_ERR_OUTPUT_LIMIT` | the output would pass `limit` or the end of `out` |
 | `DEFLATE_ERR_HUFFMAN`, `DEFLATE_ERR_SYMBOL`, `DEFLATE_ERR_BLOCK_TYPE`, `DEFLATE_ERR_STORED_LENGTH`, `DEFLATE_ERR_DISTANCE` | the DEFLATE stream is malformed |
 | `DEFLATE_ERR_TRAILING` | bytes follow a zlib or raw stream |
-| `DEFLATE_ERR_WINDOW` | from `decompressRange`, `Inflater.decompress`, `deflateDecompress`, `Inflater.inflateAll` and `deflateCompress` only: a window outside its array, or a negative `limit`, which the gzip and zlib decoders' `decompress` and `Deflater.compress` panic on instead |
+| `DEFLATE_ERR_WINDOW` | from `decompressRange`, `Inflater.decompress`, `deflateDecompress`, `Inflater.inflateAll` and `deflateCompress` only: a window outside its array, or a negative `limit`, which the zlib decoder's `decompress` and `Deflater.compress` panic on instead (the gzip classes answer `GZIP_ERR_WINDOW` for the window) |
 | `DEFLATE_ERR_LEVEL` | from `deflateCompress` only: a level outside 0 to 9, which `new Deflater(level)` panics on instead |
+| `GZIP_ERR_WINDOW` | from every gzip class's `compress`, `decompress`, `write`, `flush`, `finish`, `feed` and `read`: a window outside its array, with nothing read or written and no state changed, so the call may be made again with one that fits |
 | `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE` | gzip's header, CRC-32 or length is wrong, or something other than another gzip member follows one |
 | `ZLIB_ERR_HEADER`, `ZLIB_ERR_ADLER`, `ZLIB_ERR_DICTIONARY` | zlib's header or Adler-32 is wrong, or the stream needs a preset dictionary |
 
@@ -118,7 +121,7 @@ export const main = (): number => {
   const zeros: u8[] = new Array<u8>(1000000);
   zeros.fill(0);
   const packed: u8[] = new Array<u8>(1100000);
-  const end: i32 = new GzipCompressor(DEFLATE_FAST).compress(zeros, 0, toI32(zeros.length), packed, 0);
+  const end: i32 = new GzipCompressor(DEFLATE_FAST).compress(zeros, 0, 1000000, packed, 0);
   console.log(`a megabyte of zeros is ${end} bytes of gzip`);
 
   const into: u8[] = new Array<u8>(65536);
@@ -145,7 +148,7 @@ for a `len` over 2,145,000,000, as `gzipFixedBound(n)` is for an `n` over
 `finish` answer `GZIP_ERR_FINISHED` and take nothing, until `start` begins
 another body.
 
-<!-- allow-panics: calls `std/compress/gzip.ts`, `std/compress/deflate.ts`, `std/compress/checksum.ts` and `std/bytes.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room) -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room) -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { GzipReader, GzipWriter, GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
@@ -163,7 +166,7 @@ export const main = (): number => {
     line.push(toU8(97 + (i % 26)));
   }
   for (let k: i32 = 0; k < 300; k++) {
-    const end: i32 = w.write(line, 0, toI32(line.length), piece, 0);
+    const end: i32 = w.write(line, 0, 1000, piece, 0);
     // `end` never passes `piece.length`; the second test proves it.
     for (let i: i32 = 0; i < end && i < piece.length; i++) {
       stream.push(piece[i]);
@@ -174,13 +177,13 @@ export const main = (): number => {
     stream.push(piece[i]);
   }
 
-  // Read it back, feeding what the reader has room for.
+  // Read it back 500 bytes of input at a time.
   const r = new GzipReader(toI64(1000000));
   const out: u8[] = new Array<u8>(4096);
   let fed: i32 = 0;
   let total: i32 = 0;
   while (true) {
-    const n: i32 = r.read(out, 0, toI32(out.length));
+    const n: i32 = r.read(out, 0, 4096);
     if (n > 0) {
       // `read` answers at most the 4096 bytes of room it was given, and the
       // reader stops at its limit, so these tests bound the sum.
@@ -190,9 +193,9 @@ export const main = (): number => {
       }
       total = total + n;
     } else if (n === GZIP_NEED_INPUT && fed >= 0 && fed < toI32(stream.length)) {
-      // `feed` takes at most the rest of `stream` it is offered.
-      const took: i32 = r.feed(stream, fed, toI32(stream.length) - fed);
-      if (took < 0 || took > toI32(stream.length) - fed || took > 1000000000 || fed > 1000000000) {
+      // `feed` takes at most the 500 bytes it is offered.
+      const took: i32 = r.feed(stream, fed, Math.min(500, toI32(stream.length) - fed));
+      if (took < 0 || took > 500 || fed > 1000000000) {
         return 1;
       }
       fed = fed + took;
@@ -241,7 +244,7 @@ output has no room for it yet (`H1_WRITE` says when to call again) and
 hold. On HTTP/2 and HTTP/3, read the field yourself and add the fields the
 compressor builds:
 
-<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts` and `std/compress/deflate.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST } from "nish/compress/deflate";
@@ -345,7 +348,7 @@ about a third larger. Larger bodies use the level you gave. To force one
 encoder for every size, set `encoder` to `HTTP_ENCODER_FIXED` or
 `HTTP_ENCODER_LEVEL`.
 
-<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts` and `std/compress/deflate.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST } from "nish/compress/deflate";

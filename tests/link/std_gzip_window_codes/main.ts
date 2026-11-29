@@ -27,13 +27,12 @@ const sample = (n: i32): u8[] => {
   return out
 }
 
-/** The (off, len) pairs outside a 64-byte array, one per clause of the test. */
-const OFFS: i32[] = [-1, 0, 65, 1, 8]
-const LENS: i32[] = [1, -1, 0, 64, 2147483647]
-const WHAT: string[] = ["a negative offset", "a negative length", "an offset past the end", "a length past the end", "an overflowing end"]
-
 export const main = (): i32 => {
   const t = new Suite("gzip windows")
+  // The (off, len) pairs outside a 64-byte array, one per clause of the test.
+  const OFFS: i32[] = [-1, 0, 65, 1, 8]
+  const LENS: i32[] = [1, -1, 0, 64, 2147483647]
+  const WHAT: string[] = ["a negative offset", "a negative length", "an offset past the end", "a length past the end", "an overflowing end"]
   const n: i32 = 64
   const src: u8[] = sample(n)
   const out: u8[] = new Array<u8>(1024)
