@@ -7457,18 +7457,28 @@ if (dealtHere("downstreamReport")) {
   fs.mkdirSync(dir, { recursive: true })
   const report = path.join(dir, "panics.json")
   const exe = path.join(dir, "demo")
-  const built = await spawnAsync(
-    NISH,
-    [path.join("tests", "downstream-report", "main.ts"), "--emit-panics", report, "--json", "-o", `${dir}/`, "--link", exe],
-    { cwd: root, encoding: "utf8", timeout: 600_000 }
-  )
+  // strict: the check pins what std leaves open under the default panic rule
+  const built = await spawnAsync(NISH, [path.join("tests", "downstream-report", "main.ts"), "--emit-panics", report, "--json", "-o", `${dir}/`, "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 600_000,
+  })
+  // A truncated diagnostic line fails the check by name instead of crashing the run.
+  const unparsed = []
   const diagnostics = built.stdout
     .split("\n")
     .filter((line) => line.startsWith("{"))
-    .map((line) => JSON.parse(line))
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line)]
+      } catch {
+        unparsed.push(line)
+        return []
+      }
+    })
   const refused = diagnostics.filter((d) => d.code === "NL2458")
   const errors = diagnostics.filter((d) => d.severity === "error").map((d) => `${d.file}:${d.line}:${d.column} ${d.code}`)
-  // The site kinds a downstream report may hold. Stage s7 drops the `allowed` clause.
+  // A site is open unless it is `oom`, proven or allowed. Stage s7 drops the `allowed` clause.
   const open = (site) => site.kind !== "oom" && site.proven !== true && site.allowed !== true
   // Two route-fallback calls in one function share the callee declaration's
   // position, so a call's key carries its callee and route as well.
@@ -7499,10 +7509,11 @@ if (dealtHere("downstreamReport")) {
   const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 30_000 }) : undefined
   check(
     "std: a downstream program's --emit-panics report holds no unproven non-oom std site",
-    built.status === 0 && fs.existsSync(report) && refused.length === 0 && added.length === 0 && fixed.length === 0 && unowned.length === 0 && duplicated.length === 0 && ran?.status === 0,
+    built.status === 0 && fs.existsSync(report) && refused.length === 0 && added.length === 0 && fixed.length === 0 && unowned.length === 0 && duplicated.length === 0 && unparsed.length === 0 && ran?.status === 0,
     [
       `build exit ${built.status}, ${refused.length} NL2458, ${fs.existsSync(report) ? "report written" : "no report"}`,
       ...errors,
+      ...unparsed.map((line) => `not JSON, in the build's --json output: ${line}`),
       ...added.map((s) => `open, not in tests/downstream-report/known.json: ${s}`),
       ...fixed.map((s) => `fixed, drop it from tests/downstream-report/known.json: ${s}`),
       ...unowned.map((s) => `no valid owner in tests/downstream-report/known.json: ${s}`),
