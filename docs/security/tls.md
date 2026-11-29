@@ -2059,3 +2059,33 @@ for hash lengths 32 and 48, where before this stage both panicked under 48;
 with the `update` or the `finishInto` step dropped from the SHA-384 side's
 `&&` chain, its line reads `true`. The callers are unchanged: no handshake reaches these refusals, for
 the reason in the addendum above.
+
+## Addendum: HKDF answers its refusals, and the schedule passes them on (KDF S2, #2517)
+
+`std/crypto/hkdf.ts` no longer panics on its input: its windowed forms take
+the hash as `HkdfHash` rather than a length (a plain number is a compile
+error, `tests/cases/reject_hkdf_hash_i32`), the Expand-Label forms answer
+`null` and the `Into` and `Held` forms answer `false` for a label, context or
+length out of range, a short key or a window outside the output
+([crypto-k1.md](crypto-k1.md#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517)
+lists the check that pins each). `std/net/tls/schedule.ts` passes the
+answers on: the one-shot derivations (`tlsBinderKey`, `tlsHandshakeSalt`,
+`tlsMasterSecret`, `tlsTrafficKey`, `tlsTrafficIv` and their kin) answer
+`Secret<u8[]> | null`, `tlsFinishedVerifyData` answers `u8[] | null`, and
+the `Into` forms (`tlsPskEarlySecretInto`, `tlsBinderKeyInto`, …) answer
+`boolean`. `TlsServer`, `TlsClient` and `TlsRecordProtection` read each
+answer and take the `internal_error` (or `false`) arm the held forms already
+took, with the wipes that arm runs. That alert is deferred on the server's
+side, as S7b's transcript refusals are: a refused `deriveInto`,
+`saltFromEarly` or `masterSecretStep` calls `transcript.refuse()` and the
+handshake carries on, so the server's flight still goes out, and
+`handleFinished` answers `internal_error` when the client's Finished arrives
+(`std/net/tls.ts`, "A transcript window refused on the way here"), before
+any connection is made. **Untested:** the schedule passes the
+expand only its own fixed labels, a transcript hash of the suite's length and
+secrets it derived itself, so no handshake reaches the new arms; the
+refusals themselves are pinned in `std/crypto/hkdf.ts`'s cases.
+The new arms' wipes raise `tests/wipes/tls.js`'s pins for `TlsServer.writeTicket`
+(10 to 11) and `TlsServer.issue` (11 to 12), measured on this stage's head and
+moved with it: the one added is `secureZero(issuing.psk)` on the arm where
+`resumptionPsk` answers that its derive refused.

@@ -665,7 +665,7 @@ The 32-byte array `server_initial_secret` is written over.
 
 <scalar-field name="returns" type="boolean">
 
-True when both secrets were written; false, both untouched, otherwise.
+True when both secrets were written; false, both untouched, for a refused length or window, or false, `client` possibly still written, if a derive refuses (none in range does).
 
 </scalar-field>
 
@@ -777,7 +777,8 @@ The array the next secret is written over, 32 bytes (48 for AES-256-GCM).
 
 <scalar-field name="returns" type="boolean">
 
-True when `out` holds the next secret; false, `out` untouched, for a wrong length or `aead`.
+True when `out` holds the next secret; false, `out` untouched, for a wrong length or `aead`, or
+  false, `out` zeroed, where the expand refuses an HMAC step, which a checked length never makes it do.
 
 </scalar-field>
 

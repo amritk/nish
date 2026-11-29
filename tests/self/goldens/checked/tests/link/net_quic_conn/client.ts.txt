@@ -231,7 +231,7 @@ function qcShortTo(c: QcClient, dcid: u8[], payload: u8[], firstBits: i32): u8[]
   local +2:9 packet: u8[] (const)
   callee +2:24 qcSeal -> @qcSeal
 function qcRetried(c: QcClient, retryScid: u8[], token: u8[]): void -> @qcRetried [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: retryScid token
   calls: nish.quicInitialSecrets quicKeysOf
@@ -396,29 +396,31 @@ function qcFinish(c: QcClient, serverHello: u8[]): void -> @qcFinish [exported]
   local +4:9 ecdhe: Secret<u8[]> (const)
   callee +4:31 secret<u8[]> -> @nish.secret$arr.u8
   callee +4:38 copyOf -> @copyOf
-  local +5:9 handshakeSecret: Secret<u8[]> (const)
-  callee +5:41 tlsHandshakeSecret -> @nish.tlsHandshakeSecret
+  local +5:9 handshakeSecret: Secret<u8[]> | null (const)
+  callee +5:48 tlsHandshakeSecret -> @nish.tlsHandshakeSecret
   callee +6:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
   callee +7:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +8:9 master: Secret<u8[]> (const)
-  callee +8:32 tlsMasterSecret -> @nish.tlsMasterSecret
-  callee +9:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +10:9 th: u8[] (const)
-  callee +10:20 transcriptHash -> @transcriptHash
-  callee +10:38 cat -> @cat
-  local +11:9 appWrite: Secret<u8[]> (const)
-  callee +11:34 tlsDeriveSecret -> @nish.tlsDeriveSecret
-  local +12:9 appRead: Secret<u8[]> (const)
-  callee +12:33 tlsDeriveSecret -> @nish.tlsDeriveSecret
+  local +12:9 master: Secret<u8[]> | null (const)
+  callee +12:39 tlsMasterSecret -> @nish.tlsMasterSecret
   callee +13:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +14:22 secretCopy -> @secretCopy
-  callee +15:21 secretCopy -> @secretCopy
-  callee +16:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +17:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +18:16 quicKeysOf -> @quicKeysOf
-  callee +18:27 qcAead -> @qcAead
-  callee +19:15 quicKeysOf -> @quicKeysOf
-  callee +19:26 qcAead -> @qcAead
+  local +17:9 th: u8[] (const)
+  callee +17:20 transcriptHash -> @transcriptHash
+  callee +17:38 cat -> @cat
+  local +18:9 appWrite: Secret<u8[]> | null (const)
+  callee +18:41 tlsDeriveSecret -> @nish.tlsDeriveSecret
+  callee +20:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +23:9 appRead: Secret<u8[]> | null (const)
+  callee +23:40 tlsDeriveSecret -> @nish.tlsDeriveSecret
+  callee +24:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +26:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +29:22 secretCopy -> @secretCopy
+  callee +30:21 secretCopy -> @secretCopy
+  callee +31:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +32:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +33:16 quicKeysOf -> @quicKeysOf
+  callee +33:27 qcAead -> @qcAead
+  callee +34:15 quicKeysOf -> @quicKeysOf
+  callee +34:26 qcAead -> @qcAead
 function qcFinishedPacket(c: QcClient): u8[] -> @qcFinishedPacket [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via qcHandshake

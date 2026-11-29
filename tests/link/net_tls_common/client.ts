@@ -32,7 +32,7 @@ import { TLS_LEVEL_HANDSHAKE, TLS_LEVEL_INITIAL, TlsServer } from "nish/net/tls"
 import { bytesOf, fromHex, sameBytes } from "../crypto_x509/hex";
 import { Secret, secret, wipe } from "nish:secret";
 import { copyOf } from "../crypto_x25519/plain";
-import { secretCopy } from "./secrets";
+import { plainOrEmpty, secretCopy } from "./secrets";
 
 /** secp256r1, a group the server does not take, for a share it must look past. */
 export const GROUP_SECP256R1: i32 = 0x0017;
@@ -278,13 +278,35 @@ export const clientFinish = (
   const none: u8[] = [];
   const ecdhe: Secret<u8[]> = secret(copyOf(shared === null ? none : shared));
   const early: Secret<u8[]> = tlsEarlySecret(hashLength);
-  const handshakeSecret: Secret<u8[]> = tlsHandshakeSecret(hashLength, early, ecdhe);
+  const handshakeSecret: Secret<u8[]> | null = tlsHandshakeSecret(hashLength, early, ecdhe);
   wipe(early);
   wipe(ecdhe);
+  // A refused derivation answers a view with nothing verified.
+  if (handshakeSecret === null) {
+    return view;
+  }
   const helloHash: u8[] = transcriptHash(hashLength, cat([before, serverHello]));
-  const clientHandshakeSecret: Secret<u8[]> = tlsDeriveSecret(hashLength, handshakeSecret, "c hs traffic", helloHash);
-  const serverHandshakeSecret: Secret<u8[]> = tlsDeriveSecret(hashLength, handshakeSecret, "s hs traffic", helloHash);
+  const clientHandshakeSecret: Secret<u8[]> | null = tlsDeriveSecret(
+    hashLength,
+    handshakeSecret,
+    "c hs traffic",
+    helloHash
+  );
+  if (clientHandshakeSecret === null) {
+    wipe(handshakeSecret);
+    return view;
+  }
+  const serverHandshakeSecret: Secret<u8[]> | null = tlsDeriveSecret(
+    hashLength,
+    handshakeSecret,
+    "s hs traffic",
+    helloHash
+  );
   wipe(handshakeSecret);
+  if (serverHandshakeSecret === null) {
+    wipe(clientHandshakeSecret);
+    return view;
+  }
   view.clientHandshakeSecret = secretCopy(clientHandshakeSecret);
   view.serverHandshakeSecret = secretCopy(serverHandshakeSecret);
   view.messages = splitMessages(handshake);
@@ -315,18 +337,22 @@ export const clientFinish = (
       view.signatureVerifies = rs !== null && p256VerifySha256(leafPublic, content, rs);
     }
   }
-  const expected: u8[] = tlsFinishedVerifyData(
-    hashLength,
-    serverHandshakeSecret,
-    transcriptHash(hashLength, cat([before, serverHello, encryptedExtensions, certificate, certificateVerify]))
+  const expected: u8[] = plainOrEmpty(
+    tlsFinishedVerifyData(
+      hashLength,
+      serverHandshakeSecret,
+      transcriptHash(hashLength, cat([before, serverHello, encryptedExtensions, certificate, certificateVerify]))
+    )
   );
   view.serverFinishedVerifies = sameBytes(bytesFrom(finished, 4), expected);
-  const verifyData: u8[] = tlsFinishedVerifyData(
-    hashLength,
-    clientHandshakeSecret,
-    transcriptHash(
+  const verifyData: u8[] = plainOrEmpty(
+    tlsFinishedVerifyData(
       hashLength,
-      cat([before, serverHello, encryptedExtensions, certificate, certificateVerify, finished])
+      clientHandshakeSecret,
+      transcriptHash(
+        hashLength,
+        cat([before, serverHello, encryptedExtensions, certificate, certificateVerify, finished])
+      )
     )
   );
   wipe(clientHandshakeSecret);

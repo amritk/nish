@@ -118,6 +118,7 @@ import { chacha20HeaderMask, chacha20Poly1305Open, chacha20Poly1305Seal } from "
 import { timingSafeEqual } from "nish/crypto/ct"
 import { tryCopyBytes } from "nish/bytes"
 import {
+  HkdfHash,
   HkdfScratch,
   hkdfExpandLabelHeldInto,
   hkdfExpandLabelInto,
@@ -370,9 +371,10 @@ export class QuicPacket {
 /**
  * HKDF-Expand-Label (RFC 8446 §7.1, RFC 9001 §5.1) with an empty context,
  * under the hash `aead` pairs with: SHA-384 for AES-256-GCM, SHA-256 for the
- * others. Every label and length here is a fixed one the expand accepts.
+ * others. Answers `null` where the expand does, which no fixed label and
+ * length here reaches.
  */
-const quicPacketExpandLabel = (aead: i32, secret: u8[], label: string, length: i32): u8[] =>
+const quicPacketExpandLabel = (aead: i32, secret: u8[], label: string, length: i32): u8[] | null =>
   aead === QUIC_AEAD_AES_256_GCM
     ? hkdfExpandLabelSha384(secret, label, [], length)
     : hkdfExpandLabelSha256(secret, label, [], length)
@@ -1245,10 +1247,12 @@ export const quicInitialSecrets = (dcid: u8[]): QuicInitialSecrets | null => {
     return null
   }
   const initial: u8[] = hkdfExtractSha256(quicPacketInitialSalt(), dcid)
-  return new QuicInitialSecrets(
-    quicPacketExpandLabel(QUIC_AEAD_AES_128_GCM, initial, "client in", 32),
-    quicPacketExpandLabel(QUIC_AEAD_AES_128_GCM, initial, "server in", 32)
-  )
+  const client: u8[] | null = quicPacketExpandLabel(QUIC_AEAD_AES_128_GCM, initial, "client in", 32)
+  const server: u8[] | null = quicPacketExpandLabel(QUIC_AEAD_AES_128_GCM, initial, "server in", 32)
+  if (client === null || server === null) {
+    return null
+  }
+  return new QuicInitialSecrets(client, server)
 }
 
 /** The key length of `aead` in bytes, or 0 for no AEAD this module knows. */
@@ -1261,6 +1265,10 @@ const quicPacketKeyLength = (aead: i32): i32 => {
   }
   return 0
 }
+
+/** The HKDF hash `aead` pairs with: SHA-384 for AES-256-GCM, SHA-256 for the others. */
+const quicPacketHkdfHash = (aead: i32): HkdfHash =>
+  aead === QUIC_AEAD_AES_256_GCM ? HkdfHash.Sha384 : HkdfHash.Sha256
 
 /** The length of `aead`'s hash, which is its traffic secret's length: 48 for SHA-384, else 32. */
 const quicPacketSecretLength = (aead: i32): i32 => (aead === QUIC_AEAD_AES_256_GCM ? 48 : 32)
@@ -1282,9 +1290,15 @@ const quicPacketDup = (bytes: u8[]): u8[] => quicPacketSlice(bytes, 0, toI32(byt
 
 /**
  * `quicPacketExpandLabel` of a held secret, answered held: the
- * `hkdfExpandLabelSha*Secret` form, which wipes its own intermediates.
+ * `hkdfExpandLabelSha*Secret` form, which wipes its own intermediates, and
+ * `null` where it answers `null`.
  */
-const quicPacketExpandHeld = (aead: i32, prk: Secret<u8[]>, label: string, length: i32): Secret<u8[]> => {
+const quicPacketExpandHeld = (
+  aead: i32,
+  prk: Secret<u8[]>,
+  label: string,
+  length: i32
+): Secret<u8[]> | null => {
   const none: u8[] = []
   return aead === QUIC_AEAD_AES_256_GCM
     ? hkdfExpandLabelSha384Secret(prk, label, none, length)
@@ -1340,13 +1354,14 @@ export const quicKeys = (slot: QuicKeysSlot, aead: i32, trafficSecret: Secret<u8
     return null
   }
   const scratch: HkdfScratch = new HkdfScratch()
+  let derived: boolean = false
   {
     using _scope = arena()
     const plain: u8[] = expose(trafficSecret, quicPacketDup)
-    quicKeysInto(scratch, slot, aead, plain)
+    derived = quicKeysInto(scratch, slot, aead, plain) !== null
     secureZero(plain)
   }
-  return slot.keys
+  return derived ? slot.keys : null
 }
 
 /**
@@ -1401,6 +1416,7 @@ export const quicKeysUpdate = (
     return null
   }
   const scratch: HkdfScratch = new HkdfScratch()
+  let derived: boolean = false
   {
     using _scope = arena()
     const hpAes: AesKey | null = next.hpAes
@@ -1408,10 +1424,10 @@ export const quicKeysUpdate = (
       aesKeyInto(next.hp, hpAes)
     }
     const plain: u8[] = expose(nextSecret, quicPacketDup)
-    quicPacketDeriveInto(scratch, next, plain)
+    derived = quicPacketDeriveInto(scratch, next, plain)
     secureZero(plain)
   }
-  return next
+  return derived ? next : null
 }
 
 /**
@@ -1524,19 +1540,28 @@ const quicPacketPoint = (slot: QuicKeysSlot, aead: i32): void => {
  * `quicPacketDerive` in place: the packet key and IV from `secret` into
  * `keys`' own arrays, and for the AES suites the key's schedule expanded
  * into its own `AesKey`. HKDF runs in `kdf`, which wipes its secret-bearing fields, and
- * the expansion's temporaries go with the arena block.
+ * the expansion's temporaries go with the arena block. Answers whether both
+ * expands derived; on `false` the key and IV are zeroed and the schedule is
+ * not expanded.
  */
-const quicPacketDeriveInto = (kdf: HkdfScratch, keys: QuicKeys, secret: u8[]): void => {
+const quicPacketDeriveInto = (kdf: HkdfScratch, keys: QuicKeys, secret: u8[]): boolean => {
   const aead: i32 = keys.aead
-  const hashLength: i32 = quicPacketSecretLength(aead)
+  const hash: HkdfHash = quicPacketHkdfHash(aead)
   using _scope = arena()
   const none: u8[] = []
-  hkdfExpandLabelInto(kdf, hashLength, secret, "quic key", none, 0, 0, keys.key, 0, quicPacketKeyLength(aead))
-  hkdfExpandLabelInto(kdf, hashLength, secret, "quic iv", none, 0, 0, keys.iv, 0, QUIC_IV_SIZE)
+  const derived: boolean =
+    hkdfExpandLabelInto(kdf, hash, secret, "quic key", none, 0, 0, keys.key, 0, quicPacketKeyLength(aead)) &&
+    hkdfExpandLabelInto(kdf, hash, secret, "quic iv", none, 0, 0, keys.iv, 0, QUIC_IV_SIZE)
+  if (!derived) {
+    secureZero(keys.key)
+    secureZero(keys.iv)
+    return false
+  }
   const packetAes: AesKey | null = keys.packetAes
   if (packetAes !== null) {
     aesKeyInto(keys.key, packetAes)
   }
+  return true
 }
 
 /**
@@ -1565,22 +1590,29 @@ export const quicKeysInto = (
   }
   quicPacketPoint(slot, aead)
   const keys: QuicKeys = slot.keys
-  quicPacketDeriveInto(kdf, keys, secret)
+  if (!quicPacketDeriveInto(kdf, keys, secret)) {
+    return null
+  }
   {
     using _scope = arena()
     const none: u8[] = []
-    hkdfExpandLabelInto(
-      kdf,
-      quicPacketSecretLength(aead),
-      secret,
-      "quic hp",
-      none,
-      0,
-      0,
-      keys.hp,
-      0,
-      quicPacketKeyLength(aead)
-    )
+    if (
+      !hkdfExpandLabelInto(
+        kdf,
+        quicPacketHkdfHash(aead),
+        secret,
+        "quic hp",
+        none,
+        0,
+        0,
+        keys.hp,
+        0,
+        quicPacketKeyLength(aead)
+      )
+    ) {
+      quicKeysWipe(keys)
+      return null
+    }
     const hpAes: AesKey | null = keys.hpAes
     if (hpAes !== null) {
       aesKeyInto(keys.hp, hpAes)
@@ -1618,8 +1650,7 @@ export const quicKeysUpdateInto = (
   const next: QuicKeys = slot.keys
   next.hp = keys.hp
   next.hpAes = keys.hpAes
-  quicPacketDeriveInto(kdf, next, nextSecret)
-  return next
+  return quicPacketDeriveInto(kdf, next, nextSecret) ? next : null
 }
 
 /**
@@ -1632,7 +1663,8 @@ export const quicKeysUpdateInto = (
  * @param aead The negotiated suite, one of the `QUIC_AEAD_*` constants.
  * @param secret The current traffic secret as a plain array; only read, and not wiped.
  * @param out The array the next secret is written over, 32 bytes (48 for AES-256-GCM).
- * @returns True when `out` holds the next secret; false, `out` untouched, for a wrong length or `aead`.
+ * @returns True when `out` holds the next secret; false, `out` untouched, for a wrong length or `aead`, or
+ *   false, `out` zeroed, where the expand refuses an HMAC step, which a checked length never makes it do.
  */
 export const quicKeyUpdateSecretInto = (kdf: HkdfScratch, aead: i32, secret: u8[], out: u8[]): boolean => {
   const length: i32 = quicPacketSecretLength(aead)
@@ -1641,8 +1673,7 @@ export const quicKeyUpdateSecretInto = (kdf: HkdfScratch, aead: i32, secret: u8[
   }
   using _scope = arena()
   const none: u8[] = []
-  hkdfExpandLabelInto(kdf, length, secret, "quic ku", none, 0, 0, out, 0, length)
-  return true
+  return hkdfExpandLabelInto(kdf, quicPacketHkdfHash(aead), secret, "quic ku", none, 0, 0, out, 0, length)
 }
 
 /**
@@ -1663,12 +1694,17 @@ export const quicKeysHeldInto = (slot: QuicKeysSlot, aead: i32, secret: Secret<u
   }
   quicPacketPoint(slot, aead)
   const keys: QuicKeys = slot.keys
-  const hashLength: i32 = quicPacketSecretLength(aead)
+  const hash: HkdfHash = quicPacketHkdfHash(aead)
   const keyLength: i32 = quicPacketKeyLength(aead)
   const none: u8[] = []
-  hkdfExpandLabelHeldInto(hashLength, secret, "quic key", none, keys.key, 0, keyLength)
-  hkdfExpandLabelHeldInto(hashLength, secret, "quic iv", none, keys.iv, 0, QUIC_IV_SIZE)
-  hkdfExpandLabelHeldInto(hashLength, secret, "quic hp", none, keys.hp, 0, keyLength)
+  if (
+    !hkdfExpandLabelHeldInto(hash, secret, "quic key", none, keys.key, 0, keyLength) ||
+    !hkdfExpandLabelHeldInto(hash, secret, "quic iv", none, keys.iv, 0, QUIC_IV_SIZE) ||
+    !hkdfExpandLabelHeldInto(hash, secret, "quic hp", none, keys.hp, 0, keyLength)
+  ) {
+    quicKeysWipe(keys)
+    return null
+  }
   using _scope = arena()
   const packetAes: AesKey | null = keys.packetAes
   if (packetAes !== null) {
@@ -1698,12 +1734,9 @@ export const quicKeyUpdateSecretHeldInto = (dst: Secret<u8[]>, src: Secret<u8[]>
     return false
   }
   const none: u8[] = []
-  if (length === 48) {
-    hkdfExpandLabelSha384Held(dst, src, "quic ku", none)
-  } else {
-    hkdfExpandLabelSha256Held(dst, src, "quic ku", none)
-  }
-  return true
+  return length === 48
+    ? hkdfExpandLabelSha384Held(dst, src, "quic ku", none)
+    : hkdfExpandLabelSha256Held(dst, src, "quic ku", none)
 }
 
 /**
@@ -1719,7 +1752,7 @@ export const quicKeyUpdateSecretHeldInto = (dst: Secret<u8[]>, src: Secret<u8[]>
  * @param length The ID's length in bytes, 0 to 20.
  * @param client The 32-byte array `client_initial_secret` is written over.
  * @param server The 32-byte array `server_initial_secret` is written over.
- * @returns True when both secrets were written; false, both untouched, otherwise.
+ * @returns True when both secrets were written; false, both untouched, for a refused length or window, or false, `client` possibly still written, if a derive refuses (none in range does).
  */
 export const quicInitialSecretsInto = (
   kdf: HkdfScratch,
@@ -1742,11 +1775,19 @@ export const quicInitialSecretsInto = (
   using _scope = arena()
   const none: u8[] = []
   const initial: u8[] = new Array<u8>(32)
-  hkdfExtractInto(kdf, 32, quicPacketInitialSalt(), quicPacketTake(buf, at, length), initial, 0)
-  hkdfExpandLabelInto(kdf, 32, initial, "client in", none, 0, 0, client, 0, 32)
-  hkdfExpandLabelInto(kdf, 32, initial, "server in", none, 0, 0, server, 0, 32)
+  const derived: boolean =
+    hkdfExtractInto(
+      kdf,
+      HkdfHash.Sha256,
+      quicPacketInitialSalt(),
+      quicPacketTake(buf, at, length),
+      initial,
+      0
+    ) &&
+    hkdfExpandLabelInto(kdf, HkdfHash.Sha256, initial, "client in", none, 0, 0, client, 0, 32) &&
+    hkdfExpandLabelInto(kdf, HkdfHash.Sha256, initial, "server in", none, 0, 0, server, 0, 32)
   secureZero(initial)
-  return true
+  return derived
 }
 
 /** The bits of the first byte header protection covers: four in a long header, five in a short one (RFC 9001 §5.4.1). */

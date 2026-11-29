@@ -630,12 +630,20 @@ export const refusalChecks = (): i32 => {
   t.eqI32("an unknown suite has no hash", tlsSuiteHashLength(toI32(0x1304)), zero);
   t.eqI32("and no key", tlsSuiteKeyLength(toI32(0x1304)), zero);
   const anySecret: Secret<u8[]> = secret(new Array<u8>(32));
-  const noKey: Secret<u8[]> = tlsTrafficKey(toI32(0x1304), anySecret);
-  t.eqI32("and tlsTrafficKey answers an empty key for it rather than panicking", toI32(secretCopy(noKey).length), zero);
-  wipe(noKey);
-  const noIv: Secret<u8[]> = tlsTrafficIv(toI32(0x1304), anySecret);
-  t.eqI32("as tlsTrafficIv answers an empty IV", toI32(secretCopy(noIv).length), zero);
-  wipe(noIv);
+  const noKey: Secret<u8[]> | null = tlsTrafficKey(toI32(0x1304), anySecret);
+  if (noKey === null) {
+    t.ok("and tlsTrafficKey answers an empty key for it rather than panicking", false);
+  } else {
+    t.eqI32("and tlsTrafficKey answers an empty key for it rather than panicking", toI32(secretCopy(noKey).length), zero);
+    wipe(noKey);
+  }
+  const noIv: Secret<u8[]> | null = tlsTrafficIv(toI32(0x1304), anySecret);
+  if (noIv === null) {
+    t.ok("as tlsTrafficIv answers an empty IV", false);
+  } else {
+    t.eqI32("as tlsTrafficIv answers an empty IV", toI32(secretCopy(noIv).length), zero);
+    wipe(noIv);
+  }
   wipe(anySecret);
   t.eqI32("TLS_AES_256_GCM_SHA384 has a 32-byte key", tlsSuiteKeyLength(TLS_AES_256_GCM_SHA384), toI32(32));
   const salt: Secret<u8[]> = secret(new Array<u8>(0));
@@ -643,9 +651,13 @@ export const refusalChecks = (): i32 => {
   const prk: Secret<u8[]> = tlsExtract(toI32(48), salt, ikm);
   wipe(salt);
   wipe(ikm);
-  const expanded: Secret<u8[]> = tlsExpandLabel(toI32(48), prk, "key", empty, toI32(32));
-  t.eqI32("tlsExpandLabel answers the length asked", toI32(secretCopy(expanded).length), toI32(32));
-  wipe(expanded);
+  const expanded: Secret<u8[]> | null = tlsExpandLabel(toI32(48), prk, "key", empty, toI32(32));
+  if (expanded === null) {
+    t.ok("tlsExpandLabel answers the length asked", false);
+  } else {
+    t.eqI32("tlsExpandLabel answers the length asked", toI32(secretCopy(expanded).length), toI32(32));
+    wipe(expanded);
+  }
   wipe(prk);
   return t.done();
 };

@@ -13,6 +13,7 @@
 import { Suite } from "nish/testing";
 import { Secret, expose, secret, wipe } from "nish:secret";
 import {
+  HkdfHash,
   HkdfScratch,
   hkdfExpandLabelSha256,
   hkdfExpandLabelHeldInto,
@@ -86,8 +87,11 @@ const zeroIn = (bytes: u8[], from: i32, to: i32): boolean => {
   return true;
 };
 
-/** Whether `bytes` holds `want` at offset `at`. */
-const sameWindow = (bytes: u8[], at: i32, want: u8[]): boolean => {
+/** Whether `bytes` holds `want` at offset `at` (never when `want` is a refused derivation's `null`). */
+const sameWindow = (bytes: u8[], at: i32, want: u8[] | null): boolean => {
+  if (want === null) {
+    return false;
+  }
   if (at < 0 || at + toI32(want.length) > toI32(bytes.length)) {
     return false;
   }
@@ -219,8 +223,8 @@ const hkdfChecks = (t: Suite): void => {
   const held256: Secret<u8[]> = secret(copyOf(source256));
   const window256: u8[] = new Array<u8>(24);
   const window256Into: u8[] = new Array<u8>(24);
-  hkdfExpandLabelHeldInto(l32, held256, "quic key", context, window256, at, n16);
-  hkdfExpandLabelInto(kdf, l32, source256, "quic key", context, zero, contextLength, window256Into, at, n16);
+  hkdfExpandLabelHeldInto(HkdfHash.Sha256, held256, "quic key", context, window256, at, n16);
+  hkdfExpandLabelInto(kdf, HkdfHash.Sha256, source256, "quic key", context, zero, contextLength, window256Into, at, n16);
   t.eqStr("hkdfExpandLabelHeldInto at out[3] is hkdfExpandLabelInto there", toHex(window256), toHex(window256Into));
   t.ok(
     "and leaves the bytes either side of its window zero",
@@ -229,8 +233,8 @@ const hkdfChecks = (t: Suite): void => {
   const held384: Secret<u8[]> = secret(copyOf(prk));
   const window384: u8[] = new Array<u8>(55);
   const window384Into: u8[] = new Array<u8>(55);
-  hkdfExpandLabelHeldInto(l48, held384, "c ap traffic", context, window384, at, l48);
-  hkdfExpandLabelInto(kdf, l48, prk, "c ap traffic", context, zero, contextLength, window384Into, at, l48);
+  hkdfExpandLabelHeldInto(HkdfHash.Sha384, held384, "c ap traffic", context, window384, at, l48);
+  hkdfExpandLabelInto(kdf, HkdfHash.Sha384, prk, "c ap traffic", context, zero, contextLength, window384Into, at, l48);
   t.eqStr("and under SHA-384, 48 bytes at out[3]", toHex(window384), toHex(window384Into));
   t.ok(
     "which are hkdfExpandLabelSha384's",

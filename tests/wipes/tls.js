@@ -97,9 +97,11 @@ export const wipeChecks = [
   // `bindTicket`, and `answerHello`'s 23: `exchangeKeys`, the resumed
   // flight's 14 and `writeServerFlight`), and on the way out
   // `resumptionPsk` 1 (the plain copy of the resumption master secret),
-  // `writeTicket` 10 (the issued ticket's PSK, the inlined
-  // `resumptionPsk`, and `tlsTicketSeal`'s 8) and `issue` 11 (the
-  // resumption master secret's arm of `zero`, and `writeTicket`). One wipe
+  // `writeTicket` 11 (the issued ticket's PSK, the inlined
+  // `resumptionPsk`, `tlsTicketSeal`'s 8, and the PSK's wipe on the arm where
+  // `resumptionPsk` answers that its derive refused) and `issue` 12 (the
+  // resumption master secret's arm of `zero`, and `writeTicket`). They were
+  // 10 and 11 while `resumptionPsk`'s derive panicked instead. One wipe
   // is the exception to deleting: without `resume`'s early secret arm, `opt`
   // turns a `zero` it inlined elsewhere into a `nish_wipe` call and `resume`
   // still reads 72, so `net_tls_resume` reads that secret back as zero instead.
@@ -145,8 +147,8 @@ export const wipeChecks = [
       ["nish.TlsServer.writeResumedHello", 3],
       ["nish.TlsServer.resume", 72],
       ["nish.TlsServer.resumptionPsk", 1],
-      ["nish.TlsServer.writeTicket", 10],
-      ["nish.TlsServer.issue", 11],
+      ["nish.TlsServer.writeTicket", 11],
+      ["nish.TlsServer.issue", 12],
     ],
   },
   // `nish/net/tls/client` and `nish/net/tls/record-client` wipe what the

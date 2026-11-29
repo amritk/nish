@@ -160,7 +160,7 @@ wipe.
 const tlsNextTrafficSecret: (
   hashLength: i32,
   trafficSecret: Secret<u8[]>,
-) => Secret<u8[]>
+) => Secret<u8[]> | null
 ```
 
 <scalar-field name="hashLength" type="i32" required>
@@ -175,9 +175,9 @@ The direction's current traffic secret. This function does not wipe it.
 
 </scalar-field>
 
-<scalar-field name="returns" type="Secret&lt;u8[]&gt;">
+<scalar-field name="returns" type="Secret&lt;u8[]&gt; | null">
 
-A fresh `Secret` holding the next traffic secret, which the caller owns and wipes.
+A fresh `Secret` holding the next traffic secret, which the caller owns and wipes, or `null` when `hashLength` is outside 0 to 255, so no `HkdfLabel` holds it, or the secret is shorter than the hash it names (SHA-384 for 48, SHA-256 for any other).
 
 </scalar-field>
 

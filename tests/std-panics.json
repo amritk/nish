@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 490,
+  "total": 477,
   "explicit": {
-    "kept": 237,
+    "kept": 224,
     "toFix": 7
   },
   "modules": {
@@ -22,9 +22,6 @@
     },
     "std/crypto/base64url.ts": {
       "panic": 7
-    },
-    "std/crypto/hkdf.ts": {
-      "panic": 13
     },
     "std/crypto/x509-random.ts": {
       "io-exit": 2
@@ -249,46 +246,6 @@
       "module": "std/crypto/base64url.ts",
       "function": "base64urlEncode",
       "reason": "input array must be at most 2^31 - 1 bytes, as documented; the length is the caller's own data bound"
-    },
-    {
-      "module": "std/crypto/hkdf.ts",
-      "function": "hkdfCheckHash",
-      "reason": "hashLength must be 32 or 48, the algorithm choice made statically by the caller"
-    },
-    {
-      "module": "std/crypto/hkdf.ts",
-      "function": "hkdfExpandLabelInto",
-      "reason": "hash length, label/context/length ranges, prk at least HashLen and output window are documented preconditions fixed by the caller's protocol"
-    },
-    {
-      "module": "std/crypto/hkdf.ts",
-      "function": "hkdfExpandLabelSha256",
-      "reason": "prk must be at least 32 bytes and label/context/length in documented ranges; fixed by the caller's TLS key schedule"
-    },
-    {
-      "module": "std/crypto/hkdf.ts",
-      "function": "hkdfExpandLabelSha256Secret",
-      "reason": "secret must be at least 32 bytes with documented label/context/length ranges; fixed by the caller's key schedule"
-    },
-    {
-      "module": "std/crypto/hkdf.ts",
-      "function": "hkdfExpandLabelSha384",
-      "reason": "prk must be at least 48 bytes and label/context/length in documented ranges; fixed by the caller's key schedule"
-    },
-    {
-      "module": "std/crypto/hkdf.ts",
-      "function": "hkdfExpandLabelSha384Secret",
-      "reason": "secret must be at least 48 bytes with documented label/context/length ranges; fixed by the caller's key schedule"
-    },
-    {
-      "module": "std/crypto/hkdf.ts",
-      "function": "hkdfHeldDerive",
-      "reason": "hash length must be 32/48 and the held secret at least that long; both fixed by the caller's algorithm choice"
-    },
-    {
-      "module": "std/crypto/hkdf.ts",
-      "function": "hkdfLabel",
-      "reason": "length 0..255, label 1..249 bytes, context at most 255 bytes per the module docs; all fixed by the caller's protocol constants"
     },
     {
       "module": "std/net/buffer-pool.ts",
@@ -985,9 +942,6 @@
     "std/compress/zlib.ts": {
       "ZlibDecompressor.decompress": 1,
       "zlibWindow": 1
-    },
-    "std/crypto/hkdf.ts": {
-      "hkdfCheckOutput": 1
     },
     "std/crypto/jwt.ts": {
       "JwtVerifier.constructor": 1

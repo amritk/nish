@@ -5,7 +5,7 @@
 // MACs the whole IKM, as `hmacSha256` hashes its whole message. The expected
 // PRK of 2^31 zero bytes under an empty salt is Python's
 // `hmac.new(b"", ikm, hashlib.sha256)`.
-import { HkdfScratch, hkdfExpandInto, hkdfExtractInto } from "nish/crypto/hkdf";
+import { HkdfHash, HkdfScratch, hkdfExpandInto, hkdfExtractInto } from "nish/crypto/hkdf";
 
 const HEX_DIGITS: string = "0123456789abcdef";
 
@@ -26,8 +26,8 @@ export const main = (): i32 => {
   const prk: u8[] = new Array<u8>(48);
   const out: u8[] = new Array<u8>(32);
   const salt: u8[] = [];
-  console.log(`hkdfExpandInto: a 2^31-byte info answers ${hkdfExpandInto(kdf, toI32(32), prk, huge, out, toI32(0), toI32(32))}`);
-  hkdfExtractInto(kdf, toI32(32), salt, huge, out, toI32(0));
+  console.log(`hkdfExpandInto: a 2^31-byte info answers ${hkdfExpandInto(kdf, HkdfHash.Sha256, prk, huge, out, toI32(0), toI32(32))}`);
+  hkdfExtractInto(kdf, HkdfHash.Sha256, salt, huge, out, toI32(0));
   console.log(`hkdfExtractInto: a 2^31-byte IKM gives ${hex(out)}`);
   return 0;
 };

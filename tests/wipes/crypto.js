@@ -47,11 +47,13 @@ export const wipeChecks = [
   // digest), `wipe` 6, `HkdfScratch`'s `wipe` 13 (T(i) and both hashes'
   // scratch), and the `*Into` functions: `hkdfExtractInto` 62 (both hashes'
   // `begin` and `finishInto`, 48, and `hkdfWipe` inlined into both hash
-  // branches, 14), `hkdfExpandInto` and `tryHkdfExpandLabelInto` 74 (both hashes'
-  // `begin` and `finishInto`, 48, the loop's `hkdfWipe`, 13, inlined into both
-  // hash branches, and the refused step's `hkdfWipe`, 13), and the void
-  // `hkdfExpandLabelInto` 61 (the same 48 and the loop's 13: its expand
-  // panics on a refused step where the twin wipes and answers `false`).
+  // branches, 14), and `hkdfExpandInto`, `hkdfExpandLabelInto` and its alias
+  // `tryHkdfExpandLabelInto` 74 (both hashes' `begin` and `finishInto`, 48,
+  // the loop's `hkdfWipe`, 13, inlined into both hash branches, and the
+  // refused step's `hkdfWipe`, 13). `hkdfExpandLabelInto` was 61 (the same 48
+  // and the loop's 13) while its expand panicked on a refused step; it now
+  // wipes and answers `false` there as the twin did, and the twin is the same
+  // function under its old name.
   // `hkdfExtractInto` keeps main's body over the void MAC helpers, which are
   // their `try` twins and a panic on `false`, so it reaches the twin's count.
   {
@@ -86,7 +88,7 @@ export const wipeChecks = [
       ["nish.hkdfExtractInto", 62],
       ["nish.tryHkdfExtractInto", 62],
       ["nish.hkdfExpandInto", 74],
-      ["nish.hkdfExpandLabelInto", 61],
+      ["nish.hkdfExpandLabelInto", 74],
       ["nish.tryHkdfExpandLabelInto", 74],
     ],
   },
@@ -220,18 +222,25 @@ export const wipeChecks = [
   // plain buffer inside `exposeWith`, copies it into the held destination and
   // wipes it before it returns, so every root counts its own HKDF-Expand
   // wipes (the HMAC states, their pads and the plain output block) beside
-  // that one buffer: `tryHkdfExpandLabelSha256Held` and
-  // `tryHkdfExpandLabelSha384Held` 16 (`opt` folds their constant hash length,
-  // so each reaches its own hash's Expand, 15, and the buffer), their void
-  // forms `hkdfExpandLabelSha256Held` and `hkdfExpandLabelSha384Held` 31 (the
-  // shared `hkdfHeldDerive`, either hash's Expand, and the buffer, as on the
-  // form before the twins), `hkdfExpandLabelHeldInto` and
+  // that one buffer: `hkdfExpandLabelSha256Held` and `hkdfExpandLabelSha384Held`
+  // and their aliases `tryHkdfExpandLabelSha256Held` and
+  // `tryHkdfExpandLabelSha384Held` 16 (`opt` folds the constant `HkdfHash`
+  // each passes `hkdfHeld`, so each reaches its own hash's Expand, 15, and the
+  // buffer). The plain forms were 31 (either hash's Expand and the buffer,
+  // through the panicking `hkdfHeld`, whose hash length `opt` did not fold)
+  // until that `hkdfHeld` and the twins' `tryHkdfHeld` became one function,
+  // the one that answers `false`. `hkdfExpandLabelHeldInto` and its alias
   // `tryHkdfExpandLabelHeldInto` 31 (either hash's Expand), a schedule step 32 to 61 (two hash branches of one Expand, or of
   // an Extract and an Expand; `tlsFinishedVerifyDataHeld` 59), `installHeld` and
   // `tlsTrafficKeysFromHeld` their key and iv derivations (`installHeld` 68,
   // with `clear`'s 3 on the arm where a derivation fails), `advanceHeld` 103
   // the ratchet and the install it reaches, and
-  // `quicKeyUpdateSecretHeldInto` 62, through the void `hkdfExpandLabel*Held`. The plain output's two wipes,
+  // `quicKeysHeldInto` 96 (three `hkdfExpandLabelHeldInto`s, 93, and on the
+  // arm where one refuses `quicKeysWipe`'s key, IV and header-protection key,
+  // 3; this group's modules leave out AES, so its schedules count nothing; it
+  // was 93 before that arm), and `quicKeyUpdateSecretHeldInto` 32 (one arm per
+  // secret width, each a single hash's `hkdfExpandLabelSha*Held`, 16; it was
+  // 62 when each arm reached the panicking `hkdfHeld`'s 31). The plain output's two wipes,
   // `hkdfHeld`'s (the held destinations) and `hkdfExpandLabelHeldInto`'s (the
   // plain AEAD keys and IVs), were each deleted in turn: between them every
   // root's count dropped, by one per derivation it reaches.
@@ -240,8 +249,8 @@ export const wipeChecks = [
     program: "tests/link/crypto_held_derive/main.ts",
     modules: HELD_DERIVE_MODULES,
     roots: [
-      ["nish.hkdfExpandLabelSha256Held", 31],
-      ["nish.hkdfExpandLabelSha384Held", 31],
+      ["nish.hkdfExpandLabelSha256Held", 16],
+      ["nish.hkdfExpandLabelSha384Held", 16],
       ["nish.tryHkdfExpandLabelSha256Held", 16],
       ["nish.tryHkdfExpandLabelSha384Held", 16],
       ["nish.hkdfExpandLabelHeldInto", 31],
@@ -253,8 +262,8 @@ export const wipeChecks = [
       ["nish.tlsTrafficKeysFromHeld", 62],
       ["nish.TlsRecordProtection.installHeld", 68],
       ["nish.TlsRecordProtection.advanceHeld", 103],
-      ["nish.quicKeysHeldInto", 93],
-      ["nish.quicKeyUpdateSecretHeldInto", 62],
+      ["nish.quicKeysHeldInto", 96],
+      ["nish.quicKeyUpdateSecretHeldInto", 32],
     ],
   },
   // `nish/crypto/ed25519` (#788, ECC-5). The multiplication wipes its digits,

@@ -1,1 +1,2 @@
-48-byte secret: accepted
+48-byte secret: accepted: true
+refused: true
