@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 594,
+  "total": 604,
   "explicit": {
-    "kept": 338,
+    "kept": 333,
     "toFix": 7
   },
   "modules": {
@@ -30,7 +30,7 @@
       "panic": 3
     },
     "std/compress/gzip.ts": {
-      "panic": 5
+      "window": 11
     },
     "std/compress/zlib.ts": {
       "panic": 2
@@ -105,7 +105,8 @@
     },
     "std/net/http-compress.ts": {
       "fault": 1,
-      "panic": 8
+      "panic": 8,
+      "window": 4
     },
     "std/net/http-server.ts": {
       "array-length": 3,
@@ -314,31 +315,6 @@
       "module": "std/compress/deflate.ts",
       "function": "Inflater.inflate",
       "reason": "input and output windows must lie inside their arrays; the caller computes them, and malformed streams return DEFLATE_ERR codes"
-    },
-    {
-      "module": "std/compress/gzip.ts",
-      "function": "GzipDecompressor.decompress",
-      "reason": "limit must be non-negative; a static argument, not derived from the compressed bytes"
-    },
-    {
-      "module": "std/compress/gzip.ts",
-      "function": "GzipReader.commit",
-      "reason": "n must be 0..inputRoom(); the caller reports bytes it copied into the room it was given"
-    },
-    {
-      "module": "std/compress/gzip.ts",
-      "function": "GzipReader.constructor",
-      "reason": "limit must be non-negative; a static argument fixed by the caller"
-    },
-    {
-      "module": "std/compress/gzip.ts",
-      "function": "GzipReader.read",
-      "reason": "max must be at least 1; the caller chooses the output room statically"
-    },
-    {
-      "module": "std/compress/gzip.ts",
-      "function": "gzipWindow",
-      "reason": "buf[off, off+len) must lie inside buf; a caller-controlled bounds contract"
     },
     {
       "module": "std/compress/zlib.ts",
