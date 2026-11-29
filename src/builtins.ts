@@ -31,6 +31,7 @@ import {
   NET_WORDS,
   netOption,
   netSignature,
+  PANIC_SPECIFIER,
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "./nodes"
@@ -237,7 +238,8 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "fileClose" ||
     isTermExport(name) ||
     isNetExport(name) ||
-    isUnsafeExport(name)
+    isUnsafeExport(name) ||
+    name === "misuse"
   )
 }
 
@@ -481,6 +483,14 @@ const checkUncheckedAccess = (ctx: CheckContext, call: Node, scope: Scope, name:
  */
 const unsafeImportMessage = (name: string): string =>
   `\`${name}\` is a \`${unsafeModule()}\` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add \`import { ${name} } from "${unsafeModule()}"\``
+
+/**
+ * `misuse` is reached only through `nish:panic`, for the reason the unsafe
+ * functions are: the no-panic scope allows the site, and the import is what
+ * makes each module that takes that allowance say so at its top.
+ */
+const misuseImportMessage = (): string =>
+  `\`misuse\` is a \`${PANIC_SPECIFIER}\` name and is used only through an import of it: add \`import { misuse } from "${PANIC_SPECIFIER}"\``
 
 // ---- Namespace properties -----------------------------------------------------------
 
@@ -996,6 +1006,9 @@ export const checkBuiltinFunction = (ctx: CheckContext, call: Node, scope: Scope
   if (isUnsafeExport(name)) {
     return ctx.errorType(call.children[0], unsafeImportMessage(name))
   }
+  if (name === "misuse") {
+    return ctx.errorType(call.children[0], misuseImportMessage())
+  }
   return checkBuiltinFunctionNamed(ctx, call, scope, name, -1)
 }
 
@@ -1134,7 +1147,9 @@ export const checkBuiltinFunctionNamed = (
     requireStatementPosition(ctx, call, name)
     return T_VOID
   }
-  if (name === "panic") {
+  // `misuse` is `panic` under another name: one check, one lowering, one
+  // exit. Only the no-panic scope tells them apart (`src/panics.ts`).
+  if (name === "panic" || name === "misuse") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
@@ -1604,7 +1619,11 @@ export const terminatesControlFlow = (ctx: CheckContext, expr: Node): boolean =>
     // one still has to pass the test below.
     const imported = ctx.program.builtinImport(callee.text)
     if (imported !== null) {
-      return imported.canonical === "process.exit" || imported.canonical === "panic"
+      return (
+        imported.canonical === "process.exit" ||
+        imported.canonical === "panic" ||
+        imported.canonical === "misuse"
+      )
     }
     return callee.text === "panic" && ctx.signature("panic") === null
   }

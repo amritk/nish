@@ -14,7 +14,7 @@ The normative rules: what the compiler accepts and what it means.
 
 <scalar-card title="Builtins" icon="phosphor/regular/cube" href="builtins.md">
 
-The globals and the 11 `nish:` modules that come with the compiler.
+The globals and the 12 `nish:` modules that come with the compiler.
 
 </scalar-card>
 
@@ -102,6 +102,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish:fs`](nish-fs.md) | Files and directories: read, write, rename, remove and list paths on the host's file system. |
 | [`nish:io`](nish-io.md) | Text and bytes to stdout and stderr with nothing added, and the panic that ends a program on an unmet invariant. |
 | [`nish:net`](nish-net.md) | Non-blocking sockets for a program that owns its loop: TCP, UDP, Unix-domain sockets, and a level-triggered readiness loop to wait on them. |
+| [`nish:panic`](nish-panic.md) | A panic the author states can never happen in a fixed program: one call to `misuse(message)` from a module that imports it. |
 | [`nish:process`](nish-process.md) | The process and its host: exit, the environment, children, signals, the clocks, scheduling, and the size of the machine. |
 | [`nish:region`](nish-region.md) | Memory a program frees when it says so: an arena of its own, reached through a handle, so that what lives and dies together goes back with one `free` where the thread's arena would hold it until the program ends. |
 | [`nish:secret`](nish-secret.md) | Key material as an opaque value that the checker keeps from leaving the program by any road but one, and that is zeroed, with a store no optimiser may remove, before the function that made it lets go of it. |

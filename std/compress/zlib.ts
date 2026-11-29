@@ -116,7 +116,13 @@ export class ZlibCompressor {
     }
     // `out`'s length is read again after the checksum for the trailer's
     // stores: the prover forgets an array's length across a call.
-    const a: u32 = adler32(src, off, len)
+    const a64: i64 = adler32(src, off, len)
+    if (a64 < 0) {
+      // Cannot happen: `zlibWindow` checked this window above. The prover
+      // does not carry that across the calls between, so it is answered.
+      return DEFLATE_ERR_WINDOW
+    }
+    const a: u32 = toU32(a64)
     const e1: i32 = toI32(toI64(end) + 1)
     const e2: i32 = toI32(toI64(end) + 2)
     const e3: i32 = toI32(toI64(end) + 3)

@@ -1229,7 +1229,7 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   if (name === "writeBytes") {
     return emitNetCall(emitter, expr, name)
   }
-  if (name === "panic") {
+  if (name === "panic" || name === "misuse") {
     return emitPanic(emitter, expr)
   }
   // `nish:term`, runtime-term.c. `readStdin` is `netRead` less the descriptor,
@@ -1538,7 +1538,7 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_write")
     return out
   }
-  if (name === "panic") {
+  if (name === "panic" || name === "misuse") {
     panicTailCallees(out)
     return out
   }
