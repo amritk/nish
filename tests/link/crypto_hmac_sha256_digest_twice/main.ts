@@ -2,7 +2,10 @@
 // and answer a tag of nothing the caller sent. It answers an empty array
 // instead, because the outer `Sha256`, which the first digest finished,
 // refuses the inner digest; with that check removed it answers 32 bytes.
+// The empty answer is never mistaken for the tag: a constant-time compare
+// against the first, 32-byte tag answers not equal.
 import { HmacSha256 } from "nish/crypto/hmac";
+import { timingSafeEqual } from "nish/crypto/ct";
 
 export const main = (): i32 => {
   const key: u8[] = [1, 2, 3];
@@ -10,7 +13,10 @@ export const main = (): i32 => {
   const start: i32 = 0;
   const mac = new HmacSha256(key);
   mac.update(data, start, toI32(data.length));
-  console.log(`first tag: ${toI32(mac.digest().length)} bytes`);
-  console.log(`second tag: ${toI32(mac.digest().length)} bytes`);
+  const tag: u8[] = mac.digest();
+  const again: u8[] = mac.digest();
+  console.log(`first tag: ${toI32(tag.length)} bytes`);
+  console.log(`second tag: ${toI32(again.length)} bytes`);
+  console.log(`second matches first: ${timingSafeEqual(again, tag)}`);
   return 0;
 };

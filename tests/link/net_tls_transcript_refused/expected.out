@@ -1,0 +1,5 @@
+whole window refused: false
+bad window refused: true
+still refused after a good window: true
+refused after reset: false
+refused after refuse: true

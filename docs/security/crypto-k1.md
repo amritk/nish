@@ -426,7 +426,8 @@ Open, recorded and not fixed by this stage:
 - **Low: a wiped `Sha256` answers a zero digest.** `hmacWipeSha256` zeroes a
   hasher's state and marks it finished, and a `digest` of it now answers 32
   bytes of that zero state where it used to panic. `HmacSha256` reaches it
-  only on a second digest, which then panics in the outer hasher's `update`;
+  only on a second digest, which answers an empty tag since the
+  [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471);
   a caller that reads the public `inner` or `outer` field after a digest gets
   the zero bytes. They are not a MAC of anything and hold no key material.
 
@@ -434,3 +435,52 @@ Open, recorded and not fixed by this stage:
 Their lines that say `sha1`, `sha256`, `sha512`, `sha384` or the one-shot HMACs
 panic on an array longer than 2^31 − 1 bytes (and `ed25519.ts`'s "as in
 `sha512`") are now stale. Those functions hash such an array whole.
+
+## Addendum: HMAC-SHA-256 answers its refusals (S5, #2471)
+
+`Sha256.update` and `updateAll` answer `false` for a refused window, where
+they panicked, so `HmacSha256`, whose inner and outer hashers are `Sha256`s,
+answers too. Each row is one behaviour, before and after, and the
+`tests/link` case that fails when its guard is removed. SHA-384 and SHA-512
+HMACs are unchanged and still panic (`crypto_hmac_sha384_window`,
+`crypto_hmac_sha384_digest_twice`, `crypto_hmac_sha512_digest_twice`), and
+their `tests/std-panics.json` and `bench/instructions.json` rows are as
+before.
+
+| Behaviour | Before | After | Check |
+| --- | --- | --- | --- |
+| `HmacSha256.update` over a window outside its array | panicked in the inner `Sha256.update` | answers `false` and absorbs nothing; the tag that follows is the empty message's | `crypto_hmac_sha256_window` prints `false` and that the tag is the empty message's; with the window check removed it authenticates the bytes that are there |
+| A second `HmacSha256.digest` | panicked in the outer `Sha256.update` | answers an empty array, which a constant-time compare against the first 32-byte tag reads as not equal | `crypto_hmac_sha256_digest_twice` prints `second tag: 0 bytes` (32 with the outer `update`'s answer unread) and `second matches first: false` |
+| A second `HmacSha256.digestInto` | panicked in the outer `Sha256.update` | answers `false` and writes nothing to `out` | `crypto_hmac_sha256_digest_into_twice` prints `second digestInto: false` and `out unchanged: true` |
+
+The standard library's own callers of an HMAC-SHA-256 or `Sha256` `update`
+either check its answer or pass a window fixed by the array they made:
+
+- **Checked, failing closed.** `quicConnResetTokenInto`
+  (`std/net/quic.ts`) answers `false` and writes no token, and the
+  listener's `statelessReset` then sends nothing (`net_quic_reset_token_window`
+  prints `false` and no byte written). The listener's `tokenMac`
+  (`std/net/quic-listener.ts`) answers `false` and writes no tag: a token is
+  then refused and a Retry is not sent. Untested: its windows are a header
+  the parser read inside the datagram and the listener's own `lengths` and
+  `reply` buffers, so no datagram reaches the `false`. `TlsTranscript.update`
+  (`std/net/tls/schedule.ts`) marks the transcript refused, and the server's
+  `handleFinished` (`std/net/tls.ts`) answers `TLS_ALERT_INTERNAL_ERROR`
+  rather than connect on a hash that covers less than the handshake
+  (`net_tls_transcript_refused` prints the mark set by a bad window and
+  cleared by `reset`; the alert itself is untested, since every server
+  transcript window is a message the server parsed or wrote whole).
+  `tlsFinishedVerifyDataInto` answers `false` for a refused transcript-hash
+  window, the server marks its transcript refused on it, and
+  `tlsBinderVerify` reads it as an unverified binder. Untested: its three
+  callers pass `hashes` or `binderHash`, 48-byte arrays at offset 0, and a
+  hash length of 32 or 48.
+- **Fixed windows**, which the array the caller made keeps in range:
+  `quicConnResetTokenInto`'s two other callers in `std/net/quic.ts`
+  (`localScid` and `cidScratch`, each made once as
+  `new Array<u8>(QUIC_CONN_CID_LENGTH)` and read with that length), the
+  QUIC listener's `this.block` window (`QUIC_LISTENER_BLOCK` bytes),
+  `TlsTranscript.restartWithMessageHash` (a 4-byte header and a
+  `hashLength` hash it made), and the HMAC, HKDF, RSA-sign and SCRAM sites
+  that feed a key block, a pad or a digest of their own fixed size.
+

@@ -2505,7 +2505,9 @@ export class TlsServer {
     const body: i32 = tlsSum(at, 4)
     this.transcript.hashInto(this.hashes, TLS_FROM)
     const serverHandshake: u8[] = expose(pool.serverHandshake, tlsHeldClone)
-    tlsFinishedVerifyDataInto(this.kdf, h, serverHandshake, this.hashes, TLS_FROM, this.outputHandshake, body)
+    if (!tlsFinishedVerifyDataInto(this.kdf, h, serverHandshake, this.hashes, TLS_FROM, this.outputHandshake, body)) {
+      this.transcript.refuse()
+    }
     secureZero(serverHandshake)
     const finishedEnd: i32 = tlsWriteFinished(this.outputHandshake, at, this.outputHandshake, body, h)
     this.sent(TLS_LEVEL_HANDSHAKE, at, finishedEnd)
@@ -2530,7 +2532,9 @@ export class TlsServer {
     this.deriveInto(master, "exp master", pool.exporter)
     const clientHandshake: u8[] = expose(pool.clientHandshake, tlsHeldClone)
     const finished: u8[] = pool.clientFinished
-    tlsFinishedVerifyDataInto(this.kdf, h, clientHandshake, this.hashes, TLS_FROM, finished, TLS_FROM)
+    if (!tlsFinishedVerifyDataInto(this.kdf, h, clientHandshake, this.hashes, TLS_FROM, finished, TLS_FROM)) {
+      this.transcript.refuse()
+    }
     secureZero(clientHandshake)
     // The only client Finished `handleFinished` accepts is the one just
     // computed, so the transcript through it is known now (RFC 8446 §4.6.1),
@@ -2648,6 +2652,11 @@ export class TlsServer {
   private handleFinished(length: i32): i32 {
     if (length !== this.hashLength) {
       return TLS_ALERT_DECODE_ERROR
+    }
+    // A transcript window refused on the way here left a hash that covers
+    // less than the handshake: no connection is made on it.
+    if (this.transcript.refused()) {
+      return TLS_ALERT_INTERNAL_ERROR
     }
     const pool: TlsSecretPool = this.secrets()
     if (!timingSafeEqualAt(this.input, 4, pool.clientFinished, TLS_FROM, this.hashLength)) {
