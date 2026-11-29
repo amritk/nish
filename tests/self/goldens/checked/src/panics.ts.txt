@@ -25,6 +25,7 @@ import DENY_MISUSE_FLAG from "./options" -> const DENY_MISUSE_FLAG
 import ROOT_PACKAGE from "./packages" -> const ROOT_PACKAGE
 import CheckedProgram from "./program" -> struct CheckedProgram
 import FunctionSig from "./program" -> struct FunctionSig
+import isArraySliceInstance from "./program" -> function @isArraySliceInstance
 import isSimdAccess from "./simd" -> function @isSimdAccess
 import addJsonQuoted from "./strings" -> function @addJsonQuoted
 import StringBuilder from "./strings" -> struct StringBuilder
@@ -66,7 +67,9 @@ struct PanicSite (class) size=56 align=8 exported
   field reaches: PanicSite | null index=4 offset=32
   field kind: i32 index=5 offset=40
   field proven: boolean index=6 offset=44
-  field order: i32 index=7 offset=48
+  field held: boolean index=7 offset=45
+  field heldCall: boolean index=8 offset=46
+  field order: i32 index=9 offset=48
   constructor -> @PanicSite.constructor
 function panicKindName(kind: i32): string -> @panicKindName
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -163,15 +166,15 @@ function resolvePanicSites(units: AnalysisUnit[], facts: FactsTable, strictExpor
   local +2:13 f: FunctionFacts | null (const)
   callee +2:17 listedFacts -> @listedFacts
   callee +4:9 keepSites -> @keepSites
-  callee +4:50 hostCalls -> @hostCalls
+  callee +4:64 hostCalls -> @hostCalls
 function holdCallerContracts(units: AnalysisUnit[], facts: FactsTable, strictExports: boolean): void -> @holdCallerContracts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: strictExports
-  calls: FactsTable.get FunctionSig.definedIn StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size forwardHolder heldAt heldBy heldNamed hostCalls isCallSite isCallerContract nish_array_grow panics$.calleeAt panics$.namedBy
+  calls: FactsTable.get FunctionSig.definedIn StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size forwardHolder heldAt heldBy heldNamed hostCalls isCallSite isCallerContract markHeldCall nish_array_grow panics$.calleeAt panics$.namedBy
   pointer units: size=0 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 FactsTable.get#0
-  stackSites=8 stackLocals=8
+  stackSites=10 stackLocals=10
   local -41:9 holders: FunctionSig[] (const)
   local -40:14 unit: AnalysisUnit (const)
   local -39:16 sig: FunctionSig (const)
@@ -196,42 +199,67 @@ function holdCallerContracts(units: AnalysisUnit[], facts: FactsTable, strictExp
   local -14:15 holder: FunctionSig | null (const)
   callee -14:24 forwardHolder -> @forwardHolder
   callee -12:11 StringSet.add -> @StringSet.add
-  local +2:9 held: FunctionSig[] (const)
-  local +3:14 unit: AnalysisUnit (const)
-  local +4:11 program: CheckedProgram (const)
-  local +5:16 sig: FunctionSig (const)
-  callee +7:9 isCallerContract -> @isCallerContract
-  callee +9:9 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +10:10 StringSet.has -> @StringSet.has
-  callee +11:10 StringSet.has -> @StringSet.has
-  callee +12:10 hostCalls -> @hostCalls
-  callee +13:9 FactsTable.get -> @FactsTable.get
-  local +20:9 alive: boolean[] (const)
-  local +24:7 changed: boolean (let)
-  local +27:9 k: i32 (let)
-  local +29:13 holder: FunctionSig (const)
-  local +30:13 target: FunctionSig | null (const)
-  local +31:13 at: i32 (const)
-  callee +31:41 heldAt -> @heldAt
-  local +32:13 mine: i32 (const)
-  callee +32:20 heldAt -> @heldAt
-  local +45:7 k: i32 (let)
-  callee +47:9 heldAt -> @heldAt
-  local +50:13 f: FunctionFacts (const)
-  local +51:13 dropped: PanicSite (const)
-  local +52:13 kept: PanicSite[] (const)
-  local +53:18 site: PanicSite (const)
-  local +64:11 sig: FunctionSig (const)
-  local +65:11 f: FunctionFacts | null (const)
-  callee +65:15 FactsTable.get -> @FactsTable.get
-  local +67:18 site: PanicSite (const)
-  callee +68:30 isCallSite -> @isCallSite
-  callee +68:50 heldBy -> @heldBy
-  local +78:14 f: FunctionFacts (const)
-  local +79:11 kept: PanicSite[] (const)
-  local +80:16 site: PanicSite (const)
-  callee +81:43 heldNamed -> @heldNamed
-  callee +81:66 calleeAt -> @panics$.calleeAt
+  local +3:9 targets: StringSet (const)
+  callee +3:19 new StringSet -> @StringSet.constructor
+  local +4:14 holder: FunctionSig (const)
+  local +5:11 target: FunctionSig | null (const)
+  callee +7:7 StringSet.add -> @StringSet.add
+  local +10:9 held: FunctionSig[] (const)
+  local +12:9 split: StringSet (const)
+  callee +12:17 new StringSet -> @StringSet.constructor
+  local +13:14 unit: AnalysisUnit (const)
+  local +14:11 program: CheckedProgram (const)
+  local +15:16 sig: FunctionSig (const)
+  local +16:13 f: FunctionFacts | null (const)
+  callee +16:17 FactsTable.get -> @FactsTable.get
+  callee +18:9 isCallerContract -> @isCallerContract
+  callee +20:9 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +21:10 StringSet.has -> @StringSet.has
+  callee +22:10 hostCalls -> @hostCalls
+  callee +25:14 StringSet.has -> @StringSet.has
+  callee +27:57 StringSet.has -> @StringSet.has
+  callee +28:11 StringSet.add -> @StringSet.add
+  local +29:22 site: PanicSite (const)
+  callee +30:34 isCallSite -> @isCallSite
+  callee +30:54 heldBy -> @heldBy
+  local +39:9 alive: boolean[] (const)
+  local +43:7 changed: boolean (let)
+  local +46:9 k: i32 (let)
+  local +48:13 holder: FunctionSig (const)
+  local +49:13 target: FunctionSig | null (const)
+  local +50:13 at: i32 (const)
+  callee +50:41 heldAt -> @heldAt
+  local +51:13 mine: i32 (const)
+  callee +51:20 heldAt -> @heldAt
+  local +64:7 k: i32 (let)
+  callee +66:9 heldAt -> @heldAt
+  local +69:13 f: FunctionFacts (const)
+  local +70:13 dropped: PanicSite (const)
+  local +71:13 kept: PanicSite[] (const)
+  local +72:18 site: PanicSite (const)
+  local +83:11 sig: FunctionSig (const)
+  local +84:11 f: FunctionFacts | null (const)
+  callee +84:15 FactsTable.get -> @FactsTable.get
+  local +86:18 site: PanicSite (const)
+  callee +87:30 isCallSite -> @isCallSite
+  callee +87:50 heldBy -> @heldBy
+  local +98:14 f: FunctionFacts (const)
+  local +99:11 kept: PanicSite[] (const)
+  local +100:16 site: PanicSite (const)
+  local +101:13 callee: string (const)
+  callee +101:53 calleeAt -> @panics$.calleeAt
+  callee +102:43 heldNamed -> @heldNamed
+  callee +104:33 StringSet.has -> @StringSet.has
+  callee +105:9 markHeldCall -> @markHeldCall
+function markHeldCall(sites: PanicSite[], node: Node): void -> @markHeldCall
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: isCallSite
+  pointer sites: size=0 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -2:14 site: PanicSite (const)
+  callee -1:9 isCallSite -> @isCallSite
 function heldNamed(held: FunctionSig[], alive: boolean[], name: string): boolean -> @heldNamed
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -275,7 +303,7 @@ function mayPanicSet(facts: FactsTable, ordered: PanicSite[][]): boolean[] -> @m
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: callsMayPanic nish_array_grow panicsHere
   pointer facts: size=24 writesThrough=false captured=false passedTo=callsMayPanic#0
-  pointer ordered: size=0 writesThrough=true captured=false
+  pointer ordered: size=0 writesThrough=true captured=false passedTo=callsMayPanic#2
   stackSites=0 stackLocals=0
   local +0:9 may: boolean[] (const)
   local +1:14 sites: PanicSite[] (const)
@@ -285,17 +313,19 @@ function mayPanicSet(facts: FactsTable, ordered: PanicSite[][]): boolean[] -> @m
   local +10:7 changed: boolean (let)
   local +13:9 i: i32 (let)
   callee +15:22 callsMayPanic -> @callsMayPanic
-function callsMayPanic(facts: FactsTable, may: boolean[], sites: PanicSite[], f: FunctionFacts): boolean -> @callsMayPanic
+function callsMayPanic(facts: FactsTable, may: boolean[], ordered: PanicSite[][], sites: PanicSite[], f: FunctionFacts, held: boolean): boolean -> @callsMayPanic
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: StringSet.at StringSet.size isCallSite mayPanicAt panics$.namedBy windowMayPanic
-  pointer facts: size=24 writesThrough=false captured=false passedTo=mayPanicAt#0 mayPanicAt#0 windowMayPanic#0
-  pointer may: size=0 writesThrough=false captured=false passedTo=mayPanicAt#1 mayPanicAt#1 windowMayPanic#1
+  escaping: held
+  calls: StringSet.at StringSet.size callMayPanic isCallSite mayPanicAt panics$.namedBy windowMayPanic
+  pointer facts: size=24 writesThrough=false captured=false passedTo=callMayPanic#0 mayPanicAt#0 windowMayPanic#0
+  pointer may: size=0 writesThrough=false captured=false passedTo=callMayPanic#1 mayPanicAt#1 windowMayPanic#1
+  pointer ordered: size=0 writesThrough=true captured=false passedTo=callMayPanic#2
   pointer sites: size=0 writesThrough=false captured=false passedTo=panics$.namedBy#0
   pointer f: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 site: PanicSite (const)
   callee +1:9 isCallSite -> @isCallSite
-  callee +1:29 mayPanicAt -> @mayPanicAt
+  callee +1:29 callMayPanic -> @callMayPanic
   local +5:7 c: i32 (let)
   callee +6:14 StringSet.size -> @StringSet.size
   local +7:11 callee: string (const)
@@ -303,6 +333,41 @@ function callsMayPanic(facts: FactsTable, may: boolean[], sites: PanicSite[], f:
   callee +8:10 namedBy -> @panics$.namedBy
   callee +8:37 mayPanicAt -> @mayPanicAt
   callee +8:71 windowMayPanic -> @windowMayPanic
+function callMayPanic(facts: FactsTable, may: boolean[], ordered: PanicSite[][], site: PanicSite, held: boolean): boolean -> @callMayPanic
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: heldMayPanic mayPanicAt
+  pointer facts: size=24 writesThrough=false captured=false passedTo=heldMayPanic#0 mayPanicAt#0
+  pointer may: size=0 writesThrough=false captured=false passedTo=heldMayPanic#1 mayPanicAt#1
+  pointer ordered: size=0 writesThrough=true captured=false passedTo=heldMayPanic#2
+  pointer site: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:28 heldMayPanic -> @heldMayPanic
+  callee +0:77 mayPanicAt -> @mayPanicAt
+function heldMayPanic(facts: FactsTable, may: boolean[], ordered: PanicSite[][], name: string): boolean -> @heldMayPanic
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: FactsTable.indexOf callsMayPanic nish_panic_index panicsHere
+  pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.indexOf#0 callsMayPanic#0
+  pointer may: size=0 writesThrough=false captured=false passedTo=callsMayPanic#1
+  pointer ordered: size=0 writesThrough=true captured=false passedTo=callsMayPanic#2
+  stackSites=0 stackLocals=0
+  local +0:9 at: i32 (const)
+  callee +0:14 FactsTable.indexOf -> @FactsTable.indexOf
+  local +4:14 site: PanicSite (const)
+  callee +5:23 panicsHere -> @panicsHere
+  callee +9:10 callsMayPanic -> @callsMayPanic
+function heldReachOf(facts: FactsTable, may: boolean[], reach: PanicSite | null[], ordered: PanicSite[][], name: string, passOver: boolean): PanicSite | null -> @heldReachOf
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: name passOver
+  calls: FactsTable.indexOf firstPanic nish_panic_index
+  pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.indexOf#0 firstPanic#0
+  pointer may: size=0 writesThrough=false captured=false passedTo=firstPanic#1
+  pointer reach: size=0 writesThrough=false captured=false passedTo=firstPanic#2
+  pointer ordered: size=0 writesThrough=true captured=false passedTo=firstPanic#3
+  stackSites=0 stackLocals=0
+  local +0:9 at: i32 (const)
+  callee +0:14 FactsTable.indexOf -> @FactsTable.indexOf
+  callee +4:10 firstPanic -> @firstPanic
 function namedBy(sites: PanicSite[], callee: string): boolean -> @panics$.namedBy
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isCallSite nish_str_eq
@@ -382,6 +447,15 @@ function contractCheck(sig: FunctionSig): Node | null -> @contractCheck
   stackSites=0 stackLocals=0
   callee +0:7 isWindowGuard -> @isWindowGuard
   callee +3:10 isFaultGuard -> @isFaultGuard
+function sliceCheck(sig: FunctionSig): Node | null -> @sliceCheck
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: FunctionSig.body isArraySliceInstance nish_panic_index
+  pointer sig: size=336 writesThrough=false captured=false passedTo=isArraySliceInstance#0 FunctionSig.body#0
+  stackSites=0 stackLocals=0
+  callee +0:8 isArraySliceInstance -> @isArraySliceInstance
+  local +3:9 body: Node | null (const)
+  callee +3:16 FunctionSig.body -> @FunctionSig.body
+  local +7:14 stmt: Node (const)
 function mayPanicAt(facts: FactsTable, may: boolean[], name: string): boolean -> @mayPanicAt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -391,34 +465,37 @@ function mayPanicAt(facts: FactsTable, may: boolean[], name: string): boolean ->
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (const)
   callee +0:14 FactsTable.indexOf -> @FactsTable.indexOf
-function firstPanic(facts: FactsTable, may: boolean[], reach: PanicSite | null[], sites: PanicSite[], f: FunctionFacts, passOver: boolean): PanicSite | null -> @firstPanic
+function firstPanic(facts: FactsTable, may: boolean[], reach: PanicSite | null[], ordered: PanicSite[][], sites: PanicSite[], f: FunctionFacts, passOver: boolean, held: boolean): PanicSite | null -> @firstPanic
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: StringSet.at StringSet.size forwardGuardAt isCallSite mayPanicAt panics$.namedBy panicsHere reachOf
-  pointer facts: size=24 writesThrough=false captured=false passedTo=mayPanicAt#0 reachOf#0 forwardGuardAt#0 mayPanicAt#0 mayPanicAt#0 reachOf#0
-  pointer may: size=0 writesThrough=false captured=false passedTo=mayPanicAt#1 mayPanicAt#1 mayPanicAt#1
-  pointer reach: size=0 writesThrough=false captured=false passedTo=reachOf#1 reachOf#1
+  escaping: held passOver
+  calls: StringSet.at StringSet.size callMayPanic forwardGuardAt heldReachOf isCallSite mayPanicAt panics$.namedBy panicsHere reachOf
+  pointer facts: size=24 writesThrough=false captured=false passedTo=callMayPanic#0 heldReachOf#0 reachOf#0 forwardGuardAt#0 mayPanicAt#0 mayPanicAt#0 reachOf#0
+  pointer may: size=0 writesThrough=false captured=false passedTo=callMayPanic#1 heldReachOf#1 mayPanicAt#1 mayPanicAt#1
+  pointer reach: size=0 writesThrough=false captured=false passedTo=heldReachOf#2 reachOf#1 reachOf#1
+  pointer ordered: size=0 writesThrough=true captured=false passedTo=callMayPanic#2 heldReachOf#3
   pointer sites: size=0 writesThrough=false captured=false passedTo=panics$.namedBy#0 panics$.namedBy#0
   pointer f: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 site: PanicSite (const)
-  callee +1:9 panicsHere -> @panicsHere
-  callee +4:9 isCallSite -> @isCallSite
-  callee +4:29 mayPanicAt -> @mayPanicAt
-  local +5:13 found: PanicSite | null (const)
-  callee +5:21 reachOf -> @reachOf
-  local +14:7 c: i32 (let)
-  callee +15:14 StringSet.size -> @StringSet.size
-  local +16:11 callee: string (const)
-  callee +16:20 StringSet.at -> @StringSet.at
-  local +17:11 guard: i32 (const)
-  callee +17:19 namedBy -> @panics$.namedBy
-  callee +17:49 forwardGuardAt -> @forwardGuardAt
-  local +18:11 window: boolean (const)
-  callee +19:10 namedBy -> @panics$.namedBy
-  callee +19:37 mayPanicAt -> @mayPanicAt
-  local +20:11 reached: PanicSite | null (let)
-  callee +20:39 mayPanicAt -> @mayPanicAt
-  callee +20:72 reachOf -> @reachOf
+  callee +4:9 panicsHere -> @panicsHere
+  callee +7:9 isCallSite -> @isCallSite
+  callee +7:29 callMayPanic -> @callMayPanic
+  local +8:13 found: PanicSite | null (const)
+  callee +10:13 heldReachOf -> @heldReachOf
+  callee +11:13 reachOf -> @reachOf
+  local +20:7 c: i32 (let)
+  callee +21:14 StringSet.size -> @StringSet.size
+  local +22:11 callee: string (const)
+  callee +22:20 StringSet.at -> @StringSet.at
+  local +23:11 guard: i32 (const)
+  callee +23:19 namedBy -> @panics$.namedBy
+  callee +23:49 forwardGuardAt -> @forwardGuardAt
+  local +24:11 window: boolean (const)
+  callee +25:10 namedBy -> @panics$.namedBy
+  callee +25:37 mayPanicAt -> @mayPanicAt
+  local +26:11 reached: PanicSite | null (let)
+  callee +26:39 mayPanicAt -> @mayPanicAt
+  callee +26:72 reachOf -> @reachOf
 function reachOf(facts: FactsTable, reach: PanicSite | null[], name: string): PanicSite | null -> @reachOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -438,32 +515,37 @@ function listedFacts(program: CheckedProgram, facts: FactsTable, sig: FunctionSi
   callee +0:3 FunctionSig.definedIn -> @FunctionSig.definedIn
   callee +0:37 FunctionSig.foreign -> @FunctionSig.foreign
   callee +0:53 FactsTable.get -> @FactsTable.get
-function keepSites(program: CheckedProgram, facts: FactsTable, reach: PanicSite | null[], sig: FunctionSig, f: FunctionFacts, hostCalled: boolean): void -> @keepSites
+function keepSites(program: CheckedProgram, facts: FactsTable, may: boolean[], reach: PanicSite | null[], ordered: PanicSite[][], sig: FunctionSig, f: FunctionFacts, hostCalled: boolean): void -> @keepSites
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: PanicSite.constructor StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size contractCheck forwardGuardAt forwardSite hostProof isCallSite nish_alloc_struct nish_array_grow reachOf sortByPosition
+  calls: PanicSite.constructor StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size contractCheck forwardGuardAt forwardSite heldReachOf hostProof isCallSite nish_alloc_struct nish_array_grow reachOf sliceCheck sortByPosition
   pointer program: size=928 writesThrough=true captured=false passedTo=hostProof#0
-  pointer facts: size=24 writesThrough=false captured=false passedTo=reachOf#0 forwardGuardAt#0 reachOf#0
-  pointer reach: size=0 writesThrough=false captured=false passedTo=reachOf#1 reachOf#1
-  pointer sig: size=336 writesThrough=false captured=false passedTo=contractCheck#0 forwardSite#0 hostProof#1
+  pointer facts: size=24 writesThrough=false captured=false passedTo=heldReachOf#0 reachOf#0 forwardGuardAt#0 reachOf#0
+  pointer may: size=0 writesThrough=false captured=false passedTo=heldReachOf#1
+  pointer reach: size=0 writesThrough=false captured=false passedTo=heldReachOf#2 reachOf#1 reachOf#1
+  pointer ordered: size=0 writesThrough=true captured=false passedTo=heldReachOf#3
+  pointer sig: size=336 writesThrough=false captured=false passedTo=contractCheck#0 sliceCheck#0 forwardSite#0 hostProof#1
   pointer f: size=464 writesThrough=false captured=false
   stackSites=2 stackLocals=2
-  local -32:9 sites: PanicSite[] (const)
-  local -31:9 named: StringSet (const)
-  callee -31:17 new StringSet -> @StringSet.constructor
-  local -26:9 held: Node | null (const)
-  callee -26:61 contractCheck -> @contractCheck
-  local -25:14 site: PanicSite (const)
-  callee -24:10 isCallSite -> @isCallSite
-  callee -20:25 forwardSite -> @forwardSite
-  callee -20:67 hostProof -> @hostProof
-  local -19:15 copy: PanicSite (const)
-  callee -19:22 new PanicSite -> @PanicSite.constructor
-  local -13:15 copy: PanicSite (const)
-  callee -13:22 new PanicSite -> @PanicSite.constructor
-  callee -3:5 StringSet.add -> @StringSet.add
-  local -2:11 found: PanicSite | null (const)
-  callee -2:19 reachOf -> @reachOf
+  local -36:9 sites: PanicSite[] (const)
+  local -35:9 named: StringSet (const)
+  callee -35:17 new StringSet -> @StringSet.constructor
+  local -29:9 check: Node | null (const)
+  callee -29:17 contractCheck -> @contractCheck
+  local -28:9 held: Node | null (const)
+  callee -28:87 sliceCheck -> @sliceCheck
+  local -27:14 site: PanicSite (const)
+  callee -26:10 isCallSite -> @isCallSite
+  callee -22:25 forwardSite -> @forwardSite
+  callee -22:67 hostProof -> @hostProof
+  local -21:15 copy: PanicSite (const)
+  callee -21:22 new PanicSite -> @PanicSite.constructor
+  local -15:15 copy: PanicSite (const)
+  callee -15:22 new PanicSite -> @PanicSite.constructor
+  callee -5:5 StringSet.add -> @StringSet.add
+  local -4:11 found: PanicSite | null (const)
+  callee -3:9 heldReachOf -> @heldReachOf
+  callee -2:9 reachOf -> @reachOf
   local +4:7 c: i32 (let)
   callee +5:14 StringSet.size -> @StringSet.size
   local +6:11 callee: string (const)
