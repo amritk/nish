@@ -487,7 +487,11 @@ export const resolvePanicSites = (
  * callee lists them as proven and a call's route through it passes over them.
  * One call nothing proves keeps them the callee's: that call reaches its
  * `panic` as any call does, and its own unproven `contract` site is dropped,
- * so a contract never adds a site to a program. A forward's own call into
+ * so a contract never adds a site to a program. A call into a contract
+ * spelled with `misuse` (#2494) is a `misuse` site, not a `contract` one, so
+ * it does not count here: the callee is held as if it were proven, and that
+ * call's own `misuse` site, the one a caller answers for, stays (the final
+ * filter keeps it by its `guard`). A forward's own call into
  * the contract it forwards to (`preconditionForward`) is proven exactly when
  * its holder is held, and the target is held only while every holder of a
  * forward into it is. Never held for a function a host calls by its symbol,

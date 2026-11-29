@@ -1683,6 +1683,23 @@ callee's (`caller_contract_rest_overflow`)
   checks "caller contract: …" on `routerDecode`); std's own counts in
   `tests/std-panics.json` do not move
 
+**A guard spelled with `misuse`**: a window guard, fault guard or caller
+contract whose `panic(m)` is `misuse(m)` from
+[`nish:panic`](builtins.md#nishpanic-a-panic-for-misuse) (each test of a contract's run,
+and of the contract a forward ends in) states that only a wrong caller fails
+it, so a call into it, or into a forwarder of it, that nothing proves is a
+`misuse` site of its caller, not a `window`, `fault` or `contract` one. It is
+listed with `"allowed": true` and builds under `--deny-panics`; under
+`--deny-misuse` it is refused at the call, and the diagnostic still names the
+window, the fault function or the test the caller did not prove
+(`tests/link/window_contract_misuse`, `fault_contract_misuse`,
+`caller_contract_misuse`, and each one's `_denied` twin). A proven call is a
+proven `window`, `fault` or `contract` site, as with `panic`. Such a call does
+not leave a caller contract's `misuse` the callee's: the callee is held as
+when every call is proven, and the call's own site is the one its caller
+answers for. A forwarder a host can call keeps its call into the guard as a
+`misuse` site. A guard spelled with `panic` is judged exactly as above
+
 **`ffi-nul`**: a `string` argument to a [`declare function`](declarations.md#calling-c) that
 holds a NUL byte, which C would read as the end of the string:
 `` `name`: argument N (param) holds a NUL byte, which C would read as the end of the string ``
@@ -1757,7 +1774,9 @@ only a wrong program reaches
   `"allowed": true` and, like `oom`, never makes a function one that may
   panic (`tests/cases/misuse_panic`). Under `--deny-misuse` it is still listed
   as `misuse`, with no `"allowed"`, and is refused as a `panic` would be
-  (`tests/cases/misuse_denied`)
+  (`tests/cases/misuse_denied`). A call nothing proves into a window guard,
+  fault guard or caller contract spelled with `misuse` is a `misuse` site too
+  ([a guard spelled with `misuse`](#panic-sites))
 
 **`oom`**: an arena allocation: the out-of-memory exit
 

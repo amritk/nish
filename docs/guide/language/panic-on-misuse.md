@@ -53,6 +53,41 @@ file, a field from the network or a line a user typed can be wrong in a
 correct program, and a function that reads it returns a `Result` instead
 ([Errors and `Result`](errors.md)).
 
+## A guard spelled with `misuse`
+
+A function that opens with a check on its own parameters, such as
+`if (start < 0 || end > toI32(xs.length)) { panic(...) }`, hands that check
+to its callers: each call is a site its caller proves, or the build refuses it
+(the reference's
+[panic sites](../../reference/language/semantics-decisions.md#panic-sites) list the
+shapes, window and fault guards among them). Spell the check with `misuse`
+and a call nothing proves is a `misuse` site of the caller instead, allowed
+like any other:
+
+<!-- nish:ok -->
+```ts
+import { misuse } from "nish:panic";
+
+const sum = (xs: i32[], start: i32, end: i32): i32 => {
+  if (start < 0 || end < start || end > toI32(xs.length)) {
+    misuse("sum: the range is outside the array");
+  }
+  return end - start;
+};
+
+const tail = (xs: i32[], end: i32): i32 => sum(xs, 1, end);
+
+export const main = (): i32 => {
+  console.log(tail([1, 2, 3, 4], 3));
+  return 0;
+};
+```
+
+That prints `2`. `--emit-panics` lists the call in `tail` as `misuse`, and a
+call that proves its range, such as `sum(xs, 0, toI32(xs.length))`, is still
+listed as proven. Under `--deny-misuse` the call in `tail` is refused, and the
+error quotes the test `tail` did not prove false.
+
 ## Refusing it with `--deny-misuse`
 
 A build that must not stop on any panic, `misuse` included, passes

@@ -620,6 +620,11 @@ Reference: [`nish:panic`](../nish-panic.md).
   unproven site like any other, NL2457 in a module of the scope and NL2458 at
   a call into one from the scope (`tests/link/misuse_denied`). The flag
   changes no byte of the IR.
+- **A guard spelled with it passes the site to its callers.** A window
+  guard, fault guard or caller contract whose check ends in `misuse` makes
+  each call into it that nothing proves a `misuse` site of the caller, with
+  the advice the `panic` spelling gives
+  ([a guard spelled with `misuse`](semantics-decisions.md#panic-sites)).
 - **The import is the opt-in.** `misuse` is called only through
   `import { misuse } from "nish:panic"`, so each module whose panics the
   scope allows says so at its top. The global spelling `tsc` accepts is
