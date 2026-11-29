@@ -27,6 +27,11 @@ import {
   hkdfExtractSha384Secret,
   hkdfSha256Secret,
   hkdfSha384Secret,
+  tryHkdfExpandLabelHeldInto,
+  tryHkdfExpandLabelInto,
+  tryHkdfExpandLabelSha256Held,
+  tryHkdfExpandLabelSha384Held,
+  tryHkdfExtractInto,
 } from "nish/crypto/hkdf";
 ```
 
@@ -87,7 +92,7 @@ HKDF-Expand-Label with HMAC-SHA-384 (RFC 8446 §7.1): `length` bytes from `prk` 
 
 <scalar-card title="hkdf​Expand​Label​Sha384​Held" icon="phosphor/regular/function" href="#hkdfexpandlabelsha384held">
 
-`hkdfExpandLabelSha256Held` with HMAC-SHA-384: answers `false`, with `dst` untouched, where `hkdfExpandLabelSha384` panics.
+`hkdfExpandLabelSha256Held` with HMAC-SHA-384: panics as `hkdfExpandLabelSha384` does.
 
 </scalar-card>
 
@@ -160,6 +165,36 @@ HKDF with HMAC-SHA-256, both steps (RFC 5869 §2): `length` bytes from `salt`, t
 <scalar-card title="hkdf​Sha384​Secret" icon="phosphor/regular/function" href="#hkdfsha384secret">
 
 `hkdfSha256Secret` with HMAC-SHA-384: the PRK is 48 bytes, and wiped before it returns.
+
+</scalar-card>
+
+<scalar-card title="try​Hkdf​Expand​Label​Held​Into" icon="phosphor/regular/function" href="#tryhkdfexpandlabelheldinto">
+
+`hkdfExpandLabelHeldInto` that answers instead of panicking: `false`, with `out` untouched, where `tryHkdfExpandLabelInto` does.
+
+</scalar-card>
+
+<scalar-card title="try​Hkdf​Expand​Label​Into" icon="phosphor/regular/function" href="#tryhkdfexpandlabelinto">
+
+`hkdfExpandLabelInto` that answers instead of panicking: `false`, with `out` untouched, where that form panics — a length outside 0 to 255, a label empty or past 249 bytes, a context past 255, a secret shorter than HashLen, a `hashLength` other than 32 or 48, a context window outside its array or an output window outside `out`.
+
+</scalar-card>
+
+<scalar-card title="try​Hkdf​Expand​Label​Sha256​Held" icon="phosphor/regular/function" href="#tryhkdfexpandlabelsha256held">
+
+`hkdfExpandLabelSha256Held` that answers instead of panicking: `false`, with `dst` untouched, where `hkdfExpandLabelSha256` panics: a `dst` past 255 bytes, a label empty or past 249, a context past 255 or a secret shorter than 32 bytes.
+
+</scalar-card>
+
+<scalar-card title="try​Hkdf​Expand​Label​Sha384​Held" icon="phosphor/regular/function" href="#tryhkdfexpandlabelsha384held">
+
+`hkdfExpandLabelSha384Held` that answers instead of panicking: `false`, with `dst` untouched, where `hkdfExpandLabelSha384` panics.
+
+</scalar-card>
+
+<scalar-card title="try​Hkdf​Extract​Into" icon="phosphor/regular/function" href="#tryhkdfextractinto">
+
+`hkdfExtractInto` that answers instead of panicking: `false`, with `out` untouched, for a `hashLength` other than 32 or 48 or an output window outside `out`.
 
 </scalar-card>
 
@@ -241,13 +276,14 @@ hkdfExpandLabelInto(kdf, 32, prk, "key", context, 0, 0, key, 0, 16);
 
 </scalar-detail>
 
-They refuse what the functions above refuse: `hkdfExpandInto` answers
-`false` where `hkdfExpandSha256` answers `null`, and a hash length other
-than 32 or 48, or an output window outside its array, panics in it and in
-`hkdfExtractInto`. `hkdfExpandLabelInto` answers `false` where
-`hkdfExpandLabelSha256` panics, and on a bad hash length or window too, so
-a TLS or QUIC key schedule on the attacker-facing path turns a slip into an
-alert instead of an exit.
+They refuse what the functions above refuse, the same way: `hkdfExpandInto`
+answers `false` where `hkdfExpandSha256` answers `null`, and
+`hkdfExpandLabelInto` panics where `hkdfExpandLabelSha256` does. A hash
+length other than 32 or 48, or an output window outside its array, is the
+caller's bug and panics. Each panicking form has a `try` twin
+(`tryHkdfExtractInto`, `tryHkdfExpandLabelInto`) that answers `false`,
+writing nothing, for the same input, so a key schedule on an
+attacker-facing path turns a slip into an alert instead of an exit.
 
 <scalar-detail title="What the key reaches is wiped">
 
@@ -277,9 +313,9 @@ object, say, that keeps one traffic secret and ratchets it — derives into
 it with the `*Held` forms, which fill as many bytes as the `Secret` holds,
 in place, and wipe the plain output they copied from. The destination may
 be the PRK itself; `hkdfExpandLabelHeldInto` writes a plain window instead,
-for output that is plain by design, a record layer's AEAD key and IV. Like
-`hkdfExpandLabelInto`, the `*Held` forms answer `false`, writing nothing,
-where the forms above panic:
+for output that is plain by design, a record layer's AEAD key and IV. They
+panic where the forms above do, and their `try` twins
+(`tryHkdfExpandLabelSha256Held`, …) answer `false`, writing nothing:
 
 <scalar-code-group>
 
@@ -371,8 +407,7 @@ How many bytes to derive, 0 to 255 × `hashLength`.
 HKDF-Expand-Label of the held `prk` over the hash `hashLength` names into a
 plain array: `length` bytes written at `out[at]`. This is for output that is
 kept plain by design, a record layer's AEAD key and IV, say, which live in
-the arrays the cipher reads. Answers `false`, with `out` untouched, where
-`hkdfExpandLabelInto` does.
+the arrays the cipher reads. Panics as `hkdfExpandLabelInto` does.
 
 ```ts
 const hkdfExpandLabelHeldInto: (
@@ -383,7 +418,7 @@ const hkdfExpandLabelHeldInto: (
   out: u8[],
   at: i32,
   length: i32,
-) => boolean
+) => void
 ```
 
 <scalar-field name="hashLength" type="i32" required>
@@ -428,22 +463,15 @@ How many bytes to derive, 0 to 255.
 
 </scalar-field>
 
-<scalar-field name="returns" type="boolean">
-
-`true` once the bytes are written; `false`, with `out` untouched,
-  for an argument out of range.
-
-</scalar-field>
-
 ### hkdfExpandLabelInto
 
 HKDF-Expand-Label (RFC 8446 §7.1) over the hash `hashLength` names: `length`
 bytes from `prk` (RFC 8446's Secret), `"tls13 " + label` and the context
 `context[contextOff .. contextOff + contextLen)`, written at `out[at]`. It
-answers `false`, with `out` untouched, where `hkdfExpandLabelSha256` panics —
-a length outside 0 to 255, a label empty or past 249 bytes, a context past
-255, a secret shorter than HashLen — and on a `hashLength` other than 32 or
-48, a context window outside its array or an output window outside `out`.
+panics where `hkdfExpandLabelSha256` does — a length outside 0 to 255, a
+label empty or past 249 bytes, a context past 255, a secret shorter than
+HashLen — and on a context window outside its array;
+`tryHkdfExpandLabelInto` is the form that answers.
 
 ```ts
 const hkdfExpandLabelInto: (
@@ -457,7 +485,7 @@ const hkdfExpandLabelInto: (
   out: u8[],
   at: i32,
   length: i32,
-) => boolean
+) => void
 ```
 
 <scalar-field name="s" type="HkdfScratch" required>
@@ -521,13 +549,6 @@ How many bytes to derive, 0 to 255.
 
 </scalar-field>
 
-<scalar-field name="returns" type="boolean">
-
-`true` once the bytes are written; `false`, with `out` untouched,
-  for an argument out of range.
-
-</scalar-field>
-
 ### hkdfExpandLabelSha256
 
 HKDF-Expand-Label with HMAC-SHA-256 (RFC 8446 §7.1): `length` bytes from
@@ -579,9 +600,7 @@ A fresh array of `length` bytes, which the caller owns.
 `hkdfExpandLabelSha256Secret` into `dst`: as many bytes as `dst` holds,
 derived from `prk`, the label and `context` and written over `dst`'s in
 place. `dst` may be `prk` itself, since the output is whole before it is
-copied: that is a ratchet. Answers `false`, with `dst` untouched, where
-`hkdfExpandLabelSha256` panics: a `dst` past 255 bytes, a label empty or past
-249, a context past 255 or a secret shorter than 32 bytes.
+copied: that is a ratchet. Panics as `hkdfExpandLabelSha256` does.
 
 ```ts
 const hkdfExpandLabelSha256Held: (
@@ -589,7 +608,7 @@ const hkdfExpandLabelSha256Held: (
   prk: Secret<u8[]>,
   label: string,
   context: u8[],
-) => boolean
+) => void
 ```
 
 <scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
@@ -615,13 +634,6 @@ The label without the `"tls13 "` prefix, 1 to 249 bytes.
 
 The public context, often a transcript hash; at most 255
   bytes.
-
-</scalar-field>
-
-<scalar-field name="returns" type="boolean">
-
-`true` once `dst` holds the output; `false` for an argument out of
-  range.
 
 </scalar-field>
 
@@ -721,8 +733,8 @@ A fresh array of `length` bytes, which the caller owns.
 
 ### hkdfExpandLabelSha384Held
 
-`hkdfExpandLabelSha256Held` with HMAC-SHA-384: answers `false`, with `dst`
-untouched, where `hkdfExpandLabelSha384` panics.
+`hkdfExpandLabelSha256Held` with HMAC-SHA-384: panics as
+`hkdfExpandLabelSha384` does.
 
 ```ts
 const hkdfExpandLabelSha384Held: (
@@ -730,7 +742,7 @@ const hkdfExpandLabelSha384Held: (
   prk: Secret<u8[]>,
   label: string,
   context: u8[],
-) => boolean
+) => void
 ```
 
 <scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
@@ -756,13 +768,6 @@ The label without the `"tls13 "` prefix, 1 to 249 bytes.
 
 The public context, often a transcript hash; at most 255
   bytes.
-
-</scalar-field>
-
-<scalar-field name="returns" type="boolean">
-
-`true` once `dst` holds the output; `false` for an argument out of
-  range.
 
 </scalar-field>
 
@@ -974,7 +979,9 @@ HKDF-Extract (RFC 5869 §2.2) over the hash `hashLength` names, the PRK's
 HashLen bytes written at `out[at]`. An empty `salt` keys HMAC with no bytes,
 which HMAC pads to the block with zeros, exactly as the HashLen zeros §2.2
 asks for would be. The whole `ikm` is hashed, at any length, as
-`hmacSha256` hashes its message.
+`hmacSha256` hashes its message. A `hashLength` other than 32 or 48, or an
+output window outside `out`, panics; `tryHkdfExtractInto` is the form that
+answers.
 
 ```ts
 const hkdfExtractInto: (
@@ -1232,6 +1239,320 @@ How many bytes to derive, 0 to 12240.
 
 The `length` bytes, held as a `Secret` the caller wipes, or `null`
   for bad input.
+
+</scalar-field>
+
+### tryHkdfExpandLabelHeldInto
+
+`hkdfExpandLabelHeldInto` that answers instead of panicking: `false`, with
+`out` untouched, where `tryHkdfExpandLabelInto` does.
+
+```ts
+const tryHkdfExpandLabelHeldInto: (
+  hashLength: i32,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[],
+  out: u8[],
+  at: i32,
+  length: i32,
+) => boolean
+```
+
+<scalar-field name="hashLength" type="i32" required>
+
+32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
+
+</scalar-field>
+
+<scalar-field name="prk" type="Secret&lt;u8[]&gt;" required>
+
+RFC 8446's Secret, read only inside `exposeWith`.
+
+</scalar-field>
+
+<scalar-field name="label" type="string" required>
+
+The label without the `"tls13 "` prefix, 1 to 249 bytes.
+
+</scalar-field>
+
+<scalar-field name="context" type="u8[]" required>
+
+The public context, at most 255 bytes.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The caller's plain array the output is written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the output starts in `out`.
+
+</scalar-field>
+
+<scalar-field name="length" type="i32" required>
+
+How many bytes to derive, 0 to 255.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the bytes are written; `false`, with `out` untouched,
+  for an argument out of range.
+
+</scalar-field>
+
+### tryHkdfExpandLabelInto
+
+`hkdfExpandLabelInto` that answers instead of panicking: `false`, with `out`
+untouched, where that form panics — a length outside 0 to 255, a label
+empty or past 249 bytes, a context past 255, a secret shorter than HashLen,
+a `hashLength` other than 32 or 48, a context window outside its array or an
+output window outside `out`.
+
+```ts
+const tryHkdfExpandLabelInto: (
+  s: HkdfScratch,
+  hashLength: i32,
+  prk: u8[],
+  label: string,
+  context: u8[],
+  contextOff: i32,
+  contextLen: i32,
+  out: u8[],
+  at: i32,
+  length: i32,
+) => boolean
+```
+
+<scalar-field name="s" type="HkdfScratch" required>
+
+The scratch to compute in; what the call leaves in it is wiped.
+
+</scalar-field>
+
+<scalar-field name="hashLength" type="i32" required>
+
+32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
+
+</scalar-field>
+
+<scalar-field name="prk" type="u8[]" required>
+
+RFC 8446's Secret, at least `hashLength` bytes; it is read, not
+  kept.
+
+</scalar-field>
+
+<scalar-field name="label" type="string" required>
+
+The label without the `"tls13 "` prefix, 1 to 249 bytes.
+
+</scalar-field>
+
+<scalar-field name="context" type="u8[]" required>
+
+The buffer holding the context.
+
+</scalar-field>
+
+<scalar-field name="contextOff" type="i32" required>
+
+Where the context starts in `context`.
+
+</scalar-field>
+
+<scalar-field name="contextLen" type="i32" required>
+
+The context's length, at most 255 bytes.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The caller's array the output is written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the output starts in `out`.
+
+</scalar-field>
+
+<scalar-field name="length" type="i32" required>
+
+How many bytes to derive, 0 to 255.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the bytes are written; `false`, with `out` untouched,
+  for an argument out of range.
+
+</scalar-field>
+
+### tryHkdfExpandLabelSha256Held
+
+`hkdfExpandLabelSha256Held` that answers instead of panicking: `false`,
+with `dst` untouched, where `hkdfExpandLabelSha256` panics: a `dst` past 255 bytes, a label empty or past
+249, a context past 255 or a secret shorter than 32 bytes.
+
+```ts
+const tryHkdfExpandLabelSha256Held: (
+  dst: Secret<u8[]>,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[],
+) => boolean
+```
+
+<scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
+
+The `Secret` to overwrite; its length is the length derived. It
+  may be `prk`.
+
+</scalar-field>
+
+<scalar-field name="prk" type="Secret&lt;u8[]&gt;" required>
+
+RFC 8446's Secret, read only inside `exposeWith`.
+
+</scalar-field>
+
+<scalar-field name="label" type="string" required>
+
+The label without the `"tls13 "` prefix, 1 to 249 bytes.
+
+</scalar-field>
+
+<scalar-field name="context" type="u8[]" required>
+
+The public context, often a transcript hash; at most 255
+  bytes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once `dst` holds the output; `false` for an argument out of
+  range.
+
+</scalar-field>
+
+### tryHkdfExpandLabelSha384Held
+
+`hkdfExpandLabelSha384Held` that answers instead of panicking: `false`,
+with `dst` untouched, where `hkdfExpandLabelSha384` panics.
+
+```ts
+const tryHkdfExpandLabelSha384Held: (
+  dst: Secret<u8[]>,
+  prk: Secret<u8[]>,
+  label: string,
+  context: u8[],
+) => boolean
+```
+
+<scalar-field name="dst" type="Secret&lt;u8[]&gt;" required>
+
+The `Secret` to overwrite; its length is the length derived. It
+  may be `prk`.
+
+</scalar-field>
+
+<scalar-field name="prk" type="Secret&lt;u8[]&gt;" required>
+
+RFC 8446's Secret, read only inside `exposeWith`.
+
+</scalar-field>
+
+<scalar-field name="label" type="string" required>
+
+The label without the `"tls13 "` prefix, 1 to 249 bytes.
+
+</scalar-field>
+
+<scalar-field name="context" type="u8[]" required>
+
+The public context, often a transcript hash; at most 255
+  bytes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once `dst` holds the output; `false` for an argument out of
+  range.
+
+</scalar-field>
+
+### tryHkdfExtractInto
+
+`hkdfExtractInto` that answers instead of panicking: `false`, with `out`
+untouched, for a `hashLength` other than 32 or 48 or an output window
+outside `out`.
+
+```ts
+const tryHkdfExtractInto: (
+  s: HkdfScratch,
+  hashLength: i32,
+  salt: u8[],
+  ikm: u8[],
+  out: u8[],
+  at: i32,
+) => boolean
+```
+
+<scalar-field name="s" type="HkdfScratch" required>
+
+The scratch to compute in; what the call leaves in it is wiped.
+
+</scalar-field>
+
+<scalar-field name="hashLength" type="i32" required>
+
+32 for HMAC-SHA-256, 48 for HMAC-SHA-384.
+
+</scalar-field>
+
+<scalar-field name="salt" type="u8[]" required>
+
+The public salt; an empty one stands for HashLen zero bytes
+  (§2.2).
+
+</scalar-field>
+
+<scalar-field name="ikm" type="u8[]" required>
+
+The input keying material; it is read, not kept.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The caller's array the PRK is written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the `hashLength` PRK bytes start in `out`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the PRK is written; `false`, with `out` untouched, for
+  an argument out of range, or if the HMAC refuses a step, which a whole
+  salt and IKM and a checked window never make it do.
 
 </scalar-field>
 

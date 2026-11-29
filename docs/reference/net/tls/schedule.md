@@ -350,7 +350,7 @@ const tlsBinderKeyInto: (
   hashLength: i32,
   earlySecret: u8[],
   out: u8[],
-) => boolean
+) => void
 ```
 
 <scalar-field name="kdf" type="HkdfScratch" required>
@@ -374,12 +374,6 @@ The early secret, plain. It stays the caller's to wipe.
 <scalar-field name="out" type="u8[]" required>
 
 Where the binder key is written, from index 0; the caller owns and wipes it.
-
-</scalar-field>
-
-<scalar-field name="returns" type="boolean">
-
-`true` once the key is written; `false`, writing nothing, where `tlsDeriveSecretInto` answers it.
 
 </scalar-field>
 
@@ -574,8 +568,8 @@ The held secret whose bytes the result overwrites. The caller still owns and wip
 `tlsDeriveSecret` in place: Derive-Secret (RFC 8446 §7.1) of `prk` with
 `label` and the transcript hash `transcriptHash[hashOff .. hashOff +
 hashLength)`, its HashLen bytes written at `out[0]`. The scratch is wiped
-before it returns. It answers `false`, writing nothing, where
-`hkdfExpandLabelInto` does, a window outside its array included.
+before it returns. It panics as `hkdfExpandLabelInto` does, a window outside
+its array included.
 
 ```ts
 const tlsDeriveSecretInto: (
@@ -586,7 +580,7 @@ const tlsDeriveSecretInto: (
   transcriptHash: u8[],
   hashOff: i32,
   out: u8[],
-) => boolean
+) => void
 ```
 
 <scalar-field name="kdf" type="HkdfScratch" required>
@@ -628,12 +622,6 @@ Where in `transcriptHash` the `hashLength` bytes of the hash start.
 <scalar-field name="out" type="u8[]" required>
 
 Where the derived secret is written, from index 0; the caller owns and wipes it.
-
-</scalar-field>
-
-<scalar-field name="returns" type="boolean">
-
-`true` once the secret is written; `false`, writing nothing, for an argument out of range.
 
 </scalar-field>
 
@@ -864,8 +852,7 @@ The HashLen bytes of `verify_data`, plain, in a fresh array; `null` for a bad le
 `tlsFinishedVerifyData` in place: the HMAC of `transcriptHash[hashOff ..
 hashOff + hashLength)` under `finished_key = Expand-Label(baseKey,
 "finished", "", HashLen)` (RFC 8446 §4.4.4), written at `out[at]`. The
-finished key is wiped before it returns, and so is the scratch. `false`,
-writing nothing, where `hkdfExpandLabelInto` answers it.
+finished key is wiped before it returns, and so is the scratch.
 
 ```ts
 const tlsFinishedVerifyDataInto: (
@@ -876,7 +863,7 @@ const tlsFinishedVerifyDataInto: (
   hashOff: i32,
   out: u8[],
   at: i32,
-) => boolean
+) => void
 ```
 
 <scalar-field name="kdf" type="HkdfScratch" required>
@@ -918,12 +905,6 @@ Where `verify_data` is written. It goes on the wire, so it is plain.
 <scalar-field name="at" type="i32" required>
 
 Where in `out` the HashLen bytes of `verify_data` start.
-
-</scalar-field>
-
-<scalar-field name="returns" type="boolean">
-
-`true` once `verify_data` is written; `false`, writing nothing, for an argument out of range.
 
 </scalar-field>
 
@@ -971,7 +952,7 @@ const tlsHandshakeSaltInto: (
   hashLength: i32,
   earlySecret: u8[],
   out: u8[],
-) => boolean
+) => void
 ```
 
 <scalar-field name="kdf" type="HkdfScratch" required>
@@ -995,12 +976,6 @@ The early secret, plain. It stays the caller's to wipe.
 <scalar-field name="out" type="u8[]" required>
 
 Where the salt is written, from index 0.
-
-</scalar-field>
-
-<scalar-field name="returns" type="boolean">
-
-`true` once the salt is written; `false`, writing nothing, where `tlsDeriveSecretInto` answers it.
 
 </scalar-field>
 
@@ -1163,8 +1138,7 @@ The held secret whose bytes the master secret overwrites. The caller still owns 
 
 `tlsMasterSecret` in place: HKDF-Extract of HashLen zeros under
 `Derive-Secret(handshake, "derived", "")`, written at `out[0]`. The salt is
-wiped before it returns, and so is the scratch. `false`, writing nothing,
-where `tlsDeriveSecretInto` answers it.
+wiped before it returns, and so is the scratch.
 
 ```ts
 const tlsMasterSecretInto: (
@@ -1172,7 +1146,7 @@ const tlsMasterSecretInto: (
   hashLength: i32,
   handshakeSecret: u8[],
   out: u8[],
-) => boolean
+) => void
 ```
 
 <scalar-field name="kdf" type="HkdfScratch" required>
@@ -1196,12 +1170,6 @@ The handshake secret, plain. It stays the caller's to wipe.
 <scalar-field name="out" type="u8[]" required>
 
 Where the master secret is written, from index 0; the caller owns and wipes it.
-
-</scalar-field>
-
-<scalar-field name="returns" type="boolean">
-
-`true` once the secret is written; `false`, writing nothing, for an argument out of range.
 
 </scalar-field>
 
@@ -1318,7 +1286,7 @@ A fresh `Secret` holding the PSK, which the caller owns and wipes.
 "resumption", ticketNonce[nonceOff .. nonceOff + nonceLength), HashLen)`
 (RFC 8446 §4.6.1), written at `out[0]`. The scratch is wiped before it
 returns. A nonce window outside `ticketNonce`, or longer than 255 bytes,
-answers `false`, writing nothing, as `hkdfExpandLabelInto` does.
+panics, as `hkdfExpandLabelInto` does.
 
 ```ts
 const tlsResumptionPskInto: (
@@ -1329,7 +1297,7 @@ const tlsResumptionPskInto: (
   nonceOff: i32,
   nonceLength: i32,
   out: u8[],
-) => boolean
+) => void
 ```
 
 <scalar-field name="kdf" type="HkdfScratch" required>
@@ -1371,12 +1339,6 @@ How many bytes the nonce is.
 <scalar-field name="out" type="u8[]" required>
 
 Where the PSK is written, from index 0; the caller owns and wipes it.
-
-</scalar-field>
-
-<scalar-field name="returns" type="boolean">
-
-`true` once the PSK is written; `false`, writing nothing, for an argument out of range.
 
 </scalar-field>
 
