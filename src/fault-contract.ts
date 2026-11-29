@@ -16,6 +16,7 @@ import { isAssignmentOperator } from "./emit-util"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "./nodes"
 import { CheckedProgram, FunctionSig, ROLE_CONSTRUCTOR, ROLE_FUNCTION, ROLE_METHOD } from "./program"
 import { T_I32, T_STRING, T_VOID } from "./types"
+import { evaluateFault, faultLiteralValue } from "./fault-eval"
 
 /** Whether `node` is the identifier `name`. */
 const faultIsName = (node: Node, name: string): boolean => node.kind === NodeKind.Ident && node.text === name
@@ -123,7 +124,8 @@ const has = (names: string[], name: string): boolean => {
  * Whether `node`, inside a fault function whose parameters and locals are
  * `locals`, only reads: every name it uses is one of `locals` or a literal
  * module constant; it assigns only to `locals`; it makes no object, takes no
- * `this`, and calls only conversions and other fault-pure functions, by name.
+ * `this`, and calls only conversions, `charCodeAt` on a string local, and other
+ * fault-pure functions, by name.
  */
 const faultReadsOnly = (
   program: CheckedProgram,
@@ -165,6 +167,15 @@ const faultReadsOnly = (
       )
     case NodeKind.Call: {
       const callee = node.children[0]
+      if (
+        callee.kind === NodeKind.Member &&
+        callee.text === "charCodeAt" &&
+        faultIsLocal(callee.children[0], locals) &&
+        program.nodeTypes[callee.children[0].id] === T_STRING
+      ) {
+        // A string's byte at `i`: it reads the string and nothing else.
+        return faultReadsOnly(program, node.children[1], locals, open)
+      }
       if (callee.kind !== NodeKind.Ident || has(locals, callee.text)) {
         return false
       }
@@ -356,19 +367,25 @@ const fieldsStartAtLiterals = (sig: FunctionSig): boolean => {
 }
 
 /**
- * A constructor or method whose first statement is `guard(p)` on a parameter
- * `p` of its own that its body never assigns: what it was called with is what
- * the guard checks. A constructor's class must start every field at a literal,
- * so nothing runs before that statement. Records the guard, `F`, the argument
- * `p` is, and the forwarding call.
+ * A constructor, method or free function whose first statement is `guard(p)`
+ * on a parameter `p` of its own that its body never assigns: what it was
+ * called with is what the guard checks. A constructor's class must start every
+ * field at a literal, so nothing runs before that statement; a free function
+ * that is a guard itself keeps its own `F`. Records the guard, `F`, the
+ * argument `p` is, and the forwarding call.
  */
 const noteFaultForward = (program: CheckedProgram, sig: FunctionSig): void => {
   const method =
     sig.role === ROLE_METHOD && sig.decl.kind === NodeKind.Method && sig.decl.children.length <= 4
   const ctor =
     sig.role === ROLE_CONSTRUCTOR && sig.decl.kind === NodeKind.Constructor && fieldsStartAtLiterals(sig)
+  const free =
+    sig.role === ROLE_FUNCTION &&
+    sig.decl.kind === NodeKind.FunctionDecl &&
+    sig.decl.children[4].children.length === 0 &&
+    sig.fault === null
   if (
-    (!method && !ctor) ||
+    (!method && !ctor && !free) ||
     sig.instance !== null ||
     // As in `noteWindowForward`: a task or generator body runs after the call
     // returns. The checker refuses async and generator methods today.
@@ -746,4 +763,94 @@ const isQuietExit = (program: CheckedProgram, node: Node): boolean => {
     isQuiet(program, node.children[0], none) &&
     leaves(program, node.children[1])
   )
+}
+
+/** The `VarDecl` that declares `name` in `node`, or `null`. */
+const declarationOf = (node: Node, name: string): Node | null => {
+  if (node.kind === NodeKind.VarDecl && faultIsName(node.children[0], name)) {
+    return node
+  }
+  for (const child of node.children) {
+    const found = declarationOf(child, name)
+    if (found !== null) {
+      return found
+    }
+  }
+  return null
+}
+
+/** Whether every field of the object type `type` is `readonly`, so a binding of it keeps its literal. */
+const readonlyFields = (program: CheckedProgram, type: i32): boolean => {
+  const struct = program.structByType(type)
+  if (struct === null) {
+    return false
+  }
+  for (const field of struct.fields) {
+    if (!field.readonly) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * The literal `node` stands for at `caller`'s call, of the object or
+ * primitive type `type`: the node itself, or the initialiser of the `const`
+ * local or module constant it names. A binding of an object type counts only
+ * where every field is `readonly`, so nothing between its declaration and the
+ * call can change it. `null` for anything else.
+ */
+const literalArgument = (program: CheckedProgram, caller: FunctionSig, node: Node, type: i32): Node | null => {
+  if (node.kind !== NodeKind.Ident) {
+    return node
+  }
+  let init: Node | null = null
+  const local = program.nodeLocals[node.id]
+  const constant = program.nodeConstants[node.id]
+  if (local !== null) {
+    const body = caller.body()
+    if (body === null || argumentAt(caller, node.text) >= 0 || !isSteady(caller, body, node.text)) {
+      return null
+    }
+    const decl = declarationOf(body, node.text)
+    init = decl === null ? null : decl.children[2]
+  } else if (constant !== null && constant.decl.kind === NodeKind.VarDecl) {
+    init = constant.decl.children[2]
+  }
+  if (init === null || init.kind === NodeKind.Ident) {
+    return null
+  }
+  return init.kind === NodeKind.Object && !readonlyFields(program, type) ? null : init
+}
+
+/**
+ * Whether the `fault` site of `call`, from `caller` into `target`, is proven
+ * because its checked argument is a literal (WP96 S2): an inline literal, or a
+ * `const` local or module constant bound to one, on which `F` run at compile
+ * time (`evaluateFault`) answers "". `F`'s helpers and module constants are
+ * read only where the call is in `F`'s own module; elsewhere they answer
+ * unknown, which proves nothing.
+ */
+export const faultLiteralProven = (
+  program: CheckedProgram,
+  caller: FunctionSig,
+  call: Node,
+  target: FunctionSig
+): boolean => {
+  const fault = target.fault
+  const args = faultArgumentsOf(call)
+  if (fault === null || target.faultAt < 0 || target.faultAt >= args.length || fault.paramTypes.length !== 1) {
+    return false
+  }
+  const type = fault.paramTypes[0]
+  const literal = literalArgument(program, caller, args[target.faultAt], type)
+  if (literal === null) {
+    return false
+  }
+  const value = faultLiteralValue(literal, type, program.structByType(type))
+  if (value === null) {
+    return false
+  }
+  const answer = evaluateFault(fault.definedIn(program.source) ? program : null, fault, value)
+  return answer !== null && answer.length === 0
 }
