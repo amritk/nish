@@ -19,11 +19,13 @@
  * cannot carry its handler; what a builder gives instead is a handle for
  * every command, flag and argument, so the program reads a value by the
  * handle it declared rather than by a name a typo can miss, and every
- * declaration mistake panics at the call that made it. Each declaration has
- * a `try` twin (`tryCommand`, `tryFlag`, ...) that answers the same mistake
- * as an `Err` instead, and the twins that declare a flag or an argument
- * answer a `CliFlag` or `CliArgument` that `ParseResult`'s `read` methods
- * take, so a program that uses them reaches no panic.
+ * declaration mistake panics at the call that made it, as does a read of a
+ * handle no declaration answered. Each is a `misuse` site the default rule
+ * allows, since no command line reaches it. Each declaration has a `try` twin
+ * (`tryCommand`, `tryFlag`, ...) that answers the same mistake as an `Err`
+ * instead, and the twins that declare a flag or an argument answer a
+ * `CliFlag` or `CliArgument` that `ParseResult`'s `read` methods take, so a
+ * program that uses them reaches no panic, `misuse` included.
  *
  * **What it costs.** Declaring is linear in the declarations and builds no
  * help text. Parsing walks the arguments once, with one map lookup per
@@ -35,6 +37,9 @@
  */
 
 import { HelpMenu, Style } from "nish/cli"
+// Every stop here is `misuse`: a malformed declaration or a handle no
+// declaration answered, which no argv reaches (docs/LANGUAGE.md, `nish:panic`).
+import { misuse } from "nish:panic"
 
 /** The handle of the tree's root, the program itself. */
 export const ROOT: i32 = 0
@@ -523,7 +528,7 @@ export class Cli {
     const f = this.flagAt(call, handle)
     if (f.isErr()) {
       // A handle no declaration answered: the program's own mistake.
-      panic(f.error)
+      misuse(f.error)
     }
     return f.value
   }
@@ -532,7 +537,7 @@ export class Cli {
   checkArgument(call: string, handle: i32): CliArgument {
     if (!(handle >= 0 && handle < toI32(this.argList.length))) {
       // A handle no declaration answered: the program's own mistake.
-      panic(`cli-args: ${call}: ${handle} is not an argument handle`)
+      misuse(`cli-args: ${call}: ${handle} is not an argument handle`)
     }
     return this.argList[handle]
   }
@@ -617,7 +622,7 @@ export class Cli {
     const c = this.tryGroup(parent, name, description)
     if (c.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(c.error)
+      misuse(c.error)
     }
     return c.value
   }
@@ -673,7 +678,7 @@ export class Cli {
     const c = this.tryCommand(parent, name, id, description)
     if (c.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(c.error)
+      misuse(c.error)
     }
     return c.value
   }
@@ -723,7 +728,7 @@ export class Cli {
     const r = this.tryAlias(handle, name)
     if (r.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      misuse(r.error)
     }
   }
 
@@ -817,7 +822,7 @@ export class Cli {
     const f = this.tryGlobalFlag(spec, description)
     if (f.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(f.error)
+      misuse(f.error)
     }
     return f.value.handle
   }
@@ -859,7 +864,7 @@ export class Cli {
     const f = this.tryFlag(cmd, spec, description)
     if (f.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(f.error)
+      misuse(f.error)
     }
     return f.value.handle
   }
@@ -904,7 +909,7 @@ export class Cli {
     const r = this.tryDefaultValue(f, value)
     if (r.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      misuse(r.error)
     }
   }
 
@@ -948,7 +953,7 @@ export class Cli {
     const r = this.tryRequired(f)
     if (r.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      misuse(r.error)
     }
   }
 
@@ -983,7 +988,7 @@ export class Cli {
     const r = this.tryRepeatable(f)
     if (r.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      misuse(r.error)
     }
   }
 
@@ -1030,7 +1035,7 @@ export class Cli {
     const r = this.tryNegatable(f)
     if (r.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      misuse(r.error)
     }
   }
 
@@ -1110,7 +1115,7 @@ export class Cli {
     const a = this.tryArgument(cmd, spec, description)
     if (a.isErr()) {
       // A declaration mistake, which the program's own code makes.
-      panic(a.error)
+      misuse(a.error)
     }
     return a.value.handle
   }
@@ -1144,7 +1149,7 @@ export class Cli {
     const r = this.tryEpilog(handle, text)
     if (r.isErr()) {
       // A handle no declaration answered: the program's own mistake.
-      panic(r.error)
+      misuse(r.error)
     }
   }
 
@@ -1469,7 +1474,7 @@ export class Cli {
     const c = this.commandAt("help", handle)
     if (c.isErr()) {
       // A handle no declaration answered: the program's own mistake.
-      panic(c.error)
+      misuse(c.error)
     }
     return this.helpOf(c.value, style)
   }

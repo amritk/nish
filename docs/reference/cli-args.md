@@ -80,11 +80,13 @@ Nish has no function values, so a command
 cannot carry its handler; what a builder gives instead is a handle for
 every command, flag and argument, so the program reads a value by the
 handle it declared rather than by a name a typo can miss, and every
-declaration mistake panics at the call that made it. Each declaration has
-a `try` twin (`tryCommand`, `tryFlag`, ...) that answers the same mistake
-as an `Err` instead, and the twins that declare a flag or an argument
-answer a `CliFlag` or `CliArgument` that `ParseResult`'s `read` methods
-take, so a program that uses them reaches no panic.
+declaration mistake panics at the call that made it, as does a read of a
+handle no declaration answered. Each is a `misuse` site the default rule
+allows, since no command line reaches it. Each declaration has a `try` twin
+(`tryCommand`, `tryFlag`, ...) that answers the same mistake as an `Err`
+instead, and the twins that declare a flag or an argument answer a
+`CliFlag` or `CliArgument` that `ParseResult`'s `read` methods take, so a
+program that uses them reaches no panic, `misuse` included.
 
 </scalar-detail>
 
