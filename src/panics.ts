@@ -45,7 +45,7 @@ import { isNetExport, isTermExport, netRangeBuffer } from "./nish-modules"
 import { Node, NodeKind } from "./nodes"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG } from "./options"
 import { ROOT_PACKAGE } from "./packages"
-import { CheckedProgram, FunctionSig } from "./program"
+import { CheckedProgram, FunctionSig, isArraySliceInstance } from "./program"
 import { isSimdAccess } from "./simd"
 import { addJsonQuoted, StringBuilder } from "./strings"
 import { T_I32, T_STRING, TypeTable, isUnsigned } from "./types"
@@ -836,6 +836,28 @@ const contractCheck = (sig: FunctionSig): Node | null => {
 }
 
 /**
+ * The range check of a `std/array.ts` `slice` or `sliceFrom` instance, which
+ * its callers prove at each call (`isArraySliceInstance`, `PANIC_SLICE`): the
+ * branch of `slice`'s leading `if`, and the whole of `sliceFrom`'s body, its
+ * one call into `slice` on the same range. Null for any other function.
+ */
+const sliceCheck = (sig: FunctionSig): Node | null => {
+  if (!isArraySliceInstance(sig)) {
+    return null
+  }
+  const body = sig.body()
+  if (body === null || body.kind !== NodeKind.Block) {
+    return body
+  }
+  for (const stmt of body.children) {
+    if (stmt.kind === NodeKind.If) {
+      return stmt.children[1]
+    }
+  }
+  return null
+}
+
+/**
  * Whether the function called `name` may panic; false for a runtime symbol,
  * and for a check its callers prove (`FunctionFacts.callerProven`).
  */
@@ -929,7 +951,9 @@ const keepSites = (
   // call into it is the site, and counting both would count the check twice.
   // A host that calls the guard by its symbol is a caller no site stands for,
   // so that guard lists its check as it is.
-  const held: Node | null = f.callerProven && !hostCalled ? contractCheck(sig) : null
+  // An array slice's check is its callers' in the same way.
+  const check = contractCheck(sig)
+  const held: Node | null = f.callerProven && !hostCalled ? (check !== null ? check : sliceCheck(sig)) : null
   for (const site of f.panicSites) {
     if (!isCallSite(site)) {
       // The list answers for a host's call too, so a host-callable forwarder
