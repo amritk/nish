@@ -1460,6 +1460,75 @@ const tryRandom = () =>
     why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
   }))
 
+/** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
+const DEFLATE_WINDOW = "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array"
+/** The changelog words of std-panics-downstream S4, a compress that answers a bad level or window. */
+const DEFLATE_LEVEL = "deflateCompress answers DEFLATE_ERR_LEVEL and DEFLATE_ERR_WINDOW instead of panicking"
+/** The changelog words of std-panics-downstream S4, checksums that answer a bad window. */
+const CHECKSUM_WINDOW = "adler32 and crc32 answer -1 for a window outside their array"
+const deflateWindow = () => [
+  {
+    program: "tests/link/compress_decompress_window/main.ts",
+    file: "exit",
+    changelog: DEFLATE_WINDOW,
+    why: "the program calls deflateDecompress under the default no-panic rule, which the candidate compiles because Inflater.decompress answers DEFLATE_ERR_WINDOW, and the reference refuses",
+  },
+  {
+    program: "tests/link/compress_compress_window/main.ts",
+    file: "exit",
+    changelog: DEFLATE_LEVEL,
+    why: "the program calls deflateCompress under the default no-panic rule, which the candidate compiles because deflateCompress checks the level and windows before it builds a Deflater, and the reference refuses",
+  },
+  ...[
+    "tests/link/std_compress/main.ts",
+    "tests/link/std_compress_adler_paths/main.ts",
+    "tests/link/std_compress_crc_paths/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: CHECKSUM_WINDOW,
+    why: "the program compares adler32's or crc32's result with an i64, which the candidate's i64 return allows and the reference, whose checksums return u32, refuses",
+  })),
+  {
+    program: "tests/link/compress_checksum_window/main.ts",
+    file: "main.ll",
+    changelog: CHECKSUM_WINDOW,
+    why: "a test program new in this change, printing adler32 and crc32 on bad windows; the reference declares both as returning i32 (a u32), the candidate as returning i64, so the calls and the prints of their results differ",
+  },
+]
+/** The changelog words of std panics downstream S1, two std panics that become caller contracts. */
+const S1_CONTRACTS = "copyBytes and toFixed are caller contracts"
+const s1Contracts = () => [
+  ...[
+    ["bench/std-json-value-parse.ts", "bytes.ll"],
+    ["bench/std-json-value-read.ts", "bytes.ll"],
+    ["bench/std-json-value-reuse.ts", "bytes.ll"],
+    ["bench/std-yaml-json-load.ts", "bytes.ll"],
+    ["tests/link/net_handler_dead_loop/main.ts", "bytes.ll"],
+    ["tests/link/net_http1_server_checked/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_window_proved/main.ts", "bytes.ll"],
+    ["tests/link/net_http_server_ws/main.ts", "std_bytes.ll"],
+    ["tests/link/net_tls_rsa_server/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "bytes.ll"],
+    ["tests/link/net_http3_server_listen_wide/main.ts", "std_bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_count/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_at/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_from/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_past_dst/main.ts", "bytes.ll"],
+    ["tests/link/json_s3_no_panic/main.ts", "bytes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S1_CONTRACTS,
+    why: "std/bytes.ts's copyBytes opens with a caller-contract range test and calls the extracted copyBytesWalk, in place of calling tryCopyBytes, so the module that writes nish/bytes gains a function and renumbers its values",
+  })),
+  ...["tests/link/std_bytes_copy_proved/main.ts", "tests/link/std_text_to_fixed_proved/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S1_CONTRACTS,
+    why: "the program calls copyBytes or toFixed under --deny-panics with a range or count it proves, which the candidate's caller contract accepts and the reference refuses as a panic",
+  })),
+]
 /** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
 const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
 const s8bEntropy = () =>
@@ -1506,6 +1575,34 @@ const s8bEntropy = () =>
       why: "a test program new in this change, pinning that HttpServer.listenHttp3 opens its listener with openHttp3Server; the reference builds it against its own std/, so each file differs as the same file of net_http_server_h3_slots, which imports the same modules, does",
     }))
   )
+
+/** The changelog words of std panics downstream S0, `misuse` from `nish:panic`. */
+const MISUSE_PANIC = "an intentional panic the default rule allows"
+const misusePanic = () =>
+  ["tests/cases/misuse_panic.ts", "docs/cookbook/panic-misuse.ts", "tests/link/misuse_allowed/main.ts"].map(
+    (program) => ({
+      program,
+      file: "exit",
+      changelog: MISUSE_PANIC,
+      why: "the program imports `misuse` from `nish:panic`, which is new in this release, so the candidate compiles it and the reference refuses the import as an unknown builtin module",
+    }),
+  ).concat({
+    program: "tests/link/misuse_contract/main.ts",
+    file: "exit",
+    changelog: MISUSE_PANIC,
+    why: "the case compiles with `--deny-misuse` and imports `misuse` from `nish:panic`, both new in this release, so the candidate compiles it and the reference refuses the unknown flag",
+  })
+
+/** The changelog words of the std-panics-downstream S2 stage, the cli-args misuse sites. */
+const CLI_ARGS_MISUSE = "cli-args declarations and reads"
+const cliArgsMisuse = () => [
+  {
+    program: "tests/link/cli_args_misuse_denied/main.ts",
+    file: "exit",
+    changelog: CLI_ARGS_MISUSE,
+    why: "the case is new with this change and compiles with `--deny-misuse`, which the seed does not know, so the reference refuses the unknown flag",
+  },
+]
 
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
@@ -2109,6 +2206,8 @@ const YAML_PANIC_FREE = "make std/yaml.ts panic-free"
 const TERM_PANIC_FREE = "term-pixels, term-io, term-rate and term-probe panic-free"
 /** The changelog words of examples-strict S4b: Framebuffer's Result-returning factory and resize. */
 const TERM_TRY_FRAMEBUFFER = "add tryFramebuffer and Framebuffer.tryResize"
+/** The changelog words of examples-strict S7b (http-get-json's crypto and TLS sites). */
+const CRYPTO_TLS_SITES = "http-get-json's crypto and TLS sites"
 /** The changelog words of the panic prover's named constants, masks, charCodeAt and down-counting loops. */
 const PROVER_READS = "named constants, masks, charCodeAt and down-counting loops in the panic prover"
 const proverReads = byFinding(PROVER_READS)
@@ -11891,6 +11990,33 @@ const WINDOW_FORWARD = "window contracts forward from free functions, arrow cons
 const WP80_BYTES_WINDOW = "byte getters check their window"
 const S7_HTTP_APP = "http-app builds without --allow-panics"
 
+/** The changelog words of examples-strict S8c: the std/net QUIC and HTTP/3 modules and std/crypto/p256.ts that relay reaches answer or prove where they panicked. The change's commit subject carries these words verbatim. */
+const S8C_RELAY_STD = "relay's QUIC, HTTP/3 and P-256 std sites stop panicking"
+
+/**
+ * examples-strict S8c's IR moves, one entry a module the change edits: each
+ * names the module's own file, so it covers that module in every program that
+ * links it and nothing else those programs write.
+ */
+const s8cRelayStdDeclared = () => [
+  ...[
+    ["qpack.ll", "std/net/qpack.ts's decoder answers QPACK_REASON_TRUNCATED and its encoder writes nothing for a window outside its buffer where they panicked, and its window guard takes the window contract's shape, so the module's strings, checks and panic blocks change"],
+    ["quic-stream.ll", "std/net/quic-stream.ts's `QuicStreams.share` answers false where pools of the wrong size panicked, and its ring copies go through tryCopyBytes and answer QUIC_ERROR_INTERNAL, so the module's checks, declares and strings change"],
+    ["quic.ll", "std/net/quic.ts gains `quicWorkerFault`, which answers the rule a worker configuration breaks, and `quicWorkerCheck` panics through it, so the module gains that function"],
+    ["quic-listener.ll", "std/net/quic-listener.ts's `handleWindow` drops a window outside its buffer unread instead of panicking, so the module's checks change"],
+    ["http3.ll", "std/net/http3.ts's `Http3Connection` keeps a `fault` naming the rule a configuration breaks and fails the connection with H3_INTERNAL_ERROR where its constructor panicked, so the class's layout and the module change"],
+    ["hpack.ll", "std/net/hpack.ts checks its Huffman and cursor windows through one guard in the window contract's shape with the caller's constant message, so the module's checks, strings and panic blocks change"],
+    ["p256.ll", "std/crypto/p256.ts's `p256SignSha256Into` answers false for a message or signature window outside its array where it panicked, so the module's checks and strings change"],
+    ["net_quic_conn_client.ll", "the program's module calls `QuicStreams.share`, which answers a boolean where it panicked, so the declare's return type and the strings it no longer names change"],
+  ].map(([file, why]) => ({ file, changelog: S8C_RELAY_STD, why })),
+  {
+    program: "tests/link/net_qpack_bad_limit/main.ts",
+    file: "exit",
+    changelog: S8C_RELAY_STD,
+    why: "the program imports QPACK_REASON_LIMIT from nish/net/qpack, which this change adds, so the seed's standard library has no such export and refuses it",
+  },
+]
+
 /**
  * examples-strict S7's IR moves: the modules that declare or define the
  * checksum, inflater, gzip/zlib and HMAC-SHA-256 functions the change adds.
@@ -13105,6 +13231,13 @@ const WRAP_CASTS_NET_PROGRAMS = [
 
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
+  // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
+  ...["json-value.ll", "main.ll"].map((file) => ({
+    program: "tests/link/json_s3_no_panic/main.ts",
+    file,
+    changelog: "panics downstream S3 — json, json-tokenizer and json-value",
+    why: "a program new with this change, whose nish/json-value since the 0.50.0 reference regrows in bulk (#2449) and so declares llvm.memmove, moving every later line of json-value.ll, and whose main.ll declares JsonDocument.append and reserve under attribute group #1 rather than #0",
+  })),
   // WP80 S9: a handler given a failed pollCreate answers HANDLER_NO_LOOP from
   // wait, a constant the reference's std does not export.
   {
@@ -14681,6 +14814,7 @@ const DECLARED = [
     "this stage edits crypto_pki_malformed (the name-constraint cases), and in its main module the 0.42.0 seed gives PkiTrustStore's constructor declaration attribute group #0 where the candidate, like main's own compiler, gives #1",
     { "tests/link/crypto_pki_malformed/main.ts": ["main.ll"] }
   ),
+  ...s8cRelayStdDeclared(),
   ...s5PanicFreeDeclared(),
   ...s6ReadWindowsDeclared(),
   ...wirePanicFreeDeclared(),
@@ -16093,7 +16227,11 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...tryRandom(),
+  ...deflateWindow(),
+  ...s1Contracts(),
   ...s8bEntropy(),
+  ...misusePanic(),
+  ...cliArgsMisuse(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),
@@ -25710,6 +25848,202 @@ const DECLARED = [
   ...byFinding(TERM_TRY_FRAMEBUFFER)(
     "Framebuffer gains tryResize, which returns a Result<void, string>, and its constructor checks the size through the rule tryFramebuffer shares (examples-strict S4b), so a module that lays out or constructs a Framebuffer declares the Result struct and its calls into the class move",
     { "tests/link/std_term_pixels_negative_desync/main.ts": ["main.ll"] }
+  ),
+  // examples-strict S7b: http-get-json's crypto and TLS sites are proved or return a Result.
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "aesBitslicedRound and ghashMultiply return early on a short array (examples-strict S7b), so their declarations take a different attribute group from the seed's",
+    { "tests/link/crypto_aes_short/main.ts": ["main.ll"] }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "the program reads a boolean or nullable answer, or names an export (`PKI_ROOTS_MAX_SKIPPED`, `HTTP1_E_WINDOW`, `BufferPool.tryTake`), that is new in this release (examples-strict S7b), where the seed's standard library returns void or has no such export, so the seed refuses it",
+    {
+      "tests/link/crypto_held_derive/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_held_into_hash_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_held_into_output_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_held_label_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_context_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_label_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_length_try/main.ts": ["exit"],
+      "tests/link/crypto_hkdf_scratch_label_secret_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_key_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_key_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_sha384_tag_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_scratch_tag_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha256_update_after_digest_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha256_update_after_digest_into_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha256_window_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha384_update_after_digest_try/main.ts": ["exit"],
+      "tests/link/crypto_hmac_sha384_window_try/main.ts": ["exit"],
+      "tests/link/crypto_pki_roots_skipped_cap/main.ts": ["exit"],
+      "tests/link/crypto_sha256_update_after_digest_try/main.ts": ["exit"],
+      "tests/link/crypto_sha256_update_after_digest_into_try/main.ts": ["exit"],
+      "tests/link/crypto_sha256_window_try/main.ts": ["exit"],
+      "tests/link/crypto_sha256_window_wrap_try/main.ts": ["exit"],
+      "tests/link/crypto_sha512_spent_try/main.ts": ["exit"],
+      "tests/link/crypto_sha512_window_try/main.ts": ["exit"],
+      "tests/link/crypto_sha512_window_wrap_try/main.ts": ["exit"],
+      "tests/link/crypto_tls_held_hash/main.ts": ["exit"],
+      "tests/link/crypto_tls_held_length/main.ts": ["exit"],
+      "tests/link/net_buffer_pool_bad_new_ceiling/main.ts": ["exit"],
+      "tests/link/net_buffer_pool_bad_new_size/main.ts": ["exit"],
+      "tests/link/net_buffer_pool_try_take/main.ts": ["exit"],
+      "tests/link/net_http1_client_feed_window/main.ts": ["exit"],
+      "tests/link/net_http1_client_feed_window_len/main.ts": ["exit"],
+      "tests/link/net_http1_client_feed_window_off/main.ts": ["exit"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "the HTTP/3 server reaches the changed buffer pool, HMAC scratch, HKDF and TLS record code, whose functions answer a boolean or a nullable buffer where they returned void or panicked (examples-strict S7b), so the modules that declare or call them move",
+    {
+      "tests/link/net_http3_server_ctor_timeout/main.ts": ["buffer-pool.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "quic-stream.ll", "record.ll", "rsa-sign.ll", "tls.ll"],
+      "tests/link/net_http3_server_listen_wide/main.ts": ["buffer-pool.ll", "http2-tls.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "quic-stream.ll", "record.ll", "rsa-sign.ll", "tls.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "base64Encode sizes its array from a length it tests and ends its string at the array's length (examples-strict S7b), so base64.ll's body moves",
+    {
+      "tests/link/std_base64_if_fits/main.ts": ["base64.ll"],
+      "tests/link/std_term_pixels_try/main.ts": ["base64.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "BufferPool's constructor no longer panics on a bad size or ceiling and `take` goes through the new `tryTake`, which answers null when every buffer is lent or the size is bad (examples-strict S7b), so buffer-pool.ll's bodies move",
+    {
+      "tests/link/net_grpc/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_dead_loop/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_open/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_refused/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_steps/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http2_stream/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_app/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_serve_try/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_static/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_tls_record_pool_spent/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["buffer-pool.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["buffer-pool.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "std/crypto/aes proves its table and state indices in range and loads a 64-bit word through one fast path (examples-strict S7b), so the AES round and GHASH bodies and their attribute groups move",
+    {
+      "tests/link/crypto_aes/main.ts": ["suite.ll"],
+      "tests/link/crypto_aes_f64/main.ts": ["suite.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "Sha256 and Sha512 `update` refuse after the digest and on a bad window and answer a boolean (examples-strict S7b), so their bodies and the RSA signer's calls into them move",
+    {
+      "tests/link/crypto_rsa_sign/main.ts": ["checks.ll", "rsa-sign.ll"],
+      "tests/link/crypto_rsa_sign_f64/main.ts": ["checks.ll", "rsa-sign.ll"],
+      "tests/link/crypto_rsa_sign_interop/main.ts": ["rsa-sign.ll"],
+      "tests/link/net_handler_dead_loop/main.ts": ["rsa-sign.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["rsa-sign.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["rsa-sign.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["rsa-sign.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "HKDF-Expand-Label and the HMAC scratches answer a boolean instead of panicking on a bad label, length or window (examples-strict S7b), so hkdf.ll, hmac.ll and the callers that check them move",
+    {
+      "tests/link/net_tls_record_pool_spent/main.ts": ["hkdf.ll", "hmac.ll", "main.ll"],
+    }
+  ),
+  ...byFinding(CRYPTO_TLS_SITES)(
+    "the TLS key schedule and record layer check the boolean HKDF-Expand-Label, HMAC and hash answers that replace their panics (examples-strict S7b), so the record, handshake and carrier modules that inline or call them move",
+    {
+      "tests/link/net_grpc/main.ts": ["net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "peer.ll", "server.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "peer.ll", "server.ll"],
+      "tests/link/net_handler_batch_limits/main.ts": ["client.ll"],
+      "tests/link/net_handler_bomb/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_dead_loop/main.ts": ["client.ll", "record.ll", "tls.ll"],
+      "tests/link/net_handler_open/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_refused/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_steps/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_steps_split/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_handler_try_answers/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http1_server_checked/main.ts": ["client.ll", "record.ll", "tls.ll"],
+      "tests/link/net_http1_server_lend_park/main.ts": ["client.ll"],
+      "tests/link/net_http2_stream/main.ts": ["peer.ll"],
+      "tests/link/net_http_app/main.ts": ["quic-stream.ll"],
+      "tests/link/net_http_server_caps/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_carriers/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "server.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "server.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "server.ll"],
+      "tests/link/net_http_server_h2_refused/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_release/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_lifecycle/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_matrix/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["net_http2_peer.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "net_tls_resume_client.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "peer.ll", "server.ll"],
+      "tests/link/net_http_server_timeouts/main.ts": ["net_http2_peer.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["client.ll", "net_tls_record_common_bytes.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["net_http2_peer.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "net_tls_resume_client.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["client.ll", "net_tls_record_common_bytes.ll", "peer.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["http2-tls.ll", "net_tls_common_client.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "peer.ll", "quic-stream.ll", "record.ll", "server.ll", "tls.ll"],
+      "tests/link/net_serve_try/main.ts": ["client.ll"],
+      "tests/link/net_static/main.ts": ["net_http2_peer.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "net_tls_resume_client.ll"],
+      "tests/link/net_tls_record_pool_spent/main.ts": ["record.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["http2-tls.ll", "net_http2_peer.ll", "net_quic_conn_client.ll", "net_tls_common_client.ll", "net_tls_common_server.ll", "net_tls_record_common_bytes.ll", "net_tls_record_common_client.ll", "net_tls_record_tcp_harness.ll", "quic-stream.ll", "record.ll", "tls.ll"],
+      "tests/link/std_http1_config_checked/main.ts": ["client.ll"],
+    }
   ),
   // WP87 S2: std/math, base64, random, regex, release, sqlite, testing and
   // text prove or remove their counted panic sites.

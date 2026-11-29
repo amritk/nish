@@ -3,6 +3,7 @@
 import quicPacketCopy from "nish/net/quic-packet" -> function @nish.quicPacketCopy
 const RELAY_PEER_KEY: i32 = 16 [exported]
 const RELAY_PEER_ZERO: i32 = 0
+const RELAY_PEER_ROWS: i32 = 1048576
 const RELAY_PEER_MIX: i64 = 1540483477
 const RELAY_PEER_MASK: i64 = 2147483647
 struct RelayPeers (class) size=40 align=8 exported
@@ -21,93 +22,117 @@ struct RelayPeers (class) size=40 align=8 exported
   method keyOf -> @RelayPeers.keyOf
   method move -> @RelayPeers.move
 function RelayPeers.constructor(this: RelayPeers, rows: i32, salt: u8[]): void -> @RelayPeers.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: rows
-  calls: nish_panic nish_str_concat nish_str_from_i32
   pointer this: size=40 writesThrough=true captured=false
   pointer salt: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 s: i64 (let)
-  local +1:14 k: i32 (let)
+  local +0:11 bytes: i32 (const)
+  local +9:9 s: i64 (let)
+  local +10:14 k: i32 (let)
 function RelayPeers.home(this: RelayPeers, addr: u8[]): i32 -> @RelayPeers.home [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_div
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=40 writesThrough=false captured=false
   pointer addr: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 h: i64 (let)
   local +1:14 k: i32 (let)
+  local +5:11 rows: i64 (const)
 function RelayPeers.holds(this: RelayPeers, r: i32, addr: u8[]): boolean -> @RelayPeers.holds [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_panic_overflow
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=40 writesThrough=false captured=false
   pointer addr: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 at: i32 (const)
-  local +1:14 k: i32 (let)
+  local +0:11 keys: u8[] (const)
+  local +1:11 at: i32 (const)
+  local +2:14 k: i32 (let)
+  local +3:13 i: i32 (const)
 function RelayPeers.find(this: RelayPeers, addr: u8[]): i32 -> @RelayPeers.find [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: RelayPeers.holds RelayPeers.home
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: RelayPeers.holds RelayPeers.home relayPeerNext
   pointer this: size=40 writesThrough=false captured=false passedTo=RelayPeers.home#0 RelayPeers.holds#0
   pointer addr: size=0 writesThrough=false captured=false passedTo=RelayPeers.home#1 RelayPeers.holds#2
   stackSites=0 stackLocals=0
-  local +0:11 rows: i32 (const)
-  local +1:9 r: i32 (let)
-  callee +1:18 RelayPeers.home -> @RelayPeers.home
-  local +2:14 probe: i32 (let)
-  callee +6:11 RelayPeers.holds -> @RelayPeers.holds
+  local +0:11 counts: i32[] (const)
+  local +1:11 rows: i32 (const)
+  local +2:9 r: i32 (let)
+  callee +2:18 RelayPeers.home -> @RelayPeers.home
+  local +3:14 probe: i32 (let)
+  callee +7:11 RelayPeers.holds -> @RelayPeers.holds
+  callee +10:11 relayPeerNext -> @relayPeerNext
 function RelayPeers.count(this: RelayPeers, addr: u8[]): i32 -> @RelayPeers.count [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: RelayPeers.find nish_panic_index
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: RelayPeers.find
   pointer this: size=40 writesThrough=false captured=false passedTo=RelayPeers.find#0
   pointer addr: size=0 writesThrough=false captured=false passedTo=RelayPeers.find#1
   stackSites=0 stackLocals=0
-  local +0:11 r: i32 (const)
-  callee +0:20 RelayPeers.find -> @RelayPeers.find
+  local +0:11 counts: i32[] (const)
+  local +1:11 r: i32 (const)
+  callee +1:20 RelayPeers.find -> @RelayPeers.find
 function RelayPeers.claim(this: RelayPeers, addr: u8[], max: i32): boolean -> @RelayPeers.claim [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: RelayPeers.find RelayPeers.home nish.quicPacketCopy nish_panic_index nish_panic_overflow
+  calls: RelayPeers.find RelayPeers.home nish.quicPacketCopy relayPeerNext
   pointer this: size=40 writesThrough=true captured=false passedTo=RelayPeers.find#0 RelayPeers.home#0
   pointer addr: size=0 writesThrough=false captured=false passedTo=RelayPeers.find#1 RelayPeers.home#1 nish.quicPacketCopy#2
   stackSites=0 stackLocals=0
-  local -5:11 found: i32 (const)
-  callee -5:24 RelayPeers.find -> @RelayPeers.find
+  local -8:11 counts: i32[] (const)
+  local -7:11 found: i32 (const)
+  callee -7:24 RelayPeers.find -> @RelayPeers.find
+  local -5:13 held: i32 (const)
   local +3:11 rows: i32 (const)
-  local +7:9 r: i32 (let)
-  callee +7:18 RelayPeers.home -> @RelayPeers.home
-  local +8:14 probe: i32 (let)
-  callee +10:9 quicPacketCopy -> @nish.quicPacketCopy
+  local +4:11 used: i32 (const)
+  local +8:9 r: i32 (let)
+  callee +8:18 RelayPeers.home -> @RelayPeers.home
+  local +9:14 probe: i32 (let)
+  callee +11:9 quicPacketCopy -> @nish.quicPacketCopy
+  callee +16:11 relayPeerNext -> @relayPeerNext
 function RelayPeers.release(this: RelayPeers, addr: u8[]): void -> @RelayPeers.release [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: RelayPeers.find RelayPeers.home RelayPeers.keyOf RelayPeers.move nish_panic_index nish_panic_overflow
+  calls: RelayPeers.find RelayPeers.home RelayPeers.keyOf RelayPeers.move relayPeerNext
   pointer this: size=40 writesThrough=true captured=false passedTo=RelayPeers.find#0 RelayPeers.home#0 RelayPeers.keyOf#0 RelayPeers.move#0
   pointer addr: size=0 writesThrough=false captured=false passedTo=RelayPeers.find#1
   stackSites=0 stackLocals=0
-  local -5:11 rows: i32 (const)
-  local -4:11 r: i32 (const)
-  callee -4:20 RelayPeers.find -> @RelayPeers.find
-  local +6:9 hole: i32 (let)
-  local +7:9 next: i32 (let)
-  local +8:14 probe: i32 (let)
-  local +9:13 home: i32 (const)
-  callee +9:25 RelayPeers.home -> @RelayPeers.home
-  callee +9:35 RelayPeers.keyOf -> @RelayPeers.keyOf
-  local +11:13 between: boolean (const)
-  callee +13:9 RelayPeers.move -> @RelayPeers.move
+  local -11:11 counts: i32[] (const)
+  local -10:11 rows: i32 (const)
+  local -9:11 r: i32 (const)
+  callee -9:20 RelayPeers.find -> @RelayPeers.find
+  local -4:11 held: i32 (const)
+  local +4:11 used: i32 (const)
+  local +7:9 hole: i32 (let)
+  local +8:9 next: i32 (let)
+  callee +8:21 relayPeerNext -> @relayPeerNext
+  local +10:11 probe: i32 (let)
+  local +14:13 home: i32 (const)
+  callee +14:25 RelayPeers.home -> @RelayPeers.home
+  callee +14:35 RelayPeers.keyOf -> @RelayPeers.keyOf
+  local +16:13 between: boolean (const)
+  callee +18:9 RelayPeers.move -> @RelayPeers.move
+  callee +21:14 relayPeerNext -> @relayPeerNext
 function RelayPeers.keyOf(this: RelayPeers, r: i32): u8[] -> @RelayPeers.keyOf [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.quicPacketCopy
-  calls: nish.quicPacketCopy nish_panic_overflow
+  calls: nish.quicPacketCopy
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:5 quicPacketCopy -> @nish.quicPacketCopy
+  callee +0:7 quicPacketCopy -> @nish.quicPacketCopy
 function RelayPeers.move(this: RelayPeers, from: i32, to: i32): void -> @RelayPeers.move [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from to
-  calls: nish.quicPacketCopy nish_panic_index nish_panic_overflow
+  calls: nish.quicPacketCopy
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local -8:11 counts: i32[] (const)
   callee -1:5 quicPacketCopy -> @nish.quicPacketCopy
+function relayPeerNext(r: i32, rows: i32): i32 -> @relayPeerNext
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function openRelayPeers(rows: i32, salt: u8[]): Result<RelayPeers, string> -> @openRelayPeers [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: rows
+  calls: RelayPeers.constructor nish_alloc_struct nish_str_concat nish_str_from_i32
+  pointer salt: size=0 writesThrough=false captured=false passedTo=RelayPeers.constructor#2
+  stackSites=0 stackLocals=0
+  callee +0:13 new RelayPeers -> @RelayPeers.constructor

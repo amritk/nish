@@ -3931,7 +3931,7 @@ class FactCollector {
     }
     const args = node.children[1].children
     const constant = args.length === 1 && (args[0].kind === NodeKind.String || isNumericLiteral(args[0]))
-    if (constant && (name === "panic" || name === "process.exit")) {
+    if (constant && (name === "panic" || name === "misuse" || name === "process.exit")) {
       return
     }
     for (const symbol of symbols) {

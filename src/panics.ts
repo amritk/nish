@@ -23,6 +23,9 @@
 // cannot panic, and the import its module must write is the visible opt-in to
 // the undefined behaviour an index out of range would be. (`readCString` and
 // `readStruct` test their pointer for `NULL`, so each is an `ffi-null` site.)
+// Nor does a `misuse` site, a `nish:panic` `misuse` call: it panics like
+// `panic`, but its import says the author rules it out for any fixed program,
+// and `--deny-misuse` counts it again.
 // Stack overflow
 // is not a site at all: it has no runtime handler and no check in the IR.
 // Signed overflow is a site (`overflow`) at every checked `+ - *`, negation and
@@ -40,7 +43,7 @@ import { StringSet } from "./map"
 import { faultProven, isFaultGuard } from "./fault-contract"
 import { isNetExport, isTermExport, netRangeBuffer } from "./nish-modules"
 import { Node, NodeKind } from "./nodes"
-import { ALLOW_PANICS_FLAG } from "./options"
+import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG } from "./options"
 import { ROOT_PACKAGE } from "./packages"
 import { CheckedProgram, FunctionSig } from "./program"
 import { isSimdAccess } from "./simd"
@@ -143,6 +146,21 @@ export const PANIC_FAULT: i32 = 20
  */
 export const PANIC_CONTRACT: i32 = 21
 
+/**
+ * A `misuse(message)` call from `nish:panic`: a panic its author wrote for a
+ * caller's mistake no input can reach, a fixed program's misuse of an API.
+ * Allowed like `oom` and `unchecked`, since the module's import opted into
+ * it, unless `--deny-misuse` refuses it again (`PANIC_MISUSE_DENIED`).
+ */
+const PANIC_MISUSE: i32 = 22
+
+/**
+ * A `misuse` site under `--deny-misuse`: written as `misuse` in
+ * `--emit-panics`, and refused like `panic`. `resolvePanicSites` turns every
+ * `PANIC_MISUSE` site into this one before anything reads the kinds.
+ */
+const PANIC_MISUSE_DENIED: i32 = 23
+
 /** The name a kind is written as in `--emit-panics`. */
 const panicKindName = (kind: i32): string => {
   switch (kind) {
@@ -188,6 +206,9 @@ const panicKindName = (kind: i32): string => {
       return "fault"
     case PANIC_CONTRACT:
       return "contract"
+    case PANIC_MISUSE:
+    case PANIC_MISUSE_DENIED:
+      return "misuse"
     default:
       return "oom"
   }
@@ -239,10 +260,12 @@ const isCallSite = (site: PanicSite): boolean => site.kind === PANIC_CALL
 
 /**
  * Whether `site` is listed but never counts: out of memory, which no guard
- * removes, and an `unchecked` access, which its module's `nish:unsafe` import
- * opted into.
+ * removes, an `unchecked` access, which its module's `nish:unsafe` import
+ * opted into, and a `misuse` call, which its module's `nish:panic` import
+ * opted into (unless `--deny-misuse`, which makes it `PANIC_MISUSE_DENIED`).
  */
-const isAllowed = (site: PanicSite): boolean => site.kind === PANIC_OOM || site.kind === PANIC_UNCHECKED
+const isAllowed = (site: PanicSite): boolean =>
+  site.kind === PANIC_OOM || site.kind === PANIC_UNCHECKED || site.kind === PANIC_MISUSE
 
 /** Whether `site`, by itself, can stop the program: unproven, and not allowed. */
 const panicsHere = (site: PanicSite): boolean => !site.proven && !isAllowed(site) && !isCallSite(site)
@@ -257,6 +280,9 @@ const panicsHere = (site: PanicSite): boolean => !site.proven && !isAllowed(site
 export const builtinPanicKind = (name: string): i32 => {
   if (name === "panic") {
     return PANIC_PANIC
+  }
+  if (name === "misuse") {
+    return PANIC_MISUSE
   }
   if (
     name === "readFileSync" ||
@@ -355,6 +381,20 @@ const inEvaluationOrder = (sites: PanicSite[]): PanicSite[] => {
 }
 
 /**
+ * `--deny-misuse`: every `misuse` site becomes one the scope refuses, before
+ * anything reads the kinds, so the rest of the pass treats it as `panic`.
+ */
+const denyMisuseSites = (facts: FactsTable): void => {
+  for (const f of facts.list) {
+    for (const site of f.panicSites) {
+      if (site.kind === PANIC_MISUSE) {
+        site.kind = PANIC_MISUSE_DENIED
+      }
+    }
+  }
+}
+
+/**
  * Settle every function's sites, once, after the attribute fixpoint: drop the
  * calls into functions that cannot panic, follow the rest to the site they
  * reach, add the out-of-memory sites, and store each module's list on its
@@ -364,9 +404,17 @@ const inEvaluationOrder = (sites: PanicSite[]): PanicSite[] => {
  * attribute pass already built and propagates `callsNoReturn` over. It is not
  * `callsNoReturn` itself, which `process.exit` sets too.
  */
-export const resolvePanicSites = (units: AnalysisUnit[], facts: FactsTable, strictExports: boolean): void => {
+export const resolvePanicSites = (
+  units: AnalysisUnit[],
+  facts: FactsTable,
+  strictExports: boolean,
+  denyMisuse: boolean
+): void => {
   const ordered: PanicSite[][] = []
   const reach: (PanicSite | null)[] = []
+  if (denyMisuse) {
+    denyMisuseSites(facts)
+  }
   holdCallerContracts(units, facts, strictExports)
   for (const f of facts.list) {
     sortByPosition(f.panicSites)
@@ -944,7 +992,7 @@ const keepSites = (
  * and per site `{"kind","line","column"}` followed by `"proven"` for a check
  * (a `parallel-length` included), `"callee","via"` for a `call`
  * (`via` is the kind of the site the callee reaches) and `"allowed":true` for
- * an `oom` and an `unchecked`. `symbol` is the function's LLVM name, which is how a reader finds
+ * an `oom`, an `unchecked` and a `misuse`. `symbol` is the function's LLVM name, which is how a reader finds
  * it in the IR (`<name>.resume` for an `async` function that awaits); `callee` is the callee's name as a diagnostic spells it.
  */
 export const panicsJson = (units: AnalysisUnit[], facts: FactsTable): string => {
@@ -1224,6 +1272,12 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
       return arrayLengthAdvice(program, table, node)
     case PANIC_PANIC:
       return "`panic` stops the program, and no proof removes a call to it: return a `Result` and let the caller decide"
+    case PANIC_MISUSE_DENIED:
+      return (
+        "`misuse` stops the program, and `" +
+        DENY_MISUSE_FLAG +
+        "` refuses it: return a `Result`, or build without the flag to allow it"
+      )
     case PANIC_EXPECT:
       return "`expect` panics on an `Err`: hand the error on with `orReturn`, or supply a value with `unwrapOr`"
     case PANIC_IO_EXIT:
@@ -1271,7 +1325,7 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
         OUT_OF_SCOPE
       )
     default:
-      // `oom` and `unchecked` are allowed (`isAllowed`) and never refused.
+      // `oom`, `unchecked` and `misuse` are allowed (`isAllowed`) and never refused.
       return ""
   }
 }

@@ -1,0 +1,5 @@
+{
+  "name": "misuse-listed",
+  "private": true,
+  "nish": { "noPanic": ["held.ts"] }
+}

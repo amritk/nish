@@ -21,13 +21,12 @@ function RelayOptions.constructor(this: RelayOptions): void -> @RelayOptions.con
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function relayPortOf(text: string): i32 -> @relayPortOf [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +4:7 v: i32 (let)
   local +5:12 k: i32 (let)
-  local +6:11 d: i32 (const)
+  local +6:11 c: i32 (const)
 function relayIsAddress(text: string): boolean -> @relayIsAddress [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_net_address
@@ -35,18 +34,19 @@ function relayIsAddress(text: string): boolean -> @relayIsAddress [exported]
   stackSites=1 stackLocals=1
   local +0:9 scratch: u8[] (const)
 function relaySplitSans(text: string, into: string[]): void -> @relaySplitSans [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish_array_grow nish_panic_index nish_panic_overflow nish_str_new
+  calls: nish_array_grow nish_str_new
   pointer into: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -13:7 start: i32 (let)
-  local -12:9 n: i32 (const)
-  local -11:12 k: i32 (let)
-  local -9:11 a: i32 (let)
-  local -8:11 b: i32 (let)
+  local -17:7 start: i32 (let)
+  local -16:9 n: i32 (const)
+  local -15:12 k: i32 (let)
+  local -13:11 a: i32 (let)
+  local -12:11 b: i32 (let)
+  local -7:15 last: i32 (const)
 function relayOptionsFromEnv(o: RelayOptions): void -> @relayOptionsFromEnv [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_getenv nish_str_eq relayIsAddress relayPortOf relaySplitSans
   pointer o: size=72 writesThrough=true captured=false
@@ -65,10 +65,10 @@ function relayOptionsFromEnv(o: RelayOptions): void -> @relayOptionsFromEnv [exp
   callee +28:5 relaySplitSans -> @relaySplitSans
   local +31:9 offload: string | null (const)
 function relayParseArgs(o: RelayOptions, argv: readonly string[], from: i32): void -> @relayParseArgs [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: from
-  calls: nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq relayIsAddress relayPortOf
+  calls: nish_array_grow nish_str_concat nish_str_eq relayIsAddress relayPortOf
   pointer o: size=72 writesThrough=true captured=false
   pointer argv: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -78,6 +78,7 @@ function relayParseArgs(o: RelayOptions, argv: readonly string[], from: i32): vo
   callee +14:11 relayPortOf -> @relayPortOf
   callee +18:16 relayPortOf -> @relayPortOf
   callee +20:12 relayIsAddress -> @relayIsAddress
+  local +49:9 path: string (const)
 function relayNamed(sans: string[]): boolean -> @relayNamed [exported]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via relayIsAddress

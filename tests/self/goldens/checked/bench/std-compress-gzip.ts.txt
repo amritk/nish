@@ -78,177 +78,177 @@ unsafe call 791:40 uncheckedGet (node 3555)
 unsafe call 795:5 uncheckedSet (node 3570)
 unsafe call 812:25 uncheckedGet (node 3648)
 unsafe call 895:22 uncheckedGet (node 4056)
-unsafe call 1288:7 uncheckedSet (node 5875)
-unsafe call 1314:9 uncheckedSet (node 6038)
-unsafe call 1315:9 uncheckedSet (node 6056)
-unsafe call 1316:9 uncheckedSet (node 6083)
-unsafe call 1317:9 uncheckedSet (node 6110)
-unsafe call 1490:21 uncheckedGet (node 7016)
-unsafe call 1491:5 uncheckedSet (node 7023)
-unsafe call 1492:5 uncheckedSet (node 7031)
-unsafe call 1525:24 uncheckedGet (node 7202)
-unsafe call 1538:13 uncheckedGet (node 7263)
-unsafe call 1542:16 uncheckedGet (node 7283)
-unsafe call 1570:14 uncheckedGet (node 7445)
-unsafe call 1643:25 uncheckedGet (node 7874)
-unsafe call 1644:9 uncheckedSet (node 7881)
-unsafe call 1645:9 uncheckedSet (node 7889)
-unsafe call 1692:18 uncheckedGet (node 8209)
-unsafe call 1706:9 uncheckedSet (node 8285)
-unsafe call 1708:37 uncheckedGet (node 8315)
-unsafe call 1709:25 uncheckedGet (node 8330)
-unsafe call 1711:25 uncheckedGet (node 8350)
-unsafe call 1711:56 uncheckedGet (node 8358)
-unsafe call 1713:25 uncheckedGet (node 8378)
-unsafe call 1717:9 uncheckedSet (node 8398)
-unsafe call 1718:9 uncheckedSet (node 8408)
-unsafe call 1728:11 uncheckedSet (node 8497)
-unsafe call 1728:57 uncheckedGet (node 8508)
-unsafe call 1729:11 uncheckedSet (node 8515)
-unsafe call 1733:30 uncheckedGet (node 8537)
-unsafe call 1734:9 uncheckedSet (node 8544)
-unsafe call 1736:24 uncheckedGet (node 8561)
-unsafe call 1740:9 uncheckedSet (node 8577)
-unsafe call 1816:30 uncheckedGet (node 8993)
-unsafe call 1817:9 uncheckedSet (node 9000)
-unsafe call 1819:24 uncheckedGet (node 9017)
-unsafe call 1823:9 uncheckedSet (node 9033)
-unsafe call 1831:9 uncheckedSet (node 9091)
-unsafe call 1833:37 uncheckedGet (node 9121)
-unsafe call 1834:25 uncheckedGet (node 9136)
-unsafe call 1836:25 uncheckedGet (node 9156)
-unsafe call 1836:56 uncheckedGet (node 9164)
-unsafe call 1838:25 uncheckedGet (node 9184)
-unsafe call 1842:9 uncheckedSet (node 9204)
-unsafe call 1843:9 uncheckedSet (node 9214)
-unsafe call 1864:11 uncheckedSet (node 9366)
-unsafe call 1864:57 uncheckedGet (node 9377)
-unsafe call 1865:11 uncheckedSet (node 9384)
-unsafe call 1937:9 uncheckedSet (node 9790)
-unsafe call 1938:9 uncheckedSet (node 9804)
-unsafe call 1939:9 uncheckedSet (node 9820)
-unsafe call 1940:9 uncheckedSet (node 9837)
-unsafe call 1995:34 uncheckedGet (node 10079)
-unsafe call 1995:57 uncheckedGet (node 10085)
-unsafe call 2000:28 uncheckedGet (node 10117)
-unsafe call 2000:57 uncheckedGet (node 10125)
-unsafe call 2019:11 uncheckedSet (node 10253)
-unsafe call 2031:11 uncheckedSet (node 10341)
-unsafe call 2051:11 uncheckedSet (node 10480)
-unsafe call 2084:20 uncheckedGet (node 10634)
-unsafe call 2088:5 uncheckedSet (node 10654)
-unsafe call 2089:5 uncheckedSet (node 10662)
-unsafe call 2192:22 uncheckedGet (node 11246)
-unsafe call 2193:24 uncheckedGet (node 11258)
-unsafe call 2194:24 uncheckedGet (node 11270)
-unsafe call 2195:39 uncheckedGet (node 11290)
-unsafe call 2219:22 uncheckedGet (node 11399)
-unsafe call 2220:24 uncheckedGet (node 11411)
-unsafe call 2221:28 uncheckedGet (node 11427)
-unsafe call 2388:22 uncheckedGet (node 12463)
-unsafe call 2391:24 uncheckedGet (node 12487)
-unsafe call 2395:32 uncheckedGet (node 12519)
-unsafe call 2402:30 uncheckedGet (node 12567)
-unsafe call 2404:24 uncheckedGet (node 12588)
-unsafe call 2408:30 uncheckedGet (node 12617)
-unsafe call 2409:32 uncheckedGet (node 12636)
-unsafe call 2411:49 uncheckedGet (node 12678)
-unsafe call 2416:13 uncheckedSet (node 12730)
-unsafe call 2417:13 uncheckedSet (node 12742)
-unsafe call 2418:13 uncheckedSet (node 12762)
-unsafe call 2419:13 uncheckedSet (node 12782)
-unsafe call 2428:25 uncheckedGet (node 12842)
-unsafe call 2428:56 uncheckedGet (node 12850)
-unsafe call 2430:25 uncheckedGet (node 12870)
-unsafe call 2434:31 uncheckedGet (node 12899)
-unsafe call 2435:32 uncheckedGet (node 12918)
-unsafe call 2437:45 uncheckedGet (node 12958)
-unsafe call 2443:11 uncheckedSet (node 13004)
-unsafe call 2444:11 uncheckedSet (node 13016)
-unsafe call 2445:11 uncheckedSet (node 13036)
-unsafe call 2446:11 uncheckedSet (node 13056)
-unsafe call 2657:27 uncheckedGet (node 14141)
-unsafe call 2662:9 uncheckedSet (node 14165)
-unsafe call 2691:25 uncheckedGet (node 14374)
-unsafe call 2691:53 uncheckedGet (node 14383)
-unsafe call 2703:25 uncheckedGet (node 14474)
-unsafe call 2706:42 uncheckedGet (node 14514)
-unsafe call 2706:67 uncheckedGet (node 14520)
-unsafe call 2707:31 uncheckedGet (node 14541)
-unsafe call 2710:32 uncheckedGet (node 14592)
-unsafe call 2712:43 uncheckedGet (node 14632)
-unsafe call 2729:11 uncheckedSet (node 14750)
-unsafe call 2742:9 uncheckedSet (node 14806)
-unsafe call 2743:9 uncheckedSet (node 14818)
-unsafe call 2744:9 uncheckedSet (node 14838)
-unsafe call 2745:9 uncheckedSet (node 14858)
-unsafe call 2769:7 uncheckedSet (node 15007)
-unsafe call 2843:5 uncheckedSet (node 15229)
-unsafe call 2843:30 uncheckedGet (node 15235)
-unsafe call 3065:22 uncheckedGet (node 16412)
-unsafe call 3120:22 uncheckedGet (node 16702)
-unsafe call 3153:9 uncheckedSet (node 16869)
-unsafe call 3158:32 uncheckedGet (node 16915)
-unsafe call 3177:13 uncheckedSet (node 17054)
-unsafe call 3207:9 uncheckedSet (node 17201)
-unsafe call 3294:9 uncheckedSet (node 17634)
-unsafe call 3323:9 uncheckedSet (node 17807)
-unsafe call 3425:26 uncheckedGet (node 18380)
-unsafe call 3498:26 uncheckedGet (node 18689)
-unsafe call 3538:30 uncheckedGet (node 18993)
-unsafe call 3581:30 uncheckedGet (node 19266)
-unsafe call 3587:22 uncheckedGet (node 19294)
-unsafe call 3810:34 uncheckedGet (node 20234)
-unsafe call 3810:66 uncheckedGet (node 20245)
-unsafe call 3811:35 uncheckedGet (node 20266)
-unsafe call 3811:71 uncheckedGet (node 20279)
-unsafe call 3962:14 wrappingAdd (node 21021)
-unsafe call 3964:22 uncheckedGet (node 21051)
-unsafe call 3970:18 wrappingSub (node 21087)
-unsafe call 3971:13 uncheckedSet (node 21094)
-unsafe call 3972:18 wrappingAdd (node 21110)
-unsafe call 3973:17 uncheckedGet (node 21119)
-unsafe call 3976:20 wrappingSub (node 21152)
-unsafe call 3977:15 uncheckedSet (node 21159)
-unsafe call 3978:20 wrappingAdd (node 21175)
-unsafe call 3979:19 uncheckedGet (node 21184)
-unsafe call 3982:22 wrappingSub (node 21217)
-unsafe call 3983:17 uncheckedSet (node 21224)
-unsafe call 3984:22 wrappingAdd (node 21240)
-unsafe call 3985:21 uncheckedGet (node 21249)
-unsafe call 3992:20 wrappingSub (node 21287)
-unsafe call 3995:19 uncheckedGet (node 21296)
-unsafe call 4007:18 wrappingSub (node 21363)
-unsafe call 4010:17 uncheckedSet (node 21390)
-unsafe call 4011:22 wrappingAdd (node 21406)
-unsafe call 4012:21 uncheckedGet (node 21415)
-unsafe call 4028:20 wrappingSub (node 21508)
-unsafe call 4029:28 uncheckedGet (node 21520)
-unsafe call 4032:22 wrappingSub (node 21555)
-unsafe call 4034:21 uncheckedGet (node 21564)
-unsafe call 4046:20 wrappingSub (node 21630)
-unsafe call 4051:20 wrappingSub (node 21690)
-unsafe call 4061:19 uncheckedGet (node 21723)
-unsafe call 4062:33 wrappingAdd (node 21741)
-unsafe call 4076:24 wrappingAdd (node 21800)
-unsafe call 4077:26 wrappingAdd (node 21809)
-unsafe call 4080:19 uncheckedSet (node 21821)
-unsafe call 4080:41 uncheckedGet (node 21827)
-unsafe call 4081:24 wrappingAdd (node 21836)
-unsafe call 4082:26 wrappingAdd (node 21845)
-unsafe call 4087:41 uncheckedGet (node 21866)
-unsafe call 4092:24 wrappingAdd (node 21927)
-unsafe call 4095:19 uncheckedSet (node 21939)
-unsafe call 4096:24 wrappingAdd (node 21953)
-unsafe call 4103:19 uncheckedSet (node 21982)
-unsafe call 4103:41 uncheckedGet (node 21988)
-unsafe call 4104:24 wrappingAdd (node 21997)
-unsafe call 4105:26 wrappingAdd (node 22006)
-unsafe call 4116:16 wrappingAdd (node 22065)
-unsafe call 4136:28 uncheckedGet (node 22194)
-unsafe call 4172:9 uncheckedSet (node 22358)
-unsafe call 4258:11 uncheckedSet (node 22854)
-unsafe call 4258:33 uncheckedGet (node 22860)
+unsafe call 1276:7 uncheckedSet (node 5812)
+unsafe call 1302:9 uncheckedSet (node 5975)
+unsafe call 1303:9 uncheckedSet (node 5993)
+unsafe call 1304:9 uncheckedSet (node 6020)
+unsafe call 1305:9 uncheckedSet (node 6047)
+unsafe call 1478:21 uncheckedGet (node 6953)
+unsafe call 1479:5 uncheckedSet (node 6960)
+unsafe call 1480:5 uncheckedSet (node 6968)
+unsafe call 1513:24 uncheckedGet (node 7139)
+unsafe call 1526:13 uncheckedGet (node 7200)
+unsafe call 1530:16 uncheckedGet (node 7220)
+unsafe call 1558:14 uncheckedGet (node 7382)
+unsafe call 1631:25 uncheckedGet (node 7811)
+unsafe call 1632:9 uncheckedSet (node 7818)
+unsafe call 1633:9 uncheckedSet (node 7826)
+unsafe call 1680:18 uncheckedGet (node 8146)
+unsafe call 1694:9 uncheckedSet (node 8222)
+unsafe call 1696:37 uncheckedGet (node 8252)
+unsafe call 1697:25 uncheckedGet (node 8267)
+unsafe call 1699:25 uncheckedGet (node 8287)
+unsafe call 1699:56 uncheckedGet (node 8295)
+unsafe call 1701:25 uncheckedGet (node 8315)
+unsafe call 1705:9 uncheckedSet (node 8335)
+unsafe call 1706:9 uncheckedSet (node 8345)
+unsafe call 1716:11 uncheckedSet (node 8434)
+unsafe call 1716:57 uncheckedGet (node 8445)
+unsafe call 1717:11 uncheckedSet (node 8452)
+unsafe call 1721:30 uncheckedGet (node 8474)
+unsafe call 1722:9 uncheckedSet (node 8481)
+unsafe call 1724:24 uncheckedGet (node 8498)
+unsafe call 1728:9 uncheckedSet (node 8514)
+unsafe call 1804:30 uncheckedGet (node 8930)
+unsafe call 1805:9 uncheckedSet (node 8937)
+unsafe call 1807:24 uncheckedGet (node 8954)
+unsafe call 1811:9 uncheckedSet (node 8970)
+unsafe call 1819:9 uncheckedSet (node 9028)
+unsafe call 1821:37 uncheckedGet (node 9058)
+unsafe call 1822:25 uncheckedGet (node 9073)
+unsafe call 1824:25 uncheckedGet (node 9093)
+unsafe call 1824:56 uncheckedGet (node 9101)
+unsafe call 1826:25 uncheckedGet (node 9121)
+unsafe call 1830:9 uncheckedSet (node 9141)
+unsafe call 1831:9 uncheckedSet (node 9151)
+unsafe call 1852:11 uncheckedSet (node 9303)
+unsafe call 1852:57 uncheckedGet (node 9314)
+unsafe call 1853:11 uncheckedSet (node 9321)
+unsafe call 1925:9 uncheckedSet (node 9727)
+unsafe call 1926:9 uncheckedSet (node 9741)
+unsafe call 1927:9 uncheckedSet (node 9757)
+unsafe call 1928:9 uncheckedSet (node 9774)
+unsafe call 1983:34 uncheckedGet (node 10016)
+unsafe call 1983:57 uncheckedGet (node 10022)
+unsafe call 1988:28 uncheckedGet (node 10054)
+unsafe call 1988:57 uncheckedGet (node 10062)
+unsafe call 2007:11 uncheckedSet (node 10190)
+unsafe call 2019:11 uncheckedSet (node 10278)
+unsafe call 2039:11 uncheckedSet (node 10417)
+unsafe call 2072:20 uncheckedGet (node 10571)
+unsafe call 2076:5 uncheckedSet (node 10591)
+unsafe call 2077:5 uncheckedSet (node 10599)
+unsafe call 2180:22 uncheckedGet (node 11183)
+unsafe call 2181:24 uncheckedGet (node 11195)
+unsafe call 2182:24 uncheckedGet (node 11207)
+unsafe call 2183:39 uncheckedGet (node 11227)
+unsafe call 2207:22 uncheckedGet (node 11336)
+unsafe call 2208:24 uncheckedGet (node 11348)
+unsafe call 2209:28 uncheckedGet (node 11364)
+unsafe call 2376:22 uncheckedGet (node 12400)
+unsafe call 2379:24 uncheckedGet (node 12424)
+unsafe call 2383:32 uncheckedGet (node 12456)
+unsafe call 2390:30 uncheckedGet (node 12504)
+unsafe call 2392:24 uncheckedGet (node 12525)
+unsafe call 2396:30 uncheckedGet (node 12554)
+unsafe call 2397:32 uncheckedGet (node 12573)
+unsafe call 2399:49 uncheckedGet (node 12615)
+unsafe call 2404:13 uncheckedSet (node 12667)
+unsafe call 2405:13 uncheckedSet (node 12679)
+unsafe call 2406:13 uncheckedSet (node 12699)
+unsafe call 2407:13 uncheckedSet (node 12719)
+unsafe call 2416:25 uncheckedGet (node 12779)
+unsafe call 2416:56 uncheckedGet (node 12787)
+unsafe call 2418:25 uncheckedGet (node 12807)
+unsafe call 2422:31 uncheckedGet (node 12836)
+unsafe call 2423:32 uncheckedGet (node 12855)
+unsafe call 2425:45 uncheckedGet (node 12895)
+unsafe call 2431:11 uncheckedSet (node 12941)
+unsafe call 2432:11 uncheckedSet (node 12953)
+unsafe call 2433:11 uncheckedSet (node 12973)
+unsafe call 2434:11 uncheckedSet (node 12993)
+unsafe call 2668:27 uncheckedGet (node 14190)
+unsafe call 2673:9 uncheckedSet (node 14214)
+unsafe call 2702:25 uncheckedGet (node 14423)
+unsafe call 2702:53 uncheckedGet (node 14432)
+unsafe call 2714:25 uncheckedGet (node 14523)
+unsafe call 2717:42 uncheckedGet (node 14563)
+unsafe call 2717:67 uncheckedGet (node 14569)
+unsafe call 2718:31 uncheckedGet (node 14590)
+unsafe call 2721:32 uncheckedGet (node 14641)
+unsafe call 2723:43 uncheckedGet (node 14681)
+unsafe call 2740:11 uncheckedSet (node 14799)
+unsafe call 2753:9 uncheckedSet (node 14855)
+unsafe call 2754:9 uncheckedSet (node 14867)
+unsafe call 2755:9 uncheckedSet (node 14887)
+unsafe call 2756:9 uncheckedSet (node 14907)
+unsafe call 2780:7 uncheckedSet (node 15056)
+unsafe call 2854:5 uncheckedSet (node 15278)
+unsafe call 2854:30 uncheckedGet (node 15284)
+unsafe call 3076:22 uncheckedGet (node 16461)
+unsafe call 3131:22 uncheckedGet (node 16751)
+unsafe call 3164:9 uncheckedSet (node 16918)
+unsafe call 3169:32 uncheckedGet (node 16964)
+unsafe call 3188:13 uncheckedSet (node 17103)
+unsafe call 3218:9 uncheckedSet (node 17250)
+unsafe call 3305:9 uncheckedSet (node 17683)
+unsafe call 3334:9 uncheckedSet (node 17856)
+unsafe call 3436:26 uncheckedGet (node 18429)
+unsafe call 3509:26 uncheckedGet (node 18738)
+unsafe call 3549:30 uncheckedGet (node 19042)
+unsafe call 3592:30 uncheckedGet (node 19315)
+unsafe call 3598:22 uncheckedGet (node 19343)
+unsafe call 3821:34 uncheckedGet (node 20283)
+unsafe call 3821:66 uncheckedGet (node 20294)
+unsafe call 3822:35 uncheckedGet (node 20315)
+unsafe call 3822:71 uncheckedGet (node 20328)
+unsafe call 3973:14 wrappingAdd (node 21070)
+unsafe call 3975:22 uncheckedGet (node 21100)
+unsafe call 3981:18 wrappingSub (node 21136)
+unsafe call 3982:13 uncheckedSet (node 21143)
+unsafe call 3983:18 wrappingAdd (node 21159)
+unsafe call 3984:17 uncheckedGet (node 21168)
+unsafe call 3987:20 wrappingSub (node 21201)
+unsafe call 3988:15 uncheckedSet (node 21208)
+unsafe call 3989:20 wrappingAdd (node 21224)
+unsafe call 3990:19 uncheckedGet (node 21233)
+unsafe call 3993:22 wrappingSub (node 21266)
+unsafe call 3994:17 uncheckedSet (node 21273)
+unsafe call 3995:22 wrappingAdd (node 21289)
+unsafe call 3996:21 uncheckedGet (node 21298)
+unsafe call 4003:20 wrappingSub (node 21336)
+unsafe call 4006:19 uncheckedGet (node 21345)
+unsafe call 4018:18 wrappingSub (node 21412)
+unsafe call 4021:17 uncheckedSet (node 21439)
+unsafe call 4022:22 wrappingAdd (node 21455)
+unsafe call 4023:21 uncheckedGet (node 21464)
+unsafe call 4039:20 wrappingSub (node 21557)
+unsafe call 4040:28 uncheckedGet (node 21569)
+unsafe call 4043:22 wrappingSub (node 21604)
+unsafe call 4045:21 uncheckedGet (node 21613)
+unsafe call 4057:20 wrappingSub (node 21679)
+unsafe call 4062:20 wrappingSub (node 21739)
+unsafe call 4072:19 uncheckedGet (node 21772)
+unsafe call 4073:33 wrappingAdd (node 21790)
+unsafe call 4087:24 wrappingAdd (node 21849)
+unsafe call 4088:26 wrappingAdd (node 21858)
+unsafe call 4091:19 uncheckedSet (node 21870)
+unsafe call 4091:41 uncheckedGet (node 21876)
+unsafe call 4092:24 wrappingAdd (node 21885)
+unsafe call 4093:26 wrappingAdd (node 21894)
+unsafe call 4098:41 uncheckedGet (node 21915)
+unsafe call 4103:24 wrappingAdd (node 21976)
+unsafe call 4106:19 uncheckedSet (node 21988)
+unsafe call 4107:24 wrappingAdd (node 22002)
+unsafe call 4114:19 uncheckedSet (node 22031)
+unsafe call 4114:41 uncheckedGet (node 22037)
+unsafe call 4115:24 wrappingAdd (node 22046)
+unsafe call 4116:26 wrappingAdd (node 22055)
+unsafe call 4127:16 wrappingAdd (node 22114)
+unsafe call 4147:28 uncheckedGet (node 22243)
+unsafe call 4183:9 uncheckedSet (node 22407)
+unsafe call 4269:11 uncheckedSet (node 22903)
+unsafe call 4269:33 uncheckedGet (node 22909)
 const DEFLATE_STORE: i32 = 0 [exported]
 const DEFLATE_FAST: i32 = 1 [exported]
 const DEFLATE_DEFAULT: i32 = 6 [exported]
@@ -293,6 +293,7 @@ const INF_S_DONE: i32 = 3
 const INF_TABLE_LITLEN: i32 = 0
 const INF_TABLE_DIST: i32 = 1
 const INF_TABLE_CODELEN: i32 = 2
+const DEFLATE_ERR_LEVEL: i32 = -17 [exported]
 struct DeflateHuffmanScratch (class) size=48 align=8 exported
   field syms: i32[] index=0 offset=0 readonly
   field keys: i32[] index=1 offset=8 readonly
@@ -683,23 +684,17 @@ function Deflater.reset(this: Deflater): void -> @nish.Deflater.reset [exported 
   pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Deflater.compress(this: Deflater, src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 -> @nish.Deflater.compress [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.deflaterStream
   escaping: at len off
-  calls: nish.Deflater.begin nish.Deflater.compressRange nish.Deflater.finish nish.Deflater.flushBits nish.deflateWindow nish.deflateWindowEnd
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.Deflater.begin#0 nish.Deflater.compressRange#0 nish.Deflater.finish#0 nish.Deflater.flushBits#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindow#1 nish.deflateWindowEnd#0 nish.Deflater.compressRange#1
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflateWindow#1 nish.Deflater.compressRange#6 nish.Deflater.flushBits#1
+  calls: nish.deflateWindow nish.deflaterStream
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.deflaterStream#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindow#1 nish.deflaterStream#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflateWindow#1 nish.deflaterStream#4
   stackSites=0 stackLocals=0
-  callee -2:5 deflateWindow -> @nish.deflateWindow
-  callee -1:5 deflateWindow -> @nish.deflateWindow
-  local +3:11 srcEnd: i32 (const)
-  callee +3:25 deflateWindowEnd -> @nish.deflateWindowEnd
-  callee +4:5 Deflater.begin -> @nish.Deflater.begin
-  local +5:11 end: i32 (const)
-  callee +5:22 Deflater.compressRange -> @nish.Deflater.compressRange
-  callee +6:5 Deflater.finish -> @nish.Deflater.finish
-  callee +15:12 Deflater.flushBits -> @nish.Deflater.flushBits
+  callee +0:5 deflateWindow -> @nish.deflateWindow
+  callee +1:5 deflateWindow -> @nish.deflateWindow
+  callee +2:12 deflaterStream -> @nish.deflaterStream
 function Deflater.begin(this: Deflater, start: i32): void -> @nish.Deflater.begin [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -1201,6 +1196,23 @@ function Deflater.writeSymbols(this: Deflater, lc: i32[], ll: i32[], dc: i32[], 
   local +18:15 dx: i32 (const)
   local +20:15 c4: i32 (const)
   callee +41:12 Deflater.putBits -> @nish.Deflater.putBits
+function deflaterStream(d: Deflater, src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 -> @nish.deflaterStream
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Deflater.reset
+  escaping: at len off
+  calls: nish.Deflater.begin nish.Deflater.compressRange nish.Deflater.finish nish.Deflater.flushBits nish.Deflater.reset nish.deflateWindowEnd
+  pointer d: size=264 writesThrough=true captured=false passedTo=nish.Deflater.reset#0 nish.Deflater.begin#0 nish.Deflater.compressRange#0 nish.Deflater.finish#0 nish.Deflater.flushBits#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindowEnd#0 nish.Deflater.compressRange#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.Deflater.compressRange#6 nish.Deflater.flushBits#1
+  stackSites=0 stackLocals=0
+  callee +0:3 Deflater.reset -> @nish.Deflater.reset
+  local +1:9 srcEnd: i32 (const)
+  callee +1:23 deflateWindowEnd -> @nish.deflateWindowEnd
+  callee +2:3 Deflater.begin -> @nish.Deflater.begin
+  local +3:9 end: i32 (const)
+  callee +3:20 Deflater.compressRange -> @nish.Deflater.compressRange
+  callee +4:3 Deflater.finish -> @nish.Deflater.finish
+  callee +13:10 Deflater.flushBits -> @nish.Deflater.flushBits
 function fixedDeflateBound(n: i32): i32 -> @nish.fixedDeflateBound [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -1719,16 +1731,14 @@ function Inflater.lookup(this: Inflater, t: InflateTable, kind: i32, entries: i3
   local +22:13 sub: i32 (const)
   callee +25:14 Inflater.slowDecode -> @nish.Inflater.slowDecode
 function Inflater.decompress(this: Inflater, src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 -> @nish.Inflater.decompress [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: at len limit off
-  calls: nish.Inflater.inflateAll nish.Inflater.reset nish.deflateWindow nish_panic
+  escaping: at limit off
+  calls: nish.Inflater.inflateAll nish.Inflater.reset
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.Inflater.reset#0 nish.Inflater.inflateAll#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindow#1 nish.Inflater.inflateAll#1
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflateWindow#1 nish.Inflater.inflateAll#4
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.Inflater.inflateAll#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.Inflater.inflateAll#4
   stackSites=0 stackLocals=0
-  callee -10:5 deflateWindow -> @nish.deflateWindow
-  callee -9:5 deflateWindow -> @nish.deflateWindow
   local +3:11 after: i32 (const)
   local +4:11 room: i32 (const)
   local +9:11 inGap: i32 (const)
@@ -1741,17 +1751,18 @@ function Inflater.decompress(this: Inflater, src: u8[], off: i32, len: i32, out:
   callee +25:20 Inflater.inflateAll -> @nish.Inflater.inflateAll
   local +26:11 pos: i32 (const)
 function deflateCompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 -> @nish.deflateCompress [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Deflater.compress
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.deflaterStream
   escaping: at len level off
-  calls: nish.Deflater.compress nish.Deflater.constructor
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.Deflater.compress#1
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.Deflater.compress#4
+  calls: nish.Deflater.constructor nish.deflateWindowEnd nish.deflaterStream
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindowEnd#0 nish.deflaterStream#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflaterStream#4
   stackSites=1 stackLocals=0
-  callee +0:3 Deflater.compress -> @nish.Deflater.compress
-  callee +0:3 new Deflater -> @nish.Deflater.constructor
+  callee +0:7 deflateWindowEnd -> @nish.deflateWindowEnd
+  callee +3:10 deflaterStream -> @nish.deflaterStream
+  callee +3:25 new Deflater -> @nish.Deflater.constructor
 function deflateDecompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 -> @nish.deflateDecompress [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Inflater.decompress
   escaping: at len limit off
   calls: nish.Inflater.constructor nish.Inflater.decompress
@@ -2020,14 +2031,14 @@ function skipJsonPlain(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonPlain 
   callee +1:10 skipJsonPlainWalk -> @nish.skipJsonPlainWalk
   callee +1:31 bytesRunStart -> @nish.bytesRunStart
 function copyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void -> @nish.copyBytes [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tryCopyBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyBytesWalk
   escaping: at count from
-  calls: nish.tryCopyBytes nish_panic
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
+  calls: nish.copyBytesWalk nish_panic
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyBytesWalk#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.copyBytesWalk#2
   stackSites=0 stackLocals=0
-  callee +0:8 tryCopyBytes -> @nish.tryCopyBytes
+  callee +0:3 copyBytesWalk -> @nish.copyBytesWalk
 function tryCopyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): boolean -> @nish.tryCopyBytes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.copyBytesWalk
@@ -2737,11 +2748,11 @@ unsafe call 140:11 uncheckedSet (node 807)
 unsafe call 140:44 uncheckedGet (node 817)
 unsafe call 277:9 uncheckedGet (node 1492)
 unsafe call 277:42 uncheckedGet (node 1507)
-unsafe call 332:19 uncheckedGet (node 1736)
-unsafe call 334:19 uncheckedGet (node 1753)
-unsafe call 336:19 uncheckedGet (node 1772)
-unsafe call 338:19 uncheckedGet (node 1791)
-unsafe call 343:19 uncheckedGet (node 1819)
+unsafe call 341:19 uncheckedGet (node 1771)
+unsafe call 343:19 uncheckedGet (node 1788)
+unsafe call 345:19 uncheckedGet (node 1807)
+unsafe call 347:19 uncheckedGet (node 1826)
+unsafe call 352:19 uncheckedGet (node 1854)
 const CRC32_POLY: i64 = 3988292384
 const CRC32_TABLE_SIZE: i32 = 2048
 const CRC32_BRAIDS: i32 = 5
@@ -2848,14 +2859,14 @@ function crc32Walk(t: u32[], bt: u32[], crc: u32, buf: u8[], off: i32, len: i32)
   local +73:9 whole: i32 (const)
   callee +75:9 crc32Step -> @nish.crc32Step
   callee +75:25 checksumLoad64 -> @nish.checksumLoad64
-function crc32(buf: u8[], off: i32, len: i32): u32 -> @nish.crc32 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: len off
-  calls: nish.Crc32.constructor nish.Crc32.update
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Crc32.update#2
+function crc32(buf: u8[], off: i32, len: i32): i64 -> @nish.crc32 [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.Crc32.constructor nish.Crc32.ofRange
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Crc32.ofRange#1
   stackSites=1 stackLocals=0
-  callee +0:62 Crc32.update -> @nish.Crc32.update
-  callee +0:62 new Crc32 -> @nish.Crc32.constructor
+  callee +0:10 Crc32.ofRange -> @nish.Crc32.ofRange
+  callee +0:10 new Crc32 -> @nish.Crc32.constructor
 function adler32Update(adler: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.adler32Update [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: adler len off
@@ -2875,13 +2886,13 @@ function adler32Walk(adler: u32, buf: u8[], off: i32, len: i32): u32 -> @nish.ad
   local +4:9 end: i32 (const)
   local +6:11 reach: i64 (const)
   local +7:11 stop: i32 (const)
-function adler32(buf: u8[], off: i32, len: i32): u32 -> @nish.adler32 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+function adler32(buf: u8[], off: i32, len: i32): i64 -> @nish.adler32 [exported]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: len off
-  calls: nish.adler32Update
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Update#1
+  calls: nish.adler32Walk
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.adler32Walk#1
   stackSites=0 stackLocals=0
-  callee +0:64 adler32Update -> @nish.adler32Update
+  callee +0:16 adler32Walk -> @nish.adler32Walk
 function adler32Range(buf: u8[], off: i32, end: i32): i64 -> @nish.adler32Range [exported]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: off
@@ -2944,12 +2955,13 @@ function ZlibCompressor.compress(this: ZlibCompressor, src: u8[], off: i32, len:
   local -2:9 flg: i32 (let)
   local +2:11 end: i32 (const)
   callee +2:22 Deflater.compress -> @nish.Deflater.compress
-  local +9:11 a: u32 (const)
-  callee +9:20 adler32 -> @nish.adler32
-  local +10:11 e1: i32 (const)
-  local +11:11 e2: i32 (const)
-  local +12:11 e3: i32 (const)
-  local +13:11 m: i32 (const)
+  local +9:11 a64: i64 (const)
+  callee +9:22 adler32 -> @nish.adler32
+  local +15:11 a: u32 (const)
+  local +16:11 e1: i32 (const)
+  local +17:11 e2: i32 (const)
+  local +18:11 e3: i32 (const)
+  local +19:11 m: i32 (const)
 function ZlibDecompressor.constructor(this: ZlibDecompressor): void -> @nish.ZlibDecompressor.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Inflater.constructor nish_alloc_struct

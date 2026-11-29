@@ -25,7 +25,7 @@ the collections code it uses keep panic sites no proof removes yet, and
 they will build under the default once the standard library is made
 panic-free.
 
-<!-- allow-panics: calls `std/crypto/pki-roots.ts` code that keeps panic sites, and `std/crypto/pki.ts` code that reaches those of `std/crypto/sha256.ts` and `std/crypto/sha512.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/crypto/pki.ts` code that reaches the panic sites of `std/crypto/sha512.ts` that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { PkiRoots, pkiLoadSystemRoots } from "nish/crypto/pki-roots";

@@ -25,6 +25,7 @@ import {
   HTTP1_E_TRAILER_LIMIT,
   HTTP1_E_TRUNCATED,
   HTTP1_E_VERSION,
+  HTTP1_E_WINDOW,
   HTTP1_INFORMATIONAL,
   HTTP1_MAX_CHUNK_LINE,
   HTTP1_MAX_INFORMATIONAL,
@@ -386,7 +387,7 @@ class Http1ResponseParser
 | `buffered(): i32` | How many bytes were fed and not consumed yet. |
 | `expect(methodWasHead: boolean, wasConnect: boolean): void` | Says what the request this response answers was: a response to HEAD has no body, and a 2xx to CONNECT is a tunnel. It takes effect only while the parser waits for a response's first status line, and the parser forgets it after that response's `HTTP1_END`; anywhere else it does nothing, so a pipelining caller says it once per response, after the last one's end. |
 | `expectUpgrade(): void` | Says the request this response answers asked to switch protocols (it was written by `http1UpgradeRequestHead`), so a 101 is that switch: the parser answers `HTTP1_HEAD` with its status and fields readable, `HTTP1_END`, and then `HTTP1_UPGRADE`, and `tunnelBytes()` answers what was fed past the head. Any other status is read as it would be without it. It is said after `expect`, which clears it, and like `expect` it takes effect only while the parser waits for a response's first status line. Without it a 101 is refused with `HTTP1_E_SWITCH`: a server may not switch a connection whose client never asked. |
-| `feed(data: u8[], off: i32, len: i32): void` | Appends `data[off .. off + len)` to the input. A window outside `data` panics. After `finish()`, or once the parser has closed or refused, the input is dropped; in a tunnel it is kept for `tunnelBytes()`. Input that would leave more than 2^30 bytes fed and not read is refused with `HTTP1_E_MEMORY_LIMIT`. |
+| `feed(data: u8[], off: i32, len: i32): void` | Appends `data[off .. off + len)` to the input. A window outside `data` is refused with `HTTP1_E_WINDOW`, as final as any refusal, whatever the parser's state, except that a parser that has already refused keeps its first error. After `finish()`, or once the parser has closed or refused, the input is dropped; in a tunnel it is kept for `tunnelBytes()`. Input that would leave more than 2^30 bytes fed and not read is refused with `HTTP1_E_MEMORY_LIMIT`. |
 | `fieldName(i: i32): string` | Field `i`'s name, in lowercase, as a fresh string. |
 | `fields(): i32` | How many fields the response last read has; trailers are not kept. |
 | `fieldsAsSpans(): void` | Stops filling `names`, `values` and `reason`, which then stay empty: a response's fields are read through `fields()`, `fieldName`, `fieldValue`, `reasonText` and `header`, which make a string only when asked. A parser kept for many responses allocates nothing per response this way. |
@@ -576,6 +577,15 @@ phrase and fields.
 `HTTP1_E_VERSION: i32`
 
 `error`: the response's HTTP major version is not 1.
+
+</scalar-card>
+
+<scalar-card title="19" icon="phosphor/regular/hash">
+
+`HTTP1_E_WINDOW: i32`
+
+`error`: a `feed` whose window `data[off .. off + len)` is not inside
+`data`, a mistake of the program rather than of the server.
 
 </scalar-card>
 

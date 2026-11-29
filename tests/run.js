@@ -3610,6 +3610,156 @@ if (!only || "spawn_fds".includes(only)) {
   )
 }
 
+// `misuse` from `nish:panic`, by how its import is spelled and by what a
+// module's own `misuse` is not. `--emit-ts` renames every `misuse` specifier
+// to `nish/runtime`'s `panic` (`misuseImports` in src/emit-ts-edits.ts) and
+// writes the calls as spelled, so the module runs under Node and stops as
+// `panic` does. An alias ends a path and is an allowed site, so a caller of a
+// certain `misuse` lists none; a function named `misuse` is an ordinary call
+// on both counts, and `--emit-ts` does not take it for the builtin and stub
+// the generic bodies that call it.
+if (!only || "misuse".includes(only)) {
+  const dir = path.join(buildDir, "misuse-checks")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const write = (name, text) => {
+    const file = path.join(dir, name)
+    fs.writeFileSync(file, text)
+    return file
+  }
+  const pickBody = (name, call) =>
+    `export const ${name} = (mode: i32): i32 => {\n  if (mode === 0) return 10;\n  ${call}("${name}: mode is 0");\n};\n`
+
+  write("plain.ts", `import { misuse } from "nish:panic";\n\n${pickBody("pickPlain", "misuse")}`)
+  write("renamed.ts", `import { misuse as bad } from "nish:panic";\n\n${pickBody("pickRenamed", "bad")}`)
+  const entry = write(
+    "app.ts",
+    'import { misuse, misuse as worse } from "nish:panic";\n' +
+      'import { pickPlain } from "./plain";\n' +
+      'import { pickRenamed } from "./renamed";\n\n' +
+      pickBody("pickBoth", "misuse") +
+      pickBody("pickWorse", "worse") +
+      "\nexport const main = (): i32 => {\n" +
+      "  console.log(pickPlain(0) + pickRenamed(0) + pickBoth(0) + pickWorse(0));\n" +
+      "  console.log(pickRenamed(1));\n  return 0;\n};\n"
+  )
+  const emitted = path.join(dir, "emitted")
+  const ts = spawnNish([entry, "--emit-ts", emitted], { cwd: root, encoding: "utf8" })
+  const panicImport = (name) => {
+    const file = path.join(emitted, name)
+    const text = ts.status === 0 && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+    return text.split("\n").filter((line) => line.includes("panic"))
+  }
+  const imports = {
+    "plain.ts": 'import { panic as misuse } from "nish/runtime";',
+    "renamed.ts": 'import { panic as bad } from "nish/runtime";',
+    "app.ts": 'import { panic as misuse, panic as worse } from "nish/runtime";',
+  }
+  for (const [name, want] of Object.entries(imports)) {
+    check(
+      `misuse: --emit-ts writes ${name}'s nish:panic import as ${want}`,
+      JSON.stringify(panicImport(name)) === JSON.stringify([want]),
+      `exit ${ts.status}\n${ts.stderr}\n${panicImport(name).join("\n")}`
+    )
+  }
+  const run = spawnSync("node", [...emitTsNodeFlags, path.join(emitted, "entry.ts")], { cwd: root, encoding: "utf8" })
+  check(
+    "misuse: the --emit-ts module runs under Node and a broken contract stops it as panic does",
+    run.status === 1 && run.stdout === "40\n" && run.stderr.includes("pickRenamed: mode is 0"),
+    shown(run)
+  )
+
+  const alias = write(
+    "alias.ts",
+    'import { misuse as m } from "nish:panic";\n\n' + pickBody("pick", "m") + "\nexport const main = (): i32 => pick(2);\n"
+  )
+  const aliasPanics = path.join(dir, "alias.panics.json")
+  const aliased = spawnNish([alias, "-o", path.join(dir, "alias.ll"), "--deny-panics", "--emit-panics", aliasPanics], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  const sites = (file) =>
+    fs.existsSync(file) ? Object.fromEntries(JSON.parse(fs.readFileSync(file, "utf8")).functions.map((f) => [f.name, f.panics])) : {}
+  const aliasSites = aliased.status === 0 ? sites(aliasPanics) : {}
+  check(
+    "misuse: an alias of misuse ends a path and is an allowed site, and a caller of a certain one lists none",
+    aliased.status === 0 &&
+      JSON.stringify(aliasSites.pick) === '[{"kind":"misuse","line":5,"column":3,"allowed":true}]' &&
+      JSON.stringify(aliasSites.main) === "[]",
+    `${shown(aliased)}\n${JSON.stringify(aliasSites)}`
+  )
+
+  const ordinary = write(
+    "ordinary.ts",
+    "const misuse = (message: string): i32 => message.length;\n\n" +
+      pickBody("pick", "misuse") +
+      "\nexport const main = (): i32 => pick(0);\n"
+  )
+  const notEnded = spawnNish([ordinary, "-o", path.join(dir, "ordinary.ll")], { cwd: root, encoding: "utf8" })
+  check(
+    "misuse: a path that ends in a module's own misuse has not ended",
+    notEnded.status === 1 && notEnded.stderr.includes("must return a value of type i32 on every path"),
+    shown(notEnded)
+  )
+  const own = write(
+    "own.ts",
+    "const misuse = (message: string): void => {\n  panic(message);\n};\n\n" +
+      "const pick = (mode: i32): i32 => {\n  if (mode !== 0) misuse(\"pick: mode is 0\");\n  return 10;\n};\n\n" +
+      "export const main = (): i32 => pick(0);\n"
+  )
+  const ownPanics = path.join(dir, "own.panics.json")
+  const owned = spawnNish([own, "-o", path.join(dir, "own.ll"), "--allow-panics", "--emit-panics", ownPanics], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  const ownSites = owned.status === 0 ? sites(ownPanics) : {}
+  check(
+    "misuse: a call to a module's own misuse is an ordinary call, not an allowed site",
+    owned.status === 0 &&
+      !JSON.stringify(ownSites).includes('"misuse","line"') &&
+      JSON.stringify(ownSites.pick) === '[{"kind":"call","line":6,"column":19,"callee":"misuse","via":"panic"}]',
+    `${shown(owned)}\n${JSON.stringify(ownSites)}`
+  )
+
+  const generic = write(
+    "generic.ts",
+    "const misuse = (message: string): i32 => message.length;\n\n" +
+      'const viaMisuse = <T>(x: T): i32 => {\n  return misuse("never");\n};\n\n' +
+      'class Box<T> {\n  viaMisuse(): i32 {\n    return misuse("never");\n  }\n}\n\n' +
+      'export const main = (): i32 => {\n  console.log(misuse("four"));\n  return 0;\n};\n'
+  )
+  const genericOut = path.join(dir, "generic-emitted")
+  const gts = spawnNish([generic, "--emit-ts", genericOut], { cwd: root, encoding: "utf8" })
+  const genericFile = path.join(genericOut, "generic.ts")
+  const genericText = gts.status === 0 && fs.existsSync(genericFile) ? fs.readFileSync(genericFile, "utf8") : ""
+  check(
+    "misuse: --emit-ts writes a generic body that calls a module's own misuse as spelled, not as a stub",
+    genericText.split('return misuse("never");').length === 3 && !genericText.includes("a generic no instance reaches"),
+    `exit ${gts.status}\n${gts.stderr}\n${genericText}`
+  )
+
+  const astRun = spawnNish([alias, "--emit-ast", "--deny-misuse"], { cwd: root, encoding: "utf8" })
+  check(
+    "misuse: --emit-ast refuses --deny-misuse, which reports on a checked program, with exit 2",
+    astRun.status === 2 && astRun.stderr.includes("`--deny-misuse` reports on a checked program"),
+    shown(astRun)
+  )
+
+  const misuseCase = path.join(root, "tests/cases/misuse_panic.ts")
+  const irOf = (extra) => {
+    const out = path.join(dir, `misuse_panic${extra.length}.ll`)
+    const built = spawnNish([misuseCase, "-o", out, "--allow-panics", ...extra], { cwd: root, encoding: "utf8" })
+    return built.status === 0 && fs.existsSync(out) ? fs.readFileSync(out, "utf8") : `exit ${built.status}\n${built.stderr}`
+  }
+  const irPlain = irOf([])
+  const irDenied = irOf(["--deny-misuse"])
+  check(
+    "misuse: --deny-misuse changes only the check: misuse_panic's IR is byte-identical with and without it",
+    irPlain.startsWith("; ") && irPlain === irDenied,
+    `${irPlain.slice(0, 400)}\n---\n${irDenied.slice(0, 400)}`
+  )
+}
+
 // `netMss` where there is no socket to ask. Under the prelude it throws, naming
 // itself, as the other `nish:net` calls do; a `wasm32` build compiles it to
 // the constant -1, with no runtime symbol for the freestanding link to miss,
@@ -7200,24 +7350,41 @@ if (dealtHere("stdPanics")) {
   const mismatches = residualMismatches(sites.values(), residual)
   check(
     `std-panics: in every module with a residual entry, the counted sites are its entries, by function and kind`,
-    unreported.length === 0 && residual.length > 0 && mismatches.length === 0,
+    unreported.length === 0 && mismatches.length === 0,
     `${residual.length} entries in ${residualModules.length} modules\n${mismatches.join("\n")}\nA site fixed takes its entry off; a site left gets one, with its reason and record.`
   )
   // The comparison itself fails both ways: on a site its entries do not list
   // (one fabricated extra site in the first entry's function), and on an entry
   // that lists one site more than the code has (the first entry's first kind
-  // counted one too high).
-  const extra = residual.length > 0 ? { module: residual[0].module, function: residual[0].function, kind: "index" } : null
+  // counted one too high). With no entry left (S7b cleared std/crypto/aes.ts,
+  // the last module that had one), the entries are made up from the counted
+  // sites of the first module with a site of another kind than panic, so the
+  // comparison is still run both ways.
+  const fixtureModule = [...sites.values()].find((site) => site.kind !== "panic")?.module
+  const fixtureSites = {}
+  for (const site of sites.values()) {
+    if (site.kind !== "panic" && site.module === fixtureModule) {
+      fixtureSites[site.function] ??= {}
+      fixtureSites[site.function][site.kind] = (fixtureSites[site.function][site.kind] ?? 0) + 1
+    }
+  }
+  const entries =
+    residual.length > 0
+      ? residual
+      : Object.entries(fixtureSites).map(([fn, kinds]) => ({ module: fixtureModule, function: fn, sites: kinds }))
+  const extra = entries.length > 0 ? { module: entries[0].module, function: entries[0].function, kind: "index" } : null
   check(
     `std-panics: the residual comparison fails on one site its entries do not list`,
-    extra !== null && residualMismatches([...sites.values(), extra], residual).length === 1,
+    extra !== null &&
+      residualMismatches(sites.values(), entries).length === 0 &&
+      residualMismatches([...sites.values(), extra], entries).length === 1,
     "residualMismatches did not report a fabricated extra site"
   )
-  const [overKind, overCount] = Object.entries(residual[0]?.sites ?? {})[0] ?? []
+  const [overKind, overCount] = Object.entries(entries[0]?.sites ?? {})[0] ?? []
   const overListed =
     overKind === undefined
       ? null
-      : [{ ...residual[0], sites: { ...residual[0].sites, [overKind]: overCount + 1 } }, ...residual.slice(1)]
+      : [{ ...entries[0], sites: { ...entries[0].sites, [overKind]: overCount + 1 } }, ...entries.slice(1)]
   check(
     `std-panics: the residual comparison fails on an entry that lists one site more than the code has`,
     overListed !== null && residualMismatches(sites.values(), overListed).length === 1,
@@ -7246,7 +7413,7 @@ if (dealtHere("stdPanics")) {
   )
   check(
     `std-panics: every residual entry says why, and its docs/security record exists and names its function`,
-    residual.length > 0 && badRecords.length === 0,
+    badRecords.length === 0,
     badRecords.map((r) => `${r.module} ${r.function}: no reason, or ${r.record} is missing or does not name it`).join("\n")
   )
   const rewritten = rewrittenStdPanics(baseline, sites.size, explicit, baseline.modules)
@@ -23585,7 +23752,7 @@ if (dealtHere("simd")) {
           "      b[i] = toU8(i * seed + (i >> 3))",
           "    }",
           "  }",
-          "  return toI64(crc32(b, 0, n))",
+          "  return crc32(b, 0, n)",
           "}",
           "",
         ].join("\n")

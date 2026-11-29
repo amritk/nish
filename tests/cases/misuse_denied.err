@@ -1,0 +1,2 @@
+misuse_denied.ts:8:3: error: `misuse` may panic here
+`misuse` stops the program, and `--deny-misuse` refuses it

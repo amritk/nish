@@ -10,7 +10,8 @@
 // Every shape is read exactly, and anything else is no contract: the guard's
 // check is then followed as any call's is.
 
-import { declaresName, shadowsGuardName } from "./checker"
+import { isGuardPanic } from "./caller-contract"
+import { declaresName } from "./checker"
 import { isAssignmentOperator } from "./emit-util"
 import { FLAG_ASYNC, FLAG_CONST, FLAG_GENERATOR, Node, NodeKind } from "./nodes"
 import { CheckedProgram, FunctionSig, ROLE_CONSTRUCTOR, ROLE_FUNCTION, ROLE_METHOD } from "./program"
@@ -226,16 +227,16 @@ const isFaultPure = (program: CheckedProgram, sig: FunctionSig, open: FunctionSi
   return pure
 }
 
-/** `{ panic(message) }`, the builtin. */
+/** `{ panic(message) }` or `{ misuse(message) }`, the builtins (`isGuardPanic`). */
 const isPanicOf = (program: CheckedProgram, node: Node, fault: string): boolean => {
-  if (node.kind !== NodeKind.Block || node.children.length !== 1 || shadowsGuardName(program, "panic")) {
+  if (node.kind !== NodeKind.Block || node.children.length !== 1) {
     return false
   }
   const stmt = node.children[0]
   return (
     stmt.kind === NodeKind.ExprStmt &&
     stmt.children[0].kind === NodeKind.Call &&
-    faultIsName(stmt.children[0].children[0], "panic") &&
+    isGuardPanic(program, stmt.children[0].children[0]) &&
     stmt.children[0].children[1].children.length === 1 &&
     faultIsName(stmt.children[0].children[1].children[0], fault)
   )
@@ -590,9 +591,8 @@ const leaves = (program: CheckedProgram, node: Node): boolean => {
   return (
     last.kind === NodeKind.ExprStmt &&
     last.children[0].kind === NodeKind.Call &&
-    faultIsName(last.children[0].children[0], "panic") &&
-    program.nodeCallees[last.children[0].id] === null &&
-    !shadowsGuardName(program, "panic")
+    isGuardPanic(program, last.children[0].children[0]) &&
+    program.nodeCallees[last.children[0].id] === null
   )
 }
 

@@ -68,18 +68,14 @@
               "exported": true,
               "capabilities": [],
               "witnesses": {},
-              "panics": [
-                { "kind": "call", "at": "std/text.ts:961:3", "callee": "shiftTextAsciiRange", "via": "slice" }
-              ]
+              "panics": []
             },
             {
               "name": "asciiUpper",
               "exported": true,
               "capabilities": [],
               "witnesses": {},
-              "panics": [
-                { "kind": "call", "at": "std/text.ts:947:3", "callee": "shiftTextAsciiRange", "via": "slice" }
-              ]
+              "panics": []
             },
             {
               "name": "codePointLength",
@@ -236,7 +232,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/text.ts:483:5", "proven": false },
+                { "kind": "overflow", "at": "std/text.ts:482:21", "proven": true },
+                { "kind": "panic", "at": "std/text.ts:483:5", "proven": true },
                 { "kind": "oom", "at": "std/text.ts:487:12", "allowed": true },
                 { "kind": "oom", "at": "std/text.ts:514:5", "allowed": true },
                 { "kind": "overflow", "at": "std/text.ts:515:5", "proven": true },

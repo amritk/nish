@@ -85,6 +85,16 @@ export const isUnsafeExport = (name: string): boolean =>
   name === "cErrno"
 
 /**
+ * `nish:panic`: `misuse(message)`, a panic its author meant, for a caller's
+ * misuse of an API that a fixed program never reaches. It lowers and exits
+ * as `panic` does; the no-panic scope lists it as allowed, the way it lists
+ * an `unchecked` access, because the import is the opt-in, unless
+ * `--deny-misuse` (`src/panics.ts`). Reached only through an import
+ * (`checkBuiltinFunction` refuses the global spelling).
+ */
+export const PANIC_SPECIFIER: string = "nish:panic"
+
+/**
  * `nish:simd` (WP38 S3, docs/LANGUAGE.md, "Vectors"): the six 128-bit vector
  * types and the functions over them. Unlike every other builtin module its
  * names are not renames of globals: a vector type is spelled, and a vector
@@ -261,11 +271,12 @@ export const isNishModule = (specifier: string): boolean =>
   specifier === ASYNC_SPECIFIER ||
   specifier === unsafeModule() ||
   specifier === COMPACT_SPECIFIER ||
+  specifier === PANIC_SPECIFIER ||
   isNishSourceModule(specifier)
 
 /** Every module name, for the diagnostic that lists them. */
 export const nishModuleNames = (): string =>
-  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}`
+  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}, ${PANIC_SPECIFIER}`
 
 /**
  * `nish:secret`: key material and the rules that keep it in (docs/LANGUAGE.md,
@@ -323,6 +334,9 @@ export const nishModuleExports = (specifier: string): string => {
   }
   if (specifier === COMPACT_SPECIFIER) {
     return "Compact, Wide"
+  }
+  if (specifier === PANIC_SPECIFIER) {
+    return "misuse"
   }
   return "write, writeError, writeBytes, panic"
 }
@@ -665,6 +679,9 @@ export const nishExport = (specifier: string, name: string): BuiltinExport | nul
   }
   if (specifier === COMPACT_SPECIFIER) {
     return isCompactExport(name) ? new BuiltinExport("", name, false) : null
+  }
+  if (specifier === PANIC_SPECIFIER) {
+    return name === "misuse" ? new BuiltinExport("", name, false) : null
   }
   return null
 }

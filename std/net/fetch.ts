@@ -82,7 +82,7 @@
  *
  * Written from RFC 9110 and RFC 9112, not ported from another implementation.
  */
-import { base64Encode } from "nish/base64"
+import { base64EncodeIfFits } from "nish/base64"
 import { tryCopyBytes } from "nish/bytes"
 import {
   HTTP1_BODY,
@@ -1815,7 +1815,7 @@ const httpClientProxyUrl = (text: string): Url | null => {
 /**
  * The `Proxy-Authorization` value for a proxy URL's userinfo, `Basic` and
  * the decoded `user:password` in base64; "" when it has none; null when
- * either half is not valid percent-encoding.
+ * either half is not valid percent-encoding or the pair is too long to encode.
  */
 const httpClientProxyAuth = (proxy: Url): string | null => {
   if (proxy.username === "" && proxy.password === "") {
@@ -1826,7 +1826,26 @@ const httpClientProxyAuth = (proxy: Url): string | null => {
   if (user === null || password === null) {
     return null
   }
-  return "Basic " + base64Encode(httpFieldBytes(user + ":" + password))
+  // Encoded here, not by `base64Encode`, so that a credential too long to
+  // encode, past 1,610,612,733 bytes, answers null instead of panicking.
+  const field: u8[] = httpFieldBytes(user + ":" + password)
+  if (field.length > 1610612733) {
+    return null
+  }
+  const n: i32 = toI32(field.length)
+  if (n < 0 || n > 1610612733) {
+    return null
+  }
+  // Not negative for that `n`; the test is what lets the compiler see it.
+  const length: i32 = toI32((n + 2) / 3) * 4
+  if (length < 0) {
+    return null
+  }
+  const out: u8[] = new Array<u8>(length)
+  if (base64EncodeIfFits(field, 0, n, out, 0) < 0) {
+    return null
+  }
+  return "Basic " + String.fromBytes(out, 0, toI32(out.length))
 }
 
 /** The first value of the field `name`, in any case, from parallel name and value lists; null when there is none. */
@@ -1990,7 +2009,10 @@ const httpClientConnectHead = (host: string, port: i32, proxy: Url, fault: HttpC
   const values: string[] = [authority]
   const auth: string | null = httpClientProxyAuth(proxy)
   if (auth === null) {
-    fault.fail(HTTP_E_PROXY, "the proxy's user name or password is not valid percent-encoding")
+    fault.fail(
+      HTTP_E_PROXY,
+      "the proxy's user name or password is not valid percent-encoding, or too long to encode"
+    )
     return null
   }
   if (auth !== "") {
@@ -2223,7 +2245,10 @@ const httpClientRequestHead = (
     const proxy: Url | null = httpClientProxyUrl(httpProxy)
     const auth: string | null = proxy !== null ? httpClientProxyAuth(proxy) : ""
     if (auth === null) {
-      fault.fail(HTTP_E_PROXY, "the proxy's user name or password is not valid percent-encoding")
+      fault.fail(
+        HTTP_E_PROXY,
+        "the proxy's user name or password is not valid percent-encoding, or too long to encode"
+      )
       return null
     }
     if (auth !== "" && !hasProxyAuth) {
@@ -2526,7 +2551,8 @@ export class FetchPool {
       if (fd < 0 || routes[i] !== route) {
         continue
       }
-      const quiet: boolean = netRead(fd, this.probe, HTTP_CLIENT_ZERO, 1) === HTTP_CLIENT_WOULD_BLOCK
+      const probe: u8[] = this.probe
+      const quiet: boolean = probe.length > 0 && netRead(fd, probe, 0, 1) === HTTP_CLIENT_WOULD_BLOCK
       // Re-said after the read, which the prover takes as a write to any array.
       if (quiet && i < toI32(fds.length) && i < toI32(routes.length)) {
         fds[i] = -1
@@ -2799,7 +2825,14 @@ const httpClientReadRawAsync = async (conn: HttpClientConn, want: i32): Promise<
   if (conn.overdue()) {
     return -1
   }
-  let n: i32 = netRead(conn.fd, conn.rbuf, HTTP_CLIENT_ZERO, want)
+  // Every caller asks for at most `HTTP_CLIENT_READ_BYTES`, the buffer's
+  // size; tested before each read, as `readRaw` does, since an `await`
+  // takes what the prover knew of the length.
+  if (want < 0 || want > toI32(conn.rbuf.length)) {
+    conn.fault.fail(HTTP_E_IO, "a read asked for more than the read buffer holds")
+    return -1
+  }
+  let n: i32 = netRead(conn.fd, conn.rbuf, 0, want)
   while (n === HTTP_CLIENT_WOULD_BLOCK) {
     const ready = await httpClientWaitPeerAsync(conn, false)
     if (!ready) {
@@ -2808,7 +2841,11 @@ const httpClientReadRawAsync = async (conn: HttpClientConn, want: i32): Promise<
     if (conn.overdue()) {
       return -1
     }
-    n = netRead(conn.fd, conn.rbuf, HTTP_CLIENT_ZERO, want)
+    if (want < 0 || want > toI32(conn.rbuf.length)) {
+      conn.fault.fail(HTTP_E_IO, "a read asked for more than the read buffer holds")
+      return -1
+    }
+    n = netRead(conn.fd, conn.rbuf, 0, want)
   }
   if (n < 0) {
     conn.lost = true
@@ -2836,7 +2873,14 @@ const httpClientWriteRawAsync = async (
     if (conn.overdue()) {
       return false
     }
-    const n: i32 = netWrite(conn.fd, bytes, at, left)
+    // The window's test again, after the calls that took what the prover
+    // knew of it; it passes wherever the first one did.
+    const end: i32 = httpClientWindowEnd(bytes, at, left)
+    if (end < 0 || at > end || end > toI32(bytes.length)) {
+      conn.fault.fail(HTTP_E_IO, "the bytes to write lie outside their buffer")
+      return false
+    }
+    const n: i32 = netWrite(conn.fd, bytes, at, end - at)
     if (n > 0 && n <= left) {
       // At most `off + len`, inside `bytes`, so the window always has an
       // end; the helper measures it so that the sum is proven to fit.

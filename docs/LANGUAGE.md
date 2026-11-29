@@ -6653,8 +6653,19 @@ export const main = (): i32 => {
 - **`copyBytes` panics on a range outside its array.** A negative `count`, or
   a window that does not lie inside `src` or `dst`, panics
   `copyBytes: the range lies outside an array` before any byte is written
-  (`tests/link/std_bytes_copy_outside`). Overlapping ranges of one array copy
-  as if every byte were read before any was written, as `copyWithin` does.
+  (`tests/link/std_bytes_copy_outside`, `tests/link/std_bytes_copy_past_dst`,
+  and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
+  one array copy as if every byte were read before any was written, as
+  `copyWithin` does. The range test is a caller contract
+  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  `count` whose caller first tests that `at` and `from` are not negative and
+  that both windows fit is proven and compiles
+  (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
+  (`std_bytes_copy_unproven`, `_unproven_clause`, `_unproven_dst`). Until stage
+  s1b of #2471 lands, one unproven call anywhere in the program, including the
+  untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
+  and `nish/net/http-server`, gets every `copyBytes` call refused, the proven
+  ones too (`tests/link/std_bytes_copy_held_mixed`).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers
@@ -9686,6 +9697,7 @@ and `io_nish_import_global` and comparing the two bodies.
 | [`nish:unsafe`](reference/nish-unsafe.md) | unchecked access, wrapping arithmetic |
 | [`nish:async`](reference/nish-async.md) | tasks: spawn, await, wait, cancel |
 | [`nish:simd`](reference/nish-simd.md) | sixteen-byte vectors |
+| [`nish:panic`](reference/nish-panic.md) | a panic for misuse, allowed by default |
 
 **[`nish:fs`](reference/nish-fs.md)** exports `readFileSync`,
 `readFileSyncOrNull`, `readFileBytesSync`, `writeFileSync`,
@@ -10238,6 +10250,54 @@ Reference: [`nish:unsafe`](reference/nish-unsafe.md).
   and a line naming its replacement (`` `--wrapping` is gone ``,
   `tests/nish/cli.ts`): an opt-out is written at the site, where `--emit-checked`
   and the no-panic scope can see it.
+
+### `nish:panic`: a panic for misuse
+
+`misuse(message)` from `nish:panic` is a panic its author states no fixed
+program reaches: a caller passed a value the function's documentation rules
+out, and the value is written in the caller's own code. It ends the program
+exactly as `panic` does, and the only difference is what the
+[no-panic scope](#the-no-panic-scope) makes of it.
+
+```ts
+import { misuse } from "nish:panic";
+
+export const pick = (mode: i32): i32 => {
+  if (mode === 0) return 10;
+  if (mode === 1) return 20;
+  misuse("pick: mode is 0 or 1");
+};
+```
+
+Reference: [`nish:panic`](reference/nish-panic.md).
+
+- **It lowers exactly like `panic`.** The message and a newline go to stderr,
+  then the program exits 1, through the same panic tail, and the call
+  terminates control flow, so a non-`void` function may end with it
+  (`tests/cases/misuse_panic`, whose `.c` driver runs the call in a child and
+  prints its message and exit status). Its argument must be a `string`.
+- **It is a `misuse` site the default rule allows.** `--emit-panics` lists
+  each call as `{"kind":"misuse",…,"allowed":true}`, a module in the scope
+  may hold one, and a call from the scope into a function whose only unproven
+  sites are `misuse` sites is not a `call` site (NL2458 is not raised;
+  `tests/link/misuse_allowed`).
+- **`--deny-misuse` refuses it again**: under the flag a `misuse` site is an
+  unproven site like any other, NL2457 in a module of the scope and NL2458 at
+  a call into one from the scope (`tests/link/misuse_denied`). The flag
+  changes no byte of the IR.
+- **The import is the opt-in.** `misuse` is called only through
+  `import { misuse } from "nish:panic"`, so each module whose panics the
+  scope allows says so at its top. The global spelling `tsc` accepts is
+  refused, scope or not. Any package may import it; it reaches no
+  capability.
+- **It is not for input.** A panic that a file, the network, the terminal, the
+  environment or an argument can reach is not misuse: it stays proven away,
+  or the function returns a `Result`. `misuse` is only for a panic a fixed
+  program can never reach, whatever its input, so a program that passes its
+  own tests cannot meet one in the field.
+- `--emit-ts` writes the import as the runtime's `panic`, so the emitted
+  program ends the same way. `runtime/nish.mjs` does not answer `nish:panic`
+  yet, so a `.ts` file run directly under Node cannot import it.
 
 ### `nish:simd`: sixteen-byte vectors
 
@@ -17183,6 +17243,17 @@ each is an `ffi-null` site above)
   that word, so it is listed with `"allowed": true` and, like `oom`, never
   makes a function one that may panic (`tests/cases/deny_panics_unsafe`)
 
+**`misuse`**: a call to `misuse` from `nish:panic`
+([`nish:panic`](#nishpanic-a-panic-for-misuse)): a panic its author states
+only a wrong program reaches
+
+- *What proves it away:* nothing, and nothing needs to: the `nish:panic`
+  import its module must write is the opt-in, so it is listed with
+  `"allowed": true` and, like `oom`, never makes a function one that may
+  panic (`tests/cases/misuse_panic`). Under `--deny-misuse` it is still listed
+  as `misuse`, with no `"allowed"`, and is refused as a `panic` would be
+  (`tests/cases/misuse_denied`)
+
 **`oom`**: an arena allocation: the out-of-memory exit
 
 - *What proves it away:* nothing, and nothing needs to: it is listed with
@@ -17216,7 +17287,7 @@ each is an `ffi-null` site above)
   one function per line in module and declaration order, each
   `{"name","symbol","module","line","panics"}`, where `symbol` is the
   function's LLVM name; per site `{"kind","line","column"}` and then
-  `"proven"` for a check, `"callee","via"` for `call` and `"allowed": true` for `oom` and `unchecked`. Lines and
+  `"proven"` for a check, `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
@@ -17289,6 +17360,13 @@ performance warning about the same check is not printed beside the error.
   `tests/link/no_panic_unsafe_callee`). The global spelling `tsc` accepts has
   no import to show and is refused, scope or not (NL2456,
   `reject_deny_panics_unsafe_no_import`).
+- **A `nish:panic` import is the opt-in for a panic only misuse reaches.**
+  A `misuse(message)` call panics like `panic`, but its import says the
+  author rules it out for any fixed program, so the scope allows it as a
+  `misuse` site with `"allowed": true`, and `--deny-misuse` counts it again
+  ([`nish:panic`](#nishpanic-a-panic-for-misuse), `tests/link/misuse_allowed`,
+  `tests/link/misuse_denied`). A panic input can reach stays proven or
+  becomes a `Result`.
 - **Signed overflow is refused where it is not proven.** Every signed `+`, `-`,
   `*`, unary `-`, `++`, `--` and `op=` the bounds walk has not proven to fit is
   an `overflow` site, refused like an index or a divisor, with a hint to bound
@@ -17304,8 +17382,8 @@ performance warning about the same check is not printed beside the error.
 - **What the scope does not cover.** Out of memory is listed but never
   refused: every allocation can fail and no guard prevents it. Stack overflow
   is a fault the operating system raises, with no check in the IR to refuse.
-  So a module in the scope cannot *panic* except by running out of memory,
-  and that is the whole claim. Nor can it reach undefined behaviour through a
+  So a module in the scope cannot *panic* except by running out of memory or
+  through a `misuse` call, its own or a dependency's, and that is the whole claim. Nor can it reach undefined behaviour through a
   check the compiler left out, except where a `nish:unsafe` import says so.
 - The scope changes no byte of the IR: a program the default accepts is the
   one `--allow-panics` compiles. `--emit-ast`, which stops before the checker,

@@ -9,6 +9,7 @@ import {
   PKI_ROOTS_MAX_FILES,
   PKI_ROOTS_MAX_FILE_BYTES,
   PKI_ROOTS_MAX_ROOTS,
+  PKI_ROOTS_MAX_SKIPPED,
   PKI_SYSTEM_DIR,
   PkiRoots,
   pkiLoadRoots,
@@ -272,7 +273,7 @@ class PkiRoots
 | --- | --- |
 | `new PkiRoots()` | An empty load: no roots, no sources, nothing skipped. |
 | `roots: X509Certificate[]` | The parsed roots, in the order they were read, no two with the same DER. |
-| `skipped: i32` | The PEM blocks that were not a root, and the files too large or past the cap to read. |
+| `skipped: i32` | The PEM blocks that were not a root, and the files too large or past the cap to read. The count stops at `PKI_ROOTS_MAX_SKIPPED`: a value there means at least that many were skipped. |
 | `sources: string[]` | Every file that was read, in order, whether or not it held a root. |
 
 ## Limits
@@ -307,6 +308,16 @@ The most roots one load keeps; a certificate past it counts as one skip.
 
 ## Constants
 
+<scalar-grid cols="2">
+
+<scalar-card title="2,147,483,647" icon="phosphor/regular/hash">
+
+`PKI_ROOTS_MAX_SKIPPED: i32`
+
+Where `PkiRoots.skipped` stops counting, 2^31 − 1: a value there means at least that many.
+
+</scalar-card>
+
 <scalar-card title="&quot;/etc/ssl/certs&quot;" icon="phosphor/regular/hash">
 
 `PKI_SYSTEM_DIR: string`
@@ -314,3 +325,5 @@ The most roots one load keeps; a certificate past it counts as one skip.
 The directory read beside the system bundle.
 
 </scalar-card>
+
+</scalar-grid>

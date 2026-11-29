@@ -326,8 +326,7 @@ exact value the `f64` holds. That is why `toFixed(1.005, 2)` is `"1.00"`:
 1.005 is stored a little below itself. A tie rounds away from zero, so
 `toFixed(2.5, 0)` is `"3"` and `toFixed(-2.5, 0)` is `"-3"`.
 
-<!-- allow-panics: calls `std/text.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { toFixed } from "nish/text";
 
@@ -346,9 +345,11 @@ total: 60.00
 ```
 
 `digits` is 0 to 100, and any other count panics
-(`toFixed: digits must be 0 to 100`). `NaN`, the infinities and a number of
-magnitude `1e21` or more print as a template hole prints them, as JavaScript
-does. The answers are the same compiled and under Node.
+(`toFixed: digits must be 0 to 100`). The range is a contract the caller
+proves: under `--deny-panics`, a call with a constant count from 0 to 100
+compiles, and any other call is refused at the call. `NaN`, the infinities and
+a number of magnitude `1e21` or more print as a template hole prints them, as
+JavaScript does. The answers are the same compiled and under Node.
 
 `asciiUpper(text)` and `asciiLower(text)` change the letters `a` to `z` and
 `A` to `Z` and nothing else, so every other byte, the bytes of `é` and `ß`
@@ -375,8 +376,7 @@ Together with `nish/regex` they turn a snake_case or kebab-case name into a
 camelCase identifier. A regex template cannot change case, so the regex only
 makes every separator an underscore, and the case helpers do the rest:
 
-<!-- allow-panics: calls `std/text.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { asciiLower, asciiUpper, split } from "nish/text";
 import { Regex, regexCompile } from "nish/regex";
@@ -2127,8 +2127,7 @@ walks the arguments, and the answer is the id of the command they reached
 and every flag's value with where it came from. `finish` then prints the
 help, the version or an error, the way [`nish/cli`](#nishcli) lays help out.
 
-<!-- allow-panics: calls `std/cli-args.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Cli, ROOT, finish } from "nish/cli-args";
 import { agentDriven, styleFor } from "nish/cli";
@@ -2165,13 +2164,17 @@ by a name a typo could miss. Each command gets an id you choose, which a
 A mistake in the declarations — a flag declared twice in one scope, a bad spec,
 a required argument after an optional one, a command id used twice or negative,
 a required flag on a command that holds commands or with a default, a flag a
-`--no-` negation would shadow — panics at the call that made it, naming it.
-Each declaring method has a `try` twin (`tryGroup`, `tryCommand`, `tryFlag`,
+`--no-` negation would shadow — panics at the call that made it, naming it,
+and so does a read (`flag`, `value`, `positional`, ...) of a handle this `Cli`
+never answered. These are [`misuse`](../language/panic-on-misuse.md) panics: no
+command line reaches them, so the default rule allows them and the example
+above builds without `--allow-panics`; `--deny-misuse` refuses them. Each
+declaring method has a `try` twin (`tryGroup`, `tryCommand`, `tryFlag`,
 `tryArgument`, ...) that answers the same mistake as an `Err` instead, and
 `tryFlag` and `tryArgument` give a `CliFlag` or `CliArgument` that the
 result's `readFlag`, `readValue`, `readPositional` and their siblings read
-without a check that can panic, so a tool built without `--allow-panics`
-declares its tree through them. A
+without a check that can panic, so a tool built with `--deny-misuse` declares
+its tree through them. A
 module constant can only be a number, a boolean or a string, so build the tree
 in `main` or in a class's constructor.
 
@@ -2888,7 +2891,15 @@ export const main = (): i32 => {
 The runs never panic: `to` is clamped to the array and `from` to `to`, so a
 range past the end answers the end. `copyBytes` panics with
 `copyBytes: the range lies outside an array` if either window does not fit,
-before it writes anything; `tryCopyBytes` answers `false` there instead.
+before it writes anything. The ranges are a contract the caller proves: under
+`--deny-panics`, a call with a constant `count` whose caller first tests that
+`at` and `from` are not negative and that both windows fit compiles, and any
+other call is refused at the call. The proof is not yet held call by call: one
+`copyBytes` call nothing proves anywhere in the program, including those inside
+`nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres` and
+`nish/net/http-server`, has every `copyBytes` call refused, the proven ones
+too. `tryCopyBytes` is the checked form: it answers `false` there instead, so
+it needs no proof.
 `skipJsonText` stops at a quote, a backslash, a
 control byte or the first byte of a malformed UTF-8 sequence — the byte your
 decoder has to look at next. `skipJsonPlain` stops at a quote, a backslash or a
@@ -2935,8 +2946,7 @@ compiler refuses every road out of it but one: `expose(s, f)` or
 `exposeWith(s, arg, f)` hands the value to a function. `wipe(s)` zeroes it
 with a store the optimiser may not remove.
 
-<!-- allow-panics: calls `std/crypto/hmac.ts` code that reaches `std/crypto/sha256.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Secret, exposeWith, secret, wipe } from "nish:secret";
 import { hmacSha256 } from "nish/crypto/hmac";
