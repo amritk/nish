@@ -13383,9 +13383,47 @@ const CONSTANT_CONTRACTS_DECLARED = [
   ),
 ]
 
+// WP96 S4: a call whose constant arguments make its window, caller contract
+// or fault guard fire is a compile error (NL2828, NL2829) under every rule,
+// so a negative that ran such a call to its panic is refused by the
+// candidate, which the reference compiled.
+const CONTRACT_BREAKS = "refuse a call whose constants break its contract"
+const CONTRACT_BREAKS_DECLARED = [
+  ...["contract_violation_allow_panics", "contract_violation_const", "contract_violation_fault"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: CONTRACT_BREAKS,
+    why: "a negative new with this change: its call breaks a contract with a constant, which the candidate refuses at compile time and the reference compiles",
+  })),
+  ...[
+    "net_hpack_bad_huffman_window",
+    "net_hpack_bad_indexing",
+    "net_hpack_bad_prefix_decode",
+    "net_hpack_bad_prefix_encode",
+    "net_hpack_negative_list_limit",
+    "net_hpack_negative_settings_limit",
+    "net_http2_frame_bad_write",
+    "std_bytes_copy_negative_at",
+    "std_bytes_copy_negative_count",
+    "std_bytes_copy_negative_from",
+    "std_bytes_read_be_negative",
+    "std_bytes_read_negative",
+    "std_postgres_binary_window_count_panic",
+    "std_postgres_binary_window_start_panic",
+    "std_term_pixels_negative_area",
+    "std_term_pixels_negative_delete",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: CONTRACT_BREAKS,
+    why: "the negative calls a std/ function with a constant its contract refuses, so the candidate refuses the call at compile time where the reference built a program that panics",
+  })),
+]
+
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
+  ...CONTRACT_BREAKS_DECLARED,
   // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
   ...["json-value.ll", "main.ll"].map((file) => ({
     program: "tests/link/json_s3_no_panic/main.ts",

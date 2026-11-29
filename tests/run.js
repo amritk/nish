@@ -45054,12 +45054,15 @@ if (SHARD > 1) {
 // literal by running the guard's check on it itself (`src/fault-eval.ts`) and
 // getting the empty string. The answer the compiler gives is the site's
 // `proven` in `--emit-panics`; the answer the program gives is the check's
-// output when it runs natively. One program holds each check twice per
-// literal: a call of the guard in `probe`, which nothing runs, and a print of
-// the check in `main`. Every site must be proven exactly when the native run
-// prints the empty answer: a proven site whose check faults is a panic the
-// compiler hid, and an unproven one whose check passes is a literal the
-// evaluator should reach and did not. Every literal here is in its reach.
+// output when it runs natively. Each literal is used twice: a call of the
+// guard in `probe.ts`, which is only compiled, and a print of the check in
+// `main.ts`, which runs. Since S4 a call whose check faults is a compile
+// error (NL2829) that quotes the fault, so the probe must be refused on
+// exactly the lines whose native answer is not empty, with that answer, and
+// the probe of the remaining calls must prove every one: a call the compiler
+// accepts whose check faults is a panic it hid, and an unproven one whose
+// check passes is a literal the evaluator should reach and did not. Every
+// literal here is in its reach.
 if (selects("fault-eval")) {
   if (!HAS_CLANG) {
     skip("fault-eval: the checks are run natively, and this host has no clang")
@@ -45107,43 +45110,65 @@ if (selects("fault-eval")) {
       ["Flag", "flag", ["true", "false"]],
       ["Wide", "wide", ["0", "999", "1000", "-1000", "-999"]],
     ]
-    const probe = ["export const probe = (): void => {"]
+    const probe = ['import { ' + cases.map(([g]) => `check${g}`).sort().join(", ") + ' } from "./checks"', "export const main = (): i32 => {"]
     const main = ["export const main = (): i32 => {"]
     const sites = []
     for (const [guardName, f, literals] of cases) {
       for (const literal of literals) {
         probe.push(`  check${guardName}(${literal})`)
         main.push(`  console.log(\`[\${${f}Fault(${literal})}]\`)`)
-        sites.push({ call: `check${guardName}(${literal})`, line: probe.length + 1 })
+        sites.push({ call: `check${guardName}(${literal})`, line: probe.length })
       }
     }
-    probe.push("}")
+    probe.push("  return 0", "}", "")
     main.push("  return 0", "}")
-    const imports = cases.flatMap(([g, f]) => [`check${g}`, `${f}Fault`]).sort()
+    const imports = cases.map(([, f]) => `${f}Fault`).sort()
     fs.writeFileSync(
       path.join(dir, "main.ts"),
-      [`import { ${imports.join(", ")} } from "./checks"`, ...probe, ...main, ""].join("\n")
+      [`import { ${imports.join(", ")} } from "./checks"`, ...main, ""].join("\n")
     )
+    fs.writeFileSync(path.join(dir, "probe.ts"), probe.join("\n"))
     const exe = path.join(dir, "main")
-    const listFile = path.join(dir, "panics.json")
-    const built = spawnNish([path.join(dir, "main.ts"), "--emit-panics", listFile, "--link", exe], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const built = spawnNish([path.join(dir, "main.ts"), "--link", exe], { cwd: root, encoding: "utf8" })
     const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : null
-    if (built.status !== 0 || ran === null || ran.status !== 0 || !fs.existsSync(listFile)) {
+    if (built.status !== 0 || ran === null || ran.status !== 0) {
       check("fault-eval: the program of checks compiles, links and runs", false, ran === null ? shown(built) : shown(ran))
     } else {
       const answers = ran.stdout.split("\n").slice(0, sites.length)
-      const probed = JSON.parse(fs.readFileSync(listFile, "utf8")).functions.find((fn) => fn.name === "probe")
-      const proven = new Map((probed?.panics ?? []).filter((p) => p.kind === "fault").map((p) => [p.line, p.proven]))
-      const wrong = sites
-        .map((site, at) => ({ ...site, answer: answers[at], proven: proven.get(site.line) }))
-        .filter((site) => site.proven === undefined || site.proven !== (site.answer === "[]"))
+      const at = sites.map((site, i) => ({ ...site, answer: answers[i] }))
+      // A call whose check faults is refused (NL2829, docs/LANGUAGE.md,
+      // "Contracts a call must meet"), quoting the fault; the probe of every
+      // call names exactly those lines, and the probe of the rest proves each.
+      const refused = spawnNish([path.join(dir, "probe.ts"), "-o", path.join(dir, "probe.ll")], { cwd: root, encoding: "utf8" })
+      const named = new Map()
+      for (const m of (refused.stderr ?? "").matchAll(/probe\.ts:(\d+):\d+: error: this call always panics: .*?refuses its constant argument: (.*)/g)) {
+        named.set(Number(m[1]), m[2])
+      }
+      const passing = at.filter((site) => site.answer === "[]")
+      const kept = probe.filter((line, i) => !at.some((site) => site.line === i + 1 && site.answer !== "[]"))
+      fs.writeFileSync(path.join(dir, "passing.ts"), kept.join("\n"))
+      const listFile = path.join(dir, "panics.json")
+      const proved = spawnNish([path.join(dir, "passing.ts"), "--emit-panics", listFile, "-o", path.join(dir, "passing.ll")], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const probed = proved.status === 0 && fs.existsSync(listFile)
+        ? JSON.parse(fs.readFileSync(listFile, "utf8")).functions.find((fn) => fn.name === "main")
+        : null
+      const faults = (probed?.panics ?? []).filter((p) => p.kind === "fault")
+      const wrong = at.filter((site) =>
+        site.answer === "[]" ? named.has(site.line) : named.get(site.line) !== site.answer.slice(1, -1)
+      )
       check(
-        `fault-eval: each of ${sites.length} fault sites on a literal is proven exactly when its check, run natively, answers ""`,
-        sites.length === answers.length && answers.some((a) => a === "[]") && answers.some((a) => a !== "[]") && wrong.length === 0,
-        wrong.map((site) => `${site.call} (line ${site.line}): native ${site.answer}, proven ${site.proven}`).join("\n")
+        `fault-eval: each of ${sites.length} guard calls on a literal is refused exactly when its check, run natively, faults, and the error quotes that fault`,
+        sites.length === answers.length && refused.status === 1 && passing.length > 0 && passing.length < sites.length && wrong.length === 0,
+        wrong.map((site) => `${site.call} (line ${site.line}): native ${site.answer}, refused with ${named.get(site.line) ?? "nothing"}`).join("\n") ||
+          shown(refused)
+      )
+      check(
+        `fault-eval: each guard call whose check passes natively is proven in --emit-panics`,
+        faults.length === passing.length && faults.every((p) => p.proven === true),
+        proved.status === 0 ? JSON.stringify(faults) : shown(proved)
       )
     }
   }
