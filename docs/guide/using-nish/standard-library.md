@@ -326,8 +326,7 @@ exact value the `f64` holds. That is why `toFixed(1.005, 2)` is `"1.00"`:
 1.005 is stored a little below itself. A tie rounds away from zero, so
 `toFixed(2.5, 0)` is `"3"` and `toFixed(-2.5, 0)` is `"-3"`.
 
-<!-- allow-panics: calls `std/text.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { toFixed } from "nish/text";
 
@@ -346,9 +345,11 @@ total: 60.00
 ```
 
 `digits` is 0 to 100, and any other count panics
-(`toFixed: digits must be 0 to 100`). `NaN`, the infinities and a number of
-magnitude `1e21` or more print as a template hole prints them, as JavaScript
-does. The answers are the same compiled and under Node.
+(`toFixed: digits must be 0 to 100`). The range is a contract the caller
+proves: under `--deny-panics`, a call with a constant count from 0 to 100
+compiles, and any other call is refused at the call. `NaN`, the infinities and
+a number of magnitude `1e21` or more print as a template hole prints them, as
+JavaScript does. The answers are the same compiled and under Node.
 
 `asciiUpper(text)` and `asciiLower(text)` change the letters `a` to `z` and
 `A` to `Z` and nothing else, so every other byte, the bytes of `é` and `ß`
@@ -375,8 +376,7 @@ Together with `nish/regex` they turn a snake_case or kebab-case name into a
 camelCase identifier. A regex template cannot change case, so the regex only
 makes every separator an underscore, and the case helpers do the rest:
 
-<!-- allow-panics: calls `std/text.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { asciiLower, asciiUpper, split } from "nish/text";
 import { Regex, regexCompile } from "nish/regex";
@@ -1846,6 +1846,45 @@ makes its own may use it freely; one shared between tasks would be a write
 they all see, and is refused. See [Random numbers](../../reference/language/declarations.md#random-numbers-rng-in-nishrandom)
 in the reference.
 
+<a id="random-bytes-for-keys-cryptotrygetrandomvalues"></a>
+
+## Random bytes for keys: `crypto.tryGetRandomValues`
+
+Keys, salts and nonces come from the system's random source, not from
+`nish/random`. `crypto.getRandomValues(bytes)` fills a `u8[]` of at most
+65,536 bytes and stops the program when the source fails, so a program that
+calls it builds only with `--allow-panics`. Its twin
+`crypto.tryGetRandomValues(bytes)` does the same fill and answers `true`, or
+`false` when the source fails or more than 65,536 bytes are asked for, and
+never stops the program: a program built under the default calls it and
+hands the failure on as its own error.
+
+<!-- nish:ok -->
+```ts
+const salt = (): Result<u8[], string> => {
+  const bytes = new Array<u8>(16);
+  if (!crypto.tryGetRandomValues(bytes)) {
+    return Err("the system has no random bytes to give");
+  }
+  return Ok(bytes);
+};
+
+export const main = (): i32 => {
+  const s = salt();
+  if (!s.ok) {
+    console.log(s.error);
+    return 1;
+  }
+  console.log(`${s.value.length} random bytes`); // 16 random bytes
+  return 0;
+};
+```
+
+On `false` some of the bytes may already be written: they are not a key, and
+nothing weaker is tried in their place. Neither builtin exists on a wasm32
+build. See [the host](../../reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals)
+in the language reference.
+
 ## `nish/cli`
 
 `nish/cli` builds a command-line tool's `--help`: a header, usage lines,
@@ -2849,7 +2888,15 @@ export const main = (): i32 => {
 The runs never panic: `to` is clamped to the array and `from` to `to`, so a
 range past the end answers the end. `copyBytes` panics with
 `copyBytes: the range lies outside an array` if either window does not fit,
-before it writes anything; `tryCopyBytes` answers `false` there instead.
+before it writes anything. The ranges are a contract the caller proves: under
+`--deny-panics`, a call with a constant `count` whose caller first tests that
+`at` and `from` are not negative and that both windows fit compiles, and any
+other call is refused at the call. The proof is not yet held call by call: one
+`copyBytes` call nothing proves anywhere in the program, including those inside
+`nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres` and
+`nish/net/http-server`, has every `copyBytes` call refused, the proven ones
+too. `tryCopyBytes` is the checked form: it answers `false` there instead, so
+it needs no proof.
 `skipJsonText` stops at a quote, a backslash, a
 control byte or the first byte of a malformed UTF-8 sequence — the byte your
 decoder has to look at next. `skipJsonPlain` stops at a quote, a backslash or a
@@ -3442,8 +3489,7 @@ if ((wants & TLS_RECORD_TICKET) !== 0) {
 }
 ```
 
-<!-- allow-panics: calls `std/net/http1-codec.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { HTTP1_END, HTTP1_ERROR, HTTP1_HEAD, HTTP1_NEED_MORE, Http1Parser } from "nish/net/http1-codec";
 
@@ -3639,8 +3685,7 @@ written, so `http://a.com./` (a trailing dot) and `http://[0::1]/` are
 different origins from `http://a.com/` and `http://[::1]/`: an equal string is
 the same origin, and a split errs toward "different".
 
-<!-- allow-panics: calls `std/net/url.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Url, urlOrigin, urlParse, urlResolve, urlSerialize } from "nish/net/url";
 

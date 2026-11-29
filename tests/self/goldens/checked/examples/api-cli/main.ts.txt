@@ -3277,14 +3277,14 @@ function skipJsonPlain(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonPlain 
   callee +1:10 skipJsonPlainWalk -> @nish.skipJsonPlainWalk
   callee +1:31 bytesRunStart -> @nish.bytesRunStart
 function copyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void -> @nish.copyBytes [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tryCopyBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyBytesWalk
   escaping: at count from
-  calls: nish.tryCopyBytes nish_panic
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
+  calls: nish.copyBytesWalk nish_panic
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyBytesWalk#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.copyBytesWalk#2
   stackSites=0 stackLocals=0
-  callee +0:8 tryCopyBytes -> @nish.tryCopyBytes
+  callee +0:3 copyBytesWalk -> @nish.copyBytesWalk
 function tryCopyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): boolean -> @nish.tryCopyBytes [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.copyBytesWalk

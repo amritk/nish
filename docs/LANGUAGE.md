@@ -6653,8 +6653,19 @@ export const main = (): i32 => {
 - **`copyBytes` panics on a range outside its array.** A negative `count`, or
   a window that does not lie inside `src` or `dst`, panics
   `copyBytes: the range lies outside an array` before any byte is written
-  (`tests/link/std_bytes_copy_outside`). Overlapping ranges of one array copy
-  as if every byte were read before any was written, as `copyWithin` does.
+  (`tests/link/std_bytes_copy_outside`, `tests/link/std_bytes_copy_past_dst`,
+  and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
+  one array copy as if every byte were read before any was written, as
+  `copyWithin` does. The range test is a caller contract
+  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  `count` whose caller first tests that `at` and `from` are not negative and
+  that both windows fit is proven and compiles
+  (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
+  (`std_bytes_copy_unproven`, `_unproven_clause`, `_unproven_dst`). Until stage
+  s1b of #2471 lands, one unproven call anywhere in the program, including the
+  untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
+  and `nish/net/http-server`, gets every `copyBytes` call refused, the proven
+  ones too (`tests/link/std_bytes_copy_held_mixed`).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers
@@ -11899,6 +11910,7 @@ Reference: [`nish:fs`](reference/nish-fs.md), [`nish:process`](reference/nish-pr
 | --- | --- | --- | --- |
 | `Date.now` | nothing | `f64` | write |
 | `crypto.getRandomValues` | `u8[]` | `void` | write |
+| `crypto.tryGetRandomValues` | `u8[]` | `boolean` | write |
 | `statMtimeSync` | `string` | `f64` | write |
 | `signalFd` | nothing | `i32` | write |
 | `readSignal` | `i32` | `i32` | write |
@@ -11932,6 +11944,29 @@ substituted.
   `reject_os_random_readonly`, `reject_os_random_value`,
   `reject_os_random_arity`, `reject_os_crypto_member`,
   `reject_os_crypto_value`, `reject_thread_region_random`.
+
+**`crypto.tryGetRandomValues(bytes: u8[]): boolean`** is its twin for code
+held to [no panic](#the-no-panic-scope): the same fill from the same source
+under the same rules, a `u8[]` only, written, and at most 65,536 bytes, but
+**where `getRandomValues` exits it answers `false`**: past the limit, and when
+the source fails, which may leave a prefix of `bytes` written. It answers
+`true` when every byte was filled. Nothing weaker is substituted on `false`
+either; the bytes are not a key, and the caller is told so. It is an
+expression, not a statement, so a caller turns the `false` into its own
+error, and it is **no panic site**: `getRandomValues` is an `io-exit` site,
+refused under the no-panic default with advice naming the twin
+(`tests/link/deny_panics_entropy`), and the twin is not
+(`tests/link/deny_panics_entropy_try`). It is named `try…` and answers a
+`boolean` as the standard library's fill twins do (`tryCopyBytes`,
+`trySetU32LE`): an `…OrNull` twin answers a value, and the value here would
+be a second name for the caller's buffer.
+
+- *Lowering:* `nish_random_try_fill`, the fill `nish_random_fill` shares,
+  answering `zeroext i1`.
+- *Tests:* `os_random_try` (built with `--deny-panics`; 65,537 bytes answer
+  `false`), the `os_` block's run with `getrandom` failing under a seccomp
+  filter, where `getRandomValues` exits 1 and the twin answers `false`;
+  `reject_os_random_try_wasm`.
 
 **`statMtimeSync(path: string): f64`** answers the modification time in
 milliseconds since the epoch, **with the sub-millisecond fraction** kept. It
@@ -11977,7 +12012,9 @@ member is `Date.now()`, the wall clock in milliseconds `` (NL2401;
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one
-`crypto` member is `crypto.getRandomValues(bytes)` `` (NL2403). The array
+`crypto` member is `crypto.getRandomValues(bytes)`, with its twin
+`crypto.tryGetRandomValues(bytes)`, which answers `false` instead of exiting ``
+(NL2403). The array
 `getRandomValues` fills is written, so a `readonly u8[]` is refused as a store
 through it is, a parameter it fills is never `readonly` in the IR, and inside a
 scope's region it is refused on an array a task may read, as `fill` is. Anything
@@ -11996,10 +12033,11 @@ caught signal to its default (`os_signal`). Signals other than SIGTERM and
 SIGINT are not in the language.
 
 **On wasm.** A `wasm32` target and the `wasi` profile have no host for these to
-reach, and `runtime-host.c` is empty there, so all five are refused by the
+reach, and `runtime-host.c` is empty there, so all six are refused by the
 checker: `` `Date.now` reaches the operating system, and a wasm32 build has none
 to reach `` (NL2404; `reject_os_now_wasm`, `reject_os_random_wasm`,
-`reject_os_mtime_wasm`, `reject_os_signal_fd_wasm`, `reject_os_read_signal_wasm`).
+`reject_os_mtime_wasm`, `reject_os_signal_fd_wasm`, `reject_os_read_signal_wasm`,
+`reject_os_random_try_wasm`).
 
 **The TypeScript reading** ([wp33-round-trip.md](wp33-round-trip.md) §2).
 `Date.now` is **class A**: Node's is the same floored `CLOCK_REALTIME`, and the
@@ -12012,7 +12050,11 @@ native build and the prelude both to print Node's `mtimeMs` for it.
 it: Node's own takes only a typed array and a `u8[]` is a plain `Array` there,
 so the prelude replaces the method on Node's `crypto` with one that fills a
 plain array too and panics past 65,536 with the native words; `os_random` and
-`os_random_limit` run unmodified under it. `signalFd` and `readSignal` are
+`os_random_limit` run unmodified under it. `crypto.tryGetRandomValues` is
+**class C**: the prelude does not define it, and `--emit-ts` writes it as the
+length test and the runtime's fill, `bytes.length <= 65536 &&
+getRandomValues(bytes) === bytes`, since a JavaScript host's source reports no
+failure but the limit. `signalFd` and `readSignal` are
 **class C**, with no synchronous reading at all: Node delivers a signal only to
 its event loop, which a blocking `readSignal` never returns to, so the prelude's
 versions throw rather than answer. The row in
@@ -14920,7 +14962,7 @@ policy](#the-capability-policy); without one, the set is a report.
 | Capability | Builtins |
 | --- | --- |
 | `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
-| `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
+| `entropy` | `crypto.getRandomValues`, `crypto.tryGetRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
@@ -16905,8 +16947,11 @@ integer, a `u32` under `--number-mode i32`)
 
 **`panic`**: `panic(message)`
 
-- *What proves it away:* nothing: a path the program never takes is still a
-  site (`tests/cases/panics_panic`)
+- *What proves it away:* a leading guard every call into its function proves
+  false, a [`contract`](#panic-sites) the callers hold
+  (`tests/cases/deny_panics_caller`); anywhere else, nothing: a path the
+  program never takes is still a site, and a guard one call leaves open
+  stays the callee's (`tests/link/panic_caller_unproven`)
 
 **`expect`**: `r.expect(message)` on an `Err`
 
@@ -16917,7 +16962,9 @@ integer, a `u32` under `--number-mode i32`)
 `crypto.getRandomValues`, which exit inside the runtime on failure
 
 - *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`)
+  answers `null` instead (`tests/cases/panics_io_exit`), and
+  `crypto.tryGetRandomValues` the one that answers `false`
+  (`tests/link/deny_panics_entropy_try`)
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`
@@ -17024,6 +17071,63 @@ followed as any call's is
   one (`handlerCheckLimits`), so `openHttpHandler`, which tests
   `handlerLimitsFault` first and leaves on a fault (a failed `pollCreate`
   returns between), proves the limit check of the handler it makes
+
+**`contract`**: a call to a function or method whose first statements are
+`if (test) { panic(m) }`, each test an `||` of comparisons on its own
+parameters, with arguments that make one of them true. The comparisons read
+are `p < 0`, `p > toI32(b.length)`, `p >= toI32(b.length)`,
+`p > toI32(b.length) - q`, `toI64(q) + toI64(p) > toI64(b.length)` (the
+same window, its sum widened) and `p < q` (or `q > p`, with
+`p > toI32(b.length)` held too), `p` and `q` `i32` parameters and `b` an
+array or string one, and `toI64(p) * toI64(q) > toI64(C)` for a decimal `C`
+no larger than `2147483647`. A run may name a length first,
+`const n: i32 = toI32(b.length)`, and read `n` for `toI32(b.length)` after
+it, or a product, `const a: i64 = toI64(p) * toI64(q)`, and read `a > C`;
+each name is new, never a parameter's. The run stops at the first statement
+that is not one of these; what follows is the function's own. A
+constructor holds one as a function does. A run may end in a **forward**: a
+call, alone or as a `const`'s value, into another function's contract whose
+arguments are the holder's own parameters of the same type or literals, so
+that contract's comparisons become the holder's own. A task, a generator, a
+function with a default or rest parameter, and a window or fault guard hold
+no such contract. In `p > toI32(b.length) - q` the subtraction is an `overflow`
+site of its own, which no contract proof stands in for: a run that tests
+`q < 0` first proves it (`tests/link/caller_contract_shapes`), and without
+that test a caller's `q = -2147483647` leaves it, and the `panic`, the
+callee's (`caller_contract_rest_overflow`)
+
+- *What proves it away:* the caller's own proof that each comparison is
+  false for the arguments it passes: literals into a buffer whose length a
+  literal fixes, `toI32(b.length)` itself, or a range behind
+  `start >= 0 && start <= end && end <= b.length`
+  (`tests/link/caller_contract_proven`, `tests/cases/deny_panics_caller`),
+  or, for the product, two constants whose product fits, as in
+  `new Grid(640, 480)` and `new Grid(0, 0)`
+  (`tests/link/caller_contract_forward`, and `caller_contract_forward_import`
+  with `area` in another module of the package, the contract read where it
+  is defined), or factors the caller's own
+  `if (w < 0 || h < 0 || toI64(w) * toI64(h) > toI64(C)) { return … }`
+  bounds before the call, `C` at most the callee's cap
+  (`caller_contract_method_guard`; without that guard,
+  `caller_contract_method_guard_unproven`). The callee's `panic` is held only
+  when every call into it is proven and it is not exported to a host
+  (`caller_contract_exported`), passed as a value or dispatched
+  (`caller_contract_value`, `caller_contract_value_std`): then it is listed
+  proven at its own line and a call answers for it only through its
+  `contract` site. A forward's own call is proven exactly when its holder's
+  `panic`s would be held, so a forward a host may call holds nothing
+  (`caller_contract_exported_forward`). One call nothing proves leaves the
+  `panic` the callee's, and every call reaches it as any call does
+  (`tests/link/caller_contract_unproven`, `caller_contract_shapes_unproven`,
+  and `caller_contract_forward_unproven`, a `new Grid(n, n)` whose size its
+  caller chooses). No call into one hides outside a function: a module
+  constant's or a field's initializer is no proven call
+  (`caller_contract_initializer`, `caller_contract_field`, and
+  `caller_contract_field_new`, a field's `new` of a contract constructor), and a root cannot re-export a `std/` function
+  (`caller_contract_reexport`). A root program's call into `std/`
+  that proves the guard builds under `--deny-panics` (the `tests/run.js`
+  checks "caller contract: …" on `routerDecode`); std's own counts in
+  `tests/std-panics.json` do not move
 
 **`ffi-nul`**: a `string` argument to a [`declare function`](#calling-c) that
 holds a NUL byte, which C would read as the end of the string:
@@ -17278,7 +17382,8 @@ refused (NL2458), and the same `panic` in a module of the scope is NL2457. A
 caller in the scope calls the checked twin where there is one, or proves the
 contract at the call where the site is the caller's own, as a
 [`spawn-slot`](#panic-sites), a [`parallel-length`](#panic-sites), a
-[`window`](#panic-sites) or a [`fault`](#panic-sites) is.
+[`window`](#panic-sites), a [`fault`](#panic-sites) or a
+[`contract`](#panic-sites) is.
 
 ### The compatibility dialect
 

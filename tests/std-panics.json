@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 658,
+  "total": 609,
   "explicit": {
-    "kept": 355,
+    "kept": 353,
     "toFix": 7
   },
   "modules": {
@@ -30,11 +30,10 @@
       "panic": 1
     },
     "std/compress/deflate.ts": {
-      "panic": 5
+      "panic": 4
     },
     "std/compress/gzip.ts": {
-      "panic": 3,
-      "window": 13
+      "panic": 5
     },
     "std/compress/zlib.ts": {
       "panic": 2
@@ -44,7 +43,6 @@
       "index": 7
     },
     "std/crypto/base64url.ts": {
-      "array-length": 2,
       "panic": 7
     },
     "std/crypto/hkdf.ts": {
@@ -95,7 +93,7 @@
     "std/net/fetch.ts": {
       "io-exit": 3,
       "panic": 1,
-      "slice": 8
+      "slice": 4
     },
     "std/net/grpc.ts": {
       "overflow": 2,
@@ -110,13 +108,12 @@
     },
     "std/net/http-compress.ts": {
       "fault": 1,
-      "panic": 8,
-      "window": 4
+      "panic": 8
     },
     "std/net/http-server.ts": {
       "array-length": 3,
       "io-exit": 4,
-      "panic": 45,
+      "panic": 46,
       "slice": 1,
       "window": 2
     },
@@ -142,12 +139,11 @@
       "panic": 3
     },
     "std/net/http3-frame.ts": {
-      "panic": 1
+      "panic": 1,
+      "window": 3
     },
     "std/net/http3-server.ts": {
-      "io-exit": 2,
-      "panic": 3,
-      "slice": 4
+      "fault": 2
     },
     "std/net/http3.ts": {
       "panic": 4
@@ -218,23 +214,17 @@
       "slice": 1
     },
     "std/net/url.ts": {
-      "array-length": 2,
-      "panic": 2,
-      "slice": 6
+      "panic": 2
     },
     "std/net/websocket.ts": {
       "window": 2
     },
     "std/net/webtransport.ts": {
-      "io-exit": 1,
-      "overflow": 2,
-      "panic": 2
+      "fault": 1,
+      "overflow": 2
     },
     "std/random.ts": {
       "panic": 1
-    },
-    "std/raster.ts": {
-      "array-length": 12
     },
     "std/release.ts": {
       "slice": 6
@@ -251,13 +241,11 @@
       "slice": 1
     },
     "std/term-pixels.ts": {
-      "array-length": 2,
-      "panic": 11,
+      "panic": 12,
       "slice": 1
     },
     "std/text.ts": {
-      "panic": 1,
-      "slice": 1
+      "panic": 1
     },
     "std/threads.ts": {
       "fault": 2,
@@ -283,7 +271,7 @@
     {
       "module": "std/bytes.ts",
       "function": "copyBytes",
-      "reason": "the copy range must lie inside both arrays; a documented precondition, with tryCopyBytes available for checked copies"
+      "reason": "the copy range must lie inside both arrays; a caller contract, so a call that tests its range first proves it, with tryCopyBytes available for checked copies"
     },
     {
       "module": "std/cli-args.ts",
@@ -407,6 +395,11 @@
     },
     {
       "module": "std/compress/gzip.ts",
+      "function": "GzipDecompressor.decompress",
+      "reason": "limit must be non-negative; a static argument, not derived from the compressed bytes"
+    },
+    {
+      "module": "std/compress/gzip.ts",
       "function": "GzipReader.commit",
       "reason": "n must be 0..inputRoom(); the caller reports bytes it copied into the room it was given"
     },
@@ -419,6 +412,11 @@
       "module": "std/compress/gzip.ts",
       "function": "GzipReader.read",
       "reason": "max must be at least 1; the caller chooses the output room statically"
+    },
+    {
+      "module": "std/compress/gzip.ts",
+      "function": "gzipWindow",
+      "reason": "buf[off, off+len) must lie inside buf; a caller-controlled bounds contract"
     },
     {
       "module": "std/compress/zlib.ts",
@@ -1051,11 +1049,6 @@
       "reason": "buf[off, off+len) must lie inside buf; the doc calls a window outside its buffer the program's mistake"
     },
     {
-      "module": "std/net/http3-server.ts",
-      "function": "Http3Server.constructor",
-      "reason": "slot count must be 1 to 65536 and idle/head timeouts at least 1; static server configuration"
-    },
-    {
       "module": "std/net/http3.ts",
       "function": "http3CheckCap",
       "reason": "a configuration cap must lie in its documented range; the caller's static config choice"
@@ -1307,8 +1300,8 @@
     },
     {
       "module": "std/net/qpack.ts",
-      "function": "qpackPushInteger",
-      "reason": "value must be 0 to 2^62 - 1 with a 1 to 8 bit prefix, as the doc says; both are the program's choice"
+      "function": "qpackPushStreamCancellation",
+      "reason": "the stream ID must be 0 to 2^62 - 1, as the doc says; the program's choice"
     },
     {
       "module": "std/net/quic-listener.ts",
@@ -1384,16 +1377,6 @@
       "module": "std/net/url.ts",
       "function": "urlDecodeChecked",
       "reason": "The source window must lie inside src and at must be within out; caller-controlled bounds, not the decoded content. tryPercentDecode answers URL_DECODE_ERR_WINDOW instead"
-    },
-    {
-      "module": "std/net/webtransport.ts",
-      "function": "WebTransport.constructor",
-      "reason": "The Http3Connection must have webtransportSessions above 0 and caps in range; static setup chosen by the caller"
-    },
-    {
-      "module": "std/net/webtransport.ts",
-      "function": "webtransportCheckCap",
-      "reason": "A WebTransport cap must lie in its documented range; the doc calls it the program's mistake, fixed statically"
     },
     {
       "module": "std/random.ts",
@@ -1498,7 +1481,7 @@
     {
       "module": "std/text.ts",
       "function": "toFixed",
-      "reason": "digits must be 0 to 100, as documented; it is almost always a literal the caller chose"
+      "reason": "digits must be 0 to 100, as documented; a caller contract, so a call with a constant count proves it"
     },
     {
       "module": "std/threads.ts",

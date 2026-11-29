@@ -446,6 +446,7 @@ const STAGE4_STRING_EXPORTS = [
   "tests/link/net_webtransport_bad_streams_high/main.ts",
   "tests/link/net_webtransport_close_window/main.ts",
   "tests/link/net_webtransport_datagram_window/main.ts",
+  "tests/link/net_webtransport_write_window/main.ts",
   "tests/link/net_webtransport_f64/main.ts",
   "tests/link/net_webtransport_stream_window/main.ts",
   "tests/link/net_webtransport_whole_window/main.ts",
@@ -495,6 +496,11 @@ const declareStringExports = (moved, changelog, why) =>
  * for one release: the reseed that ships a change makes its entries match
  * nothing, the full run says so, and they go.
  */
+// #2457's subject: readHeader's window guard fails the connection.
+const H3_READ_HEADER_FAILS = "Pin the WebTransport H3_INVALID guard and fix http3 record counts"
+// The std/ push-loop audit lands under this PR's subject, which names the
+// one new Array each copy now makes.
+const ONE_NEW_ARRAY = "one new Array"
 const DNS_FALLBACK =
   "A DNS search fallback no longer masks a later NODATA, and resolveHost keeps an answered family at its timeout"
 const dnsFallback = (why, filesByProgram) =>
@@ -1168,6 +1174,10 @@ const TLS_SERVER_MOVED = [
     "codec.ll http3-server.ll http3.ll main.h main.ll net_http3_peer.ll net_quic_conn_client.ll net_quic_conn_replay_server.ll net_tls_common_client.ll net_tls_common_server.ll net_webtransport_peer.ll quic-listener.ll quic.ll record-server.ll tls-tcp.ll tls.ll webtransport.ll",
   ],
   [
+    "tests/link/net_webtransport_write_window/main.ts",
+    "codec.ll http3-server.ll http3.ll main.h main.ll net_http3_peer.ll net_quic_conn_client.ll net_quic_conn_replay_server.ll net_tls_common_client.ll net_tls_common_server.ll net_webtransport_peer.ll quic-listener.ll quic.ll record-server.ll tls-tcp.ll tls.ll webtransport.ll",
+  ],
+  [
     "tests/link/net_webtransport_f64/main.ts",
     "closing.ll codec.ll data.ll golden.ll http3-server.ll http3.ll main.h net_http3_peer.ll net_quic_conn_client.ll net_quic_conn_common.ll net_quic_conn_replay_server.ll net_quic_stream_arena.ll net_quic_stream_common.ll net_tls_common_client.ll net_tls_common_server.ll net_webtransport_arena.ll net_webtransport_peer.ll quic-listener.ll quic.ll record-server.ll refusals.ll sessions.ll tls-tcp.ll tls.ll webtransport.ll",
   ],
@@ -1435,6 +1445,100 @@ const typedBuffers = () =>
     changelog: TYPED_BUFFERS,
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
+
+/** The changelog words of examples-strict S7e, an entropy builtin that answers instead of exiting. */
+const TRY_RANDOM = "add crypto.tryGetRandomValues"
+const tryRandom = () =>
+  [
+    "tests/cases/os_random_try.ts",
+    "docs/cookbook/builtin-host-entropy-try.ts",
+    "tests/link/deny_panics_entropy_try/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: TRY_RANDOM,
+    why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
+  }))
+
+/** The changelog words of std panics downstream S1, two std panics that become caller contracts. */
+const S1_CONTRACTS = "copyBytes and toFixed are caller contracts"
+const s1Contracts = () => [
+  ...[
+    ["bench/std-json-value-parse.ts", "bytes.ll"],
+    ["bench/std-json-value-read.ts", "bytes.ll"],
+    ["bench/std-json-value-reuse.ts", "bytes.ll"],
+    ["bench/std-yaml-json-load.ts", "bytes.ll"],
+    ["tests/link/net_handler_dead_loop/main.ts", "bytes.ll"],
+    ["tests/link/net_http1_server_checked/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_window_proved/main.ts", "bytes.ll"],
+    ["tests/link/net_http_server_ws/main.ts", "std_bytes.ll"],
+    ["tests/link/net_tls_rsa_server/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "bytes.ll"],
+    ["tests/link/net_http3_server_listen_wide/main.ts", "std_bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_count/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_at/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_from/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_past_dst/main.ts", "bytes.ll"],
+    ["tests/link/json_s3_no_panic/main.ts", "bytes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S1_CONTRACTS,
+    why: "std/bytes.ts's copyBytes opens with a caller-contract range test and calls the extracted copyBytesWalk, in place of calling tryCopyBytes, so the module that writes nish/bytes gains a function and renumbers its values",
+  })),
+  ...["tests/link/std_bytes_copy_proved/main.ts", "tests/link/std_text_to_fixed_proved/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S1_CONTRACTS,
+    why: "the program calls copyBytes or toFixed under --deny-panics with a range or count it proves, which the candidate's caller contract accepts and the reference refuses as a panic",
+  })),
+]
+/** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
+const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
+const s8bEntropy = () =>
+  ["tests/link/net_http_server_ws/main.ts", "tests/link/net_tls_rsa_server/main.ts"].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: S8B_ENTROPY,
+    why: "Http3Server gains the `starved` counter of Initials dropped while the entropy source fails, so the header laying it out has one more field and renumbers the ones after it",
+  })).concat(
+    [
+      "gzip.ll",
+      "hkdf.ll",
+      "hmac.ll",
+      "hpack.ll",
+      "http-compress.ll",
+      "http3.ll",
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "zlib.ll",
+    ].map((file) => ({
+      program: "tests/link/net_http3_server_ctor_timeout/main.ts",
+      file,
+      changelog: S8B_ENTROPY,
+      why: "a test program new in this change, pinning the Http3Server constructor's timeout guard; the reference builds it against its own std/, so each file differs as the same file of net_http3_server_bad_idle_timeout, which imports the same modules, does",
+    })),
+    [
+      "gzip.ll",
+      "handler.ll",
+      "hkdf.ll",
+      "hmac.ll",
+      "hpack.ll",
+      "http-compress.ll",
+      "http3.ll",
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "taken.ll",
+      "zlib.ll",
+    ].map((file) => ({
+      program: "tests/link/net_http3_server_listen_wide/main.ts",
+      file,
+      changelog: S8B_ENTROPY,
+      why: "a test program new in this change, pinning that HttpServer.listenHttp3 opens its listener with openHttp3Server; the reference builds it against its own std/, so each file differs as the same file of net_http_server_h3_slots, which imports the same modules, does",
+    }))
+  )
 
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
@@ -1906,6 +2010,7 @@ const S2_REST_TESTING = [
   "tests/link/net_webtransport_bad_streams_high/main.ts",
   "tests/link/net_webtransport_close_window/main.ts",
   "tests/link/net_webtransport_datagram_window/main.ts",
+  "tests/link/net_webtransport_write_window/main.ts",
   "tests/link/net_webtransport_f64/main.ts",
   "tests/link/net_webtransport_stream_window/main.ts",
   "tests/link/net_webtransport_whole_window/main.ts",
@@ -10455,6 +10560,14 @@ const PROVER_READS_FILES = {
     "qpack.ll",
     "quic-conn-cid.ll",
   ],
+  "tests/link/net_webtransport_write_window/main.ts": [
+    "chacha20poly1305.ll",
+    "gzip.ll",
+    "http3-frame.ll",
+    "keys.ll",
+    "qpack.ll",
+    "quic-conn-cid.ll",
+  ],
   "tests/link/net_webtransport_f64/main.ts": [
     "chacha20poly1305.ll",
     "gzip.ll",
@@ -10669,6 +10782,18 @@ const serverH2cPrefaceDeclared = () =>
         }))
       )
     )
+
+/** The changelog words of WP39 G7, which takes WebSockets on nish/net/http-server's HTTP/1.1 listeners. */
+const SERVER_WEBSOCKET = "WebSocket on the nish/net/http-server façade's HTTP/1.1 listener"
+/** WP39 G7's WebSocket program reads `HttpServerRequest.socket`, which the seed's std/net does not have. */
+const serverWebSocketDeclared = () => [
+  {
+    program: "tests/link/net_http_server_ws/main.ts",
+    file: "exit",
+    changelog: SERVER_WEBSOCKET,
+    why: "the program reads HttpServerRequest.socket and calls HttpServer.acceptWebSocket, which the seed's std/net does not have, so only the candidate compiles it",
+  },
+]
 
 /** The changelog words of WP82 S6, which proves or removes the HTTP/3 stack's panic sites. */
 const HTTP3_PANIC_FREE = "Make the std/net HTTP/3 stack panic-free"
@@ -11067,6 +11192,7 @@ const HASH_MAC_KDF_CT_PROGRAMS = [
   "tests/link/net_webtransport_bad_streams_high/main.ts",
   "tests/link/net_webtransport_close_window/main.ts",
   "tests/link/net_webtransport_datagram_window/main.ts",
+  "tests/link/net_webtransport_write_window/main.ts",
   "tests/link/net_webtransport_f64/main.ts",
   "tests/link/net_webtransport_stream_window/main.ts",
   "tests/link/net_webtransport_whole_window/main.ts",
@@ -11324,6 +11450,7 @@ const HASH_MAC_KDF_MOVES = [
       "tests/link/net_webtransport_bad_streams_high/main.ts",
       "tests/link/net_webtransport_close_window/main.ts",
       "tests/link/net_webtransport_datagram_window/main.ts",
+      "tests/link/net_webtransport_write_window/main.ts",
       "tests/link/net_webtransport_f64/main.ts",
       "tests/link/net_webtransport_stream_window/main.ts",
       "tests/link/net_webtransport_whole_window/main.ts",
@@ -11781,16 +11908,217 @@ const JSON_PUT_STRING = "jsonPutString"
 const HTTP1_TICK = "Http1Server.tick"
 /** The changelog words of WP80 S6: std/threads.ts gains checked atomic array twins, std/json-typed.ts and std/net/websocket.ts prove their windows, and the histogram-atomic example drops `--allow-panics`. The change's commit subject carries these words verbatim, which is how the changelog check finds them. */
 const WP80_EXAMPLES_FREED = "histogram-atomic example without --allow-panics"
+/** The changelog words of #2457: `Http3Connection.readHeader` answers H3_INVALID for a header block outside its window, so the method writes its connection. The change's commit subject carries these words verbatim. */
+const WEBTRANSPORT_H3_INVALID = "WebTransport H3_INVALID guard"
 /** The changelog words of WP91 S1, which spells the cast wraps in std/compress, src/ and examples/. */
 const WP91_S1 = "compress, src/ and examples, and one check for every file"
 const wp91s1 = byFinding(WP91_S1)
 /** The changelog words of WP90 S1, the multipart/form-data reader. */
 const MULTIPART_BODIES = "multipart/form-data bodies"
+/** The changelog words of examples-strict S2 (#2296): a caller's proof discharges a std callee's leading contract guard. */
+const CALLER_CONTRACT = "a caller's proof discharges a std callee's contract panic"
 
 /** The release-note words of WP80 S10, window contracts forwarded from free functions, arrow consts and literal counts. */
 const WINDOW_FORWARD = "window contracts forward from free functions, arrow consts and literal lengths"
 /** The changelog words of WP80 S7: std/bytes.ts's fixed-width getters and setters check their window through the `bytesWindow` guard, so a caller that tests its window discharges the check. The change's commit subject carries these words verbatim. */
 const WP80_BYTES_WINDOW = "byte getters check their window"
+const S7_HTTP_APP = "http-app builds without --allow-panics"
+
+/**
+ * examples-strict S7's IR moves: the modules that declare or define the
+ * checksum, inflater, gzip/zlib and HMAC-SHA-256 functions the change adds.
+ */
+const s7HttpAppDeclared = () => [
+  ...[
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "checks.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so a module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "gzip.ll",
+    changelog: S7_HTTP_APP,
+    why: "gzip's and zlib's readers check their trailers through Crc32.ofRange and adler32Range and inflate through deflate.ts's new Inflater.inflateAll, window and stored, which answer an error code for a window outside the input, so the module declares those functions and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+  ].map((program) => ({
+    program,
+    file: "handler.ll",
+    changelog: S7_HTTP_APP,
+    why: "HttpBodyDecoder decodes through the new GzipDecompressor.decompressRange and ZlibDecompressor.decompressRange, which answer an error code for a window outside the body, and the inflater's new inflateAll, window and stored, so the module declares those functions and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_handler_batch_limits/main.ts",
+    "tests/link/net_handler_bomb/main.ts",
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_handler_open/main.ts",
+    "tests/link/net_handler_refused/main.ts",
+    "tests/link/net_handler_steps/main.ts",
+    "tests/link/net_handler_steps_split/main.ts",
+    "tests/link/net_handler_try_answers/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_http1_server_lend_park/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_steps_full/main.ts",
+    "tests/link/net_http_server_steps_split/main.ts",
+    "tests/link/net_http_server_stream/main.ts",
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_http_server_trailers_short/main.ts",
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_serve_try/main.ts",
+    "tests/link/net_static/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+    "tests/link/std_http1_config_checked/main.ts",
+  ].map((program) => ({
+    program,
+    file: "hkdf.ll",
+    changelog: S7_HTTP_APP,
+    why: "HmacSha256.digest writes its fresh tag through the new private HmacSha256.tagInto, past digestInto's window test, so a module that inlines HMAC-SHA-256 declares tagInto and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/crypto_rsa_sign/main.ts",
+    "tests/link/crypto_rsa_sign_f64/main.ts",
+    "tests/link/crypto_rsa_sign_interop/main.ts",
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "hmac.ll",
+    changelog: S7_HTTP_APP,
+    why: "HmacSha256.digest writes its fresh tag through the new private HmacSha256.tagInto, past digestInto's window test, so hmac.ll defines one more function and its attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http-compress.ll",
+    changelog: S7_HTTP_APP,
+    why: "HttpBodyDecoder decodes through the new GzipDecompressor.decompressRange and ZlibDecompressor.decompressRange, which answer an error code for a window outside the body, and the inflater's new inflateAll, window and stored, so the module declares those functions and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.ll",
+    changelog: S7_HTTP_APP,
+    why: "the program's handler decodes bodies with HttpBodyDecoder, which decodes through the new GzipDecompressor.decompressRange and ZlibDecompressor.decompressRange, which answer an error code for a window outside the body, and the inflater's new inflateAll, window and stored, so the module declares those functions and its declarations and attribute groups renumber, and Crc32.ofRange with them",
+  })),
+  ...[
+    "tests/link/net_http1_server_checked/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so a module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "net_http1_server_harness.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so a module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_http_server_ws/main.ts",
+  ].map((program) => ({
+    program,
+    file: "ws.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so a module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_release/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "zlib.ll",
+    changelog: S7_HTTP_APP,
+    why: "gzip's and zlib's readers check their trailers through Crc32.ofRange and adler32Range and inflate through deflate.ts's new Inflater.inflateAll, window and stored, which answer an error code for a window outside the input, so the module declares those functions and its declarations and attribute groups renumber",
+  })),
+]
 /** WP91 S4: the cast wraps in std/net's HTTP, HPACK, URL and server modules, spelled. */
 const WP91_S4_NET_HTTP = "std/net HTTP, HPACK, URL and the server stack"
 
@@ -12177,6 +12505,7 @@ const RSA_PSS_SERVER_DECLARED = [
     ["tests/link/net_webtransport_bad_streams_high/main.ts", "rsa-sign.ll"],
     ["tests/link/net_webtransport_close_window/main.ts", "rsa-sign.ll"],
     ["tests/link/net_webtransport_datagram_window/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_webtransport_write_window/main.ts", "rsa-sign.ll"],
     ["tests/link/net_webtransport_f64/main.ts", "rsa-sign.ll"],
     ["tests/link/net_webtransport_stream_window/main.ts", "rsa-sign.ll"],
     ["tests/link/net_webtransport_whole_window/main.ts", "rsa-sign.ll"],
@@ -12809,6 +13138,13 @@ const WRAP_CASTS_NET_PROGRAMS = [
 
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
+  // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
+  ...["json-value.ll", "main.ll"].map((file) => ({
+    program: "tests/link/json_s3_no_panic/main.ts",
+    file,
+    changelog: "panics downstream S3 — json, json-tokenizer and json-value",
+    why: "a program new with this change, whose nish/json-value since the 0.50.0 reference regrows in bulk (#2449) and so declares llvm.memmove, moving every later line of json-value.ll, and whose main.ll declares JsonDocument.append and reserve under attribute group #1 rather than #0",
+  })),
   // WP80 S9: a handler given a failed pollCreate answers HANDLER_NO_LOOP from
   // wait, a constant the reference's std does not export.
   {
@@ -13979,6 +14315,10 @@ const DECLARED = [
         "crypto_p256_plain.ll",
         "crypto_x25519_plain.ll",
       ],
+      "tests/link/net_webtransport_write_window/main.ts": [
+        "crypto_p256_plain.ll",
+        "crypto_x25519_plain.ll",
+      ],
       "tests/link/net_webtransport_stream_window/main.ts": ["crypto_p256_plain.ll", "crypto_x25519_plain.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["crypto_p256_plain.ll", "crypto_x25519_plain.ll"],
       "tests/link/net_write2/main.ts": ["main.ll"],
@@ -14344,6 +14684,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["pki-roots.ll", "pki.ll", "x509.ll"],
@@ -14657,6 +14998,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts",
       "tests/link/net_webtransport_close_window/main.ts",
       "tests/link/net_webtransport_datagram_window/main.ts",
+      "tests/link/net_webtransport_write_window/main.ts",
       "tests/link/net_webtransport_f64/main.ts",
       "tests/link/net_webtransport_stream_window/main.ts",
       "tests/link/net_webtransport_whole_window/main.ts",
@@ -14964,6 +15306,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts",
       "tests/link/net_webtransport_close_window/main.ts",
       "tests/link/net_webtransport_datagram_window/main.ts",
+      "tests/link/net_webtransport_write_window/main.ts",
       "tests/link/net_webtransport_f64/main.ts",
       "tests/link/net_webtransport_stream_window/main.ts",
       "tests/link/net_webtransport_whole_window/main.ts",
@@ -15220,6 +15563,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts",
       "tests/link/net_webtransport_close_window/main.ts",
       "tests/link/net_webtransport_datagram_window/main.ts",
+      "tests/link/net_webtransport_write_window/main.ts",
       "tests/link/net_webtransport_f64/main.ts",
       "tests/link/net_webtransport_stream_window/main.ts",
       "tests/link/net_webtransport_whole_window/main.ts",
@@ -15283,6 +15627,7 @@ const DECLARED = [
   ...serverTrailersDeclared(),
   ...serverH1TlsDeclared(),
   ...serverH2cPrefaceDeclared(),
+  ...serverWebSocketDeclared(),
   ...http3PanicFree(
     "a probe new with this change: it feeds malformed frames to std/net's HTTP/3 frame and QPACK readers, whose proved indexes and Results differ from the seed's, so each module it writes differs, the std/crypto ones it reaches included",
     {
@@ -15731,6 +16076,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["buffer-pool.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["buffer-pool.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["buffer-pool.ll"],
@@ -15786,6 +16132,9 @@ const DECLARED = [
   ...typedBuffers(),
   ...targetFiles(),
   ...exportedBindings(),
+  ...tryRandom(),
+  ...s1Contracts(),
+  ...s8bEntropy(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),
@@ -16395,6 +16744,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["quic-conn-ack.ll", "quic-frame.ll"],
@@ -16663,6 +17013,7 @@ const DECLARED = [
     "tests/link/net_webtransport_bad_streams_high/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_close_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_datagram_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
+    "tests/link/net_webtransport_write_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_f64/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_stream_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
     "tests/link/net_webtransport_whole_window/main.ts": ["p256.ll", "p384.ll", "rsa.ll"],
@@ -16834,15 +17185,13 @@ const DECLARED = [
     why: "the program is built with --deny-panics and the `loadU8x16` and `store` in its `simd_mask` dependency are guarded, which the candidate records as proven sites; the 0.42.0 seed records it as unproven and fails on it, so only the candidate compiles it",
   },
   // WP43 S3: `nish/net/static` is a new module, so the 0.42.0 seed refuses
-  // every program that imports it, the http-app example's `--static` included.
-  ...["examples/http-app/main.ts", "tests/link/net_http_app/main.ts", "tests/link/net_static/main.ts"].map(
-    (program) => ({
-      program,
-      file: "exit",
-      changelog: "MIME types, ETag, Range and traversal refused",
-      why: "`nish/net/static` is new in this release, so the 0.42.0 seed's standard library has no such module (WP43 S3)",
-    })
-  ),
+  // every program that imports it.
+  ...["tests/link/net_http_app/main.ts", "tests/link/net_static/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "MIME types, ETag, Range and traversal refused",
+    why: "`nish/net/static` is new in this release, so the 0.42.0 seed's standard library has no such module (WP43 S3)",
+  })),
   // WP64 S1: `nish/temporal` is a new module, so the 0.40.1 seed's standard
   // library has none and refuses the program that tests it.
   {
@@ -17554,6 +17903,7 @@ const DECLARED = [
     ["tests/link/net_webtransport_bad_streams_high/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_close_window/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_datagram_window/main.ts", "hkdf.ll hmac.ll record.ll"],
+    ["tests/link/net_webtransport_write_window/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_f64/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_stream_window/main.ts", "hkdf.ll hmac.ll record.ll"],
     ["tests/link/net_webtransport_whole_window/main.ts", "hkdf.ll hmac.ll record.ll"],
@@ -17808,6 +18158,34 @@ const DECLARED = [
       why: "nish/host/ring, nish/host/game, nish/raster and nish/synth prove every index and count the std-panics ratchet counted, so the modules gain range guards and helpers and drop panic paths, and a caller's declarations of the moved functions change attributes",
     }))
   ),
+  // examples-strict S6: RasterTrail's and RasterParticles' constructors take
+  // their capacity floor as a test instead of `Math.max`, so the prover sees
+  // each `new Array` length is positive and the length check and its panic
+  // block leave raster.ll, and a caller's declarations of the constructors
+  // change attributes.
+  ...Object.entries({
+    "bench/std-raster.ts": ["raster.ll", "std-raster.ll"],
+    "examples/game-starter/game.ts": ["raster.ll"],
+    "tests/link/std_host_game/main.ts": ["raster.ll"],
+    "tests/link/std_raster/main.ts": ["main.ll", "raster.ll"],
+    "tests/link/std_raster_trail_head/main.ts": ["main.ll", "raster.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "break-web builds without --allow-panics",
+      why: "std/raster.ts's RasterTrail and RasterParticles constructors floor their capacity with a test instead of Math.max, so the prover sees each new Array length is positive, the length check and its panic block leave raster.ll, and a caller's declarations of the constructors change attributes",
+    }))
+  ),
+  // examples-strict S6: Framebuffer's constructor and resize floor the array
+  // length with a test, so its length check and panic block leave
+  // term-pixels.ll, and scaleFramebuffer states resize's size check at the call.
+  {
+    program: "tests/link/std_term_pixels_try/main.ts",
+    file: "term-pixels.ll",
+    changelog: "break-web builds without --allow-panics",
+    why: "std/term-pixels.ts's Framebuffer constructor and resize floor their array length with a test the prover reads, so the length check and its panic block leave term-pixels.ll, and scaleFramebuffer gains the size check resize makes, stated before its call",
+  },
   // forEach on an array, a Map or a Set is new, so the seed refuses the
   // programs that call it.
   ...[
@@ -18013,6 +18391,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["main.h"],
       "tests/link/net_webtransport_close_window/main.ts": ["main.h"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["main.h"],
+      "tests/link/net_webtransport_write_window/main.ts": ["main.h"],
       "tests/link/net_webtransport_f64/main.ts": ["main.h"],
       "tests/link/net_webtransport_stream_window/main.ts": ["main.h"],
       "tests/link/net_webtransport_whole_window/main.ts": ["main.h"],
@@ -18304,6 +18683,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["http1-server.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["http1-server.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["http1-server.ll"],
@@ -19777,6 +20157,21 @@ const DECLARED = [
         "quic.ll",
         "webtransport.ll",
       ],
+      "tests/link/net_webtransport_write_window/main.ts": [
+        "http3-server.ll",
+        "http3.ll",
+        "main.h",
+        "main.ll",
+        "net_http3_peer.ll",
+        "net_quic_conn_client.ll",
+        "net_quic_conn_replay_server.ll",
+        "net_webtransport_peer.ll",
+        "quic-datagram.ll",
+        "quic-listener.ll",
+        "quic-recovery.ll",
+        "quic.ll",
+        "webtransport.ll",
+      ],
       "tests/link/net_webtransport_f64/main.ts": [
         "closing.ll",
         "data.ll",
@@ -20444,6 +20839,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["http-fields.ll", "http1-codec.ll"],
@@ -20550,6 +20946,7 @@ const DECLARED = [
     "tests/link/net_webtransport_bad_streams_high/main.ts",
     "tests/link/net_webtransport_close_window/main.ts",
     "tests/link/net_webtransport_datagram_window/main.ts",
+    "tests/link/net_webtransport_write_window/main.ts",
     "tests/link/net_webtransport_f64/main.ts",
     "tests/link/net_webtransport_stream_window/main.ts",
     "tests/link/net_webtransport_whole_window/main.ts",
@@ -20969,6 +21366,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["exit"],
       "tests/link/net_webtransport_close_window/main.ts": ["exit"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["exit"],
+      "tests/link/net_webtransport_write_window/main.ts": ["exit"],
       "tests/link/net_webtransport_f64/main.ts": ["exit"],
       "tests/link/net_webtransport_stream_window/main.ts": ["exit"],
       "tests/link/net_webtransport_whole_window/main.ts": ["exit"],
@@ -21290,6 +21688,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["main.h", "websocket.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["main.h", "websocket.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["main.h", "websocket.ll"],
@@ -21479,6 +21878,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["zlib.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["zlib.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["zlib.ll"],
@@ -22464,6 +22864,14 @@ const DECLARED = [
         "verify.ll",
         "x509.ll",
       ],
+      "tests/link/net_webtransport_write_window/main.ts": [
+        "main.h",
+        "pki-roots.ll",
+        "pki.ll",
+        "tls-tcp.ll",
+        "verify.ll",
+        "x509.ll",
+      ],
       "tests/link/net_webtransport_f64/main.ts": [
         "main.h",
         "pki-roots.ll",
@@ -22766,6 +23174,7 @@ const DECLARED = [
     "tests/link/net_webtransport_bad_streams_high/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_close_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_datagram_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
+    "tests/link/net_webtransport_write_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_f64/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_stream_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
     "tests/link/net_webtransport_whole_window/main.ts": ["quic-packet.ll", "quic-stream.ll"],
@@ -22857,6 +23266,7 @@ const DECLARED = [
     "tests/link/net_webtransport_bad_streams_high/main.ts": ["exit"],
     "tests/link/net_webtransport_close_window/main.ts": ["exit"],
     "tests/link/net_webtransport_datagram_window/main.ts": ["exit"],
+    "tests/link/net_webtransport_write_window/main.ts": ["exit"],
     "tests/link/net_webtransport_f64/main.ts": ["exit"],
     "tests/link/net_webtransport_stream_window/main.ts": ["exit"],
     "tests/link/net_webtransport_whole_window/main.ts": ["exit"],
@@ -24225,6 +24635,7 @@ const DECLARED = [
       "tests/link/net_webtransport_bad_streams_high/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_close_window/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_datagram_window/main.ts": ["bytes.ll", "hpack.ll"],
+      "tests/link/net_webtransport_write_window/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_f64/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_stream_window/main.ts": ["bytes.ll", "hpack.ll"],
       "tests/link/net_webtransport_whole_window/main.ts": ["bytes.ll", "hpack.ll"],
@@ -25582,6 +25993,44 @@ const DECLARED = [
     changelog: WP80_EXAMPLES_FREED,
     why: "the case is new with this change and imports std/threads.ts's checked twins atomicI32ArrayChecked and atomicI64ArrayChecked, which the seed's std/threads.ts does not export, so the reference refuses it",
   },
+  // #2457: `Http3Connection.readHeader` answers H3_INVALID through `fail`, so its `this` is no longer readonly
+  ...byFinding(WEBTRANSPORT_H3_INVALID)(
+    "std/net/http3.ts has `Http3Connection.readHeader` call `fail(H3_INVALID)` for a header block outside its window, so the method writes its connection: its definition in http3.ll gains the call and loses `readonly` on `this`, which renumbers the rest of the module, and every module that declares it moves by that one attribute",
+    {
+      "examples/http-app/main.ts": ["http3.ll"],
+      "tests/link/net_grpc/main.ts": ["http3.ll"],
+      "tests/link/net_grpc_interop/main.ts": ["http3.ll"],
+      "tests/link/net_http_app/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h1_tls/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h1_tls_slots/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h1_tls_twice/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h1_tls_wait/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_default_refused/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_drain/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_ended/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_full/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_h1/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_late/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_partial/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_pri/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_h2c_preface_silent/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_steps/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_steps_full/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_steps_split/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_stream/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_after_end/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_ended/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_fields/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_h1/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_h3/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_short/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_trailers_unstarted/main.ts": ["http3.ll"],
+      "tests/link/net_http_server_ws/main.ts": ["client.ll", "http3.ll", "main.ll", "rig.ll", "tls-client.ll"],
+      "tests/link/net_static/main.ts": ["http3.ll"],
+      "tests/link/net_tls_rsa_server/main.ts": ["h3.ll", "http3.ll", "main.ll"],
+    }
+  ),
   // WP91 S4: std/net's HTTP modules drop their cast wraps for sums under
   // guards the prover reads, so their IR moves in every program reaching them.
   ...[
@@ -25970,6 +26419,96 @@ const DECLARED = [
     changelog: MULTIPART_BODIES,
     why: "the case is new with this change and imports nish/net/multipart, which the seed does not ship, so the reference refuses it",
   },
+  {
+    program: "tests/cases/deny_panics_caller.ts",
+    file: "exit",
+    changelog: CALLER_CONTRACT,
+    why: "the case is new with this change: under `--deny-panics` its callers prove `count`'s leading range guard, which the candidate records as proven at each call, where the reference keeps the guard's `panic` and refuses the program",
+  },
+  {
+    program: "tests/link/caller_contract_proven/main.ts",
+    file: "exit",
+    changelog: CALLER_CONTRACT,
+    why: "the case is new with this change: every call into `sum` and `Span.width` proves the callee's leading guard, which the candidate records as proven, where the reference keeps each guard's `panic` and refuses the program",
+  },
+  ...Object.entries({
+    "src/caller-contract.ts": [
+      "bounds.ll",
+      "constants.ll",
+      "emit-async.ll",
+      "expressions.ll",
+      "lexer.ll",
+      "map.ll",
+      "types.ll",
+    ],
+    "src/fault-contract.ts": ["constants.ll", "emit-async.ll", "expressions.ll", "map.ll", "types.ll"],
+    "src/window-contract.ts": ["constants.ll", "emit-async.ll", "expressions.ll", "map.ll", "types.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: CALLER_CONTRACT,
+      why: `the program compiles src/program.ts and src/bounds.ts, which this change edits to carry and prove caller contracts, so the ${file} module it writes drops the array-length and overflow checks the prover now discharges and renumbers its strings and attribute groups`,
+    }))
+  ),
+  ...Object.entries({
+    "bench/httparena/main.ts": ["buffer-pool.ll", "bytes.ll", "client.ll"],
+    "tests/link/httparena_entry/main.ts": [
+      "buffer-pool.ll",
+      "client.ll",
+      "net_tls_record_common_bytes.ll",
+      "std_bytes.ll",
+    ],
+  }).flatMap(([program, files]) =>
+    [
+      ...files,
+      "ct.ll",
+      "hkdf.ll",
+      "http3-frame.ll",
+      "http3.ll",
+      "p384.ll",
+      "qpack.ll",
+      "scram.ll",
+    ].map((file) => ({
+      program,
+      file,
+      changelog: CALLER_CONTRACT,
+      why: `the server's calls into std/bytes.ts, std/crypto and std/net prove the ranges their callees guard (copyBytes and the array-length checks), which src/bounds.ts now reads, so ${file} drops those guards' panic strings and renumbers its strings and attribute groups`,
+    }))
+  ),
+  ...Object.entries({
+    "tests/link/net_handler_pipelined_stream/main.ts": [
+      "buffer-pool.ll",
+      "client.ll",
+      "ct.ll",
+      "hkdf.ll",
+      "net_tls_record_common_bytes.ll",
+      "p384.ll",
+      "std_bytes.ll",
+    ],
+    "tests/link/std_compress_checked_sums/main.ts": ["bytes.ll"],
+    "tests/link/std_compress_sweep/main.ts": ["bytes.ll", "main.ll"],
+    "tests/link/std_term_decoder_bounds/main.ts": ["main.h", "main.ll", "testing.ll"],
+    "tests/link/window_near_other_array/main.ts": ["sink.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: CALLER_CONTRACT,
+      why: `the program's calls prove the ranges their std callees guard, or index and size what an initializer or a guard bounds, which src/bounds.ts now reads, so ${file} drops those index, overflow and contract checks and renumbers its strings, types and attribute groups`,
+    }))
+  ),
+  ...[
+    "caller_contract_forward",
+    "caller_contract_forward_import",
+    "caller_contract_method_guard",
+    "caller_contract_shapes",
+  ].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: CALLER_CONTRACT,
+    why: "the case is new with this change: under `--deny-panics` its callers prove the callee's leading guard, which the candidate records as proven, where the reference keeps the guard's `panic` and refuses the program",
+  })),
   ...[
     "tests/link/window_contract_arrow_literal/main.ts",
     "tests/link/window_contract_value_forward/main.ts",
@@ -26067,6 +26606,93 @@ const DECLARED = [
     changelog: WP80_BYTES_WINDOW,
     why: "the case is new with this change and builds under --deny-panics because its caller's window test discharges getU32BE's guard; the seed's std/bytes.ts keeps per-byte index panics no caller test reaches, so the reference refuses it",
   },
+  {
+    program: "bench/std-compress-checksum.ts",
+    file: "std-compress-checksum.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange and adler32Range, which answer -1 for a window outside its array, and gzip's and zlib's trailer checks call them, so the module that declares nish/compress's functions declares one more and its declarations and attribute groups renumber",
+  },
+  {
+    program: "tests/link/std_compress_gzip_files/main.ts",
+    file: "main.ll",
+    changelog: S7_HTTP_APP,
+    why: "std/compress/checksum.ts adds Crc32.ofRange, which answers -1 for a window outside its array, so the program's module, which declares nish/compress's functions, declares one more and its declarations and attribute groups renumber",
+  },
+  {
+    program: "tests/link/std_http_compress_window/main.ts",
+    file: "exit",
+    changelog: S7_HTTP_APP,
+    why: "the case is new with this change and calls adler32Range, which std/compress/checksum.ts adds; the seed's module has no such export, so the reference refuses it",
+  },
+  {
+    program: "examples/http-app/main.ts",
+    file: "exit",
+    changelog: S7_HTTP_APP,
+    why: "the example drops its --allow-panics opt-out now that the handler's body decoder and the fetch, url and HMAC calls it makes cannot panic, so the seed, whose gzip reader still can (std/compress/gzip.ts:97), refuses it as a strict module",
+  },
+  ...s7HttpAppDeclared(),
+  ...[
+    "examples/http-app/main.ts",
+    "tests/link/net_http_app/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "hpack.ll",
+    changelog: ONE_NEW_ARRAY,
+    why: "HpackWork.take makes a class's room with one new Array of a guarded size in place of a 65535-byte start grown by pushes, so hpack.ll gains the size local and loses the push loop",
+  })),
+  ...["tests/link/net_handler_dead_loop/main.ts", "tests/link/net_http_server_ws/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "handler.ll",
+      changelog: ONE_NEW_ARRAY,
+      why: "handlerInts, handlerFlags and handlerBytes allocate their n elements at once and handlerHead, which capped the first allocation at 65535 for the pushes after it, goes",
+    },
+    {
+      program,
+      file: "http-compress.ll",
+      changelog: ONE_NEW_ARRAY,
+      why: "HttpCompressor's constructor makes its output with one zeroed new Array of compressBound's length in place of a push loop, so http-compress.ll declares memset",
+    },
+  ]),
+  {
+    program: "tests/link/net_tls_rsa_server/main.ts",
+    file: "checks.ll",
+    changelog: ONE_NEW_ARRAY,
+    why: "websocketBytes makes its bytes with one new Array and no push loop, so wsEvent's second lb.peers[index] read after WsDecoder.feed keeps the first read's bounds check and checks.ll drops its own",
+  },
+  // The counted std programs bench/run.mjs gained after #2449 reach
+  // JsonDocument's regrowth, which the release still grows by pushes.
+  ...Object.entries({
+    "bench/std-json-value-parse.ts": ["json-value.ll", "std-json-value-parse.ll"],
+    "bench/std-json-value-read.ts": ["json-value.ll", "std-json-value-read.ll"],
+    "bench/std-json-value-reuse.ts": ["json-value.ll", "std-json-value-reuse.ll"],
+    "bench/std-yaml-json-load.ts": ["json-value.ll", "std-yaml-json-load.ll", "yaml-json.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: ONE_NEW_ARRAY,
+      why:
+        file === "json-value.ll"
+          ? "JsonDocument grows its node and string arrays with one new Array each and a memmove copy in place of a push loop, so json-value.ll declares memmove and its functions move"
+          : "JsonDocument.append and reserve gain an attribute group with the new regrowth, so the module declaring them renumbers its attribute reference",
+    }))
+  ),
+  ...Object.entries({
+    "examples/http-app/main.ts": ["http3.ll"],
+    "tests/link/net_http_app/main.ts": ["http3.ll"],
+    "tests/link/net_http_server_ws/main.ts": ["client.ll", "http3.ll", "main.ll", "rig.ll", "tls-client.ll"],
+    "tests/link/net_tls_rsa_server/main.ts": ["h3.ll", "http3.ll", "main.ll"],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: H3_READ_HEADER_FAILS,
+      why: "Http3Connection.readHeader's never-taken window guard fails the connection instead of answering a zero header, so http3.ll gains the fail call and every module declaring readHeader loses its readonly this",
+    }))
+  ),
 ]
 
 /**

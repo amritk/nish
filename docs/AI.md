@@ -2842,7 +2842,10 @@ link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are
 refused), `crypto.getRandomValues(bytes)` (a statement over a `u8[]` only, at
-most 65,536 bytes a call, from the kernel's CSPRNG; more panics),
+most 65,536 bytes a call, from the kernel's CSPRNG; more panics, and so does a
+failing source), its twin `crypto.tryGetRandomValues(bytes)` (a `boolean`:
+`false` for more than 65,536 bytes or a failing source, never an exit, so it
+is the one a program built without `--allow-panics` calls),
 `statMtimeSync(path)` (an `f64` of milliseconds, **NaN** — not `null` — when the
 path cannot be stat'd, so test `m !== m`), and `signalFd()` / `readSignal(fd)`:
 call `signalFd()` once at the top of `main`, then `readSignal(fd)` blocks until
@@ -3686,7 +3689,12 @@ export const at = (xs: i32[], i: i32): i32 => xs[i];
 
 A call into the standard library or a dependency that may panic is refused at
 the call (NL2458), because only its own author can prove it: call a function
-that cannot panic. The standard library is not yet panic-free, so `Map`,
+that cannot panic. The exception is a function whose first statements are
+`if (start < 0 || end > toI32(buf.length)) { panic(m) }`-style guards on its
+own parameters (a [`contract`](LANGUAGE.md#panic-sites) site): a call whose
+arguments the caller proves in range passes, as with
+`routerDecode(t, 0, toI32(t.length), out)`, when every call to it in the
+program is proven. The standard library is not yet panic-free, so `Map`,
 `Set`, `split` and the `JSON` reads are refused in the scope for now;
 a program that needs them builds with `--allow-panics`, and says why where it
 is built.

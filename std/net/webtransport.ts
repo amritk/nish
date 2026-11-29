@@ -141,7 +141,6 @@ import {
   H3_REQUEST_REJECTED,
   H3_WT_SESSION_GONE,
   h3Count,
-  h3CheckWindow,
   h3Greased,
   h3PutFrameHeader,
   h3PutVarint,
@@ -313,10 +312,32 @@ export const wtCodeFromHttp3 = (code: i64): i64 => {
   return toI64(shifted - Math.floor(shifted / 31.0))
 }
 
-/** Panics unless `value` lies in `[low, high]`: a cap out of range is the program's mistake. */
-const webtransportCheckCap = (what: string, value: i32, low: i32, high: i32): void => {
-  if (value < low || value > high) {
-    panic(`WebTransport: ${what} of ${value}, outside ${low} to ${high}`)
+/** Why `value`, the cap `what`, lies outside `[low, high]`, or `""` when it lies inside. */
+const webtransportCapFault = (what: string, value: i32, low: i32, high: i32): string =>
+  value < low || value > high ? `WebTransport: ${what} of ${value}, outside ${low} to ${high}` : ""
+
+/** Why `config` cannot make a layer, or `""` when it can: the first cap out of range. */
+const webtransportConfigFault = (config: WebTransportConfig): string => {
+  const streams: string = webtransportCapFault("maxStreams", config.maxStreams, 1, WT_MAX_CAP)
+  if (streams.length > 0) {
+    return streams
+  }
+  const pending: string = webtransportCapFault("maxPending", config.maxPending, 0, WT_MAX_CAP)
+  if (pending.length > 0) {
+    return pending
+  }
+  const idle: string = webtransportCapFault("idleTimeout", config.idleTimeout, 1, WT_MAX_IDLE)
+  if (idle.length > 0) {
+    return idle
+  }
+  return webtransportCapFault("maxDatagramsPerSecond", config.maxDatagramsPerSecond, 1, WT_MAX_RATE)
+}
+
+/** Panics unless `config` can make a layer: a cap out of range is the program's mistake. */
+const webtransportCheckConfig = (config: WebTransportConfig): void => {
+  const fault: string = webtransportConfigFault(config)
+  if (fault.length > 0) {
+    panic(fault)
   }
 }
 
@@ -408,12 +429,19 @@ export class WebTransportWaiting {
   private heads: i32[]
   private tails: i32[]
   private salt: i64 = 0
+  /** Whether `salt` holds its 4 bytes from the entropy source; drawn by the first `add` that finds the source answering. */
+  private salted: boolean = false
+  /** The 4 bytes `drawSalt` reads into, made once here so an `add` the source refuses allocates nothing. */
+  private entropy: u8[]
   private freeHead: i32 = -1
   /** How many streams are waiting now. */
   count: i32 = 0
 
   /**
-   * Makes an empty room, its hash salted with 4 bytes from `crypto.getRandomValues`.
+   * Makes an empty room. Its hash is salted with 4 bytes from
+   * `crypto.tryGetRandomValues`, drawn by the first `add`, so a room that
+   * no stream ever waits in draws nothing; `add` answers false while the
+   * source fails.
    * @param size How many streams may wait at once; 0 or less makes room for 1.
    */
   constructor(size: i32) {
@@ -425,12 +453,31 @@ export class WebTransportWaiting {
     const buckets: i32 = wtBuckets(n)
     this.heads = wtI32s(buckets)
     this.tails = wtI32s(buckets)
-    const entropy: u8[] = wtBytes(4)
-    crypto.getRandomValues(entropy)
-    for (let j: i32 = 0; j < toI32(entropy.length); j++) {
-      this.salt = (this.salt << toI64(8)) | toI64(toI32(entropy[j]))
-    }
+    this.entropy = wtBytes(4)
     this.reset()
+  }
+
+  /**
+   * Draws the salt if it is not drawn yet. Only an empty room draws it, so
+   * no entry was filed under another salt; the room starts empty and every
+   * `add` before the draw answers false.
+   * @returns Whether the room is salted: false while the entropy source fails.
+   */
+  private drawSalt(): boolean {
+    if (this.salted) {
+      return true
+    }
+    const entropy: u8[] = this.entropy
+    if (!crypto.tryGetRandomValues(entropy)) {
+      return false
+    }
+    let salt: i64 = 0
+    for (let j: i32 = 0; j < toI32(entropy.length); j++) {
+      salt = (salt << toI64(8)) | toI64(toI32(entropy[j]))
+    }
+    this.salt = salt
+    this.salted = true
+    return true
   }
 
   /** @internal Empties the room; called by `WebTransport` in this module, not for callers. */
@@ -453,10 +500,15 @@ export class WebTransportWaiting {
   }
 
   /**
-   * Files stream `stream`, waiting for session `session`; answers whether there was room.
+   * Files stream `stream`, waiting for session `session`; answers whether
+   * there was room, false too when the salt is not drawn and the entropy
+   * source fails.
    * @internal Called by `WebTransport` in this module; not for callers.
    */
   add(stream: i64, session: i64): boolean {
+    if (!this.drawSalt()) {
+      return false
+    }
     const next: i32[] = this.next
     const prev: i32[] = this.prev
     const heads: i32[] = this.heads
@@ -744,23 +796,21 @@ export class WebTransport {
   closedByPeer: boolean = false
 
   /**
-   * The WebTransport layer of `h3`, whose `Http3Config` must have
-   * `webtransportSessions` above 0. A cap out of range panics.
+   * The WebTransport layer of `h3`, one session for each of its `Http3Config`'s
+   * `webtransportSessions`. Over a connection with WebTransport off (0) the
+   * layer has no sessions and answers every request for one 501, as for a
+   * `:protocol` it does not serve; `openWebTransport` answers that as an `Err`.
+   * A cap out of range panics, a contract of this constructor: `openWebTransport`
+   * answers it as an `Err`.
    * @param config The caps: `maxStreams` 1 to 4096, `maxPending` 0 to 4096, `idleTimeout` 1 to
    *   86,400,000 and `maxDatagramsPerSecond` 1 to 1,048,576; kept, not copied.
    * @param h3 The connection this layer reads and writes, kept for the layer's life; its restarts
    *   restart this layer too.
    */
   constructor(config: WebTransportConfig, h3: Http3Connection) {
+    webtransportCheckConfig(config)
+    // `Http3Connection` holds the count to 0 through `H3_MAX_SESSIONS`.
     const sessions: i32 = h3.config.webtransportSessions
-    // `Http3Connection` already holds the count to `H3_MAX_SESSIONS`; what can be wrong here is a connection with WebTransport off.
-    if (sessions < 1) {
-      panic("WebTransport: the Http3Connection has WebTransport off (webtransportSessions 0)")
-    }
-    webtransportCheckCap("maxStreams", config.maxStreams, 1, WT_MAX_CAP)
-    webtransportCheckCap("maxPending", config.maxPending, 0, WT_MAX_CAP)
-    webtransportCheckCap("idleTimeout", config.idleTimeout, 1, WT_MAX_IDLE)
-    webtransportCheckCap("maxDatagramsPerSecond", config.maxDatagramsPerSecond, 1, WT_MAX_RATE)
     this.config = config
     this.h3 = h3
     this.quic = h3.quic
@@ -1206,7 +1256,7 @@ export class WebTransport {
     }
     let status: i32 = 0
     const peer = h3.peer
-    if (!httpFieldIs(f.protocol, "webtransport")) {
+    if (!httpFieldIs(f.protocol, "webtransport") || toI32(this.table.length) === 0) {
       status = 501
     } else if (
       !httpFieldIs(f.scheme, "https") ||
@@ -1400,16 +1450,20 @@ export class WebTransport {
    * @param id The session's ID.
    * @param code The application's code; only its low 32 bits are sent.
    * @param buf The buffer holding the reason; only read, and copied into the capsule. A window outside
-   *   it panics, whatever the session's state.
+   *   it answers H3_INVALID, whatever the session's state.
    * @param off Where the reason starts in `buf`.
    * @param len How many bytes the reason has, at most 1024.
-   * @returns 0 once the capsule and the FIN are written; H3_INVALID for a reason past 1024 bytes;
+   * @returns 0 once the capsule and the FIN are written; H3_INVALID for a reason past 1024 bytes or a
+   *   window outside `buf`;
    *   H3_AGAIN while the CONNECT stream has no room for the capsule; H3_TOO_LARGE for a capsule past
    *   the stream's buffer; or H3_CLOSED for a session not accepted or already gone, or a CONNECT
    *   stream that can no longer be written.
    */
   close(id: i64, code: i64, buf: u8[], off: i32, len: i32): i32 {
-    h3CheckWindow("WebTransport.close", buf, off, len)
+    const size: i32 = toI32(buf.length)
+    if (off < 0 || len < 0 || off > size || len > size - off) {
+      return H3_INVALID
+    }
     const w: WebTransportSession | null = this.openSession(id)
     if (w === null) {
       return H3_CLOSED
@@ -1603,7 +1657,12 @@ export class WebTransport {
         head[have] = bytes[at]
         this.capAt = wtAdd(at, 1)
         w.capHeadLen = have + 1
-        if (h3ReadFrameHeader(this.header, head, WT_ZERO, have + 1) === 0) {
+        const filled: i32 = have + 1
+        if (filled > toI32(head.length)) {
+          return this.malformed(w, H3_DATAGRAM_ERROR) // never: `have` was below `head.length`
+        }
+        const start: i32 = 0
+        if (h3ReadFrameHeader(this.header, head, start, filled) === 0) {
           continue
         }
         w.capHeadLen = 0
@@ -1850,17 +1909,22 @@ export class WebTransport {
   /**
    * Writes up to `len` bytes of `buf` from `off` to session stream `id`, with
    * its FIN when `fin` and all were taken. Answers how many it took, or
-   * H3_AGAIN, or H3_CLOSED (see `Http3Connection.writeStream`).
+   * H3_AGAIN, or H3_CLOSED (see `Http3Connection.writeStream`). A window
+   * outside `buf` answers H3_INVALID, whatever stream `id` names.
    * @param id The stream's ID, one of a session this layer took or opened.
    * @param buf The buffer holding the bytes; only read, and what is taken is copied.
    * @param off Where the bytes start in `buf`.
    * @param len How many bytes to write.
    * @param fin Whether to end this side of the stream once every byte is taken.
    * @returns How many bytes it took, fewer than `len` only when the send buffer filled (0 for a bare
-   *   FIN); H3_AGAIN when it took none; or H3_CLOSED for a stream this layer does not hold or with no
-   *   side here to write.
+   *   FIN); H3_AGAIN when it took none; H3_CLOSED for a stream this layer does not hold or with no
+   *   side here to write; or H3_INVALID for a window outside `buf`.
    */
   write(id: i64, buf: u8[], off: i32, len: i32, fin: boolean): i32 {
+    const size: i32 = toI32(buf.length)
+    if (off < 0 || len < 0 || off > size || len > size - off) {
+      return H3_INVALID
+    }
     this.current()
     const t: WebTransportStream | null = this.streamOf(id)
     if (t === null) {
@@ -1943,15 +2007,18 @@ export class WebTransport {
    * for a session not accepted.
    * @param id The session's ID.
    * @param buf The buffer holding the payload; only read, and copied into the datagram. A window
-   *   outside it panics, whatever the session's state.
+   *   outside it answers H3_INVALID, whatever the session's state.
    * @param off Where the payload starts in `buf`.
    * @param len How many bytes the payload has.
    * @returns 0 once the datagram is queued; H3_AGAIN while QUIC's queue is full; H3_TOO_LARGE past
-   *   `maxDatagramPayload`, or when QUIC refuses it for any other reason; or H3_CLOSED for a session
-   *   not accepted, or one already gone.
+   *   `maxDatagramPayload`, or when QUIC refuses it for any other reason; H3_CLOSED for a session
+   *   not accepted, or one already gone; or H3_INVALID for a window outside `buf`.
    */
   sendDatagram(id: i64, buf: u8[], off: i32, len: i32): i32 {
-    h3CheckWindow("WebTransport.sendDatagram", buf, off, len)
+    const size: i32 = toI32(buf.length)
+    if (off < 0 || len < 0 || off > size || len > size - off) {
+      return H3_INVALID
+    }
     const w: WebTransportSession | null = this.openSession(id)
     if (w === null) {
       return H3_CLOSED
@@ -1971,4 +2038,27 @@ export class WebTransport {
     }
     return result === QUIC_DATAGRAM_ERR_FULL ? H3_AGAIN : H3_TOO_LARGE
   }
+}
+
+/**
+ * A layer as `new WebTransport(config, h3)` makes one, with a cap out of
+ * range, which that constructor panics on, and a connection with WebTransport
+ * off, over which that constructor's layer would refuse every session,
+ * answered as an `Err`.
+ * @param config The caps, as the constructor reads them; kept, not copied.
+ * @param h3 The connection the layer reads and writes, kept for the layer's life.
+ * @returns `Ok` with the layer, or `Err` saying which cap is out of range or that `h3` has WebTransport off.
+ */
+export const openWebTransport = (
+  config: WebTransportConfig,
+  h3: Http3Connection
+): Result<WebTransport, string> => {
+  if (h3.config.webtransportSessions < 1) {
+    return Err("WebTransport: the Http3Connection has WebTransport off (webtransportSessions 0)")
+  }
+  const fault: string = webtransportConfigFault(config)
+  if (fault.length > 0) {
+    return Err(fault)
+  }
+  return Ok(new WebTransport(config, h3))
 }

@@ -1525,15 +1525,64 @@ entry:
 
 define void @nish.copyBytes(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %dst, i32 noundef %at, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %src, i32 noundef %from, i32 noundef %count) #0 {
 entry:
-  %0 = call i1 @nish.tryCopyBytes(%struct.nish_array* %dst, i32 %at, %struct.nish_array* %src, i32 %from, i32 %count)
-  %1 = xor i1 %0, true
-  br i1 %1, label %if.then, label %if.end
+  %0 = icmp slt i32 %count, 0
+  br i1 %0, label %lor.end.3, label %lor.rhs.3
+
+lor.rhs.3:
+  %1 = icmp slt i32 %at, 0
+  br label %lor.end.3
+
+lor.end.3:
+  %2 = phi i1 [ true, %entry ], [ %1, %lor.rhs.3 ]
+  br i1 %2, label %lor.end.2, label %lor.rhs.2
+
+lor.rhs.2:
+  %3 = icmp slt i32 %from, 0
+  br label %lor.end.2
+
+lor.end.2:
+  %4 = phi i1 [ true, %lor.end.3 ], [ %3, %lor.rhs.2 ]
+  br i1 %4, label %lor.end.1, label %lor.rhs.1
+
+lor.rhs.1:
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %dst, i64 0, i32 0
+  %6 = load i64, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %7 = trunc i64 %6 to i32
+  %8 = sub nsw i32 %7, %at
+  %9 = icmp sgt i32 %count, %8
+  br label %lor.end.1
+
+lor.end.1:
+  %10 = phi i1 [ true, %lor.end.2 ], [ %9, %lor.rhs.1 ]
+  br i1 %10, label %lor.end, label %lor.rhs
+
+lor.rhs:
+  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %src, i64 0, i32 0
+  %12 = load i64, i64* %11, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %13 = trunc i64 %12 to i32
+  %14 = sub nsw i32 %13, %from
+  %15 = icmp sgt i32 %count, %14
+  br label %lor.end
+
+lor.end:
+  %16 = phi i1 [ true, %lor.end.1 ], [ %15, %lor.rhs ]
+  br i1 %16, label %if.then, label %if.end
 
 if.then:
   call void @nish_panic(i8* bitcast ({ i64, [43 x i8] }* @.str.24 to i8*))
   unreachable
 
 if.end:
+  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %dst, i64 0, i32 2
+  %18 = load i8*, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %19 = sext i32 %at to i64
+  %20 = getelementptr inbounds i8, i8* %18, i64 %19
+  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %src, i64 0, i32 2
+  %22 = load i8*, i8** %21, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %23 = sext i32 %from to i64
+  %24 = getelementptr inbounds i8, i8* %22, i64 %23
+  %25 = sext i32 %count to i64
+  call void @llvm.memmove.p0i8.p0i8.i64(i8* %20, i8* %24, i64 %25, i1 false), !alias.scope !4, !noalias !3
   ret void
 }
 

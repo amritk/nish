@@ -80,7 +80,12 @@
  * output buffer of `compressBound(maxLength)` bytes and
  * the field arrays `addFields` fills, all built once.
  */
-import { DEFLATE_ERR_OUTPUT_LIMIT, DEFLATE_FAST, compressBound } from "nish/compress/deflate"
+import {
+  DEFLATE_ERR_OUTPUT_LIMIT,
+  DEFLATE_ERR_WINDOW,
+  DEFLATE_FAST,
+  compressBound,
+} from "nish/compress/deflate"
 import { adler32 } from "nish/compress/checksum"
 import { GzipCompressor, GzipDecompressor, GzipFixedCompressor } from "nish/compress/gzip"
 import { ZlibDecompressor } from "nish/compress/zlib"
@@ -613,15 +618,9 @@ export class HttpCompressor {
     }
     this.gzip = new GzipCompressor(level)
     this.fixed = new GzipFixedCompressor()
-    // Grown a byte at a time, once: a length the compiler cannot see is not
-    // negative would cost `new Array` a check. No bench/instructions.json row
-    // builds a compressor, so no counted figure includes this loop.
-    const output: u8[] = []
+    // One zeroed allocation, sized once; the guard proves its length.
     const bound: i32 = compressBound(maxLength)
-    while (toI32(output.length) < bound) {
-      output.push(0)
-    }
-    this.output = output
+    this.output = bound > 0 ? new Array<u8>(bound) : []
     this.names = []
     this.values = []
     this.contentEncodingName = httpCompressBytes("content-encoding")
@@ -1250,6 +1249,7 @@ export class HttpBodyDecoder {
     if (off < 0 || len < 0 || off > toI32(src.length) - len) {
       return HTTP_DECODE_BAD_CALL
     }
+    const stop: i32 = toI32(toI64(off) + toI64(len))
     const limit: i32 = this.limit
     // A first guess of four times the input, so most bodies decode at once.
     // Under the test, `len` is at most a quarter of `limit`, so four times it
@@ -1269,27 +1269,17 @@ export class HttpBodyDecoder {
       while (toI32(output.length) < size) {
         output.push(0)
       }
-      // The window is tested again here: `src` may be `output`, so the pushes
-      // above drop what the first test proved. Never true after that test, it
-      // is what proves the decompressor's window, spelled as an end and its
-      // distance from `off`, the form the prover reads. The sum is tested in
-      // i64, so `stop` is exact.
-      const have0: i32 = toI32(src.length)
-      if (off < 0 || len < 0 || toI64(off) + toI64(len) > toI64(have0)) {
-        return HTTP_DECODE_BAD_CALL
-      }
-      const stop: i32 = toI32(toI64(off) + toI64(len))
-      if (stop < off || stop > toI32(src.length)) {
-        return HTTP_DECODE_BAD_CALL
-      }
-      let end: i32 = 0
-      if (coding === HTTP_CODING_GZIP) {
-        end = this.gunzip.decompress(src, off, stop - off, output, toI32(0), limit)
-      } else {
-        end = this.unzlib.decompress(src, off, stop - off, output, toI32(0), limit)
-      }
+      // The range decoders answer a misuse rather than panicking, so a body
+      // decoded here reaches no panic; the test above has ruled it out.
+      const end: i32 =
+        coding === HTTP_CODING_GZIP
+          ? this.gunzip.decompressRange(src, off, stop, output, toI32(0), limit)
+          : this.unzlib.decompressRange(src, off, stop, output, toI32(0), limit)
       if (end >= 0) {
         return end
+      }
+      if (end === DEFLATE_ERR_WINDOW) {
+        return HTTP_DECODE_BAD_CALL
       }
       if (end !== DEFLATE_ERR_OUTPUT_LIMIT) {
         return HTTP_DECODE_MALFORMED

@@ -1815,7 +1815,8 @@ const DEALT_SECTIONS = {
       "json-compare",
       "yaml-compare",
       "instructions",
-      "instruction-raises"
+      "instruction-raises",
+      "instruction-coverage"
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
@@ -2037,6 +2038,60 @@ if (dealtHere("osHost")) {
         r.status === 1 && r.stdout === "65536 filled\n" && r.stderr.includes(words),
         shown(r)
       )
+    }
+  }
+
+  // tryGetRandomValues: the answering twin fills 32, 0 and 65,536 bytes and
+  // answers false for 65,537, with exit 0 under `--deny-panics`.
+  const tryExe = buildCaseIn(osDir, "os_random_try")
+  const tryWant = "filled 32\ntrue\nfilled 0\nfilled 65536\nno entropy\n"
+  if (tryExe !== null) {
+    const r = osNative(tryExe, [])
+    check("os_random_try: the twin fills up to 65,536 bytes and answers false past them", r.status === 0 && r.stdout === tryWant, shown(r))
+  }
+
+  // A source that fails: a helper this check builds installs a seccomp filter
+  // that answers EPERM to `getrandom`, then execs the program. The twin's
+  // first draw answers false and the program reports it, exiting 0; the
+  // exiting builtin stops with status 1. Exit statuses and the program's own
+  // stdout decide, never a tool's words (docs/security/runtime.md, "Properties verified").
+  if (process.platform === "linux" && (tryExe !== null || randomExe !== null)) {
+    const src = path.join(osDir, "no-getrandom.c")
+    const helper = path.join(osDir, "no-getrandom")
+    fs.writeFileSync(
+      src,
+      "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+        "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
+        "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
+        "  struct sock_filter f[] = {\n" +
+        "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
+        "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 1),\n" +
+        "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
+        "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
+        "  struct sock_fprog prog = {4, f};\n" +
+        "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
+        "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+        "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
+    )
+    const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
+    if (check("os_random_try: the getrandom-refusing helper builds", cc.status === 0, String(cc.stderr))) {
+      const probe = spawnSync(helper, ["/bin/true"], { encoding: "utf8" })
+      if (probe.status === 3) {
+        skip("os_random_try: this kernel takes no seccomp filter, so the failing source is not checked")
+      } else {
+        if (tryExe !== null) {
+          const r = spawnSync(helper, [tryExe], { cwd: root, encoding: "utf8" })
+          check(
+            "os_random_try: with getrandom refused, every non-empty draw answers false and the program exits 0",
+            r.status === 0 && r.stdout === "no entropy\nfalse\nfilled 0\nno entropy\nno entropy\n",
+            shown(r)
+          )
+        }
+        if (randomExe !== null) {
+          const r = spawnSync(helper, [randomExe, "print"], { cwd: root, encoding: "utf8" })
+          check("os_random: with getrandom refused, crypto.getRandomValues exits 1", r.status === 1, shown(r))
+        }
+      }
     }
   }
 
@@ -11738,7 +11793,7 @@ if (dealtHere("bench") && (!only || "yaml-compare".includes(only) || "bench".inc
 // noise is bigger than that. An instruction count is exact, so every program
 // bench/instructions.json lists (bench/*.ts, the four WP32 map layout prototypes,
 // the three `Map` measurements, the seven AWFY ports, the crypto kernels of
-// bench/crypto/ and the three std/ module programs) is built as the timing mode builds it and run once under cachegrind, and a count above
+// bench/crypto/ and the std/ module programs) is built as the timing mode builds it and run once under cachegrind, and a count above
 // bench/instructions.json by more than its tolerance fails. The counts are x86-64
 // Linux's, so anywhere else, or without valgrind, the check is a counted skip.
 // bench/README.md ("Instruction counts") has the determinism measurements and
@@ -11771,10 +11826,11 @@ if (dealtHere("bench") && (!only || "instructions".includes(only))) {
     // Printed on a pass too. The baselines were counted under more than one
     // glibc and valgrind, and a runner whose own counts sit lower can pass a
     // real rise that this container fails (#1727, bench/README.md "Which
-    // environment a count is from"). Each runner's table shows its counts.
+    // environment a count is from"). Each runner's table shows its counts, a
+    // new row's (baseline `-`) included: CI's count is the one its baseline takes.
     if (counted.status === 0) {
       for (const line of counted.stdout.split("\n")) {
-        if (/^(instructions: valgrind|program |\S+ +\S+ +[\d,]+ +[\d,]+ )/.test(line)) console.log(`  ${line}`)
+        if (/^(instructions: valgrind|program |\S+ +\S+ +[\d,]+ +(?:[\d,]+|-) )/.test(line)) console.log(`  ${line}`)
       }
     }
   }
@@ -11940,7 +11996,11 @@ if (dealtHere("bench") && (!only || "instruction-raises".includes(only))) {
   const nbody = real.programs.nbody.instructions
   const copy = path.join(work, "instructions.json")
   const writeCopy = (edit = (x) => x) =>
-    fs.writeFileSync(copy, JSON.stringify(edit({ ...structuredClone(real), platform: `${process.platform}-${process.arch}` })))
+    // raises starts empty, so the checks read only the entries this fixture writes, never the real file's
+    fs.writeFileSync(
+      copy,
+      JSON.stringify(edit({ ...structuredClone(real), raises: [], platform: `${process.platform}-${process.arch}` }))
+    )
   const counts = path.join(work, "counts.json")
   fs.writeFileSync(counts, JSON.stringify({ fib: fib + Math.ceil(fib / 100), nbody: nbody - 1000 }))
   const update = (...extra) =>
@@ -12083,6 +12143,205 @@ if (dealtHere("bench") && (!only || "instruction-raises".includes(only))) {
   )
   fs.rmSync(work, { recursive: true, force: true })
   fs.rmSync(path.dirname(summary), { recursive: true, force: true })
+}
+
+// ---- Instruction coverage -------------------------------------------------------------
+// A std/ module no counted program reaches has no instruction count, so a change
+// that slows it, a panic site's fix included, moves no row of
+// bench/instructions.json. Each program `bench/run.mjs --instructions` counts
+// (its `--entries`) is compiled with its `.args`, and the std/ files its
+// `--emit-panics` report names are what it reaches: the compiler's own list, so
+// a module only an implicit load brings in (nish/collections for a `Map`,
+// nish/array for an array method) counts, and transitive imports with it. Every
+// git-tracked std module is either reached or listed in
+// bench/instructions-exempt.txt with its reason. The list only shrinks: its
+// length is pinned, and a listed module a counted program now reaches fails
+// until its line goes. The fixtures below reach each verdict on a made-up tree.
+if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
+  // The modules a counted program must reach itself, never by an exemption.
+  const COVERAGE_REQUIRED = ["std/regex.ts", "std/collections.ts"]
+  // bench/instructions-exempt.txt's length: lower it with each line taken out.
+  const EXEMPT_LINES = 42
+  /**
+   * The std/ files the compiler loads for `entry` built with `args` (the flags
+   * `bench/run.mjs --entries` says its counted run takes), from the `module` of
+   * each function its `--emit-panics` report lists, or `{ error }` when the
+   * program does not compile.
+   */
+  const compiledReach = ({ entry, args }) => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), "nish-coverage-"))
+    try {
+      const report = path.join(out, "panics.json")
+      const r = spawnNish([path.join(root, entry), ...args, "--emit-panics", report, "-o", `${out}${path.sep}`], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      if (r.status !== 0 || !fs.existsSync(report)) {
+        return { error: `does not compile: ${r.stderr.split("\n").filter((l) => / error: /.test(l)).slice(0, 3).join("; ")}` }
+      }
+      // Each compiled function names its module; only those fields count.
+      const { functions } = JSON.parse(fs.readFileSync(report, "utf8"))
+      return new Set(functions.map((f) => f.module).filter((m) => /^std\/.+\.ts$/.test(m)))
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true })
+    }
+  }
+  /**
+   * What fails the coverage rule: each entry `reach` (an entry's std/ files, or
+   * `{ error }`) cannot answer, each of `modules` that `entries` do not reach
+   * and `exempt` (the exemption file's text) does not list, each malformed,
+   * repeated, unknown or stale exemption line, and each `required` module that
+   * is not reached. Empty when the rule holds.
+   */
+  const coverageProblems = ({ modules, entries, exempt, reach, required }) => {
+    const reached = new Set()
+    const problems = []
+    for (const entry of entries) {
+      const got = reach(entry)
+      if (got instanceof Set) {
+        for (const m of got) {
+          reached.add(m)
+        }
+      } else {
+        problems.push(`${entry.entry}: a counted program's entry ${got.error}`)
+      }
+    }
+    const known = new Set(modules)
+    const listed = new Map()
+    exempt.split("\n").forEach((line, i) => {
+      if (line.trim() === "" || line.startsWith("#")) {
+        return
+      }
+      const at = `bench/instructions-exempt.txt:${i + 1}`
+      const m = /^(std\/[\w./-]+\.ts): (\S.*)$/.exec(line)
+      if (m === null) {
+        problems.push(`${at}: not \`std/<module>.ts: <reason>\`: ${line}`)
+      } else if (/^(?:todo|tbd|fixme|xxx|n\/a|none|-)\b/i.test(m[2]) || m[2].trim().split(/\s+/).length < 4) {
+        problems.push(`${at}: ${m[1]} needs a real reason, not \`${m[2]}\``)
+      } else if (listed.has(m[1])) {
+        problems.push(`${at}: ${m[1]} is listed twice`)
+      } else if (!known.has(m[1])) {
+        problems.push(`${at}: ${m[1]} is no tracked std module`)
+      } else if (reached.has(m[1])) {
+        problems.push(`${at}: ${m[1]} is reached by a counted program; take its line out`)
+      } else {
+        listed.set(m[1], m[2])
+      }
+    })
+    for (const module of required) {
+      if (!reached.has(module)) {
+        problems.push(`${module}: no counted program reaches it, and an exemption does not stand in for one`)
+      }
+    }
+    for (const module of modules) {
+      if (!reached.has(module) && !listed.has(module) && !required.includes(module)) {
+        problems.push(`${module}: no counted program reaches it, and bench/instructions-exempt.txt does not list it`)
+      }
+    }
+    return problems
+  }
+
+  // The fixtures: bench/p.ts reaches std/a.ts, std/regex.ts and
+  // std/collections.ts; std/b.ts and std/c.ts are reached by nothing, and
+  // bench/gone.ts does not compile.
+  const fixtureReach = {
+    "bench/p.ts": new Set(["std/a.ts", "std/regex.ts", "std/collections.ts"]),
+    "bench/gone.ts": { error: "does not compile: no such file" },
+  }
+  const fixture = (exempt, entries = ["bench/p.ts"]) =>
+    coverageProblems({
+      modules: ["std/a.ts", "std/b.ts", "std/c.ts", "std/regex.ts", "std/collections.ts"],
+      exempt,
+      entries: entries.map((entry) => ({ entry, args: [] })),
+      reach: ({ entry }) => fixtureReach[entry],
+      required: COVERAGE_REQUIRED,
+    })
+  const reason = "reached only by a fixture that is never counted"
+  const unreached = fixture("")
+  check(
+    "instruction-coverage: a std module no counted program reaches and no exemption lists fails, named",
+    unreached.length === 2 &&
+      unreached.some((p) => p.startsWith("std/b.ts: no counted program")) &&
+      unreached.some((p) => p.startsWith("std/c.ts: no counted program")),
+    unreached.join("\n")
+  )
+  const exempted = fixture(`# comment\n\nstd/b.ts: ${reason}\nstd/c.ts: ${reason}\n`)
+  check(
+    "instruction-coverage: an exempted module passes, and a reached one passes",
+    exempted.length === 0,
+    exempted.join("\n")
+  )
+  // Each bad line fails with its own message, so no case passes for another's reason.
+  for (const [what, line, says] of [
+    ["no colon", `std/b.ts ${reason}`, "bench/instructions-exempt.txt:1: not `std/<module>.ts: <reason>`"],
+    ["a TODO reason", "std/b.ts: TODO until the bench lands", "bench/instructions-exempt.txt:1: std/b.ts needs a real reason"],
+    ["a reason of one word", "std/b.ts: slow", "bench/instructions-exempt.txt:1: std/b.ts needs a real reason"],
+    ["a path outside std/", `bench/p.ts: ${reason}`, "bench/instructions-exempt.txt:1: not `std/<module>.ts: <reason>`"],
+    ["an untracked module", `std/nope.ts: ${reason}`, "bench/instructions-exempt.txt:1: std/nope.ts is no tracked std module"],
+    ["a module listed twice", `std/b.ts: ${reason}\nstd/b.ts: ${reason}`, "bench/instructions-exempt.txt:2: std/b.ts is listed twice"],
+    ["a module a counted program reaches", `std/a.ts: ${reason}`, "bench/instructions-exempt.txt:1: std/a.ts is reached by a counted program"],
+  ]) {
+    const malformed = fixture(`${line}\nstd/c.ts: ${reason}\n`)
+    check(
+      `instruction-coverage: an exemption line with ${what} fails`,
+      malformed.some((p) => p.startsWith(says)),
+      malformed.join("\n")
+    )
+  }
+  const unrequired = fixture(`std/b.ts: ${reason}\nstd/c.ts: ${reason}\nstd/regex.ts: ${reason}\n`, [])
+  check(
+    "instruction-coverage: nish/regex and nish/collections must be reached, and an exemption does not stand in",
+    unrequired.some((p) => p.startsWith("std/regex.ts: no counted program reaches it, and an exemption")) &&
+      unrequired.some((p) => p.startsWith("std/collections.ts: no counted program reaches it, and an exemption")),
+    unrequired.join("\n")
+  )
+  const missing = fixture(`std/b.ts: ${reason}\nstd/c.ts: ${reason}\n`, ["bench/p.ts", "bench/gone.ts"])
+  check(
+    "instruction-coverage: a counted program that does not compile fails, named",
+    missing.some((p) => p.startsWith("bench/gone.ts: a counted program's entry does not compile")),
+    missing.join("\n")
+  )
+
+  // The real tree.
+  const listedEntries = spawnSync(
+    "node",
+    [path.join(root, "bench", "run.mjs"), "--compiler", path.relative(root, NISH), "--entries"],
+    { cwd: root, encoding: "utf8" }
+  )
+  const counts = JSON.parse(fs.readFileSync(path.join(root, "bench", "instructions.json"), "utf8"))
+  let entries = []
+  try {
+    entries = JSON.parse(listedEntries.stdout)
+  } catch {}
+  check(
+    "instruction-coverage: bench/run.mjs --entries names every program bench/instructions.json counts",
+    listedEntries.status === 0 &&
+      entries.map((e) => e.name).join(",") === Object.keys(counts.programs).join(","),
+    `${listedEntries.stdout}${listedEntries.stderr}`
+  )
+  const exemptFile = path.join(root, "bench", "instructions-exempt.txt")
+  const exempt = fs.readFileSync(exemptFile, "utf8")
+  const modules = execFileSync("git", ["ls-files", "--", "std/*.ts", "std/**/*.ts"], { cwd: root, encoding: "utf8" })
+    .split("\n")
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts") && fs.existsSync(path.join(root, f)))
+  const real = coverageProblems({
+    modules,
+    entries: [...new Map(entries.map((e) => [`${e.entry} ${e.args.join(" ")}`, { entry: e.entry, args: e.args }])).values()],
+    exempt,
+    reach: compiledReach,
+    required: COVERAGE_REQUIRED,
+  })
+  check(
+    `instruction-coverage: every one of the ${modules.length} std modules is reached by a counted program or exempted with its reason`,
+    modules.length > 0 && real.length === 0,
+    real.join("\n")
+  )
+  const exemptLines = exempt.split("\n").filter((l) => l.trim() !== "" && !l.startsWith("#")).length
+  check(
+    `instruction-coverage: bench/instructions-exempt.txt lists ${EXEMPT_LINES} modules, and only shrinks`,
+    exemptLines === EXEMPT_LINES,
+    `it lists ${exemptLines}; take a line out by reaching its module and lower EXEMPT_LINES with it, never raise it`
+  )
 }
 
 // ---- the runtime cache: the C runtime compiled once per recipe -----------------------
@@ -14545,6 +14804,78 @@ if (dealtHere("netStartup")) {
         run.status === 0 && chunk === "yes" && Number(slot) === HTTP3_SERVER_SLOT_BYTES,
         `expected ${HTTP3_SERVER_SLOT_BYTES}\n${shown(run)}`
       )
+    }
+  }
+
+  // A source that fails while a server runs: `tests/link/net_http3_server/entropy.ts`
+  // sends one Initial to an `Http3Server` and files one stream in a
+  // `WebTransportWaiting` room, then sends a WebTransport layer a stream for a
+  // session not yet asked for, and prints `accepted starved busy filed waiting
+  // rejected`. A
+  // helper this check builds installs a seccomp filter that answers EPERM to
+  // every `getrandom` but a 16-byte one (the Map hash seed the program draws
+  // before `main`), then execs it: the connection's 104-byte draw and the
+  // room's 4-byte salt fail, so the Initial is dropped and counted with no slot
+  // taken, the stream is refused, the layer stops its stream with
+  // WT_BUFFERED_STREAM_REJECTED, and the program exits 0. Exit status and the
+  // program's own stdout decide, never a tool's words.
+  if (
+    process.platform === "linux" &&
+    (!only || "net_http3_server".includes(only) || "net_webtransport".includes(only) || "entropy".includes(only))
+  ) {
+    const dir = path.join(buildDir, "link", "net_http3_server.entropy")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "net_http3_server", "entropy.ts"), "-o", dir + path.sep, "--link", exe, "--allow-panics"],
+      { cwd: root, encoding: "utf8" }
+    )
+    if (check("net_http3_server: entropy.ts links", built.status === 0, shown(built))) {
+      const run = spawnSync(exe, [], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+      check(
+        "net_http3_server: with entropy, the Initial takes a slot and the room files the stream",
+        run.status === 0 && run.stdout === "1 0 1 true 1 false\n",
+        shown(run)
+      )
+      const src = path.join(dir, "no-getrandom.c")
+      const helper = path.join(dir, "no-getrandom")
+      fs.writeFileSync(
+        src,
+        "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+          "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
+          "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
+          "  struct sock_filter f[] = {\n" +
+          "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
+          "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 3),\n" +
+          "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1])),\n" +
+          "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 16, 1, 0),\n" +
+          "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
+          "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
+          "  struct sock_fprog prog = {6, f};\n" +
+          "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
+          "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+          "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
+      )
+      const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
+      if (check("net_http3_server: the getrandom-refusing helper builds", cc.status === 0, String(cc.stderr))) {
+        const probe = spawnSync(helper, ["/bin/true"], { encoding: "utf8" })
+        if (probe.status === 3) {
+          skip("net_http3_server: this kernel takes no seccomp filter, so the failing source is not checked")
+        } else {
+          const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+          check(
+            "net_http3_server: with getrandom refused, the Initial is counted as starved with no slot taken and the room refuses the stream",
+            r.status === 0 && r.stdout === "0 1 0 false 0 true\n",
+            shown(r)
+          )
+          check(
+            "net_http3_server: with getrandom refused, a stream the room cannot file is stopped with WT_BUFFERED_STREAM_REJECTED",
+            r.status === 0 && r.stdout.trim().split(" ")[5] === "true",
+            shown(r)
+          )
+        }
+      }
     }
   }
 }
@@ -27790,9 +28121,9 @@ if (dealtHere("cliChecks")) {
       "json-doc":
         "std/json-tokenizer.ts:606:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
       "zlib-each":
-        "std/compress/deflate.ts:904:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
+        "std/compress/deflate.ts:910:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:238:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 200 → 200 bytes",
+        "std/net/http-server.ts:246:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`
@@ -30029,6 +30360,47 @@ if (dealtHere("releaseChecks")) {
     } else {
       check("no-panic scope: tests/cases/deny_panics_clean.ll exists", false, "the golden is missing")
     }
+  }
+
+  // ---- The caller contract: a root call proves a std callee's leading guard (#2296) -------
+  // `routerDecode` starts with `if (start < 0 || end < 0 || end < start ||
+  // end > toI32(target.length)) { panic(...) }`. A call whose arguments make
+  // every comparison false is a proven `contract` site, so `--deny-panics`
+  // builds it; `[1, 5)` of a three-byte buffer is not proven and reaches the
+  // guard's `panic` in `std/net/router.ts` as any call does, and the call is refused.
+  if (!only || "caller contract std deny-panics".includes(only)) {
+    const contractRun = (name, start, end) => {
+      const src = path.join(buildDir, `caller_contract_${name}.ts`)
+      fs.writeFileSync(
+        src,
+        [
+          'import { routerDecode } from "nish/net/router"',
+          "export const main = (): i32 => {",
+          "  const t: u8[] = [47, 97, 98]",
+          "  const out: u8[] = [0, 0, 0]",
+          `  console.log(\`\${routerDecode(t, ${start}, ${end}, out)}\`)`,
+          "  return 0",
+          "}",
+          "",
+        ].join("\n")
+      )
+      return spawnNish([src, "-o", path.join(buildDir, `caller_contract_${name}`) + "/", "--deny-panics"], {
+        cwd: root,
+        encoding: "utf8",
+      })
+    }
+    const proven = contractRun("proven", "0", "toI32(t.length)")
+    check(
+      "caller contract: --deny-panics builds a call to routerDecode whose range the caller proves",
+      proven.status === 0,
+      shown(proven)
+    )
+    const unproven = contractRun("unproven", "1", "5")
+    check(
+      "caller contract: --deny-panics refuses routerDecode's [1, 5) of a three-byte buffer at its panic",
+      unproven.status === 1 && /This call to `routerDecode` may panic: it reaches the `panic` site at std\/net\/router\.ts:\d+:\d+/.test(String(unproven.stderr)),
+      shown(unproven)
+    )
   }
 
   // ---- `--allow-panics`: the way out of the default, where a compiler lists it -------------
@@ -45675,10 +46047,18 @@ if (selects("ci.yml", "ci-verdict", "release.yml")) {
     (l) =>
       l ===
       "if: ${{ always() && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && hashFiles('build/cache/link-results/*.json') != '' && steps.suite.outputs.suite != 'false' }}",
+    // The lint job's instruction-count step picks its base by event: a pull
+    // request's merge-base, any other run's parent commit. A dispatched
+    // `release/next` run and the tag's run both take the parent, and the
+    // Release PR does not touch bench/instructions.json, so both compare the
+    // same counts.
+    (l) => l === "EVENT: ${{ github.event_name }}",
+    (l) => l === "PR_BASE: ${{ github.event.pull_request.base.sha }}",
+    (l) => l === "PR_HEAD: ${{ github.event.pull_request.head.sha }}",
   ]
   const unknownRefReads = refReads.filter((l) => !knownRefReads.some((known) => known(l)))
   check(
-    "ci.yml: only the concurrency group, the `runner` job, the gate, the dispatch status, the scope job and the link results' restore read the ref or event",
+    "ci.yml: only the concurrency group, the `runner` job, the gate, the dispatch status, the scope job, the link results' restore and the instruction-count base read the ref or event",
     unknownRefReads.length === 0 && refReads.length === knownRefReads.length,
     `reads: ${refReads.length} of ${knownRefReads.length} expected\nunknown: ${unknownRefReads.join("\n") || "none"}`
   )
@@ -47547,7 +47927,6 @@ if (!only || "net_static".includes(only) || "http-app".includes(only)) {
     const built = spawnNish(
       [
         path.join(root, "examples", "http-app", "main.ts"),
-        ALLOW_PANICS,
         "--sandbox",
         "--allow",
         `net,signal,clock,fs.read=${www}`,

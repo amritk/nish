@@ -26,7 +26,7 @@ is refused by default until the standard library is made panic-free. The
 service's own code needs no such flag: it builds its route table with
 `routerChecked` and adds in `i64`, where two `int32`s always fit.
 
-<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts` and `std/net/http3-server.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts`, `std/net/http3-server.ts` and `std/net/buffer-pool.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { GRPC_CALL, GRPC_INVALID_ARGUMENT, GRPC_OUT_OF_RANGE, GrpcLimits, GrpcServer } from "nish/net/grpc";
@@ -224,7 +224,7 @@ every `SumRequest` it is sent (`OUT_OF_RANGE` once it leaves an `int32`), and a 
 `count` replies from `start` up, from `message CountRequest { int32 count =
 1; int32 start = 2; }`:
 
-<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts` and `std/net/http3-server.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts`, `std/net/http3-server.ts` and `std/net/buffer-pool.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
