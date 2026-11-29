@@ -1,0 +1,1 @@
+main.ts:12:15: error: This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483:5

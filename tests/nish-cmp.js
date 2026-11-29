@@ -1464,6 +1464,8 @@ const tryRandom = () =>
 const DEFLATE_WINDOW = "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array"
 /** The changelog words of std-panics-downstream S4, a compress that answers a bad level or window. */
 const DEFLATE_LEVEL = "deflateCompress answers DEFLATE_ERR_LEVEL and DEFLATE_ERR_WINDOW instead of panicking"
+/** The changelog words of std-panics-downstream S4, checksums that answer a bad window. */
+const CHECKSUM_WINDOW = "adler32 and crc32 answer -1 for a window outside their array"
 const deflateWindow = () => [
   {
     program: "tests/link/compress_decompress_window/main.ts",
@@ -1477,6 +1479,55 @@ const deflateWindow = () => [
     changelog: DEFLATE_LEVEL,
     why: "the program calls deflateCompress under the default no-panic rule, which the candidate compiles because deflateCompress checks the level and windows before it builds a Deflater, and the reference refuses",
   },
+  ...[
+    "tests/link/std_compress/main.ts",
+    "tests/link/std_compress_adler_paths/main.ts",
+    "tests/link/std_compress_crc_paths/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: CHECKSUM_WINDOW,
+    why: "the program compares adler32's or crc32's result with an i64, which the candidate's i64 return allows and the reference, whose checksums return u32, refuses",
+  })),
+  {
+    program: "tests/link/compress_checksum_window/main.ts",
+    file: "main.ll",
+    changelog: CHECKSUM_WINDOW,
+    why: "a test program new in this change, printing adler32 and crc32 on bad windows; the reference declares both as returning i32 (a u32), the candidate as returning i64, so the calls and the prints of their results differ",
+  },
+]
+/** The changelog words of std panics downstream S1, two std panics that become caller contracts. */
+const S1_CONTRACTS = "copyBytes and toFixed are caller contracts"
+const s1Contracts = () => [
+  ...[
+    ["bench/std-json-value-parse.ts", "bytes.ll"],
+    ["bench/std-json-value-read.ts", "bytes.ll"],
+    ["bench/std-json-value-reuse.ts", "bytes.ll"],
+    ["bench/std-yaml-json-load.ts", "bytes.ll"],
+    ["tests/link/net_handler_dead_loop/main.ts", "bytes.ll"],
+    ["tests/link/net_http1_server_checked/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_window_proved/main.ts", "bytes.ll"],
+    ["tests/link/net_http_server_ws/main.ts", "std_bytes.ll"],
+    ["tests/link/net_tls_rsa_server/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http3_server_ctor_timeout/main.ts", "bytes.ll"],
+    ["tests/link/net_http3_server_listen_wide/main.ts", "std_bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_count/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_at/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_negative_from/main.ts", "bytes.ll"],
+    ["tests/link/std_bytes_copy_past_dst/main.ts", "bytes.ll"],
+    ["tests/link/json_s3_no_panic/main.ts", "bytes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S1_CONTRACTS,
+    why: "std/bytes.ts's copyBytes opens with a caller-contract range test and calls the extracted copyBytesWalk, in place of calling tryCopyBytes, so the module that writes nish/bytes gains a function and renumbers its values",
+  })),
+  ...["tests/link/std_bytes_copy_proved/main.ts", "tests/link/std_text_to_fixed_proved/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S1_CONTRACTS,
+    why: "the program calls copyBytes or toFixed under --deny-panics with a range or count it proves, which the candidate's caller contract accepts and the reference refuses as a panic",
+  })),
 ]
 /** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
 const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
@@ -13123,6 +13174,13 @@ const WRAP_CASTS_NET_PROGRAMS = [
 
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
+  // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
+  ...["json-value.ll", "main.ll"].map((file) => ({
+    program: "tests/link/json_s3_no_panic/main.ts",
+    file,
+    changelog: "panics downstream S3 — json, json-tokenizer and json-value",
+    why: "a program new with this change, whose nish/json-value since the 0.50.0 reference regrows in bulk (#2449) and so declares llvm.memmove, moving every later line of json-value.ll, and whose main.ll declares JsonDocument.append and reserve under attribute group #1 rather than #0",
+  })),
   // WP80 S9: a handler given a failed pollCreate answers HANDLER_NO_LOOP from
   // wait, a constant the reference's std does not export.
   {
@@ -16112,6 +16170,7 @@ const DECLARED = [
   ...exportedBindings(),
   ...tryRandom(),
   ...deflateWindow(),
+  ...s1Contracts(),
   ...s8bEntropy(),
   ...ownedHandles(),
   ...storageIndex(),
