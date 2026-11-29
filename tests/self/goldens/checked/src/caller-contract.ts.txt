@@ -209,15 +209,25 @@ function atomsOf(program: CheckedProgram, table: TypeTable, sig: FunctionSig, na
   callee -7:7 atomsOf -> @atomsOf
   local -4:9 atom: Atom | null (const)
   callee -4:16 atomOf -> @atomOf
-function isPanicBlock(program: CheckedProgram, node: Node): boolean -> @caller_contract$.isPanicBlock
+function isGuardPanic(program: CheckedProgram, callee: Node): boolean -> @isGuardPanic [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via shadowsGuardName
-  calls: nish_panic_index nish_str_eq shadowsGuardName
-  pointer program: size=928 writesThrough=true captured=false passedTo=shadowsGuardName#0
+  calls: CheckedProgram.builtinImport nish_str_eq shadowsGuardName
+  pointer program: size=928 writesThrough=true captured=false passedTo=CheckedProgram.builtinImport#0 shadowsGuardName#0
+  pointer callee: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 imported: BuiltinExport | null (const)
+  callee +0:20 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  callee +4:38 shadowsGuardName -> @shadowsGuardName
+function isPanicBlock(program: CheckedProgram, node: Node): boolean -> @caller_contract$.isPanicBlock
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via isGuardPanic
+  calls: isGuardPanic nish_panic_index
+  pointer program: size=928 writesThrough=true captured=false passedTo=isGuardPanic#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:69 shadowsGuardName -> @shadowsGuardName
-  local +3:9 stmt: Node (const)
+  local +0:9 stmt: Node (const)
+  callee +4:5 isGuardPanic -> @isGuardPanic
 function takesArgumentsAsWritten(sig: FunctionSig): boolean -> @caller_contract$.takesArgumentsAsWritten
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer sig: size=336 writesThrough=false captured=false

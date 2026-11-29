@@ -21,6 +21,7 @@ import isTermExport from "./nish-modules" -> function @isTermExport
 import netRangeBuffer from "./nish-modules" -> function @netRangeBuffer
 import Node from "./nodes" -> struct Node
 import ALLOW_PANICS_FLAG from "./options" -> const ALLOW_PANICS_FLAG
+import DENY_MISUSE_FLAG from "./options" -> const DENY_MISUSE_FLAG
 import ROOT_PACKAGE from "./packages" -> const ROOT_PACKAGE
 import CheckedProgram from "./program" -> struct CheckedProgram
 import FunctionSig from "./program" -> struct FunctionSig
@@ -54,6 +55,8 @@ const PANIC_SPAWN_SLOT: i32 = 18 [exported]
 const PANIC_WINDOW: i32 = 19 [exported]
 const PANIC_FAULT: i32 = 20 [exported]
 const PANIC_CONTRACT: i32 = 21 [exported]
+const PANIC_MISUSE: i32 = 22
+const PANIC_MISUSE_DENIED: i32 = 23
 const OUT_OF_SCOPE: string = "make the call from a module `noPanic` does not list, and build with `--allow-panics`"
 struct PanicSite (class) size=56 align=8 exported
   field node: Node index=0 offset=0
@@ -121,16 +124,24 @@ function inEvaluationOrder(sites: PanicSite[]): PanicSite[] -> @inEvaluationOrde
   local +7:11 site: PanicSite (const)
   local +8:9 j: i32 (let)
   local +10:13 prev: i32 (const)
-function resolvePanicSites(units: AnalysisUnit[], facts: FactsTable, strictExports: boolean): void -> @resolvePanicSites [exported]
+function denyMisuseSites(facts: FactsTable): void -> @denyMisuseSites
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  pointer facts: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -3:14 f: FunctionFacts (const)
+  local -2:16 site: PanicSite (const)
+function resolvePanicSites(units: AnalysisUnit[], facts: FactsTable, strictExports: boolean, denyMisuse: boolean): void -> @resolvePanicSites [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: strictExports
-  calls: firstPanic holdCallerContracts hostCalls inEvaluationOrder keepSites keepWindowGuards listedFacts mayPanicSet nish_array_grow sortByPosition
+  calls: denyMisuseSites firstPanic holdCallerContracts hostCalls inEvaluationOrder keepSites keepWindowGuards listedFacts mayPanicSet nish_array_grow sortByPosition
   pointer units: size=0 writesThrough=false captured=false passedTo=holdCallerContracts#0
-  pointer facts: size=24 writesThrough=false captured=false passedTo=holdCallerContracts#1 keepWindowGuards#1 mayPanicSet#0 firstPanic#0 firstPanic#0 listedFacts#1 keepSites#1
+  pointer facts: size=24 writesThrough=false captured=false passedTo=denyMisuseSites#0 holdCallerContracts#1 keepWindowGuards#1 mayPanicSet#0 firstPanic#0 firstPanic#0 listedFacts#1 keepSites#1
   stackSites=2 stackLocals=2
-  local -50:9 ordered: PanicSite[][] (const)
-  local -49:9 reach: PanicSite | null[] (const)
+  local -53:9 ordered: PanicSite[][] (const)
+  local -52:9 reach: PanicSite | null[] (const)
+  callee -50:5 denyMisuseSites -> @denyMisuseSites
   callee -48:3 holdCallerContracts -> @holdCallerContracts
   local -47:14 f: FunctionFacts (const)
   callee -46:5 sortByPosition -> @sortByPosition
@@ -660,13 +671,13 @@ function siteAdvice(program: CheckedProgram, table: TypeTable, site: PanicSite):
   callee +16:14 divideAdvice -> @divideAdvice
   callee +18:14 rangeAdvice -> @rangeAdvice
   callee +20:14 arrayLengthAdvice -> @arrayLengthAdvice
-  callee +26:14 ioExitAdvice -> @ioExitAdvice
-  callee +34:14 overflowAdvice -> @overflowAdvice
-  local +42:13 reader: string (const)
-  callee +42:22 calledName -> @calledName
-  callee +58:14 spawnSlotAdvice -> @spawnSlotAdvice
-  callee +60:14 windowAdvice -> @windowAdvice
-  callee +62:14 faultAdvice -> @faultAdvice
+  callee +32:14 ioExitAdvice -> @ioExitAdvice
+  callee +40:14 overflowAdvice -> @overflowAdvice
+  local +48:13 reader: string (const)
+  callee +48:22 calledName -> @calledName
+  callee +64:14 spawnSlotAdvice -> @spawnSlotAdvice
+  callee +66:14 windowAdvice -> @windowAdvice
+  callee +68:14 faultAdvice -> @faultAdvice
 function arrayLengthAdvice(program: CheckedProgram, table: TypeTable, node: Node): string -> @arrayLengthAdvice
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.baseOf TypeTable.typeName nish_panic_index nish_str_concat unwrapBoundsParens

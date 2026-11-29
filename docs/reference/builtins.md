@@ -150,6 +150,12 @@ One `lstat` of `path`, so a symbolic link answers for itself and not for what it
 
 </scalar-card>
 
+<scalar-card title="misuse" icon="phosphor/regular/function" href="#misuse">
+
+`message` and a newline to stderr, then exit 1, as `panic` does: called only through an import of `nish:panic`, where it is an allowed `misuse` site in the no-panic scope (`--deny-misuse` refuses it).
+
+</scalar-card>
+
 <scalar-card title="mkdir​Sync" icon="phosphor/regular/function" href="#mkdirsync">
 
 One directory, not recursive, mode `0777 & ~umask`, exactly like Node's `fs.mkdirSync(p)` with no options, so a missing parent is a failure and not a reason to create it.
@@ -1555,6 +1561,29 @@ the path to stat, not followed through a final link.
 <scalar-field name="returns" type="i64">
 
 `(uid << 32) | st_mode`, or -1.
+
+</scalar-field>
+
+### misuse
+
+`message` and a newline to stderr, then exit 1, as `panic` does: called
+only through an import of `nish:panic`, where it is an allowed `misuse`
+site in the no-panic scope (`--deny-misuse` refuses it). Statement
+position, and it terminates control flow. Capability: none.
+
+```ts
+const misuse: (message: string) => never
+```
+
+<scalar-field name="message" type="string" required>
+
+what the caller got wrong; a string the program fixes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="never">
+
+never: the program ends.
 
 </scalar-field>
 
