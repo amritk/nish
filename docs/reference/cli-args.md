@@ -9,6 +9,7 @@ import {
   Cli,
   CliArgument,
   CliFlag,
+  NO_HANDLE,
   PARSE_ERROR,
   PARSE_HELP,
   PARSE_OK,
@@ -79,14 +80,17 @@ What `Cli.parse` found: the command the arguments name and every value they set,
 Nish has no function values, so a command
 cannot carry its handler; what a builder gives instead is a handle for
 every command, flag and argument, so the program reads a value by the
-handle it declared rather than by a name a typo can miss, and every
-declaration mistake panics at the call that made it, as does a read of a
-handle no declaration answered. Each is a `misuse` site the default rule
-allows, since no command line reaches it. Each declaration has a `try` twin
-(`tryCommand`, `tryFlag`, ...) that answers the same mistake as an `Err`
-instead, and the twins that declare a flag or an argument answer a
-`CliFlag` or `CliArgument` that `ParseResult`'s `read` methods take, so a
-program that uses them reaches no panic, `misuse` included.
+handle it declared rather than by a name a typo can miss. A declaration
+mistake never panics: the call that made it answers `NO_HANDLE` (or
+nothing), the tree keeps the first such mistake, and every `parse` answers
+it as `PARSE_ERROR`, so `finish` prints it and exits 2 on every run of the
+program, whatever its arguments. A read by a handle no declaration answered
+answers what an unset flag or argument does: false, null or none. Each
+declaration has a `try` twin (`tryCommand`, `tryFlag`, ...) that answers
+the same mistake as an `Err` at the call instead, and the twins that
+declare a flag or an argument answer a `CliFlag` or `CliArgument` that
+`ParseResult`'s `read` methods take, so no handle can be one no
+declaration answered.
 
 </scalar-detail>
 
@@ -166,6 +170,7 @@ class Cli
 | `alias(handle: i32, name: string): void` | Another name for the command or group `handle`, in the same scope. |
 | `argument(cmd: i32, spec: string, description: string): i32` | A positional argument of the command `cmd`: `<name>` required, `[name]` optional, `<name...>` or `[name...]` taking every one left, last only. |
 | `command(parent: i32, name: string, id: i32, description: string): i32` | A command under `parent` that the program runs, answered by `id` in `ParseResult.id`: not negative, which is a group's, and no other command's. |
+| `declarationError(): string` | The first declaration mistake the tree has kept, which every `parse` answers as `PARSE_ERROR`. |
 | `defaultValue(f: i32, value: string): void` | The value flag `f` answers when it is not given. |
 | `epilog(handle: i32, text: string): void` | Text shown at the end of the help of `handle` (a command or group), as given. |
 | `flag(cmd: i32, spec: string, description: string): i32` | A flag the command or group `cmd` takes, and no other. |
@@ -176,17 +181,17 @@ class Cli
 | `parse(argv: string[], start: i32): ParseResult` | Parses `argv` from index `start` (1 for `process.argv`, past the program's path) in one walk over it. |
 | `repeatable(f: i32): void` | Makes `f` gather every value it is given, in order, for `ParseResult.values`. |
 | `required(f: i32): void` | Makes `f` an error to leave out, for the command that owns it (every command, for a global); a group's flag cannot be, as no parse ends at one. |
-| `tryAlias(handle: i32, name: string): Result<void, string>` | `alias`, answering a mistake rather than panicking on it. |
-| `tryArgument(cmd: i32, spec: string, description: string): Result<CliArgument, string>` | `argument`, answering a mistake rather than panicking on it. |
-| `tryCommand(parent: i32, name: string, id: i32, description: string): Result<i32, string>` | `command`, answering a mistake rather than panicking on it. |
-| `tryDefaultValue(f: i32, value: string): Result<void, string>` | `defaultValue`, answering a mistake rather than panicking on it. |
-| `tryEpilog(handle: i32, text: string): Result<void, string>` | `epilog`, answering a mistake rather than panicking on it. |
-| `tryFlag(cmd: i32, spec: string, description: string): Result<CliFlag, string>` | `flag`, answering a mistake rather than panicking on it. |
-| `tryGlobalFlag(spec: string, description: string): Result<CliFlag, string>` | `globalFlag`, answering a mistake rather than panicking on it. |
-| `tryGroup(parent: i32, name: string, description: string): Result<i32, string>` | `group`, answering a mistake rather than panicking on it. |
-| `tryNegatable(f: i32): Result<void, string>` | `negatable`, answering a mistake rather than panicking on it. |
-| `tryRepeatable(f: i32): Result<void, string>` | `repeatable`, answering a mistake rather than panicking on it. |
-| `tryRequired(f: i32): Result<void, string>` | `required`, answering a mistake rather than panicking on it. |
+| `tryAlias(handle: i32, name: string): Result<void, string>` | `alias`, answering a mistake as an `Err` at the call. |
+| `tryArgument(cmd: i32, spec: string, description: string): Result<CliArgument, string>` | `argument`, answering a mistake as an `Err` at the call. |
+| `tryCommand(parent: i32, name: string, id: i32, description: string): Result<i32, string>` | `command`, answering a mistake as an `Err` at the call. |
+| `tryDefaultValue(f: i32, value: string): Result<void, string>` | `defaultValue`, answering a mistake as an `Err` at the call. |
+| `tryEpilog(handle: i32, text: string): Result<void, string>` | `epilog`, answering a mistake as an `Err` at the call. |
+| `tryFlag(cmd: i32, spec: string, description: string): Result<CliFlag, string>` | `flag`, answering a mistake as an `Err` at the call. |
+| `tryGlobalFlag(spec: string, description: string): Result<CliFlag, string>` | `globalFlag`, answering a mistake as an `Err` at the call. |
+| `tryGroup(parent: i32, name: string, description: string): Result<i32, string>` | `group`, answering a mistake as an `Err` at the call. |
+| `tryNegatable(f: i32): Result<void, string>` | `negatable`, answering a mistake as an `Err` at the call. |
+| `tryRepeatable(f: i32): Result<void, string>` | `repeatable`, answering a mistake as an `Err` at the call. |
+| `tryRequired(f: i32): Result<void, string>` | `required`, answering a mistake as an `Err` at the call. |
 
 ### CliArgument
 
@@ -254,6 +259,15 @@ class ParseResult
 ## Constants
 
 <scalar-grid cols="2">
+
+<scalar-card title="-1" icon="phosphor/regular/hash">
+
+`NO_HANDLE: i32`
+
+What a declaration answers for a mistake, which no declaration's handle
+is: the tree keeps the mistake, and `Cli.parse` answers it as `PARSE_ERROR`.
+
+</scalar-card>
 
 <scalar-card title="3" icon="phosphor/regular/hash">
 

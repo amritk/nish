@@ -7443,9 +7443,9 @@ if (dealtHere("stdPanics")) {
 // checking each answer. It is built under the default rule with
 // `--emit-panics --json` and linked, and the check fails on a nonzero exit of
 // the build or the binary, on any NL2458, and on any std/ site the report
-// leaves open: not `oom`, not `proven` and not `allowed`. The report lists
-// every function of every module the program compiles, reached or not, which
-// is what a downstream `no-panic` job counts. The open sites std still holds
+// leaves open: not `oom`, not `unchecked` and not `proven`, a `misuse` site
+// included. The report lists every function of every module the program
+// compiles, reached or not, which is what a downstream `no-panic` job counts. The open sites std still holds
 // are pinned in tests/downstream-report/known.json, one entry per site (its
 // `module:line:col`, kind and function, a call's callee and route, and the
 // `owner` that clears it), and
@@ -7478,8 +7478,11 @@ if (dealtHere("downstreamReport")) {
     })
   const refused = diagnostics.filter((d) => d.code === "NL2458")
   const errors = diagnostics.filter((d) => d.severity === "error").map((d) => `${d.file}:${d.line}:${d.column} ${d.code}`)
-  // A site is open unless it is `oom`, proven or allowed. Stage s7 drops the `allowed` clause.
-  const open = (site) => site.kind !== "oom" && site.proven !== true && site.allowed !== true
+  // A site is open unless it is proven or of a kind that cannot panic: `oom`
+  // (a failed allocation) or `unchecked` (a `nish:unsafe` read, which
+  // LANGUAGE.md lists as allowed because it cannot panic). `allowed` is not
+  // read, so a `misuse` site is open.
+  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.proven !== true
   // Two route-fallback calls in one function share the callee declaration's
   // position, so a call's key carries its callee and route as well.
   const key = (site, kind, fn, callee, via) =>
@@ -7501,7 +7504,7 @@ if (dealtHere("downstreamReport")) {
   const duplicated = [...twice(reported).map((k) => `report: ${k}`), ...twice(known).map((k) => `known.json: ${k}`)]
   // Each entry names who clears it, and an unowned one says why none does.
   const unowned = entries
-    .filter((e) => !["#2493", "#2500", "#2501", "s7", "unowned"].includes(e.owner) || (e.owner === "unowned" && !e.reason))
+    .filter((e) => !["#2493", "#2500", "#2501", "unowned"].includes(e.owner) || (e.owner === "unowned" && !e.reason))
     .map((e) => `${key(e.site, e.kind, e.function, e.callee, e.via)} owner ${e.owner}${e.reason ? "" : ", no reason"}`)
   const added = [...sites].filter((s) => !known.includes(s)).sort()
   const fixed = fs.existsSync(report) ? known.filter((s) => !sites.has(s)) : []
@@ -28379,7 +28382,7 @@ if (dealtHere("cliChecks")) {
       "json-doc":
         "std/json-tokenizer.ts:606:14: layout: JsonTokenizer (std): 3 no saving that pays: JsonDocument saves 248 → 240, not JsonTokenizer itself, 120 → 120 bytes",
       "zlib-each":
-        "std/compress/deflate.ts:910:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
+        "std/compress/deflate.ts:909:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
         "std/net/http-server.ts:246:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
