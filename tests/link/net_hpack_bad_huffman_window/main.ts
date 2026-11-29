@@ -3,7 +3,7 @@
 //
 // It panics, on stderr, with
 //
-//     hpackHuffmanDecode: the window [-1, -1 + 1) is outside a buffer of 1 bytes
+//     hpackHuffmanDecode: the window is outside its buffer
 //
 // and exits 1. The link harness compares stdout and the exit code only, so
 // the message is named here rather than pinned.

@@ -426,19 +426,21 @@ const hpackWindowEnd = (buf: u8[], off: i32, len: i32): i32 => {
 }
 
 /**
- * Panics unless `[off, off + len)` lies inside `buf`. In the window contract's shape
- * (`src/window-contract.ts`), so a caller that proved the window has proved this.
+ * Panics with `message` unless `[off, off + len)` lies inside `buf`. In the window contract's shape
+ * (`src/window-contract.ts`), so a caller that proved the window has proved this. The message is
+ * the caller's constant rather than one built from the window: building it would open an arena scope
+ * on every call, failing or not, wherever this inlines.
  */
-const hpackCheckWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
+const hpackCheckWindow = (message: string, buf: u8[], off: i32, len: i32): void => {
   const size: i32 = toI32(buf.length)
   if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(`${what}: the window [${off}, ${off} + ${len}) is outside a buffer of ${size} bytes`)
+    panic(message)
   }
 }
 
 /** Panics unless `[off, off + len)` lies inside `buf`, and answers the window's end, `off + len`. */
-const hpackCheckedWindowEnd = (what: string, buf: u8[], off: i32, len: i32): i32 => {
-  hpackCheckWindow(what, buf, off, len)
+const hpackCheckedWindowEnd = (message: string, buf: u8[], off: i32, len: i32): i32 => {
+  hpackCheckWindow(message, buf, off, len)
   return hpackWindowEnd(buf, off, len)
 }
 
@@ -581,7 +583,7 @@ export class HpackHuffman {
  *   internal fields).
  */
 export const hpackHuffmanLength = (h: HpackHuffman, src: u8[], off: i32, len: i32): i32 => {
-  hpackCheckWindow("hpackHuffmanLength", src, off, len)
+  hpackCheckWindow("hpackHuffmanLength: the window is outside its buffer", src, off, len)
   // Unsigned: at most 30 bits for each of fewer than 2^31 octets, far below 2^64.
   let bits: u64 = 0
   // Widened, so `off + len` cannot wrap. The window check has already proved
@@ -618,7 +620,7 @@ export const hpackHuffmanLength = (h: HpackHuffman, src: u8[], off: i32, len: i3
  * @param out Where the coded bytes go: appended after what it holds, `hpackHuffmanLength` of them.
  */
 export const hpackHuffmanEncode = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void => {
-  hpackCheckWindow("hpackHuffmanEncode", src, off, len)
+  hpackCheckWindow("hpackHuffmanEncode: the window is outside its buffer", src, off, len)
   let acc: u64 = 0
   // Unsigned: fewer than eight waiting bits plus one code of at most 31, so it never wraps.
   let bits: u32 = 0
@@ -665,7 +667,7 @@ export const hpackHuffmanEncode = (h: HpackHuffman, src: u8[], off: i32, len: i3
  *   which only a table cut short (by writing its internal fields) allows.
  */
 export const hpackHuffmanDecode = (h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): i32 => {
-  hpackCheckWindow("hpackHuffmanDecode", src, off, len)
+  hpackCheckWindow("hpackHuffmanDecode: the window is outside its buffer", src, off, len)
   // Unsigned, and `bits` never passes 30: the code is complete, so thirty bits always end a symbol,
   // and the row test below gives up before a 31st.
   let code: u32 = 0
@@ -743,7 +745,7 @@ export class HpackCursor {
   constructor(buf: u8[], off: i32, len: i32) {
     this.buf = buf
     this.pos = off
-    this.end = hpackCheckedWindowEnd("HpackCursor", buf, off, len)
+    this.end = hpackCheckedWindowEnd("HpackCursor: the window is outside its buffer", buf, off, len)
   }
 
   /**
@@ -753,7 +755,7 @@ export class HpackCursor {
   reset(buf: u8[], off: i32, len: i32): void {
     this.buf = buf
     this.pos = off
-    this.end = hpackCheckedWindowEnd("HpackCursor", buf, off, len)
+    this.end = hpackCheckedWindowEnd("HpackCursor: the window is outside its buffer", buf, off, len)
   }
 }
 

@@ -1470,10 +1470,11 @@ export class Http3Connection {
         if (n > toI32(data.length)) {
           return this.fail(H3_INTERNAL_ERROR) // never: `readData` reads at most the buffer it fills
         }
+        const start: i32 = 0
         const result: i64 =
           phase === H3_PHASE_ENCODER
-            ? this.decoder.receiveEncoderStream(data, 0, n)
-            : this.encoder.receiveDecoderStream(data, 0, n)
+            ? this.decoder.receiveEncoderStream(data, start, n)
+            : this.encoder.receiveDecoderStream(data, start, n)
         if (result !== QPACK_OK) {
           return this.fail(result)
         }
@@ -2286,7 +2287,8 @@ export class Http3Connection {
     if (length < 0 || length > toI32(section.length)) {
       return this.fail(H3_INTERNAL_ERROR) // never: `requestStep` passes a payload it holds whole in `section`
     }
-    const result: i64 = this.decoder.decode(section, 0, length)
+    const start: i32 = 0
+    const result: i64 = this.decoder.decode(section, start, length)
     if (k < 0 || k >= toI32(this.phase.length)) {
       return this.fail(H3_INTERNAL_ERROR) // never: `requestStep` holds a slot of the table, which nothing resizes
     }
