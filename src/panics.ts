@@ -45,7 +45,7 @@ import { isNetExport, isTermExport, netRangeBuffer } from "./nish-modules"
 import { Node, NodeKind } from "./nodes"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG } from "./options"
 import { ROOT_PACKAGE } from "./packages"
-import { CheckedProgram, FunctionSig } from "./program"
+import { CheckedProgram, FunctionSig, isArraySliceInstance } from "./program"
 import { isSimdAccess } from "./simd"
 import { addJsonQuoted, StringBuilder } from "./strings"
 import { T_I32, T_STRING, TypeTable, isUnsigned } from "./types"
@@ -235,6 +235,14 @@ export class PanicSite {
   /** The checker proved the check cannot fail, and the emitter left it out. */
   proven: boolean
   /**
+   * A caller contract's own check that a call some other call leaves unproven
+   * still holds for a proven call (`holdCallerContracts`): such a call, a
+   * `heldCall`, passes over it, and every other call reaches it.
+   */
+  held: boolean
+  /** A `call` whose `contract` site is proven, into a contract one other call leaves unproven: it passes over the callee's `held` sites. */
+  heldCall: boolean
+  /**
    * Where the body reaches the site at run time, among its own: the walk
    * numbers a node's sites after its operands' (`FactCollector.orderSites`),
    * so `f(x) + 1` and `1 + f(x)` both call `f` before they add. -1 for a
@@ -251,6 +259,8 @@ export class PanicSite {
     this.reaches = null
     this.kind = kind
     this.proven = proven
+    this.held = false
+    this.heldCall = false
     this.order = -1
   }
 }
@@ -440,7 +450,7 @@ export const resolvePanicSites = (
     let i = 0
     while (i < facts.list.length && i < ordered.length && i < reach.length && i < may.length) {
       if (may[i] && reach[i] === null) {
-        const found = firstPanic(facts, may, reach, ordered[i], facts.list[i], false)
+        const found = firstPanic(facts, may, reach, ordered, ordered[i], facts.list[i], false, false)
         if (found !== null) {
           reach[i] = found
           settled = true
@@ -451,7 +461,7 @@ export const resolvePanicSites = (
     i = 0
     while (!settled && i < facts.list.length && i < ordered.length && i < reach.length && i < may.length) {
       if (may[i] && reach[i] === null) {
-        const found = firstPanic(facts, may, reach, ordered[i], facts.list[i], true)
+        const found = firstPanic(facts, may, reach, ordered, ordered[i], facts.list[i], true, false)
         if (found !== null) {
           reach[i] = found
           settled = true
@@ -467,7 +477,7 @@ export const resolvePanicSites = (
     for (const sig of program.functions) {
       const f = listedFacts(program, facts, sig)
       if (f !== null) {
-        keepSites(program, facts, reach, sig, f, hostCalls(program, strictExports, sig))
+        keepSites(program, facts, may, reach, ordered, sig, f, hostCalls(program, strictExports, sig))
       }
     }
   }
@@ -479,14 +489,20 @@ export const resolvePanicSites = (
  * callee lists them as proven and a call's route through it passes over them.
  * One call nothing proves keeps them the callee's: that call reaches its
  * `panic` as any call does, and its own unproven `contract` site is dropped,
- * so a contract never adds a site to a program. A forward's own call into
+ * so a contract never adds a site to a program. Each proven call into such a
+ * callee still holds its check, at that call (`PanicSite.heldCall`): the
+ * decision is per call, so one unproven call in another module does not make
+ * every caller reach the check (#2471). A forward's own call into
  * the contract it forwards to (`preconditionForward`) is proven exactly when
  * its holder is held, and the target is held only while every holder of a
  * forward into it is. Never held for a function a host calls by its symbol,
  * or one some function reaches with no call of its own that names it (a
- * routed `nish/map` method). A function taken as a value needs no clause of
- * its own: the dispatcher that calls it names it with arguments no guard
- * bounds, an unproven `contract` site, so it is in `unproven`.
+ * routed `nish/map` method). Held per call (`split`) only where no call into
+ * it can be one that holds nothing: not for a forward's target (`targets`),
+ * whose holder decides it; not for one given as a function argument
+ * (`passed`), whose instance's call names it for every caller; and not for a
+ * function taken as a value (`refTag`, `refHidden`, `dispatcher`), whose
+ * `$ref` dispatcher's call names no function. Those stay all or nothing.
  */
 const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExports: boolean): void => {
   // The functions whose run ends in a forward into another caller contract.
@@ -533,20 +549,60 @@ const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExp
     }
     f.panicSites = kept
   }
+  // The contracts a forward ends in, which are held or not with their holders.
+  const targets = new StringSet()
+  for (const holder of holders) {
+    const target = holder.preconditionTarget
+    if (target !== null) {
+      targets.add(target.name)
+    }
+  }
+  // Contracts given as a function argument (`apply(copyBytes, n)`): the instance's call
+  // names one function for every caller, so it stays all or nothing.
+  const passed = new StringSet()
+  for (const unit of units) {
+    for (const sig of unit.program.functions) {
+      const instance = sig.instance
+      if (instance !== null) {
+        for (const fn of instance.functionArgs) {
+          passed.add(fn.name)
+        }
+      }
+    }
+  }
   const held: FunctionSig[] = []
+  // Contracts some call leaves unproven, whose proven calls still hold them.
+  const split = new StringSet()
   for (const unit of units) {
     const program = unit.program
     for (const sig of program.functions) {
+      const f = facts.get(sig.name)
       if (
         isCallerContract(sig) &&
         // Once, from the module that defines it, not once per module listing it.
         sig.definedIn(program.source) &&
         !unnamed.has(sig.name) &&
-        !unproven.has(sig.name) &&
         !hostCalls(program, strictExports, sig) &&
-        facts.get(sig.name) !== null
+        f !== null
       ) {
-        held.push(sig)
+        if (!unproven.has(sig.name)) {
+          held.push(sig)
+        } else if (
+          sig.preconditionForward === null &&
+          !targets.has(sig.name) &&
+          !passed.has(sig.name) &&
+          // A value's call through the `$ref` dispatcher names no function, so a held proven call could not be told from it.
+          sig.refTag === 0 &&
+          !sig.refHidden &&
+          !sig.dispatcher
+        ) {
+          split.add(sig.name)
+          for (const site of f.panicSites) {
+            if (!site.proven && !isCallSite(site) && heldBy(sig, site.node)) {
+              site.held = true
+            }
+          }
+        }
       }
     }
   }
@@ -608,15 +664,29 @@ const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExp
   }
   // A call into a contract no longer held reaches its `panic` as any call
   // does, so its `contract` site, proven or not, goes: none claims a check a
-  // listed call still reaches.
+  // listed call still reaches. A proven call into a contract that another
+  // call leaves unproven keeps its site, and passes over the check it holds.
   for (const f of facts.list) {
     const kept: PanicSite[] = []
     for (const site of f.panicSites) {
-      if (site.kind !== PANIC_CONTRACT || heldNamed(held, alive, calleeAt(f.panicSites, site.node))) {
+      const callee = site.kind === PANIC_CONTRACT ? calleeAt(f.panicSites, site.node) : ""
+      if (site.kind !== PANIC_CONTRACT || heldNamed(held, alive, callee)) {
+        kept.push(site)
+      } else if (site.proven && split.has(callee)) {
+        markHeldCall(f.panicSites, site.node)
         kept.push(site)
       }
     }
     f.panicSites = kept
+  }
+}
+
+/** Marks the plain call `noteCall` lists at `node` as one its proven `contract` site holds. */
+const markHeldCall = (sites: PanicSite[], node: Node): void => {
+  for (const site of sites) {
+    if (isCallSite(site) && site.node === node) {
+      site.heldCall = true
+    }
   }
 }
 
@@ -698,7 +768,7 @@ const mayPanicSet = (facts: FactsTable, ordered: PanicSite[][]): boolean[] => {
     changed = false
     let i = 0
     while (i < facts.list.length && i < ordered.length && i < may.length) {
-      if (!may[i] && callsMayPanic(facts, may, ordered[i], facts.list[i])) {
+      if (!may[i] && callsMayPanic(facts, may, ordered, ordered[i], facts.list[i], false)) {
         may[i] = true
         changed = true
       }
@@ -708,10 +778,21 @@ const mayPanicSet = (facts: FactsTable, ordered: PanicSite[][]): boolean[] => {
   return may
 }
 
-/** Whether `f` calls a function in `may`, by a recorded call or as a callee no call names. */
-const callsMayPanic = (facts: FactsTable, may: boolean[], sites: PanicSite[], f: FunctionFacts): boolean => {
+/**
+ * Whether `f` calls a function in `may`, by a recorded call or as a callee no
+ * call names. With `held`, `sites` are a contract's as a held call sees them
+ * (`heldMayPanic`), whose own calls are judged as plain calls.
+ */
+const callsMayPanic = (
+  facts: FactsTable,
+  may: boolean[],
+  ordered: PanicSite[][],
+  sites: PanicSite[],
+  f: FunctionFacts,
+  held: boolean
+): boolean => {
   for (const site of sites) {
-    if (isCallSite(site) && mayPanicAt(facts, may, site.callee)) {
+    if (isCallSite(site) && callMayPanic(facts, may, ordered, site, held)) {
       return true
     }
   }
@@ -724,6 +805,54 @@ const callsMayPanic = (facts: FactsTable, may: boolean[], sites: PanicSite[], f:
     c = c + 1
   }
   return false
+}
+
+/** Whether the recorded call `site` may panic: a held call through its callee's held view, any other as its callee may. */
+const callMayPanic = (
+  facts: FactsTable,
+  may: boolean[],
+  ordered: PanicSite[][],
+  site: PanicSite,
+  held: boolean
+): boolean =>
+  site.heldCall && !held
+    ? heldMayPanic(facts, may, ordered, site.callee)
+    : mayPanicAt(facts, may, site.callee)
+
+/**
+ * Whether a held call (`PanicSite.heldCall`) into `name` may panic: whether
+ * anything but the check it holds (`PanicSite.held`) can.
+ */
+const heldMayPanic = (facts: FactsTable, may: boolean[], ordered: PanicSite[][], name: string): boolean => {
+  const at = facts.indexOf(name)
+  if (at < 0 || at >= ordered.length || facts.list[at].callerProven) {
+    return false
+  }
+  for (const site of ordered[at]) {
+    if (!site.held && panicsHere(site)) {
+      return true
+    }
+  }
+  return callsMayPanic(facts, may, ordered, ordered[at], facts.list[at], true)
+}
+
+/**
+ * What a held call (`PanicSite.heldCall`) into `name` reaches first: what the
+ * callee does, passing over the check the call holds (`firstPanic`).
+ */
+const heldReachOf = (
+  facts: FactsTable,
+  may: boolean[],
+  reach: (PanicSite | null)[],
+  ordered: PanicSite[][],
+  name: string,
+  passOver: boolean
+): PanicSite | null => {
+  const at = facts.indexOf(name)
+  if (at < 0 || at >= ordered.length || facts.list[at].callerProven) {
+    return null
+  }
+  return firstPanic(facts, may, reach, ordered, ordered[at], facts.list[at], passOver, true)
 }
 
 /** Whether a recorded call in `sites` names `callee`, which the call's own sites then answer for. */
@@ -836,6 +965,28 @@ const contractCheck = (sig: FunctionSig): Node | null => {
 }
 
 /**
+ * The range check of a `std/array.ts` `slice` or `sliceFrom` instance, which
+ * its callers prove at each call (`isArraySliceInstance`, `PANIC_SLICE`): the
+ * branch of `slice`'s leading `if`, and the whole of `sliceFrom`'s body, its
+ * one call into `slice` on the same range. Null for any other function.
+ */
+const sliceCheck = (sig: FunctionSig): Node | null => {
+  if (!isArraySliceInstance(sig)) {
+    return null
+  }
+  const body = sig.body()
+  if (body === null || body.kind !== NodeKind.Block) {
+    return body
+  }
+  for (const stmt of body.children) {
+    if (stmt.kind === NodeKind.If) {
+      return stmt.children[1]
+    }
+  }
+  return null
+}
+
+/**
  * Whether the function called `name` may panic; false for a runtime symbol,
  * and for a check its callers prove (`FunctionFacts.callerProven`).
  */
@@ -850,22 +1001,32 @@ const mayPanicAt = (facts: FactsTable, may: boolean[], name: string): boolean =>
  * reaches, whichever the body reaches first. A callee no recorded call names
  * (a routed `nish/map` method) is reached after them, in the order the walk
  * met the callees. Null while a call before the answer is into a function not
- * yet settled, unless `passOver`, which passes over such a call instead.
+ * yet settled, unless `passOver`, which passes over such a call instead. With
+ * `held`, `sites` are a contract's as a held call sees them: its `held` sites
+ * pass, and its own calls are followed as plain calls.
  */
 const firstPanic = (
   facts: FactsTable,
   may: boolean[],
   reach: (PanicSite | null)[],
+  ordered: PanicSite[][],
   sites: PanicSite[],
   f: FunctionFacts,
-  passOver: boolean
+  passOver: boolean,
+  held: boolean
 ): PanicSite | null => {
   for (const site of sites) {
+    if (held && site.held) {
+      continue
+    }
     if (panicsHere(site)) {
       return site
     }
-    if (isCallSite(site) && mayPanicAt(facts, may, site.callee)) {
-      const found = reachOf(facts, reach, site.callee)
+    if (isCallSite(site) && callMayPanic(facts, may, ordered, site, held)) {
+      const found =
+        site.heldCall && !held
+          ? heldReachOf(facts, may, reach, ordered, site.callee, passOver)
+          : reachOf(facts, reach, site.callee)
       if (found !== null) {
         return found
       }
@@ -918,7 +1079,9 @@ const listedFacts = (program: CheckedProgram, facts: FactsTable, sig: FunctionSi
 const keepSites = (
   program: CheckedProgram,
   facts: FactsTable,
+  may: boolean[],
   reach: (PanicSite | null)[],
+  ordered: PanicSite[][],
   sig: FunctionSig,
   f: FunctionFacts,
   hostCalled: boolean
@@ -929,7 +1092,8 @@ const keepSites = (
   // call into it is the site, and counting both would count the check twice.
   // A host that calls the guard by its symbol is a caller no site stands for,
   // so that guard lists its check as it is.
-  const held: Node | null = f.callerProven && !hostCalled ? contractCheck(sig) : null
+  // An array slice's check is its callers' in the same way.
+  const held: Node | null = f.callerProven && !hostCalled ? (contractCheck(sig) ?? sliceCheck(sig)) : null
   for (const site of f.panicSites) {
     if (!isCallSite(site)) {
       // The list answers for a host's call too, so a host-callable forwarder
@@ -953,7 +1117,9 @@ const keepSites = (
     // Named even when it reaches nothing: a forwarding method's guard is then
     // held by the call's own `window` site, never by the route fallback below.
     named.add(site.callee)
-    const found = reachOf(facts, reach, site.callee)
+    const found = site.heldCall
+      ? heldReachOf(facts, may, reach, ordered, site.callee, true)
+      : reachOf(facts, reach, site.callee)
     if (found !== null) {
       site.reaches = found
       sites.push(site)

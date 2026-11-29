@@ -1,13 +1,12 @@
 // A `copyBytes` call its caller proves, in a program that also makes one
 // nothing proves (std/bytes.ts). `copy3` tests its range as
-// `std_bytes_copy_proved` does, and `copyAny` does not. Today `src/panics.ts`'s
-// `holdCallerContracts` drops a caller contract from its held set when any one
-// call in the program leaves it unproven, so the callee's `panic` comes back
-// for every caller and `copy3`'s proven call is refused too. A std module with
-// an untested call (`nish/compress/gzip`, serve, postgres, the HTTP server)
-// does the same to any program that imports it. This pins that result until
-// stage s1b of std panics downstream (#2471) fixes it, when the only error
-// line goes. `done.ts` is only the cross-module call every linked case makes.
+// `std_bytes_copy_proved` does, and `copyAny` does not. `holdCallerContracts`
+// in `src/panics.ts` decides the held set per call: `copyAny`'s unproven call
+// reaches the callee's `panic`, and `copy3`'s proven call still holds it, so
+// `copyAny`'s line is the only error (`expected.json`). A std module with an
+// untested call does the same to a program that imports it
+// (`std_bytes_copy_held_gzip`). `done.ts` is only the cross-module call every
+// linked case makes.
 import { copyBytes } from "nish/bytes"
 import { done } from "./done"
 

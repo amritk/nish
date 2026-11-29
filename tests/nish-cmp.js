@@ -1529,6 +1529,16 @@ const s1Contracts = () => [
     why: "the program calls copyBytes or toFixed under --deny-panics with a range or count it proves, which the candidate's caller contract accepts and the reference refuses as a panic",
   })),
 ]
+/** The changelog words of std panics downstream S1b, a caller contract held call by call. */
+const S1B_HELD = "a caller contract at each proven call"
+const s1bHeld = () => [
+  {
+    program: "tests/link/std_bytes_copy_held_gzip/main.ts",
+    file: "exit",
+    changelog: S1B_HELD,
+    why: "the program proves its copyBytes range and imports nish/compress/gzip, whose own copyBytes calls nothing proves; the candidate holds the contract per call and compiles it, and the reference, whose one unproven call takes the contract from every caller, refuses it",
+  },
+]
 /** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
 const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
 const s8bEntropy = () =>
@@ -16229,6 +16239,7 @@ const DECLARED = [
   ...tryRandom(),
   ...deflateWindow(),
   ...s1Contracts(),
+  ...s1bHeld(),
   ...s8bEntropy(),
   ...misusePanic(),
   ...cliArgsMisuse(),
