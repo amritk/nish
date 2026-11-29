@@ -2127,8 +2127,7 @@ walks the arguments, and the answer is the id of the command they reached
 and every flag's value with where it came from. `finish` then prints the
 help, the version or an error, the way [`nish/cli`](#nishcli) lays help out.
 
-<!-- allow-panics: calls `std/cli-args.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Cli, ROOT, finish } from "nish/cli-args";
 import { agentDriven, styleFor } from "nish/cli";
@@ -2165,13 +2164,17 @@ by a name a typo could miss. Each command gets an id you choose, which a
 A mistake in the declarations — a flag declared twice in one scope, a bad spec,
 a required argument after an optional one, a command id used twice or negative,
 a required flag on a command that holds commands or with a default, a flag a
-`--no-` negation would shadow — panics at the call that made it, naming it.
-Each declaring method has a `try` twin (`tryGroup`, `tryCommand`, `tryFlag`,
+`--no-` negation would shadow — panics at the call that made it, naming it,
+and so does a read (`flag`, `value`, `positional`, ...) of a handle this `Cli`
+never answered. These are [`misuse`](../language/panic-on-misuse.md) panics: no
+command line reaches them, so the default rule allows them and the example
+above builds without `--allow-panics`; `--deny-misuse` refuses them. Each
+declaring method has a `try` twin (`tryGroup`, `tryCommand`, `tryFlag`,
 `tryArgument`, ...) that answers the same mistake as an `Err` instead, and
 `tryFlag` and `tryArgument` give a `CliFlag` or `CliArgument` that the
 result's `readFlag`, `readValue`, `readPositional` and their siblings read
-without a check that can panic, so a tool built without `--allow-panics`
-declares its tree through them. A
+without a check that can panic, so a tool built with `--deny-misuse` declares
+its tree through them. A
 module constant can only be a number, a boolean or a string, so build the tree
 in `main` or in a class's constructor.
 
