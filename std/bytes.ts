@@ -71,9 +71,9 @@
  *     };
  *
  * **The four runs clamp their range and never panic; `copyBytes` panics on a
- * range outside its array.** Natively each is a runtime kernel
- * (docs/LANGUAGE.md, "Byte runs"), and the runs are variable-time: they are
- * for text, never for secret data.
+ * range outside its array, a contract its caller proves (or `tryCopyBytes`).**
+ * Natively each is a runtime kernel (docs/LANGUAGE.md, "Byte runs"), and the
+ * runs are variable-time: they are for text, never for secret data.
  */
 
 /**
@@ -630,9 +630,11 @@ export const skipJsonPlain = (b: u8[], from: i32, to: i32): i32 => {
  * @param count How many bytes to copy; zero copies nothing.
  */
 export const copyBytes = (dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void => {
-  if (!tryCopyBytes(dst, at, src, from, count)) {
+  // A caller contract (`src/caller-contract.ts`): each call proves the range.
+  if (count < 0 || at < 0 || from < 0 || count > toI32(dst.length) - at || count > toI32(src.length) - from) {
     panic("copyBytes: the range lies outside an array")
   }
+  copyBytesWalk(dst, at, src, from, count)
 }
 
 /**
