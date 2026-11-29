@@ -3190,8 +3190,7 @@ WebAssembly build always takes the portable code.
 A password-derived key is a `Secret` on both sides of `pbkdf2HmacSha256`, and
 the program wipes both:
 
-<!-- allow-panics: calls `std/crypto/hmac.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { pbkdf2HmacSha256 } from "nish/crypto/hmac";
 import { Secret, secret, wipe } from "nish:secret";
