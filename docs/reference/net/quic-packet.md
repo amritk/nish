@@ -777,7 +777,8 @@ The array the next secret is written over, 32 bytes (48 for AES-256-GCM).
 
 <scalar-field name="returns" type="boolean">
 
-True when `out` holds the next secret; false, `out` untouched, for a wrong length or `aead`.
+True when `out` holds the next secret; false, `out` untouched, for a wrong length or `aead`, or
+  where the expand answers false.
 
 </scalar-field>
 
