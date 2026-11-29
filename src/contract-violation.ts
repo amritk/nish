@@ -224,7 +224,8 @@ const constantHolds = (shape: i32, v: i64, c: i64): boolean => {
 const contractBroken = (program: CheckedProgram, call: Node, callee: FunctionSig): string | null => {
   const atoms = callee.preconditionAtoms
   let k = 0
-  while (k + ATOM_WIDTH <= atoms.length) {
+  // `k + 3`, the last slot of an atom, is `ATOM_WIDTH - 1` spelled so the prover reads it.
+  while (k >= 0 && k + 3 < atoms.length) {
     const shape = atoms[k]
     const p = atoms[k + 1]
     const q = atoms[k + 2]
