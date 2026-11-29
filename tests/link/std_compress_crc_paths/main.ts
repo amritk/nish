@@ -11,6 +11,15 @@ import { DEFLATE_DEFAULT, DEFLATE_STORE, compressBound } from "nish/compress/def
 import { gzipCompress, gzipDecompress } from "nish/compress/gzip"
 
 /** `n` bytes of a 32-bit LCG's top bytes, from `seed`. */
+/** crc32 of `b`'s window, as a u32; a -1, which a window inside `b` never answers, prints and reads as 0. */
+const crc32Of = (b: u8[], off: i32, len: i32): u32 => {
+  const s: i64 = crc32(b, off, len)
+  if (s < 0) {
+    console.log(`crc32(${off}, ${len}): -1 for a window inside the array`)
+    return toU32(0)
+  }
+  return toU32(s)
+}
 const lcg = (seed: u32, n: i32): u8[] => {
   const out: u8[] = new Array<u8>(n)
   let x: u32 = seed
@@ -56,7 +65,7 @@ export const main = (): i32 => {
   bad += trailer("1 MiB", lcg(toU32(3), 1 << 20), DEFLATE_DEFAULT)
 
   const data: u8[] = lcg(toU32(4), 4096)
-  const whole: u32 = toU32(crc32(data, 0, 4096))
+  const whole: u32 = crc32Of(data, 0, 4096)
   console.log(`whole: ${toI64(whole)}`)
   const pieces: i32[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 63, 64, 65, 127, 128, 129]
   let chained: i32 = 0
@@ -75,7 +84,7 @@ export const main = (): i32 => {
   const lengths: i32[] = [4096, 4093]
   let cuts: i32 = 0
   for (const total of lengths) {
-    const all: u32 = toU32(crc32(data, 0, total))
+    const all: u32 = crc32Of(data, 0, total)
     console.log(`whole ${total}: ${toI64(all)}`)
     for (const cut of pieces) {
       const c: u32 = k.update(k.update(toU32(0), data, 0, cut), data, cut, total - cut)

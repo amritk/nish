@@ -603,7 +603,12 @@ export const main = (): number => {
       full.push(c)
     }
     full.push(0)
-    const hcrc: u32 = toU32(crc32(full, 0, toI32(full.length))) & 0xffff
+    const hcrc64: i64 = crc32(full, 0, toI32(full.length))
+    if (hcrc64 < 0) {
+      console.log("crc32 of the gzip header answered -1")
+      return 1
+    }
+    const hcrc: u32 = toU32(hcrc64) & 0xffff
     full.push(toU8(hcrc & 255))
     full.push(toU8(hcrc >>> 8))
     const headerLength: i32 = toI32(full.length)
