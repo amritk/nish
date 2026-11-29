@@ -11,7 +11,7 @@
 import { copyBytes } from "nish/bytes"
 import { done } from "./done"
 
-function put(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void {
+const put = (dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void => {
   copyBytes(dst, at, src, from, count)
 }
 
