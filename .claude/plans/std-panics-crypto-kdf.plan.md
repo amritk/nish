@@ -133,9 +133,10 @@ Two stages, sequential: S2's call entries to the HMAC Scratch methods and
 `tests/link/crypto_held_derive/**`, `tests/link/net_tls*/**`,
 `tests/link/net_quic*/**`, `tests/cases/reject_secret_held_plain_dst.ts`, new
 `tests/cases/reject_hkdf_*` negatives, `tests/downstream-report/**`,
-`tests/std-panics.json`, `tests/nish-cmp.js`, `tests/run.js`,
+`tests/std-panics.json`, `tests/nish-cmp.js`, `tests/run.js`, `tests/wipes/**`
+(added in review: the wipe counts move with the new refusal arms),
 `docs/guide/using-nish/auth.md`, `docs/guide/using-nish/standard-library.md`,
-`docs/security/{tls,quic,secret,README}.md`, `contracts/rfc5869-hkdf-sha256.json`,
+`docs/security/{tls,quic,secret,crypto-k1,README}.md`, `contracts/rfc5869-hkdf-sha256.json`,
 `specs/**`, `test/spec/**`.
 
 The stages run one after the other, so their shared files (`tests/run.js`,
