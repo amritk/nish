@@ -4,6 +4,7 @@ entry: examples/api-cli/main.ts
 module std/cli-args.ts [package nish]
 import HelpMenu from "nish/cli" -> struct HelpMenu
 import Style from "nish/cli" -> struct Style
+import misuse from "nish:panic" -> builtin misuse
 import Map from "nish/collections" -> generic class Map
 const ROOT: i32 = 0 [exported]
 const PARSE_OK: i32 = 0 [exported]

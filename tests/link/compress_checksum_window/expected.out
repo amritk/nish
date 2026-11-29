@@ -1,0 +1,10 @@
+adler32 good: 152961502
+adler32 empty: 1
+adler32 negative off: -1
+adler32 negative len: -1
+adler32 past end: -1
+crc32 good: 3421780262
+crc32 empty: 0
+crc32 negative off: -1
+crc32 negative len: -1
+crc32 past end: -1

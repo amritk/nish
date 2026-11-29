@@ -1460,6 +1460,42 @@ const tryRandom = () =>
     why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
   }))
 
+/** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
+const DEFLATE_WINDOW = "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array"
+/** The changelog words of std-panics-downstream S4, a compress that answers a bad level or window. */
+const DEFLATE_LEVEL = "deflateCompress answers DEFLATE_ERR_LEVEL and DEFLATE_ERR_WINDOW instead of panicking"
+/** The changelog words of std-panics-downstream S4, checksums that answer a bad window. */
+const CHECKSUM_WINDOW = "adler32 and crc32 answer -1 for a window outside their array"
+const deflateWindow = () => [
+  {
+    program: "tests/link/compress_decompress_window/main.ts",
+    file: "exit",
+    changelog: DEFLATE_WINDOW,
+    why: "the program calls deflateDecompress under the default no-panic rule, which the candidate compiles because Inflater.decompress answers DEFLATE_ERR_WINDOW, and the reference refuses",
+  },
+  {
+    program: "tests/link/compress_compress_window/main.ts",
+    file: "exit",
+    changelog: DEFLATE_LEVEL,
+    why: "the program calls deflateCompress under the default no-panic rule, which the candidate compiles because deflateCompress checks the level and windows before it builds a Deflater, and the reference refuses",
+  },
+  ...[
+    "tests/link/std_compress/main.ts",
+    "tests/link/std_compress_adler_paths/main.ts",
+    "tests/link/std_compress_crc_paths/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: CHECKSUM_WINDOW,
+    why: "the program compares adler32's or crc32's result with an i64, which the candidate's i64 return allows and the reference, whose checksums return u32, refuses",
+  })),
+  {
+    program: "tests/link/compress_checksum_window/main.ts",
+    file: "main.ll",
+    changelog: CHECKSUM_WINDOW,
+    why: "a test program new in this change, printing adler32 and crc32 on bad windows; the reference declares both as returning i32 (a u32), the candidate as returning i64, so the calls and the prints of their results differ",
+  },
+]
 /** The changelog words of std panics downstream S1, two std panics that become caller contracts. */
 const S1_CONTRACTS = "copyBytes and toFixed are caller contracts"
 const s1Contracts = () => [
@@ -1556,6 +1592,17 @@ const misusePanic = () =>
     changelog: MISUSE_PANIC,
     why: "the case compiles with `--deny-misuse` and imports `misuse` from `nish:panic`, both new in this release, so the candidate compiles it and the reference refuses the unknown flag",
   })
+
+/** The changelog words of the std-panics-downstream S2 stage, the cli-args misuse sites. */
+const CLI_ARGS_MISUSE = "cli-args declarations and reads"
+const cliArgsMisuse = () => [
+  {
+    program: "tests/link/cli_args_misuse_denied/main.ts",
+    file: "exit",
+    changelog: CLI_ARGS_MISUSE,
+    why: "the case is new with this change and compiles with `--deny-misuse`, which the seed does not know, so the reference refuses the unknown flag",
+  },
+]
 
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
@@ -16172,9 +16219,11 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...tryRandom(),
+  ...deflateWindow(),
   ...s1Contracts(),
   ...s8bEntropy(),
   ...misusePanic(),
+  ...cliArgsMisuse(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),

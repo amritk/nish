@@ -23735,7 +23735,7 @@ if (dealtHere("simd")) {
           "      b[i] = toU8(i * seed + (i >> 3))",
           "    }",
           "  }",
-          "  return toI64(crc32(b, 0, n))",
+          "  return crc32(b, 0, n)",
           "}",
           "",
         ].join("\n")
