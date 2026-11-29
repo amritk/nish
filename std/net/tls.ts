@@ -2505,7 +2505,17 @@ export class TlsServer {
     const body: i32 = tlsSum(at, 4)
     this.transcript.hashInto(this.hashes, TLS_FROM)
     const serverHandshake: u8[] = expose(pool.serverHandshake, tlsHeldClone)
-    if (!tlsFinishedVerifyDataInto(this.kdf, h, serverHandshake, this.hashes, TLS_FROM, this.outputHandshake, body)) {
+    if (
+      !tlsFinishedVerifyDataInto(
+        this.kdf,
+        h,
+        serverHandshake,
+        this.hashes,
+        TLS_FROM,
+        this.outputHandshake,
+        body
+      )
+    ) {
       this.transcript.refuse()
     }
     secureZero(serverHandshake)

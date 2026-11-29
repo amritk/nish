@@ -152,9 +152,8 @@ export const base64EncodeInto = (src: u8[], off: i32, len: i32, dst: u8[], at: i
  * @returns The index in `dst` just past the last character written, or -1
  *   when the range does not fit.
  */
-export const base64EncodeIfFits = (src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 => {
-  return base64EncodeInto(src, off, len, dst, at)
-}
+export const base64EncodeIfFits = (src: u8[], off: i32, len: i32, dst: u8[], at: i32): i32 =>
+  base64EncodeInto(src, off, len, dst, at)
 
 /**
  * `bytes` as padded base64, or `null` past 1,610,612,733 bytes, whose encoding

@@ -12000,7 +12000,7 @@ const WINDOW_FORWARD = "window contracts forward from free functions, arrow cons
 const WP80_BYTES_WINDOW = "byte getters check their window"
 const S7_HTTP_APP = "http-app builds without --allow-panics"
 
-/** The changelog words of std-panics-downstream S5: Sha256.update's refusals become `misuse` and base64Encode answers null for an over-long array. The change's commit subject carries these words verbatim. */
+/** The changelog words of std-panics-downstream S5: Sha256.update's refusals answer false and base64Encode answers null for an over-long array. The change's commit subject carries these words verbatim. */
 const S5_CRYPTO_BASE64 = "Sha256.update and base64Encode stop panicking"
 
 /** The changelog words of examples-strict S8c: the std/net QUIC and HTTP/3 modules and std/crypto/p256.ts that relay reaches answer or prove where they panicked. The change's commit subject carries these words verbatim. */
@@ -27040,13 +27040,13 @@ const DECLARED = [
     program: "bench/postgres/main.ts",
     file: "scram.ll",
     changelog: S5_CRYPTO_BASE64,
-    why: "Sha256.update's two refusals are misuse in place of panic, so the Sha256 methods scram.ll declares (tryUpdate, tryUpdateAll, absorbWhole, absorbWindow) and the module after them move",
+    why: "Sha256.update's two refusals answer false in place of panicking, so the Sha256 methods scram.ll declares and the module after them move",
   },
   {
     program: "bench/http1-conn/main.ts",
     file: "rsa-sign.ll",
     changelog: S5_CRYPTO_BASE64,
-    why: "Sha256.update's two refusals are misuse in place of panic; rsa-sign.ts hashes through Sha256, and the candidate writes rsa-sign.ll for this bench where the reference does not",
+    why: "Sha256.update's two refusals answer false in place of panicking; rsa-sign.ts hashes through Sha256, and the candidate writes rsa-sign.ll for this bench where the reference does not",
   },
 ]
 
