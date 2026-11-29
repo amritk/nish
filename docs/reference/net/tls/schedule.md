@@ -1584,7 +1584,7 @@ class TlsTranscript
 | --- | --- |
 | `new TlsTranscript(hashLength: i32)` | Makes an empty transcript and all six of its hashers, once, so that `reset` can reuse them. |
 | `hash(): u8[]` | The transcript hash of everything absorbed so far, in a fresh array; the transcript goes on. |
-| `restartWithMessageHash(): void` | Replaces the transcript so far, which must be exactly the first ClientHello, by `message_hash` (type 254, a 24-bit length of HashLen, then Hash(ClientHello1)), as RFC 8446 §4.4.1 has a server do before it absorbs its HelloRetryRequest. |
+| `restartWithMessageHash(): void` | Replaces the transcript so far, which must be exactly the first ClientHello, by `message_hash` (type 254, a 24-bit length of HashLen, then Hash(ClientHello1)), as RFC 8446 §4.4.1 has a server do before it absorbs its HelloRetryRequest. A refusal marked while ClientHello1 was absorbed stays marked, so the Finished check still fails closed. |
 | `update(data: u8[], off: i32, len: i32): void` | Absorbs `data[off .. off + len)`, a whole handshake message or part of one. A window outside `data` absorbs nothing and marks the transcript `refused`, so that the handshake fails closed at its Finished check. |
 
 ## Constants

@@ -2030,7 +2030,10 @@ modes with no `pre_shared_key`, end to end).
 it panicked. `TlsTranscript.update` reads that answer under SHA-256 and
 marks the transcript refused until the next `reset`
 (`net_tls_transcript_refused`; with the mark removed a bad window reads
-`refused: false`). The server's `handleFinished` answers
+`refused: false`). A HelloRetryRequest restart (`restartWithMessageHash`,
+`tryRestartWithMessageHash`) keeps the mark: the same test prints `refused
+after restartWithMessageHash: true`, which reads `false` when the restart
+drops the saved flag. The server's `handleFinished` answers
 `TLS_ALERT_INTERNAL_ERROR` on a refused transcript instead of connecting.
 `tlsFinishedVerifyDataInto` answers `false` when its transcript-hash window
 is refused; the server marks its transcript refused on that answer, and

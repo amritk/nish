@@ -333,6 +333,11 @@ gained a twin that answers instead, which the TLS path calls and handles:
   `crypto_hmac_sha*_window_try`) print the `false` and exit 0; their
   counterparts without `_try` still exit 1 on the panic. A second SHA-512 or
   SHA-384 `digest` answers the first (`crypto_sha512_digest_twice`).
+  Superseded for `Sha256` and `HmacSha256` by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471): their `update` answers
+  `false` too, and `crypto_sha256_window`, `_window_wrap`,
+  `_update_after_digest*`, `crypto_hmac_sha256_window` and
+  `crypto_hmac_sha256_update_after_digest*` exit 0. `update` still panics for
+  `Sha512`, `Sha384`, `HmacSha384` and `HmacSha512`.
 - `HmacSha256Scratch` and `HmacSha384Scratch` gained `tryBegin`, `tryUpdate`
   and `tryFinishInto`, which answer `false` for a window outside its array;
   `tryFinishInto` writes no tag until a `begin` has succeeded
@@ -348,7 +353,9 @@ gained a twin that answers instead, which the TLS path calls and handles:
   which the table's tests pin.
 - An HMAC's second digest still panics in its outer hasher's `update`, as on
   `main`: it is a call-order mistake of the caller, not of the input, and the
-  TLS path takes each tag once.
+  TLS path takes each tag once. Superseded for `HmacSha256` by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471): a
+  second `digest` answers an empty array and a second `digestInto` answers
+  `false`. `HmacSha384` and `HmacSha512` still panic there.
 
 The TLS schedule, which calls the held forms, turns a `false` into the
 internal-error alert; `docs/security/tls.md` records that arm as untested.
@@ -368,7 +375,10 @@ index the prover could not discharge became a loop whose condition bounds it,
 a failure a caller can hit became a `boolean` or `null`, and the panics the
 API states (a window outside its array, `update` after `digest`, a label or
 length outside HKDF-Expand-Label's bounds) stay. `tests/std-panics.json` holds
-the counts.
+the counts. Superseded for `Sha256` and `HmacSha256` by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471), where a bad
+`update` window, `update` after `digest` and a bad `HmacSha256.digestInto`
+window answer instead; the stated panics stay for SHA-384, SHA-512, their
+HMACs, the scratch classes and HKDF.
 
 Two findings change:
 
@@ -394,6 +404,9 @@ panicking. It writes nothing and leaves the hasher as it was. A second
 `digest` answers the same digest, and a `copy` of a finished hasher is
 finished too. `update` after `digest` still panics. Tests: the
 `crypto_sha256_digest_into_*` programs and `crypto_sha256_copy_after_digest`.
+Superseded by the [S5 addendum](#addendum-hmac-sha-256-answers-its-refusals-s5-2471): `update` after `digest` answers `false` and absorbs
+nothing (`crypto_sha256_update_after_digest`, exit 0). `Sha512` and `Sha384`
+still panic there.
 
 Kept, because the prover cannot bound an array length wider than 16 bits
 without a change to `src/`: the dk array in `pbkdf2HmacSha256Exposed`
@@ -452,6 +465,7 @@ before.
 | `HmacSha256.update` over a window outside its array | panicked in the inner `Sha256.update` | answers `false` and absorbs nothing; the tag that follows is the empty message's | `crypto_hmac_sha256_window` prints `false` and that the tag is the empty message's; with the window check removed it authenticates the bytes that are there |
 | A second `HmacSha256.digest` | panicked in the outer `Sha256.update` | answers an empty array, which a constant-time compare against the first 32-byte tag reads as not equal | `crypto_hmac_sha256_digest_twice` prints `second tag: 0 bytes` (32 with the outer `update`'s answer unread) and `second matches first: false` |
 | A second `HmacSha256.digestInto` | panicked in the outer `Sha256.update` | answers `false` and writes nothing to `out` | `crypto_hmac_sha256_digest_into_twice` prints `second digestInto: false` and `out unchanged: true` |
+| `HmacSha256.digestInto` with a tag window outside `out` (`at` below 0, past the end, or `out` shorter than 32 bytes) | panicked ("HmacSha256: the tag window is outside its array") | answers `false`, writes nothing and leaves the computation as it was | `crypto_hmac_sha256_digest_into_negative`, `_past_end` and `_short` print `digestInto: false`, `out untouched: true`, then a whole-window `digestInto` that matches a fresh MAC; with the window check removed `digestInto` answers `true` for the bad window and the whole-window call that follows answers `false` |
 
 The standard library's own callers of an HMAC-SHA-256 or `Sha256` `update`
 either check its answer or pass a window fixed by the array they made:
@@ -467,8 +481,9 @@ either check its answer or pass a window fixed by the array they made:
   (`std/net/tls/schedule.ts`) marks the transcript refused, and the server's
   `handleFinished` (`std/net/tls.ts`) answers `TLS_ALERT_INTERNAL_ERROR`
   rather than connect on a hash that covers less than the handshake
-  (`net_tls_transcript_refused` prints the mark set by a bad window and
-  cleared by `reset`; the alert itself is untested, since every server
+  (`net_tls_transcript_refused` prints the mark set by a bad window, kept
+  across `restartWithMessageHash` and `tryRestartWithMessageHash` for a
+  HelloRetryRequest, and cleared by `reset`; the alert itself is untested, since every server
   transcript window is a message the server parsed or wrote whole).
   `tlsFinishedVerifyDataInto` answers `false` for a refused transcript-hash
   window, the server marks its transcript refused on it, and
