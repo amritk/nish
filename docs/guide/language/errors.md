@@ -352,6 +352,17 @@ A guard with a window shape, `(buf, off, len)`, is proved by its own rule
 ([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
 `window`); the full rules for this one are under `contract` there.
 
+A *fault guard*, `const fault: string = F(p)` then
+`if (fault.length > 0) { panic(fault) }`, has its call proved when the
+caller runs the same `F` on the same value first and leaves on a fault, or
+when the value is a literal: a number, a string, a boolean or an object
+literal of those, written at the call or bound to a `const` (an object one
+whose fields are all `readonly`). The compiler then runs `F` on it while it
+compiles, and an empty answer proves the call: `checkSlots(4)`, whose `F`
+accepts `4`, needs no test before it. A run that overflows, divides by zero
+or takes more than 100 000 steps proves nothing. The rules are under `fault`
+in [Panic sites](../../reference/language/semantics-decisions.md#panic-sites).
+
 There are no `map`, `andThen` or `orElse` methods on a `Result`, because they
 would take a callback, often one that captures a variable, which a
 [function reference](function-references.md) cannot hold; a test and

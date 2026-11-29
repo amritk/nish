@@ -124,13 +124,15 @@ const has = (names: string[], name: string): boolean => {
  * Whether `node`, inside a fault function whose parameters and locals are
  * `locals`, only reads: every name it uses is one of `locals` or a literal
  * module constant; it assigns only to `locals`; it makes no object, takes no
- * `this`, and calls only conversions, `charCodeAt` on a string local, and other
- * fault-pure functions, by name.
+ * `this`, and calls only conversions, `charCodeAt` on one of `strings` (the
+ * `string` parameters no binding redeclares, known by their declared type
+ * because no body is checked yet), and other fault-pure functions, by name.
  */
 const faultReadsOnly = (
   program: CheckedProgram,
   node: Node,
   locals: string[],
+  strings: string[],
   open: FunctionSig[]
 ): boolean => {
   if (isType(node)) {
@@ -146,9 +148,9 @@ const faultReadsOnly = (
     case NodeKind.Object:
       return false
     case NodeKind.Member:
-      return faultReadsOnly(program, node.children[0], locals, open)
+      return faultReadsOnly(program, node.children[0], locals, strings, open)
     case NodeKind.VarDecl:
-      return faultReadsOnly(program, node.children[2], locals, open)
+      return faultReadsOnly(program, node.children[2], locals, strings, open)
     case NodeKind.Unary:
       if (node.text === "await" || node.text === "yield" || node.text === "delete") {
         return false
@@ -156,25 +158,24 @@ const faultReadsOnly = (
       if ((node.text === "++" || node.text === "--") && !faultIsLocal(node.children[0], locals)) {
         return false
       }
-      return faultReadsOnly(program, node.children[0], locals, open)
+      return faultReadsOnly(program, node.children[0], locals, strings, open)
     case NodeKind.Binary:
       if (isAssignmentOperator(node.text) && !faultIsLocal(node.children[0], locals)) {
         return false
       }
       return (
-        faultReadsOnly(program, node.children[0], locals, open) &&
-        faultReadsOnly(program, node.children[1], locals, open)
+        faultReadsOnly(program, node.children[0], locals, strings, open) &&
+        faultReadsOnly(program, node.children[1], locals, strings, open)
       )
     case NodeKind.Call: {
       const callee = node.children[0]
       if (
         callee.kind === NodeKind.Member &&
         callee.text === "charCodeAt" &&
-        faultIsLocal(callee.children[0], locals) &&
-        program.nodeTypes[callee.children[0].id] === T_STRING
+        faultIsLocal(callee.children[0], strings)
       ) {
         // A string's byte at `i`: it reads the string and nothing else.
-        return faultReadsOnly(program, node.children[1], locals, open)
+        return faultReadsOnly(program, node.children[1], locals, strings, open)
       }
       if (callee.kind !== NodeKind.Ident || has(locals, callee.text)) {
         return false
@@ -185,11 +186,11 @@ const faultReadsOnly = (
           return false
         }
       }
-      return faultReadsOnly(program, node.children[1], locals, open)
+      return faultReadsOnly(program, node.children[1], locals, strings, open)
     }
     default:
       for (const child of node.children) {
-        if (!faultReadsOnly(program, child, locals, open)) {
+        if (!faultReadsOnly(program, child, locals, strings, open)) {
           return false
         }
       }
@@ -232,8 +233,14 @@ const isFaultPure = (program: CheckedProgram, sig: FunctionSig, open: FunctionSi
     locals.push(name)
   }
   collectLocals(body, locals)
+  const strings: string[] = []
+  for (let at = 0; at < sig.paramNames.length; at++) {
+    if (sig.paramTypes[at] === T_STRING && !faultRedeclares(body, sig.paramNames[at])) {
+      strings.push(sig.paramNames[at])
+    }
+  }
   open.push(sig)
-  const pure = faultReadsOnly(program, body, locals, open)
+  const pure = faultReadsOnly(program, body, locals, strings, open)
   open.pop()
   return pure
 }

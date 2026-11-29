@@ -213,6 +213,12 @@ class FaultRun {
       at = at + 1
     }
     this.depth = this.depth + 1
+    if (body.kind !== NodeKind.Block) {
+      // A concise arrow body is the expression it returns.
+      const value = this.value(frame, body)
+      this.depth = this.depth - 1
+      return value
+    }
     this.returned = null
     const status = this.run(frame, body)
     this.depth = this.depth - 1
@@ -675,7 +681,8 @@ const declared = (type: Node, value: FaultValue): FaultValue | null => {
   if (type.kind === NodeKind.Empty) {
     return value
   }
-  if (type.kind !== NodeKind.TypeRef || type.children.length > 0) {
+  // A `TypeRef` keeps its type arguments as one list child, empty for `i32`.
+  if (type.kind !== NodeKind.TypeRef || (type.children.length > 0 && type.children[0].children.length > 0)) {
     return null
   }
   if (type.text === "string") {
