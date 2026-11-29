@@ -497,9 +497,12 @@ export const resolvePanicSites = (
  * its holder is held, and the target is held only while every holder of a
  * forward into it is. Never held for a function a host calls by its symbol,
  * or one some function reaches with no call of its own that names it (a
- * routed `nish/map` method). A function taken as a value needs no clause of
- * its own: the dispatcher that calls it names it with arguments no guard
- * bounds, an unproven `contract` site, so it is in `unproven`.
+ * routed `nish/map` method). Held per call (`split`) only where no call into
+ * it can be one that holds nothing: not for a forward's target (`targets`),
+ * whose holder decides it; not for one given as a function argument
+ * (`passed`), whose instance's call names it for every caller; and not for a
+ * function taken as a value (`refTag`, `refHidden`, `dispatcher`), whose
+ * `$ref` dispatcher's call names no function. Those stay all or nothing.
  */
 const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExports: boolean): void => {
   // The functions whose run ends in a forward into another caller contract.
@@ -584,7 +587,15 @@ const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExp
       ) {
         if (!unproven.has(sig.name)) {
           held.push(sig)
-        } else if (sig.preconditionForward === null && !targets.has(sig.name) && !passed.has(sig.name)) {
+        } else if (
+          sig.preconditionForward === null &&
+          !targets.has(sig.name) &&
+          !passed.has(sig.name) &&
+          // A value's call through the `$ref` dispatcher names no function, so a held proven call could not be told from it.
+          sig.refTag === 0 &&
+          !sig.refHidden &&
+          !sig.dispatcher
+        ) {
           split.add(sig.name)
           for (const site of f.panicSites) {
             if (!site.proven && !isCallSite(site) && heldBy(sig, site.node)) {

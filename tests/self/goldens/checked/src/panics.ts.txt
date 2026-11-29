@@ -224,41 +224,41 @@ function holdCallerContracts(units: AnalysisUnit[], facts: FactsTable, strictExp
   callee +34:10 StringSet.has -> @StringSet.has
   callee +35:10 hostCalls -> @hostCalls
   callee +38:14 StringSet.has -> @StringSet.has
-  callee +40:57 StringSet.has -> @StringSet.has
-  callee +40:83 StringSet.has -> @StringSet.has
-  callee +41:11 StringSet.add -> @StringSet.add
-  local +42:22 site: PanicSite (const)
-  callee +43:34 isCallSite -> @isCallSite
-  callee +43:54 heldBy -> @heldBy
-  local +52:9 alive: boolean[] (const)
-  local +56:7 changed: boolean (let)
-  local +59:9 k: i32 (let)
-  local +61:13 holder: FunctionSig (const)
-  local +62:13 target: FunctionSig | null (const)
-  local +63:13 at: i32 (const)
-  callee +63:41 heldAt -> @heldAt
-  local +64:13 mine: i32 (const)
-  callee +64:20 heldAt -> @heldAt
-  local +77:7 k: i32 (let)
-  callee +79:9 heldAt -> @heldAt
-  local +82:13 f: FunctionFacts (const)
-  local +83:13 dropped: PanicSite (const)
-  local +84:13 kept: PanicSite[] (const)
-  local +85:18 site: PanicSite (const)
-  local +96:11 sig: FunctionSig (const)
-  local +97:11 f: FunctionFacts | null (const)
-  callee +97:15 FactsTable.get -> @FactsTable.get
-  local +99:18 site: PanicSite (const)
-  callee +100:30 isCallSite -> @isCallSite
-  callee +100:50 heldBy -> @heldBy
-  local +111:14 f: FunctionFacts (const)
-  local +112:11 kept: PanicSite[] (const)
-  local +113:16 site: PanicSite (const)
-  local +114:13 callee: string (const)
-  callee +114:53 calleeAt -> @panics$.calleeAt
-  callee +115:43 heldNamed -> @heldNamed
-  callee +117:33 StringSet.has -> @StringSet.has
-  callee +118:9 markHeldCall -> @markHeldCall
+  callee +42:12 StringSet.has -> @StringSet.has
+  callee +43:12 StringSet.has -> @StringSet.has
+  callee +49:11 StringSet.add -> @StringSet.add
+  local +50:22 site: PanicSite (const)
+  callee +51:34 isCallSite -> @isCallSite
+  callee +51:54 heldBy -> @heldBy
+  local +60:9 alive: boolean[] (const)
+  local +64:7 changed: boolean (let)
+  local +67:9 k: i32 (let)
+  local +69:13 holder: FunctionSig (const)
+  local +70:13 target: FunctionSig | null (const)
+  local +71:13 at: i32 (const)
+  callee +71:41 heldAt -> @heldAt
+  local +72:13 mine: i32 (const)
+  callee +72:20 heldAt -> @heldAt
+  local +85:7 k: i32 (let)
+  callee +87:9 heldAt -> @heldAt
+  local +90:13 f: FunctionFacts (const)
+  local +91:13 dropped: PanicSite (const)
+  local +92:13 kept: PanicSite[] (const)
+  local +93:18 site: PanicSite (const)
+  local +104:11 sig: FunctionSig (const)
+  local +105:11 f: FunctionFacts | null (const)
+  callee +105:15 FactsTable.get -> @FactsTable.get
+  local +107:18 site: PanicSite (const)
+  callee +108:30 isCallSite -> @isCallSite
+  callee +108:50 heldBy -> @heldBy
+  local +119:14 f: FunctionFacts (const)
+  local +120:11 kept: PanicSite[] (const)
+  local +121:16 site: PanicSite (const)
+  local +122:13 callee: string (const)
+  callee +122:53 calleeAt -> @panics$.calleeAt
+  callee +123:43 heldNamed -> @heldNamed
+  callee +125:33 StringSet.has -> @StringSet.has
+  callee +126:9 markHeldCall -> @markHeldCall
 function markHeldCall(sites: PanicSite[], node: Node): void -> @markHeldCall
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
