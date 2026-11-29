@@ -3,3 +3,7 @@ bad window refused: true
 still refused after a good window: true
 refused after reset: false
 refused after refuse: true
+refused after restartWithMessageHash: true
+tryRestartWithMessageHash: true
+refused after tryRestartWithMessageHash: true
+clean transcript refused after restart: false

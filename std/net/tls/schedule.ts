@@ -560,14 +560,17 @@ export class TlsTranscript {
    * Replaces the transcript so far, which must be exactly the first
    * ClientHello, by `message_hash` (type 254, a 24-bit length of HashLen,
    * then Hash(ClientHello1)), as RFC 8446 §4.4.1 has a server do before it
-   * absorbs its HelloRetryRequest.
+   * absorbs its HelloRetryRequest. A refusal marked while ClientHello1 was
+   * absorbed stays marked, so the Finished check still fails closed.
    */
   restartWithMessageHash(): void {
     const first: u8[] = new Array<u8>(SHA384_SIZE)
     this.hashInto(first, TLS_SCHEDULE_FROM)
     const header: u8[] = [toU8(254), toU8(0), toU8(0), toU8(this.hashLength)]
     const headerLength: i32 = 4
+    const wasRefused: boolean = this.wasRefused
     this.reset(this.hashLength)
+    this.wasRefused = wasRefused
     this.update(header, TLS_SCHEDULE_FROM, headerLength)
     this.update(first, TLS_SCHEDULE_FROM, this.hashLength)
   }
@@ -579,13 +582,16 @@ export class TlsTranscript {
    * @internal Read by `net/tls/client.ts`.
    * @returns `true` once the transcript holds `message_hash`; `false` when
    *   `hashLength` is neither 32 nor 48, with the transcript started again empty.
+   *   A refusal marked before the restart stays marked either way.
    */
   tryRestartWithMessageHash(): boolean {
     const first: u8[] = new Array<u8>(SHA384_SIZE)
     this.hashInto(first, TLS_SCHEDULE_FROM)
     const header: u8[] = [toU8(254), toU8(0), toU8(0), toU8(this.hashLength)]
     const headerLength: i32 = 4
+    const wasRefused: boolean = this.wasRefused
     this.reset(this.hashLength)
+    this.wasRefused = wasRefused
     if (!this.tryUpdate(header, TLS_SCHEDULE_FROM, headerLength)) {
       return false
     }
