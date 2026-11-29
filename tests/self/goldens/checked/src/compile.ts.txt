@@ -3725,6 +3725,7 @@ import formatList from "./diagnostics" -> function @formatList
 import SourceFile from "./diagnostics" -> struct SourceFile
 import EmittedProgram from "./emit-ts" -> struct EmittedProgram
 import emitTypeScript from "./emit-ts" -> function @emitTypeScript
+import emitFaultEvals from "./fault-eval" -> function @emitFaultEvals
 import fixProgram from "./fix" -> function @fixProgram
 import loadRoots from "./fix" -> function @loadRoots
 import internalErrorFor from "./ice" -> function @internalErrorFor
@@ -4131,7 +4132,7 @@ function main(): i32 -> @nish_main [exported entry]
 function commandMain(): i32 -> @commandMain
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write
-  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram loadRoots makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_realpath nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write nish_write_file pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars
+  calls: Compilation.arenaText Compilation.check Compilation.constructor Compilation.emit Compilation.entry Compilation.explainLayoutText Compilation.explainMemoryText Compilation.panicsText EmittedProgram.constructor LinkSet.constructor Options.constructor PackageSearch.wasRefused PackageSearch.where WarningStyle.constructor acceptsSidecars anyCallsSqlite astText basenameWithout cDeclared cImport cachedBinary capabilityListMask capabilityNames capabilityScopes capabilitySummary checkedText compatFeatureNames compatHasFeature compatKnownText emitFaultEvals emitTypeScript externalFunctions findPackage fixProgram hasCompactClass helpHint internalErrorFor isCheckout isProfile joinPath linkProgram loadRoots makeDirectoryFor missingToolchain nearMiss nish_alloc_struct nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_print nish_realpath nish_spawn_to nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new nish_write nish_write_file pgoProblem planOutputs playBreak programOnPath protoCommand readLinkSet refuseCompactSidecars report reportDeprecations reportLoadFailure reportPerformance reportPortability reportRootFailure reportToolchainFailure resolveTarget runProgram runWatch simulatedInternalError simulatedStatelessInstance simulatedUnlabelledBuiltin splitByte supportedTargets upgrade usageText watchState writeCapabilityReport writeSidecars
   stackSites=13 stackLocals=9
   callee +0:19 usageText -> @usageText
   callee +9:12 playBreak -> @playBreak
@@ -4176,151 +4177,153 @@ function commandMain(): i32 -> @commandMain
   local +178:13 resolved: Target | null (const)
   callee +178:24 resolveTarget -> @resolveTarget
   callee +181:72 supportedTargets -> @supportedTargets
-  local +271:13 mode: string (const)
-  local +302:13 mask: i32 (const)
-  callee +302:20 capabilityListMask -> @capabilityListMask
-  callee +328:29 compatFeatureNames -> @compatFeatureNames
-  local +333:13 asked: string[] (const)
-  callee +333:21 splitByte -> @splitByte
-  local +334:18 name: string (const)
-  callee +335:14 compatHasFeature -> @compatHasFeature
-  callee +337:107 compatKnownText -> @compatKnownText
-  callee +355:181 helpHint -> @helpHint
-  callee +364:192 helpHint -> @helpHint
-  callee +408:19 usageText -> @usageText
-  local +419:11 mode: i32 (let)
-  callee +441:123 helpHint -> @helpHint
-  callee +451:60 helpHint -> @helpHint
-  callee +468:19 usageText -> @usageText
-  local +496:9 triple: string (let)
-  local +498:13 host: Target | null (const)
-  callee +498:20 resolveTarget -> @resolveTarget
-  local +502:13 what: string (const)
-  local +515:9 clash: string (let)
-  local +541:13 refused: string (const)
-  local +560:9 pgoFlag: string (const)
-  local +561:9 pgoReal: string | null (const)
-  local +563:11 problem: string (const)
-  callee +563:21 pgoProblem -> @pgoProblem
-  local +569:9 pgoFlags: string[] (const)
-  local +580:9 refused: string (let)
-  local +593:9 refused: string (let)
-  local +608:13 napi: string (const)
-  local +619:11 triple: string (let)
-  local +621:15 host: Target | null (const)
-  callee +621:22 resolveTarget -> @resolveTarget
-  callee +625:9 reportRootFailure -> @reportRootFailure
-  local +649:11 scoped: i32 (const)
-  callee +649:20 capabilityScopes -> @capabilityScopes
-  local +658:9 both: i32 (const)
-  callee +661:21 capabilityNames -> @capabilityNames
-  local +669:9 refused: string (let)
-  local +683:9 flag: string (let)
-  local +700:9 flag: string (let)
-  local +713:11 flag: string (const)
-  local +748:11 problem: string (const)
-  callee +748:21 missingToolchain -> @missingToolchain
-  callee +750:7 reportToolchainFailure -> @reportToolchainFailure
-  callee +760:9 programOnPath -> @programOnPath
-  callee +761:7 reportToolchainFailure -> @reportToolchainFailure
-  local +787:9 pkg: PackageSearch (const)
-  callee +787:15 findPackage -> @findPackage
-  callee +788:7 PackageSearch.wasRefused -> @PackageSearch.wasRefused
-  callee +789:5 reportToolchainFailure -> @reportToolchainFailure
-  callee +790:79 PackageSearch.where -> @PackageSearch.where
-  callee +797:12 runWatch -> @runWatch
-  callee +804:7 simulatedInternalError -> @simulatedInternalError
-  callee +805:12 internalErrorFor -> @internalErrorFor
-  local +812:11 outcome: FixOutcome (const)
-  callee +812:21 fixProgram -> @fixProgram
-  callee +814:7 reportLoadFailure -> @reportLoadFailure
-  callee +818:7 report -> @report
-  local +821:11 warningStyle: WarningStyle (const)
-  callee +821:26 new WarningStyle -> @WarningStyle.constructor
-  callee +822:5 reportDeprecations -> @reportDeprecations
-  callee +823:5 reportPerformance -> @reportPerformance
-  callee +824:5 reportPortability -> @reportPortability
-  local +828:9 compilation: Compilation (const)
-  callee +828:23 new Compilation -> @Compilation.constructor
-  local +832:9 loaded: boolean (const)
-  callee +832:18 loadRoots -> @loadRoots
-  callee +836:35 watchState -> @watchState
-  callee +836:63 isCheckout -> @isCheckout
-  callee +839:5 reportLoadFailure -> @reportLoadFailure
-  local +855:16 unit: ModuleUnit (const)
-  callee +856:13 astText -> @astText
-  callee +860:8 Compilation.check -> @Compilation.check
-  callee +861:5 report -> @report
-  callee +866:21 Compilation.explainMemoryText -> @Compilation.explainMemoryText
-  local +870:9 warningStyle: WarningStyle (const)
-  callee +870:24 new WarningStyle -> @WarningStyle.constructor
-  callee +871:3 reportDeprecations -> @reportDeprecations
-  callee +872:3 reportPerformance -> @reportPerformance
-  local +875:9 ts: EmittedProgram (const)
-  callee +875:39 emitTypeScript -> @emitTypeScript
-  callee +875:69 new EmittedProgram -> @EmittedProgram.constructor
-  callee +876:3 reportPortability -> @reportPortability
-  callee +886:5 Compilation.entry -> @Compilation.entry
-  local +888:9 asker: string (let)
-  callee +895:37 Compilation.entry -> @Compilation.entry
-  callee +902:29 Compilation.entry -> @Compilation.entry
-  callee +904:92 Compilation.entry -> @Compilation.entry
-  callee +918:19 Compilation.explainMemoryText -> @Compilation.explainMemoryText
-  callee +921:19 Compilation.explainLayoutText -> @Compilation.explainLayoutText
-  callee +927:19 capabilitySummary -> @capabilitySummary
-  callee +930:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +933:5 writeCapabilityReport -> @writeCapabilityReport
-  callee +942:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +945:36 Compilation.panicsText -> @Compilation.panicsText
-  callee +951:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +954:35 Compilation.arenaText -> @Compilation.arenaText
-  callee +960:11 checkedText -> @checkedText
-  callee +969:14 internalErrorFor -> @internalErrorFor
-  callee +976:7 report -> @report
-  local +990:16 file: EmittedFile (const)
-  local +991:13 target: string | null (const)
-  callee +991:35 joinPath -> @joinPath
-  local +995:18 unit: ModuleUnit (const)
-  local +996:15 source: string | null (const)
-  local +1005:16 file: EmittedFile (const)
-  local +1006:13 path: string (const)
-  callee +1006:20 joinPath -> @joinPath
-  callee +1007:12 makeDirectoryFor -> @makeDirectoryFor
-  local +1018:9 anySidecar: boolean (const)
-  local +1023:9 fns: ExternalFunction[] (const)
-  callee +1023:48 externalFunctions -> @externalFunctions
-  callee +1024:22 acceptsSidecars -> @acceptsSidecars
-  callee +1024:56 cDeclared -> @cDeclared
-  callee +1025:5 report -> @report
-  local +1032:7 hostFlag: string (let)
-  callee +1038:31 refuseCompactSidecars -> @refuseCompactSidecars
-  callee +1039:5 report -> @report
-  local +1042:9 emitted: EmittedModule[] (const)
-  callee +1042:19 Compilation.emit -> @Compilation.emit
-  local +1043:9 arenaRange: boolean (const)
-  callee +1043:22 hasCompactClass -> @hasCompactClass
-  local +1044:9 links: LinkSet (const)
-  callee +1044:17 new LinkSet -> @LinkSet.constructor
-  callee +1045:18 anyCallsSqlite -> @anyCallsSqlite
-  callee +1049:8 readLinkSet -> @readLinkSet
-  callee +1050:5 report -> @report
-  local +1054:11 cached: CachedBinary (const)
-  callee +1054:20 cachedBinary -> @cachedBinary
-  callee +1057:7 basenameWithout -> @basenameWithout
-  callee +1068:37 watchState -> @watchState
-  callee +1068:76 isCheckout -> @isCheckout
-  callee +1073:12 runProgram -> @runProgram
-  callee +1076:7 basenameWithout -> @basenameWithout
-  local +1088:9 stems: string[] (const)
-  local +1089:9 paths: string[] (const)
-  local +1092:14 module: EmittedModule (const)
-  local +1096:9 outputs: string[] (const)
-  callee +1096:19 planOutputs -> @planOutputs
-  local +1101:7 i: i32 (let)
-  local +1103:11 file: string (const)
-  callee +1104:10 makeDirectoryFor -> @makeDirectoryFor
-  callee +1113:22 writeSidecars -> @writeSidecars
-  callee +1119:10 linkProgram -> @linkProgram
+  callee +254:12 makeDirectoryFor -> @makeDirectoryFor
+  callee +257:12 emitFaultEvals -> @emitFaultEvals
+  local +287:13 mode: string (const)
+  local +318:13 mask: i32 (const)
+  callee +318:20 capabilityListMask -> @capabilityListMask
+  callee +344:29 compatFeatureNames -> @compatFeatureNames
+  local +349:13 asked: string[] (const)
+  callee +349:21 splitByte -> @splitByte
+  local +350:18 name: string (const)
+  callee +351:14 compatHasFeature -> @compatHasFeature
+  callee +353:107 compatKnownText -> @compatKnownText
+  callee +371:181 helpHint -> @helpHint
+  callee +380:192 helpHint -> @helpHint
+  callee +424:19 usageText -> @usageText
+  local +435:11 mode: i32 (let)
+  callee +457:123 helpHint -> @helpHint
+  callee +467:60 helpHint -> @helpHint
+  callee +484:19 usageText -> @usageText
+  local +512:9 triple: string (let)
+  local +514:13 host: Target | null (const)
+  callee +514:20 resolveTarget -> @resolveTarget
+  local +518:13 what: string (const)
+  local +531:9 clash: string (let)
+  local +557:13 refused: string (const)
+  local +576:9 pgoFlag: string (const)
+  local +577:9 pgoReal: string | null (const)
+  local +579:11 problem: string (const)
+  callee +579:21 pgoProblem -> @pgoProblem
+  local +585:9 pgoFlags: string[] (const)
+  local +596:9 refused: string (let)
+  local +609:9 refused: string (let)
+  local +624:13 napi: string (const)
+  local +635:11 triple: string (let)
+  local +637:15 host: Target | null (const)
+  callee +637:22 resolveTarget -> @resolveTarget
+  callee +641:9 reportRootFailure -> @reportRootFailure
+  local +665:11 scoped: i32 (const)
+  callee +665:20 capabilityScopes -> @capabilityScopes
+  local +674:9 both: i32 (const)
+  callee +677:21 capabilityNames -> @capabilityNames
+  local +685:9 refused: string (let)
+  local +699:9 flag: string (let)
+  local +716:9 flag: string (let)
+  local +729:11 flag: string (const)
+  local +764:11 problem: string (const)
+  callee +764:21 missingToolchain -> @missingToolchain
+  callee +766:7 reportToolchainFailure -> @reportToolchainFailure
+  callee +776:9 programOnPath -> @programOnPath
+  callee +777:7 reportToolchainFailure -> @reportToolchainFailure
+  local +803:9 pkg: PackageSearch (const)
+  callee +803:15 findPackage -> @findPackage
+  callee +804:7 PackageSearch.wasRefused -> @PackageSearch.wasRefused
+  callee +805:5 reportToolchainFailure -> @reportToolchainFailure
+  callee +806:79 PackageSearch.where -> @PackageSearch.where
+  callee +813:12 runWatch -> @runWatch
+  callee +820:7 simulatedInternalError -> @simulatedInternalError
+  callee +821:12 internalErrorFor -> @internalErrorFor
+  local +828:11 outcome: FixOutcome (const)
+  callee +828:21 fixProgram -> @fixProgram
+  callee +830:7 reportLoadFailure -> @reportLoadFailure
+  callee +834:7 report -> @report
+  local +837:11 warningStyle: WarningStyle (const)
+  callee +837:26 new WarningStyle -> @WarningStyle.constructor
+  callee +838:5 reportDeprecations -> @reportDeprecations
+  callee +839:5 reportPerformance -> @reportPerformance
+  callee +840:5 reportPortability -> @reportPortability
+  local +844:9 compilation: Compilation (const)
+  callee +844:23 new Compilation -> @Compilation.constructor
+  local +848:9 loaded: boolean (const)
+  callee +848:18 loadRoots -> @loadRoots
+  callee +852:35 watchState -> @watchState
+  callee +852:63 isCheckout -> @isCheckout
+  callee +855:5 reportLoadFailure -> @reportLoadFailure
+  local +871:16 unit: ModuleUnit (const)
+  callee +872:13 astText -> @astText
+  callee +876:8 Compilation.check -> @Compilation.check
+  callee +877:5 report -> @report
+  callee +882:21 Compilation.explainMemoryText -> @Compilation.explainMemoryText
+  local +886:9 warningStyle: WarningStyle (const)
+  callee +886:24 new WarningStyle -> @WarningStyle.constructor
+  callee +887:3 reportDeprecations -> @reportDeprecations
+  callee +888:3 reportPerformance -> @reportPerformance
+  local +891:9 ts: EmittedProgram (const)
+  callee +891:39 emitTypeScript -> @emitTypeScript
+  callee +891:69 new EmittedProgram -> @EmittedProgram.constructor
+  callee +892:3 reportPortability -> @reportPortability
+  callee +902:5 Compilation.entry -> @Compilation.entry
+  local +904:9 asker: string (let)
+  callee +911:37 Compilation.entry -> @Compilation.entry
+  callee +918:29 Compilation.entry -> @Compilation.entry
+  callee +920:92 Compilation.entry -> @Compilation.entry
+  callee +934:19 Compilation.explainMemoryText -> @Compilation.explainMemoryText
+  callee +937:19 Compilation.explainLayoutText -> @Compilation.explainLayoutText
+  callee +943:19 capabilitySummary -> @capabilitySummary
+  callee +946:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +949:5 writeCapabilityReport -> @writeCapabilityReport
+  callee +958:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +961:36 Compilation.panicsText -> @Compilation.panicsText
+  callee +967:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +970:35 Compilation.arenaText -> @Compilation.arenaText
+  callee +976:11 checkedText -> @checkedText
+  callee +985:14 internalErrorFor -> @internalErrorFor
+  callee +992:7 report -> @report
+  local +1006:16 file: EmittedFile (const)
+  local +1007:13 target: string | null (const)
+  callee +1007:35 joinPath -> @joinPath
+  local +1011:18 unit: ModuleUnit (const)
+  local +1012:15 source: string | null (const)
+  local +1021:16 file: EmittedFile (const)
+  local +1022:13 path: string (const)
+  callee +1022:20 joinPath -> @joinPath
+  callee +1023:12 makeDirectoryFor -> @makeDirectoryFor
+  local +1034:9 anySidecar: boolean (const)
+  local +1039:9 fns: ExternalFunction[] (const)
+  callee +1039:48 externalFunctions -> @externalFunctions
+  callee +1040:22 acceptsSidecars -> @acceptsSidecars
+  callee +1040:56 cDeclared -> @cDeclared
+  callee +1041:5 report -> @report
+  local +1048:7 hostFlag: string (let)
+  callee +1054:31 refuseCompactSidecars -> @refuseCompactSidecars
+  callee +1055:5 report -> @report
+  local +1058:9 emitted: EmittedModule[] (const)
+  callee +1058:19 Compilation.emit -> @Compilation.emit
+  local +1059:9 arenaRange: boolean (const)
+  callee +1059:22 hasCompactClass -> @hasCompactClass
+  local +1060:9 links: LinkSet (const)
+  callee +1060:17 new LinkSet -> @LinkSet.constructor
+  callee +1061:18 anyCallsSqlite -> @anyCallsSqlite
+  callee +1065:8 readLinkSet -> @readLinkSet
+  callee +1066:5 report -> @report
+  local +1070:11 cached: CachedBinary (const)
+  callee +1070:20 cachedBinary -> @cachedBinary
+  callee +1073:7 basenameWithout -> @basenameWithout
+  callee +1084:37 watchState -> @watchState
+  callee +1084:76 isCheckout -> @isCheckout
+  callee +1089:12 runProgram -> @runProgram
+  callee +1092:7 basenameWithout -> @basenameWithout
+  local +1104:9 stems: string[] (const)
+  local +1105:9 paths: string[] (const)
+  local +1108:14 module: EmittedModule (const)
+  local +1112:9 outputs: string[] (const)
+  callee +1112:19 planOutputs -> @planOutputs
+  local +1117:7 i: i32 (let)
+  local +1119:11 file: string (const)
+  callee +1120:10 makeDirectoryFor -> @makeDirectoryFor
+  callee +1129:22 writeSidecars -> @writeSidecars
+  callee +1135:10 linkProgram -> @linkProgram
 function programOnPath(program: string): string -> @programOnPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv

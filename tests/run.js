@@ -45321,6 +45321,179 @@ if (selects("fault-eval")) {
         proved.status === 0 ? JSON.stringify(faults) : shown(proved)
       )
     }
+
+    // WP96 S1 (#2514): every answer the evaluator gives while compiling the
+    // tests/link cases that can reach a fault guard and every std module,
+    // against the compiled F on the same argument. The hidden
+    // `--emit-fault-evals <file>` flag has `evaluateFault` append one record
+    // per answer, so a new caller of it is swept with no edit here. Each
+    // record's module is copied into a scratch tree with an exported probe
+    // that returns F(argument); a driver prints every probe natively, and each
+    // known answer must equal that text. One planted record with a wrong
+    // answer must be flagged, and the sweep must reach the std guards it names.
+    const sweep = path.join(dir, "sweep")
+    const readText = (file) => fs.readFileSync(path.join(root, file), "utf8")
+    const guarded = new Set(
+      stdModuleFiles()
+        .filter((file) => /\bconst \w+Fault = \(/.test(readText(file)))
+        .map((file) => `nish/${file.slice(4, -3)}`)
+    )
+    const reaching = new Map()
+    const reaches = (spec) => {
+      if (!reaching.has(spec)) {
+        reaching.set(spec, guarded.has(spec))
+        const file = `std/${spec.slice(5)}.ts`
+        if (!guarded.has(spec) && fs.existsSync(path.join(root, file))) {
+          reaching.set(spec, [...readText(file).matchAll(/from "(nish\/[^"]+)"/g)].some((m) => reaches(m[1])))
+        }
+      }
+      return reaching.get(spec)
+    }
+    const tsIn = (at) => fs.readdirSync(at, { recursive: true }).filter((f) => f.endsWith(".ts"))
+    const swept = fs
+      .readdirSync(linkDir)
+      .filter((name) => fs.existsSync(path.join(linkDir, name, "main.ts")))
+      .filter((name) =>
+        tsIn(path.join(linkDir, name)).some((f) => {
+          const text = fs.readFileSync(path.join(linkDir, name, f), "utf8")
+          return /Fault\b/.test(text) || [...text.matchAll(/from "(nish\/[^"]+)"/g)].some((m) => reaches(m[1]))
+        })
+      )
+    // No corpus program hands routerLimitsFault a literal in its own module,
+    // and a caller elsewhere answers unknown, so it is reached by a copy of
+    // its module with calls appended. handlerLimitsFault has no compile-time
+    // answer at all: its argument is a `new HandlerLimits()`, which the
+    // evaluator does not read (docs/wp96-fault-eval.md).
+    const seedDir = path.join(dir, "seed")
+    fs.mkdirSync(seedDir, { recursive: true })
+    const seeds = [
+      ["std/net/router.ts", [
+        "routerCheckLimits({ maxPatternBytes: 1024, maxSegments: 32, maxParams: 16, maxRoutes: 4096, maxMethods: 16 })",
+        "routerCheckLimits({ maxPatternBytes: 1024, maxSegments: 0, maxParams: 16, maxRoutes: 4096, maxMethods: 16 })",
+      ]],
+    ]
+    const origin = new Map()
+    for (const [file, calls] of seeds) {
+      const copy = path.join(seedDir, path.basename(file))
+      fs.writeFileSync(copy, `${readText(file)}\nexport const faultEvalSeed = (): void => {\n${calls.map((c) => `  ${c}\n`).join("")}}\n`)
+      origin.set(path.relative(root, copy), file)
+    }
+    const jobs = [
+      ...swept.map((name) => {
+        const argsFile = path.join(linkDir, name, "args")
+        const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+        return { entry: `tests/link/${name}/main.ts`, args }
+      }),
+      ...stdModuleFiles().map((entry) => ({ entry, args: [] })),
+      ...[...origin.keys()].map((entry) => ({ entry, args: [] })),
+    ]
+    fs.mkdirSync(sweep, { recursive: true })
+    const records = new Map()
+    await pool(jobs, defaultJobs(), async ({ entry, args }, i) => {
+      const file = path.join(sweep, `${i}.jsonl`)
+      await spawnAsync(NISH, withAllowPanics(NISH, [entry, "--emit-fault-evals", file, "-o", path.join(sweep, `${i}`) + "/", ...args]), { cwd: root })
+      const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean) : []
+      for (const line of lines) {
+        const record = JSON.parse(line)
+        record.module = origin.get(record.module) ?? record.module
+        // The answer and known bit are part of the key: two compiles that answer
+        // one call differently both stay, and at most one can match natively.
+        records.set(JSON.stringify([record.module, record.function, record.argument, record.f64, record.known, record.answer]), record)
+      }
+    })
+    const known = [...records.values()].filter((r) => r.known)
+    const planted = known.length > 0 ? { ...known[0], answer: `${known[0].answer} (planted)`, planted: true } : null
+    const probed = planted === null ? known : [...known, planted]
+    // One probe tree per module and number mode: a tests/link module is copied
+    // with its case and every sibling case it imports by `../`, a std module
+    // alone (its imports are `nish/...`).
+    const groups = new Map()
+    for (const record of probed) {
+      const key = `${record.module}|${record.f64}`
+      groups.set(key, [...(groups.get(key) ?? []), record])
+    }
+    const probeRoot = path.join(dir, "probe")
+    const results = await pool([...groups.values()], defaultJobs(), async (group, g) => {
+      const tree = path.join(probeRoot, `p${g}`)
+      const source = path.resolve(root, group[0].module)
+      const text = fs.readFileSync(source, "utf8")
+      let copy = path.join(tree, path.basename(source))
+      // An exported std F is called through its `nish/` name: a copy elsewhere
+      // loses what only its own path may declare (`std/threads.ts`'s
+      // `[Symbol.iterator]`).
+      const direct = group[0].module.startsWith("std/") &&
+        group.every((r) => new RegExp(`^export const ${r.function} = `, "m").test(text))
+      if (direct) {
+        fs.mkdirSync(tree, { recursive: true })
+        copy = path.join(tree, "direct.ts")
+        const names = [...new Set(group.map((r) => r.function))].sort()
+        fs.writeFileSync(copy, `import { ${names.join(", ")} } from "nish/${group[0].module.slice(4, -3)}"\n`)
+      } else if (source.startsWith(linkDir + path.sep)) {
+        const [name, ...rest] = path.relative(linkDir, source).split(path.sep)
+        const pending = [name]
+        const copied = new Set()
+        while (pending.length > 0) {
+          const next = pending.pop()
+          if (!copied.has(next) && fs.existsSync(path.join(linkDir, next))) {
+            copied.add(next)
+            fs.cpSync(path.join(linkDir, next), path.join(tree, next), { recursive: true })
+            for (const f of tsIn(path.join(linkDir, next))) {
+              for (const m of fs.readFileSync(path.join(linkDir, next, f), "utf8").matchAll(/from "\.\.\/([^/"]+)\//g)) {
+                pending.push(m[1])
+              }
+            }
+          }
+        }
+        copy = path.join(tree, name, ...rest)
+      } else {
+        fs.mkdirSync(tree, { recursive: true })
+        fs.copyFileSync(source, copy)
+      }
+      // Only the driver may declare `main`, so a copied entry's is dropped, up
+      // to its closing brace at the start of a line: the calls it makes are
+      // the ones under test, and one the compiler refuses would refuse the copy.
+      fs.writeFileSync(copy, fs.readFileSync(copy, "utf8").replace(/^export const main = [^]*?^\};?$/m, ""))
+      fs.appendFileSync(copy, group.map((r, k) => `\nexport const faultEvalProbe${k} = (): string => ${r.function}(${r.argument})\n`).join(""))
+      const driver = path.join(path.dirname(copy), "fault_eval_driver.ts")
+      fs.writeFileSync(
+        driver,
+        [
+          `import { ${group.map((_, k) => `faultEvalProbe${k}`).join(", ")} } from "./${path.basename(copy, ".ts")}"`,
+          "export const main = (): i32 => {",
+          ...group.map((_, k) => `  console.log("[fault-eval ${k}]")\n  console.log(faultEvalProbe${k}())`),
+          "  return 0",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const exe = path.join(tree, "driver")
+      const mode = group[0].f64 ? ["--number-mode", "f64"] : []
+      const built = await spawnAsync(NISH, withAllowPanics(NISH, [driver, "--link", exe, ...mode]), { cwd: root, encoding: "utf8" })
+      const ran = built.status === 0 ? await spawnAsync(exe, [], { encoding: "utf8", timeout: 60000 }) : null
+      const printed = (ran?.stdout ?? "").split(/^\[fault-eval \d+\]\n/m).slice(1).map((t) => t.replace(/\n$/, ""))
+      return group.map((record, k) => ({
+        record,
+        native: printed[k],
+        why: built.status !== 0 ? shown(built) : ran.status !== 0 ? shown(ran) : "",
+      }))
+    })
+    const compared = results.flat()
+    const wrong = compared.filter((c) => c.native !== c.record.answer)
+    const names = [...new Set(compared.filter((c) => !c.record.planted && c.native === c.record.answer).map((c) => c.record.function))].sort()
+    const required = ["routerLimitsFault", "atomicArrayLengthFault", "httpBodyDecoderFault", "http3ServerSizeFault"]
+    check(
+      `fault-eval: each of ${known.length} known compile-time fault answers from ${jobs.length} compiles equals the compiled F run natively on the same argument`,
+      known.length > 0 && wrong.length === 1 && wrong[0].record.planted === true,
+      wrong
+        .filter((c) => !c.record.planted)
+        .map((c) => `${c.record.module} ${c.record.function}(${c.record.argument}): compiler [${c.record.answer}], native ${c.native === undefined ? `none\n${c.why}` : `[${c.native}]`}`)
+        .join("\n") || "the planted wrong answer was not flagged"
+    )
+    check(
+      `fault-eval: the answer sweep compares ${names.length} distinct F (${names.join(", ")}), among them ${required.join(", ")}`,
+      required.every((name) => names.includes(name)),
+      `not compared: ${required.filter((name) => !names.includes(name)).join(", ")}`
+    )
   }
 }
 // Two of CI's checks run in a job other than the one that used to make them,

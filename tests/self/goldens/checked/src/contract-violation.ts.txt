@@ -232,7 +232,7 @@ function windowBroken(program: CheckedProgram, call: Node, callee: FunctionSig):
   callee +30:89 binding -> @binding
 function faultBroken(program: CheckedProgram, caller: FunctionSig, call: Node, callee: FunctionSig): string | null -> @faultBroken
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via evaluateFault
+  sharedWrite: via faultLiteralValue
   calls: CheckedProgram.structByType FunctionSig.definedIn breakArguments evaluateFault faultLiteralValue literalArgument nish_panic_index nish_str_concat
   pointer program: size=928 writesThrough=true captured=true passedTo=literalArgument#0 CheckedProgram.structByType#0 evaluateFault#0
   pointer caller: size=336 writesThrough=false captured=false passedTo=literalArgument#1
