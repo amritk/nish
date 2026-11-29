@@ -4184,7 +4184,11 @@ struct Sha256 (class) size=40 align=8 exported
   field finished: boolean index=5 offset=36 initialized
   constructor -> @nish.Sha256.constructor
   method update -> @nish.Sha256.update
+  method tryUpdate -> @nish.Sha256.tryUpdate
   method updateAll -> @nish.Sha256.updateAll
+  method tryUpdateAll -> @nish.Sha256.tryUpdateAll
+  method absorbWhole -> @nish.Sha256.absorbWhole
+  method absorbWindow -> @nish.Sha256.absorbWindow
   method copy -> @nish.Sha256.copy
   method digest -> @nish.Sha256.digest
   method digestInto -> @nish.Sha256.digestInto
@@ -4613,6 +4617,15 @@ function Sha256.update(this: Sha256, data: u8[], off: i32, len: i32): void -> @n
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
   stackSites=0 stackLocals=0
   callee +0:10 sha256Absorb -> @nish.sha256Absorb
+function Sha256.tryUpdate(this: Sha256, data: u8[], off: i32, len: i32): boolean -> @nish.Sha256.tryUpdate [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sha256Absorb
+  escaping: len off
+  calls: nish.sha256Absorb
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256Absorb#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
+  stackSites=0 stackLocals=0
+  callee +0:30 sha256Absorb -> @nish.sha256Absorb
 function Sha256.updateAll(this: Sha256, data: u8[]): void -> @nish.Sha256.updateAll [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.update
@@ -4624,6 +4637,31 @@ function Sha256.updateAll(this: Sha256, data: u8[]): void -> @nish.Sha256.update
   local +4:13 from: i32 (const)
   callee +5:7 Sha256.update -> @nish.Sha256.update
   callee +8:5 sha256AbsorbLong -> @nish.sha256AbsorbLong
+function Sha256.tryUpdateAll(this: Sha256, data: u8[]): boolean -> @nish.Sha256.tryUpdateAll [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sha256AbsorbWhole
+  calls: nish.sha256AbsorbWhole
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256AbsorbWhole#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256AbsorbWhole#1
+  stackSites=0 stackLocals=0
+  callee +0:5 sha256AbsorbWhole -> @nish.sha256AbsorbWhole
+function Sha256.absorbWhole(this: Sha256, data: u8[]): void -> @nish.Sha256.absorbWhole [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sha256AbsorbWhole
+  calls: nish.sha256AbsorbWhole
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256AbsorbWhole#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256AbsorbWhole#1
+  stackSites=0 stackLocals=0
+  callee +0:5 sha256AbsorbWhole -> @nish.sha256AbsorbWhole
+function Sha256.absorbWindow(this: Sha256, data: u8[], off: i32, len: i32): void -> @nish.Sha256.absorbWindow [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sha256Absorb
+  escaping: len off
+  calls: nish.sha256Absorb
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256Absorb#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
+  stackSites=0 stackLocals=0
+  callee +0:5 sha256Absorb -> @nish.sha256Absorb
 function Sha256.copy(this: Sha256): Sha256 -> @nish.Sha256.copy [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: +0:7
@@ -4713,8 +4751,9 @@ function sha256AbsorbWhole(h: Sha256, data: u8[]): void -> @nish.sha256AbsorbWho
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1 nish.sha256AbsorbLong#1
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
-  callee +3:5 sha256Absorb -> @nish.sha256Absorb
-  callee +5:5 sha256AbsorbLong -> @nish.sha256AbsorbLong
+  local +3:11 from: i32 (const)
+  callee +4:5 sha256Absorb -> @nish.sha256Absorb
+  callee +6:5 sha256AbsorbLong -> @nish.sha256AbsorbLong
 function sha256(data: u8[]): u8[] -> @nish.sha256 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256AbsorbWhole

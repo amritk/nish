@@ -356,6 +356,29 @@ the proxy in place of the userinfo's`); a proxy setting an error names is its
 scheme, host, port and path alone, and one that does not parse or has no host
 is not echoed (HF-8).
 
+A proxy URL's `user:password` too long to encode in base64, past 1,610,612,733
+bytes, is `HTTP_E_PROXY` too, where `base64Encode` used to panic
+(examples-strict S7b: `httpClientProxyAuth` sizes its output and calls
+`base64EncodeIfFits`). **Untested:** reaching it needs a proxy URL of more than
+1.6 GB in the environment, which no check builds; the encoding of a short
+pair is pinned by `net_http_fetch_tls`'s "and the CONNECT carries the
+proxy URL's user and password".
+
+The async client's reads and writes test their window against the buffer
+before each `netRead` and `netWrite`, as `readRaw` and `writeRaw` do, and
+after every `await` again, since a wait takes what the prover knew of a
+length (examples-strict S7b). A window outside its buffer is `HTTP_E_IO`
+("a read asked for more than the read buffer holds", "the bytes to write lie
+outside their buffer") where the slice used to panic. **Untested:** every
+caller asks for at most `HTTP_CLIENT_READ_BYTES`, the buffer's size, and
+writes a window its entry test already checked, so no check reaches either
+answer.
+
+`FetchPool`'s idle-connection probe reads one byte only into a probe buffer
+that holds one (examples-strict S7b), where the read used to be unchecked.
+**Untested:** the pool allocates that buffer with one byte when it is built,
+so no check reaches the empty-buffer arm.
+
 **https.** The checks are in `tests/link/net_http_fetch_tls/main.ts`, run as
 `link/net_http_fetch_tls: exits with 0 and stdout matches expected.out`. Its
 servers are loopback TLS 1.3 servers over certificates made for the test and
