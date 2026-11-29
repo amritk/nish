@@ -1639,7 +1639,10 @@ followed as any call's is
   text included, and answers *unknown*, which proves nothing, on an overflow,
   a division by zero, a shift past the width, a `charCodeAt`, `toI32` or
   `toI64` out of range, a call more than 32 deep, or past 100 000 steps
-  (`fault_contract_literal_budget`). `F`'s calls to other functions and its
+  (`fault_contract_literal_budget`). Under `--number-mode f64`, where a
+  `.length` or a `charCodeAt` is an `f64`, the run never divides, shifts or
+  prints one, so those answer unknown there (`fault_contract_literal_f64`).
+  `F`'s calls to other functions and its
   module `const`s are read only when the call is in `F`'s own module; from
   another module those answer unknown, so there an `F` that reads only its
   parameter and its own locals is the one a literal proves
