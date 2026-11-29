@@ -952,7 +952,10 @@ const keepSites = (
       if (hostCalled && forwardSite(sig, site) && site.proven && !hostProof(program, sig, site)) {
         // A guard that ends in `misuse` makes the host's call a misuse site, as a caller's is.
         const misuse = site.kind === PANIC_WINDOW ? sig.windowMisuse : sig.faultMisuse
-        const kind = !misuse ? site.kind : denyMisuse ? PANIC_MISUSE_DENIED : PANIC_MISUSE
+        let kind = site.kind
+        if (misuse) {
+          kind = denyMisuse ? PANIC_MISUSE_DENIED : PANIC_MISUSE
+        }
         const copy = new PanicSite(site.node, site.source, kind, site.fn, false, site.callee)
         copy.order = site.order
         copy.guard = misuse ? site.kind : -1
