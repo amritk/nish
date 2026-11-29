@@ -1,0 +1,1 @@
+main.ts:17:3: error: `checkSlots` refuses this argument: Pool: the slot count is not positive

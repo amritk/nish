@@ -810,7 +810,7 @@ const readonlyFields = (program: CheckedProgram, type: i32): boolean => {
  * where every field is `readonly`, so nothing between its declaration and the
  * call can change it. `null` for anything else.
  */
-const literalArgument = (
+export const literalArgument = (
   program: CheckedProgram,
   caller: FunctionSig,
   node: Node,

@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1005
+export const RULE_COUNT: i32 = 1007
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1832,6 +1832,8 @@ const diagnosticRules = (): string[] => [
   "NL2519",
   "` needs a type annotation",
   "NL2095",
+  "` refuses this argument: ",
+  "NL2829",
   "`: unsupported modifier `",
   "NL2118",
   "`delete` is forbidden in ",
@@ -1958,6 +1960,8 @@ const diagnosticRules = (): string[] => [
   "NL2185",
   "Duplicate member `",
   "NL2197",
+  "this call breaks `",
+  "NL2828",
   "Unknown function `",
   "NL2247",
   "Unknown property `",

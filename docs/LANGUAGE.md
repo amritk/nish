@@ -17132,7 +17132,9 @@ followed as any call's is
   string, a boolean or an object literal of those, written at the call or
   bound to a `const` local or module `const` that nothing assigns, and the
   compiler runs `F` on it and gets `""` (`tests/link/fault_contract_literal_proven`;
-  `fault_contract_literal_fault` faults and stays unproven). A `const` of an
+  a literal it faults on is refused with NL2829, `contract_violation_fault`,
+  and `fault_contract_literal_fault` reads its count from an array and stays
+  unproven). A `const` of an
   object type counts only when every field of its interface is `readonly`
   (`fault_contract_literal_object`; `fault_contract_literal_mutable` stays
   unproven). The run follows Nish's own semantics on `i32`, `i64`, `boolean`
@@ -17451,6 +17453,54 @@ performance warning about the same check is not printed beside the error.
   `JsonDocument.stringify` and `textOf`, `toFixed`, and the `std/net`,
   `std/threads` and `std/crypto` modules among them — is NL2458, and such a
   program builds with `--allow-panics` until that code is proven.
+
+### Contracts a call must meet
+
+**A call whose constant arguments break its callee's contract is an error,
+under every rule**: in the [no-panic scope](#the-no-panic-scope) or out of
+it, and with `--allow-panics` or `--deny-panics`. Such a call panics
+whenever it runs, so no flag lets it compile. Three contracts are read, the
+same three [Panic sites](#panic-sites) proves at a call:
+
+- **A caller contract** (`contract`): a test on the callee's parameters that
+  guards its `panic`. Where each operand of the test is a literal argument, a
+  folded constant or the length of an array literal, and the test holds, the
+  call is NL2828, which quotes the test and the values that make it hold:
+  `deflate(12)` against `if (level > 9) panic(...)` is refused with
+  `` this call breaks `deflate`'s contract: `level > 9` holds for `level = 12` ``
+  (`tests/link/contract_violation_const`).
+- **A window** (`window`): a guard's `[off, off + len)` outside its buffer. A
+  negative constant offset or count is refused on its own; past the end only
+  where the buffer is an array literal or a constant table, as NL2828
+  with `off > buf.length` or `len > buf.length - off`
+  (`tests/link/contract_violation_window` holds both).
+- **A fault guard** (`fault`): a guard that panics with what its fault
+  function answers. Where the argument is a literal and the fault function,
+  run at compile time on it, answers a message, the call is NL2829,
+  `` `checkSlots` refuses this argument: `` and that message
+  (`tests/link/contract_violation_fault`).
+
+A call the caller already settles is not an error: one a caller-side test
+proves, a window the caller's own guard forwards, or a fault guard whose `F`
+the caller runs first, leaving on a message
+(`tests/link/contract_violation_fault_settled`).
+
+**The rule reads the call, not whether it runs.** A call under a condition
+that is constant false, `if (false)` or `if (DEBUG)` with
+`const DEBUG: boolean = false`, never runs and is refused all the same
+(`tests/link/contract_violation_dead_branch`). To keep it, delete the call, or
+pass a value the checker does not fold, such as an array element
+(`take(counts[0])`): that call is a site that may panic, under
+[Panic sites](#panic-sites) and the scope. A call in a generic function is
+one call however many types check it, and is reported once
+(`tests/link/contract_violation_generic`). This rule does not yet read a
+call in a class field's initializer (`b: Buf = new Buf(-1)`).
+
+What the checker cannot evaluate is never an error: an argument that is not a
+constant leaves the site to [Panic sites](#panic-sites) and the scope, as
+before. `--allow-panics` relaxes the scope and not this rule, for either code
+(`tests/link/contract_violation_allow_panics`). The rule changes no byte of
+the IR of a program that compiles.
 
 ### Panics the standard library keeps
 

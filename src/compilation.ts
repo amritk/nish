@@ -1752,6 +1752,7 @@ export class Compilation {
     this.settleCompactClasses()
     this.factsSettled = true
     this.reportArenaLoops()
+    this.reportContractBreaks()
     this.reportUnboundedPasses()
     this.denyRetention()
     this.checkParallel()
@@ -3482,6 +3483,34 @@ export class Compilation {
           finding.node.end,
           finding.message
         )
+      }
+    }
+  }
+
+  /**
+   * WP96 S4: NL2828 and NL2829, a call whose constant arguments make its
+   * callee's contract, window or fault guard fire, so that it panics every
+   * time it runs (`src/contract-violation.ts`). The facts walk collected them
+   * (`FunctionFacts.contractBreaks`), in the analysis `reportArenaLoops` has
+   * already run whatever `--allow-panics` says, so the error holds under
+   * every rule and costs no second walk. A generic's instances share its
+   * nodes, so each node is reported once.
+   */
+  reportContractBreaks(): void {
+    const facts = this.analyze()
+    const seen = new StringSet()
+    for (const unit of this.analysisUnits) {
+      const source = unit.program.source
+      for (const sig of unit.program.functions) {
+        const own: FunctionFacts | null = sig.definedIn(source) ? facts.get(sig.name) : null
+        if (own === null) {
+          continue
+        }
+        for (const broken of own.contractBreaks) {
+          if (seen.add(`${source.path}:${broken.node.id}`)) {
+            this.sink.report(source, broken.node.start, broken.node.end, broken.message)
+          }
+        }
       }
     }
   }

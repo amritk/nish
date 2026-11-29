@@ -1,0 +1,2 @@
+{"file":"tests/link/contract_violation_dead_branch/main.ts","line":17,"column":12,"endLine":17,"endColumn":20,"severity":"error","code":"NL2828","message":"this call breaks `take`'s contract: `count > 9` holds for `count = 12`"}
+{"file":"tests/link/contract_violation_dead_branch/main.ts","line":20,"column":12,"endLine":20,"endColumn":20,"severity":"error","code":"NL2828","message":"this call breaks `take`'s contract: `count > 9` holds for `count = 12`"}

@@ -13422,9 +13422,28 @@ const CONSTANT_CONTRACTS_DECLARED = [
   ),
 ]
 
+// WP96 S4: a call whose constant arguments make its window, caller contract
+// or fault guard fire is a compile error (NL2828, NL2829) under every rule,
+// so the new negatives that make one are refused by the candidate, which the
+// reference compiled.
+const CONTRACT_BREAKS = "refuse a call whose constants break its contract"
+const CONTRACT_BREAKS_DECLARED = [
+  "contract_violation_allow_panics",
+  "contract_violation_const",
+  "contract_violation_dead_branch",
+  "contract_violation_fault",
+  "contract_violation_generic",
+].map((name) => ({
+  program: `tests/link/${name}/main.ts`,
+  file: "exit",
+  changelog: CONTRACT_BREAKS,
+  why: "a negative new with this change: its call breaks a contract with a constant, which the candidate refuses at compile time and the reference compiles",
+}))
+
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
+  ...CONTRACT_BREAKS_DECLARED,
   // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
   ...["json-value.ll", "main.ll"].map((file) => ({
     program: "tests/link/json_s3_no_panic/main.ts",
