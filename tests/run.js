@@ -45396,7 +45396,9 @@ if (selects("fault-eval")) {
       for (const line of lines) {
         const record = JSON.parse(line)
         record.module = origin.get(record.module) ?? record.module
-        records.set(`${record.module}|${record.function}|${record.argument}|${record.f64}`, record)
+        // The answer and known bit are part of the key: two compiles that answer
+        // one call differently both stay, and at most one can match natively.
+        records.set(JSON.stringify([record.module, record.function, record.argument, record.f64, record.known, record.answer]), record)
       }
     })
     const known = [...records.values()].filter((r) => r.known)
