@@ -773,12 +773,12 @@ const isQuietExit = (program: CheckedProgram, node: Node): boolean => {
 }
 
 /** The `VarDecl` that declares `name` in `node`, or `null`. */
-const declarationOf = (node: Node, name: string): Node | null => {
+const faultDeclarationOf = (node: Node, name: string): Node | null => {
   if (node.kind === NodeKind.VarDecl && faultIsName(node.children[0], name)) {
     return node
   }
   for (const child of node.children) {
-    const found = declarationOf(child, name)
+    const found = faultDeclarationOf(child, name)
     if (found !== null) {
       return found
     }
@@ -824,7 +824,7 @@ const literalArgument = (
     if (body === null || argumentAt(caller, node.text) >= 0 || !isSteady(caller, body, node.text)) {
       return null
     }
-    const decl = declarationOf(body, node.text)
+    const decl = faultDeclarationOf(body, node.text)
     init = decl === null ? null : decl.children[2]
   } else if (constant !== null && constant.decl.kind === NodeKind.VarDecl) {
     init = constant.decl.children[2]

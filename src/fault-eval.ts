@@ -58,7 +58,7 @@ export class FaultValue {
 }
 
 /** The integer `value` of `width`. */
-const intValue = (value: i64, width: i32): FaultValue => {
+const evalIntValue = (value: i64, width: i32): FaultValue => {
   const out = new FaultValue(FV_INT)
   out.int = value
   out.width = width
@@ -66,7 +66,7 @@ const intValue = (value: i64, width: i32): FaultValue => {
 }
 
 /** The boolean `value`. */
-const boolValue = (value: boolean): FaultValue => {
+const evalBoolValue = (value: boolean): FaultValue => {
   const out = new FaultValue(FV_BOOL)
   out.int = value ? toI64(1) : toI64(0)
   return out
@@ -87,7 +87,7 @@ const small = (value: i64): boolean => value >= toI64(-2147483647) && value <= t
 
 /** `value` as an integer of `width`, or `null` when it is out of that width's range. */
 const ranged = (value: i64, width: i32): FaultValue | null =>
-  width === 64 || fitsI32(value) ? intValue(value, width) : null
+  width === 64 || fitsI32(value) ? evalIntValue(value, width) : null
 
 /**
  * The integer a `Number` literal spells, of `width`, or `null` for a fraction,
@@ -128,7 +128,7 @@ export const faultLiteralValue = (node: Node, type: i32, struct: StructInfo | nu
     return type === T_STRING ? faultString(node.text) : null
   }
   if (node.kind === NodeKind.True || node.kind === NodeKind.False) {
-    return type === T_BOOL ? boolValue(node.kind === NodeKind.True) : null
+    return type === T_BOOL ? evalBoolValue(node.kind === NodeKind.True) : null
   }
   if (node.kind !== NodeKind.Object || struct === null || struct.type !== type) {
     return null
@@ -383,9 +383,9 @@ class FaultRun {
       case NodeKind.String:
         return faultString(node.text)
       case NodeKind.True:
-        return boolValue(true)
+        return evalBoolValue(true)
       case NodeKind.False:
-        return boolValue(false)
+        return evalBoolValue(false)
       case NodeKind.Ident:
         return this.read(frame, node.text)
       case NodeKind.Template:
@@ -485,7 +485,7 @@ class FaultRun {
       return null
     }
     if (receiver.kind === FV_STRING) {
-      return node.text === "length" ? intValue(toI64(receiver.text.length), 32) : null
+      return node.text === "length" ? evalIntValue(toI64(receiver.text.length), 32) : null
     }
     if (receiver.kind !== FV_OBJECT) {
       return null
@@ -508,7 +508,7 @@ class FaultRun {
       if (old === null || old.kind !== FV_INT) {
         return null
       }
-      const next = arithmetic(node.text === "++" ? "+" : "-", old, intValue(toI64(1), W_LITERAL))
+      const next = evalArithmetic(node.text === "++" ? "+" : "-", old, evalIntValue(toI64(1), W_LITERAL))
       if (next === null || !this.assign(frame, target.text, next)) {
         return null
       }
@@ -519,16 +519,16 @@ class FaultRun {
       return null
     }
     if (node.text === "!") {
-      return operand.kind === FV_BOOL ? boolValue(operand.int === toI64(0)) : null
+      return operand.kind === FV_BOOL ? evalBoolValue(operand.int === toI64(0)) : null
     }
     if (operand.kind !== FV_INT) {
       return null
     }
     if (node.text === "-") {
-      return arithmetic("-", intValue(toI64(0), operand.width), operand)
+      return evalArithmetic("-", evalIntValue(toI64(0), operand.width), operand)
     }
     if (node.text === "~") {
-      return intValue(toI64(-1) - operand.int, operand.width)
+      return evalIntValue(toI64(-1) - operand.int, operand.width)
     }
     return null
   }
@@ -559,7 +559,7 @@ class FaultRun {
   /** A binary operator: assignment, `&&`/`||`, comparison, string `+` or integer arithmetic. */
   binary(frame: FaultFrame, node: Node): FaultValue | null {
     const op = node.text
-    if (op === "=" || (op.length >= 2 && op.charCodeAt(op.length - 1) === 61 && isCompound(op))) {
+    if (op === "=" || (op.length >= 2 && op.charCodeAt(op.length - 1) === 61 && evalIsCompound(op))) {
       const target = node.children[0]
       if (target.kind !== NodeKind.Ident) {
         return null
@@ -577,10 +577,10 @@ class FaultRun {
         return null
       }
       if ((op === "&&" && left === 0) || (op === "||" && left === 1)) {
-        return boolValue(left === 1)
+        return evalBoolValue(left === 1)
       }
       const right = this.test(frame, node.children[1])
-      return right < 0 ? null : boolValue(right === 1)
+      return right < 0 ? null : evalBoolValue(right === 1)
     }
     const left = this.value(frame, node.children[0])
     if (left === null) {
@@ -615,7 +615,7 @@ class FaultRun {
       if (index.kind !== FV_INT || index.int < toI64(0) || index.int >= toI64(receiver.text.length)) {
         return null
       }
-      return intValue(toI64(receiver.text.charCodeAt(toI32(index.int))), 32)
+      return evalIntValue(toI64(receiver.text.charCodeAt(toI32(index.int))), 32)
     }
     if (callee.kind !== NodeKind.Ident) {
       return null
@@ -651,7 +651,7 @@ const leave = (frame: FaultFrame, mark: i32): void => {
 }
 
 /** Whether `op` is a compound assignment the run takes. */
-const isCompound = (op: string): boolean =>
+const evalIsCompound = (op: string): boolean =>
   op === "+=" ||
   op === "-=" ||
   op === "*=" ||
@@ -720,7 +720,7 @@ const combine = (op: string, left: FaultValue, right: FaultValue): FaultValue | 
       return null
     }
     const same = left.kind === FV_STRING ? left.text === right.text : left.int === right.int
-    return boolValue(op === "===" ? same : !same)
+    return evalBoolValue(op === "===" ? same : !same)
   }
   if (left.kind === FV_STRING || right.kind === FV_STRING) {
     return op === "+" && left.kind === FV_STRING && right.kind === FV_STRING
@@ -737,11 +737,11 @@ const combine = (op: string, left: FaultValue, right: FaultValue): FaultValue | 
     const a = left.int
     const b = right.int
     if (op === "<" || op === "<=") {
-      return boolValue(op === "<" ? a < b : a <= b)
+      return evalBoolValue(op === "<" ? a < b : a <= b)
     }
-    return boolValue(op === ">" ? a > b : a >= b)
+    return evalBoolValue(op === ">" ? a > b : a >= b)
   }
-  return arithmetic(op, left, right)
+  return evalArithmetic(op, left, right)
 }
 
 /** The width two integers share: one's, where the other is an untyped literal; -1 where they differ. */
@@ -761,7 +761,7 @@ const sharedWidth = (left: FaultValue, right: FaultValue): i32 => {
  * past the width, or a division or shift of an untyped literal (an `f64` under
  * `--number-mode f64`).
  */
-const arithmetic = (op: string, left: FaultValue, right: FaultValue): FaultValue | null => {
+const evalArithmetic = (op: string, left: FaultValue, right: FaultValue): FaultValue | null => {
   const width = sharedWidth(left, right)
   if (width < 0) {
     return null
@@ -780,9 +780,9 @@ const arithmetic = (op: string, left: FaultValue, right: FaultValue): FaultValue
   }
   if (op === "&" || op === "|" || op === "^") {
     if (op === "^") {
-      return intValue(a ^ b, width)
+      return evalIntValue(a ^ b, width)
     }
-    return intValue(op === "&" ? a & b : a | b, width)
+    return evalIntValue(op === "&" ? a & b : a | b, width)
   }
   if (width === W_LITERAL || left.width === W_LITERAL) {
     return null
@@ -792,7 +792,7 @@ const arithmetic = (op: string, left: FaultValue, right: FaultValue): FaultValue
     if (b === toI64(0) || (b === toI64(-1) && (width === 64 || a === lowest))) {
       return null
     }
-    return intValue(op === "/" ? a / b : a % b, width)
+    return evalIntValue(op === "/" ? a / b : a % b, width)
   }
   if (op === "<<" || op === ">>" || op === ">>>") {
     if (b < toI64(0) || b >= toI64(width) || (op === ">>>" && a < toI64(0))) {
@@ -802,7 +802,7 @@ const arithmetic = (op: string, left: FaultValue, right: FaultValue): FaultValue
       // The bits a shift drops are not modelled: a result outside the width answers unknown.
       return small(a) && b < toI64(31) ? ranged(a << b, width) : null
     }
-    return intValue(a >> b, width)
+    return evalIntValue(a >> b, width)
   }
   return null
 }
