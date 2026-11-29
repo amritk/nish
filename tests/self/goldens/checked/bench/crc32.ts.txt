@@ -2368,6 +2368,7 @@ function bytesRangeError(off: i32, width: i32, b: u8[]): string -> @nish.bytesRa
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 module std/compress/gzip.ts [package nish]
+import misuse from "nish:panic" -> builtin misuse
 import Crc32 from "nish/compress/checksum" -> struct Crc32
 import DEFLATE_ERR_OUTPUT_LIMIT from "nish/compress/deflate" -> const DEFLATE_ERR_OUTPUT_LIMIT
 import DEFLATE_ERR_TRUNCATED from "nish/compress/deflate" -> const DEFLATE_ERR_TRUNCATED

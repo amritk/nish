@@ -36,6 +36,7 @@
  *
  * Written from RFC 1952.
  */
+import { misuse } from "nish:panic"
 import { Crc32 } from "nish/compress/checksum"
 import {
   DEFLATE_ERR_OUTPUT_LIMIT,
@@ -101,7 +102,7 @@ const GZIP_READER_INPUT: i32 = 16384
 const gzipWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
   const size: i32 = toI32(buf.length)
   if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(what)
+    misuse(what)
   }
 }
 
@@ -444,7 +445,7 @@ export class GzipDecompressor {
       at > toI32(out.length) ||
       limit < 0
     ) {
-      panic("GzipDecompressor.decompress: a window outside its array, or a negative limit")
+      misuse("GzipDecompressor.decompress: a window outside its array, or a negative limit")
     }
     return this.decompressRange(src, off, toI32(toI64(off) + toI64(len)), out, at, limit)
   }
@@ -878,7 +879,7 @@ export class GzipReader {
    */
   constructor(limit: i64) {
     if (limit < 0) {
-      panic("GzipReader: a negative limit")
+      misuse("GzipReader: a negative limit")
     }
     this.inflater = new Inflater()
     this.crc = new Crc32()
@@ -964,7 +965,7 @@ export class GzipReader {
    */
   commit(n: i32): void {
     if (n < 0 || n > this.inputRoomRaw()) {
-      panic("GzipReader.commit: more bytes than the buffer has room for")
+      misuse("GzipReader.commit: more bytes than the buffer has room for")
     }
     this.inEnd = toI32(toI64(this.inEnd) + toI64(n))
   }
@@ -1142,7 +1143,7 @@ export class GzipReader {
   read(out: u8[], at: i32, max: i32): i32 {
     gzipWindow("GzipReader.read: the output window does not lie inside `out`", out, at, max)
     if (max < 1) {
-      panic("GzipReader.read: room for no bytes")
+      misuse("GzipReader.read: room for no bytes")
     }
     if (this.phase < 0) {
       return this.phase

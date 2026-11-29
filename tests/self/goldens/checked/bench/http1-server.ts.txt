@@ -14361,6 +14361,7 @@ function adler32Range(buf: u8[], off: i32, end: i32): i64 -> @nish.adler32Range 
   stackSites=0 stackLocals=0
   callee +0:16 adler32Walk -> @nish.adler32Walk
 module std/compress/gzip.ts [package nish]
+import misuse from "nish:panic" -> builtin misuse
 import Crc32 from "nish/compress/checksum" -> struct Crc32
 import DEFLATE_ERR_OUTPUT_LIMIT from "nish/compress/deflate" -> const DEFLATE_ERR_OUTPUT_LIMIT
 import DEFLATE_ERR_TRUNCATED from "nish/compress/deflate" -> const DEFLATE_ERR_TRUNCATED
