@@ -599,6 +599,20 @@ export class Sha256 {
   }
 
   /**
+   * `update` past its finished test, for the same callers as `absorbWhole`
+   * with a window (an HMAC tag's inner digest). A window outside `data`
+   * absorbs nothing, as `tryUpdate`'s does.
+   *
+   * @internal Called by `nish/crypto/hmac`.
+   * @param data The bytes to read from; they are read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes the window holds.
+   */
+  absorbWindow(data: u8[], off: i32, len: i32): void {
+    sha256Absorb(this, data, off, len)
+  }
+
+  /**
    * An independent hasher at the same point in the same message: updating or
    * digesting either one leaves the other as it was. This is how a caller
    * takes the hash of a prefix and keeps going. A copy of a finished hasher is

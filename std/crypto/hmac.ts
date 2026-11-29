@@ -356,7 +356,12 @@ export class HmacSha256 {
    */
   tagInto(out: u8[], at: i32): void {
     this.inner.digestInto(this.innerDigest, HMAC_FROM)
-    this.outer.absorbWhole(this.innerDigest)
+    // `absorbWindow`, not `absorbWhole`: the windowed absorb `update` makes,
+    // so LTO keeps the block offset's range that sha256's hot loop relies on
+    // (an `absorbWhole` caller here cost crypto-sha256 0.1%). The outer hasher
+    // is this computation's own and untouched, and the window is the whole
+    // 32-byte inner digest.
+    this.outer.absorbWindow(this.innerDigest, HMAC_FROM, SHA256_SIZE)
     wipe(this.innerDigest)
     this.outer.digestInto(out, at)
     hmacWipeSha256(this.inner)
