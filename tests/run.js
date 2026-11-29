@@ -7122,16 +7122,78 @@ if (dealtHere("performance")) {
 // by function and kind by kind, so a site that moves to another function, or
 // one fixed without its entry going, fails; each record must exist and name
 // its function.
+//
+// A `panic` the report marks `"obligation": true` (WP96 S3) is a guard's own
+// check, in a caller contract's leading test or a window or fault guard's
+// branch: every call into it is already a `contract`, `window` or `fault`
+// site its caller must prove, so it is not counted in `modules`, `kept` or
+// `toFix`. Its `obligations` map counts those by module and function, and is
+// compared exactly, as `residual` is: an obligation added or removed fails
+// until the file is rewritten, so every new contract shows in the diff.
 const UPDATE_STD_PANICS = process.argv.includes("--update-std-panics")
-/** The baseline `--update-std-panics` writes: the new counts, with `kept` and `residual` as they were. */
-const rewrittenStdPanics = (baseline, total, explicit, modules) => ({
-  ...baseline,
-  total,
-  explicit,
-  modules,
-  kept: baseline.kept,
-  residual: baseline.residual ?? [],
-})
+/**
+ * The baseline `--update-std-panics` writes: the new counts and obligations,
+ * `residual` as it was, and `kept` less each function `explicitSites` (the
+ * counted `panic` sites) no longer has a site in.
+ */
+const rewrittenStdPanics = (baseline, total, explicit, modules, obligations, explicitSites) => {
+  const { note, kept, residual, ...rest } = baseline
+  return {
+    note,
+    total,
+    explicit,
+    modules,
+    obligations,
+    kept: kept.filter((k) => explicitSites.some((site) => site.module === k.module && site.function === k.function)),
+    residual: residual ?? [],
+    ...Object.fromEntries(Object.entries(rest).filter(([key]) => !["total", "explicit", "modules", "obligations"].includes(key))),
+  }
+}
+/**
+ * The counted sites of `--emit-panics` reports, each `{functions}`: those
+ * not proven, not allowed and not of kind `call`, `oom` or `unchecked`, keyed
+ * by `module:line:col:kind` so a site several roots reach is one site, in
+ * `sites`, or in `obligations` when the report marks it `"obligation": true`.
+ */
+const stdPanicSites = (reports) => {
+  const sites = new Map()
+  const obligations = new Map()
+  for (const report of reports) {
+    for (const fn of report.functions) {
+      for (const site of fn.panics) {
+        if (site.proven || site.allowed || ["call", "oom", "unchecked"].includes(site.kind)) {
+          continue
+        }
+        const key = `${fn.module}:${site.line}:${site.column}:${site.kind}`
+        const into = site.obligation ? obligations : sites
+        if (!into.has(key)) {
+          into.set(key, { key, module: fn.module, function: fn.name, kind: site.kind })
+        }
+      }
+    }
+  }
+  return { sites, obligations }
+}
+/** The `obligations` map of `sites`: module, then function, to its count, both sorted. */
+const obligationCounts = (sites) => {
+  const out = {}
+  for (const site of [...sites].sort((a, b) => a.module.localeCompare(b.module) || a.function.localeCompare(b.function))) {
+    out[site.module] ??= {}
+    out[site.module][site.function] = (out[site.module][site.function] ?? 0) + 1
+  }
+  return out
+}
+/** The differences between two `obligations` maps: one line per module and function whose counts differ. */
+const obligationMismatches = (got, want) => {
+  const flat = (map) =>
+    new Map(Object.entries(map).flatMap(([module, fns]) => Object.entries(fns).map(([fn, n]) => [`${module} ${fn}`, n])))
+  const g = flat(got)
+  const w = flat(want)
+  return [...new Set([...g.keys(), ...w.keys()])]
+    .sort()
+    .filter((k) => (g.get(k) ?? 0) !== (w.get(k) ?? 0))
+    .map((k) => `${k}: ${g.get(k) ?? 0} counted, ${w.get(k) ?? 0} listed as obligations`)
+}
 /**
  * The differences between the counted non-`panic` sites and the `residual`
  * entries, in each module that has an entry: one line per module, function
@@ -7235,25 +7297,17 @@ if (dealtHere("stdPanics")) {
     })
   })
   const unreported = []
-  const sites = new Map()
+  const reports = []
   for (const [at, module] of modules.entries()) {
     const report = path.join(sweepDir, String(at), "panics.json")
     if (runs[at].status !== 0 || !fs.existsSync(report)) {
       unreported.push(`${module}: exit ${runs[at].status}\n${runs[at].stderr}${runs[at].stdout}`)
       continue
     }
-    for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
-      for (const site of fn.panics) {
-        if (site.proven || site.allowed || ["call", "oom", "unchecked"].includes(site.kind)) {
-          continue
-        }
-        const key = `${fn.module}:${site.line}:${site.column}:${site.kind}`
-        if (!sites.has(key)) {
-          sites.set(key, { key, module: fn.module, function: fn.name, kind: site.kind })
-        }
-      }
-    }
+    reports.push(JSON.parse(fs.readFileSync(report, "utf8")))
   }
+  const { sites, obligations: obligationSites } = stdPanicSites(reports)
+  const obligations = obligationCounts(obligationSites.values())
   check(
     `std-panics: each of the ${modules.length} git-tracked std/ modules compiles as a root and reports its panic sites`,
     modules.length > 0 && unreported.length === 0,
@@ -7266,7 +7320,7 @@ if (dealtHere("stdPanics")) {
   }
   const baseline = fs.existsSync(baselineFile)
     ? JSON.parse(fs.readFileSync(baselineFile, "utf8"))
-    : { about: "", total: 0, explicit: { kept: 0, toFix: 0 }, modules: {}, kept: [] }
+    : { about: "", total: 0, explicit: { kept: 0, toFix: 0 }, modules: {}, obligations: {}, kept: [] }
   const keptOf = (site) =>
     site.kind === "panic" && baseline.kept.some((k) => k.module === site.module && k.function === site.function)
   const explicitSites = [...sites.values()].filter((site) => site.kind === "panic")
@@ -7280,7 +7334,7 @@ if (dealtHere("stdPanics")) {
     for (const module of Object.keys(counts).sort()) {
       modulesOut[module] = sorted(counts[module])
     }
-    const next = rewrittenStdPanics(baseline, sites.size, explicit, modulesOut)
+    const next = rewrittenStdPanics(baseline, sites.size, explicit, modulesOut, obligations, explicitSites)
     fs.writeFileSync(baselineFile, `${JSON.stringify(next, null, 2)}\n`)
     console.log(`std-panics: rewrote ${baselineName} (${sites.size} sites)`)
     Object.assign(baseline, next)
@@ -7416,12 +7470,99 @@ if (dealtHere("stdPanics")) {
     badRecords.length === 0,
     badRecords.map((r) => `${r.module} ${r.function}: no reason, or ${r.record} is missing or does not name it`).join("\n")
   )
-  const rewritten = rewrittenStdPanics(baseline, sites.size, explicit, baseline.modules)
+  const wantObligations = baseline.obligations ?? {}
+  const obligationDiff = obligationMismatches(obligations, wantObligations)
   check(
-    `std-panics: --update-std-panics keeps the kept and residual lists`,
+    `std-panics: the obligations in ${baselineName} are the guard panics the reports mark, by module and function (${obligationSites.size} today)`,
+    unreported.length === 0 && obligationDiff.length === 0,
+    `${obligationDiff.join("\n")}\nA contract added or removed moves its guard's panic here; rewrite the file with: ${rewrite}`
+  )
+  // The comparison fails both ways, as residual's does: on one obligation the
+  // file does not list, and on a listed count one higher than the reports have.
+  const [obligationModule, obligationFns] = Object.entries(obligations)[0] ?? []
+  const [obligationFn, obligationCount] = Object.entries(obligationFns ?? {})[0] ?? []
+  check(
+    `std-panics: the obligations comparison fails on one obligation the file does not list, and on one it lists too many`,
+    obligationModule !== undefined &&
+      obligationMismatches(obligations, obligations).length === 0 &&
+      obligationMismatches({ ...obligations, [obligationModule]: { ...obligationFns, "(planted)": 1 } }, obligations)
+        .length === 1 &&
+      obligationMismatches(obligations, {
+        ...obligations,
+        [obligationModule]: { ...obligationFns, [obligationFn]: obligationCount + 1 },
+      }).length === 1,
+    "obligationMismatches did not report a fabricated extra or over-listed obligation"
+  )
+  // A planted module, compiled as the sweep compiles a std/ module: a caller
+  // contract's and a window guard's leading panic are obligations, and a panic
+  // after the function's first statement is counted as any panic is.
+  const plantedDir = path.join(sweepDir, "planted")
+  fs.mkdirSync(path.join(plantedDir, "std"), { recursive: true })
+  const plantedModule = path.join(plantedDir, "std", "planted.ts")
+  fs.writeFileSync(
+    plantedModule,
+    [
+      "export const span = (xs: i32[], start: i32, end: i32): i32 => {",
+      "  if (start < 0 || end < start || end > toI32(xs.length)) {",
+      '    panic("span: the range is outside the array")',
+      "  }",
+      "  return end - start",
+      "}",
+      "export const window = (b: readonly u8[], off: i32, len: i32): void => {",
+      "  const size: i32 = toI32(b.length)",
+      "  if (off < 0 || len < 0 || off > size || len > size - off) {",
+      '    panic("window: outside the bytes")',
+      "  }",
+      "}",
+      "export const pick = (xs: i32[]): i32 => {",
+      "  const n = toI32(xs.length)",
+      "  if (n === 0) {",
+      '    panic("pick: empty")',
+      "  }",
+      "  return n",
+      "}",
+      "",
+    ].join("\n")
+  )
+  const plantedReport = path.join(plantedDir, "panics.json")
+  const planted = spawnNish(["std/planted.ts", "--emit-panics", plantedReport, "-o", `${plantedDir}/`], {
+    cwd: plantedDir,
+    encoding: "utf8",
+  })
+  const plantedSites =
+    planted.status === 0 && fs.existsSync(plantedReport)
+      ? stdPanicSites([JSON.parse(fs.readFileSync(plantedReport, "utf8"))])
+      : null
+  const plantedFns = (map) => [...(map?.values() ?? [])].map((site) => `${site.function} ${site.kind}`).sort()
+  check(
+    `std-panics: a planted caller contract's and window guard's panic land in obligations, and a plain panic in the counts`,
+    JSON.stringify(plantedFns(plantedSites?.obligations)) === JSON.stringify(["span panic", "window panic"]) &&
+      JSON.stringify(plantedFns(plantedSites?.sites)) === JSON.stringify(["pick panic"]),
+    `exit ${planted.status}\n${planted.stderr}\nobligations: ${plantedFns(plantedSites?.obligations)}\ncounted: ${plantedFns(plantedSites?.sites)}`
+  )
+  const rewritten = rewrittenStdPanics(baseline, sites.size, explicit, baseline.modules, obligations, explicitSites)
+  const keptFn = baseline.kept[0]
+  const dropped =
+    keptFn === undefined
+      ? null
+      : rewrittenStdPanics(
+          baseline,
+          sites.size,
+          explicit,
+          baseline.modules,
+          obligations,
+          explicitSites.filter((site) => site.module !== keptFn.module || site.function !== keptFn.function)
+        )
+  check(
+    `std-panics: --update-std-panics keeps the residual list and every kept entry with a counted panic, and drops one with none`,
     JSON.stringify(rewritten.residual) === JSON.stringify(residual) &&
-      JSON.stringify(rewritten.kept) === JSON.stringify(baseline.kept),
-    "the rewrite drops or changes kept or residual"
+      JSON.stringify(rewritten.kept) ===
+        JSON.stringify(baseline.kept.filter((k) => keptGone.indexOf(k) < 0)) &&
+      JSON.stringify(rewritten.obligations) === JSON.stringify(obligations) &&
+      dropped !== null &&
+      dropped.kept.length === rewritten.kept.length - 1 &&
+      !dropped.kept.includes(keptFn),
+    "the rewrite drops or changes residual, keeps a kept entry with no panic left, or drops one that has one"
   )
   check(
     `std-panics: ${baselineName} counts ${explicit.kept} kept explicit panics and ${explicit.toFix} still to fix`,

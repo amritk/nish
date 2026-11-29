@@ -1156,7 +1156,8 @@ const keepSites = (
  *   {"name","symbol","module","line","panics":[...]}
  *
  * and per site `{"kind","line","column"}` followed by `"proven"` for a check
- * (a `parallel-length` included), `"callee","via"` for a `call`
+ * (a `parallel-length` included), then `"obligation":true` for a guard's own
+ * unproven `panic` its callers answer for (`isObligation`), `"callee","via"` for a `call`
  * (`via` is the kind of the site the callee reaches) and `"allowed":true` for
  * an `oom`, an `unchecked` and a `misuse`. `symbol` is the function's LLVM name, which is how a reader finds
  * it in the IR (`<name>.resume` for an `async` function that awaits); `callee` is the callee's name as a diagnostic spells it.
@@ -1186,7 +1187,7 @@ export const panicsJson = (units: AnalysisUnit[], facts: FactsTable): string => 
       while (at < program.panicSites.length && program.panicSites[at].fn === sig.name) {
         out.add(comma ? "," : "")
         comma = true
-        siteJson(out, program, facts, program.panicSites[at])
+        siteJson(out, program, facts, sig, program.panicSites[at])
         at = at + 1
       }
       out.add("]}")
@@ -1197,7 +1198,13 @@ export const panicsJson = (units: AnalysisUnit[], facts: FactsTable): string => 
 }
 
 /** One site's object, in the key order `panicsJson` documents. */
-const siteJson = (out: StringBuilder, program: CheckedProgram, facts: FactsTable, site: PanicSite): void => {
+const siteJson = (
+  out: StringBuilder,
+  program: CheckedProgram,
+  facts: FactsTable,
+  sig: FunctionSig,
+  site: PanicSite
+): void => {
   const source = program.source
   out.add(`{"kind":"${panicKindName(site.kind)}","line":${source.lineOf(site.node.start)}`)
   out.add(`,"column":${source.columnOf(site.node.start)}`)
@@ -1207,6 +1214,9 @@ const siteJson = (out: StringBuilder, program: CheckedProgram, facts: FactsTable
   }
   if (site.kind !== PANIC_CALL) {
     out.add(`,"proven":${site.proven ? "true" : "false"}`)
+  }
+  if (isObligation(sig, site)) {
+    out.add(',"obligation":true')
   }
   if (isCallSite(site)) {
     const callee = facts.get(site.callee)
@@ -1218,6 +1228,24 @@ const siteJson = (out: StringBuilder, program: CheckedProgram, facts: FactsTable
     out.add(`,"via":"${panicKindName(reaches.kind)}"`)
   }
   out.add("}")
+}
+
+/**
+ * Whether `site` is a guard's own unproven `panic` that its callers answer
+ * for: one inside a caller contract's leading test (`heldBy`) or a window or
+ * fault guard's branch (`contractCheck`). Each call into the guard is already
+ * a `contract`, `window` or `fault` site a no-panic caller must prove, so a
+ * count of what `sig` keeps leaves this one out.
+ */
+const isObligation = (sig: FunctionSig, site: PanicSite): boolean => {
+  if (site.kind !== PANIC_PANIC || site.proven) {
+    return false
+  }
+  if (isCallerContract(sig) && heldBy(sig, site.node)) {
+    return true
+  }
+  const check = contractCheck(sig)
+  return check !== null && site.node.start >= check.start && site.node.end <= check.end
 }
 
 /** The settled sites of the function whose symbol is `fn`, in source order. */
