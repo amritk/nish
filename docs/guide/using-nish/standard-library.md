@@ -2891,11 +2891,11 @@ range past the end answers the end. `copyBytes` panics with
 before it writes anything. The ranges are a contract the caller proves: under
 `--deny-panics`, a call with a constant `count` whose caller first tests that
 `at` and `from` are not negative and that both windows fit compiles, and any
-other call is refused at the call. The proof is not yet held call by call: one
-`copyBytes` call nothing proves anywhere in the program, including those inside
+other call is refused at the call. The proof is held call by call: a
+`copyBytes` call nothing proves elsewhere in the program, including those inside
 `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres` and
-`nish/net/http-server`, has every `copyBytes` call refused, the proven ones
-too. `tryCopyBytes` is the checked form: it answers `false` there instead, so
+`nish/net/http-server`, does not take it from a call you proved.
+`tryCopyBytes` is the checked form: it answers `false` there instead, so
 it needs no proof.
 `skipJsonText` stops at a quote, a backslash, a
 control byte or the first byte of a malformed UTF-8 sequence — the byte your

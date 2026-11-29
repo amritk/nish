@@ -6661,11 +6661,11 @@ export const main = (): i32 => {
   `count` whose caller first tests that `at` and `from` are not negative and
   that both windows fit is proven and compiles
   (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
-  (`std_bytes_copy_unproven`, `_unproven_clause`, `_unproven_dst`). Until stage
-  s1b of #2471 lands, one unproven call anywhere in the program, including the
+  (`std_bytes_copy_unproven`, `_unproven_clause`, `_unproven_dst`). The proof
+  is per call: an unproven call elsewhere in the program, including the
   untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
-  and `nish/net/http-server`, gets every `copyBytes` call refused, the proven
-  ones too (`tests/link/std_bytes_copy_held_mixed`).
+  and `nish/net/http-server`, leaves a proven call proven
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers

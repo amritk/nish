@@ -135,15 +135,19 @@ and never a check. `tryCopyBytes` is the checked form. It tests the same ranges,
 answers `false` and writes nothing where `copyBytes` would panic, and has no
 panic site (`link/std_bytes_runs`).
 
-One unproven call takes the proof away from every call. `holdCallerContracts`
-in `src/panics.ts` drops `copyBytes` from its held set when any call in the
-program, `std/` included, leaves the contract unproven. The callee's `panic` then
-comes back for every caller, and `--deny-panics` refuses a proven call too
-(`link/std_bytes_copy_held_mixed` pins this). The untested `std/` calls are in
-`nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres` and
-`nish/net/http-server`. This is a refusal, not a missed check: the guard still
-runs. It stays open until stage s1b of #2471 changes `src/panics.ts`, which
-flips that case's pin.
+**An unproven call leaves every proven call proven**
+(`link/std_bytes_copy_held_mixed`, `link/std_bytes_copy_held_gzip`).
+`holdCallerContracts` in `src/panics.ts` decides the held set per call: where
+one call in the program, `std/` included, leaves the contract unproven, each
+call its caller proves still holds the check at that call, and only the
+unproven one reaches the callee's `panic`. Under `--deny-panics`,
+`std_bytes_copy_held_mixed` refuses the program at the unproven call alone
+(its `expected.json` lists that one error and no other), and
+`std_bytes_copy_held_gzip` compiles a proven call in a program that imports
+`nish/compress/gzip`, whose own calls nothing tests. Before #2471's stage s1b,
+one unproven call dropped `copyBytes` from the held set for every caller, and
+both cases were refused at the proven call. The guard runs either way, so this
+was a refusal, never a missed check.
 
 **An eight-byte big-endian read checks its range once and panics as before**
 (`link/std_bytes_read_be_end`, `link/std_bytes_read_be_short`,
