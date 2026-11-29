@@ -1,0 +1,9 @@
+{"functions":[
+{"name":"pick","symbol":"pick","module":"tests/link/caller_contract_const_eq/main.ts","line":15,"panics":[{"kind":"panic","line":17,"column":5,"proven":true}]},
+{"name":"only","symbol":"only","module":"tests/link/caller_contract_const_eq/main.ts","line":22,"panics":[{"kind":"panic","line":24,"column":5,"proven":true}]},
+{"name":"small","symbol":"small","module":"tests/link/caller_contract_const_eq/main.ts","line":29,"panics":[{"kind":"contract","line":33,"column":10,"proven":true}]},
+{"name":"divide","symbol":"divide","module":"tests/link/caller_contract_const_eq/main.ts","line":36,"panics":[{"kind":"panic","line":38,"column":5,"proven":true},{"kind":"divide","line":40,"column":26,"proven":true}]},
+{"name":"share","symbol":"share","module":"tests/link/caller_contract_const_eq/main.ts","line":43,"panics":[{"kind":"contract","line":47,"column":10,"proven":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/link/caller_contract_const_eq/main.ts","line":50,"panics":[{"kind":"oom","line":51,"column":15,"allowed":true},{"kind":"contract","line":51,"column":18,"proven":true},{"kind":"oom","line":52,"column":15,"allowed":true},{"kind":"contract","line":52,"column":18,"proven":true},{"kind":"oom","line":53,"column":15,"allowed":true},{"kind":"oom","line":54,"column":15,"allowed":true},{"kind":"contract","line":54,"column":18,"proven":true},{"kind":"oom","line":55,"column":15,"allowed":true},{"kind":"contract","line":55,"column":18,"proven":true},{"kind":"oom","line":56,"column":15,"allowed":true}]},
+{"name":"done","symbol":"done","module":"tests/link/caller_contract_const_eq/done.ts","line":1,"panics":[]}
+]}

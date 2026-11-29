@@ -314,7 +314,9 @@ export const main = (): i32 => {
 
 One `panic` can be proved away: a guard at the very start of a function,
 `if (…) { panic(message) }`, whose test compares only the function's own
-integer parameters with `0`, with each other or with an array's length. Each
+integer parameters with a constant (a number, `toI32` of one, or a module
+`const`, by `<`, `>`, `<=`, `>=`, `===` or `!==`), with each other or with an
+array's length. Each
 call then carries the guard's test to the caller, and when the arguments of
 every call in the program make the test false, the `panic` is never reached
 and the program builds under the default:

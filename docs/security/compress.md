@@ -89,8 +89,11 @@ A win is a panic, a read or write outside the windows
 the program passed, output past `limit`, time or memory beyond a constant
 times the input and output, a corrupted gzip or zlib stream accepted as other
 bytes, or a field value that makes the server send a coding the client did not
-accept. The program's own arguments are trusted: a window outside its array,
-a negative `limit` or a level outside 0 to 9 panics, as caller misuse.
+accept. The program's own arguments are trusted. A window outside its array
+answers `DEFLATE_ERR_WINDOW` from `Deflater.compress`, `FixedDeflater.compress`
+and `Inflater.inflate` (COMP-22) and from the range decoders (COMP-18); the
+public `decompress` of each decoder and `GzipReader` keep a panic for it, and a
+negative `limit` or a level outside 0 to 9 panics, as caller misuse.
 
 ## Findings
 
