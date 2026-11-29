@@ -30,13 +30,15 @@
  * refused, not ignored: two or more bytes without the `1f 8b` magic are
  * `GZIP_ERR_HEADER`, while a single byte, or fewer than 10 that start with
  * `1f 8b`, is `DEFLATE_ERR_TRUNCATED`. The `limit` bounds the whole output.
+ * A window outside its array is `GZIP_ERR_WINDOW`, with nothing read or
+ * written (`decompressRange` answers `DEFLATE_ERR_WINDOW`, as the deflate
+ * decoders do).
  *
  * **Streaming.** `GzipWriter` compresses a body that arrives in pieces and
  * `GzipReader` decompresses one: see each class.
  *
  * Written from RFC 1952.
  */
-import { misuse } from "nish:panic"
 import { Crc32 } from "nish/compress/checksum"
 import {
   DEFLATE_ERR_OUTPUT_LIMIT,
@@ -73,6 +75,15 @@ export const GZIP_ERR_SIZE: i32 = -11
  */
 export const GZIP_ERR_FINISHED: i32 = -20
 
+/**
+ * A window outside its array, answered with nothing read or written by
+ * `GzipCompressor.compress`, `GzipFixedCompressor.compress`,
+ * `GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
+ * and `GzipReader.feed` and `read`. It changes no state: the call may be
+ * made again with a window that fits.
+ */
+export const GZIP_ERR_WINDOW: i32 = -21
+
 /** `GzipReader`: no more output yet; give it input. */
 export const GZIP_NEED_INPUT: i32 = 0
 
@@ -93,17 +104,10 @@ const GZIP_READER_WINDOW: i32 = 32768
 /** The bytes a `GzipReader` buffers of input. */
 const GZIP_READER_INPUT: i32 = 16384
 
-/**
- * Panics with `what` unless `buf[off .. off + len)` lies inside `buf`. The
- * check is a window contract (docs/LANGUAGE.md, "Panic sites", `window`):
- * it is recorded at each call, so a caller whose own test holds the window
- * proves it there.
- */
-const gzipWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
+/** Whether `buf[off .. off + len)` lies inside `buf`. */
+const gzipInside = (buf: u8[], off: i32, len: i32): boolean => {
   const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    misuse(what)
-  }
+  return off >= 0 && len >= 0 && off <= size && len <= size - off
 }
 
 /** The byte at `b[i]`, or -1 when `i` is outside `b`. */
@@ -288,7 +292,7 @@ export class GzipCompressor {
    * Compresses `src[off .. off + len)` into `out` from `at` as one gzip
    * member, and answers where it ends, or `DEFLATE_NO_ROOM` (-1) when `out`
    * cannot hold it; `compressBound(len)` bytes always can. A window outside
-   * its array panics. Allocates nothing.
+   * its array is `GZIP_ERR_WINDOW`. Allocates nothing.
    *
    * @param src The array that holds the data to compress.
    * @param off Where in `src` the data starts.
@@ -297,11 +301,13 @@ export class GzipCompressor {
    * @param at Where in `out` the member starts.
    * @returns The index in `out` one past the member's last byte, so the
    *   member is `out[at .. result)`; or `DEFLATE_NO_ROOM`, after which the
-   *   bytes of `out` from `at` may have been overwritten and mean nothing.
+   *   bytes of `out` from `at` may have been overwritten and mean nothing;
+   *   or `GZIP_ERR_WINDOW`, with nothing written.
    */
   compress(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 {
-    gzipWindow("GzipCompressor.compress: the source window does not lie inside `src`", src, off, len)
-    gzipWindow("GzipCompressor.compress: the output window does not lie inside `out`", out, at, 0)
+    if (!gzipInside(src, off, len) || !gzipInside(out, at, 0)) {
+      return GZIP_ERR_WINDOW
+    }
     if (toI64(toI32(out.length)) - toI64(at) < toI64(GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE)) {
       return DEFLATE_NO_ROOM
     }
@@ -354,7 +360,8 @@ export class GzipFixedCompressor {
    * member, and answers where it ends, or `DEFLATE_NO_ROOM` (-1) as soon as
    * it would need more than `room` bytes, so a caller passing the most it
    * will take stops early on an input that does not shrink.
-   * `gzipFixedBound(len)` always fits. A window outside its array panics.
+   * `gzipFixedBound(len)` always fits. A window outside its array is
+   * `GZIP_ERR_WINDOW`.
    * Allocates nothing.
    *
    * @param src The array that holds the data to compress.
@@ -367,11 +374,12 @@ export class GzipFixedCompressor {
    * @returns The index in `out` one past the member's last byte, so the
    *   member is `out[at .. result)`; or `DEFLATE_NO_ROOM`, after which the
    *   bytes of `out[at .. at + room)` may have been overwritten and mean
-   *   nothing.
+   *   nothing; or `GZIP_ERR_WINDOW`, with nothing written.
    */
   compress(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32 {
-    gzipWindow("GzipFixedCompressor.compress: the source window does not lie inside `src`", src, off, len)
-    gzipWindow("GzipFixedCompressor.compress: the output window does not lie inside `out`", out, at, room)
+    if (!gzipInside(src, off, len) || !gzipInside(out, at, room)) {
+      return GZIP_ERR_WINDOW
+    }
     if (room < GZIP_HEADER_SIZE + GZIP_TRAILER_SIZE) {
       return DEFLATE_NO_ROOM
     }
@@ -413,8 +421,9 @@ export class GzipDecompressor {
    * answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the
    * data is longer, `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE`,
    * `DEFLATE_ERR_TRUNCATED` or another `DEFLATE_ERR_*` for a malformed
-   * stream. An empty input is truncated. A window outside its array, or a
-   * negative `limit`, panics: `decompressRange` answers those instead.
+   * stream. An empty input is truncated. A window outside its array is
+   * `GZIP_ERR_WINDOW`, with nothing written; a negative `limit` panics
+   * (`decompressRange` answers it instead).
    * Allocates nothing.
    *
    * @param src The array that holds the gzip data, one member or several.
@@ -433,19 +442,14 @@ export class GzipDecompressor {
    * @returns The index in `out` one past the data's last byte, so the data
    *   is `out[at .. result)`; or one of the negative codes above, after
    *   which the bytes of `out` from `at` may have been overwritten and mean
-   *   nothing.
+   *   nothing; or `GZIP_ERR_WINDOW`.
    */
   decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 {
-    // One test for every argument, so the call's misuse is one panic site.
-    if (
-      off < 0 ||
-      len < 0 ||
-      off > toI32(src.length) - len ||
-      at < 0 ||
-      at > toI32(out.length) ||
-      limit < 0
-    ) {
-      misuse("GzipDecompressor.decompress: a window outside its array, or a negative limit")
+    if (!gzipInside(src, off, len) || !gzipInside(out, at, 0)) {
+      return GZIP_ERR_WINDOW
+    }
+    if (limit < 0) {
+      panic("GzipDecompressor.decompress: a negative limit")
     }
     return this.decompressRange(src, off, toI32(toI64(off) + toI64(len)), out, at, limit)
   }
@@ -704,7 +708,8 @@ export class GzipWriter {
    * in `out` from `at` ends (often `at`: input waits until 64 KB are
    * pending), or `DEFLATE_NO_ROOM` when `out` has less than `bound(len)`
    * bytes from `at`. Writing after `finish` answers `GZIP_ERR_FINISHED`; a
-   * window outside its array panics.
+   * window outside its array answers `GZIP_ERR_WINDOW`, with nothing taken
+   * or written.
    *
    * @param src The array that holds the next piece of the body; its bytes
    *   are copied, so the caller may reuse it once `write` returns.
@@ -717,11 +722,13 @@ export class GzipWriter {
    *   `DEFLATE_NO_ROOM`, when nothing was taken and nothing written; or
    *   `GZIP_ERR_FINISHED`, after `finish` (nothing taken or written) or
    *   when the output overran `bound(len)`, after which the bytes of `out`
-   *   from `at` mean nothing and the body cannot be completed.
+   *   from `at` mean nothing and the body cannot be completed; or
+   *   `GZIP_ERR_WINDOW`.
    */
   write(src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 {
-    gzipWindow("GzipWriter.write: the source window does not lie inside `src`", src, off, len)
-    gzipWindow("GzipWriter.write: the output window does not lie inside `out`", out, at, 0)
+    if (!gzipInside(src, off, len) || !gzipInside(out, at, 0)) {
+      return GZIP_ERR_WINDOW
+    }
     if (this.finished) {
       return GZIP_ERR_FINISHED
     }
@@ -763,17 +770,20 @@ export class GzipWriter {
    * reader can decode every byte written so far (zlib's `Z_SYNC_FLUSH`).
    * Answers the new end of `out`, or `DEFLATE_NO_ROOM` below `bound(0)`.
    * Flushing after `finish` answers `GZIP_ERR_FINISHED`; a window outside
-   * `out` panics.
+   * `out` answers `GZIP_ERR_WINDOW`, with nothing written.
    *
    * @param out The caller's array the output is written into.
    * @param at Where in `out` the output starts.
    * @returns The index in `out` one past the last byte written, so the
    *   caller sends `out[at .. result)`; or `DEFLATE_NO_ROOM`, when nothing
    *   was written; or `GZIP_ERR_FINISHED`, after `finish` or when the
-   *   output overran `bound(0)`, as `write` answers it.
+   *   output overran `bound(0)`, as `write` answers it; or
+   *   `GZIP_ERR_WINDOW`.
    */
   flush(out: u8[], at: i32): i32 {
-    gzipWindow("GzipWriter.flush: the output window does not lie inside `out`", out, at, 0)
+    if (!gzipInside(out, at, 0)) {
+      return GZIP_ERR_WINDOW
+    }
     if (this.finished) {
       return GZIP_ERR_FINISHED
     }
@@ -795,7 +805,7 @@ export class GzipWriter {
    * trailer; answers the new end of `out`, or `DEFLATE_NO_ROOM` below
    * `bound(0)`. `start` begins another body; until then `write`, `flush`
    * and `finish` answer `GZIP_ERR_FINISHED`. A window outside `out`
-   * panics.
+   * answers `GZIP_ERR_WINDOW`, with nothing written.
    *
    * @param out The caller's array the output is written into.
    * @param at Where in `out` the output starts.
@@ -803,10 +813,12 @@ export class GzipWriter {
    *   caller sends `out[at .. result)` as the end of the body; or
    *   `DEFLATE_NO_ROOM`, when nothing was written and the body is not yet
    *   finished; or `GZIP_ERR_FINISHED`, after `finish` or when the output
-   *   overran `bound(0)`, as `write` answers it.
+   *   overran `bound(0)`, as `write` answers it; or `GZIP_ERR_WINDOW`.
    */
   finish(out: u8[], at: i32): i32 {
-    gzipWindow("GzipWriter.finish: the output window does not lie inside `out`", out, at, 0)
+    if (!gzipInside(out, at, 0)) {
+      return GZIP_ERR_WINDOW
+    }
     if (this.finished) {
       return GZIP_ERR_FINISHED
     }
@@ -879,7 +891,7 @@ export class GzipReader {
    */
   constructor(limit: i64) {
     if (limit < 0) {
-      misuse("GzipReader: a negative limit")
+      panic("GzipReader: a negative limit")
     }
     this.inflater = new Inflater()
     this.crc = new Crc32()
@@ -965,24 +977,27 @@ export class GzipReader {
    */
   commit(n: i32): void {
     if (n < 0 || n > this.inputRoomRaw()) {
-      misuse("GzipReader.commit: more bytes than the buffer has room for")
+      panic("GzipReader.commit: more bytes than the buffer has room for")
     }
     this.inEnd = toI32(toI64(this.inEnd) + toI64(n))
   }
 
   /**
    * Copies as much of `src[off .. off + len)` as fits and answers how much.
-   * A window outside `src` panics.
+   * A window outside `src` is `GZIP_ERR_WINDOW`, with nothing taken.
    *
    * @param src The array that holds the next input; its bytes are copied,
    *   so the caller may reuse it once `feed` returns.
    * @param off Where in `src` the input starts.
    * @param len How many bytes of input are offered.
    * @returns How many bytes were taken, from 0 to `len`: the caller offers
-   *   the rest again after `read` has used some input up.
+   *   the rest again after `read` has used some input up; or
+   *   `GZIP_ERR_WINDOW`.
    */
   feed(src: u8[], off: i32, len: i32): i32 {
-    gzipWindow("GzipReader.feed: the source window does not lie inside `src`", src, off, len)
+    if (!gzipInside(src, off, len)) {
+      return GZIP_ERR_WINDOW
+    }
     const room: i32 = this.inputRoom()
     const take: i32 = len < room ? len : room
     copyBytes(this.input, this.inEnd, src, off, take)
@@ -1129,7 +1144,8 @@ export class GzipReader {
    * Copies up to `max` decoded bytes into `out` from `at` and answers how
    * many (at least 1; `max` is at least 1), or `GZIP_NEED_INPUT` when it needs more input first,
    * `GZIP_END` once the body has ended, or a negative error, after which it
-   * answers that error again until `start`. A window outside `out` panics.
+   * answers that error again until `start`. A window outside `out` is
+   * `GZIP_ERR_WINDOW`, with nothing copied and the reader unchanged.
    *
    * @param out The caller's array the decoded bytes are copied into.
    * @param at Where in `out` they start.
@@ -1138,12 +1154,15 @@ export class GzipReader {
    * @returns A count, not a position: the bytes are `out[at .. at + result)`.
    *   Or `GZIP_NEED_INPUT` (0), `GZIP_END` (-100), or a negative error code
    *   (`GZIP_ERR_*`, `DEFLATE_ERR_TRUNCATED`, `DEFLATE_ERR_OUTPUT_LIMIT` or
-   *   another `DEFLATE_ERR_*`), which is final.
+   *   another `DEFLATE_ERR_*`), which is final; or `GZIP_ERR_WINDOW`,
+   *   which is not.
    */
   read(out: u8[], at: i32, max: i32): i32 {
-    gzipWindow("GzipReader.read: the output window does not lie inside `out`", out, at, max)
+    if (!gzipInside(out, at, max)) {
+      return GZIP_ERR_WINDOW
+    }
     if (max < 1) {
-      misuse("GzipReader.read: room for no bytes")
+      panic("GzipReader.read: room for no bytes")
     }
     if (this.phase < 0) {
       return this.phase
