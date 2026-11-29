@@ -1,6 +1,6 @@
 {"functions":[
-{"name":"hex","symbol":"hex","module":"tests/link/crypto_sha256_update_proven/main.ts","line":10,"panics":[{"kind":"overflow","line":13,"column":49,"proven":true},{"kind":"index","line":14,"column":27,"proven":true},{"kind":"index","line":15,"column":27,"proven":true},{"kind":"oom","line":16,"column":11,"allowed":true},{"kind":"oom","line":16,"column":11,"allowed":true},{"kind":"oom","line":16,"column":17,"allowed":true},{"kind":"overflow","line":16,"column":38,"proven":true},{"kind":"oom","line":16,"column":48,"allowed":true},{"kind":"overflow","line":16,"column":69,"proven":true}]},
-{"name":"main","symbol":"nish_main","module":"tests/link/crypto_sha256_update_proven/main.ts","line":21,"panics":[]},
+{"name":"hex","symbol":"hex","module":"tests/link/crypto_sha256_update_proven/main.ts","line":11,"panics":[{"kind":"overflow","line":14,"column":49,"proven":true},{"kind":"index","line":15,"column":27,"proven":true},{"kind":"index","line":16,"column":27,"proven":true},{"kind":"oom","line":17,"column":11,"allowed":true},{"kind":"oom","line":17,"column":11,"allowed":true},{"kind":"oom","line":17,"column":17,"allowed":true},{"kind":"overflow","line":17,"column":38,"proven":true},{"kind":"oom","line":17,"column":48,"allowed":true},{"kind":"overflow","line":17,"column":69,"proven":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/link/crypto_sha256_update_proven/main.ts","line":22,"panics":[]},
 {"name":"sha256Rotr","symbol":"nish.sha256Rotr","module":"std/crypto/sha256.ts","line":51,"panics":[]},
 {"name":"sha256BigSigma0","symbol":"nish.sha256BigSigma0","module":"std/crypto/sha256.ts","line":54,"panics":[]},
 {"name":"sha256BigSigma1","symbol":"nish.sha256BigSigma1","module":"std/crypto/sha256.ts","line":57,"panics":[]},

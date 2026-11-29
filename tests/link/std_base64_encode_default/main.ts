@@ -1,10 +1,10 @@
-// Every export of `nish/base64` under the default rule: `base64Encode`
-// answers `null` past 1,610,612,733 bytes, `base64EncodeIfFits` answers -1
-// for a range that does not fit, and `base64EncodedLength`'s and
-// `base64EncodeInto`'s refusals are `misuse` (`nish:panic`), which the default
-// rule allows, so a caller builds with no flag, and `expected.panics` pins
-// `std/base64.ts` with no site the report counts. Before, those refusals were
-// `panic` and this was NL2458.
+// Every export of `nish/base64` builds under the default rule:
+// `base64EncodedLength`'s and `base64EncodeInto`'s refusals are `misuse`
+// (`nish:panic`), which the default rule allows, so a caller builds with no
+// flag, and `expected.panics` pins `std/base64.ts` with no site the report
+// counts. Before, those refusals were `panic` and this was NL2458. The calls
+// here all fit: no case reaches `base64Encode`'s `null`, which needs an array
+// past 1,610,612,733 bytes, nor `base64EncodeIfFits`'s -1.
 import { base64Encode, base64EncodedLength, base64EncodeIfFits, base64EncodeInto } from "nish/base64";
 
 export const main = (): i32 => {

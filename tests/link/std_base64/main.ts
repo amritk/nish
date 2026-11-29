@@ -8,10 +8,10 @@ import { Suite } from "nish/testing"
 
 const ALPHABET: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
-/** The bytes of an ASCII string, as the RFC's vectors are written. */
 /** `base64Encode`, whose `null` (an array past 1,610,612,733 bytes) no case here reaches. */
 const encode = (bytes: u8[]): string => base64Encode(bytes) ?? "null"
 
+/** The bytes of an ASCII string, as the RFC's vectors are written. */
 const bytesOfAscii = (text: string): u8[] => {
   const out: u8[] = []
   for (let i: i32 = 0; i < toI32(text.length); i++) {

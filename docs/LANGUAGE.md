@@ -10296,8 +10296,8 @@ Reference: [`nish:panic`](reference/nish-panic.md).
   program can never reach, whatever its input, so a program that passes its
   own tests cannot meet one in the field.
 - `--emit-ts` writes the import as the runtime's `panic`, so the emitted
-  program ends the same way. `runtime/nish.mjs` does not answer `nish:panic`
-  yet, so a `.ts` file run directly under Node cannot import it.
+  program ends the same way. `runtime/nish.mjs` answers `nish:panic` with
+  that `panic` as `misuse`, so a `.ts` file run directly under Node imports it.
 
 ### `nish:simd`: sixteen-byte vectors
 
