@@ -2150,7 +2150,7 @@ function provesProduct(walk: BoundsWalk, state: State, p: Node | null, q: Node |
 function provesPrecondition(walk: BoundsWalk, state: State, target: FunctionSig, args: Node[]): boolean -> @provesPrecondition
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via provesProduct
-  calls: constantValue contractArg holderOf holdsConstant impliesNonNegative isQuietBound nish_panic_index nish_panic_overflow nish_str_eq proves provesAgainstConstant provesOrdered provesProduct provesWindow provesWithin
+  calls: constantValue contractArg holderOf holdsConstant impliesNonNegative isQuietBound nish_panic_overflow nish_str_eq proves provesAgainstConstant provesOrdered provesProduct provesWindow provesWithin
   pointer walk: size=200 writesThrough=false captured=false passedTo=constantValue#0 constantValue#0 provesProduct#0 provesAgainstConstant#0 isQuietBound#0 isQuietBound#0 holderOf#0 impliesNonNegative#0 provesWithin#0 provesWindow#0 provesOrdered#0
   pointer state: size=160 writesThrough=false captured=false passedTo=provesProduct#1 provesAgainstConstant#1 impliesNonNegative#1 provesWithin#1 proves#1 provesWindow#1 provesOrdered#1
   pointer target: size=336 writesThrough=false captured=false
@@ -2172,10 +2172,10 @@ function provesPrecondition(walk: BoundsWalk, state: State, target: FunctionSig,
   callee +14:26 provesProduct -> @provesProduct
   callee +20:9 holdsConstant -> @holdsConstant
   callee +23:26 provesAgainstConstant -> @provesAgainstConstant
-  callee +29:24 isQuietBound -> @isQuietBound
-  callee +29:65 isQuietBound -> @isQuietBound
-  local +32:11 b: Node | null (const)
-  callee +32:15 contractArg -> @contractArg
+  local +29:11 b: Node | null (const)
+  callee +29:15 contractArg -> @contractArg
+  callee +30:24 isQuietBound -> @isQuietBound
+  callee +30:65 isQuietBound -> @isQuietBound
   local +33:11 w: Local | null (const)
   callee +33:49 holderOf -> @holderOf
   callee +35:12 impliesNonNegative -> @impliesNonNegative
