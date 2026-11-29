@@ -1,6 +1,6 @@
 // The in-place write `std/sync/ring.ts` shows, `copyBytes` into the window
 // `reserve` lends, pinned as one `llvm.memmove`: `expected.once` holds that
-// `nish/bytes`'s `tryCopyBytes`, which `copyBytes` calls, makes exactly one
+// `nish/bytes`'s `copyBytes` and `tryCopyBytes` each make exactly one
 // memmove call and that `stage` below calls `copyBytes`, not a loop of its
 // own. A memmove is what lets the source and the window overlap, so the
 // program copies into the window from a separate array, then within the
