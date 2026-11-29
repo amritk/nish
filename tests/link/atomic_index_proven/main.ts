@@ -1,10 +1,10 @@
 // An atomic array's element index the caller proves (docs/LANGUAGE.md,
-// "Atomic arrays"). Each element method checks its index in its body, and
-// the check is an `index` site of the call, proven by the guard or the loop
-// test around it. `use.ts`, which `noPanic` lists, makes every call and builds;
-// this module constructs the arrays, whose constructor keeps a panic for a
-// negative length, so it stays outside the scope. The `atomic_index_*`
-// negatives each leave one fact of the proof out.
+// "Atomic arrays"): each element method's index check is an `index` site of
+// the call, proven by the guard or loop test around it. `use.ts`, which
+// `noPanic` lists, makes every call and builds. This module constructs the
+// arrays: each constructor's length check is a `fault` site, recorded proven
+// because the compiler runs `atomicArrayLengthFault` on the literal length and
+// gets "". The `atomic_index_*` negatives each leave one fact of the proof out.
 import { AtomicI32Array, AtomicI64Array } from "nish/threads"
 import { Counts, bump, bump64, fill, show } from "./use"
 
