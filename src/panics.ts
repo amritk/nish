@@ -791,7 +791,9 @@ const callMayPanic = (
   site: PanicSite,
   held: boolean
 ): boolean =>
-  site.heldCall && !held ? heldMayPanic(facts, may, ordered, site.callee) : mayPanicAt(facts, may, site.callee)
+  site.heldCall && !held
+    ? heldMayPanic(facts, may, ordered, site.callee)
+    : mayPanicAt(facts, may, site.callee)
 
 /**
  * Whether a held call (`PanicSite.heldCall`) into `name` may panic: whether
@@ -1067,8 +1069,7 @@ const keepSites = (
   // A host that calls the guard by its symbol is a caller no site stands for,
   // so that guard lists its check as it is.
   // An array slice's check is its callers' in the same way.
-  const check = contractCheck(sig)
-  const held: Node | null = f.callerProven && !hostCalled ? (check !== null ? check : sliceCheck(sig)) : null
+  const held: Node | null = f.callerProven && !hostCalled ? (contractCheck(sig) ?? sliceCheck(sig)) : null
   for (const site of f.panicSites) {
     if (!isCallSite(site)) {
       // The list answers for a host's call too, so a host-callable forwarder
