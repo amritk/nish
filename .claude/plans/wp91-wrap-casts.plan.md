@@ -127,7 +127,7 @@ The counts are read from `scripts/wrap-casts.txt` at the commit that added it. A
 - **A wrapping call is never a way to clear a panic site.** Each one gets a comment that says why wrapping is the right answer at that site. A reviewer rejects one on a length, an index or an offset.
 - **The IR is the same for an intended wrap.** The seed compiles `toI32(toU32(a) + toU32(b))` and `wrappingAdd(a, b)` both to `add i32 %a, %b`, with no flags, and the `i64` multiply both to `mul i64`. Checked on the seed at the commit that added the lint. So outcome 3 moves no IR and needs no `tests/nish-cmp.js` entry. Outcomes 1 and 2 do move IR. `nsw` flags and error branches appear, so those stages declare their nish-cmp moves.
 - **The seed already has `nish:unsafe`'s wrapping calls**, so `src/` can use them under the rolling freeze.
-- **The rules of the panic packages apply** (rule 1 of [WP80](wp80-std-panics-examples.plan.md) through [WP87](wp87-std-panics-rest.plan.md)):
+- **The rules of the panic packages apply** (the panic order and the wrap rule in rule 1 of [WP80](wp80-std-panics-examples.plan.md), which [WP81](wp81-std-panics-postgres.plan.md) through [WP87](wp87-std-panics-rest.plan.md) point to):
   - `tests/std-panics.json` may gain no site, so a cast that becomes an unproven sum fails.
   - No `bench/instructions.json` count may rise.
   - Pinned `std/<file>.ts:LINE:COL`s, the checked goldens and `docs/reference/` are regenerated in the same PR.
