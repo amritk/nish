@@ -36,7 +36,7 @@ const W_LITERAL: i32 = 0
 const FAULT_STEPS: i32 = 100000
 /** The deepest call chain one run follows. */
 const FAULT_DEPTH: i32 = 32
-/** The most string bytes one run builds, over all its templates and `+`s, before it answers unknown. */
+/** The most string UTF-16 code units one run builds, over all its templates and `+`s, before it answers unknown. */
 const FAULT_BYTES: i32 = 1048576
 
 /** A value the run computes. */
@@ -190,7 +190,7 @@ class FaultRun {
   lengthWidth: i32
   steps: i32
   depth: i32
-  /** The string bytes this run has built, against `FAULT_BYTES`. */
+  /** The string UTF-16 code units this run has built, against `FAULT_BYTES`. */
   bytes: i32
   returned: FaultValue | null
 

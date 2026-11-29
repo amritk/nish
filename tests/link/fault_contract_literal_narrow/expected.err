@@ -1,1 +1,1 @@
-main.ts:8:3: error: `fault` may panic here
+main.ts:10:3: error: `fault` may panic here

@@ -17144,8 +17144,8 @@ followed as any call's is
   past the width (`fault_contract_literal_shift`), a `charCodeAt`, `toI32`
   (`fault_contract_literal_narrow`) or `toI64` out of range, a call more
   than 32 deep, past 100 000 steps (`fault_contract_literal_budget`), or once
-  its templates and `+`s have built more than 1 MiB (1 048 576 bytes) of
-  string (`fault_contract_literal_grow`). Under `--number-mode f64`, where a
+  its templates and `+`s have built more than 1 048 576 UTF-16 code units
+  of string (`fault_contract_literal_grow`). Under `--number-mode f64`, where a
   `.length` or a `charCodeAt` is an `f64`, the run never divides, shifts or
   prints one, so those answer unknown there (`fault_contract_literal_f64`).
   `F`'s calls to other functions and its
