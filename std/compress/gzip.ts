@@ -537,7 +537,7 @@ export class GzipDecompressor {
  * @param at Where in `out` the member starts.
  * @param level How hard to compress, 0 to 9; another level panics.
  * @returns The index in `out` one past the member's last byte, or
- *   `DEFLATE_NO_ROOM`, as `GzipCompressor.compress` answers.
+ *   `DEFLATE_NO_ROOM` or `GZIP_ERR_WINDOW`, as `GzipCompressor.compress` answers.
  */
 export const gzipCompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, level: i32): i32 =>
   new GzipCompressor(level).compress(src, off, len, out, at)
@@ -553,7 +553,7 @@ export const gzipCompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, 
  * @param at Where in `out` the data starts.
  * @param limit The most bytes of data to accept over all the members.
  * @returns The index in `out` one past the data's last byte, or a negative
- *   code, as `GzipDecompressor.decompress` answers.
+ *   code (`GZIP_ERR_WINDOW` among them), as `GzipDecompressor.decompress` answers.
  */
 export const gzipDecompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 => {
   if (limit < 0) {

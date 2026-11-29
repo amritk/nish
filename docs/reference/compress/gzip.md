@@ -187,7 +187,7 @@ How hard to compress, 0 to 9; another level panics.
 <scalar-field name="returns" type="i32">
 
 The index in `out` one past the member's last byte, or
-  `DEFLATE_NO_ROOM`, as `GzipCompressor.compress` answers.
+  `DEFLATE_NO_ROOM` or `GZIP_ERR_WINDOW`, as `GzipCompressor.compress` answers.
 
 </scalar-field>
 
@@ -246,7 +246,7 @@ The most bytes of data to accept over all the members.
 <scalar-field name="returns" type="i32">
 
 The index in `out` one past the data's last byte, or a negative
-  code, as `GzipDecompressor.decompress` answers.
+  code (`GZIP_ERR_WINDOW` among them), as `GzipDecompressor.decompress` answers.
 
 </scalar-field>
 

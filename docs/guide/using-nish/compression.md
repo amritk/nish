@@ -15,14 +15,13 @@ read.
 The examples on this page build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do):
 `nish/compress/gzip` and `nish/compress/deflate` keep only the panics of their
-contract (a window outside its buffer, a level outside 0 to 9, a negative
-`limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room),
-so a call to them is refused by default. The gzip classes answer
-`GZIP_ERR_WINDOW` for a window outside its array instead, with nothing read or
-written, so the window is the one case of that list they do not panic on. `deflateCompress` and
-`deflateDecompress` are the exception: they answer `DEFLATE_ERR_LEVEL` or
-`DEFLATE_ERR_WINDOW` for those cases instead, so a program that calls only
-them builds without the flag. The code around the calls tests what
+contract (a level outside 0 to 9, a negative `limit`, a `commit` of more than
+`inputRoom()` bytes, a `read` with no room), so a call to them is refused by
+default. A window outside its array panics in neither: it answers
+`GZIP_ERR_WINDOW` or `DEFLATE_ERR_WINDOW`, with nothing read or written.
+`deflateCompress` and `deflateDecompress` are the exception to the rest: they
+answer `DEFLATE_ERR_LEVEL` for a level outside 0 to 9 instead, so a program
+that calls only them builds without the flag. The code around the calls tests what
 they answer instead: a size of -1 for a body too large to bound, an end
 that never passes the buffer it was written into, and a count of bytes no
 larger than the room the call was given, before it is added to a total.
@@ -32,7 +31,7 @@ len)`, the output goes into `out` from `at`, and the answer is where the output
 ends. Build the compressor once and keep it — it holds its tables, about
 330 KB — and a call allocates nothing:
 
-<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/compress/checksum.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/compress/checksum.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate";
@@ -111,7 +110,7 @@ negative error code and never panics:
 | `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE` | gzip's header, CRC-32 or length is wrong, or something other than another gzip member follows one |
 | `ZLIB_ERR_HEADER`, `ZLIB_ERR_ADLER`, `ZLIB_ERR_DICTIONARY` | zlib's header or Adler-32 is wrong, or the stream needs a preset dictionary |
 
-<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/compress/checksum.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/compress/checksum.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_ERR_OUTPUT_LIMIT, DEFLATE_FAST } from "nish/compress/deflate";
@@ -148,7 +147,7 @@ for a `len` over 2,145,000,000, as `gzipFixedBound(n)` is for an `n` over
 `finish` answer `GZIP_ERR_FINISHED` and take nothing, until `start` begins
 another body.
 
-<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/bytes.ts` and `std/compress/checksum.ts` panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/bytes.ts` and `std/compress/checksum.ts` panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { GzipReader, GzipWriter, GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
