@@ -45286,7 +45286,7 @@ if (selects("fault-eval")) {
       // A call whose check faults is refused (NL2829, docs/LANGUAGE.md,
       // "Contracts a call must meet"), quoting the fault; the probe of every
       // call names exactly those lines, and the probe of the rest proves each.
-      const refused = spawnNish([path.join(dir, "probe.ts"), "-o", path.join(dir, "probe.ll")], { cwd: root, encoding: "utf8" })
+      const refused = spawnNish([path.join(dir, "probe.ts"), "-o", path.join(dir, "probe") + "/"], { cwd: root, encoding: "utf8" })
       const named = new Map()
       for (const m of (refused.stderr ?? "").matchAll(/probe\.ts:(\d+):\d+: error: this call always panics: .*?refuses its constant argument: (.*)/g)) {
         named.set(Number(m[1]), m[2])
@@ -45295,7 +45295,7 @@ if (selects("fault-eval")) {
       const kept = probe.filter((line, i) => !at.some((site) => site.line === i + 1 && site.answer !== "[]"))
       fs.writeFileSync(path.join(dir, "passing.ts"), kept.join("\n"))
       const listFile = path.join(dir, "panics.json")
-      const proved = spawnNish([path.join(dir, "passing.ts"), "--emit-panics", listFile, "-o", path.join(dir, "passing.ll")], {
+      const proved = spawnNish([path.join(dir, "passing.ts"), "--emit-panics", listFile, "-o", path.join(dir, "passing") + "/"], {
         cwd: root,
         encoding: "utf8",
       })
