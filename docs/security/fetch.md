@@ -374,6 +374,11 @@ caller asks for at most `HTTP_CLIENT_READ_BYTES`, the buffer's size, and
 writes a window its entry test already checked, so no check reaches either
 answer.
 
+`FetchPool`'s idle-connection probe reads one byte only into a probe buffer
+that holds one (examples-strict S7b), where the read used to be unchecked.
+**Untested:** the pool allocates that buffer with one byte when it is built,
+so no check reaches the empty-buffer arm.
+
 **https.** The checks are in `tests/link/net_http_fetch_tls/main.ts`, run as
 `link/net_http_fetch_tls: exits with 0 and stdout matches expected.out`. Its
 servers are loopback TLS 1.3 servers over certificates made for the test and

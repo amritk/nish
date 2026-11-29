@@ -830,8 +830,10 @@ export class Http1ResponseParser {
 
   /**
    * Appends `data[off .. off + len)` to the input. A window outside `data`
-   * is refused with `HTTP1_E_WINDOW`, as final as any refusal. After `finish()`, or once the parser has closed or refused, the
-   * input is dropped; in a tunnel it is kept for `tunnelBytes()`. Input that
+   * is refused with `HTTP1_E_WINDOW`, as final as any refusal, whatever the
+   * parser's state, except that a parser that has already refused keeps its
+   * first error. After `finish()`, or once the parser has closed or refused,
+   * the input is dropped; in a tunnel it is kept for `tunnelBytes()`. Input that
    * would leave more than 2^30 bytes fed and not read is refused with
    * `HTTP1_E_MEMORY_LIMIT`.
    * @param data The bytes read from the connection.
@@ -840,11 +842,13 @@ export class Http1ResponseParser {
    */
   feed(data: u8[], off: i32, len: i32): void {
     const size: i32 = toI32(data.length)
-    if (this.closed || this.state === HTTP1_CLIENT_S_CLOSED || this.state === HTTP1_CLIENT_S_ERROR) {
+    if (off < 0 || len < 0 || off > size || len > size - off) {
+      if (this.state !== HTTP1_CLIENT_S_ERROR) {
+        http1ClientFail(this, HTTP1_E_WINDOW, "a feed window outside its buffer")
+      }
       return
     }
-    if (off < 0 || len < 0 || off > size || len > size - off) {
-      http1ClientFail(this, HTTP1_E_WINDOW, "a feed window outside its buffer")
+    if (this.closed || this.state === HTTP1_CLIENT_S_CLOSED || this.state === HTTP1_CLIENT_S_ERROR) {
       return
     }
     if (!http1ClientReserve(this, len) || !tryCopyBytes(this.buf, this.end, data, off, len)) {

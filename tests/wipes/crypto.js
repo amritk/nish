@@ -47,10 +47,13 @@ export const wipeChecks = [
   // digest), `wipe` 6, `HkdfScratch`'s `wipe` 13 (T(i) and both hashes'
   // scratch), and the `*Into` functions: `hkdfExtractInto` 62 (both hashes'
   // `begin` and `finishInto`, 48, and `hkdfWipe` inlined into both hash
-  // branches, 14), `hkdfExpandInto` and `hkdfExpandLabelInto` 74 (both hashes'
+  // branches, 14), `hkdfExpandInto` and `tryHkdfExpandLabelInto` 74 (both hashes'
   // `begin` and `finishInto`, 48, the loop's `hkdfWipe`, 13, inlined into both
-  // hash branches, and the refused step's `hkdfWipe`, 13). Each void form is
-  // its `try` twin and a panic on `false`, so the twin reaches the same count.
+  // hash branches, and the refused step's `hkdfWipe`, 13), and the void
+  // `hkdfExpandLabelInto` 61 (the same 48 and the loop's 13: its expand
+  // panics on a refused step where the twin wipes and answers `false`).
+  // `hkdfExtractInto` keeps main's body over the void MAC helpers, which are
+  // their `try` twins and a panic on `false`, so it reaches the twin's count.
   {
     name: "crypto_hmac crypto_hkdf: the wipes survive -O2 (HMAC's key blocks, hashed key, inner digest and hashers; HKDF's T(i) and PRK)",
     program: "tests/link/crypto_hkdf_wycheproof/main.ts",
@@ -83,7 +86,7 @@ export const wipeChecks = [
       ["nish.hkdfExtractInto", 62],
       ["nish.tryHkdfExtractInto", 62],
       ["nish.hkdfExpandInto", 74],
-      ["nish.hkdfExpandLabelInto", 74],
+      ["nish.hkdfExpandLabelInto", 61],
       ["nish.tryHkdfExpandLabelInto", 74],
     ],
   },

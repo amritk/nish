@@ -1,7 +1,7 @@
 // A second `HmacSha384.digest` would pad an already padded inner hash and answer
-// a tag of nothing the caller sent. It panics instead
-// ("HmacSha384: the tag is already taken", on stderr): exit 1, and stdout stops
-// at the line printed after the first digest. expected.stderr pins the message,
+// a tag of nothing the caller sent. It panics in the outer `Sha384` instead,
+// which the first digest finished ("sha512: update after digest", on stderr):
+// exit 1, and stdout stops at the line printed after the first digest. expected.stderr pins the message,
 // so another guard firing fails the test.
 import { HmacSha384 } from "nish/crypto/hmac";
 

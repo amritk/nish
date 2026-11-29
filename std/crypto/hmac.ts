@@ -20,8 +20,8 @@
  *     const tag2: u8[] = mac.digest();
  *
  * A `digest` ends the computation: a later `update` panics in the inner
- * hasher, a second `digest` panics before anything is written ("the tag is
- * already taken"), and a window outside its buffer panics. `tryUpdate`, and
+ * hasher, a second `digest` panics in the outer hasher's `update` before
+ * anything is written, and a window outside its buffer panics. `tryUpdate`, and
  * the scratch classes' `tryBegin`, `tryUpdate` and `tryFinishInto`, answer
  * `false` instead, for a caller that handles it. The only branch on the key
  * is on its length, which HMAC does not keep secret; a received tag is compared with

@@ -459,6 +459,19 @@ KeyUpdate's next secret over both hashes match Python's `cryptography` and
   secrets and its own transcript hash, so no check reaches that arm through a
   handshake; the held forms' own refusals are pinned by
   `crypto_hkdf_held_into_hash`, `_into_output` and `crypto_hkdf_held_label`.
+  Every early return of `handleFinished`, the new `internal_error` arms
+  among them, goes back through `drain` to `fail`, whose `wipe` zeroes both
+  pools, the handshake secret with them. **Untested:** no check reaches
+  those arms, for the reason above.
+- *A refused key derivation leaves no partly written key* (examples-strict
+  S7b). `TlsRecordProtection`'s `derive`, `installHeld`, `advance` and
+  `advanceHeld` run the direction's `clear`, which zeroes its key, IV and AES
+  schedule, before they answer `false` for a secret `tlsTrafficKeysInto`,
+  `tlsTrafficKeysFromHeld` or the "traffic upd" step refuses. The wipe is
+  counted by the `tls` wipe groups (`TlsRecordServer.advance`,
+  `TlsRecordClient.updateReadKeys`, `tlsClientInstallHeld`), which drop if
+  the `clear` goes. **Untested:** the record layer passes them only secrets
+  of its own suite's hash length, so no check reaches a `false` from them.
 
 **The handshake goes on records the way RFC 8446 puts it there.** The flight
 waits for the signature and goes out as one record; everything after the
