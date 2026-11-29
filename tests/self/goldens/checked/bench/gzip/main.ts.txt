@@ -2200,6 +2200,7 @@ const GZIP_ERR_HEADER: i32 = -9 [exported]
 const GZIP_ERR_CRC: i32 = -10 [exported]
 const GZIP_ERR_SIZE: i32 = -11 [exported]
 const GZIP_ERR_FINISHED: i32 = -20 [exported]
+const GZIP_ERR_WINDOW: i32 = -21 [exported]
 const GZIP_NEED_INPUT: i32 = 0 [exported]
 const GZIP_END: i32 = -100 [exported]
 const GZIP_HEADER_SIZE: i32 = 10
@@ -2276,11 +2277,11 @@ struct GzipReader (class) size=88 align=8 exported
   method advance -> @nish.GzipReader.advance
   method inputRoomRaw -> @nish.GzipReader.inputRoomRaw
   method read -> @nish.GzipReader.read
-function gzipWindow(what: string, buf: u8[], off: i32, len: i32): void -> @nish.gzipWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+function gzipInside(buf: u8[], off: i32, len: i32): boolean -> @nish.gzipInside
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local +0:9 size: i32 (const)
 function gzipByte(b: u8[], i: i32): i32 -> @nish.gzipByte
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
@@ -2366,19 +2367,19 @@ function GzipCompressor.compress(this: GzipCompressor, src: u8[], off: i32, len:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gzipWriteHeader
   escaping: at len off
-  calls: nish.Crc32.update nish.Deflater.compress nish.gzipTrailer nish.gzipWindow nish.gzipWriteHeader
+  calls: nish.Crc32.update nish.Deflater.compress nish.gzipInside nish.gzipTrailer nish.gzipWriteHeader
   pointer this: size=16 writesThrough=false captured=false
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipWindow#1 nish.Deflater.compress#1 nish.Crc32.update#2
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipWindow#1 nish.gzipWriteHeader#0 nish.Deflater.compress#4 nish.gzipTrailer#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipInside#0 nish.Deflater.compress#1 nish.Crc32.update#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipInside#0 nish.gzipWriteHeader#0 nish.Deflater.compress#4 nish.gzipTrailer#0
   stackSites=0 stackLocals=0
-  callee +0:5 gzipWindow -> @nish.gzipWindow
-  callee +1:5 gzipWindow -> @nish.gzipWindow
-  local +5:11 body: i32 (const)
-  callee +5:23 gzipWriteHeader -> @nish.gzipWriteHeader
-  local +9:11 end: i32 (const)
-  callee +9:22 Deflater.compress -> @nish.Deflater.compress
-  callee +12:9 gzipTrailer -> @nish.gzipTrailer
-  callee +12:31 Crc32.update -> @nish.Crc32.update
+  callee +0:10 gzipInside -> @nish.gzipInside
+  callee +0:40 gzipInside -> @nish.gzipInside
+  local +6:11 body: i32 (const)
+  callee +6:23 gzipWriteHeader -> @nish.gzipWriteHeader
+  local +10:11 end: i32 (const)
+  callee +10:22 Deflater.compress -> @nish.Deflater.compress
+  callee +13:9 gzipTrailer -> @nish.gzipTrailer
+  callee +13:31 Crc32.update -> @nish.Crc32.update
 function gzipFixedBound(n: i32): i32 -> @nish.gzipFixedBound [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -2396,19 +2397,19 @@ function GzipFixedCompressor.compress(this: GzipFixedCompressor, src: u8[], off:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gzipWriteHeader
   escaping: at len off room
-  calls: nish.Crc32.update nish.FixedDeflater.compress nish.gzipTrailer nish.gzipWindow nish.gzipWriteHeader
+  calls: nish.Crc32.update nish.FixedDeflater.compress nish.gzipInside nish.gzipTrailer nish.gzipWriteHeader
   pointer this: size=16 writesThrough=false captured=false
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipWindow#1 nish.FixedDeflater.compress#1 nish.Crc32.update#2
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipWindow#1 nish.gzipWriteHeader#0 nish.FixedDeflater.compress#4 nish.gzipTrailer#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipInside#0 nish.FixedDeflater.compress#1 nish.Crc32.update#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipInside#0 nish.gzipWriteHeader#0 nish.FixedDeflater.compress#4 nish.gzipTrailer#0
   stackSites=0 stackLocals=0
-  callee +0:5 gzipWindow -> @nish.gzipWindow
-  callee +1:5 gzipWindow -> @nish.gzipWindow
-  local +5:11 body: i32 (const)
-  callee +5:23 gzipWriteHeader -> @nish.gzipWriteHeader
-  local +9:11 end: i32 (const)
-  callee +9:22 FixedDeflater.compress -> @nish.FixedDeflater.compress
-  callee +19:9 gzipTrailer -> @nish.gzipTrailer
-  callee +19:31 Crc32.update -> @nish.Crc32.update
+  callee +0:10 gzipInside -> @nish.gzipInside
+  callee +0:40 gzipInside -> @nish.gzipInside
+  local +6:11 body: i32 (const)
+  callee +6:23 gzipWriteHeader -> @nish.gzipWriteHeader
+  local +10:11 end: i32 (const)
+  callee +10:22 FixedDeflater.compress -> @nish.FixedDeflater.compress
+  callee +20:9 gzipTrailer -> @nish.gzipTrailer
+  callee +20:31 Crc32.update -> @nish.Crc32.update
 function GzipDecompressor.constructor(this: GzipDecompressor): void -> @nish.GzipDecompressor.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Crc32.constructor nish.Inflater.constructor nish_alloc_struct
@@ -2417,15 +2418,17 @@ function GzipDecompressor.constructor(this: GzipDecompressor): void -> @nish.Gzi
   callee +0:21 new Inflater -> @nish.Inflater.constructor
   callee +1:16 new Crc32 -> @nish.Crc32.constructor
 function GzipDecompressor.decompress(this: GzipDecompressor, src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 -> @nish.GzipDecompressor.decompress [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GzipDecompressor.decompressRange
-  escaping: at limit off
-  calls: nish.GzipDecompressor.decompressRange nish_panic
+  escaping: at len limit off
+  calls: nish.GzipDecompressor.decompressRange nish.gzipInside nish_panic
   pointer this: size=16 writesThrough=false captured=false passedTo=nish.GzipDecompressor.decompressRange#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.GzipDecompressor.decompressRange#1
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.GzipDecompressor.decompressRange#4
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipInside#0 nish.GzipDecompressor.decompressRange#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipInside#0 nish.GzipDecompressor.decompressRange#4
   stackSites=0 stackLocals=0
-  callee +0:12 GzipDecompressor.decompressRange -> @nish.GzipDecompressor.decompressRange
+  callee +0:10 gzipInside -> @nish.gzipInside
+  callee +0:40 gzipInside -> @nish.gzipInside
+  callee +3:12 GzipDecompressor.decompressRange -> @nish.GzipDecompressor.decompressRange
 function GzipDecompressor.decompressRange(this: GzipDecompressor, src: u8[], off: i32, end: i32, out: u8[], at: i32, limit: i32): i32 -> @nish.GzipDecompressor.decompressRange [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Inflater.reset
@@ -2467,12 +2470,12 @@ function gzipDecompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GzipDecompressor.decompress
   escaping: at len limit off
-  calls: nish.GzipDecompressor.constructor nish.GzipDecompressor.decompress
+  calls: nish.GzipDecompressor.constructor nish.GzipDecompressor.decompress nish_panic
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.GzipDecompressor.decompress#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.GzipDecompressor.decompress#4
   stackSites=1 stackLocals=0
-  callee +0:3 GzipDecompressor.decompress -> @nish.GzipDecompressor.decompress
-  callee +0:3 new GzipDecompressor -> @nish.GzipDecompressor.constructor
+  callee +0:10 GzipDecompressor.decompress -> @nish.GzipDecompressor.decompress
+  callee +0:10 new GzipDecompressor -> @nish.GzipDecompressor.constructor
 function GzipWriter.constructor(this: GzipWriter, level: i32): void -> @nish.GzipWriter.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.GzipWriter.start
@@ -2541,13 +2544,13 @@ function GzipWriter.write(this: GzipWriter, src: u8[], off: i32, len: i32, out: 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off
-  calls: nish.Crc32.update nish.GzipWriter.drain nish.GzipWriter.fail nish.GzipWriter.hasRoom nish.GzipWriter.header nish.copyBytes nish.gzipWindow
+  calls: nish.Crc32.update nish.GzipWriter.drain nish.GzipWriter.fail nish.GzipWriter.hasRoom nish.GzipWriter.header nish.copyBytes nish.gzipInside
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.GzipWriter.hasRoom#0 nish.GzipWriter.header#0 nish.GzipWriter.fail#0 nish.GzipWriter.drain#0 nish.GzipWriter.fail#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipWindow#1 nish.Crc32.update#2 nish.copyBytes#2
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipWindow#1 nish.GzipWriter.hasRoom#1 nish.GzipWriter.header#1 nish.GzipWriter.drain#1
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipInside#0 nish.Crc32.update#2 nish.copyBytes#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipInside#0 nish.GzipWriter.hasRoom#1 nish.GzipWriter.header#1 nish.GzipWriter.drain#1
   stackSites=0 stackLocals=0
-  callee -12:5 gzipWindow -> @nish.gzipWindow
-  callee -11:5 gzipWindow -> @nish.gzipWindow
+  callee -13:10 gzipInside -> @nish.gzipInside
+  callee -13:40 gzipInside -> @nish.gzipInside
   callee -7:10 GzipWriter.hasRoom -> @nish.GzipWriter.hasRoom
   local -4:9 o: i32 (let)
   callee -4:18 GzipWriter.header -> @nish.GzipWriter.header
@@ -2561,29 +2564,29 @@ function GzipWriter.write(this: GzipWriter, src: u8[], off: i32, len: i32, out: 
   callee +17:13 GzipWriter.drain -> @nish.GzipWriter.drain
   callee +19:18 GzipWriter.fail -> @nish.GzipWriter.fail
 function GzipWriter.flush(this: GzipWriter, out: u8[], at: i32): i32 -> @nish.GzipWriter.flush [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GzipWriter.header
   escaping: at
-  calls: nish.Deflater.writeStored nish.GzipWriter.drain nish.GzipWriter.fail nish.GzipWriter.hasRoom nish.GzipWriter.header nish.gzipWindow
+  calls: nish.Deflater.writeStored nish.GzipWriter.drain nish.GzipWriter.fail nish.GzipWriter.hasRoom nish.GzipWriter.header nish.gzipInside
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.GzipWriter.hasRoom#0 nish.GzipWriter.header#0 nish.GzipWriter.drain#0 nish.GzipWriter.fail#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipWindow#1 nish.GzipWriter.hasRoom#1 nish.GzipWriter.header#1 nish.GzipWriter.drain#1 nish.Deflater.writeStored#5
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipInside#0 nish.GzipWriter.hasRoom#1 nish.GzipWriter.header#1 nish.GzipWriter.drain#1 nish.Deflater.writeStored#5
   stackSites=0 stackLocals=0
-  callee +0:5 gzipWindow -> @nish.gzipWindow
-  callee +4:10 GzipWriter.hasRoom -> @nish.GzipWriter.hasRoom
-  local +7:9 o: i32 (let)
-  callee +7:18 GzipWriter.header -> @nish.GzipWriter.header
-  callee +9:11 GzipWriter.drain -> @nish.GzipWriter.drain
-  callee +12:11 Deflater.writeStored -> @nish.Deflater.writeStored
-  callee +14:20 GzipWriter.fail -> @nish.GzipWriter.fail
+  callee +0:10 gzipInside -> @nish.gzipInside
+  callee +6:10 GzipWriter.hasRoom -> @nish.GzipWriter.hasRoom
+  local +9:9 o: i32 (let)
+  callee +9:18 GzipWriter.header -> @nish.GzipWriter.header
+  callee +11:11 GzipWriter.drain -> @nish.GzipWriter.drain
+  callee +14:11 Deflater.writeStored -> @nish.Deflater.writeStored
+  callee +16:20 GzipWriter.fail -> @nish.GzipWriter.fail
 function GzipWriter.finish(this: GzipWriter, out: u8[], at: i32): i32 -> @nish.GzipWriter.finish [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: nish.Deflater.flushBits nish.GzipWriter.drain nish.GzipWriter.hasRoom nish.GzipWriter.header nish.gzipTrailer nish.gzipWindow
+  calls: nish.Deflater.flushBits nish.GzipWriter.drain nish.GzipWriter.hasRoom nish.GzipWriter.header nish.gzipInside nish.gzipTrailer
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.GzipWriter.hasRoom#0 nish.GzipWriter.header#0 nish.GzipWriter.drain#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipWindow#1 nish.GzipWriter.hasRoom#1 nish.GzipWriter.header#1 nish.GzipWriter.drain#1 nish.Deflater.flushBits#1 nish.gzipTrailer#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipInside#0 nish.GzipWriter.hasRoom#1 nish.GzipWriter.header#1 nish.GzipWriter.drain#1 nish.Deflater.flushBits#1 nish.gzipTrailer#0
   stackSites=0 stackLocals=0
-  callee -17:5 gzipWindow -> @nish.gzipWindow
+  callee -19:10 gzipInside -> @nish.gzipInside
   callee -13:10 GzipWriter.hasRoom -> @nish.GzipWriter.hasRoom
   local -10:9 o: i32 (let)
   callee -10:18 GzipWriter.header -> @nish.GzipWriter.header
@@ -2630,14 +2633,14 @@ function GzipReader.commit(this: GzipReader, n: i32): void -> @nish.GzipReader.c
   stackSites=0 stackLocals=0
   callee -3:22 GzipReader.inputRoomRaw -> @nish.GzipReader.inputRoomRaw
 function GzipReader.feed(this: GzipReader, src: u8[], off: i32, len: i32): i32 -> @nish.GzipReader.feed [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: len off
-  calls: nish.GzipReader.inputRoom nish.copyBytes nish.gzipWindow
+  calls: nish.GzipReader.inputRoom nish.copyBytes nish.gzipInside
   pointer this: size=88 writesThrough=true captured=false passedTo=nish.GzipReader.inputRoom#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipWindow#1 nish.copyBytes#2
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.gzipInside#0 nish.copyBytes#2
   stackSites=0 stackLocals=0
-  callee -4:5 gzipWindow -> @nish.gzipWindow
+  callee -6:10 gzipInside -> @nish.gzipInside
   local -3:11 room: i32 (const)
   callee -3:23 GzipReader.inputRoom -> @nish.GzipReader.inputRoom
   local -2:11 take: i32 (const)
@@ -2704,11 +2707,11 @@ function GzipReader.read(this: GzipReader, out: u8[], at: i32, max: i32): i32 ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: at max
-  calls: nish.GzipReader.advance nish.copyBytes nish.gzipWindow nish_panic
+  calls: nish.GzipReader.advance nish.copyBytes nish.gzipInside nish_panic
   pointer this: size=88 writesThrough=true captured=false passedTo=nish.GzipReader.advance#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipWindow#1 nish.copyBytes#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipInside#0 nish.copyBytes#0
   stackSites=0 stackLocals=0
-  callee -10:5 gzipWindow -> @nish.gzipWindow
+  callee -9:10 gzipInside -> @nish.gzipInside
   local -2:13 r: i32 (const)
   callee -2:22 GzipReader.advance -> @nish.GzipReader.advance
   local +4:11 n0: i32 (const)

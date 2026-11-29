@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 478,
+  "total": 477,
   "explicit": {
-    "kept": 225,
+    "kept": 224,
     "toFix": 7
   },
   "modules": {
@@ -18,7 +18,7 @@
       "panic": 9
     },
     "std/compress/gzip.ts": {
-      "panic": 3
+      "panic": 2
     },
     "std/crypto/base64url.ts": {
       "panic": 7
@@ -226,11 +226,6 @@
       "module": "std/compress/gzip.ts",
       "function": "GzipReader.constructor",
       "reason": "limit must be non-negative; a static argument fixed by the caller"
-    },
-    {
-      "module": "std/compress/gzip.ts",
-      "function": "GzipReader.read",
-      "reason": "max must be at least 1; the caller chooses the output room statically"
     },
     {
       "module": "std/crypto/base64url.ts",
@@ -940,8 +935,9 @@
       "Deflater.constructor": 1
     },
     "std/compress/gzip.ts": {
+      "gzipDecompress": 1,
       "GzipDecompressor.decompress": 1,
-      "gzipWindow": 1
+      "GzipReader.read": 1
     },
     "std/compress/zlib.ts": {
       "ZlibDecompressor.decompress": 1,

@@ -183,7 +183,7 @@ to `req.route`, lowest id first, then `HANDLER_NEXT` once all have run, or
 on `HANDLER_NEXT`. Once the body has chosen its answer, `h.after(req)` hands
 out the steps that ran, highest id first, before you send it:
 
-<!-- allow-panics: calls `std/net/router.ts` and `std/net/handler.ts` code that keeps panic sites, and reaches the one in `std/compress/gzip.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/router.ts` and `std/net/handler.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { HANDLER_ABSENT, HANDLER_NEXT, HandlerLimits, openHttpHandler } from "nish/net/handler";
