@@ -412,6 +412,20 @@ twins) are unchanged, byte for byte, with all of it in.
   byte for byte; each in-place derivation and parameter codec equals its
   allocating form and refuses what it does; and `reset` zeroes every key
   slot, AES schedule and secret the last connection left. See QUIC-3.
+- **A broken stream invariant is an error, not a panic** (examples-strict
+  S8c). `QuicStreams.share` refuses pools whose buffers are not the table's
+  size and answers `false`, keeping the pools it had, where it panicked
+  (`pool.ts`, "pools of 2,048-byte buffers shared with a table of 1,024-byte
+  streams are refused", "refused, the table keeps no pools"; with the size
+  test removed the first fails). `Http3Server` and `pool.ts`'s other tables
+  make their pools at the table's size and ignore the answer. The ring
+  copies `quicStreamRingIn` and `quicStreamRingOut` answer `false` for a
+  slice outside the ring, which `onStream` turns into QUIC_ERROR_INTERNAL and
+  `write` and `read` into QUIC_STREAM_ERR_UNKNOWN; every caller passes a slot
+  below the ring's length and a count of at most a ring, so no test reaches
+  those three arms: they are read from the code and untested.
+  `quicWorkerFault` names the `QuicServerConfig` rule `quicWorkerCheck`
+  panics on, so a caller can test a configuration first.
 
 ### Path MTU discovery (WP34, after Q4)
 

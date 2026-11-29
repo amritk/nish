@@ -408,11 +408,61 @@ export class Http3Config {
   resetBudget: i32 = 100
 }
 
-/** Panics unless `value` lies in `[low, high]`: a cap out of range is the program's mistake. */
-const http3CheckCap = (what: string, value: i32, low: i32, high: i32): void => {
-  if (value < low || value > high) {
-    panic(`Http3Connection: ${what} of ${value}, outside ${low} to ${high}`)
+/** Why `value` is not in `[low, high]`, or "" when it is. */
+const http3CapFault = (what: string, value: i64, low: i64, high: i64): string =>
+  value < low || value > high ? `Http3Connection: ${what} of ${value}, outside ${low} to ${high}` : ""
+
+/**
+ * Why `config` over `quic` is not a connection this module can run, or ""
+ * when it is: the rules the `Http3Connection` constructor documents, the
+ * first broken one named.
+ */
+const http3ConnectionFault = (config: Http3Config, quic: QuicConnection): string => {
+  // The most a section may be: half a buffer less a frame header. Widened
+  // from two `i32`s, so the difference cannot wrap.
+  const room: i64 = toI64(quic.streams.bufferSize / 2) - toI64(H3_HEAD)
+  const bidi: i64 = quic.streams.maxBidi
+  // A HEADERS frame is read once all of it is in the stream's buffer, and QUIC
+  // gives more credit only once half a buffer has been read, so the frame
+  // may be at most half a buffer, its header aside, or it could stall.
+  const caps: string[] = [
+    http3CapFault("maxFieldSectionSize", toI64(config.maxFieldSectionSize), toI64(1), room),
+    http3CapFault("the QUIC bidirectional stream limit", bidi, toI64(0), toI64(1024)),
+    http3CapFault("bodyChunk", toI64(config.bodyChunk), toI64(1), toI64(H3_MAX_CHUNK)),
+    http3CapFault("writeChunk", toI64(config.writeChunk), toI64(1), toI64(H3_MAX_CHUNK)),
+    http3CapFault("the QUIC unidirectional stream limit", quic.streams.maxUni, toI64(3), toI64(1024)),
+    http3CapFault("the QUIC local stream limit", quic.streams.localStreams, toI64(3), toI64(1024)),
+    http3CapFault(
+      "webtransportSessions",
+      toI64(config.webtransportSessions),
+      toI64(0),
+      toI64(H3_MAX_SESSIONS)
+    ),
+    http3CapFault("resetBudget", toI64(config.resetBudget), toI64(0), toI64(2147483647)),
+    http3CapFault("idleTimeout", toI64(config.idleTimeout), toI64(1), toI64(2147483647)),
+    http3CapFault("headTimeout", toI64(config.headTimeout), toI64(1), toI64(2147483647)),
+  ]
+  for (const fault of caps) {
+    if (fault.length > 0) {
+      return fault
+    }
   }
+  // The connection's credit too: every request stream may hold a HEADERS
+  // frame not yet whole, and QUIC raises MAX_DATA once half the window is read.
+  // The window must hold `bidi` times `each`; dividing tests that with no product to overflow.
+  const each: i64 = toI64(2) * toI64(config.maxFieldSectionSize) + toI64(2) * toI64(H3_HEAD)
+  if (bidi > 0 && quic.streams.windowData / bidi < each) {
+    return `Http3Connection: a connection window of ${quic.streams.windowData}, under ${each} bytes for each of ${bidi} request streams' field sections`
+  }
+  // RFC 9297 §2.1.1: QUIC datagrams carry HTTP datagrams, which only WebTransport uses here.
+  const datagrams: boolean = quic.datagramsIn.capacity() > 0
+  if (config.webtransportSessions > 0 && !datagrams) {
+    return "Http3Connection: WebTransport needs QUIC datagrams, and the QUIC maxDatagramFrameSize is 0"
+  }
+  if (config.webtransportSessions === 0 && datagrams) {
+    return "Http3Connection: QUIC datagrams advertised with WebTransport off (webtransportSessions 0)"
+  }
+  return ""
 }
 
 /**
@@ -643,58 +693,41 @@ export class Http3Connection {
   private connect: boolean = false
   /** Whether WebTransport is on: `webtransportSessions` above 0. Fixed by the constructor. */
   webtransport: boolean = false
+  /**
+   * Why the configuration does not fit the QUIC connection, the rule it
+   * breaks, or "" when it fits. Fixed by the constructor; while it is set the
+   * connection is failed with H3_INTERNAL_ERROR, and `restart` fails it again.
+   */
+  fault: string = ""
 
   /**
    * A connection under `config` over `quic`, whose configuration must let a
    * HEADERS frame of `maxFieldSectionSize` fit half a stream's buffer, and
    * one on every request stream fit half the connection's window, and let
    * the client open the three unidirectional streams it needs and this side
-   * open its own three (§6.2). Each QUIC stream limit is at most 1,024. A cap
-   * out of range panics.
+   * open its own three (§6.2). Each QUIC stream limit is at most 1,024. A
+   * configuration that breaks one of these rules, a cap out of range, makes a
+   * connection that is failed from the start with H3_INTERNAL_ERROR, QUIC
+   * closing, and `fault` naming the rule.
    *
    * @param config The caps; kept, not copied, so it must not change after this call.
    * @param quic The server QUIC connection to run on, kept for this connection's life. Its stream caps
    *   are checked as above, and it must take DATAGRAM frames exactly when `webtransportSessions` is above
-   *   0, or this panics.
+   *   0, or the connection fails as above.
    */
   constructor(config: Http3Config, quic: QuicConnection) {
-    const buffer: i32 = quic.streams.bufferSize
-    // A HEADERS frame is read once all of it is in the stream's buffer, and QUIC
-    // gives more credit only once half a buffer has been read, so the frame
-    // may be at most half a buffer, its header aside, or it could stall.
-    http3CheckCap("maxFieldSectionSize", config.maxFieldSectionSize, 1, buffer / 2 - H3_HEAD)
-    // The connection's credit too: every request stream may hold a HEADERS
-    // frame not yet whole, and QUIC raises MAX_DATA once half the window is read.
-    // The window must hold `bidi` times `each`; dividing tests that with no product to overflow.
-    const bidi: i64 = quic.streams.maxBidi
-    http3CheckCap("the QUIC bidirectional stream limit", toI32(bidi), 0, 1024)
-    const each: i64 = toI64(2) * toI64(config.maxFieldSectionSize) + toI64(2) * toI64(H3_HEAD)
-    if (bidi > 0 && quic.streams.windowData / bidi < each) {
-      panic(
-        `Http3Connection: a connection window of ${quic.streams.windowData}, under ${each} bytes for each of ${bidi} request streams' field sections`
-      )
-    }
-    http3CheckCap("bodyChunk", config.bodyChunk, 1, H3_MAX_CHUNK)
-    http3CheckCap("writeChunk", config.writeChunk, 1, H3_MAX_CHUNK)
-    http3CheckCap("the QUIC unidirectional stream limit", toI32(quic.streams.maxUni), 3, 1024)
-    http3CheckCap("the QUIC local stream limit", toI32(quic.streams.localStreams), 3, 1024)
-    http3CheckCap("webtransportSessions", config.webtransportSessions, 0, H3_MAX_SESSIONS)
-    http3CheckCap("resetBudget", config.resetBudget, 0, 2147483647)
-    http3CheckCap("idleTimeout", config.idleTimeout, 1, 2147483647)
-    http3CheckCap("headTimeout", config.headTimeout, 1, 2147483647)
-    // RFC 9297 §2.1.1: QUIC datagrams carry HTTP datagrams, which only WebTransport uses here.
-    const datagrams: boolean = quic.datagramsIn.capacity() > 0
-    if (config.webtransportSessions > 0 && !datagrams) {
-      panic("Http3Connection: WebTransport needs QUIC datagrams, and the QUIC maxDatagramFrameSize is 0")
-    }
-    if (config.webtransportSessions === 0 && datagrams) {
-      panic("Http3Connection: QUIC datagrams advertised with WebTransport off (webtransportSessions 0)")
-    }
-    this.webtransport = config.webtransportSessions > 0
+    const fault: string = http3ConnectionFault(config, quic)
+    const fits: boolean = fault.length === 0
+    this.fault = fault
+    // A configuration that does not fit fails the connection at once (below,
+    // and again on every `restart`), so it gets the smallest buffers instead.
+    const sectionSize: i32 = fits ? config.maxFieldSectionSize : H3_ONE
+    const bodyChunk: i32 = fits ? config.bodyChunk : H3_ONE
+    this.webtransport = fits && config.webtransportSessions > 0
     this.connect = config.extendedConnect || this.webtransport
     this.config = config
     this.quic = quic
-    this.decoder = new QpackDecoder(config.maxFieldSectionSize)
+    this.decoder = new QpackDecoder(sectionSize)
     this.encoder = new QpackEncoder()
     this.fields = new HttpFields()
     this.peer = new Http3Settings()
@@ -702,8 +735,8 @@ export class Http3Connection {
     this.none = []
     this.data = this.none
     this.section = this.none
-    this.dataPool = new BufferPool("Http3Connection.data", config.bodyChunk, 1)
-    this.sectionPool = new BufferPool("Http3Connection.section", config.maxFieldSectionSize, 1)
+    this.dataPool = new BufferPool("Http3Connection.data", bodyChunk, 1)
+    this.sectionPool = new BufferPool("Http3Connection.section", sectionSize, 1)
     quicStreamGrowFree(this.dataPool.free, 1, this.none)
     quicStreamGrowFree(this.sectionPool.free, 1, this.none)
     this.control = new Array<u8>(H3_CONTROL_FRAME_MAX)
@@ -727,7 +760,7 @@ export class Http3Connection {
       H3_SETTINGS_QPACK_BLOCKED_STREAMS,
       H3_SETTINGS_MAX_FIELD_SECTION_SIZE,
     ]
-    this.settingValues = [toI64(0), toI64(0), toI64(config.maxFieldSectionSize)]
+    this.settingValues = [toI64(0), toI64(0), toI64(sectionSize)]
     if (this.connect) {
       this.settingIds.push(H3_SETTINGS_ENABLE_CONNECT_PROTOCOL)
       this.settingValues.push(toI64(1))
@@ -742,8 +775,9 @@ export class Http3Connection {
     }
     // `QuicStreams` builds one slot per stream its three limits allow, each
     // checked above to be at most 1,024, so the table holds at most 3,072
-    // and the `u16` holds it and every table below exactly.
-    const n: u16 = toU16(quic.streams.slots.length)
+    // and the `u16` holds it and every table below exactly; a connection
+    // that does not fit tracks no stream.
+    const n: u16 = fits ? toU16(quic.streams.slots.length) : toU16(0)
     const bytes: u16 = toU16(toI32(n) * H3_HEAD)
     this.slotId = new Array<i64>(n)
     this.frameType = new Array<i64>(n)
@@ -824,6 +858,9 @@ export class Http3Connection {
     this.resetCredit = this.config.resetBudget
     this.settingsSeen = false
     this.resetByPeer = false
+    if (this.fault.length > 0) {
+      this.fail(H3_INTERNAL_ERROR)
+    }
   }
 
   // ---- The connection -----------------------------------------------------------
@@ -1429,10 +1466,15 @@ export class Http3Connection {
         if (n < 0) {
           return this.fail(H3_CLOSED_CRITICAL_STREAM)
         }
+        const data: u8[] = this.data
+        if (n > toI32(data.length)) {
+          return this.fail(H3_INTERNAL_ERROR) // never: `readData` reads at most the buffer it fills
+        }
+        const start: i32 = 0
         const result: i64 =
           phase === H3_PHASE_ENCODER
-            ? this.decoder.receiveEncoderStream(this.data, H3_ZERO, n)
-            : this.encoder.receiveDecoderStream(this.data, H3_ZERO, n)
+            ? this.decoder.receiveEncoderStream(data, start, n)
+            : this.encoder.receiveDecoderStream(data, start, n)
         if (result !== QPACK_OK) {
           return this.fail(result)
         }
@@ -2241,7 +2283,12 @@ export class Http3Connection {
    * checks it there.
    */
   private fieldSection(k: i32, id: i64, length: i32): i32 {
-    const result: i64 = this.decoder.decode(this.section, H3_ZERO, length)
+    const section: u8[] = this.section
+    if (length < 0 || length > toI32(section.length)) {
+      return this.fail(H3_INTERNAL_ERROR) // never: `requestStep` passes a payload it holds whole in `section`
+    }
+    const start: i32 = 0
+    const result: i64 = this.decoder.decode(section, start, length)
     if (k < 0 || k >= toI32(this.phase.length)) {
       return this.fail(H3_INTERNAL_ERROR) // never: `requestStep` holds a slot of the table, which nothing resizes
     }

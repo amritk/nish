@@ -1,1 +1,3 @@
 the defaults make a connection: true
+refused, closing: yes
+Http3Connection: maxFieldSectionSize of 32768, outside 1 to 32752

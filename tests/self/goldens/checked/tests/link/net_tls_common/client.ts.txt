@@ -261,7 +261,7 @@ function serverShareOf(serverHello: u8[]): u8[] -> @serverShareOf [exported]
   local +7:9 out: u8[] (const)
   local +8:12 k: i32 (let)
 function transcriptHash(hashLength: i32, transcript: u8[]): u8[] -> @transcriptHash [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha384
   calls: nish.sha256 nish.sha384
   pointer transcript: size=0 writesThrough=false captured=false passedTo=nish.sha384#0 nish.sha256#0

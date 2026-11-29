@@ -280,7 +280,7 @@ class Http3Connection
 
 | Member | |
 | --- | --- |
-| `new Http3Connection(config: Http3Config, quic: QuicConnection)` | A connection under `config` over `quic`, whose configuration must let a HEADERS frame of `maxFieldSectionSize` fit half a stream's buffer, and one on every request stream fit half the connection's window, and let the client open the three unidirectional streams it needs and this side open its own three (§6.2). Each QUIC stream limit is at most 1,024. A cap out of range panics. |
+| `new Http3Connection(config: Http3Config, quic: QuicConnection)` | A connection under `config` over `quic`, whose configuration must let a HEADERS frame of `maxFieldSectionSize` fit half a stream's buffer, and one on every request stream fit half the connection's window, and let the client open the three unidirectional streams it needs and this side open its own three (§6.2). Each QUIC stream limit is at most 1,024. A configuration that breaks one of these rules, a cap out of range, makes a connection that is failed from the start with H3_INTERNAL_ERROR, QUIC closing, and `fault` naming the rule. |
 | `data: u8[]` | H3_DATA's bytes, and where a payload being skipped is read to: a `bodyChunk`-byte buffer borrowed from `dataPool` for the read that needs it and held while an H3_DATA window is live, else an empty array. Any event but H3_DATA gives the buffer back, zeroed as far as reads wrote. |
 | `dataLength: i32` | H3_DATA's window length in bytes, 1 to `bodyChunk`; valid until the next `next()`. |
 | `dataPool: BufferPool` | Where `data` is borrowed from: the connection's own pool until its server lends it the server's. |
@@ -289,6 +289,7 @@ class Http3Connection
 | `decoder: QpackDecoder` | The QPACK decoder of the client's field sections, at dynamic table capacity 0; it also reads the client's encoder stream. |
 | `encoder: QpackEncoder` | The QPACK encoder of this side's field sections; it also reads the client's decoder stream. |
 | `errorCode: i64` | H3_RESET's, H3_STOPPED's and H3_ERROR's code. |
+| `fault: string` | Why the configuration does not fit the QUIC connection, the rule it breaks, or "" when it fits. Fixed by the constructor; while it is set the connection is failed with H3_INTERNAL_ERROR, and `restart` fails it again. |
 | `fields: HttpFields` | The last request's or trailers' fields, valid until the next of either. |
 | `generation: i32` | How many times `restart` ran: a layer above that keeps state per connection compares it to know when to forget its own. |
 | `lastStreamId: i64` | H3_GOAWAY's push ID. |

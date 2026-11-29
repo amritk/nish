@@ -327,7 +327,7 @@ class TlsRecordReader
 | `start: i32` | The first byte not yet consumed. |
 | `consume(n: i32): void` | Lets the first `n` held bytes go: the record `next` answered, once it is handled. When none are left the next record starts at the front; the buffer stays until `reset`. |
 | `next(): i32` | The length of the whole record at `start`, header included, once every byte of it is in; 0 before; or the alert negated for a header this layer refuses, as `tlsRecordLength` says. |
-| `push(data: u8[], off: i32, len: i32): i32` | Copies as many of `data[off .. off + len)` as fit and answers how many, after moving what is held to the front. A window outside `data` is `-TLS_ALERT_INTERNAL_ERROR`, and nothing is copied. |
+| `push(data: u8[], off: i32, len: i32): i32` | Copies as many of `data[off .. off + len)` as fit and answers how many, after moving what is held to the front. A window outside `data` is `-TLS_ALERT_INTERNAL_ERROR`, and nothing is copied; so is a first byte that finds a shared pool (`borrowFrom`) with every buffer lent. |
 | `reset(): void` | Forgets every byte, for a connection that starts again in the same slot, and gives the buffer back. |
 | `space(): i32` | How many bytes `push` would take now. |
 

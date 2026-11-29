@@ -170,6 +170,19 @@ const privateReset = (t: Suite): void => {
   t.ok("reset, it holds none", pools.lent() === n32(0) && freeZeroed(pools));
 };
 
+/** Pools of another buffer size are refused: the table keeps none of them and borrows as before. */
+const shareMismatch = (t: Suite): void => {
+  const s = table();
+  const wrong = new QuicStreamPools(n32(2048), n32(4), n32(2));
+  t.ok("pools of 2,048-byte buffers shared with a table of 1,024-byte streams are refused", !s.share(wrong));
+  t.ok("refused, the table keeps no pools", s.pools === null);
+  const right = new QuicStreamPools(n32(1024), n32(4), n32(2));
+  t.ok("pools of its own buffer size are taken", s.share(right) && s.pools !== null);
+  s.prime(n32(1200));
+  s.onStream(n64(0), n64(0), bytesOf(nqText(n32(10))), n32(0), n32(10), false);
+  t.ok("and the table borrows from them, nothing from the refused ones", right.lent() > n32(0) && wrong.lent() === n32(0));
+};
+
 /** Two tables sharing one set of pools, as an HTTP/3 listener's slots share them. */
 const pair = (pools: QuicStreamPools): QuicStreams[] => {
   const a = table();
@@ -397,6 +410,7 @@ export const poolChecks = (t: Suite): void => {
   keptUntilAck(t);
   zeroedReuse(t);
   privateReset(t);
+  shareMismatch(t);
   resetOutOfOrder(t);
   lateAfterReset(t, false, "a reset");
   lateAfterReset(t, true, "a stop-sending");
