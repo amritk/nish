@@ -123,62 +123,62 @@ function constantHolds(shape: i32, v: i64, c: i64): boolean -> @constantHolds
   stackSites=0 stackLocals=0
 function contractBroken(program: CheckedProgram, call: Node, callee: FunctionSig): string | null -> @contractBroken
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: binding brokenContract constantHolds constantTest contract_violation$.argumentAt contract_violation$.constantOf contract_violation$.fitsI32 contract_violation$.lengthOf nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 paramName
+  calls: binding brokenContract constantHolds constantTest contract_violation$.argumentAt contract_violation$.constantOf contract_violation$.fitsI32 contract_violation$.lengthOf nish_panic_overflow nish_str_concat nish_str_from_i32 paramName
   pointer program: size=928 writesThrough=false captured=false passedTo=contract_violation$.constantOf#0 contract_violation$.constantOf#0 contract_violation$.lengthOf#0 contract_violation$.constantOf#0
   pointer call: size=40 writesThrough=false captured=false passedTo=contract_violation$.argumentAt#1 contract_violation$.argumentAt#1 contract_violation$.argumentAt#1 contract_violation$.argumentAt#1
   pointer callee: size=336 writesThrough=false captured=false passedTo=contract_violation$.argumentAt#0 paramName#0 brokenContract#0 contract_violation$.argumentAt#0 paramName#0 brokenContract#0 brokenContract#0 contract_violation$.argumentAt#0 paramName#0 brokenContract#0 brokenContract#0 contract_violation$.argumentAt#0 paramName#0 brokenContract#0
   stackSites=0 stackLocals=0
   local +0:9 atoms: i32[] (const)
   local +1:7 k: i32 (let)
-  local +3:11 shape: i32 (const)
-  local +4:11 p: i32 (const)
-  local +5:11 q: i32 (const)
-  local +6:11 b: i32 (const)
-  local +8:11 pArg: Node | null (const)
-  callee +8:18 argumentAt -> @contract_violation$.argumentAt
-  local +9:11 pv: Known | null (const)
-  callee +9:16 constantOf -> @contract_violation$.constantOf
-  local +13:11 pName: string (const)
-  callee +13:19 paramName -> @paramName
-  local +15:13 c: i64 (const)
-  callee +16:11 constantHolds -> @constantHolds
-  callee +17:16 brokenContract -> @brokenContract
-  callee +17:39 constantTest -> @constantTest
-  callee +17:70 binding -> @binding
-  local +22:13 qArg: Node | null (const)
-  callee +22:20 argumentAt -> @contract_violation$.argumentAt
-  local +23:13 qv: Known | null (const)
-  callee +23:18 constantOf -> @contract_violation$.constantOf
-  local +27:13 qName: string (const)
-  callee +27:21 paramName -> @paramName
-  local +29:13 both: string (const)
-  callee +29:30 binding -> @binding
-  callee +29:54 binding -> @binding
-  callee +29:77 binding -> @binding
-  callee +31:16 brokenContract -> @brokenContract
-  callee +34:42 fitsI32 -> @contract_violation$.fitsI32
-  callee +34:57 fitsI32 -> @contract_violation$.fitsI32
-  callee +35:16 brokenContract -> @brokenContract
-  local +39:11 bArg: Node | null (const)
-  callee +39:18 argumentAt -> @contract_violation$.argumentAt
-  local +40:11 size: Known | null (const)
-  callee +40:18 lengthOf -> @contract_violation$.lengthOf
-  local +44:11 bName: string (const)
-  callee +44:19 paramName -> @paramName
-  local +45:11 length: string (const)
-  local +46:11 sized: string (const)
-  callee +46:22 binding -> @binding
-  callee +46:45 binding -> @binding
-  callee +48:14 brokenContract -> @brokenContract
-  callee +51:14 brokenContract -> @brokenContract
-  local +54:13 qArg: Node | null (const)
-  callee +54:20 argumentAt -> @contract_violation$.argumentAt
-  local +55:13 qv: Known | null (const)
-  callee +55:18 constantOf -> @contract_violation$.constantOf
-  local +56:13 qName: string (const)
-  callee +56:21 paramName -> @paramName
-  callee +58:16 brokenContract -> @brokenContract
-  callee +58:87 binding -> @binding
+  local +4:11 shape: i32 (const)
+  local +5:11 p: i32 (const)
+  local +6:11 q: i32 (const)
+  local +7:11 b: i32 (const)
+  local +9:11 pArg: Node | null (const)
+  callee +9:18 argumentAt -> @contract_violation$.argumentAt
+  local +10:11 pv: Known | null (const)
+  callee +10:16 constantOf -> @contract_violation$.constantOf
+  local +14:11 pName: string (const)
+  callee +14:19 paramName -> @paramName
+  local +16:13 c: i64 (const)
+  callee +17:11 constantHolds -> @constantHolds
+  callee +18:16 brokenContract -> @brokenContract
+  callee +18:39 constantTest -> @constantTest
+  callee +18:70 binding -> @binding
+  local +23:13 qArg: Node | null (const)
+  callee +23:20 argumentAt -> @contract_violation$.argumentAt
+  local +24:13 qv: Known | null (const)
+  callee +24:18 constantOf -> @contract_violation$.constantOf
+  local +28:13 qName: string (const)
+  callee +28:21 paramName -> @paramName
+  local +30:13 both: string (const)
+  callee +30:30 binding -> @binding
+  callee +30:54 binding -> @binding
+  callee +30:77 binding -> @binding
+  callee +32:16 brokenContract -> @brokenContract
+  callee +35:42 fitsI32 -> @contract_violation$.fitsI32
+  callee +35:57 fitsI32 -> @contract_violation$.fitsI32
+  callee +36:16 brokenContract -> @brokenContract
+  local +40:11 bArg: Node | null (const)
+  callee +40:18 argumentAt -> @contract_violation$.argumentAt
+  local +41:11 size: Known | null (const)
+  callee +41:18 lengthOf -> @contract_violation$.lengthOf
+  local +45:11 bName: string (const)
+  callee +45:19 paramName -> @paramName
+  local +46:11 length: string (const)
+  local +47:11 sized: string (const)
+  callee +47:22 binding -> @binding
+  callee +47:45 binding -> @binding
+  callee +49:14 brokenContract -> @brokenContract
+  callee +52:14 brokenContract -> @brokenContract
+  local +55:13 qArg: Node | null (const)
+  callee +55:20 argumentAt -> @contract_violation$.argumentAt
+  local +56:13 qv: Known | null (const)
+  callee +56:18 constantOf -> @contract_violation$.constantOf
+  local +57:13 qName: string (const)
+  callee +57:21 paramName -> @paramName
+  callee +59:16 brokenContract -> @brokenContract
+  callee +59:87 binding -> @binding
 function windowArgument(call: Node, callee: FunctionSig, guard: FunctionSig, k: i32): Node | null -> @windowArgument
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k
