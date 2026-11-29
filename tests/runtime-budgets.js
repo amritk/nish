@@ -1242,8 +1242,12 @@ export const HTTP3_SERVER_START_BYTES = 16435456
  * (`docs/security/http3.md`, "Panic sites"): an `Http3Connection` keeps one
  * per-request `contentLeft` table where it kept `dataTotal` and
  * `contentLength`.
+ *
+ * Moved to **111,496 bytes** (+8) by relay's panic-free std (examples-strict
+ * S8c): an `Http3Connection` keeps `fault`, the string naming the rule a
+ * configuration breaks, where it panicked in the constructor.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 111488
+export const HTTP3_SERVER_SLOT_BYTES = 111496
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from

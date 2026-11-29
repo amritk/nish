@@ -3,7 +3,7 @@
 //
 // It panics, on stderr, with
 //
-//     HpackCursor: the window [0, 0 + 3) is outside a buffer of 2 bytes
+//     HpackCursor: the window is outside its buffer
 //
 // and exits 1. The link harness compares stdout and the exit code only, so
 // the message is named here rather than pinned.

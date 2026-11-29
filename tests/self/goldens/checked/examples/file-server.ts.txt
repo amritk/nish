@@ -9711,7 +9711,7 @@ function TlsP256Signer.constructor(this: TlsP256Signer): void -> @nish.TlsP256Si
   callee +0:20 new P256SignScratch -> @nish.P256SignScratch.constructor
   local +4:14 length: u8 (let)
 function TlsP256Signer.sign(this: TlsP256Signer, priv: Secret<u8[]>, content: u8[]): u8[] | null -> @nish.TlsP256Signer.sign [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256SignSha256Into
   calls: nish.p256SignSha256Into nish.tlsEcdsaDerInto nish.tlsEcdsaDerLength
   pointer this: size=24 writesThrough=false captured=false
@@ -17536,16 +17536,15 @@ function p256WipeSignScratch(sc: P256SignScratch): void -> @nish.p256WipeSignScr
   callee +4:3 p256WipePoint -> @nish.p256WipePoint
   callee +5:3 p256WipeScratch -> @nish.p256WipeScratch
 function p256SignSha256Into(sc: P256SignScratch, priv: Secret<u8[]>, msg: u8[], off: i32, len: i32, out: u8[], at: i32): boolean -> @nish.p256SignSha256Into [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off
-  calls: nish.expose$arr.u8$bool$fn.22.nish.p256ScalarInRange nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed nish.p256AffineX nish.p256BaseMultWith nish.p256BaseTable nish.p256DigestInto nish.p256DigestScalar nish.p256FiatNonzero nish.p256FiatScalarMul nish.p256FillBytes nish.p256LimbsFromBytes nish.p256LimbsToBytes nish.p256NonceSeparated nish.p256ReduceOnce nish.p256ScalarInRange nish.p256ScalarInverse nish.p256ShaInto nish.p256SignMac nish.p256SignNonceKey nish.p256SignScratchSized nish.p256WindowFits nish.p256WipeSignScratch nish_arena_release nish_panic
+  calls: nish.expose$arr.u8$bool$fn.22.nish.p256ScalarInRange nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed nish.p256AffineX nish.p256BaseMultWith nish.p256BaseTable nish.p256DigestInto nish.p256DigestScalar nish.p256FiatNonzero nish.p256FiatScalarMul nish.p256FillBytes nish.p256LimbsFromBytes nish.p256LimbsToBytes nish.p256NonceSeparated nish.p256ReduceOnce nish.p256ScalarInRange nish.p256ScalarInverse nish.p256ShaInto nish.p256SignMac nish.p256SignNonceKey nish.p256SignScratchSized nish.p256WindowFits nish.p256WipeSignScratch nish_arena_release
   pointer sc: size=144 writesThrough=true captured=false passedTo=nish.p256SignScratchSized#0 nish.p256SignNonceKey#0 nish.p256SignMac#0 nish.p256SignNonceKey#0 nish.p256SignMac#0 nish.p256SignMac#0 nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed#1 nish.p256NonceSeparated#0 nish.p256SignMac#0 nish.p256SignMac#0 nish.p256WipeSignScratch#0
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.expose$arr.u8$bool$fn.22.nish.p256ScalarInRange#0 nish.p256SignNonceKey#1 nish.p256SignNonceKey#1 nish.exposeWith$arr.u8$$P256SignScratch$opt.arr.u32$fn.21.nish.p256SignSExposed#0
   pointer msg: size=0 writesThrough=true captured=false passedTo=nish.p256ShaInto#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.p256LimbsToBytes#0 nish.p256LimbsToBytes#0
   stackSites=0 stackLocals=0
-  callee -9:8 p256WindowFits -> @nish.p256WindowFits
   callee -6:8 p256WindowFits -> @nish.p256WindowFits
   callee +0:16 p256BaseTable -> @nish.p256BaseTable
   local +2:9 _scope: i64 (const)

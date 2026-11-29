@@ -1,1 +1,3 @@
 the defaults make a connection: false
+refused, closing: yes
+Http3Connection: QUIC datagrams advertised with WebTransport off (webtransportSessions 0)
