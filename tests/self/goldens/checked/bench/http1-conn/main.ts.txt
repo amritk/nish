@@ -2456,7 +2456,7 @@ function exposeWith<u8[], u8[], u8[], hmacSha512>(s: Secret<u8[]>, arg: u8[], f:
   stackSites=0 stackLocals=0
   callee +0:93 hmacSha512 -> @nish.hmacSha512
 function exposeWith<u8[], Pbkdf2Request, u8[] | null, pbkdf2HmacSha256Exposed>(s: Secret<u8[]>, arg: Pbkdf2Request, f: void): u8[] | null -> @nish.exposeWith$arr.u8$$Pbkdf2Request$opt.arr.u8$fn.28.nish.pbkdf2HmacSha256Exposed [exported instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pbkdf2HmacSha256Exposed
   calls: nish.pbkdf2HmacSha256Exposed
   pointer s: size=8 writesThrough=false captured=false
@@ -3144,242 +3144,242 @@ unsafe import 55:24 uncheckedSet from "nish:unsafe"
 unsafe import 55:38 wrappingAdd from "nish:unsafe"
 unsafe import 55:51 wrappingMul from "nish:unsafe"
 unsafe import 55:64 wrappingSub from "nish:unsafe"
-unsafe call 245:9 uncheckedGet (node 605)
-unsafe call 246:10 uncheckedGet (node 616)
-unsafe call 247:10 uncheckedGet (node 632)
-unsafe call 248:10 uncheckedGet (node 648)
-unsafe call 258:3 wrappingMul (node 673)
-unsafe call 267:9 uncheckedGet (node 706)
-unsafe call 268:10 uncheckedGet (node 717)
-unsafe call 269:10 uncheckedGet (node 737)
-unsafe call 270:10 uncheckedGet (node 757)
-unsafe call 271:10 uncheckedGet (node 777)
-unsafe call 272:10 uncheckedGet (node 797)
-unsafe call 273:10 uncheckedGet (node 817)
-unsafe call 274:10 uncheckedGet (node 837)
-unsafe call 278:3 uncheckedSet (node 875)
-unsafe call 279:3 uncheckedSet (node 887)
-unsafe call 280:3 uncheckedSet (node 907)
-unsafe call 281:3 uncheckedSet (node 927)
-unsafe call 282:3 uncheckedSet (node 947)
-unsafe call 283:3 uncheckedSet (node 967)
-unsafe call 284:3 uncheckedSet (node 987)
-unsafe call 285:3 uncheckedSet (node 1007)
-unsafe call 342:9 uncheckedGet (node 1350)
-unsafe call 342:38 uncheckedGet (node 1358)
-unsafe call 662:7 uncheckedSet (node 2692)
-unsafe call 663:7 uncheckedSet (node 2700)
-unsafe call 693:7 uncheckedSet (node 2877)
-unsafe call 700:23 uncheckedGet (node 2962)
-unsafe call 702:28 uncheckedGet (node 2982)
-unsafe call 706:7 uncheckedSet (node 2997)
-unsafe call 714:22 uncheckedGet (node 3038)
-unsafe call 715:7 uncheckedSet (node 3045)
-unsafe call 722:22 uncheckedGet (node 3093)
-unsafe call 726:29 uncheckedGet (node 3121)
-unsafe call 730:7 uncheckedSet (node 3136)
-unsafe call 731:7 uncheckedSet (node 3150)
-unsafe call 731:32 uncheckedGet (node 3156)
-unsafe call 732:7 uncheckedSet (node 3163)
-unsafe call 738:7 uncheckedSet (node 3191)
-unsafe call 738:29 uncheckedGet (node 3197)
-unsafe call 739:7 uncheckedSet (node 3204)
-unsafe call 739:29 uncheckedGet (node 3210)
-unsafe call 745:19 uncheckedGet (node 3223)
-unsafe call 746:19 uncheckedGet (node 3235)
-unsafe call 750:3 uncheckedSet (node 3262)
-unsafe call 758:25 uncheckedGet (node 3314)
-unsafe call 758:52 uncheckedGet (node 3320)
-unsafe call 759:7 uncheckedSet (node 3330)
-unsafe call 759:32 uncheckedGet (node 3336)
-unsafe call 760:7 uncheckedSet (node 3343)
-unsafe call 763:7 uncheckedSet (node 3356)
-unsafe call 763:32 uncheckedGet (node 3362)
-unsafe call 769:24 uncheckedGet (node 3386)
-unsafe call 770:41 uncheckedGet (node 3400)
-unsafe call 770:68 uncheckedGet (node 3406)
-unsafe call 771:27 uncheckedGet (node 3422)
-unsafe call 775:7 uncheckedSet (node 3449)
-unsafe call 776:7 uncheckedSet (node 3459)
-unsafe call 779:27 uncheckedGet (node 3477)
-unsafe call 783:7 uncheckedSet (node 3504)
-unsafe call 789:3 uncheckedSet (node 3518)
-unsafe call 791:21 uncheckedGet (node 3550)
-unsafe call 791:40 uncheckedGet (node 3555)
-unsafe call 795:5 uncheckedSet (node 3570)
-unsafe call 812:25 uncheckedGet (node 3648)
-unsafe call 895:22 uncheckedGet (node 4056)
-unsafe call 1276:7 uncheckedSet (node 5812)
-unsafe call 1302:9 uncheckedSet (node 5975)
-unsafe call 1303:9 uncheckedSet (node 5993)
-unsafe call 1304:9 uncheckedSet (node 6020)
-unsafe call 1305:9 uncheckedSet (node 6047)
-unsafe call 1478:21 uncheckedGet (node 6953)
-unsafe call 1479:5 uncheckedSet (node 6960)
-unsafe call 1480:5 uncheckedSet (node 6968)
-unsafe call 1513:24 uncheckedGet (node 7139)
-unsafe call 1526:13 uncheckedGet (node 7200)
-unsafe call 1530:16 uncheckedGet (node 7220)
-unsafe call 1558:14 uncheckedGet (node 7382)
-unsafe call 1631:25 uncheckedGet (node 7811)
-unsafe call 1632:9 uncheckedSet (node 7818)
-unsafe call 1633:9 uncheckedSet (node 7826)
-unsafe call 1680:18 uncheckedGet (node 8146)
-unsafe call 1694:9 uncheckedSet (node 8222)
-unsafe call 1696:37 uncheckedGet (node 8252)
-unsafe call 1697:25 uncheckedGet (node 8267)
-unsafe call 1699:25 uncheckedGet (node 8287)
-unsafe call 1699:56 uncheckedGet (node 8295)
-unsafe call 1701:25 uncheckedGet (node 8315)
-unsafe call 1705:9 uncheckedSet (node 8335)
-unsafe call 1706:9 uncheckedSet (node 8345)
-unsafe call 1716:11 uncheckedSet (node 8434)
-unsafe call 1716:57 uncheckedGet (node 8445)
-unsafe call 1717:11 uncheckedSet (node 8452)
-unsafe call 1721:30 uncheckedGet (node 8474)
-unsafe call 1722:9 uncheckedSet (node 8481)
-unsafe call 1724:24 uncheckedGet (node 8498)
-unsafe call 1728:9 uncheckedSet (node 8514)
-unsafe call 1804:30 uncheckedGet (node 8930)
-unsafe call 1805:9 uncheckedSet (node 8937)
-unsafe call 1807:24 uncheckedGet (node 8954)
-unsafe call 1811:9 uncheckedSet (node 8970)
-unsafe call 1819:9 uncheckedSet (node 9028)
-unsafe call 1821:37 uncheckedGet (node 9058)
-unsafe call 1822:25 uncheckedGet (node 9073)
-unsafe call 1824:25 uncheckedGet (node 9093)
-unsafe call 1824:56 uncheckedGet (node 9101)
-unsafe call 1826:25 uncheckedGet (node 9121)
-unsafe call 1830:9 uncheckedSet (node 9141)
-unsafe call 1831:9 uncheckedSet (node 9151)
-unsafe call 1852:11 uncheckedSet (node 9303)
-unsafe call 1852:57 uncheckedGet (node 9314)
-unsafe call 1853:11 uncheckedSet (node 9321)
-unsafe call 1925:9 uncheckedSet (node 9727)
-unsafe call 1926:9 uncheckedSet (node 9741)
-unsafe call 1927:9 uncheckedSet (node 9757)
-unsafe call 1928:9 uncheckedSet (node 9774)
-unsafe call 1983:34 uncheckedGet (node 10016)
-unsafe call 1983:57 uncheckedGet (node 10022)
-unsafe call 1988:28 uncheckedGet (node 10054)
-unsafe call 1988:57 uncheckedGet (node 10062)
-unsafe call 2007:11 uncheckedSet (node 10190)
-unsafe call 2019:11 uncheckedSet (node 10278)
-unsafe call 2039:11 uncheckedSet (node 10417)
-unsafe call 2072:20 uncheckedGet (node 10571)
-unsafe call 2076:5 uncheckedSet (node 10591)
-unsafe call 2077:5 uncheckedSet (node 10599)
-unsafe call 2180:22 uncheckedGet (node 11183)
-unsafe call 2181:24 uncheckedGet (node 11195)
-unsafe call 2182:24 uncheckedGet (node 11207)
-unsafe call 2183:39 uncheckedGet (node 11227)
-unsafe call 2207:22 uncheckedGet (node 11336)
-unsafe call 2208:24 uncheckedGet (node 11348)
-unsafe call 2209:28 uncheckedGet (node 11364)
-unsafe call 2376:22 uncheckedGet (node 12400)
-unsafe call 2379:24 uncheckedGet (node 12424)
-unsafe call 2383:32 uncheckedGet (node 12456)
-unsafe call 2390:30 uncheckedGet (node 12504)
-unsafe call 2392:24 uncheckedGet (node 12525)
-unsafe call 2396:30 uncheckedGet (node 12554)
-unsafe call 2397:32 uncheckedGet (node 12573)
-unsafe call 2399:49 uncheckedGet (node 12615)
-unsafe call 2404:13 uncheckedSet (node 12667)
-unsafe call 2405:13 uncheckedSet (node 12679)
-unsafe call 2406:13 uncheckedSet (node 12699)
-unsafe call 2407:13 uncheckedSet (node 12719)
-unsafe call 2416:25 uncheckedGet (node 12779)
-unsafe call 2416:56 uncheckedGet (node 12787)
-unsafe call 2418:25 uncheckedGet (node 12807)
-unsafe call 2422:31 uncheckedGet (node 12836)
-unsafe call 2423:32 uncheckedGet (node 12855)
-unsafe call 2425:45 uncheckedGet (node 12895)
-unsafe call 2431:11 uncheckedSet (node 12941)
-unsafe call 2432:11 uncheckedSet (node 12953)
-unsafe call 2433:11 uncheckedSet (node 12973)
-unsafe call 2434:11 uncheckedSet (node 12993)
-unsafe call 2668:27 uncheckedGet (node 14190)
-unsafe call 2673:9 uncheckedSet (node 14214)
-unsafe call 2702:25 uncheckedGet (node 14423)
-unsafe call 2702:53 uncheckedGet (node 14432)
-unsafe call 2714:25 uncheckedGet (node 14523)
-unsafe call 2717:42 uncheckedGet (node 14563)
-unsafe call 2717:67 uncheckedGet (node 14569)
-unsafe call 2718:31 uncheckedGet (node 14590)
-unsafe call 2721:32 uncheckedGet (node 14641)
-unsafe call 2723:43 uncheckedGet (node 14681)
-unsafe call 2740:11 uncheckedSet (node 14799)
-unsafe call 2753:9 uncheckedSet (node 14855)
-unsafe call 2754:9 uncheckedSet (node 14867)
-unsafe call 2755:9 uncheckedSet (node 14887)
-unsafe call 2756:9 uncheckedSet (node 14907)
-unsafe call 2780:7 uncheckedSet (node 15056)
-unsafe call 2854:5 uncheckedSet (node 15278)
-unsafe call 2854:30 uncheckedGet (node 15284)
-unsafe call 3076:22 uncheckedGet (node 16461)
-unsafe call 3131:22 uncheckedGet (node 16751)
-unsafe call 3164:9 uncheckedSet (node 16918)
-unsafe call 3169:32 uncheckedGet (node 16964)
-unsafe call 3188:13 uncheckedSet (node 17103)
-unsafe call 3218:9 uncheckedSet (node 17250)
-unsafe call 3305:9 uncheckedSet (node 17683)
-unsafe call 3334:9 uncheckedSet (node 17856)
-unsafe call 3436:26 uncheckedGet (node 18429)
-unsafe call 3509:26 uncheckedGet (node 18738)
-unsafe call 3549:30 uncheckedGet (node 19042)
-unsafe call 3592:30 uncheckedGet (node 19315)
-unsafe call 3598:22 uncheckedGet (node 19343)
-unsafe call 3821:34 uncheckedGet (node 20283)
-unsafe call 3821:66 uncheckedGet (node 20294)
-unsafe call 3822:35 uncheckedGet (node 20315)
-unsafe call 3822:71 uncheckedGet (node 20328)
-unsafe call 3973:14 wrappingAdd (node 21070)
-unsafe call 3975:22 uncheckedGet (node 21100)
-unsafe call 3981:18 wrappingSub (node 21136)
-unsafe call 3982:13 uncheckedSet (node 21143)
-unsafe call 3983:18 wrappingAdd (node 21159)
-unsafe call 3984:17 uncheckedGet (node 21168)
-unsafe call 3987:20 wrappingSub (node 21201)
-unsafe call 3988:15 uncheckedSet (node 21208)
-unsafe call 3989:20 wrappingAdd (node 21224)
-unsafe call 3990:19 uncheckedGet (node 21233)
-unsafe call 3993:22 wrappingSub (node 21266)
-unsafe call 3994:17 uncheckedSet (node 21273)
-unsafe call 3995:22 wrappingAdd (node 21289)
-unsafe call 3996:21 uncheckedGet (node 21298)
-unsafe call 4003:20 wrappingSub (node 21336)
-unsafe call 4006:19 uncheckedGet (node 21345)
-unsafe call 4018:18 wrappingSub (node 21412)
-unsafe call 4021:17 uncheckedSet (node 21439)
-unsafe call 4022:22 wrappingAdd (node 21455)
-unsafe call 4023:21 uncheckedGet (node 21464)
-unsafe call 4039:20 wrappingSub (node 21557)
-unsafe call 4040:28 uncheckedGet (node 21569)
-unsafe call 4043:22 wrappingSub (node 21604)
-unsafe call 4045:21 uncheckedGet (node 21613)
-unsafe call 4057:20 wrappingSub (node 21679)
-unsafe call 4062:20 wrappingSub (node 21739)
-unsafe call 4072:19 uncheckedGet (node 21772)
-unsafe call 4073:33 wrappingAdd (node 21790)
-unsafe call 4087:24 wrappingAdd (node 21849)
-unsafe call 4088:26 wrappingAdd (node 21858)
-unsafe call 4091:19 uncheckedSet (node 21870)
-unsafe call 4091:41 uncheckedGet (node 21876)
-unsafe call 4092:24 wrappingAdd (node 21885)
-unsafe call 4093:26 wrappingAdd (node 21894)
-unsafe call 4098:41 uncheckedGet (node 21915)
-unsafe call 4103:24 wrappingAdd (node 21976)
-unsafe call 4106:19 uncheckedSet (node 21988)
-unsafe call 4107:24 wrappingAdd (node 22002)
-unsafe call 4114:19 uncheckedSet (node 22031)
-unsafe call 4114:41 uncheckedGet (node 22037)
-unsafe call 4115:24 wrappingAdd (node 22046)
-unsafe call 4116:26 wrappingAdd (node 22055)
-unsafe call 4127:16 wrappingAdd (node 22114)
-unsafe call 4147:28 uncheckedGet (node 22243)
-unsafe call 4183:9 uncheckedSet (node 22407)
-unsafe call 4269:11 uncheckedSet (node 22903)
-unsafe call 4269:33 uncheckedGet (node 22909)
+unsafe call 244:9 uncheckedGet (node 575)
+unsafe call 245:10 uncheckedGet (node 586)
+unsafe call 246:10 uncheckedGet (node 602)
+unsafe call 247:10 uncheckedGet (node 618)
+unsafe call 257:3 wrappingMul (node 643)
+unsafe call 266:9 uncheckedGet (node 676)
+unsafe call 267:10 uncheckedGet (node 687)
+unsafe call 268:10 uncheckedGet (node 707)
+unsafe call 269:10 uncheckedGet (node 727)
+unsafe call 270:10 uncheckedGet (node 747)
+unsafe call 271:10 uncheckedGet (node 767)
+unsafe call 272:10 uncheckedGet (node 787)
+unsafe call 273:10 uncheckedGet (node 807)
+unsafe call 277:3 uncheckedSet (node 845)
+unsafe call 278:3 uncheckedSet (node 857)
+unsafe call 279:3 uncheckedSet (node 877)
+unsafe call 280:3 uncheckedSet (node 897)
+unsafe call 281:3 uncheckedSet (node 917)
+unsafe call 282:3 uncheckedSet (node 937)
+unsafe call 283:3 uncheckedSet (node 957)
+unsafe call 284:3 uncheckedSet (node 977)
+unsafe call 341:9 uncheckedGet (node 1320)
+unsafe call 341:38 uncheckedGet (node 1328)
+unsafe call 661:7 uncheckedSet (node 2662)
+unsafe call 662:7 uncheckedSet (node 2670)
+unsafe call 692:7 uncheckedSet (node 2847)
+unsafe call 699:23 uncheckedGet (node 2932)
+unsafe call 701:28 uncheckedGet (node 2952)
+unsafe call 705:7 uncheckedSet (node 2967)
+unsafe call 713:22 uncheckedGet (node 3008)
+unsafe call 714:7 uncheckedSet (node 3015)
+unsafe call 721:22 uncheckedGet (node 3063)
+unsafe call 725:29 uncheckedGet (node 3091)
+unsafe call 729:7 uncheckedSet (node 3106)
+unsafe call 730:7 uncheckedSet (node 3120)
+unsafe call 730:32 uncheckedGet (node 3126)
+unsafe call 731:7 uncheckedSet (node 3133)
+unsafe call 737:7 uncheckedSet (node 3161)
+unsafe call 737:29 uncheckedGet (node 3167)
+unsafe call 738:7 uncheckedSet (node 3174)
+unsafe call 738:29 uncheckedGet (node 3180)
+unsafe call 744:19 uncheckedGet (node 3193)
+unsafe call 745:19 uncheckedGet (node 3205)
+unsafe call 749:3 uncheckedSet (node 3232)
+unsafe call 757:25 uncheckedGet (node 3284)
+unsafe call 757:52 uncheckedGet (node 3290)
+unsafe call 758:7 uncheckedSet (node 3300)
+unsafe call 758:32 uncheckedGet (node 3306)
+unsafe call 759:7 uncheckedSet (node 3313)
+unsafe call 762:7 uncheckedSet (node 3326)
+unsafe call 762:32 uncheckedGet (node 3332)
+unsafe call 768:24 uncheckedGet (node 3356)
+unsafe call 769:41 uncheckedGet (node 3370)
+unsafe call 769:68 uncheckedGet (node 3376)
+unsafe call 770:27 uncheckedGet (node 3392)
+unsafe call 774:7 uncheckedSet (node 3419)
+unsafe call 775:7 uncheckedSet (node 3429)
+unsafe call 778:27 uncheckedGet (node 3447)
+unsafe call 782:7 uncheckedSet (node 3474)
+unsafe call 788:3 uncheckedSet (node 3488)
+unsafe call 790:21 uncheckedGet (node 3520)
+unsafe call 790:40 uncheckedGet (node 3525)
+unsafe call 794:5 uncheckedSet (node 3540)
+unsafe call 811:25 uncheckedGet (node 3618)
+unsafe call 894:22 uncheckedGet (node 4026)
+unsafe call 1279:7 uncheckedSet (node 5786)
+unsafe call 1305:9 uncheckedSet (node 5949)
+unsafe call 1306:9 uncheckedSet (node 5967)
+unsafe call 1307:9 uncheckedSet (node 5994)
+unsafe call 1308:9 uncheckedSet (node 6021)
+unsafe call 1481:21 uncheckedGet (node 6927)
+unsafe call 1482:5 uncheckedSet (node 6934)
+unsafe call 1483:5 uncheckedSet (node 6942)
+unsafe call 1516:24 uncheckedGet (node 7113)
+unsafe call 1529:13 uncheckedGet (node 7174)
+unsafe call 1533:16 uncheckedGet (node 7194)
+unsafe call 1561:14 uncheckedGet (node 7356)
+unsafe call 1634:25 uncheckedGet (node 7785)
+unsafe call 1635:9 uncheckedSet (node 7792)
+unsafe call 1636:9 uncheckedSet (node 7800)
+unsafe call 1683:18 uncheckedGet (node 8120)
+unsafe call 1697:9 uncheckedSet (node 8196)
+unsafe call 1699:37 uncheckedGet (node 8226)
+unsafe call 1700:25 uncheckedGet (node 8241)
+unsafe call 1702:25 uncheckedGet (node 8261)
+unsafe call 1702:56 uncheckedGet (node 8269)
+unsafe call 1704:25 uncheckedGet (node 8289)
+unsafe call 1708:9 uncheckedSet (node 8309)
+unsafe call 1709:9 uncheckedSet (node 8319)
+unsafe call 1719:11 uncheckedSet (node 8408)
+unsafe call 1719:57 uncheckedGet (node 8419)
+unsafe call 1720:11 uncheckedSet (node 8426)
+unsafe call 1724:30 uncheckedGet (node 8448)
+unsafe call 1725:9 uncheckedSet (node 8455)
+unsafe call 1727:24 uncheckedGet (node 8472)
+unsafe call 1731:9 uncheckedSet (node 8488)
+unsafe call 1807:30 uncheckedGet (node 8904)
+unsafe call 1808:9 uncheckedSet (node 8911)
+unsafe call 1810:24 uncheckedGet (node 8928)
+unsafe call 1814:9 uncheckedSet (node 8944)
+unsafe call 1822:9 uncheckedSet (node 9002)
+unsafe call 1824:37 uncheckedGet (node 9032)
+unsafe call 1825:25 uncheckedGet (node 9047)
+unsafe call 1827:25 uncheckedGet (node 9067)
+unsafe call 1827:56 uncheckedGet (node 9075)
+unsafe call 1829:25 uncheckedGet (node 9095)
+unsafe call 1833:9 uncheckedSet (node 9115)
+unsafe call 1834:9 uncheckedSet (node 9125)
+unsafe call 1855:11 uncheckedSet (node 9277)
+unsafe call 1855:57 uncheckedGet (node 9288)
+unsafe call 1856:11 uncheckedSet (node 9295)
+unsafe call 1928:9 uncheckedSet (node 9701)
+unsafe call 1929:9 uncheckedSet (node 9715)
+unsafe call 1930:9 uncheckedSet (node 9731)
+unsafe call 1931:9 uncheckedSet (node 9748)
+unsafe call 1986:34 uncheckedGet (node 9990)
+unsafe call 1986:57 uncheckedGet (node 9996)
+unsafe call 1991:28 uncheckedGet (node 10028)
+unsafe call 1991:57 uncheckedGet (node 10036)
+unsafe call 2010:11 uncheckedSet (node 10164)
+unsafe call 2022:11 uncheckedSet (node 10252)
+unsafe call 2042:11 uncheckedSet (node 10391)
+unsafe call 2075:20 uncheckedGet (node 10545)
+unsafe call 2079:5 uncheckedSet (node 10565)
+unsafe call 2080:5 uncheckedSet (node 10573)
+unsafe call 2183:22 uncheckedGet (node 11157)
+unsafe call 2184:24 uncheckedGet (node 11169)
+unsafe call 2185:24 uncheckedGet (node 11181)
+unsafe call 2186:39 uncheckedGet (node 11201)
+unsafe call 2210:22 uncheckedGet (node 11310)
+unsafe call 2211:24 uncheckedGet (node 11322)
+unsafe call 2212:28 uncheckedGet (node 11338)
+unsafe call 2379:22 uncheckedGet (node 12374)
+unsafe call 2382:24 uncheckedGet (node 12398)
+unsafe call 2386:32 uncheckedGet (node 12430)
+unsafe call 2393:30 uncheckedGet (node 12478)
+unsafe call 2395:24 uncheckedGet (node 12499)
+unsafe call 2399:30 uncheckedGet (node 12528)
+unsafe call 2400:32 uncheckedGet (node 12547)
+unsafe call 2402:49 uncheckedGet (node 12589)
+unsafe call 2407:13 uncheckedSet (node 12641)
+unsafe call 2408:13 uncheckedSet (node 12653)
+unsafe call 2409:13 uncheckedSet (node 12673)
+unsafe call 2410:13 uncheckedSet (node 12693)
+unsafe call 2419:25 uncheckedGet (node 12753)
+unsafe call 2419:56 uncheckedGet (node 12761)
+unsafe call 2421:25 uncheckedGet (node 12781)
+unsafe call 2425:31 uncheckedGet (node 12810)
+unsafe call 2426:32 uncheckedGet (node 12829)
+unsafe call 2428:45 uncheckedGet (node 12869)
+unsafe call 2434:11 uncheckedSet (node 12915)
+unsafe call 2435:11 uncheckedSet (node 12927)
+unsafe call 2436:11 uncheckedSet (node 12947)
+unsafe call 2437:11 uncheckedSet (node 12967)
+unsafe call 2674:27 uncheckedGet (node 14168)
+unsafe call 2679:9 uncheckedSet (node 14192)
+unsafe call 2708:25 uncheckedGet (node 14401)
+unsafe call 2708:53 uncheckedGet (node 14410)
+unsafe call 2720:25 uncheckedGet (node 14501)
+unsafe call 2723:42 uncheckedGet (node 14541)
+unsafe call 2723:67 uncheckedGet (node 14547)
+unsafe call 2724:31 uncheckedGet (node 14568)
+unsafe call 2727:32 uncheckedGet (node 14619)
+unsafe call 2729:43 uncheckedGet (node 14659)
+unsafe call 2746:11 uncheckedSet (node 14777)
+unsafe call 2759:9 uncheckedSet (node 14833)
+unsafe call 2760:9 uncheckedSet (node 14845)
+unsafe call 2761:9 uncheckedSet (node 14865)
+unsafe call 2762:9 uncheckedSet (node 14885)
+unsafe call 2786:7 uncheckedSet (node 15034)
+unsafe call 2860:5 uncheckedSet (node 15256)
+unsafe call 2860:30 uncheckedGet (node 15262)
+unsafe call 3082:22 uncheckedGet (node 16439)
+unsafe call 3137:22 uncheckedGet (node 16729)
+unsafe call 3170:9 uncheckedSet (node 16896)
+unsafe call 3175:32 uncheckedGet (node 16942)
+unsafe call 3194:13 uncheckedSet (node 17081)
+unsafe call 3224:9 uncheckedSet (node 17228)
+unsafe call 3311:9 uncheckedSet (node 17661)
+unsafe call 3340:9 uncheckedSet (node 17834)
+unsafe call 3442:26 uncheckedGet (node 18407)
+unsafe call 3515:26 uncheckedGet (node 18716)
+unsafe call 3555:30 uncheckedGet (node 19020)
+unsafe call 3598:30 uncheckedGet (node 19293)
+unsafe call 3604:22 uncheckedGet (node 19321)
+unsafe call 3825:34 uncheckedGet (node 20242)
+unsafe call 3825:66 uncheckedGet (node 20253)
+unsafe call 3826:35 uncheckedGet (node 20274)
+unsafe call 3826:71 uncheckedGet (node 20287)
+unsafe call 3977:14 wrappingAdd (node 21029)
+unsafe call 3979:22 uncheckedGet (node 21059)
+unsafe call 3985:18 wrappingSub (node 21095)
+unsafe call 3986:13 uncheckedSet (node 21102)
+unsafe call 3987:18 wrappingAdd (node 21118)
+unsafe call 3988:17 uncheckedGet (node 21127)
+unsafe call 3991:20 wrappingSub (node 21160)
+unsafe call 3992:15 uncheckedSet (node 21167)
+unsafe call 3993:20 wrappingAdd (node 21183)
+unsafe call 3994:19 uncheckedGet (node 21192)
+unsafe call 3997:22 wrappingSub (node 21225)
+unsafe call 3998:17 uncheckedSet (node 21232)
+unsafe call 3999:22 wrappingAdd (node 21248)
+unsafe call 4000:21 uncheckedGet (node 21257)
+unsafe call 4007:20 wrappingSub (node 21295)
+unsafe call 4010:19 uncheckedGet (node 21304)
+unsafe call 4022:18 wrappingSub (node 21371)
+unsafe call 4025:17 uncheckedSet (node 21398)
+unsafe call 4026:22 wrappingAdd (node 21414)
+unsafe call 4027:21 uncheckedGet (node 21423)
+unsafe call 4043:20 wrappingSub (node 21516)
+unsafe call 4044:28 uncheckedGet (node 21528)
+unsafe call 4047:22 wrappingSub (node 21563)
+unsafe call 4049:21 uncheckedGet (node 21572)
+unsafe call 4061:20 wrappingSub (node 21638)
+unsafe call 4066:20 wrappingSub (node 21698)
+unsafe call 4076:19 uncheckedGet (node 21731)
+unsafe call 4077:33 wrappingAdd (node 21749)
+unsafe call 4091:24 wrappingAdd (node 21808)
+unsafe call 4092:26 wrappingAdd (node 21817)
+unsafe call 4095:19 uncheckedSet (node 21829)
+unsafe call 4095:41 uncheckedGet (node 21835)
+unsafe call 4096:24 wrappingAdd (node 21844)
+unsafe call 4097:26 wrappingAdd (node 21853)
+unsafe call 4102:41 uncheckedGet (node 21874)
+unsafe call 4107:24 wrappingAdd (node 21935)
+unsafe call 4110:19 uncheckedSet (node 21947)
+unsafe call 4111:24 wrappingAdd (node 21961)
+unsafe call 4118:19 uncheckedSet (node 21990)
+unsafe call 4118:41 uncheckedGet (node 21996)
+unsafe call 4119:24 wrappingAdd (node 22005)
+unsafe call 4120:26 wrappingAdd (node 22014)
+unsafe call 4131:16 wrappingAdd (node 22073)
+unsafe call 4151:28 uncheckedGet (node 22202)
+unsafe call 4187:9 uncheckedSet (node 22366)
+unsafe call 4273:11 uncheckedSet (node 22862)
+unsafe call 4273:33 uncheckedGet (node 22868)
 const DEFLATE_STORE: i32 = 0 [exported]
 const DEFLATE_FAST: i32 = 1 [exported]
 const DEFLATE_DEFAULT: i32 = 6 [exported]
@@ -3589,9 +3589,8 @@ function inflateFill16(b: u8[], to: integer<0, 2147483631>, w: u64): void -> @ni
   local +0:9 to8: i32 (const)
   callee +1:3 deflateStore64 -> @nish.deflateStore64
   callee +2:3 deflateStore64 -> @nish.deflateStore64
-function deflateWindow(what: string, buf: u8[], off: i32, len: i32): void -> @nish.deflateWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+function deflateWindow(buf: u8[], off: i32, len: i32): boolean -> @nish.deflateWindow
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function deflateLoad32(b: u8[], p: integer<0, 2147483639>): u32 -> @nish.deflateLoad32
@@ -3815,17 +3814,17 @@ function Deflater.reset(this: Deflater): void -> @nish.Deflater.reset [exported 
   pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Deflater.compress(this: Deflater, src: u8[], off: i32, len: i32, out: u8[], at: i32): i32 -> @nish.Deflater.compress [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.deflaterStream
   escaping: at len off
   calls: nish.deflateWindow nish.deflaterStream
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.deflaterStream#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindow#1 nish.deflaterStream#1
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflateWindow#1 nish.deflaterStream#4
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindow#0 nish.deflaterStream#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflateWindow#0 nish.deflaterStream#4
   stackSites=0 stackLocals=0
-  callee +0:5 deflateWindow -> @nish.deflateWindow
-  callee +1:5 deflateWindow -> @nish.deflateWindow
-  callee +2:12 deflaterStream -> @nish.deflaterStream
+  callee +0:10 deflateWindow -> @nish.deflateWindow
+  callee +0:43 deflateWindow -> @nish.deflateWindow
+  callee +3:12 deflaterStream -> @nish.deflaterStream
 function Deflater.begin(this: Deflater, start: i32): void -> @nish.Deflater.begin [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4379,16 +4378,16 @@ function FixedDeflater.constructor(this: FixedDeflater): void -> @nish.FixedDefl
   local +47:16 dist: i32 (let)
   local +51:17 at: i32 (const)
 function FixedDeflater.compress(this: FixedDeflater, src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32 -> @nish.FixedDeflater.compress [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off room
   calls: nish.deflateCtz64 nish.deflateHash nish.deflateLoad32 nish.deflateLoad64 nish.deflateMatchLength nish.deflateWindow nish.deflateWindowEnd
   pointer this: size=56 writesThrough=false captured=false
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindow#1 nish.deflateWindowEnd#0 nish.deflateLoad64#0 nish.deflateLoad64#0 nish.deflateMatchLength#0 nish.deflateLoad32#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflateWindow#1 nish.deflateWindowEnd#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateWindow#0 nish.deflateWindowEnd#0 nish.deflateLoad64#0 nish.deflateLoad64#0 nish.deflateMatchLength#0 nish.deflateLoad32#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflateWindow#0 nish.deflateWindowEnd#0
   stackSites=0 stackLocals=0
-  callee -26:5 deflateWindow -> @nish.deflateWindow
-  callee -25:5 deflateWindow -> @nish.deflateWindow
+  callee -27:10 deflateWindow -> @nish.deflateWindow
+  callee -27:43 deflateWindow -> @nish.deflateWindow
   local -24:11 head: i32[] (const)
   local -23:11 literal: i32[] (const)
   local -22:11 length: i32[] (const)
@@ -4694,16 +4693,15 @@ function Inflater.readDynamic(this: Inflater, src: u8[], end: i32): i32 -> @nish
   local +133:11 rd: i32 (const)
   callee +133:21 Inflater.build -> @nish.Inflater.build
 function Inflater.inflate(this: Inflater, src: u8[], ip: i32, inEnd: i32, more: boolean, out: u8[], op: i32, outEnd: i32, histStart: i32): i32 -> @nish.Inflater.inflate [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Inflater.window
   escaping: histStart inEnd ip more op outEnd
-  calls: nish.Inflater.window nish_panic
+  calls: nish.Inflater.window
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.Inflater.window#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.Inflater.window#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Inflater.window#5
   stackSites=0 stackLocals=0
-  local +0:11 r: i32 (const)
-  callee +0:20 Inflater.window -> @nish.Inflater.window
+  callee +0:12 Inflater.window -> @nish.Inflater.window
 function Inflater.inflateAll(this: Inflater, src: u8[], ip: i32, inEnd: i32, out: u8[], op: i32, outEnd: i32): i32 -> @nish.Inflater.inflateAll [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Inflater.window
@@ -5333,7 +5331,7 @@ function GzipDecompressor.decompress(this: GzipDecompressor, src: u8[], off: i32
   stackSites=0 stackLocals=0
   callee +0:10 gzipInside -> @nish.gzipInside
   callee +0:40 gzipInside -> @nish.gzipInside
-  callee +6:12 GzipDecompressor.decompressRange -> @nish.GzipDecompressor.decompressRange
+  callee +3:12 GzipDecompressor.decompressRange -> @nish.GzipDecompressor.decompressRange
 function GzipDecompressor.decompressRange(this: GzipDecompressor, src: u8[], off: i32, end: i32, out: u8[], at: i32, limit: i32): i32 -> @nish.GzipDecompressor.decompressRange [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Inflater.reset
@@ -5375,12 +5373,12 @@ function gzipDecompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GzipDecompressor.decompress
   escaping: at len limit off
-  calls: nish.GzipDecompressor.constructor nish.GzipDecompressor.decompress
+  calls: nish.GzipDecompressor.constructor nish.GzipDecompressor.decompress nish_panic
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.GzipDecompressor.decompress#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.GzipDecompressor.decompress#4
   stackSites=1 stackLocals=0
-  callee +0:3 GzipDecompressor.decompress -> @nish.GzipDecompressor.decompress
-  callee +0:3 new GzipDecompressor -> @nish.GzipDecompressor.constructor
+  callee +0:10 GzipDecompressor.decompress -> @nish.GzipDecompressor.decompress
+  callee +0:10 new GzipDecompressor -> @nish.GzipDecompressor.constructor
 function GzipWriter.constructor(this: GzipWriter, level: i32): void -> @nish.GzipWriter.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.GzipWriter.start
@@ -5616,7 +5614,7 @@ function GzipReader.read(this: GzipReader, out: u8[], at: i32, max: i32): i32 ->
   pointer this: size=88 writesThrough=true captured=false passedTo=nish.GzipReader.advance#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.gzipInside#0 nish.copyBytes#0
   stackSites=0 stackLocals=0
-  callee -12:10 gzipInside -> @nish.gzipInside
+  callee -9:10 gzipInside -> @nish.gzipInside
   local -2:13 r: i32 (const)
   callee -2:22 GzipReader.advance -> @nish.GzipReader.advance
   local +4:11 n0: i32 (const)
@@ -9733,7 +9731,7 @@ function TlsRsaSigner.constructor(this: TlsRsaSigner): void -> @nish.TlsRsaSigne
   stackSites=0 stackLocals=0
   callee +0:20 new RsaSignScratch -> @nish.RsaSignScratch.constructor
 function TlsRsaSigner.sign(this: TlsRsaSigner, priv: Secret<u8[]>, content: u8[]): u8[] | null -> @nish.TlsRsaSigner.sign [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.rsaPrivateKeyBits nish.rsaSignPssSha256Into
   pointer this: size=16 writesThrough=true captured=false
@@ -9753,7 +9751,7 @@ function TlsKeySigner.constructor(this: TlsKeySigner, scheme: i32): void -> @nis
   callee +0:67 new TlsP256Signer -> @nish.TlsP256Signer.constructor
   callee +1:63 new TlsRsaSigner -> @nish.TlsRsaSigner.constructor
 function TlsKeySigner.sign(this: TlsKeySigner, priv: Secret<u8[]>, content: u8[]): u8[] | null -> @nish.TlsKeySigner.sign [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsP256Signer.sign
   calls: nish.TlsP256Signer.sign nish.TlsRsaSigner.sign
   pointer this: size=16 writesThrough=false captured=false
@@ -10591,26 +10589,27 @@ function TlsServer.writeCertificateVerify(this: TlsServer, signature: u8[]): voi
 function TlsServer.writeServerFinished(this: TlsServer, pool: TlsSecretPool): void -> @nish.TlsServer.writeServerFinished [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TlsServer.sent nish.TlsTranscript.hashInto nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsFinishedVerifyDataInto nish.tlsSum nish.tlsWriteFinished nish_arena_mark nish_arena_release nish_wipe
+  calls: nish.TlsServer.sent nish.TlsTranscript.hashInto nish.TlsTranscript.refuse nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsFinishedVerifyDataInto nish.tlsSum nish.tlsWriteFinished nish_arena_mark nish_arena_release nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.sent#0
   pointer pool: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -8:11 h: i32 (const)
-  local -7:11 _scope: i64 (const)
-  local -6:11 at: i32 (const)
-  local -4:11 body: i32 (const)
-  callee -4:23 tlsSum -> @nish.tlsSum
-  callee -3:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  local -2:11 serverHandshake: u8[] (const)
-  callee -2:35 expose<u8[], u8[], tlsHeldClone> -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
-  callee -1:5 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
+  local -20:11 h: i32 (const)
+  local -19:11 _scope: i64 (const)
+  local -18:11 at: i32 (const)
+  local -16:11 body: i32 (const)
+  callee -16:23 tlsSum -> @nish.tlsSum
+  callee -15:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  local -14:11 serverHandshake: u8[] (const)
+  callee -14:35 expose<u8[], u8[], tlsHeldClone> -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
+  callee -12:8 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
+  callee -2:7 TlsTranscript.refuse -> @nish.TlsTranscript.refuse
   local +1:11 finishedEnd: i32 (const)
   callee +1:30 tlsWriteFinished -> @nish.tlsWriteFinished
   callee +2:5 TlsServer.sent -> @nish.TlsServer.sent
 function TlsServer.masterSecretStep(this: TlsServer, pool: TlsSecretPool): void -> @nish.TlsServer.masterSecretStep [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TlsServer.deriveInto nish.TlsTranscript.hashInto nish.TlsTranscript.update nish.______std_net_tls$.tlsZeros nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsFinishedVerifyDataInto nish.tlsMasterSecretInto nish.tlsSum nish.tlsWriteFinished nish_arena_mark nish_arena_release nish_wipe
+  calls: nish.TlsServer.deriveInto nish.TlsTranscript.hashInto nish.TlsTranscript.refuse nish.TlsTranscript.update nish.______std_net_tls$.tlsZeros nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsFinishedVerifyDataInto nish.tlsMasterSecretInto nish.tlsSum nish.tlsWriteFinished nish_arena_mark nish_arena_release nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.deriveInto#0 nish.TlsServer.deriveInto#0 nish.TlsServer.deriveInto#0 nish.TlsServer.deriveInto#0
   pointer pool: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -10628,14 +10627,15 @@ function TlsServer.masterSecretStep(this: TlsServer, pool: TlsSecretPool): void 
   local +4:11 clientHandshake: u8[] (const)
   callee +4:35 expose<u8[], u8[], tlsHeldClone> -> @nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone
   local +5:11 finished: u8[] (const)
-  callee +6:5 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
-  local +12:11 clientFinished: u8[] (const)
-  callee +12:34 tlsZeros -> @nish.______std_net_tls$.tlsZeros
-  callee +12:43 tlsSum -> @nish.tlsSum
-  callee +13:5 tlsWriteFinished -> @nish.tlsWriteFinished
-  callee +14:5 TlsTranscript.update -> @nish.TlsTranscript.update
-  callee +15:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  callee +16:5 TlsServer.deriveInto -> @nish.TlsServer.deriveInto
+  callee +6:10 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
+  callee +7:7 TlsTranscript.refuse -> @nish.TlsTranscript.refuse
+  local +14:11 clientFinished: u8[] (const)
+  callee +14:34 tlsZeros -> @nish.______std_net_tls$.tlsZeros
+  callee +14:43 tlsSum -> @nish.tlsSum
+  callee +15:5 tlsWriteFinished -> @nish.tlsWriteFinished
+  callee +16:5 TlsTranscript.update -> @nish.TlsTranscript.update
+  callee +17:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  callee +18:5 TlsServer.deriveInto -> @nish.TlsServer.deriveInto
 function TlsServer.issue(this: TlsServer, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean -> @nish.TlsServer.issue [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -10679,9 +10679,10 @@ function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTick
 function TlsServer.handleFinished(this: TlsServer, length: i32): i32 -> @nish.TlsServer.handleFinished [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.TlsSecretPool.zero nish.TlsServer.secrets nish.timingSafeEqualAt
+  calls: nish.TlsSecretPool.zero nish.TlsServer.secrets nish.TlsTranscript.refused nish.timingSafeEqualAt
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.secrets#0
   stackSites=0 stackLocals=0
+  callee -9:9 TlsTranscript.refused -> @nish.TlsTranscript.refused
   local -6:11 pool: TlsSecretPool (const)
   callee -6:33 TlsServer.secrets -> @nish.TlsServer.secrets
   callee -5:10 timingSafeEqualAt -> @nish.timingSafeEqualAt
@@ -11630,15 +11631,15 @@ function HmacSha256.constructor(this: HmacSha256, key: u8[]): void -> @nish.Hmac
   callee +0:18 new Sha256 -> @nish.Sha256.constructor
   callee +1:18 new Sha256 -> @nish.Sha256.constructor
   callee +3:5 hmacKeySha256 -> @nish.hmacKeySha256
-function HmacSha256.update(this: HmacSha256, data: u8[], off: i32, len: i32): void -> @nish.HmacSha256.update [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function HmacSha256.update(this: HmacSha256, data: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256.update [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.update
   escaping: len off
   calls: nish.Sha256.update
   pointer this: size=24 writesThrough=false captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1
   stackSites=0 stackLocals=0
-  callee +0:5 Sha256.update -> @nish.Sha256.update
+  callee +0:12 Sha256.update -> @nish.Sha256.update
 function HmacSha256.tryUpdate(this: HmacSha256, data: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.tryUpdate
@@ -11657,25 +11658,25 @@ function HmacSha256.absorbWhole(this: HmacSha256, data: u8[]): void -> @nish.Hma
   stackSites=0 stackLocals=0
   callee +0:5 Sha256.absorbWhole -> @nish.Sha256.absorbWhole
 function HmacSha256.digest(this: HmacSha256): u8[] -> @nish.HmacSha256.digest [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HmacSha256.checkedTagInto
   calls: nish.HmacSha256.checkedTagInto
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.HmacSha256.checkedTagInto#0
   stackSites=0 stackLocals=0
   local +0:11 tag: u8[] (const)
-  callee +1:5 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
-function HmacSha256.digestInto(this: HmacSha256, out: u8[], at: i32): void -> @nish.HmacSha256.digestInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  callee +1:10 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
+function HmacSha256.digestInto(this: HmacSha256, out: u8[], at: i32): boolean -> @nish.HmacSha256.digestInto [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HmacSha256.checkedTagInto
   escaping: at
-  calls: nish.HmacSha256.checkedTagInto nish.hmacWindowFits nish_panic
+  calls: nish.HmacSha256.checkedTagInto nish.hmacWindowFits
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.HmacSha256.checkedTagInto#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.HmacSha256.checkedTagInto#1
   stackSites=0 stackLocals=0
   callee +0:10 hmacWindowFits -> @nish.hmacWindowFits
-  callee +3:5 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
-function HmacSha256.checkedTagInto(this: HmacSha256, out: u8[], at: i32): void -> @nish.HmacSha256.checkedTagInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  callee +3:12 HmacSha256.checkedTagInto -> @nish.HmacSha256.checkedTagInto
+function HmacSha256.checkedTagInto(this: HmacSha256, out: u8[], at: i32): boolean -> @nish.HmacSha256.checkedTagInto [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.digestInto
   escaping: at
   calls: nish.Sha256.digestInto nish.Sha256.update nish.hmacWipeSha256 nish.wipe$arr.u8
@@ -11683,11 +11684,12 @@ function HmacSha256.checkedTagInto(this: HmacSha256, out: u8[], at: i32): void -
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Sha256.digestInto#1
   stackSites=0 stackLocals=0
   callee +0:5 Sha256.digestInto -> @nish.Sha256.digestInto
-  callee +1:5 Sha256.update -> @nish.Sha256.update
+  local +1:11 fresh: boolean (const)
+  callee +1:28 Sha256.update -> @nish.Sha256.update
   callee +2:5 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +3:5 Sha256.digestInto -> @nish.Sha256.digestInto
-  callee +4:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +5:5 hmacWipeSha256 -> @nish.hmacWipeSha256
+  callee +6:5 Sha256.digestInto -> @nish.Sha256.digestInto
+  callee +7:5 hmacWipeSha256 -> @nish.hmacWipeSha256
+  callee +8:5 hmacWipeSha256 -> @nish.hmacWipeSha256
 function HmacSha256.tagInto(this: HmacSha256, out: u8[], at: i32): void -> @nish.HmacSha256.tagInto [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.digestInto
@@ -11987,15 +11989,15 @@ function HmacSha256Scratch.keyBlocks(this: HmacSha256Scratch, key: u8[], off: i3
   callee -2:5 hmacCopySha256 -> @nish.hmacCopySha256
   local -1:11 outer: boolean (const)
   callee -1:28 Sha256.tryUpdate -> @nish.Sha256.tryUpdate
-function HmacSha256Scratch.update(this: HmacSha256Scratch, data: u8[], off: i32, len: i32): void -> @nish.HmacSha256Scratch.update [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function HmacSha256Scratch.update(this: HmacSha256Scratch, data: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256Scratch.update [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.update
   escaping: len off
   calls: nish.Sha256.update
   pointer this: size=40 writesThrough=false captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1
   stackSites=0 stackLocals=0
-  callee +0:5 Sha256.update -> @nish.Sha256.update
+  callee +0:12 Sha256.update -> @nish.Sha256.update
 function HmacSha256Scratch.tryUpdate(this: HmacSha256Scratch, data: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256Scratch.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha256.tryUpdate
@@ -12149,7 +12151,7 @@ function HmacSha384Scratch.wipe(this: HmacSha384Scratch): void -> @nish.HmacSha3
   callee +0:5 hmacWipeSha384 -> @nish.hmacWipeSha384
   callee +1:5 hmacWipeSha384 -> @nish.hmacWipeSha384
 function pbkdf2Finish(keyedOuter: Sha256, work: Sha256, out: u8[]): void -> @nish.pbkdf2Finish
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Sha256.digest nish.Sha256.update nish.hmacCopySha256 nish.wipe$arr.u8 nish_arena_mark nish_arena_release
   pointer keyedOuter: size=40 writesThrough=false captured=false passedTo=nish.hmacCopySha256#0
@@ -12166,7 +12168,7 @@ function pbkdf2Finish(keyedOuter: Sha256, work: Sha256, out: u8[]): void -> @nis
   local -1:12 i: i32 (let)
   callee +2:3 wipe<u8[]> -> @nish.wipe$arr.u8
 function pbkdf2HmacSha256Exposed(password: u8[], request: Pbkdf2Request): u8[] | null -> @nish.pbkdf2HmacSha256Exposed
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.hmacKeySha256
   calls: nish.Sha256.constructor nish.Sha256.update nish.hmacCopySha256 nish.hmacKeySha256 nish.hmacWipeSha256 nish.pbkdf2Finish nish.wipe$arr.u8
   pointer password: size=0 writesThrough=false captured=false passedTo=nish.hmacKeySha256#2
@@ -12207,7 +12209,7 @@ function pbkdf2HmacSha256Exposed(password: u8[], request: Pbkdf2Request): u8[] |
   callee +59:3 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +60:3 hmacWipeSha256 -> @nish.hmacWipeSha256
 function pbkdf2HmacSha256(password: Secret<u8[]>, salt: u8[], iterations: i32, length: i32): Secret<u8[]> | null -> @nish.pbkdf2HmacSha256 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.exposeWith$arr.u8$$Pbkdf2Request$opt.arr.u8$fn.28.nish.pbkdf2HmacSha256Exposed
   escaping: iterations length salt
   calls: nish.exposeWith$arr.u8$$Pbkdf2Request$opt.arr.u8$fn.28.nish.pbkdf2HmacSha256Exposed nish.secret$arr.u8
@@ -12845,15 +12847,15 @@ function Sha256.constructor(this: Sha256): void -> @nish.Sha256.constructor [exp
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:11 h: u32[] (const)
-function Sha256.update(this: Sha256, data: u8[], off: i32, len: i32): void -> @nish.Sha256.update [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+function Sha256.update(this: Sha256, data: u8[], off: i32, len: i32): boolean -> @nish.Sha256.update [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256Absorb
   escaping: len off
-  calls: nish.sha256Absorb nish_panic
+  calls: nish.sha256Absorb
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256Absorb#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
   stackSites=0 stackLocals=0
-  callee +0:10 sha256Absorb -> @nish.sha256Absorb
+  callee +0:30 sha256Absorb -> @nish.sha256Absorb
 function Sha256.tryUpdate(this: Sha256, data: u8[], off: i32, len: i32): boolean -> @nish.Sha256.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256Absorb
@@ -12863,17 +12865,14 @@ function Sha256.tryUpdate(this: Sha256, data: u8[], off: i32, len: i32): boolean
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256Absorb#1
   stackSites=0 stackLocals=0
   callee +0:30 sha256Absorb -> @nish.sha256Absorb
-function Sha256.updateAll(this: Sha256, data: u8[]): void -> @nish.Sha256.updateAll [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha256.update
-  calls: nish.Sha256.update nish.sha256AbsorbLong
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Sha256.update#0 nish.sha256AbsorbLong#0
-  pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1 nish.sha256AbsorbLong#1
+function Sha256.updateAll(this: Sha256, data: u8[]): boolean -> @nish.Sha256.updateAll [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.sha256AbsorbWhole
+  calls: nish.sha256AbsorbWhole
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.sha256AbsorbWhole#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha256AbsorbWhole#1
   stackSites=0 stackLocals=0
-  local +0:11 n: i32 (const)
-  local +4:13 from: i32 (const)
-  callee +5:7 Sha256.update -> @nish.Sha256.update
-  callee +8:5 sha256AbsorbLong -> @nish.sha256AbsorbLong
+  callee +0:5 sha256AbsorbWhole -> @nish.sha256AbsorbWhole
 function Sha256.tryUpdateAll(this: Sha256, data: u8[]): boolean -> @nish.Sha256.tryUpdateAll [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256AbsorbWhole
@@ -17771,7 +17770,7 @@ function RsaSignScratch.constructor(this: RsaSignScratch): void -> @nish.RsaSign
   callee +0:18 new Sha256 -> @nish.Sha256.constructor
   callee +1:17 new Sha256 -> @nish.Sha256.constructor
 function RsaSignScratch.hashInto(this: RsaSignScratch, data: u8[], off: i32, len: i32, counter: i32, out: u8[], at: i32): boolean -> @nish.RsaSignScratch.hashInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.hmacCopySha256
   escaping: at len off
   calls: nish.Sha256.digestInto nish.Sha256.update nish.hmacCopySha256
@@ -17780,12 +17779,12 @@ function RsaSignScratch.hashInto(this: RsaSignScratch, data: u8[], off: i32, len
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Sha256.digestInto#1
   stackSites=1 stackLocals=1
   callee +0:5 hmacCopySha256 -> @nish.hmacCopySha256
-  callee +1:5 Sha256.update -> @nish.Sha256.update
-  local +3:13 c: u8[] (const)
-  callee +4:7 Sha256.update -> @nish.Sha256.update
-  callee +6:12 Sha256.digestInto -> @nish.Sha256.digestInto
+  callee +1:10 Sha256.update -> @nish.Sha256.update
+  local +5:13 c: u8[] (const)
+  callee +6:7 Sha256.update -> @nish.Sha256.update
+  callee +8:12 Sha256.digestInto -> @nish.Sha256.digestInto
 function RsaSignScratch.saltInto(this: RsaSignScratch, d: u8[], mHash: u8[], salt: u8[]): boolean -> @nish.RsaSignScratch.saltInto [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Sha256.digestInto nish.Sha256.update nish.hmacCopySha256 nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer this: size=16 writesThrough=false captured=false
@@ -17804,7 +17803,7 @@ function RsaSignScratch.saltInto(this: RsaSignScratch, d: u8[], mHash: u8[], sal
   callee -2:5 wipe<u8[]> -> @nish.wipe$arr.u8
   callee -1:5 wipe<u32[]> -> @nish.wipe$arr.u32
 function rsaSignPssSha256Salted(priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[] | null -> @nish.rsaSignPssSha256Salted [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.rsaSignPssEncode
   calls: nish.RsaSignScratch.constructor nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.21.nish.rsaSignPrivateOp nish.rsaPrivateKeyBits nish.rsaSignPssEncode
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.rsaPrivateKeyBits#0 nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.21.nish.rsaSignPrivateOp#0
@@ -17817,7 +17816,7 @@ function rsaSignPssSha256Salted(priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[]
   callee +6:5 rsaPrivateKeyBits -> @nish.rsaPrivateKeyBits
   callee +11:10 exposeWith<u8[], u8[], u8[] | null, rsaSignPrivateOp> -> @nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.21.nish.rsaSignPrivateOp
 function rsaSignPssSha256SaltedInto(sc: RsaSignScratch, priv: Secret<u8[]>, msg: u8[], off: i32, len: i32, salt: u8[], out: u8[], at: i32): boolean -> @nish.rsaSignPssSha256SaltedInto [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
   calls: nish.exposeWith$arr.u8$arr.u8$opt.arr.u8$fn.21.nish.rsaSignPrivateOp nish.rsaPrivateKeyBits nish.rsaSignPssEncode nish_arena_mark nish_arena_release
@@ -17839,7 +17838,7 @@ function rsaSignPssSha256SaltedInto(sc: RsaSignScratch, priv: Secret<u8[]>, msg:
   local -3:12 i: i32 (let)
   local -2:11 o: i32 (const)
 function rsaSignPssSha256(priv: Secret<u8[]>, msg: u8[]): u8[] | null -> @nish.rsaSignPssSha256 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.RsaSignScratch.hashInto
   calls: nish.RsaSignScratch.constructor nish.RsaSignScratch.hashInto nish.rsaSignPssSha256Salted nish.rsaSignSaltInto
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.rsaSignSaltInto#1 nish.rsaSignPssSha256Salted#0
@@ -17853,7 +17852,7 @@ function rsaSignPssSha256(priv: Secret<u8[]>, msg: u8[]): u8[] | null -> @nish.r
   callee +6:8 rsaSignSaltInto -> @nish.rsaSignSaltInto
   callee +9:10 rsaSignPssSha256Salted -> @nish.rsaSignPssSha256Salted
 function rsaSignPssSha256Into(sc: RsaSignScratch, priv: Secret<u8[]>, msg: u8[], off: i32, len: i32, out: u8[], at: i32): boolean -> @nish.rsaSignPssSha256Into [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
   escaping: at len off
   calls: nish.RsaSignScratch.hashInto nish.rsaSignPssSha256SaltedInto nish.rsaSignSaltInto nish_arena_release
@@ -17869,7 +17868,7 @@ function rsaSignPssSha256Into(sc: RsaSignScratch, priv: Secret<u8[]>, msg: u8[],
   callee +6:8 rsaSignSaltInto -> @nish.rsaSignSaltInto
   callee +9:10 rsaSignPssSha256SaltedInto -> @nish.rsaSignPssSha256SaltedInto
 function rsaSignSaltInto(sc: RsaSignScratch, priv: Secret<u8[]>, mHash: u8[], salt: u8[]): boolean -> @nish.rsaSignSaltInto
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.RsaSignScratch.saltInto
   calls: nish.RsaSignScratch.saltInto nish.expose$arr.u8$arr.u8$fn.24.nish.rsaSignExponentCopy nish.wipe$arr.u8 nish_arena_mark nish_arena_release
   pointer sc: size=16 writesThrough=false captured=false passedTo=nish.RsaSignScratch.saltInto#0
@@ -17893,7 +17892,7 @@ function rsaSignExponentCopy(key: u8[]): u8[] -> @nish.rsaSignExponentCopy
   local +5:12 i: i32 (let)
   local +6:11 j: i32 (const)
 function rsaSignPssEncode(sc: RsaSignScratch, msg: u8[], off: i32, len: i32, salt: u8[], bits: i32): u8[] | null -> @nish.rsaSignPssEncode
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.RsaSignScratch.hashInto
   escaping: len off
   calls: nish.RsaSignScratch.hashInto
@@ -20355,16 +20354,19 @@ const TLS_SCHEDULE_FROM: i32 = 0
 const TLS_EMPTY_HASH_SHA256: string = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 const TLS_EMPTY_HASH_SHA384: string = "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"
 struct TlsTranscript (class) size=56 align=8 exported
-  field hashLength: i32 index=0 offset=0
-  field sha256: Sha256 index=1 offset=8
-  field sha384: Sha384 index=2 offset=16
-  field fresh256: Sha256 index=3 offset=24
-  field fresh384: Sha384 index=4 offset=32
-  field twin256: Sha256 index=5 offset=40
-  field twin384: Sha384 index=6 offset=48
+  field sha256: Sha256 index=0 offset=0
+  field sha384: Sha384 index=1 offset=8
+  field fresh256: Sha256 index=2 offset=16
+  field fresh384: Sha384 index=3 offset=24
+  field twin256: Sha256 index=4 offset=32
+  field twin384: Sha384 index=5 offset=40
+  field hashLength: i32 index=6 offset=48
+  field wasRefused: boolean index=7 offset=52
   constructor -> @nish.TlsTranscript.constructor
   method reset -> @nish.TlsTranscript.reset
   method update -> @nish.TlsTranscript.update
+  method refuse -> @nish.TlsTranscript.refuse
+  method refused -> @nish.TlsTranscript.refused
   method tryUpdate -> @nish.TlsTranscript.tryUpdate
   method hashInto -> @nish.TlsTranscript.hashInto
   method hash -> @nish.TlsTranscript.hash
@@ -20599,18 +20601,27 @@ function TlsTranscript.reset(this: TlsTranscript, hashLength: i32): void -> @nis
   calls: nish.hmacCopySha256 nish.hmacCopySha384
   pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +1:5 hmacCopySha256 -> @nish.hmacCopySha256
-  callee +2:5 hmacCopySha384 -> @nish.hmacCopySha384
+  callee +2:5 hmacCopySha256 -> @nish.hmacCopySha256
+  callee +3:5 hmacCopySha384 -> @nish.hmacCopySha384
 function TlsTranscript.update(this: TlsTranscript, data: u8[], off: i32, len: i32): void -> @nish.TlsTranscript.update [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Sha384.update
+  sharedWrite: +0:7
   escaping: len off
   calls: nish.Sha256.update nish.Sha384.update
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=true captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha384.update#1 nish.Sha256.update#1
   stackSites=0 stackLocals=0
-  callee +0:7 Sha384.update -> @nish.Sha384.update
-  callee +2:7 Sha256.update -> @nish.Sha256.update
+  callee -2:7 Sha384.update -> @nish.Sha384.update
+  callee -1:17 Sha256.update -> @nish.Sha256.update
+function TlsTranscript.refuse(this: TlsTranscript): void -> @nish.TlsTranscript.refuse [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function TlsTranscript.refused(this: TlsTranscript): boolean -> @nish.TlsTranscript.refused [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function TlsTranscript.tryUpdate(this: TlsTranscript, data: u8[], off: i32, len: i32): boolean -> @nish.TlsTranscript.tryUpdate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Sha384.tryUpdate
@@ -20647,30 +20658,32 @@ function TlsTranscript.hash(this: TlsTranscript): u8[] -> @nish.TlsTranscript.ha
   callee +2:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
 function TlsTranscript.restartWithMessageHash(this: TlsTranscript): void -> @nish.TlsTranscript.restartWithMessageHash [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TlsTranscript.hashInto
+  sharedWrite: +0:5
   calls: nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.update
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.update#0 nish.TlsTranscript.update#0
   stackSites=1 stackLocals=1
-  local +0:11 first: u8[] (const)
-  callee +1:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  local +2:11 header: u8[] (const)
-  local +3:11 headerLength: i32 (const)
-  callee +4:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
-  callee +5:5 TlsTranscript.update -> @nish.TlsTranscript.update
-  callee +6:5 TlsTranscript.update -> @nish.TlsTranscript.update
+  local -6:11 first: u8[] (const)
+  callee -5:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  local -4:11 header: u8[] (const)
+  local -3:11 headerLength: i32 (const)
+  local -2:11 wasRefused: boolean (const)
+  callee -1:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
+  callee +1:5 TlsTranscript.update -> @nish.TlsTranscript.update
+  callee +2:5 TlsTranscript.update -> @nish.TlsTranscript.update
 function TlsTranscript.tryRestartWithMessageHash(this: TlsTranscript): boolean -> @nish.TlsTranscript.tryRestartWithMessageHash [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.TlsTranscript.hashInto
+  sharedWrite: +0:5
   calls: nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.tryUpdate
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.TlsTranscript.hashInto#0 nish.TlsTranscript.reset#0 nish.TlsTranscript.tryUpdate#0 nish.TlsTranscript.tryUpdate#0
   stackSites=1 stackLocals=1
-  local +0:11 first: u8[] (const)
-  callee +1:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
-  local +2:11 header: u8[] (const)
-  local +3:11 headerLength: i32 (const)
-  callee +4:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
-  callee +5:10 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
-  callee +8:12 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
+  local -6:11 first: u8[] (const)
+  callee -5:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
+  local -4:11 header: u8[] (const)
+  local -3:11 headerLength: i32 (const)
+  local -2:11 wasRefused: boolean (const)
+  callee -1:5 TlsTranscript.reset -> @nish.TlsTranscript.reset
+  callee +1:10 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
+  callee +4:12 TlsTranscript.tryUpdate -> @nish.TlsTranscript.tryUpdate
 function tlsEmptyHashInto(hashLength: i32, out: u8[]): void -> @nish.tlsEmptyHashInto
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsHexInto
@@ -20706,7 +20719,7 @@ function tlsMasterSecretInto(kdf: HkdfScratch, hashLength: i32, handshakeSecret:
   callee -2:3 tlsDeriveSecretInto -> @nish.tlsDeriveSecretInto
   callee -1:3 hkdfExtractInto -> @nish.hkdfExtractInto
   callee -1:42 tlsHashZeros -> @nish.tlsHashZeros
-function tlsFinishedVerifyDataInto(kdf: HkdfScratch, hashLength: i32, baseKey: u8[], transcriptHash: u8[], hashOff: i32, out: u8[], at: i32): void -> @nish.tlsFinishedVerifyDataInto [exported]
+function tlsFinishedVerifyDataInto(kdf: HkdfScratch, hashLength: i32, baseKey: u8[], transcriptHash: u8[], hashOff: i32, out: u8[], at: i32): boolean -> @nish.tlsFinishedVerifyDataInto [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: at hashLength hashOff
@@ -20716,15 +20729,16 @@ function tlsFinishedVerifyDataInto(kdf: HkdfScratch, hashLength: i32, baseKey: u
   pointer transcriptHash: size=0 writesThrough=false captured=false passedTo=nish.HmacSha384Scratch.update#1 nish.HmacSha256Scratch.update#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.HmacSha384Scratch.finishInto#1 nish.HmacSha256Scratch.finishInto#1
   stackSites=1 stackLocals=1
-  local -23:9 none: u8[] (const)
-  local -22:9 finishedKey: u8[] (const)
-  callee -22:29 tlsHashZeros -> @nish.tlsHashZeros
-  callee -21:3 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
+  local -24:9 none: u8[] (const)
+  local -23:9 finishedKey: u8[] (const)
+  callee -23:29 tlsHashZeros -> @nish.tlsHashZeros
+  callee -22:3 hkdfExpandLabelInto -> @nish.hkdfExpandLabelInto
+  local -10:7 fed: boolean (let)
   callee -8:5 HmacSha384Scratch.begin -> @nish.HmacSha384Scratch.begin
   callee -7:5 HmacSha384Scratch.update -> @nish.HmacSha384Scratch.update
   callee -6:5 HmacSha384Scratch.finishInto -> @nish.HmacSha384Scratch.finishInto
   callee -4:5 HmacSha256Scratch.begin -> @nish.HmacSha256Scratch.begin
-  callee -3:5 HmacSha256Scratch.update -> @nish.HmacSha256Scratch.update
+  callee -3:11 HmacSha256Scratch.update -> @nish.HmacSha256Scratch.update
   callee -2:5 HmacSha256Scratch.finishInto -> @nish.HmacSha256Scratch.finishInto
   callee +1:3 HkdfScratch.wipe -> @nish.HkdfScratch.wipe
 function tlsPskEarlySecretInto(kdf: HkdfScratch, hashLength: i32, psk: u8[], out: u8[]): void -> @nish.tlsPskEarlySecretInto [exported]
@@ -20785,11 +20799,12 @@ function tlsBinderVerify(kdf: HkdfScratch, hashLength: i32, binderKey: u8[], tru
   pointer truncatedHash: size=0 writesThrough=false captured=false passedTo=nish.tlsFinishedVerifyDataInto#3
   pointer binder: size=0 writesThrough=false captured=false passedTo=nish.timingSafeEqualAt#0
   stackSites=0 stackLocals=0
-  local -3:9 expected: u8[] (const)
-  callee -3:26 tlsHashZeros -> @nish.tlsHashZeros
-  callee -2:3 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
-  local -1:9 verified: boolean (const)
-  callee -1:29 timingSafeEqualAt -> @nish.timingSafeEqualAt
+  local -12:9 expected: u8[] (const)
+  callee -12:26 tlsHashZeros -> @nish.tlsHashZeros
+  local -11:9 computed: boolean (const)
+  callee -11:29 tlsFinishedVerifyDataInto -> @nish.tlsFinishedVerifyDataInto
+  local -2:9 verified: boolean (const)
+  callee -1:5 timingSafeEqualAt -> @nish.timingSafeEqualAt
 function tlsTrafficKeysInto(kdf: HkdfScratch, suite: i32, trafficSecret: u8[], key: u8[], iv: u8[]): boolean -> @nish.tlsTrafficKeysInto [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tryHkdfExpandLabelInto

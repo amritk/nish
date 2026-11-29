@@ -194,7 +194,7 @@ The index in `out` one past the member's last byte, or
 ### gzipDecompress
 
 `GzipDecompressor.decompress`, building the decompressor for this call
-alone.
+alone. A negative `limit` panics: a caller contract, as `decompress`'s is.
 
 ```ts
 const gzipDecompress: (
@@ -301,7 +301,7 @@ class GzipDecompressor
 | Member | |
 | --- | --- |
 | `new GzipDecompressor()` | Builds the tables. |
-| `decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32` | Decompresses every member of `src[off .. off + len)` into `out` from `at`, writing at most `limit` bytes and never past `out`'s end, and answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the data is longer, `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE`, `DEFLATE_ERR_TRUNCATED` or another `DEFLATE_ERR_*` for a malformed stream. An empty input is truncated. A window outside its array is `GZIP_ERR_WINDOW`, with nothing written; a negative `limit` panics (`decompressRange` answers it instead). Allocates nothing. |
+| `decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32` | Decompresses every member of `src[off .. off + len)` into `out` from `at`, writing at most `limit` bytes and never past `out`'s end, and answers where the output ends; or `DEFLATE_ERR_OUTPUT_LIMIT` when the data is longer, `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE`, `DEFLATE_ERR_TRUNCATED` or another `DEFLATE_ERR_*` for a malformed stream. An empty input is truncated. A window outside its array is `GZIP_ERR_WINDOW`, with nothing written. A negative `limit` panics: a caller contract, so a constant `limit`, or one behind the caller's own `limit >= 0` test, proves it at the call (`decompressRange` answers it instead). Allocates nothing. |
 
 ### GzipFixedCompressor
 
@@ -344,7 +344,7 @@ class GzipReader
 | `inputBuffer(): u8[]` | The buffer to copy input into, from `inputEnd()` for at most `inputRoom()` bytes; then `commit` how many were copied. It may first move the input not yet decoded to the front, so read `inputEnd()` after this call. |
 | `inputEnd(): i32` | Where new input goes in `inputBuffer()`. |
 | `inputRoom(): i32` | How many bytes `inputBuffer()` has room for, from `inputEnd()`. Like `inputBuffer()`, it may first move the input not yet decoded to the front. |
-| `read(out: u8[], at: i32, max: i32): i32` | Copies up to `max` decoded bytes into `out` from `at` and answers how many (at least 1; `max` is at least 1), or `GZIP_NEED_INPUT` when it needs more input first, `GZIP_END` once the body has ended, or a negative error, after which it answers that error again until `start`. A window outside `out` is `GZIP_ERR_WINDOW`, with nothing copied and the reader unchanged. |
+| `read(out: u8[], at: i32, max: i32): i32` | Copies up to `max` decoded bytes into `out` from `at` and answers how many (at least 1), or `GZIP_NEED_INPUT` when it needs more input first, `GZIP_END` once the body has ended, or a negative error, after which it answers that error again until `start`. A window outside `out` is `GZIP_ERR_WINDOW`, with nothing copied and the reader unchanged. A `max` below 1 panics: a caller contract, so a constant `max`, or one behind the caller's own `max >= 1` test, proves it at the call. |
 | `start(): void` | Begins a new body, dropping any input and output left over. |
 
 ### GzipWriter

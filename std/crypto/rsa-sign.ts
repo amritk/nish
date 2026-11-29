@@ -471,11 +471,14 @@ export class RsaSignScratch {
    * @param counter MGF1's block counter, or -1 for none.
    * @param out The array the digest is written into.
    * @param at The index of the digest's first byte.
-   * @returns Whether `out` had room for the digest.
+   * @returns Whether the input window was inside `data` and `out` had room
+   *   for the digest.
    */
   hashInto(data: u8[], off: i32, len: i32, counter: i32, out: u8[], at: i32): boolean {
     hmacCopySha256(this.fresh, this.work)
-    this.work.update(data, off, len)
+    if (!this.work.update(data, off, len)) {
+      return false
+    }
     if (counter >= 0) {
       const c: u8[] = [toU8(counter >> 24), toU8(counter >> 16), toU8(counter >> 8), toU8(counter)]
       this.work.update(c, toI32(0), toI32(4))

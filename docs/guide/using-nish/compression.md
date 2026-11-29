@@ -105,7 +105,7 @@ negative error code and never panics:
 | `DEFLATE_ERR_OUTPUT_LIMIT` | the output would pass `limit` or the end of `out` |
 | `DEFLATE_ERR_HUFFMAN`, `DEFLATE_ERR_SYMBOL`, `DEFLATE_ERR_BLOCK_TYPE`, `DEFLATE_ERR_STORED_LENGTH`, `DEFLATE_ERR_DISTANCE` | the DEFLATE stream is malformed |
 | `DEFLATE_ERR_TRAILING` | bytes follow a zlib or raw stream |
-| `DEFLATE_ERR_WINDOW` | from `decompressRange`, `Inflater.decompress`, `deflateDecompress`, `Inflater.inflateAll` and `deflateCompress` only: a window outside its array, or a negative `limit`, which the zlib decoder's `decompress` and `Deflater.compress` panic on instead (the gzip classes answer `GZIP_ERR_WINDOW` for the window) |
+| `DEFLATE_ERR_WINDOW` | from `decompressRange`, `Inflater.decompress`, `Inflater.inflate`, `deflateDecompress`, `Inflater.inflateAll`, `deflateCompress`, `Deflater.compress` and `FixedDeflater.compress` only: a window outside its array, or a negative `limit`. The zlib decoder's `decompress` panics on both instead; the gzip classes answer `GZIP_ERR_WINDOW` for the window and panic on the `limit` |
 | `DEFLATE_ERR_LEVEL` | from `deflateCompress` only: a level outside 0 to 9, which `new Deflater(level)` panics on instead |
 | `GZIP_ERR_WINDOW` | from every gzip class's `compress`, `decompress`, `write`, `flush`, `finish`, `feed` and `read`: a window outside its array, with nothing read or written and no state changed, so the call may be made again with one that fits |
 | `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE` | gzip's header, CRC-32 or length is wrong, or something other than another gzip member follows one |

@@ -1,0 +1,632 @@
+{
+  "about": "The std/ sites tests/downstream-report/main.ts's --emit-panics report leaves open (not oom, not unchecked, not proven; a misuse site is open), keyed by site, kind and function and, for a `call`, its `callee` and `via`. The report lists every function of each compiled module, called or not, so this is a ratchet, not a claim about what main.ts reaches. tests/run.js's downstream-report check requires the open sites to equal this list: a new site fails, and a fixed site still listed fails until its entry goes. `owner` is the issue or stage that clears the entry (#2493 the crypto modules, #2500 or #2501 a WP96 constant-bound or fault check) or `unowned`, with a `reason`. A `call` entry takes its callee's owner. It only shrinks, to empty.",
+  "open": [
+    {
+      "site": "std/crypto/hkdf.ts:464:5",
+      "kind": "panic",
+      "function": "hkdfLabel",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:467:5",
+      "kind": "panic",
+      "function": "hkdfLabel",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:469:3",
+      "kind": "panic",
+      "function": "hkdfLabel",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:487:5",
+      "kind": "call",
+      "function": "hkdfExpandLabelSha256",
+      "callee": "hkdfLabel",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:491:5",
+      "kind": "panic",
+      "function": "hkdfExpandLabelSha256",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:511:5",
+      "kind": "call",
+      "function": "hkdfExpandLabelSha384",
+      "callee": "hkdfLabel",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:515:5",
+      "kind": "panic",
+      "function": "hkdfExpandLabelSha384",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:542:5",
+      "kind": "call",
+      "function": "hkdfExpandLabelSha256Secret",
+      "callee": "hkdfLabel",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:546:5",
+      "kind": "panic",
+      "function": "hkdfExpandLabelSha256Secret",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:571:5",
+      "kind": "call",
+      "function": "hkdfExpandLabelSha384Secret",
+      "callee": "hkdfLabel",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:575:5",
+      "kind": "panic",
+      "function": "hkdfExpandLabelSha384Secret",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:640:5",
+      "kind": "panic",
+      "function": "hkdfCheckHash",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:647:5",
+      "kind": "panic",
+      "function": "hkdfCheckOutput",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:664:5",
+      "kind": "call",
+      "function": "hkdfMacBegin",
+      "callee": "HmacSha384Scratch.begin",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:666:5",
+      "kind": "call",
+      "function": "hkdfMacBegin",
+      "callee": "HmacSha256Scratch.begin",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:673:5",
+      "kind": "call",
+      "function": "hkdfMacUpdate",
+      "callee": "HmacSha384Scratch.update",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:682:5",
+      "kind": "call",
+      "function": "hkdfMacUpdateAll",
+      "callee": "Sha512Engine.absorbAll",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:691:5",
+      "kind": "call",
+      "function": "hkdfMacFinish",
+      "callee": "HmacSha384Scratch.finishInto",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:693:5",
+      "kind": "call",
+      "function": "hkdfMacFinish",
+      "callee": "HmacSha256Scratch.finishInto",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:743:3",
+      "kind": "call",
+      "function": "hkdfExtractInto",
+      "callee": "hkdfCheckHash",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:744:3",
+      "kind": "call",
+      "function": "hkdfExtractInto",
+      "callee": "hkdfCheckOutput",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:745:3",
+      "kind": "call",
+      "function": "hkdfExtractInto",
+      "callee": "hkdfMacBegin",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:746:3",
+      "kind": "call",
+      "function": "hkdfExtractInto",
+      "callee": "hkdfMacUpdateAll",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:747:3",
+      "kind": "call",
+      "function": "hkdfExtractInto",
+      "callee": "hkdfMacFinish",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:812:5",
+      "kind": "call",
+      "function": "hkdfExpandWindow",
+      "callee": "hkdfMacBegin",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:814:7",
+      "kind": "call",
+      "function": "hkdfExpandWindow",
+      "callee": "hkdfMacUpdate",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:816:5",
+      "kind": "call",
+      "function": "hkdfExpandWindow",
+      "callee": "hkdfMacUpdate",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:820:5",
+      "kind": "call",
+      "function": "hkdfExpandWindow",
+      "callee": "hkdfMacUpdate",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:821:5",
+      "kind": "call",
+      "function": "hkdfExpandWindow",
+      "callee": "hkdfMacFinish",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:919:3",
+      "kind": "call",
+      "function": "hkdfExpandInto",
+      "callee": "hkdfCheckHash",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:928:3",
+      "kind": "call",
+      "function": "hkdfExpandInto",
+      "callee": "hkdfCheckOutput",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1010:3",
+      "kind": "call",
+      "function": "hkdfExpandLabelInto",
+      "callee": "hkdfCheckHash",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1012:5",
+      "kind": "panic",
+      "function": "hkdfExpandLabelInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1015:5",
+      "kind": "panic",
+      "function": "hkdfExpandLabelInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1023:5",
+      "kind": "panic",
+      "function": "hkdfExpandLabelInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1026:5",
+      "kind": "panic",
+      "function": "hkdfExpandLabelInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1028:3",
+      "kind": "call",
+      "function": "hkdfExpandLabelInto",
+      "callee": "hkdfCheckOutput",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1030:3",
+      "kind": "call",
+      "function": "hkdfExpandLabelInto",
+      "callee": "hkdfExpandWindow",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1115:3",
+      "kind": "call",
+      "function": "hkdfHeldDerive",
+      "callee": "hkdfCheckHash",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1116:46",
+      "kind": "call",
+      "function": "hkdfHeldDerive",
+      "callee": "hkdfLabel",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1122:5",
+      "kind": "panic",
+      "function": "hkdfHeldDerive",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1148:21",
+      "kind": "call",
+      "function": "hkdfHeld",
+      "callee": "hkdfHeldDerive",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1172:3",
+      "kind": "call",
+      "function": "hkdfExpandLabelSha256Held",
+      "callee": "hkdfHeld",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1192:3",
+      "kind": "call",
+      "function": "hkdfExpandLabelSha384Held",
+      "callee": "hkdfHeld",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1218:3",
+      "kind": "call",
+      "function": "hkdfExpandLabelHeldInto",
+      "callee": "hkdfCheckOutput",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hkdf.ts:1219:21",
+      "kind": "call",
+      "function": "hkdfExpandLabelHeldInto",
+      "callee": "hkdfHeldDerive",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:422:5",
+      "kind": "call",
+      "function": "HmacSha384.update",
+      "callee": "Sha384.update",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:460:5",
+      "kind": "call",
+      "function": "HmacSha384.digest",
+      "callee": "Sha384.update",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:517:5",
+      "kind": "call",
+      "function": "HmacSha512.update",
+      "callee": "Sha512.update",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:544:5",
+      "kind": "call",
+      "function": "HmacSha512.digest",
+      "callee": "Sha512.update",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:802:7",
+      "kind": "panic",
+      "function": "HmacSha256Scratch.begin",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:912:7",
+      "kind": "panic",
+      "function": "HmacSha256Scratch.finishInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1001:7",
+      "kind": "panic",
+      "function": "HmacSha384Scratch.begin",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1081:5",
+      "kind": "call",
+      "function": "HmacSha384Scratch.update",
+      "callee": "Sha384.update",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1109:7",
+      "kind": "panic",
+      "function": "HmacSha384Scratch.finishInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1478:7",
+      "kind": "panic",
+      "function": "HmacKey.constructor",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1577:3",
+      "kind": "call",
+      "function": "hmacKeyedTag",
+      "callee": "Sha512.update",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1579:3",
+      "kind": "call",
+      "function": "hmacKeyedTag",
+      "callee": "Sha512.update",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1603:5",
+      "kind": "panic",
+      "function": "hmacKeyedInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1606:5",
+      "kind": "panic",
+      "function": "hmacKeyedInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1609:5",
+      "kind": "panic",
+      "function": "hmacKeyedInto",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1612:21",
+      "kind": "call",
+      "function": "hmacKeyedInto",
+      "callee": "hmacKeyedTag",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1646:5",
+      "kind": "panic",
+      "function": "hmacKeyedVerify",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/hmac.ts:1652:22",
+      "kind": "call",
+      "function": "hmacKeyedVerify",
+      "callee": "hmacKeyedTag",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/sha512.ts:380:7",
+      "kind": "panic",
+      "function": "Sha512Engine.absorb",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/sha512.ts:383:7",
+      "kind": "panic",
+      "function": "Sha512Engine.absorb",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/sha512.ts:462:7",
+      "kind": "call",
+      "function": "Sha512Engine.absorbAll",
+      "callee": "Sha512Engine.absorb",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/sha512.ts:630:5",
+      "kind": "call",
+      "function": "Sha512.update",
+      "callee": "Sha512Engine.absorb",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/crypto/sha512.ts:704:5",
+      "kind": "call",
+      "function": "Sha384.update",
+      "callee": "Sha512Engine.absorb",
+      "via": "panic",
+      "owner": "#2493"
+    },
+    {
+      "site": "std/json.ts:419:38",
+      "kind": "index",
+      "function": "jsonHex4",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:420:38",
+      "kind": "index",
+      "function": "jsonHex4",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:421:38",
+      "kind": "index",
+      "function": "jsonHex4",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:422:38",
+      "kind": "index",
+      "function": "jsonHex4",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:554:39",
+      "kind": "call",
+      "function": "jsonUnescape",
+      "callee": "jsonHex4",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:635:40",
+      "kind": "call",
+      "function": "jsonKeyEquals",
+      "callee": "jsonHex4",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:797:12",
+      "kind": "call",
+      "function": "jsonValueText",
+      "callee": "jsonUnescape",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:827:9",
+      "kind": "call",
+      "function": "jsonField",
+      "callee": "jsonKeyEquals",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:828:14",
+      "kind": "call",
+      "function": "jsonField",
+      "callee": "jsonValueText",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:886:33",
+      "kind": "call",
+      "function": "jsonFields",
+      "callee": "jsonKeyEquals",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json.ts:888:18",
+      "kind": "call",
+      "function": "jsonFields",
+      "callee": "jsonValueText",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "a prover gap: json.ts:419's guard bounds `at + 3` below `end` and `end` below `text.length`, and src/bounds.ts does not chain the two; no open issue owns it"
+    },
+    {
+      "site": "std/json-tokenizer.ts:295:72",
+      "kind": "index",
+      "function": "jsonTokDigitsExceed",
+      "owner": "unowned",
+      "reason": "the loop indexes `src` from the parameter `i`, which nothing bounds below zero; no open issue owns it"
+    },
+    {
+      "site": "std/json-tokenizer.ts:1713:24",
+      "kind": "call",
+      "function": "JsonTokenizer.isIntegral",
+      "callee": "jsonTokDigitsExceed",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "the loop indexes `src` from the parameter `i`, which nothing bounds below zero; no open issue owns it"
+    },
+    {
+      "site": "std/json-tokenizer.ts:1716:23",
+      "kind": "call",
+      "function": "JsonTokenizer.isIntegral",
+      "callee": "jsonTokDigitsExceed",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "the loop indexes `src` from the parameter `i`, which nothing bounds below zero; no open issue owns it"
+    },
+    {
+      "site": "std/json-value.ts:1480:46",
+      "kind": "call",
+      "function": "JsonDocument.isIntegral",
+      "callee": "JsonTokenizer.isIntegral",
+      "via": "index",
+      "owner": "unowned",
+      "reason": "the loop indexes `src` from the parameter `i`, which nothing bounds below zero; no open issue owns it"
+    }
+  ]
+}

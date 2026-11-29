@@ -314,7 +314,9 @@ export const main = (): i32 => {
 
 One `panic` can be proved away: a guard at the very start of a function,
 `if (…) { panic(message) }`, whose test compares only the function's own
-integer parameters with `0`, with each other or with an array's length. Each
+integer parameters with a constant (a number, `toI32` of one, or a module
+`const`, by `<`, `>`, `<=`, `>=`, `===` or `!==`), with each other or with an
+array's length. Each
 call then carries the guard's test to the caller, and when the arguments of
 every call in the program make the test false, the `panic` is never reached
 and the program builds under the default:
@@ -351,6 +353,17 @@ The guard stays the function's own, and the default refuses it, when:
 A guard with a window shape, `(buf, off, len)`, is proved by its own rule
 ([Panic sites](../../reference/language/semantics-decisions.md#panic-sites),
 `window`); the full rules for this one are under `contract` there.
+
+A *fault guard*, `const fault: string = F(p)` then
+`if (fault.length > 0) { panic(fault) }`, has its call proved when the
+caller runs the same `F` on the same value first and leaves on a fault, or
+when the value is a literal: a number, a string, a boolean or an object
+literal of those, written at the call or bound to a `const` (an object one
+whose fields are all `readonly`). The compiler then runs `F` on it while it
+compiles, and an empty answer proves the call: `checkSlots(4)`, whose `F`
+accepts `4`, needs no test before it. A run that overflows, divides by zero
+or takes more than 100 000 steps proves nothing. The rules are under `fault`
+in [Panic sites](../../reference/language/semantics-decisions.md#panic-sites).
 
 There are no `map`, `andThen` or `orElse` methods on a `Result`, because they
 would take a callback, often one that captures a variable, which a

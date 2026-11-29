@@ -389,7 +389,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/threads.ts:436:5", "proven": false },
+                { "kind": "panic", "at": "std/threads.ts:436:5", "proven": true },
                 { "kind": "oom", "at": "std/threads.ts:436:11", "allowed": true }
               ]
             }

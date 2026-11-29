@@ -1,7 +1,8 @@
 // `nish/base64`: `base64EncodeIfFits` writes what `base64EncodeInto` writes,
-// and answers -1 with nothing written for each range `base64EncodeInto` panics
-// on: a source range outside the array, and an encoding that does not fit in
-// the destination from `at`.
+// and answers -1 with nothing written for each range `base64EncodeInto`
+// answers -1 on: a source range outside the array, a destination start below
+// 0 (-1, -2 and the least `i32`), and an encoding that does not fit in the
+// destination from `at`.
 import { base64EncodeIfFits } from "nish/base64"
 
 /** `dst` as ASCII text, unwritten bytes shown as `.`. */
@@ -24,6 +25,8 @@ export const main = (): i32 => {
   console.log(encode(src, 0, 4, 1))
   console.log(encode(src, 0, 1, 5))
   console.log(encode(src, 0, 1, -1))
+  console.log(encode(src, 0, 1, -2))
+  console.log(encode(src, 0, 1, -2147483648))
   console.log(encode(src, -1, 1, 0))
   console.log(encode(src, 2, 3, 0))
   console.log(encode(src, 0, -1, 0))

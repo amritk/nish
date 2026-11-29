@@ -422,8 +422,10 @@ export class GzipDecompressor {
    * data is longer, `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE`,
    * `DEFLATE_ERR_TRUNCATED` or another `DEFLATE_ERR_*` for a malformed
    * stream. An empty input is truncated. A window outside its array is
-   * `GZIP_ERR_WINDOW`, with nothing written; a negative `limit` panics
-   * (`decompressRange` answers it instead).
+   * `GZIP_ERR_WINDOW`, with nothing written. A negative `limit` panics: a
+   * caller contract, so a constant `limit`, or one behind the caller's own
+   * `limit >= 0` test, proves it at the call (`decompressRange` answers it
+   * instead).
    * Allocates nothing.
    *
    * @param src The array that holds the gzip data, one member or several.
@@ -445,11 +447,11 @@ export class GzipDecompressor {
    *   nothing; or `GZIP_ERR_WINDOW`.
    */
   decompress(src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 {
-    if (!gzipInside(src, off, len) || !gzipInside(out, at, 0)) {
-      return GZIP_ERR_WINDOW
-    }
     if (limit < 0) {
       panic("GzipDecompressor.decompress: a negative limit")
+    }
+    if (!gzipInside(src, off, len) || !gzipInside(out, at, 0)) {
+      return GZIP_ERR_WINDOW
     }
     return this.decompressRange(src, off, toI32(toI64(off) + toI64(len)), out, at, limit)
   }
@@ -542,7 +544,7 @@ export const gzipCompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, 
 
 /**
  * `GzipDecompressor.decompress`, building the decompressor for this call
- * alone.
+ * alone. A negative `limit` panics: a caller contract, as `decompress`'s is.
  *
  * @param src The array that holds the gzip data, one member or several.
  * @param off Where in `src` the first member starts.
@@ -553,8 +555,12 @@ export const gzipCompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, 
  * @returns The index in `out` one past the data's last byte, or a negative
  *   code, as `GzipDecompressor.decompress` answers.
  */
-export const gzipDecompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 =>
-  new GzipDecompressor().decompress(src, off, len, out, at, limit)
+export const gzipDecompress = (src: u8[], off: i32, len: i32, out: u8[], at: i32, limit: i32): i32 => {
+  if (limit < 0) {
+    panic("gzipDecompress: a negative limit")
+  }
+  return new GzipDecompressor().decompress(src, off, len, out, at, limit)
+}
 
 /**
  * A streaming gzip compressor, for a body that does not fit in one buffer:
@@ -1142,10 +1148,12 @@ export class GzipReader {
 
   /**
    * Copies up to `max` decoded bytes into `out` from `at` and answers how
-   * many (at least 1; `max` is at least 1), or `GZIP_NEED_INPUT` when it needs more input first,
+   * many (at least 1), or `GZIP_NEED_INPUT` when it needs more input first,
    * `GZIP_END` once the body has ended, or a negative error, after which it
    * answers that error again until `start`. A window outside `out` is
-   * `GZIP_ERR_WINDOW`, with nothing copied and the reader unchanged.
+   * `GZIP_ERR_WINDOW`, with nothing copied and the reader unchanged. A
+   * `max` below 1 panics: a caller contract, so a constant `max`, or one
+   * behind the caller's own `max >= 1` test, proves it at the call.
    *
    * @param out The caller's array the decoded bytes are copied into.
    * @param at Where in `out` they start.
@@ -1158,11 +1166,11 @@ export class GzipReader {
    *   which is not.
    */
   read(out: u8[], at: i32, max: i32): i32 {
-    if (!gzipInside(out, at, max)) {
-      return GZIP_ERR_WINDOW
-    }
     if (max < 1) {
       panic("GzipReader.read: room for no bytes")
+    }
+    if (!gzipInside(out, at, max)) {
+      return GZIP_ERR_WINDOW
     }
     if (this.phase < 0) {
       return this.phase

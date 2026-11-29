@@ -1,1 +1,2 @@
-cli-args: defaultValue(10): --limit is required, so a default would never be read
+api: cli-args: defaultValue(10): --limit is required, so a default would never be read
+Run 'api --help' for usage.

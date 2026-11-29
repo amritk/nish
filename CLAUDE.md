@@ -52,8 +52,13 @@ program it flips, and greps `docs/wp*.md`, `docs/MASTER_PLAN.md` and
 **`std/` line moves and panic proofs are pinned.** An edit that adds or
 removes lines in a `std/*.ts` file moves every `std/<file>.ts:LINE:COL` in
 `tests/link/*/expected.caps.json`, `tests/wordings/*.err` and
-`docs/reference/diagnostics/`: grep `std/<file>.ts:[0-9]` and regenerate them
-from the compiler's output in the same PR. A `nish:simd` access whose
+`docs/reference/diagnostics/`, the layout and panic-message pins in
+`tests/run.js` (`std/compress/deflate.ts:909:14: layout: ...`), and every
+`"module":"std/<file>.ts"` site's `"line"` and `"column"` in
+`tests/link/*/expected.panics`: grep `std/<file>.ts:[0-9]` and
+`"module":"std/<file>.ts"` across `tests/` and `docs/`, and regenerate them
+from the compiler's output in the same PR (`expected.panics` with
+`node tests/run.js <name> --update-link-goldens`). A `nish:simd` access whose
 lanes `bounds.ts` proves in range is recorded as a proven index site and an
 unguarded one as unproven (`src/attributes.ts`), so `std/` code a
 `--deny-panics` caller can reach uses only guarded ones.
@@ -134,6 +139,13 @@ runtime check. It holds a table id only for an object that is shared, kept in a
 collection or owned by the JS side, as `std/sqlite.ts` does (a use after
 close answers `MISUSE`). A bare `close()` is not the standard for a new
 module (`.claude/architecture.md` → "A `std/` resource").
+
+**Only a rise fails the instructions check.** `node bench/run.mjs
+--instructions --check` fails a row that rises past `bench/instructions.json`'s
+tolerance; a fall only prints a note, and `--instructions --update` locks the
+gain in. `--update` refuses a rise unless `--raise <row> --why <text>` names
+it, which records a `raises` entry; `scripts/instruction-raises.mjs` fails a
+raise with no entry.
 
 A public declaration of `std/` or `runtime/nish.d.ts` lands with a doc
 comment, a `@param` per parameter and a `@returns` for a non-`void` return:

@@ -1625,6 +1625,45 @@ const cliArgsMisuse = () => [
   },
 ]
 
+/** The changelog words of std-panics-downstream S7: cli-args answers its declaration and read mistakes and the streaming deflate calls answer DEFLATE_ERR_WINDOW where they panicked. The change's commit subject carries these words verbatim. */
+const S7_PANIC_REVIEW = "cli-args and deflate answer a Result where they panicked"
+const s7PanicReview = () => [
+  ...[
+    ["cli_args_mistake_sites", "NO_HANDLE"],
+    ["cli_args_misuse_argument_handle", "NO_HANDLE"],
+    ["cli_args_misuse_flag_handle", "NO_HANDLE"],
+    ["cli_args_misuse_spec", "NO_HANDLE"],
+    ["std_cli_args_misuse", "Cli.declarationError"],
+    ["std_cli_args_misuse_default", "Cli.declarationError"],
+    ["std_cli_args_misuse_negatable", "Cli.declarationError"],
+    ["std_cli_args_misuse_negation", "Cli.declarationError"],
+    ["std_cli_args_misuse_required", "Cli.declarationError"],
+  ].map(([name, what]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: S7_PANIC_REVIEW,
+    why: `the case reads \`${what}\` from nish/cli-args, which this change adds, so the seed's standard library has no such export and refuses it`,
+  })),
+  {
+    program: "tests/link/compress_stream_window/main.ts",
+    file: "exit",
+    changelog: S7_PANIC_REVIEW,
+    why: "the case imports DEFLATE_ERR_WINDOW from nish/compress/deflate, which this change exports, so the seed's standard library refuses it",
+  },
+  ...["cli-args.ll", "main.ll", "main.h"].map((file) => ({
+    program: "tests/link/std_cli_args_try/main.ts",
+    file,
+    changelog: S7_PANIC_REVIEW,
+    why: "std/cli-args.ts keeps its first declaration mistake and answers NO_HANDLE, PARSE_ERROR or an unset read where it panicked, so the `Cli` layout, the module's functions and the program's calls into them differ",
+  })),
+  {
+    program: "examples/api-cli/main.ts",
+    file: "main.h",
+    changelog: S7_PANIC_REVIEW,
+    why: "std/cli-args.ts's `Cli` gains the field that keeps its first declaration mistake, so the struct the header declares differs",
+  },
+]
+
 /** The changelog words of WP89 S3b, a module that exports its C bindings. */
 const EXPORTED_BINDINGS = "a module exports its C bindings"
 const exportedBindings = () =>
@@ -12011,6 +12050,9 @@ const WINDOW_FORWARD = "window contracts forward from free functions, arrow cons
 const WP80_BYTES_WINDOW = "byte getters check their window"
 const S7_HTTP_APP = "http-app builds without --allow-panics"
 
+/** The changelog words of std-panics-downstream S5: Sha256.update's refusals answer false and base64Encode answers null for an over-long array. The change's commit subject carries these words verbatim. */
+const S5_CRYPTO_BASE64 = "Sha256.update and base64Encode stop panicking"
+
 /** The changelog words of examples-strict S8c: the std/net QUIC and HTTP/3 modules and std/crypto/p256.ts that relay reaches answer or prove where they panicked. The change's commit subject carries these words verbatim. */
 const S8C_RELAY_STD = "relay's QUIC, HTTP/3 and P-256 std sites stop panicking"
 
@@ -13250,8 +13292,150 @@ const WRAP_CASTS_NET_PROGRAMS = [
   ["tests/link/net_http_server_timeouts/main.ts", ["quic-datagram.ll", "quic-recovery.ll", "quic-stream.ll"]],
 ]
 
+// WP96 S1: a caller contract may compare a parameter with a constant, so the
+// std/ contracts written that way are proven at their calls: the TLS
+// transport's read window, whose offset is a module const, and deflate's
+// level. The callee loses its slice panic, so tls-tcp.ll moves in every
+// program that reaches it, and callers that inline it, or a deflate level
+// check, lose the panic branch too.
+const CONSTANT_CONTRACTS = "caller contracts compare against a constant"
+const CONSTANT_CONTRACTS_DECLARED = [
+  {
+    file: "tls-tcp.ll",
+    changelog: CONSTANT_CONTRACTS,
+    why: "a module const offset now proves the TLS transport's read window non-negative, so its nish_panic_slice branch goes wherever nish/net/tls-tcp is reached",
+  },
+  ...["caller_contract_const_eq", "caller_contract_const_module", "caller_contract_const_proven"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: CONSTANT_CONTRACTS,
+    why: "a case new with this change whose contracts compare a parameter with a constant, which the reference does not prove, so it refuses the panic under the default",
+  })),
+  ...[
+    ["bench/crc32.ts", ["crc32.ll"]],
+    ["bench/http-app-carrier.ts", ["http-app-carrier.ll"]],
+    ["bench/std-compress-gzip.ts", ["std-compress-gzip.ll"]],
+    ["examples/relay/main.ts", ["relay.ll"]],
+    ["tests/link/httparena_entry/main.ts", ["main.ll"]],
+    ["tests/link/net_grpc/main.ts", ["client.ll", "rig.ll"]],
+    ["tests/link/net_grpc_interop/main.ts", ["net_grpc_client.ll", "rig.ll"]],
+    ["tests/link/net_handler_open/main.ts", ["main.ll"]],
+    ["tests/link/net_handler_overlong/main.ts", ["taken.ll"]],
+    ["tests/link/net_handler_refused/main.ts", ["taken.ll"]],
+    ["tests/link/net_handler_short/main.ts", ["taken.ll"]],
+    ["tests/link/net_handler_try_answers/main.ts", ["taken.ll"]],
+    ["tests/link/net_handler_unbegun/main.ts", ["taken.ll"]],
+    ["tests/link/net_http1_server/main.ts", ["harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http1_server_f64/main.ts", ["net_http1_server_harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http1_server_implicit_end/main.ts", ["main.ll"]],
+    ["tests/link/net_http1_server_send_body/main.ts", ["main.ll"]],
+    ["tests/link/net_http2_cleartext/main.ts", ["harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http2_tls/main.ts", ["harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http2_tls_f64/main.ts", ["net_http2_tls_harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_http3_server_listen_wide/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server/main.ts", ["main.ll"]],
+    ["tests/link/net_http_server_bad_limit/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_bad_param/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_bad_watch/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_caps/main.ts", ["net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_carriers/main.ts", ["client.ll"]],
+    ["tests/link/net_http_server_end_short/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_end_unstarted/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_foreign/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_fields/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_head/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_slots/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_tls/main.ts", ["client.ll", "main.ll"]],
+    ["tests/link/net_http_server_h1_tls_slots/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_tls_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_tls_wait/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h1_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2_connect/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2_head/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2_refused/main.ts", ["net_http_server_carriers_client.ll"]],
+    ["tests/link/net_http_server_h2_slots/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2c/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h2c_preface_release/main.ts", ["main.ll"]],
+    ["tests/link/net_http_server_h3_head/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h3_slots/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h3_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_h3_webtransport/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_lifecycle/main.ts", ["net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_matrix/main.ts", ["net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_start_fields/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_start_length/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_start_refused/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_start_status/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_start_twice/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_steps/main.ts", ["main.ll", "net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_stream/main.ts", ["client.ll"]],
+    ["tests/link/net_http_server_take_none/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_timeouts/main.ts", ["net_http_server_carriers_client.ll", "rows.ll"]],
+    ["tests/link/net_http_server_trailers_after_end/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_trailers_ended/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_trailers_fields/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_trailers_h1/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_trailers_h3/main.ts", ["net_http_server_carriers_client.ll"]],
+    ["tests/link/net_http_server_trailers_short/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_trailers_unstarted/main.ts", ["taken-h2c.ll", "taken.ll"]],
+    ["tests/link/net_http_server_unbegun/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_wait_tls/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_write_long/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_write_unstarted/main.ts", ["taken.ll"]],
+    ["tests/link/net_http_server_write_window/main.ts", ["taken.ll"]],
+    ["tests/link/net_interop_server/main.ts", ["client.ll", "net_http1_server_harness.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_interop_server_f64/main.ts", ["net_http1_server_harness.ll", "net_interop_server_client.ll", "net_tls_record_tcp_harness.ll"]],
+    ["tests/link/net_loopback/main.ts", ["net_http1_server_harness.ll", "net_tls_record_tcp_harness.ll", "tcp.ll"]],
+    ["tests/link/net_loopback_f64/main.ts", ["net_http1_server_harness.ll", "net_tls_record_tcp_harness.ll", "tcp.ll"]],
+    ["tests/link/net_quic_listener/main.ts", ["checks.ll"]],
+    ["tests/link/net_quic_listener_f64/main.ts", ["checks.ll"]],
+    ["tests/link/net_relay/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_hello/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_idle/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_path/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_per_peer/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_pool/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_rate/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_sessions/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_spare/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_bad_stats/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_f64/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_forged/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_relay_soak/main.ts", ["grants.ll", "relay.ll"]],
+    ["tests/link/net_serve_queued_wait/main.ts", ["main.ll"]],
+    ["tests/link/net_static/main.ts", ["client.ll", "main.ll"]],
+    ["tests/link/net_tls_memory/main.ts", ["checks.ll"]],
+    ["tests/link/net_tls_memory_f64/main.ts", ["net_tls_memory_checks.ll"]],
+    ["tests/link/net_tls_p256/main.ts", ["main.ll"]],
+    ["tests/link/net_tls_record_tcp/main.ts", ["harness.ll"]],
+    ["tests/link/net_tls_record_tcp_f64/main.ts", ["harness.ll"]],
+    ["tests/link/net_tls_resume/main.ts", ["tcp.ll"]],
+    ["tests/link/net_tls_resume_f64/main.ts", ["tcp.ll"]],
+    ["tests/link/net_tls_wipes/main.ts", ["checks.ll"]],
+    ["tests/link/net_tls_wipes_f64/main.ts", ["checks.ll"]],
+    ["tests/link/net_upstream/main.ts", ["main.ll"]],
+    ["tests/link/std_base64_f64/main.ts", ["main.ll"]],
+    ["tests/link/std_host_game/main.ts", ["main.ll"]],
+    ["tests/link/std_postgres_async_flat/main.ts", ["main.ll"]],
+    ["tests/link/std_postgres_tls/main.ts", ["main.ll"]],
+    ["tests/link/std_term_pixels_f64/main.ts", ["main.ll"]],
+    ["tests/link/tfb_async_db/main.ts", ["async-db-server.ll", "backend.ll", "db-server.ll", "main.ll"]],
+    ["tests/link/tfb_db/main.ts", ["db-server.ll", "main.ll"]],
+    ["tests/link/tfb_entry/main.ts", ["harness.ll", "main.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: CONSTANT_CONTRACTS,
+      why: "the module inlines a call into the TLS transport's read or a deflate level check, whose constant-compared contract is now proven, so its panic branch goes",
+    })),
+  ),
+]
+
 const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
+  ...CONSTANT_CONTRACTS_DECLARED,
   // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
   ...["json-value.ll", "main.ll"].map((file) => ({
     program: "tests/link/json_s3_no_panic/main.ts",
@@ -16255,6 +16439,7 @@ const DECLARED = [
   ...misusePanic(),
   ...gzipWindow(),
   ...cliArgsMisuse(),
+  ...s7PanicReview(),
   ...ownedHandles(),
   ...storageIndex(),
   ...arenaStrict(),
@@ -27009,6 +27194,99 @@ const DECLARED = [
       why: "Http3Connection.readHeader's never-taken window guard fails the connection instead of answering a zero header, so http3.ll gains the fail call and every module declaring readHeader loses its readonly this",
     }))
   ),
+  {
+    program: "bench/std-base64-encode.ts",
+    file: "std-base64-encode.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers string | null, so the bench narrows its answer with === null before it compares it, and base64Encode's body is the shared base64EncodeGroups loop",
+  },
+  ...["base64.ll", "hkdf.ll", "hmac.ll", "main.ll"].map((file) => ({
+    program: "tests/link/crypto_hkdf_sha256_default/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; the reference builds it against its own std/base64.ts and std/crypto/sha256.ts, whose base64Encode answers a string and whose Sha256.update panics, so base64.ll, the Sha256 methods hmac.ll and hkdf.ll declare, and main.ll's narrowing of base64Encode's null differ",
+  })),
+  ...["base64.ll", "main.ll"].map((file) => ({
+    program: "tests/link/std_base64_encode_default/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers null for an over-long array and shares base64EncodeGroups with base64EncodeInto and base64EncodeIfFits, so base64.ll differs, and main.ll narrows the null with !== null",
+  })),
+  {
+    program: "tests/link/std_base64_two_modules/main.ts",
+    file: "main.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64Encode answers string | null, so checkBoth narrows its answer with !== null before comparing it",
+  },
+  ...["main.ll"].map((file) => ({
+    program: "tests/link/crypto_sha256_update_proven/main.ts",
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; the reference builds it against the 0.50.0 seed's std/crypto/sha256.ts, whose Sha256 has no tryUpdate and whose update panics, so the Sha256 methods main.ll declares differ",
+  })),
+  {
+    program: "bench/postgres/main.ts",
+    file: "scram.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update's two refusals answer false in place of panicking, so the Sha256 methods scram.ll declares and the module after them move",
+  },
+  {
+    program: "bench/http1-conn/main.ts",
+    file: "rsa-sign.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update's two refusals answer false in place of panicking; rsa-sign.ts hashes through Sha256, and the candidate writes rsa-sign.ll for this bench where the reference does not",
+  },
+  ...[
+    "tests/link/crypto_hmac_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_hmac_sha256_window/main.ts",
+    "tests/link/crypto_sha256_update_after_digest/main.ts",
+    "tests/link/crypto_sha256_window/main.ts",
+    "tests/link/crypto_sha256_window_wrap/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update and HmacSha256.update answer a boolean in place of void, so the program prints that answer in a template literal; the reference's update is void, and it refuses the void hole",
+  })),
+  {
+    program: "tests/link/net_quic_reset_token_window/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; quicConnResetTokenInto answers a boolean, and the reference's answers void, so it refuses the boolean binding",
+  },
+  {
+    program: "tests/link/net_tls_transcript_refused/main.ts",
+    file: "exit",
+    changelog: S5_CRYPTO_BASE64,
+    why: "a test program new with this change; it calls TlsTranscript.refused, which the reference's std/net/tls/schedule.ts does not have",
+  },
+  {
+    program: "tests/link/std_base64_negative_length/main.ts",
+    file: "main.ll",
+    changelog: S5_CRYPTO_BASE64,
+    why: "base64EncodedLength answers -1 for a negative length in place of panicking, so main.ll declares it with the attributes of a function that returns and writes nothing, and its attribute groups renumber",
+  },
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http1_server_checked/main.ts",
+    "tests/link/net_tls_record_pool_spent/main.ts",
+  ].map((program) => ({
+    program,
+    file: "main.h",
+    changelog: S5_CRYPTO_BASE64,
+    why: "TlsTranscript gains its wasRefused flag, laid out after the hashers with hashLength, so the struct the header declares for it changes",
+  })),
+  ...[
+    ["bench/http1-conn/main.ts", "hkdf.ll"],
+    ["tests/link/net_serve_idle_record/main.ts", "rsa-sign.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "hkdf.ll"],
+    ["tests/link/net_serve_rss_flat/main.ts", "rsa-sign.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S5_CRYPTO_BASE64,
+    why: "Sha256.update and updateAll answer a boolean in place of void, so the Sha256 methods this module declares change; a --no-sidecars run compares these wasm32 programs' modules",
+  })),
 ]
 
 /**

@@ -214,6 +214,7 @@ const RECOGNIZERS = {
   wasiLinks: /^(skipped: )?link\/(?!thread_mutex_counter:)\w+: (the `--profile wasi` build|no WASI sysroot)/,
   wasmHost: /^(wasm-host: |wasm-ld not installed)/,
   stdPanics: /^std-panics: /,
+  downstreamReport: /^std: a downstream program's /,
   persist: /^persist: /,
   wasmPages: /^page-frame: /,
   sizeBudgets: /^wasm-size: /,

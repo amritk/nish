@@ -398,7 +398,7 @@ const quicConnResetTokenInto: (
   length: i32,
   out: u8[],
   outAt: i32,
-) => void
+) => boolean
 ```
 
 <scalar-field name="mac" type="HmacSha256Scratch" required>
@@ -440,6 +440,13 @@ Where the 16-byte token goes; bytes that would fall past its end are not written
 <scalar-field name="outAt" type="i32" required>
 
 Where in `out` the token starts.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once the token is written; `false`, writing nothing, when
+  `cid[at .. at + length)` lies outside `cid`.
 
 </scalar-field>
 
