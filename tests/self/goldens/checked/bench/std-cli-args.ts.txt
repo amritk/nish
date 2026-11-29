@@ -860,15 +860,16 @@ function Cli.helpOf(this: Cli, c: CommandRec, style: Style): string -> @nish.Cli
   callee +67:12 HelpMenu.text -> @nish.HelpMenu.text
 function Cli.helpText(this: Cli, handle: i32, style: Style): string -> @nish.Cli.helpText [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.Cli.helpOf
+  sharedWrite: via nish.Cli.keep
   escaping: handle
-  calls: nish.Cli.commandAt nish.Cli.helpOf
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.Cli.commandAt#0 nish.Cli.helpOf#0
+  calls: nish.Cli.commandAt nish.Cli.helpOf nish.Cli.keep
+  pointer this: size=112 writesThrough=true captured=false passedTo=nish.Cli.commandAt#0 nish.Cli.keep#0 nish.Cli.helpOf#0
   pointer style: size=88 writesThrough=true captured=true passedTo=nish.Cli.helpOf#2
   stackSites=0 stackLocals=0
   local +0:11 c: Result<CommandRec, string> (const)
   callee +0:15 Cli.commandAt -> @nish.Cli.commandAt
-  callee +4:12 Cli.helpOf -> @nish.Cli.helpOf
+  callee +2:7 Cli.keep -> @nish.Cli.keep
+  callee +5:12 Cli.helpOf -> @nish.Cli.helpOf
 function HelpRow.constructor(this: HelpRow, section: string, label: string, meta: string, text: string): void -> @nish.HelpRow.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: label meta section text
