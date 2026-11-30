@@ -159,4 +159,5 @@ export const hostVisible = (mode: BuildMode, exported: boolean, isEntry: boolean
  * enters such a function knowing nothing when no call in the program reaches it
  * (`src/ranges.ts`), so it proves at least what the open build does.
  */
-export const openWorldVisible = (mode: BuildMode, exported: boolean): boolean => exported || mode.everySymbolPublic
+export const openWorldVisible = (mode: BuildMode, exported: boolean): boolean =>
+  exported || mode.everySymbolPublic
