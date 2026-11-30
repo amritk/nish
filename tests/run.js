@@ -13868,11 +13868,13 @@ int main(void) {
       )
     }
 
-    // The page cache the adapter installs keeps its largest key at the
-    // database's end across B-tree splits that swap page numbers through the
-    // lock-byte page's key, so a commit's truncate scans only the slots past
-    // the end, not the whole hash table: tests/runtime/sqlite-pcache-test.c
-    // is one unit with the adapter and reads pcache1's own `iMaxKey`.
+    // The page cache the adapter installs, the default one behind a handle of
+    // its own, keeps a bound on its keys that comes back to the database's end
+    // after B-tree splits swap page numbers through the lock-byte page's key,
+    // so a commit's truncate, with nothing to drop, never reaches pcache1 and
+    // its whole-table scan; a truncate with pages to drop still drops them.
+    // tests/runtime/sqlite-pcache-test.c is one unit with the adapter and
+    // records, under it, which keys the default cache holds.
     {
       const exe = path.join(sqDir, "pcache-park")
       const db = path.join(sqDir, "pcache-park.db")
@@ -13895,8 +13897,8 @@ int main(void) {
       )
       const ran = built.status === 0 ? spawnSync(exe, [db], { encoding: "utf8" }) : null
       check(
-        "sqlite-link: after every commit of random index keys the page cache's largest key is the database's last page, though splits parked pages past it",
-        ran !== null && ran.status === 0 && Number(ran.stdout) > 0,
+        "sqlite-link: a commit's truncate after random index keys never reaches pcache1, though splits parked pages past the end, and a rollback's still drops its pages",
+        ran !== null && ran.status === 0 && /^\d+ \d+ \d+\n$/.test(ran.stdout),
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
     }

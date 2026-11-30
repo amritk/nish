@@ -1,53 +1,230 @@
-/* The page cache nish-sqlite.c installs keeps its largest key at the
- * database's end across B-tree splits (runtime/sqlite/nish-sqlite.c, "SQLite's
- * page cache, pcache1, with its largest key kept honest").
+/* The page cache nish-sqlite.c installs passes a truncate on only when there
+ * are pages to drop, and its bound on the cache's keys comes back down to the
+ * database's end after B-tree splits (runtime/sqlite/nish-sqlite.c, "SQLite's
+ * page cache, pcache1, behind a wrapper").
  *
  * One unit with the adapter, as the adapter is one unit with the amalgamation,
- * so the test reads pcache1's own `iMaxKey`. It writes keys in random order to
- * an index, so splits hand out page numbers out of order and swap them through
- * the lock-byte page's key, and after every commit checks that no key above
- * the database's last page is left: one would make the next commit's truncate
- * scan the whole hash table. Exit 0 when every commit holds, with the number
- * of commits whose split parked a page (above zero, or the test proved
- * nothing) on stdout; any other exit names the step that failed. */
+ * so the test reads the adapter's own handle and slips a recording layer
+ * between the adapter and the default cache. The layer keeps which page holds
+ * each key, learned only through the default cache's public methods. The test
+ * writes keys in random order to an index, so splits hand out page numbers out
+ * of order and swap them through the lock-byte page's key, and every tenth
+ * transaction grows the database and rolls back, so truncates with pages to
+ * drop happen too. After every truncate no key at or above its limit may be
+ * left (a skipped truncate that should have dropped a page fails here); a
+ * commit's truncate, which has nothing to drop, must not reach pcache1 (there
+ * it would scan the whole table after a split); and after every transaction
+ * the adapter's bound must cover every key and may not pass the database's
+ * last page. Exit 0 with "parks skipped dropped" on stdout, each above zero or the
+ * test proved nothing; any other exit names the step that failed. */
 
 #include "nish-sqlite.c"
 
 #include <stdio.h>
 
-/* The adapter's methods, wrapped once more to count the rekeys that park a
- * page above every other key: proof that the test made splits swap. */
-static sqlite3_pcache_methods2 adapter;
-static int parked;
+#define KEYS (1u << 19) /* above the lock-byte page's key at 4 KiB pages */
 
-static void counting_rekey(sqlite3_pcache *p, sqlite3_pcache_page *page, unsigned int from, unsigned int to) {
-  if (to > ((PCache1 *)p)->iMaxKey) parked++;
+typedef struct recorded {
+  sqlite3_pcache *base;
+  sqlite3_pcache_page *at[KEYS]; /* the page holding each key, NULL for none */
+  int count;
+} recorded;
+
+static sqlite3_pcache_methods2 below; /* the default cache's methods */
+static recorded *caches[8];
+static nishsqlite_pcache *handles[8]; /* the adapter's handles, as SQLite sees them */
+static sqlite3_pcache_methods2 adapter;
+static int parks, skipped, dropped, failed;
+static int committing; /* inside a COMMIT, whose truncate never has pages to drop */
+
+static void fail(int step) {
+  if (!failed) failed = step;
+}
+
+static recorded *find(sqlite3_pcache *base) {
+  for (int i = 0; i < 8; i++) {
+    if (caches[i] != NULL && caches[i]->base == base) return caches[i];
+  }
+  fail(20);
+  return NULL;
+}
+
+static void hold(recorded *r, unsigned int key, sqlite3_pcache_page *page) {
+  if (r == NULL) return;
+  if (key >= KEYS) {
+    fail(21);
+    return;
+  }
+  if (r->at[key] == NULL && page != NULL) r->count++;
+  if (r->at[key] != NULL && page == NULL) r->count--;
+  r->at[key] = page;
+}
+
+static unsigned int highest(recorded *r) {
+  for (unsigned int key = KEYS - 1; key > 0; key--) {
+    if (r->at[key] != NULL) return key;
+  }
+  return 0;
+}
+
+/* The recording layer, under the adapter. */
+static sqlite3_pcache *rec_create(int size, int extra, int purgeable) {
+  sqlite3_pcache *base = below.xCreate(size, extra, purgeable);
+  if (base == NULL) return NULL;
+  for (int i = 0; i < 8; i++) {
+    if (caches[i] == NULL) {
+      caches[i] = calloc(1, sizeof(recorded));
+      if (caches[i] != NULL) caches[i]->base = base;
+      return base;
+    }
+  }
+  fail(22);
+  return base;
+}
+
+static sqlite3_pcache_page *rec_fetch(sqlite3_pcache *p, unsigned int key, int create) {
+  sqlite3_pcache_page *page = below.xFetch(p, key, create);
+  if (page != NULL) {
+    recorded *r = find(p);
+    hold(r, key, page);
+    /* A page pcache1 recycled from another key left that key. */
+    if (r != NULL && r->count != below.xPagecount(p)) {
+      for (unsigned int k = 1; k < KEYS; k++) {
+        if (k != key && r->at[k] == page) hold(r, k, NULL);
+      }
+    }
+  }
+  return page;
+}
+
+static void rec_unpin(sqlite3_pcache *p, sqlite3_pcache_page *page, int discard) {
+  if (discard) {
+    recorded *r = find(p);
+    for (unsigned int k = 1; r != NULL && k < KEYS; k++) {
+      if (r->at[k] == page) hold(r, k, NULL);
+    }
+  }
+  below.xUnpin(p, page, discard);
+}
+
+static void rec_rekey(sqlite3_pcache *p, sqlite3_pcache_page *page, unsigned int from, unsigned int to) {
+  below.xRekey(p, page, from, to);
+  recorded *r = find(p);
+  hold(r, from, NULL);
+  hold(r, to, page);
+}
+
+static void rec_truncate(sqlite3_pcache *p, unsigned int limit) {
+  recorded *r = find(p);
+  int before = r != NULL ? r->count : 0;
+  below.xTruncate(p, limit);
+  for (unsigned int key = limit; r != NULL && key < KEYS; key++) hold(r, key, NULL);
+  if (r != NULL && r->count < before) dropped++;
+}
+
+static void rec_shrink(sqlite3_pcache *p) {
+  (void)p;
+  fail(24); /* would drop pages this layer can't see */
+}
+
+static void rec_destroy(sqlite3_pcache *p) {
+  for (int i = 0; i < 8; i++) {
+    if (caches[i] != NULL && caches[i]->base == p) {
+      free(caches[i]);
+      caches[i] = NULL;
+    }
+  }
+  below.xDestroy(p);
+}
+
+/* Over the adapter: count parks and skips, and check every truncate. */
+static sqlite3_pcache *over_create(int size, int extra, int purgeable) {
+  sqlite3_pcache *p = adapter.xCreate(size, extra, purgeable);
+  for (int i = 0; p != NULL && i < 8; i++) {
+    if (handles[i] == NULL) {
+      handles[i] = (nishsqlite_pcache *)p;
+      return p;
+    }
+  }
+  if (p != NULL) fail(22);
+  return p;
+}
+
+static void over_rekey(sqlite3_pcache *p, sqlite3_pcache_page *page, unsigned int from, unsigned int to) {
+  if (to > ((nishsqlite_pcache *)p)->bound) parks++;
   adapter.xRekey(p, page, from, to);
 }
 
-static unsigned int max_key(sqlite3 *db) {
-  Pager *pager = sqlite3BtreePager(db->aDb[0].pBt);
-  return ((PCache1 *)pager->pPCache->pCache)->iMaxKey;
+static void over_truncate(sqlite3_pcache *p, unsigned int limit) {
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  recorded *r = find(c->base);
+  if (limit > c->bound) {
+    skipped++;
+  } else if (committing && r != NULL && highest(r) < limit) {
+    fail(25); /* passed on to pcache1, which may scan its whole table, for nothing */
+  }
+  adapter.xTruncate(p, limit);
+  if (r != NULL && highest(r) >= limit) fail(23);
 }
 
-static unsigned int page_count(sqlite3 *db) {
+static void over_destroy(sqlite3_pcache *p) {
+  for (int i = 0; i < 8; i++) {
+    if (handles[i] == (nishsqlite_pcache *)p) handles[i] = NULL;
+  }
+  adapter.xDestroy(p);
+}
+
+static long long one(sqlite3 *db, const char *sql) {
   sqlite3_stmt *st = NULL;
-  unsigned int n = 0;
-  if (sqlite3_prepare_v2(db, "PRAGMA page_count", -1, &st, NULL) == SQLITE_OK && sqlite3_step(st) == SQLITE_ROW) {
-    n = (unsigned int)sqlite3_column_int64(st, 0);
+  long long n = -1;
+  if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) == SQLITE_OK && sqlite3_step(st) == SQLITE_ROW) {
+    n = sqlite3_column_int64(st, 0);
   }
   sqlite3_finalize(st);
   return n;
 }
 
+/* Every live handle's bound against its recorded keys and the main
+ * database's last page, and the recorded keys against the default cache's
+ * own page count. */
+static int check(sqlite3 *db) {
+  unsigned int last = (unsigned int)one(db, "PRAGMA page_count");
+  for (int i = 0; i < 8; i++) {
+    nishsqlite_pcache *c = handles[i];
+    if (c == NULL) continue;
+    recorded *r = find(c->base);
+    if (r == NULL) return 15;
+    if (r->count != below.xPagecount(c->base)) return 16;
+    if (c->bound < highest(r)) return 17;
+    if (c->bound > last) {
+      fprintf(stderr, "bound %u past the last page %u\n", c->bound, last);
+      return 10;
+    }
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (argc != 2) return 2;
   /* Before SQLite starts, as the adapter's own install is. */
-  static sqlite3_pcache_methods2 counting;
-  if (sqlite3_config(SQLITE_CONFIG_GETPCACHE2, &adapter) != SQLITE_OK || adapter.xRekey != nishsqlite_pcache_rekey) return 13;
-  counting = adapter;
-  counting.xRekey = counting_rekey;
-  if (sqlite3_config(SQLITE_CONFIG_PCACHE2, &counting) != SQLITE_OK) return 14;
+  if (sqlite3_config(SQLITE_CONFIG_GETPCACHE2, &adapter) != SQLITE_OK || adapter.xRekey != nishsqlite_pcache_rekey) {
+    return 13;
+  }
+  below = nishsqlite_pcache_base;
+  nishsqlite_pcache_base.xCreate = rec_create;
+  nishsqlite_pcache_base.xFetch = rec_fetch;
+  nishsqlite_pcache_base.xUnpin = rec_unpin;
+  nishsqlite_pcache_base.xRekey = rec_rekey;
+  nishsqlite_pcache_base.xTruncate = rec_truncate;
+  nishsqlite_pcache_base.xShrink = rec_shrink;
+  nishsqlite_pcache_base.xDestroy = rec_destroy;
+  static sqlite3_pcache_methods2 over;
+  over = adapter;
+  over.xCreate = over_create;
+  over.xRekey = over_rekey;
+  over.xTruncate = over_truncate;
+  over.xDestroy = over_destroy;
+  if (sqlite3_config(SQLITE_CONFIG_PCACHE2, &over) != SQLITE_OK) return 14;
   sqlite3 *db = NULL;
   if (sqlite3_open(argv[1], &db) != SQLITE_OK) return 3;
   if (sqlite3_exec(db,
@@ -58,22 +235,33 @@ int main(int argc, char **argv) {
   }
   sqlite3_stmt *ins = NULL;
   if (sqlite3_prepare_v2(db, "INSERT INTO t(k) VALUES (randomblob(48))", -1, &ins, NULL) != SQLITE_OK) return 5;
-  for (int commit = 0; commit < 400; commit++) {
+  long long kept = 0;
+  for (int txn = 0; txn < 400; txn++) {
+    int undo = txn % 10 == 9;
+    int n = undo ? 2000 : 50;
     if (sqlite3_exec(db, "BEGIN", NULL, NULL, NULL) != SQLITE_OK) return 6;
-    for (int row = 0; row < 50; row++) {
+    for (int row = 0; row < n; row++) {
       if (sqlite3_step(ins) != SQLITE_DONE || sqlite3_reset(ins) != SQLITE_OK) return 7;
     }
-    /* Inside the transaction a split may have parked a page and moved it
-     * back: the parked key never outlives the split. */
-    if (max_key(db) > page_count(db)) return 8;
-    if (sqlite3_exec(db, "COMMIT", NULL, NULL, NULL) != SQLITE_OK) return 9;
-    if (max_key(db) > page_count(db)) {
-      fprintf(stderr, "commit %d: largest key %u past the last page %u\n", commit, max_key(db), page_count(db));
-      return 10;
+    committing = !undo;
+    if (sqlite3_exec(db, undo ? "ROLLBACK" : "COMMIT", NULL, NULL, NULL) != SQLITE_OK) return 9;
+    committing = 0;
+    if (!undo) kept += n;
+    int bad = failed ? failed : check(db);
+    if (bad) {
+      fprintf(stderr, "transaction %d: step %d\n", txn, bad);
+      return bad;
     }
+    if (one(db, "SELECT count(*) FROM t") != kept) return 18;
   }
   sqlite3_finalize(ins);
+  sqlite3_stmt *st = NULL;
+  if (sqlite3_prepare_v2(db, "PRAGMA integrity_check", -1, &st, NULL) != SQLITE_OK || sqlite3_step(st) != SQLITE_ROW ||
+      strcmp((const char *)sqlite3_column_text(st, 0), "ok") != 0) {
+    return 19;
+  }
+  sqlite3_finalize(st);
   if (sqlite3_close(db) != SQLITE_OK) return 11;
-  printf("%d\n", parked);
-  return parked > 0 ? 0 : 12;
+  printf("%d %d %d\n", parks, skipped, dropped);
+  return parks > 0 && skipped > 0 && dropped > 0 ? 0 : 12;
 }
