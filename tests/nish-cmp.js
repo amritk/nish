@@ -12063,6 +12063,9 @@ const S8C_RELAY_STD = "relay's QUIC, HTTP/3 and P-256 std sites stop panicking"
 /** The changelog words of WP80 S9: the std/net HTTP answer methods, router and codec windows answer codes or refuse at build time. The change's commit subject carries these words verbatim. */
 const S9_HTTP_PANICS = "http panics become Results"
 
+/** WP80 S12's release-note words, lower-case after the first word so they match the capitalised subject. */
+const S12_ROUTE_HANDLES = "route handles"
+
 /**
  * examples-strict S8c's IR moves, one entry a module the change edits: each
  * names the module's own file, so it covers that module in every program that
@@ -27577,6 +27580,12 @@ const DECLARED = [
     file: "main.ll",
     changelog: S9_HTTP_PANICS,
     why: "Router.use answers a boolean in place of void, so its declaration in the program's module changes",
+  },
+  {
+    program: "tests/link/net_router_checked/main.ts",
+    file: "main.h",
+    changelog: S12_ROUTE_HANDLES,
+    why: "Router.addRoute answers a RouteHandle, so the program's header declares struct RouteHandle and every struct after it moves",
   },
   ...[
     "tests/link/net_handler_overlong/main.ts",

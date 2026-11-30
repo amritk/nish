@@ -6710,15 +6710,12 @@ struct HttpRequest (class) size=160 align=8 exported
   constructor -> @nish.HttpRequest.constructor
   method methodIs -> @nish.HttpRequest.methodIs
   method pathIs -> @nish.HttpRequest.pathIs
-  method paramStart -> @nish.HttpRequest.paramStart
-  method paramEnd -> @nish.HttpRequest.paramEnd
   method paramIs -> @nish.HttpRequest.paramIs
   method param -> @nish.HttpRequest.param
   method paramDecimal -> @nish.HttpRequest.paramDecimal
   method tryParamStart -> @nish.HttpRequest.tryParamStart
   method tryParamEnd -> @nish.HttpRequest.tryParamEnd
   method tryParamDecimal -> @nish.HttpRequest.tryParamDecimal
-  method paramBound -> @nish.HttpRequest.paramBound
   method tryParamBound -> @nish.HttpRequest.tryParamBound
   method paramAt -> @nish.HttpRequest.paramAt
   method paramFault -> @nish.HttpRequest.paramFault
@@ -6727,11 +6724,8 @@ struct HttpRequest (class) size=160 align=8 exported
   method queryIndex -> @nish.HttpRequest.queryIndex
   method queryScan -> @nish.HttpRequest.queryScan
   method header -> @nish.HttpRequest.header
-  method valueStart -> @nish.HttpRequest.valueStart
-  method valueEnd -> @nish.HttpRequest.valueEnd
   method tryValueStart -> @nish.HttpRequest.tryValueStart
   method tryValueEnd -> @nish.HttpRequest.tryValueEnd
-  method valueBound -> @nish.HttpRequest.valueBound
   method tryValueBound -> @nish.HttpRequest.tryValueBound
   method valueAt -> @nish.HttpRequest.valueAt
   method valueFault -> @nish.HttpRequest.valueFault
@@ -6897,49 +6891,42 @@ function HttpRequest.pathIs(this: HttpRequest, path: string): boolean -> @nish.H
   pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 handlerSpanIs -> @nish.handlerSpanIs
-function HttpRequest.paramStart(this: HttpRequest, k: i32): i32 -> @nish.HttpRequest.paramStart [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: k
-  calls: nish.HttpRequest.paramBound
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramBound#0
-  stackSites=0 stackLocals=0
-  callee +0:12 HttpRequest.paramBound -> @nish.HttpRequest.paramBound
-function HttpRequest.paramEnd(this: HttpRequest, k: i32): i32 -> @nish.HttpRequest.paramEnd [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: k
-  calls: nish.HttpRequest.paramBound
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramBound#0
-  stackSites=0 stackLocals=0
-  callee +0:12 HttpRequest.paramBound -> @nish.HttpRequest.paramBound
 function HttpRequest.paramIs(this: HttpRequest, k: i32, text: string): boolean -> @nish.HttpRequest.paramIs [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k text
-  calls: nish.HttpRequest.paramBound nish.handlerSpanIs
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramBound#0 nish.HttpRequest.paramBound#0
+  calls: nish.HttpRequest.paramAt nish.handlerSpanIs
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramAt#0 nish.HttpRequest.paramAt#0
   stackSites=0 stackLocals=0
-  callee +0:12 handlerSpanIs -> @nish.handlerSpanIs
-  callee +0:37 HttpRequest.paramBound -> @nish.HttpRequest.paramBound
-  callee +0:71 HttpRequest.paramBound -> @nish.HttpRequest.paramBound
+  local +0:11 start: i32 (const)
+  callee +0:24 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
+  local +1:11 end: i32 (const)
+  callee +1:22 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
+  callee +2:38 handlerSpanIs -> @nish.handlerSpanIs
 function HttpRequest.param(this: HttpRequest, k: i32, out: u8[]): i32 -> @nish.HttpRequest.param [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.routerDecode
   escaping: k
-  calls: nish.HttpRequest.paramBound nish.routerDecode
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramBound#0 nish.HttpRequest.paramBound#0
+  calls: nish.HttpRequest.paramAt nish.routerDecode
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramAt#0 nish.HttpRequest.paramAt#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.routerDecode#3
   stackSites=0 stackLocals=0
-  callee +0:12 routerDecode -> @nish.routerDecode
-  callee +0:36 HttpRequest.paramBound -> @nish.HttpRequest.paramBound
-  callee +0:70 HttpRequest.paramBound -> @nish.HttpRequest.paramBound
+  local +0:11 start: i32 (const)
+  callee +0:24 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
+  local +1:11 end: i32 (const)
+  callee +1:22 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
+  local +2:11 head: u8[] (const)
+  callee +6:12 routerDecode -> @nish.routerDecode
 function HttpRequest.paramDecimal(this: HttpRequest, k: i32): i32 -> @nish.HttpRequest.paramDecimal [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k
-  calls: nish.HttpRequest.paramBound nish.handlerDecimal
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramBound#0 nish.HttpRequest.paramBound#0
+  calls: nish.HttpRequest.paramAt nish.handlerDecimal
+  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramAt#0 nish.HttpRequest.paramAt#0
   stackSites=0 stackLocals=0
-  callee +0:12 handlerDecimal -> @nish.handlerDecimal
-  callee +0:38 HttpRequest.paramBound -> @nish.HttpRequest.paramBound
-  callee +0:72 HttpRequest.paramBound -> @nish.HttpRequest.paramBound
+  local +0:11 start: i32 (const)
+  callee +0:24 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
+  local +1:11 end: i32 (const)
+  callee +1:22 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
+  callee +5:12 handlerDecimal -> @nish.handlerDecimal
 function HttpRequest.tryParamStart(this: HttpRequest, k: i32): Result<i32, string> -> @nish.HttpRequest.tryParamStart [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: k
@@ -6965,15 +6952,6 @@ function HttpRequest.tryParamDecimal(this: HttpRequest, k: i32): Result<i32, str
   local +4:11 end: Result<i32, string> (const)
   callee +4:17 HttpRequest.tryParamBound -> @nish.HttpRequest.tryParamBound
   callee +8:15 handlerDecimal -> @nish.handlerDecimal
-function HttpRequest.paramBound(this: HttpRequest, k: i32, side: i32): i32 -> @nish.HttpRequest.paramBound [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  escaping: k side
-  calls: nish.HttpRequest.paramAt nish.HttpRequest.paramFault nish_arena_mark nish_arena_release nish_panic
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.paramAt#0 nish.HttpRequest.paramFault#0
-  stackSites=0 stackLocals=0
-  local +0:11 bound: i32 (const)
-  callee +0:24 HttpRequest.paramAt -> @nish.HttpRequest.paramAt
-  callee +3:13 HttpRequest.paramFault -> @nish.HttpRequest.paramFault
 function HttpRequest.tryParamBound(this: HttpRequest, k: i32, side: i32): Result<i32, string> -> @nish.HttpRequest.tryParamBound [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: k side
@@ -7046,20 +7024,6 @@ function HttpRequest.header(this: HttpRequest, name: string): i32 -> @nish.HttpR
   local +0:9 at: i32 (let)
   local +1:14 i: i32 (let)
   callee +2:11 handlerSpanIs -> @nish.handlerSpanIs
-function HttpRequest.valueStart(this: HttpRequest, i: i32): i32 -> @nish.HttpRequest.valueStart [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: i
-  calls: nish.HttpRequest.valueBound
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.valueBound#0
-  stackSites=0 stackLocals=0
-  callee +0:12 HttpRequest.valueBound -> @nish.HttpRequest.valueBound
-function HttpRequest.valueEnd(this: HttpRequest, i: i32): i32 -> @nish.HttpRequest.valueEnd [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: i
-  calls: nish.HttpRequest.valueBound
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.valueBound#0
-  stackSites=0 stackLocals=0
-  callee +0:12 HttpRequest.valueBound -> @nish.HttpRequest.valueBound
 function HttpRequest.tryValueStart(this: HttpRequest, i: i32): Result<i32, string> -> @nish.HttpRequest.tryValueStart [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: i
@@ -7074,15 +7038,6 @@ function HttpRequest.tryValueEnd(this: HttpRequest, i: i32): Result<i32, string>
   pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.tryValueBound#0
   stackSites=0 stackLocals=0
   callee +0:12 HttpRequest.tryValueBound -> @nish.HttpRequest.tryValueBound
-function HttpRequest.valueBound(this: HttpRequest, i: i32, part: i32): i32 -> @nish.HttpRequest.valueBound [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  escaping: i part
-  calls: nish.HttpRequest.valueAt nish.HttpRequest.valueFault nish_arena_mark nish_arena_release nish_panic
-  pointer this: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.valueAt#0 nish.HttpRequest.valueFault#0
-  stackSites=0 stackLocals=0
-  local +0:11 bound: i32 (const)
-  callee +0:24 HttpRequest.valueAt -> @nish.HttpRequest.valueAt
-  callee +3:13 HttpRequest.valueFault -> @nish.HttpRequest.valueFault
 function HttpRequest.tryValueBound(this: HttpRequest, i: i32, part: i32): Result<i32, string> -> @nish.HttpRequest.tryValueBound [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: i part
@@ -7619,14 +7574,13 @@ function HttpHandler.ready(this: HttpHandler): boolean -> @nish.HttpHandler.read
   callee +10:18 HttpHandler.problemCore -> @nish.HttpHandler.problemCore
   callee +20:11 HttpHandler.release -> @nish.HttpHandler.release
   callee +23:9 HttpHandler.release -> @nish.HttpHandler.release
-function HttpHandler.take(this: HttpHandler): HttpRequest -> @nish.HttpHandler.take [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=160
+function HttpHandler.take(this: HttpHandler): HttpRequest | null -> @nish.HttpHandler.take [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.next
-  calls: nish.HttpHandler.next nish_panic
+  calls: nish.HttpHandler.next
   pointer this: size=304 writesThrough=true captured=false passedTo=nish.HttpHandler.next#0
   stackSites=0 stackLocals=0
-  local +0:11 r: HttpRequest | null (const)
-  callee +0:35 HttpHandler.next -> @nish.HttpHandler.next
+  callee +0:12 HttpHandler.next -> @nish.HttpHandler.next
 function HttpHandler.next(this: HttpHandler): HttpRequest | null -> @nish.HttpHandler.next [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -44300,18 +44254,18 @@ function pkiLoadSystemRoots(): PkiRoots -> @nish.pkiLoadSystemRoots [exported]
 module std/net/router.ts [package nish]
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 76:10 uncheckedGet from "nish:unsafe"
-unsafe import 76:24 wrappingAdd from "nish:unsafe"
-unsafe call 1119:20 wrappingAdd (node 4613)
-unsafe call 1180:22 wrappingAdd (node 4953)
-unsafe call 1308:21 wrappingAdd (node 5612)
-unsafe call 1310:24 uncheckedGet (node 5651)
-unsafe call 1309:39 wrappingAdd (node 5631)
-unsafe call 1514:21 wrappingAdd (node 6743)
-unsafe call 1518:9 uncheckedGet (node 6769)
-unsafe call 1518:32 uncheckedGet (node 6775)
-unsafe call 1521:9 wrappingAdd (node 6789)
-unsafe call 1522:9 wrappingAdd (node 6802)
+unsafe import 78:10 uncheckedGet from "nish:unsafe"
+unsafe import 78:24 wrappingAdd from "nish:unsafe"
+unsafe call 1171:20 wrappingAdd (node 4700)
+unsafe call 1232:22 wrappingAdd (node 5040)
+unsafe call 1360:21 wrappingAdd (node 5699)
+unsafe call 1362:24 uncheckedGet (node 5738)
+unsafe call 1361:39 wrappingAdd (node 5718)
+unsafe call 1566:21 wrappingAdd (node 6830)
+unsafe call 1570:9 uncheckedGet (node 6856)
+unsafe call 1570:32 uncheckedGet (node 6862)
+unsafe call 1573:9 wrappingAdd (node 6876)
+unsafe call 1574:9 wrappingAdd (node 6889)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -44336,6 +44290,10 @@ struct RouterLimits (class) size=20 align=4 exported
   field maxParams: i32 index=2 offset=8 initialized
   field maxRoutes: i32 index=3 offset=12 initialized
   field maxMethods: i32 index=4 offset=16 initialized
+struct RouteHandle (class) size=16 align=8 exported
+  field router: Router index=0 offset=0 readonly
+  field id: i32 index=1 offset=8 readonly
+  constructor -> @nish.RouteHandle.constructor
 struct Router (class) size=288 align=8 exported
   field firstChild: i32[] index=0 offset=0
   field nextSibling: i32[] index=1 offset=8
@@ -44392,7 +44350,10 @@ struct Router (class) size=288 align=8 exported
   method lastVisited -> @nish.Router.lastVisited
   method step -> @nish.Router.step
   method use -> @nish.Router.use
+  method notFound -> @nish.Router.notFound
+  method methodNotAllowed -> @nish.Router.methodNotAllowed
   method steps -> @nish.Router.steps
+  method addRoute -> @nish.Router.addRoute
   method add -> @nish.Router.add
   method growStatic -> @nish.Router.growStatic
   method fileStatic -> @nish.Router.fileStatic
@@ -44412,6 +44373,12 @@ struct Router (class) size=288 align=8 exported
   method walk -> @nish.Router.walk
   method pushPair -> @nish.Router.pushPair
   method endpointFor -> @nish.Router.endpointFor
+function RouteHandle.constructor(this: RouteHandle, router: Router, id: i32): void -> @nish.RouteHandle.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: id router
+  pointer this: size=16 writesThrough=true captured=false
+  pointer router: size=288 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
 function Router.constructor(this: Router, limits: RouterLimits): void -> @nish.Router.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.routerCheckLimits
@@ -44431,13 +44398,13 @@ function Router.nodeCount(this: Router): i32 -> @nish.Router.nodeCount [exported
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function Router.paramCount(this: Router, route: i32): i32 -> @nish.Router.paramCount [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: route
-  calls: nish.Router.routes nish_panic
-  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Router.routes#0
+function Router.paramCount(this: Router, route: RouteHandle): i32 -> @nish.Router.paramCount [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Router.tryParamCount
+  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Router.tryParamCount#0
+  pointer route: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:17 Router.routes -> @nish.Router.routes
+  callee +0:12 Router.tryParamCount -> @nish.Router.tryParamCount
 function Router.tryParamCount(this: Router, route: i32): i32 -> @nish.Router.tryParamCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
@@ -44459,20 +44426,42 @@ function Router.step(this: Router): i32 -> @nish.Router.step [exported method]
   pointer this: size=288 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 id: i32 (const)
-function Router.use(this: Router, route: i32, step: i32): boolean -> @nish.Router.use [exported method]
+function Router.use(this: Router, route: RouteHandle, step: i32): boolean -> @nish.Router.use [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: route
   calls: nish.Router.routes nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer this: size=288 writesThrough=true captured=false passedTo=nish.Router.routes#0
+  pointer route: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local -3:11 id: i32 (const)
   local -2:11 bit: i32 (const)
-  callee +7:31 Router.routes -> @nish.Router.routes
+  callee +7:25 Router.routes -> @nish.Router.routes
+function Router.notFound(this: Router): RouteHandle -> @nish.Router.notFound [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  calls: nish.RouteHandle.constructor nish_alloc_struct
+  pointer this: size=288 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#1
+  stackSites=0 stackLocals=0
+  callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
+function Router.methodNotAllowed(this: Router): RouteHandle -> @nish.Router.methodNotAllowed [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  calls: nish.RouteHandle.constructor nish_alloc_struct
+  pointer this: size=288 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#1
+  stackSites=0 stackLocals=0
+  callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
 function Router.steps(this: Router, route: i32): i32 -> @nish.Router.steps [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function Router.addRoute(this: Router, method: string, pattern: string): RouteHandle -> @nish.Router.addRoute [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.Router.add
+  escaping: method pattern
+  calls: nish.RouteHandle.constructor nish.Router.add nish_alloc_struct
+  pointer this: size=288 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#1 nish.Router.add#0
+  stackSites=0 stackLocals=0
+  callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
+  callee +0:34 Router.add -> @nish.Router.add
 function Router.add(this: Router, method: string, pattern: string): i32 -> @nish.Router.add [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -44973,6 +44962,7 @@ import QUIC_MAX_CID_LENGTH from "nish/net/quic-packet" -> const QUIC_MAX_CID_LEN
 import ROUTER_BAD_ESCAPE from "nish/net/router" -> const ROUTER_BAD_ESCAPE
 import ROUTER_METHOD_NOT_ALLOWED from "nish/net/router" -> const ROUTER_METHOD_NOT_ALLOWED
 import ROUTER_NO_ROOM from "nish/net/router" -> const ROUTER_NO_ROOM
+import RouteHandle from "nish/net/router" -> struct RouteHandle
 import Router from "nish/net/router" -> struct Router
 import routerDecode from "nish/net/router" -> function @nish.routerDecode
 import TlsServerConfig from "nish/net/tls" -> struct TlsServerConfig
@@ -45108,12 +45098,13 @@ struct HttpServerRequest (class) size=224 align=8 exported
   constructor -> @nish.HttpServerRequest.constructor
   method methodIs -> @nish.HttpServerRequest.methodIs
   method pathIs -> @nish.HttpServerRequest.pathIs
-  method paramStart -> @nish.HttpServerRequest.paramStart
-  method paramEnd -> @nish.HttpServerRequest.paramEnd
+  method tryParamStart -> @nish.HttpServerRequest.tryParamStart
+  method tryParamEnd -> @nish.HttpServerRequest.tryParamEnd
   method paramIs -> @nish.HttpServerRequest.paramIs
   method param -> @nish.HttpServerRequest.param
   method paramDecimal -> @nish.HttpServerRequest.paramDecimal
-  method checkParam -> @nish.HttpServerRequest.checkParam
+  method tryParamBound -> @nish.HttpServerRequest.tryParamBound
+  method paramAt -> @nish.HttpServerRequest.paramAt
   method query -> @nish.HttpServerRequest.query
   method hasQuery -> @nish.HttpServerRequest.hasQuery
   method queryIndex -> @nish.HttpServerRequest.queryIndex
@@ -45414,52 +45405,66 @@ function HttpServerRequest.pathIs(this: HttpServerRequest, path: string): boolea
   pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 httpServerSpanIs -> @nish.httpServerSpanIs
-function HttpServerRequest.paramStart(this: HttpServerRequest, k: i32): i32 -> @nish.HttpServerRequest.paramStart [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+function HttpServerRequest.tryParamStart(this: HttpServerRequest, k: i32): Result<i32, string> -> @nish.HttpServerRequest.tryParamStart [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: k
-  calls: nish.HttpServerRequest.checkParam
-  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.checkParam#0
+  calls: nish.HttpServerRequest.tryParamBound
+  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.tryParamBound#0
   stackSites=0 stackLocals=0
-  callee +0:12 HttpServerRequest.checkParam -> @nish.HttpServerRequest.checkParam
-function HttpServerRequest.paramEnd(this: HttpServerRequest, k: i32): i32 -> @nish.HttpServerRequest.paramEnd [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  callee +0:12 HttpServerRequest.tryParamBound -> @nish.HttpServerRequest.tryParamBound
+function HttpServerRequest.tryParamEnd(this: HttpServerRequest, k: i32): Result<i32, string> -> @nish.HttpServerRequest.tryParamEnd [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: k
-  calls: nish.HttpServerRequest.checkParam
-  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.checkParam#0
+  calls: nish.HttpServerRequest.tryParamBound
+  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.tryParamBound#0
   stackSites=0 stackLocals=0
-  callee +0:12 HttpServerRequest.checkParam -> @nish.HttpServerRequest.checkParam
+  callee +0:12 HttpServerRequest.tryParamBound -> @nish.HttpServerRequest.tryParamBound
 function HttpServerRequest.paramIs(this: HttpServerRequest, k: i32, text: string): boolean -> @nish.HttpServerRequest.paramIs [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k text
-  calls: nish.HttpServerRequest.checkParam nish.httpServerSpanIs
-  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.checkParam#0 nish.HttpServerRequest.checkParam#0
+  calls: nish.HttpServerRequest.paramAt nish.httpServerSpanIs
+  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.paramAt#0 nish.HttpServerRequest.paramAt#0
   stackSites=0 stackLocals=0
-  callee +0:12 httpServerSpanIs -> @nish.httpServerSpanIs
-  callee +2:7 HttpServerRequest.checkParam -> @nish.HttpServerRequest.checkParam
-  callee +3:7 HttpServerRequest.checkParam -> @nish.HttpServerRequest.checkParam
+  local +0:11 start: i32 (const)
+  callee +0:24 HttpServerRequest.paramAt -> @nish.HttpServerRequest.paramAt
+  local +1:11 end: i32 (const)
+  callee +1:22 HttpServerRequest.paramAt -> @nish.HttpServerRequest.paramAt
+  callee +2:38 httpServerSpanIs -> @nish.httpServerSpanIs
 function HttpServerRequest.param(this: HttpServerRequest, k: i32, out: u8[]): i32 -> @nish.HttpServerRequest.param [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.routerDecode
   escaping: k
-  calls: nish.HttpServerRequest.checkParam nish.routerDecode
-  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.checkParam#0 nish.HttpServerRequest.checkParam#0
+  calls: nish.HttpServerRequest.paramAt nish.routerDecode
+  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.paramAt#0 nish.HttpServerRequest.paramAt#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.routerDecode#3
   stackSites=0 stackLocals=0
-  callee +0:12 routerDecode -> @nish.routerDecode
-  callee +2:7 HttpServerRequest.checkParam -> @nish.HttpServerRequest.checkParam
-  callee +3:7 HttpServerRequest.checkParam -> @nish.HttpServerRequest.checkParam
+  local +0:11 start: i32 (const)
+  callee +0:24 HttpServerRequest.paramAt -> @nish.HttpServerRequest.paramAt
+  local +1:11 end: i32 (const)
+  callee +1:22 HttpServerRequest.paramAt -> @nish.HttpServerRequest.paramAt
+  local +2:11 head: u8[] (const)
+  callee +6:12 routerDecode -> @nish.routerDecode
 function HttpServerRequest.paramDecimal(this: HttpServerRequest, k: i32): i32 -> @nish.HttpServerRequest.paramDecimal [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k
-  calls: nish.HttpServerRequest.checkParam nish.httpServerDecimal
-  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.checkParam#0 nish.HttpServerRequest.checkParam#0
+  calls: nish.HttpServerRequest.paramAt nish.httpServerDecimal
+  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.paramAt#0 nish.HttpServerRequest.paramAt#0
   stackSites=0 stackLocals=0
-  callee +0:12 httpServerDecimal -> @nish.httpServerDecimal
-  callee +2:7 HttpServerRequest.checkParam -> @nish.HttpServerRequest.checkParam
-  callee +3:7 HttpServerRequest.checkParam -> @nish.HttpServerRequest.checkParam
-function HttpServerRequest.checkParam(this: HttpServerRequest, k: i32, end: i32): i32 -> @nish.HttpServerRequest.checkParam [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  local +0:11 start: i32 (const)
+  callee +0:24 HttpServerRequest.paramAt -> @nish.HttpServerRequest.paramAt
+  local +1:11 end: i32 (const)
+  callee +1:22 HttpServerRequest.paramAt -> @nish.HttpServerRequest.paramAt
+  callee +5:12 httpServerDecimal -> @nish.httpServerDecimal
+function HttpServerRequest.tryParamBound(this: HttpServerRequest, k: i32, end: i32): Result<i32, string> -> @nish.HttpServerRequest.tryParamBound [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: end k
+  calls: nish.HttpServerRequest.paramAt nish_alloc_struct nish_str_concat nish_str_from_i32
+  pointer this: size=224 writesThrough=false captured=false passedTo=nish.HttpServerRequest.paramAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 bound: i32 (const)
+  callee +0:24 HttpServerRequest.paramAt -> @nish.HttpServerRequest.paramAt
+function HttpServerRequest.paramAt(this: HttpServerRequest, k: i32, end: i32): i32 -> @nish.HttpServerRequest.paramAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 params: i32[] (const)
@@ -46551,7 +46556,7 @@ function HttpServer.admit(this: HttpServer, r: HttpServerRequest, mayStream: boo
 function HttpServer.route(this: HttpServer, r: HttpServerRequest): void -> @nish.HttpServer.route [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Router.match nish.Router.methodIndex nish.Router.paramCount
+  calls: nish.Router.match nish.Router.methodIndex nish.Router.tryParamCount
   pointer this: size=568 writesThrough=false captured=false
   pointer r: size=224 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -46565,7 +46570,7 @@ function HttpServer.route(this: HttpServer, r: HttpServerRequest): void -> @nish
   local -16:13 ends: i32[] (const)
   local -14:15 viaGet: i32 (const)
   callee -14:29 Router.match -> @nish.Router.match
-  callee +1:33 Router.paramCount -> @nish.Router.paramCount
+  callee +1:33 Router.tryParamCount -> @nish.Router.tryParamCount
 function HttpServer.append(this: HttpServer, r: HttpServerRequest, buf: u8[], start: i32, n: i32): void -> @nish.HttpServer.append [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -46747,14 +46752,15 @@ function HttpServer.take(this: HttpServer): HttpServerRequest -> @nish.HttpServe
   local -6:11 r: HttpServerRequest | null (const)
   callee -6:41 HttpServer.next -> @nish.HttpServer.next
   callee -2:5 HttpServer.queueShift -> @nish.HttpServer.queueShift
-function HttpServer.streamBody(this: HttpServer, route: i32): void -> @nish.HttpServer.streamBody [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function HttpServer.streamBody(this: HttpServer, route: RouteHandle): boolean -> @nish.HttpServer.streamBody [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: route
-  calls: nish.Router.tryParamCount nish_array_grow nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.Router.paramCount nish_array_grow
   pointer this: size=568 writesThrough=true captured=false
+  pointer route: size=16 writesThrough=false captured=false passedTo=nish.Router.paramCount#1
   stackSites=0 stackLocals=0
-  callee -4:9 Router.tryParamCount -> @nish.Router.tryParamCount
+  callee -5:9 Router.paramCount -> @nish.Router.paramCount
+  local -2:11 id: i32 (const)
   local +2:11 routes: boolean[] (const)
   local +3:11 count: i32 (const)
 function HttpServer.streamsBody(this: HttpServer, route: i32): boolean -> @nish.HttpServer.streamsBody [exported method]

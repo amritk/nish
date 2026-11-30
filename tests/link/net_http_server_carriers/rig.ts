@@ -12,7 +12,7 @@ import { Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import { H2_ALPN } from "nish/net/http2-tls"
 import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener"
-import { Router, RouterLimits } from "nish/net/router"
+import { RouteHandle, Router, RouterLimits } from "nish/net/router"
 import { tcpConfig } from "../net_tls_common/server"
 import { h3Config, H3Limits, h3QuicConfig } from "../net_http3/peer"
 import { ascii, ZERO } from "../net_tls_record_common/bytes"
@@ -140,18 +140,18 @@ export class Rig {
     router.add("GET", "/trailers-many")
     router.add("GET", "/trailers-huge")
     router.add("GET", "/trailers-hold")
-    router.add("GET", "/stepped")
-    router.add("GET", "/guarded")
-    router.add("GET", "/sized")
+    const stepped: RouteHandle = router.addRoute("GET", "/stepped")
+    const guarded: RouteHandle = router.addRoute("GET", "/guarded")
+    const sized: RouteHandle = router.addRoute("GET", "/sized")
     this.id = router.step()
     this.auth = router.step()
     this.tag = router.step()
     this.size = router.step()
-    router.use(STEPPED, this.id)
-    router.use(STEPPED, this.tag)
-    router.use(GUARDED, this.id)
-    router.use(GUARDED, this.auth)
-    router.use(SIZED, this.size)
+    router.use(stepped, this.id)
+    router.use(stepped, this.tag)
+    router.use(guarded, this.id)
+    router.use(guarded, this.auth)
+    router.use(sized, this.size)
     this.h = new HttpServer(limits, router)
     this.signed = signed
     this.h2 = new RigH2()

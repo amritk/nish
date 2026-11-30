@@ -406,7 +406,7 @@ class AppBench {
 
   /** `GET /id/:id?name=<name>`: answers `<id> <name>`, both as written, the name empty when the query has none. */
   query(r: HttpRequest): void {
-    let end: i32 = this.put(r, ZERO, r.paramStart(ZERO), r.paramEnd(ZERO))
+    let end: i32 = this.putParam(r, ZERO, ZERO)
     end = this.space(end)
     if (r.queryIndex("name") >= 0) {
       end = this.put(r, end, r.queryValueStart, r.queryValueEnd)
@@ -418,9 +418,16 @@ class AppBench {
   deep(r: HttpRequest): void {
     let end: i32 = 0
     for (let k: i32 = 0; k < 3; k++) {
-      end = this.put(r, k === 0 ? end : this.space(end), r.paramStart(k), r.paramEnd(k))
+      end = this.putParam(r, k === 0 ? end : this.space(end), k)
     }
     this.h.sendFields(r, OK, this.textNames, this.textValues, this.out, ZERO, end)
+  }
+
+  /** Route parameter `k` as written, put at `at`; nothing when the route has none, which its routes never are. */
+  putParam(r: HttpRequest, at: i32, k: i32): i32 {
+    const start: Result<i32, string> = r.tryParamStart(k)
+    const end: Result<i32, string> = r.tryParamEnd(k)
+    return start.isErr() || end.isErr() ? at : this.put(r, at, start.value, end.value)
   }
 
   /** BENCH_QUICKACK's `once0`: TCP_QUICKACK to 0 at a connection's first request. */
@@ -435,8 +442,8 @@ class AppBench {
   run(): void {
     while (this.limit === 0 || this.requests < this.limit) {
       this.h.wait(TURN_MS)
-      while (this.h.ready()) {
-        const r: HttpRequest = this.h.take()
+      let r: HttpRequest | null = this.h.take()
+      while (r !== null) {
         if (this.quickack === QUICKACK_ONCE0) {
           this.ackOnce(r)
         }
@@ -446,6 +453,7 @@ class AppBench {
           // request the handler gives is one it has not yet forgotten.
           netSetOption(this.h.server.fd(r.slot), NET_TCP_QUICKACK, this.quickack === QUICKACK_RESET1 ? 1 : 0)
         }
+        r = this.h.take()
       }
     }
   }

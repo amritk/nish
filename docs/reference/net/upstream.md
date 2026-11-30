@@ -29,12 +29,13 @@ const h = new HttpHandler(new HandlerLimits(), listener, router)
 const users = new Upstream(h, "http://127.0.0.1:9000", new UpstreamLimits())
 while (true) {
   h.wait(100) // one turn: the handler's sockets and the upstream's
-  while (h.ready()) {
-    const req = h.take()
+  let req: HttpRequest | null = h.take()
+  while (req !== null) {
     switch (req.route) {
       case USER: if (users.get(req, "/v1/users/7") !== UPSTREAM_E_NONE) { h.problem(req, 503, "Busy", "") } break
       default: h.refuse(req)
     }
+    req = h.take()
   }
   while (users.ready()) { // the answers that arrived this turn
     const r = users.take() // r.req is the request that asked

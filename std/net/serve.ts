@@ -269,12 +269,14 @@ export class Request {
   }
 
   /**
-   * Route parameter `k`, percent-decoded. Panics when the request's route has no parameter `k`.
+   * Route parameter `k`, percent-decoded: empty when the route has no
+   * parameter `k`, which `tryParam` tells apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the decoded value, or an empty string when it holds a malformed escape
+   * @returns the decoded value, or an empty string when the route has no parameter `k` or it holds a malformed escape
    */
   param(k: i32): string {
-    return this.paramText(k, serveSpanBuffer(this.raw.paramStart(k), this.raw.paramEnd(k)))
+    const out: Result<u8[], string> = this.paramBuffer(k)
+    return out.isErr() ? "" : this.paramText(k, out.value)
   }
 
   /**
@@ -336,22 +338,26 @@ export class Request {
   }
 
   /**
-   * Route parameter `k` read as a decimal number that is not negative and fits an `i32`. Panics when the request's route has no parameter `k`.
+   * Route parameter `k` read as a decimal number that is not negative and
+   * fits an `i32`, or -1, also the answer when the route has no parameter
+   * `k`; `tryParamNumber` tells the two apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the number, or -1 when it is empty, holds a non-digit or overflows
+   * @returns the number, or -1 when the route has no parameter `k` or it is empty, holds a non-digit or overflows
    */
   paramNumber(k: i32): i32 {
     return this.raw.paramDecimal(k)
   }
 
   /**
-   * Whether route parameter `k` holds a malformed percent escape, which a program answers 400. Panics when the request's route has no parameter `k`.
+   * Whether route parameter `k` holds a malformed percent escape, which a
+   * program answers 400: false when the route has no parameter `k`, which
+   * `tryParamMalformed` tells apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns true when decoding the parameter fails
+   * @returns true when the route has parameter `k` and decoding it fails
    */
   paramMalformed(k: i32): boolean {
-    const out: u8[] = serveSpanBuffer(this.raw.paramStart(k), this.raw.paramEnd(k))
-    return this.raw.param(k, out) === ROUTER_BAD_ESCAPE
+    const out: Result<u8[], string> = this.paramBuffer(k)
+    return out.isOk() && this.raw.param(k, out.value) === ROUTER_BAD_ESCAPE
   }
 
   /**
@@ -375,7 +381,12 @@ export class Request {
    */
   header(name: string): string {
     const i: i32 = this.raw.header(name)
-    return i < 0 ? "" : String.fromBytes(this.raw.head, this.raw.valueStart(i), this.raw.valueEnd(i))
+    if (i < 0) {
+      return ""
+    }
+    const start: Result<i32, string> = this.raw.tryValueStart(i)
+    const end: Result<i32, string> = this.raw.tryValueEnd(i)
+    return start.isErr() || end.isErr() ? "" : String.fromBytes(this.raw.head, start.value, end.value)
   }
 
   /**
@@ -1577,7 +1588,7 @@ class ServeConns {
     }
     r.route = route
     e.route = route
-    r.paramCount = route >= 0 ? router.paramCount(route) : 0
+    r.paramCount = route >= 0 ? router.tryParamCount(route) : 0
     // The router found where the path ends, before any query, as it matched.
     r.pathEnd = router.pathEnd
   }

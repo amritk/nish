@@ -38641,18 +38641,18 @@ function pkiLoadSystemRoots(): PkiRoots -> @nish.pkiLoadSystemRoots [exported]
 module std/net/router.ts [package nish]
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 76:10 uncheckedGet from "nish:unsafe"
-unsafe import 76:24 wrappingAdd from "nish:unsafe"
-unsafe call 1119:20 wrappingAdd (node 4613)
-unsafe call 1180:22 wrappingAdd (node 4953)
-unsafe call 1308:21 wrappingAdd (node 5612)
-unsafe call 1310:24 uncheckedGet (node 5651)
-unsafe call 1309:39 wrappingAdd (node 5631)
-unsafe call 1514:21 wrappingAdd (node 6743)
-unsafe call 1518:9 uncheckedGet (node 6769)
-unsafe call 1518:32 uncheckedGet (node 6775)
-unsafe call 1521:9 wrappingAdd (node 6789)
-unsafe call 1522:9 wrappingAdd (node 6802)
+unsafe import 78:10 uncheckedGet from "nish:unsafe"
+unsafe import 78:24 wrappingAdd from "nish:unsafe"
+unsafe call 1171:20 wrappingAdd (node 4700)
+unsafe call 1232:22 wrappingAdd (node 5040)
+unsafe call 1360:21 wrappingAdd (node 5699)
+unsafe call 1362:24 uncheckedGet (node 5738)
+unsafe call 1361:39 wrappingAdd (node 5718)
+unsafe call 1566:21 wrappingAdd (node 6830)
+unsafe call 1570:9 uncheckedGet (node 6856)
+unsafe call 1570:32 uncheckedGet (node 6862)
+unsafe call 1573:9 wrappingAdd (node 6876)
+unsafe call 1574:9 wrappingAdd (node 6889)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -38677,6 +38677,10 @@ struct RouterLimits (class) size=20 align=4 exported
   field maxParams: i32 index=2 offset=8 initialized
   field maxRoutes: i32 index=3 offset=12 initialized
   field maxMethods: i32 index=4 offset=16 initialized
+struct RouteHandle (class) size=16 align=8 exported
+  field router: Router index=0 offset=0 readonly
+  field id: i32 index=1 offset=8 readonly
+  constructor -> @nish.RouteHandle.constructor
 struct Router (class) size=288 align=8 exported
   field firstChild: i32[] index=0 offset=0
   field nextSibling: i32[] index=1 offset=8
@@ -38733,7 +38737,10 @@ struct Router (class) size=288 align=8 exported
   method lastVisited -> @nish.Router.lastVisited
   method step -> @nish.Router.step
   method use -> @nish.Router.use
+  method notFound -> @nish.Router.notFound
+  method methodNotAllowed -> @nish.Router.methodNotAllowed
   method steps -> @nish.Router.steps
+  method addRoute -> @nish.Router.addRoute
   method add -> @nish.Router.add
   method growStatic -> @nish.Router.growStatic
   method fileStatic -> @nish.Router.fileStatic
@@ -38753,6 +38760,12 @@ struct Router (class) size=288 align=8 exported
   method walk -> @nish.Router.walk
   method pushPair -> @nish.Router.pushPair
   method endpointFor -> @nish.Router.endpointFor
+function RouteHandle.constructor(this: RouteHandle, router: Router, id: i32): void -> @nish.RouteHandle.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: id router
+  pointer this: size=16 writesThrough=true captured=false
+  pointer router: size=288 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
 function Router.constructor(this: Router, limits: RouterLimits): void -> @nish.Router.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.routerCheckLimits
@@ -38772,13 +38785,13 @@ function Router.nodeCount(this: Router): i32 -> @nish.Router.nodeCount [exported
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function Router.paramCount(this: Router, route: i32): i32 -> @nish.Router.paramCount [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: route
-  calls: nish.Router.routes nish_panic
-  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Router.routes#0
+function Router.paramCount(this: Router, route: RouteHandle): i32 -> @nish.Router.paramCount [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Router.tryParamCount
+  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Router.tryParamCount#0
+  pointer route: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:17 Router.routes -> @nish.Router.routes
+  callee +0:12 Router.tryParamCount -> @nish.Router.tryParamCount
 function Router.tryParamCount(this: Router, route: i32): i32 -> @nish.Router.tryParamCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
@@ -38800,20 +38813,42 @@ function Router.step(this: Router): i32 -> @nish.Router.step [exported method]
   pointer this: size=288 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 id: i32 (const)
-function Router.use(this: Router, route: i32, step: i32): boolean -> @nish.Router.use [exported method]
+function Router.use(this: Router, route: RouteHandle, step: i32): boolean -> @nish.Router.use [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: route
   calls: nish.Router.routes nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer this: size=288 writesThrough=true captured=false passedTo=nish.Router.routes#0
+  pointer route: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local -3:11 id: i32 (const)
   local -2:11 bit: i32 (const)
-  callee +7:31 Router.routes -> @nish.Router.routes
+  callee +7:25 Router.routes -> @nish.Router.routes
+function Router.notFound(this: Router): RouteHandle -> @nish.Router.notFound [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  calls: nish.RouteHandle.constructor nish_alloc_struct
+  pointer this: size=288 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#1
+  stackSites=0 stackLocals=0
+  callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
+function Router.methodNotAllowed(this: Router): RouteHandle -> @nish.Router.methodNotAllowed [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  calls: nish.RouteHandle.constructor nish_alloc_struct
+  pointer this: size=288 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#1
+  stackSites=0 stackLocals=0
+  callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
 function Router.steps(this: Router, route: i32): i32 -> @nish.Router.steps [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function Router.addRoute(this: Router, method: string, pattern: string): RouteHandle -> @nish.Router.addRoute [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.Router.add
+  escaping: method pattern
+  calls: nish.RouteHandle.constructor nish.Router.add nish_alloc_struct
+  pointer this: size=288 writesThrough=true captured=true passedTo=nish.RouteHandle.constructor#1 nish.Router.add#0
+  stackSites=0 stackLocals=0
+  callee +0:12 new RouteHandle -> @nish.RouteHandle.constructor
+  callee +0:34 Router.add -> @nish.Router.add
 function Router.add(this: Router, method: string, pattern: string): i32 -> @nish.Router.add [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

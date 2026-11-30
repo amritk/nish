@@ -109,9 +109,10 @@ const client = (port: i32): i32 => {
 
 /** Answers every whole request the handler holds with an empty 200. */
 const answer = (h: HttpHandler): void => {
-  while (h.ready()) {
-    const r: HttpRequest = h.take()
+  let r: HttpRequest | null = h.take()
+  while (r !== null) {
     h.empty(r, 200)
+    r = h.take()
   }
 }
 
