@@ -23,10 +23,11 @@ your program where their twins (`send`, `sendJson`, `problem`, ...) answer
 limit outside its range where `new Router` panics, and open the handler with
 `openHttpHandler`, which does the same for `new HttpHandler`. A program that
 matches by hand calls `router.tryMatch`, which answers `ROUTER_NOT_FOUND` for
-a range outside its buffer where `match` panics; `paramCount` answers -1 for
-a route the table does not hold, and a negative one is a build error where
-`tryParamCount` answers -1 for it too. Both examples build with no panic
-site.
+a range outside its buffer where `match` panics; `paramCount` takes the
+`RouteHandle` that `addRoute` answers, so a bare index is a type error, and
+answers -1 for another router's handle or one past the table, where
+`tryParamCount` takes an index and answers -1 for one the table does not hold.
+Both examples build with no panic site.
 
 <!-- nish:ok -->
 ```ts
@@ -190,9 +191,6 @@ import { HANDLER_ABSENT, HANDLER_NEXT, HandlerLimits, openHttpHandler } from "ni
 import { ROUTER_MAX_STEPS, RouterLimits, routerChecked } from "nish/net/router";
 import { tcpListen } from "nish:net";
 
-const HELLO: i32 = 0;
-const ADMIN: i32 = 1;
-
 const bytesOf = (text: string): u8[] => {
   const out: u8[] = [];
   for (let i: i32 = 0; i < toI32(text.length); i++) {
@@ -213,7 +211,7 @@ export const main = (): i32 => {
     return 1;
   }
   const router = table.value;
-  const hello = router.addRoute("GET", "/");
+  const home = router.addRoute("GET", "/");
   const admin = router.addRoute("GET", "/admin");
   const AUTH: i32 = router.step();
   const SERVED: i32 = router.step();
@@ -221,7 +219,7 @@ export const main = (): i32 => {
     return 1;
   }
   router.use(admin, AUTH);
-  router.use(hello, SERVED);
+  router.use(home, SERVED);
   router.use(admin, SERVED);
   const listener: i32 = tcpListen("127.0.0.1", 8080, 1024);
   if (listener < 0) {
@@ -250,7 +248,7 @@ export const main = (): i32 => {
         continue; // a step answered it
       }
       // the route body chooses its answer; it is sent after the steps
-      const found: boolean = req.route === HELLO || req.route === ADMIN;
+      const found: boolean = req.route === home.id || req.route === admin.id;
       let a: i32 = h.after(req);
       while (a >= 0) {
         if (a === SERVED) {

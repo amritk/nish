@@ -352,6 +352,8 @@ can be read as it arrives on the HTTP/2 listeners. Mark its route once,
 before the first `wait`:
 
 ```ts
+import { RouteHandle } from "nish/net/router"
+
 const upload: RouteHandle = router.addRoute("POST", "/upload")
 server.streamBody(upload)
 ```
@@ -370,7 +372,7 @@ while (server.ready()) {
   const r = server.take()
   if (server.hungUp(r)) {
     server.refuse(r)
-  } else if (r.route === upload) {
+  } else if (r.route === upload.id) {
     total = total + r.bodyLength
     server.consume(r, r.bodyLength)
     if (r.bodyEnded) {
