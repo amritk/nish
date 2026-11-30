@@ -321,6 +321,8 @@ Added on the owner's decision on #2128 and re-sorted under the panic order of ru
 
 The type, `Result` and proof work starts now. Once http-app reaches no site, its opt-out header, its smoke args and the `ALLOW_PANICS` its `tests/run.js` build passes are dropped, along with the guide markers the stale opt-out check reports freed. There is no `src/` change in this stage; the compiler work is WP96. A new export is public std API, so it lands with its doc comment, `@param`, `@returns` and reference page.
 
+**Residual scope (#2524, re-taken on c09eec5d).** #2402 and #2460 landed the first two passes. WP96 is done, so what is left is taken whole: the window sites of `std/net/router.ts`, `std/net/http-compress.ts` and `std/net/http1-codec.ts` and the call-order sites of `HttpHandler` answer a `Result` or a code through their `try` twins; `Router.use`, `routerNoRoute` and `HttpRequest.paramBound` take typed route handles; `HttpHandler.watch`, `httpSegments` and the three config constructors (`Router`, `HttpCompressor`, `HttpBodyDecoder`) become build-time refusals through the constant-bound contract and the fault rule. `copyBytes` is in scope here too. Where the checker cannot tie a handle to its pattern's arity, `paramBound` stays counted and the PR names the missing checker feature.
+
 Owns: `std/net/handler.ts`, `std/net/static.ts`, `std/net/router.ts`, `std/net/http-compress.ts`, `std/net/http1-codec.ts`, `examples/http-app/**`, the guide pages of their markers (`docs/guide/using-nish/api-server.md`), and its own entries in the shared files. S9 runs at the same time as S10, and their Owns are disjoint.
 
 ## WP80 S10 — window contracts that forward from free functions, arrow consts and fixed-width lengths
