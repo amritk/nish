@@ -149,6 +149,20 @@ is `uncheckedGet`/`uncheckedSet` from `nish:unsafe` (#422). It replaces the
 whole-package `--unchecked-indexing` flag, which is deprecated (NL9014) and which
 `nish --unchecked-indexing --fix` migrates away from (#459).
 
+**Two arrays kept the same length are one array of records.** The router
+(`std/net/router.ts`, #2225) kept a node's seven fields, a route's six, a
+segment's span and a found pair in parallel arrays, so every stored index was
+checked against each array it read, and the guards restating the other lengths
+cost 15.1M of the 18.2M instructions S1 measured on `std-router`. Packing each
+group into one array of records ([§2a](#2a-arrays-of-records-are-contiguous--done))
+checks an index once, against one length, with no new prover fact: `std-router`
+went from 157,655,697 to 148,644,840 instructions (-5.7%, valgrind 3.22), and
+the closed-world ratchet fell by five sites in `std/net/handler.ts` and
+`std/net/http-server.ts`. A strided `i32[]` for the node group instead measured
+155,411,436: its `node * 8` needs its own overflow bound and its own offset
+guard, which the record's field access does not. So the equal-length fact stays
+unbuilt, and the layout is the rewrite `NL9007` points to.
+
 **Call-site ranges** (`src/ranges.ts`, #222) carry facts across a call, and they
 feed the same walk.
 
