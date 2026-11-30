@@ -208,8 +208,11 @@ Everything outside the subset above is refused with the construct's name and
 its line, and nothing is written, so a failed regeneration leaves the
 checked-in module as it was:
 
-```console
-$ nish proto calc.proto -o calc.ts
+```bash
+nish proto calc.proto -o calc.ts
+```
+
+```log
 proto: calc.proto:1: refused: proto2 syntax (only proto3 is supported)
 ```
 

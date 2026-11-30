@@ -101,7 +101,7 @@ The capabilities each dependency is granted, keyed by the package's name: the na
 
 A dependency reaches the **gated** capabilities, `ffi`, `fs.read`, `fs.write`, `net`, `process.spawn` and `unsafe`, only when this object grants them to it. It reaches every other capability without a grant. A dependency that reaches a gated capability it is not granted is refused, in the dependency's own source, naming the package, the capability, the function that reaches it and the chain of calls ([NL2576](../diagnostics/nl2xxx.md#nl2576)):
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -149,7 +149,7 @@ An **allowlist** for your own code. Writing `allow` at all makes the policy an a
 
 The program is refused with [NL2459](../diagnostics/nl2xxx.md#nl2459), one error per capability, at the first call of the chain that reaches it:
 
-```text
+```log
 main.ts:6:36: error: `main` reaches `net`, which the capability policy does not grant (the root package's `allow`); the chain that reaches it: main.ts:6:36 calls dial, client.ts:5:10 calls netAddress
 ```
 

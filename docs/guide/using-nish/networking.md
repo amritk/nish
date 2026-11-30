@@ -333,7 +333,7 @@ variable `NISH_URING_STATS` set to anything but an empty string or `0`. The
 first ring listener reads it when it opens. Then `kill -USR1` the process and
 the loop's next `pollWait` prints one line a ring listener on stderr:
 
-```text
+```log
 uring-stats signal port=8080 sends=3000 pool_new=497 pool_held=0 pool_cached=68 live=3000 slots=3072 enters=9120 windows=410 window_waits=820
 ```
 
@@ -771,7 +771,7 @@ A server that is not part of a group leaves `workerIndex` at `-1` and
 <= 255` stops the program with a panic when the `QuicListener` or
 `Http3Server` is built, naming the pair:
 
-```text
+```log
 nish/net/quic: workerIndex 2 and workerCount 2, not 0 <= k < n <= 255
 ```
 

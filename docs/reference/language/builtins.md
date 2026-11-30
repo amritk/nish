@@ -5417,7 +5417,7 @@ the policy does not grant is refused
 `dependencies` key grants a dependency its gated capabilities, as [a
 dependency's capabilities](#a-dependencys-capabilities) says (NL3041, NL3042):
 
-```text
+```log
 main.ts:6:36: error: `main` reaches `net`, which the capability policy does not grant (the root package's `deny`); the chain that reaches it: main.ts:6:36 calls dial, client.ts:5:10 calls netAddress
 ```
 
@@ -5488,7 +5488,7 @@ without one ([wp40-dependency-capabilities.md](https://github.com/amritk/nish/bl
 A dependency that reaches one it is not granted is refused (NL2576), in the
 dependency, naming the package, the capability and the function:
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -5548,7 +5548,7 @@ without one grants the capability whole, as before:
   `readFileSync`, `writeFileSync`, `spawnSync` or `netAddress` outside its
   grant is refused (NL2594), at the literal:
 
-  ```text
+  ```log
   node_modules/pkg_conf/src/index.ts:2:38: error: the dependency `pkg_conf` hands `readFileSync` "/etc/passwd", which its `fs.read` grant does not cover: it is granted fs.read=data; name it in the grant, or grant `fs.read` whole
   ```
 
@@ -5608,7 +5608,7 @@ file exists, every build is held to it:
 A dependency that reaches a capability its row does not record is refused
 (NL2577), in the dependency, with the same witness chain as NL2576:
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -5669,7 +5669,7 @@ wasm32 and in the `--emit-ts` reading under Node
   without the flag lets `strtod` read 8 (`deterministic_parse`). Every decimal
   spelling already agreed: glibc, musl and Node round them all correctly.
 
-```text
+```log
 main.ts:2:15: error: `main` reaches `clock`, which `--deterministic` refuses: the clock and the random source answer differently on every run; the chain that reaches it: main.ts:2:15 calls Date.now
 ```
 

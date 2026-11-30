@@ -367,9 +367,12 @@ target; without it, the module is for the machine you run the command on.
 A build for a target with another data model refuses a generated module
 (NL3062), instead of calling C with the wrong widths:
 
-```console
-$ nish c-import limits.h --target wasm32-unknown-unknown -o limits.ts
-$ nish main.ts
+```bash
+nish c-import limits.h --target wasm32-unknown-unknown -o limits.ts
+nish main.ts
+```
+
+```log
 limits.ts:3:16: error: this module was written by nish c-import for ILP32, and this build is LP64: ...
 ```
 

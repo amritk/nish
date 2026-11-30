@@ -380,7 +380,7 @@ prints "unreadable", never a default. On a host with no `/proc/cpuinfo` the
 line reads `ct-timing: CPU from os.cpus() only (…)` and says what it fell back
 to. On this VM it reads:
 
-```
+```log
 ct-timing: CPU (cpu0, from /proc/cpuinfo and sysfs): x64 GenuineIntel family 6 model 85 stepping 7 microcode 0x1 "Intel(R) Xeon(R) Processor @ 2.80GHz"; hypervisor flag set; cpufreq boost unreadable; intel_pstate no_turbo unreadable; kernel 6.18.44-fc-v140; 4 logical CPUs
 ```
 

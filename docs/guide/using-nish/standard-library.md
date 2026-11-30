@@ -264,8 +264,11 @@ export const main = (): i32 => {
 };
 ```
 
-```console
-$ nish run sums.ts
+```bash
+nish run sums.ts
+```
+
+```log
 PASS  four numbers
 PASS  no numbers
 sums: 2 passed, 0 failed, 0 skipped
@@ -2109,7 +2112,7 @@ declared command once any is declared. `got.ok` is false, and `got.code`
 wrong, so a program can word it its own way. `got.exitUsage()` is the usual
 ending: it writes
 
-```text
+```log
 git-lite: --jobs needs a number, not "four"
 usage: git-lite remote add <name> <url> [flags]
 ```
@@ -2229,7 +2232,7 @@ standard output and exits 0, prints an error and a pointer to the help on
 standard error and exits 2, and returns for `PARSE_OK`. The error line is
 printed plain; `errStyle` paints only `<path> --help` in the pointer:
 
-```text
+```log
 api users: unknown command 'kyes' (did you mean 'keys'?)
 Run 'api users --help' for usage.
 ```

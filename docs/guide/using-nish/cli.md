@@ -88,8 +88,11 @@ under `nish run`.
 watches every file the program was built from. When one changes it builds
 again and puts the new program in place of the running one:
 
-```console
-$ nish run --watch server.ts 8080
+```bash
+nish run --watch server.ts 8080
+```
+
+```log
 watch: built in 1830 ms
 listening on 8080
 watch: rebuilt in 412 ms
@@ -189,7 +192,7 @@ likely to add to it:
   out again. A program that still reads such a value stops at that read
   instead of seeing whatever was allocated there next:
 
-  ```text
+  ```log
   nish: --debug-arena: stale arena reference at 0x00007e9a73001010: the memory was released by the scope that allocated it
   ```
 
@@ -509,8 +512,11 @@ export const main = (): i32 => {
 };
 ```
 
-```console
-$ nish bad.ts
+```bash
+nish bad.ts
+```
+
+```log
 bad.ts:3:7: error: Loose equality is forbidden; use === / !==
   3 |   if (x == 1) {
     |       ^~~~~~
@@ -696,7 +702,7 @@ When a newer release is out, a command run on a terminal that exits 0 or 1
 (a compile, `nish --version`, `nish --help`, `--describe` and the like) ends
 with one line on stderr:
 
-```
+```log
 nish 0.40.0 is available (you have 0.39.0); run `nish upgrade`
 ```
 
