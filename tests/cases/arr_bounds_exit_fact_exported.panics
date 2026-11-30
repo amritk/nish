@@ -1,0 +1,6 @@
+{"functions":[
+{"name":"Window.constructor","symbol":"Window.constructor","module":"tests/cases/arr_bounds_exit_fact_exported.ts","line":11,"panics":[{"kind":"oom","line":12,"column":15,"allowed":true}]},
+{"name":"Window.fits","symbol":"Window.fits","module":"tests/cases/arr_bounds_exit_fact_exported.ts","line":15,"panics":[]},
+{"name":"Window.at","symbol":"Window.at","module":"tests/cases/arr_bounds_exit_fact_exported.ts","line":22,"panics":[{"kind":"index","line":24,"column":14,"proven":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/arr_bounds_exit_fact_exported.ts","line":30,"panics":[{"kind":"oom","line":32,"column":15,"allowed":true}]}
+]}

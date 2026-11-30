@@ -6611,9 +6611,16 @@ if (dealtHere("performance")) {
   // writes or tests hands that fact to its caller. `Window.at` takes `fits`'s
   // `true` side, `Window.third` takes `grow`'s fact on every exit, and `pick`
   // takes `inRange`'s `true` side; the seed keeps all three checks.
-  for (const fn of ["Window.at", "Window.third", "pick"]) {
-    const sites = unproven("arr_bounds_exit_fact", fn)
-    check(`perf_bounds_exit_fact: \`${fn}\` in arr_bounds_exit_fact keeps no panic site`, sites === "", sites)
+  // arr_bounds_exit_fact_exported's `Window` is exported: a private method's
+  // sig is then marked exported, and its facts still reach `Window.at`.
+  for (const [name, fn] of [
+    ["arr_bounds_exit_fact", "Window.at"],
+    ["arr_bounds_exit_fact", "Window.third"],
+    ["arr_bounds_exit_fact", "pick"],
+    ["arr_bounds_exit_fact_exported", "Window.at"],
+  ]) {
+    const sites = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
   }
   // Each guard has its case: a return path that leaves no fact (an unguarded
   // `true`, an early return, a `||` that answers true untested), and a callee

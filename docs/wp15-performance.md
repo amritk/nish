@@ -268,6 +268,15 @@ check them again.
   are a promise the caller keeps, and every caller is seen. An exit fact is a
   promise the callee keeps, and an export's body is not fixed.
   `tests/link/range_exit_export` pins it.
+- **A private method of an exported class qualifies.** Its sig is marked
+  exported, because a host may call the method's symbol. That stops entry
+  facts, since a host call keeps no caller's promise. It does not stop exit
+  facts: what the method's returns leave depends only on its own body, and
+  only its own class's methods, in this module, call it by name.
+  `tests/cases/arr_bounds_exit_fact_exported` pins it. This is why
+  `std/net/router.ts` drops only `lookup`'s range guard: `descend` and
+  `staticRoute` are methods of the exported `Router`, take no entry facts
+  from `lookup`, and keep theirs.
 
 **The floor.** When nothing proves an access, the panic is emitted. Safety is
 the default, and speed is what the proofs buy.

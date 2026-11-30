@@ -420,19 +420,22 @@ const isPrivateMethod = (sig: FunctionSig): boolean => {
 /**
  * Whether a caller may take the facts `body`'s returns leave (#2223): a
  * module-local function or a private method, called from this module, whose
- * every return a walk sees. Nothing exported, hidden or lifted qualifies, so
- * the facts never cross a module or reach code the pass does not walk; a
- * body that may suspend, or one with a nested function or a `try`, gathers
- * none.
+ * every return a walk sees. No exported function, public method, hidden or
+ * lifted body qualifies, so the facts never cross a module or reach code the
+ * pass does not walk; a body that may suspend, or one with a nested function
+ * or a `try`, gathers none. A private method of an exported class counts:
+ * its sig is marked exported, since a host may call its symbol, but what its
+ * returns leave does not depend on who called it, and only its own class's
+ * methods, in this module, call it by name.
  */
 const takesExitFacts = (body: RangeBody): boolean => {
   const sig = body.sig
-  const role = sig.role === ROLE_FUNCTION || (sig.role === ROLE_METHOD && isPrivateMethod(sig))
+  const role =
+    (sig.role === ROLE_FUNCTION && !sig.exported) || (sig.role === ROLE_METHOD && isPrivateMethod(sig))
   return (
     role &&
     body.callers.length > 0 &&
     body.instance === null &&
-    !sig.exported &&
     !sig.hidden &&
     !sig.lifted &&
     !sig.isAsync() &&
