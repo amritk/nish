@@ -240,9 +240,14 @@ counted as malformed`, `notimp: fails the server too`).
 **The ID and the source port vary** (DNS-1). Each send carries the ID the
 caller gives `nextOutgoing`, a TCP retry a new one (`udp: the A query carries
 the ID it was drawn with`, `udp: the AAAA query carries its own`, `tc: with a
-new ID`); `DnsClient` draws it from `crypto.getRandomValues` and opens every
+new ID`); `DnsClient` draws it from `crypto.tryGetRandomValues` and opens every
 UDP try on a fresh, kernel-chosen port (`vary: IDs differ between queries`,
-`vary: source ports differ between queries`). The core takes the ID rather than
+`vary: source ports differ between queries`). When the operating system gives
+no ID, nothing is sent: the try fails the lookup at once with
+`DNS_RESOLVE_NO_ANSWER`, rather than exiting the process or sending a
+predictable ID (#2559; `tests/run.js`, "std_dns_caps: with getrandom refused,
+dnsLookupWith sends no query and answers DNS_RESOLVE_NO_ANSWER at once, exit
+0", which fails with the draw's check removed). The core takes the ID rather than
 drawing it so that it compiles on `wasm32`, where the random source is the
 host's.
 
