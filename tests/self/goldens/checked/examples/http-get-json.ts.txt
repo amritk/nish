@@ -4126,16 +4126,25 @@ function http1HexDigits(len: i32): i32 -> @nish.http1HexDigits
   stackSites=0 stackLocals=0
   local +0:7 digits: i32 (let)
 function http1WriteChunk(out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 -> @nish.http1WriteChunk [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.http1TryWriteChunk
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1PutChunk
   escaping: at len off
-  calls: nish.http1TryWriteChunk nish_panic
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1TryWriteChunk#0
-  pointer data: size=0 writesThrough=false captured=false passedTo=nish.http1TryWriteChunk#2
+  calls: nish.http1PutChunk nish_panic
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutChunk#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.http1PutChunk#2
   stackSites=0 stackLocals=0
-  local +0:9 end: i32 (const)
-  callee +0:20 http1TryWriteChunk -> @nish.http1TryWriteChunk
+  callee +0:10 http1PutChunk -> @nish.http1PutChunk
 function http1TryWriteChunk(out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 -> @nish.http1TryWriteChunk [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1PutChunk
+  escaping: at len off
+  calls: nish.http1PutChunk
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutChunk#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.http1PutChunk#2
+  stackSites=0 stackLocals=0
+  local +0:9 size: i32 (const)
+  callee +4:10 http1PutChunk -> @nish.http1PutChunk
+function http1PutChunk(out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 -> @nish.http1PutChunk
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off
@@ -4143,7 +4152,6 @@ function http1TryWriteChunk(out: u8[], at: i32, data: readonly u8[], off: i32, l
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0 nish.http1PutCrlf#0 nish.http1PutCrlf#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
-  local -31:9 size: i32 (const)
   local -24:9 digits: i32 (const)
   callee -24:23 http1HexDigits -> @nish.http1HexDigits
   local -23:9 outLength: i32 (const)
@@ -4166,14 +4174,13 @@ function http1Chunk(data: u8[], off: i32, len: i32): u8[] -> @nish.http1Chunk [e
   calls: nish.http1HexDigits nish.http1Past nish_array_grow nish_panic
   pointer data: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
-  local +8:9 out: u8[] (const)
-  local +9:12 d: i32 (let)
-  callee +9:21 http1HexDigits -> @nish.http1HexDigits
-  local +10:11 nibble: u32 (const)
-  local +16:9 stop: i32 (const)
-  callee +16:21 http1Past -> @nish.http1Past
-  local +17:12 k: i32 (let)
+  local +0:9 out: u8[] (const)
+  local +1:12 d: i32 (let)
+  callee +1:21 http1HexDigits -> @nish.http1HexDigits
+  local +2:11 nibble: u32 (const)
+  local +8:9 stop: i32 (const)
+  callee +8:21 http1Past -> @nish.http1Past
+  local +9:12 k: i32 (let)
 function http1LastChunk(): u8[] -> @nish.http1LastChunk [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

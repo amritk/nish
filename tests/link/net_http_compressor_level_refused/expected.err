@@ -1,0 +1,1 @@
+main.ts:8:29: error: this call breaks `HttpCompressor.constructor`'s contract: `toI64(level) * toI64(level) > 81` holds for `level = 12`

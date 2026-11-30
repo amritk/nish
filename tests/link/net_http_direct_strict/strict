@@ -1,0 +1,1 @@
+The default rule is what this program tests: every call it makes into the HTTP modules is proved or answers a code, so the harness adds no flag.

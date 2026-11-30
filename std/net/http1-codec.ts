@@ -2645,11 +2645,11 @@ const http1HexDigits = (len: i32): i32 => {
  * @returns the offset in `out` just past the chunk, or `HTTP1_NO_ROOM` when it does not fit
  */
 export const http1WriteChunk = (out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 => {
-  const end: i32 = http1TryWriteChunk(out, at, data, off, len)
-  if (end === HTTP1_BAD_WINDOW) {
+  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  if (off < 0 || len < 0 || off > toI32(data.length) - len) {
     panic("http1WriteChunk: the window is outside the buffer")
   }
-  return end
+  return http1PutChunk(out, at, data, off, len)
 }
 
 /**
@@ -2670,6 +2670,14 @@ export const http1TryWriteChunk = (out: u8[], at: i32, data: readonly u8[], off:
   if (off < 0 || len < 0 || off > size || toU32(len) > toU32(size) - toU32(off)) {
     return HTTP1_BAD_WINDOW
   }
+  return http1PutChunk(out, at, data, off, len)
+}
+
+/**
+ * `http1TryWriteChunk` past its window check, which each caller has made:
+ * one check a call, whichever entry point it came through.
+ */
+const http1PutChunk = (out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 => {
   if (len === 0) {
     return at
   }
@@ -2718,8 +2726,8 @@ export const http1TryWriteChunk = (out: u8[], at: i32, data: readonly u8[], off:
  * @returns the chunk's bytes, framing included, in a fresh array the caller owns
  */
 export const http1Chunk = (data: u8[], off: i32, len: i32): u8[] => {
-  const size: i32 = toI32(data.length)
-  if (off < 0 || len < 0 || off > size || toU32(len) > toU32(size) - toU32(off)) {
+  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  if (off < 0 || len < 0 || off > toI32(data.length) - len) {
     panic("http1Chunk: the window is outside the buffer")
   }
   if (len === 0) {

@@ -314,16 +314,21 @@ export class Router {
 
   /**
    * How many `[start, end)` pairs `route` answers: its parameters, and one more for a final `*`.
-   * @param route a route index `add` answered; panics on one the table does not hold
-   * @returns how many pairs `match` writes to `params` for that route, so half the slots it needs
+   * A negative `route` is refused at build time, where the caller cannot
+   * prove it is not; one past what `add` handed out answers -1.
+   * @param route a route index `add` answered
+   * @returns how many pairs `match` writes to `params` for that route, so half the slots it needs, or -1 for a route the table does not hold
    */
   paramCount(route: i32): i32 {
-    if (route >= 0 && route < this.routes() && route < toI32(this.routeParams.length)) {
+    // A caller contract (`src/caller-contract.ts`): a code `add` or `match`
+    // answers is no route.
+    if (route < 0) {
+      panic("Router.paramCount: a negative route is a code, not a route")
+    }
+    if (route < this.routes() && route < toI32(this.routeParams.length)) {
       return this.routeParams[route]
     }
-    routerNoRoute(route, this.routes())
-    // Not reached: the helper panics.
-    return 0
+    return -1
   }
 
   /**
@@ -376,26 +381,37 @@ export class Router {
    * Binds step `step` to `route`: every request `match` answers that route
    * runs it. `ROUTER_NOT_FOUND` binds it to the requests no route matches, and
    * `ROUTER_METHOD_NOT_ALLOWED` to those whose path only other methods'
-   * routes match. Binding a step twice binds it once. Panics on a route or a
-   * step the table does not hold.
+   * routes match. Binding a step twice binds it once. A step outside 0 to
+   * `ROUTER_MAX_STEPS - 1` is refused at build time where the caller cannot
+   * prove it is not; a step the table has not handed out, or a route it does
+   * not hold, binds nothing and answers false.
    * @param route a route index `add` answered, `ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED`
    * @param step a step id `step` answered
+   * @returns true once the step is bound, false for a step or a route the table does not hold
    */
-  use(route: i32, step: i32): void {
-    if (step < 0 || step >= this.stepCount) {
-      panic(`Router.use: step ${step} is not one of the ${this.stepCount} the table names`)
+  use(route: i32, step: i32): boolean {
+    // A caller contract (`src/caller-contract.ts`): no step id `step`
+    // answers reaches `ROUTER_MAX_STEPS`.
+    if (step < 0 || step >= ROUTER_MAX_STEPS) {
+      panic(`Router.use: step ${step} is outside 0 to ${ROUTER_MAX_STEPS - 1}`)
+    }
+    if (step >= this.stepCount) {
+      return false
     }
     const bit: i32 = 1 << step
     if (route === ROUTER_NOT_FOUND) {
       this.missSteps = this.missSteps | bit
-    } else if (route === ROUTER_METHOD_NOT_ALLOWED) {
-      this.refusedSteps = this.refusedSteps | bit
-    } else {
-      if (route < 0 || route >= this.routes() || route >= toI32(this.routeSteps.length)) {
-        panic(`Router.use: route ${route} is not in a table of ${this.routes()}`)
-      }
-      this.routeSteps[route] = this.routeSteps[route] | bit
+      return true
     }
+    if (route === ROUTER_METHOD_NOT_ALLOWED) {
+      this.refusedSteps = this.refusedSteps | bit
+      return true
+    }
+    if (route < 0 || route >= this.routes() || route >= toI32(this.routeSteps.length)) {
+      return false
+    }
+    this.routeSteps[route] = this.routeSteps[route] | bit
+    return true
   }
 
   /**
@@ -1361,14 +1377,6 @@ const routerCheckRanges = (
   if (tStart < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
     panic(`Router.match: the target range ${tStart} to ${tEnd} is outside its ${toI32(target.length)} bytes`)
   }
-}
-
-/**
- * Panics for a `route` that is not one of the table's `routes`. Apart from
- * `paramCount`, which a server calls per request, for the reason `routerCheckRanges` is.
- */
-const routerNoRoute = (route: i32, routes: i32): void => {
-  panic(`Router.paramCount: route ${route} is not in a table of ${routes}`)
 }
 
 /** Why `value` is no `RouterLimits.<field>`, naming it, or "" when it is in `low .. high`. */

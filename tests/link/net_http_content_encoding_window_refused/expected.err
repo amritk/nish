@@ -1,0 +1,1 @@
+main.ts:8:18: error: this call breaks `httpContentEncoding`'s contract: `end < start` holds for `end = 1, start = 3`

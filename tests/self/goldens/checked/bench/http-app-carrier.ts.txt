@@ -3260,8 +3260,8 @@ import GzipFixedCompressor from "nish/compress/gzip" -> struct GzipFixedCompress
 import ZlibDecompressor from "nish/compress/zlib" -> struct ZlibDecompressor
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 92:10 wrappingAdd from "nish:unsafe"
-unsafe call 718:26 wrappingAdd (node 2474)
-unsafe call 803:24 wrappingAdd (node 2806)
+unsafe call 723:26 wrappingAdd (node 2505)
+unsafe call 808:24 wrappingAdd (node 2844)
 const HTTP_CODING_IDENTITY: i32 = 0 [exported]
 const HTTP_CODING_GZIP: i32 = 1 [exported]
 const HTTP_CODING_DEFLATE: i32 = 2 [exported]
@@ -3382,13 +3382,12 @@ function httpOws(c: i32): boolean -> @nish.httpOws
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function httpAcceptEncoding(buf: u8[], start: i32, end: i32, offered: i32): i32 -> @nish.httpAcceptEncoding [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: end offered start
   calls: nish.httpTryAcceptEncoding nish_panic
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.httpTryAcceptEncoding#0
   stackSites=0 stackLocals=0
-  local +0:9 coding: i32 (const)
-  callee +0:23 httpTryAcceptEncoding -> @nish.httpTryAcceptEncoding
+  callee +0:10 httpTryAcceptEncoding -> @nish.httpTryAcceptEncoding
 function httpTryAcceptEncoding(buf: u8[], start: i32, end: i32, offered: i32): i32 -> @nish.httpTryAcceptEncoding [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: start
@@ -3480,8 +3479,7 @@ function HttpCompressor.compress(this: HttpCompressor, coding: i32, body: u8[], 
   pointer this: size=136 writesThrough=true captured=false passedTo=nish.HttpCompressor.tryCompress#0
   pointer body: size=0 writesThrough=false captured=false passedTo=nish.HttpCompressor.tryCompress#2
   stackSites=0 stackLocals=0
-  local +0:11 n: i32 (const)
-  callee +0:20 HttpCompressor.tryCompress -> @nish.HttpCompressor.tryCompress
+  callee +0:12 HttpCompressor.tryCompress -> @nish.HttpCompressor.tryCompress
 function HttpCompressor.tryCompress(this: HttpCompressor, coding: i32, body: u8[], off: i32, len: i32): i32 -> @nish.HttpCompressor.tryCompress [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3515,8 +3513,7 @@ function HttpCompressor.compressAnyway(this: HttpCompressor, coding: i32, body: 
   pointer this: size=136 writesThrough=true captured=false passedTo=nish.HttpCompressor.tryCompressAnyway#0
   pointer body: size=0 writesThrough=false captured=false passedTo=nish.HttpCompressor.tryCompressAnyway#2
   stackSites=0 stackLocals=0
-  local +0:11 n: i32 (const)
-  callee +0:20 HttpCompressor.tryCompressAnyway -> @nish.HttpCompressor.tryCompressAnyway
+  callee +0:12 HttpCompressor.tryCompressAnyway -> @nish.HttpCompressor.tryCompressAnyway
 function HttpCompressor.tryCompressAnyway(this: HttpCompressor, coding: i32, body: u8[], off: i32, len: i32): i32 -> @nish.HttpCompressor.tryCompressAnyway [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3617,13 +3614,12 @@ function httpCompressorDefault(): HttpCompressor -> @nish.httpCompressorDefault 
   stackSites=0 stackLocals=0
   callee +0:60 new HttpCompressor -> @nish.HttpCompressor.constructor
 function httpContentEncoding(buf: u8[], start: i32, end: i32): i32 -> @nish.httpContentEncoding [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: end start
   calls: nish.httpTryContentEncoding nish_panic
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.httpTryContentEncoding#0
   stackSites=0 stackLocals=0
-  local +0:9 coding: i32 (const)
-  callee +0:23 httpTryContentEncoding -> @nish.httpTryContentEncoding
+  callee +0:10 httpTryContentEncoding -> @nish.httpTryContentEncoding
 function httpTryContentEncoding(buf: u8[], start: i32, end: i32): i32 -> @nish.httpTryContentEncoding [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: start
@@ -3663,15 +3659,14 @@ function HttpBodyDecoder.constructor(this: HttpBodyDecoder, limit: i32): void ->
   callee +3:19 new GzipDecompressor -> @nish.GzipDecompressor.constructor
   callee +4:19 new ZlibDecompressor -> @nish.ZlibDecompressor.constructor
 function HttpBodyDecoder.decode(this: HttpBodyDecoder, coding: i32, src: u8[], off: i32, len: i32): i32 -> @nish.HttpBodyDecoder.decode [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpBodyDecoder.tryDecode
   escaping: coding len off
-  calls: nish.HttpBodyDecoder.tryDecode nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.HttpBodyDecoder.tryDecode nish_panic
   pointer this: size=32 writesThrough=false captured=false passedTo=nish.HttpBodyDecoder.tryDecode#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.HttpBodyDecoder.tryDecode#2
   stackSites=0 stackLocals=0
-  local +0:11 end: i32 (const)
-  callee +0:22 HttpBodyDecoder.tryDecode -> @nish.HttpBodyDecoder.tryDecode
+  callee +0:12 HttpBodyDecoder.tryDecode -> @nish.HttpBodyDecoder.tryDecode
 function HttpBodyDecoder.tryDecode(this: HttpBodyDecoder, coding: i32, src: u8[], off: i32, len: i32): i32 -> @nish.HttpBodyDecoder.tryDecode [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -7260,16 +7255,25 @@ function http1HexDigits(len: i32): i32 -> @nish.http1HexDigits
   stackSites=0 stackLocals=0
   local +0:7 digits: i32 (let)
 function http1WriteChunk(out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 -> @nish.http1WriteChunk [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.http1TryWriteChunk
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1PutChunk
   escaping: at len off
-  calls: nish.http1TryWriteChunk nish_panic
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1TryWriteChunk#0
-  pointer data: size=0 writesThrough=false captured=false passedTo=nish.http1TryWriteChunk#2
+  calls: nish.http1PutChunk nish_panic
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutChunk#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.http1PutChunk#2
   stackSites=0 stackLocals=0
-  local +0:9 end: i32 (const)
-  callee +0:20 http1TryWriteChunk -> @nish.http1TryWriteChunk
+  callee +0:10 http1PutChunk -> @nish.http1PutChunk
 function http1TryWriteChunk(out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 -> @nish.http1TryWriteChunk [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1PutChunk
+  escaping: at len off
+  calls: nish.http1PutChunk
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.http1PutChunk#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.http1PutChunk#2
+  stackSites=0 stackLocals=0
+  local +0:9 size: i32 (const)
+  callee +4:10 http1PutChunk -> @nish.http1PutChunk
+function http1PutChunk(out: u8[], at: i32, data: readonly u8[], off: i32, len: i32): i32 -> @nish.http1PutChunk
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off
@@ -7277,7 +7281,6 @@ function http1TryWriteChunk(out: u8[], at: i32, data: readonly u8[], off: i32, l
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0 nish.http1PutCrlf#0 nish.http1PutCrlf#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
-  local -31:9 size: i32 (const)
   local -24:9 digits: i32 (const)
   callee -24:23 http1HexDigits -> @nish.http1HexDigits
   local -23:9 outLength: i32 (const)
@@ -7300,14 +7303,13 @@ function http1Chunk(data: u8[], off: i32, len: i32): u8[] -> @nish.http1Chunk [e
   calls: nish.http1HexDigits nish.http1Past nish_array_grow nish_panic
   pointer data: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
-  local +8:9 out: u8[] (const)
-  local +9:12 d: i32 (let)
-  callee +9:21 http1HexDigits -> @nish.http1HexDigits
-  local +10:11 nibble: u32 (const)
-  local +16:9 stop: i32 (const)
-  callee +16:21 http1Past -> @nish.http1Past
-  local +17:12 k: i32 (let)
+  local +0:9 out: u8[] (const)
+  local +1:12 d: i32 (let)
+  callee +1:21 http1HexDigits -> @nish.http1HexDigits
+  local +2:11 nibble: u32 (const)
+  local +8:9 stop: i32 (const)
+  callee +8:21 http1Past -> @nish.http1Past
+  local +9:12 k: i32 (let)
 function http1LastChunk(): u8[] -> @nish.http1LastChunk [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -38641,16 +38643,16 @@ import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 76:10 uncheckedGet from "nish:unsafe"
 unsafe import 76:24 wrappingAdd from "nish:unsafe"
-unsafe call 1123:20 wrappingAdd (node 4668)
-unsafe call 1184:22 wrappingAdd (node 5008)
-unsafe call 1316:21 wrappingAdd (node 5675)
-unsafe call 1318:24 uncheckedGet (node 5714)
-unsafe call 1317:39 wrappingAdd (node 5694)
-unsafe call 1530:21 wrappingAdd (node 6832)
-unsafe call 1534:9 uncheckedGet (node 6858)
-unsafe call 1534:32 uncheckedGet (node 6864)
-unsafe call 1537:9 wrappingAdd (node 6878)
-unsafe call 1538:9 wrappingAdd (node 6891)
+unsafe call 1139:20 wrappingAdd (node 4669)
+unsafe call 1200:22 wrappingAdd (node 5009)
+unsafe call 1332:21 wrappingAdd (node 5676)
+unsafe call 1334:24 uncheckedGet (node 5715)
+unsafe call 1333:39 wrappingAdd (node 5695)
+unsafe call 1538:21 wrappingAdd (node 6807)
+unsafe call 1542:9 uncheckedGet (node 6833)
+unsafe call 1542:32 uncheckedGet (node 6839)
+unsafe call 1545:9 wrappingAdd (node 6853)
+unsafe call 1546:9 wrappingAdd (node 6866)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -38771,14 +38773,12 @@ function Router.nodeCount(this: Router): i32 -> @nish.Router.nodeCount [exported
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.paramCount(this: Router, route: i32): i32 -> @nish.Router.paramCount [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
-  calls: nish.Router.routes nish.routerNoRoute
-  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Router.routes#0 nish.Router.routes#0
+  calls: nish.Router.routes nish_panic
+  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Router.routes#0
   stackSites=0 stackLocals=0
-  callee +0:31 Router.routes -> @nish.Router.routes
-  callee +3:5 routerNoRoute -> @nish.routerNoRoute
-  callee +3:26 Router.routes -> @nish.Router.routes
+  callee +0:17 Router.routes -> @nish.Router.routes
 function Router.tryParamCount(this: Router, route: i32): i32 -> @nish.Router.tryParamCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
@@ -38800,16 +38800,15 @@ function Router.step(this: Router): i32 -> @nish.Router.step [exported method]
   pointer this: size=288 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 id: i32 (const)
-function Router.use(this: Router, route: i32, step: i32): void -> @nish.Router.use [exported method]
+function Router.use(this: Router, route: i32, step: i32): boolean -> @nish.Router.use [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: route
   calls: nish.Router.routes nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Router.routes#0 nish.Router.routes#0
+  pointer this: size=288 writesThrough=true captured=false passedTo=nish.Router.routes#0
   stackSites=0 stackLocals=0
   local -2:11 bit: i32 (const)
-  callee +4:33 Router.routes -> @nish.Router.routes
-  callee +5:66 Router.routes -> @nish.Router.routes
+  callee +7:31 Router.routes -> @nish.Router.routes
 function Router.steps(this: Router, route: i32): i32 -> @nish.Router.steps [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
@@ -39162,10 +39161,6 @@ function routerCheckRanges(method: u8[], mStart: i32, mEnd: i32, target: u8[], t
   calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer method: size=0 writesThrough=false captured=false
   pointer target: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function routerNoRoute(route: i32, routes: i32): void -> @nish.routerNoRoute
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
 function routerLimitFault(field: string, value: i32, low: i32, high: i32): string -> @nish.routerLimitFault
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
