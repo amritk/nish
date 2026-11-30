@@ -98,6 +98,14 @@ adds it yet. Untested: this route was read from `--emit-panics` on
 answers (#2535), so a bare `i32` route is a type error at build time
 (``link/net_router_param_count_refused: rejected with "main.ts:15:36: error: Argument 1 of `Router.paramCount`: expected RouteHandle, got i32"``,
 ``link/net_router_use_unknown: rejected with "main.ts:11:47: error: Argument 1 of `Router.use`: expected RouteHandle, got i32"``).
+Nor can a program make a handle of its own: `new RouteHandle(...)` takes a
+seal only `std/net/router.ts` builds
+(``link/net_router_handle_forged: rejected with "main.ts:14:31: error: `new RouteHandle` expects 3 argument(s), got 2"``),
+and since `RouteHandle` has a method, `added`, an object literal shaped like
+one is refused at each of twelve sites, an annotation, an argument, a return
+and an array element among them (#2558;
+``link/net_router_handle_literal: rejected with "main.ts:21:10: error: `RouteHandle` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new RouteHandle(...)`"``,
+`link/net_router_handle_literal: --json reports every diagnostic in expected.json, and no other`).
 A handle made for an index past the table, or another router's handle,
 answers -1 from `paramCount` and `false` from `use`
 (`link/net_http_direct_strict: exits with 0 and stdout matches expected.out`,
