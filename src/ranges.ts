@@ -664,8 +664,9 @@ const narrowCandidates = (
 ): void => {
   const useful: boolean[] = []
   for (const body of bodies) {
-    // A body whose return summary is wanted needs its entry to state it.
-    useful.push(body.candidate && (isOpen(body.scan, reference) || body.summarising))
+    // A body whose return summary or exit facts are wanted needs its entry
+    // to state them, so the reference and the narrowed run agree on them.
+    useful.push(body.candidate && (isOpen(body.scan, reference) || body.summarising || body.exits))
   }
   // Usefulness runs from a callee to its callers, so callees go first.
   let changed = true
@@ -721,6 +722,7 @@ const callsUseful = (scan: StoreScan, useful: boolean[]): boolean => {
  * its join would come out as the one its `entering` already says.
  */
 const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: boolean): boolean => {
+  const growing = entriesThatGrow(bodies)
   const touched: boolean[] = []
   for (const body of bodies) {
     touched.push(body.candidate)
@@ -747,7 +749,8 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
         !body.summarising &&
         !body.exits &&
         !reference &&
-        !feedsEntry(bodies, body)
+        !callsExits(bodies, body) &&
+        !feedsEntry(bodies, body, growing)
       ) {
         // Every candidate it calls is entered knowing nothing already, and
         // an empty entry stays empty, so no site of this body can move one.
@@ -764,7 +767,7 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
           body.callees,
           body.entering,
           false,
-          reference || body.scan.open ? -1 : candidateCalls(bodies, body),
+          reference || body.scan.open || body.exits ? -1 : candidateCalls(bodies, body),
           summaryType(body),
           returnParamsOf(body),
           body.exits
@@ -837,7 +840,7 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
         body.entering = next
         body.stale = true
         changed = true
-        if (!reference && next !== null && next.isEmpty()) {
+        if (!reference && next !== null && next.isEmpty() && !(self < growing.length && growing[self])) {
           tables.settleEmpty(self, next)
         }
       }
@@ -869,16 +872,54 @@ const candidateCalls = (bodies: RangeBody[], body: RangeBody): i32 => {
  * that is empty stays empty, since the join with an empty site is empty and
  * every entry only weakens.
  */
-const feedsEntry = (bodies: RangeBody[], body: RangeBody): boolean => {
+const feedsEntry = (bodies: RangeBody[], body: RangeBody, growing: boolean[]): boolean => {
   for (const callee of body.scan.callees) {
     if (callee >= 0 && callee < bodies.length && bodies[callee].candidate) {
       const entering = bodies[callee].entering
-      if (entering === null || !entering.isEmpty()) {
+      if (entering === null || !entering.isEmpty() || (callee < growing.length && growing[callee])) {
         return true
       }
     }
   }
   return false
+}
+
+/**
+ * Per body, whether its entry can grow as the fixpoint runs. Entries only
+ * weaken while every site's facts do, but a site after a call to a body that
+ * gathers exit facts gains what those facts state once they are known, so
+ * the entries of that caller's callees, and of everything they call, can
+ * grow: an empty one there is not empty for good.
+ */
+const entriesThatGrow = (bodies: RangeBody[]): boolean[] => {
+  const growing: boolean[] = []
+  const pending: i32[] = []
+  for (const _body of bodies) {
+    growing.push(false)
+  }
+  for (const body of bodies) {
+    if (callsExits(bodies, body)) {
+      for (const callee of body.scan.callees) {
+        if (callee >= 0 && callee < growing.length && !growing[callee]) {
+          growing[callee] = true
+          pending.push(callee)
+        }
+      }
+    }
+  }
+  while (pending.length > 0) {
+    const at = pending.pop()
+    if (at < 0 || at >= bodies.length) {
+      continue
+    }
+    for (const callee of bodies[at].scan.callees) {
+      if (callee >= 0 && callee < growing.length && !growing[callee]) {
+        growing[callee] = true
+        pending.push(callee)
+      }
+    }
+  }
+  return growing
 }
 
 const touchCallees = (touched: boolean[], sites: RangeSite[] | null): void => {
