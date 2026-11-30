@@ -24,6 +24,7 @@ import { Secret, secret, wipe } from "nish:secret"
 import { mkdirSync, unlinkSync, writeFileBytesSync, writeFileSync } from "nish:fs"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
 import { Suite } from "nish/testing"
+import { HANDLER_REFUSED } from "nish/net/handler"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame"
 import { QpackEncoder } from "nish/net/qpack"
@@ -419,6 +420,7 @@ const h3Checks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): vo
 const handlerChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): void => {
   const port: i32 = rig.handlerPort
   expect(t, "handler: a GET of site.css, 200 as text/css", h1(rig, key, port, "GET", "/static/site.css", ""), "200", "body{color:red}\n", ["content-type", "text/css; charset=utf-8", "etag", etag])
+  t.eqI32("serveHandler: a second answer to it is HANDLER_REFUSED, not a panic", rig.againCode, HANDLER_REFUSED)
   expect(t, "handler: a range, 206", h1(rig, key, port, "GET", "/static/site.css", "Range: bytes=5-9\r\n"), "206", "color", ["content-range", "bytes 5-9/16"])
   expect(t, "handler: If-None-Match, 304", h1(rig, key, port, "GET", "/static/site.css", `If-None-Match: ${etag}\r\n`), "304", "", [])
   expect(t, "handler: bad Range, 416", h1(rig, key, port, "GET", "/static/site.css", "Range: bytes=99-\r\n"), "416", "", ["content-range", "bytes */16"])

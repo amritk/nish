@@ -1,0 +1,1 @@
+std/net/router.ts:186:7: error: Class `RouteSeal` is declared in package the program itself and again in package `nish`; a class or interface name is still program-wide, so two packages cannot both declare one

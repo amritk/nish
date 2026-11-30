@@ -9,8 +9,8 @@
 // again. It also pins the answers that replaced panics: `field` past
 // `HANDLER_MAX_ADDED` and on a request no longer held (a second request,
 // answered with no field added) answers false, and
-// `Router.paramCount` and `Router.use` on a route the table does not hold, or
-// on another router's handle, answer -1 and false; dropping any of those guards changes the output.
+// `Router.paramCount` and `Router.use` on a refused route's handle, or on
+// another router's, answer -1 and false; dropping any of those guards changes the output.
 // `HttpRequest`'s parameter reads answer an absent parameter (S12), and its
 // `tryParamStart` and `tryValueEnd` an `Err`, for an index the request lacks.
 // `HttpCompressor` is called from `net_http_compressor_direct` instead: its
@@ -129,7 +129,7 @@ const taken = (h: HttpHandler, addr: u8[]): HttpRequest | null => {
     }
     h.wait(5)
   }
-  return h.next()
+  return h.take()
 }
 
 export const main = (): i32 => {
@@ -148,11 +148,10 @@ export const main = (): i32 => {
   }
   console.log(`use: ${router.use(home, step)} ${router.use(home, 30)}`)
   console.log(`params: ${router.paramCount(home)}`)
-  const held: i32 = router.routes()
-  if (held >= 0 && held < 1000) {
-    const past: RouteHandle = new RouteHandle(router, held + 5)
-    console.log(`past the table: ${router.paramCount(past)} ${router.use(past, step)}`)
-  }
+  // A second "GET /" is refused, so its handle holds a refusal code, not an
+  // index; only `Router` makes handles, so that is the one off the table.
+  const refused: RouteHandle = router.addRoute("GET", "/")
+  console.log(`refused route: ${refused.id < 0} ${router.paramCount(refused)} ${router.use(refused, step)}`)
   const otherMade: Result<Router, string> = routerChecked(new RouterLimits())
   if (!otherMade.ok) {
     return 1

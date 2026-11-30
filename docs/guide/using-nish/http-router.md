@@ -288,9 +288,11 @@ answers its id, 0 for the first, or `ROUTER_FULL` once the table names
 `ROUTER_MAX_STEPS` (31). `router.use(route, step)` binds it to a route, named
 by the handle `router.addRoute` answered, or to `router.notFound()` or
 `router.methodNotAllowed()`, the requests no route answers, and answers
-`true`. A route is a handle, never a bare index, so binding a step to a route
-the program never added does not compile. Binding a step twice binds it
-once; a route or a step the table does not hold binds nothing and answers
+`true`. A route is a handle, never a bare index, and only the router makes
+one: `new RouteHandle(...)` in your program does not compile, so binding a
+step to a route the program never added does not either. Binding a step
+twice binds it once; a step the table does not hold, the handle of a route
+`addRoute` refused, or another router's handle binds nothing and answers
 `false`. A step outside 0 to 30 is a build error: a constant one is refused
 where it is written, and an id `step()` answered needs the guard below, since
 `step()` answers `ROUTER_FULL` once the table is full.
