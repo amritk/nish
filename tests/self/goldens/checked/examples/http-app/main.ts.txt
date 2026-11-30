@@ -42168,7 +42168,9 @@ import pollModify from "nish:net" -> builtin pollModify
 import pollRemove from "nish:net" -> builtin pollRemove
 import pollWait from "nish:net" -> builtin pollWait
 import udpRecvFrom from "nish:net" -> builtin udpRecvFrom
+import netClose from "nish:net" -> builtin netClose
 import netRead from "nish:net" -> builtin netRead
+import tcpAccept from "nish:net" -> builtin tcpAccept
 import Secret from "nish:secret" -> generic class Secret
 const HTTP_SERVER_TEN: i32 = 10
 const HTTP_SERVER_ZERO_DIGIT: i32 = 48
@@ -42429,6 +42431,8 @@ struct HttpServer (class) size=568 align=8 exported
   method connections -> @nish.HttpServer.connections
   method acceptHttp1 -> @nish.HttpServer.acceptHttp1
   method acceptHttp1Tls -> @nish.HttpServer.acceptHttp1Tls
+  method drawHandshake -> @nish.HttpServer.drawHandshake
+  method refuseWaiting -> @nish.HttpServer.refuseWaiting
   method h1Record -> @nish.HttpServer.h1Record
   method h1Opened -> @nish.HttpServer.h1Opened
   method h1Serve -> @nish.HttpServer.h1Serve
@@ -43242,19 +43246,37 @@ function HttpServer.acceptHttp1(this: HttpServer): void -> @nish.HttpServer.acce
   callee +22:7 HttpServer.rest -> @nish.HttpServer.rest
 function HttpServer.acceptHttp1Tls(this: HttpServer): void -> @nish.HttpServer.acceptHttp1Tls [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish.Http1TlsServer.accept nish.Http1TlsServer.close nish.Http1TlsServer.fd nish.HttpServer.h1Opened nish.HttpServer.h1Record nish.HttpServer.rest nish_random_fill
-  pointer this: size=568 writesThrough=false captured=false passedTo=nish.HttpServer.h1Record#0 nish.HttpServer.h1Opened#0 nish.HttpServer.rest#0
+  sharedWrite: via nish.HttpServer.drawHandshake
+  calls: nish.Http1TlsServer.accept nish.Http1TlsServer.close nish.Http1TlsServer.fd nish.HttpServer.drawHandshake nish.HttpServer.h1Opened nish.HttpServer.h1Record nish.HttpServer.refuseWaiting nish.HttpServer.rest
+  pointer this: size=568 writesThrough=false captured=false passedTo=nish.HttpServer.drawHandshake#0 nish.HttpServer.refuseWaiting#0 nish.HttpServer.h1Record#0 nish.HttpServer.h1Opened#0 nish.HttpServer.rest#0
   stackSites=0 stackLocals=0
-  local -5:11 h1Tls: Http1TlsServer | null (const)
-  local +2:13 slot: i32 (const)
-  callee +2:25 Http1TlsServer.accept -> @nish.Http1TlsServer.accept
-  local +4:15 s: HttpServerH1Slot | null (const)
-  callee +4:44 HttpServer.h1Record -> @nish.HttpServer.h1Record
-  callee +7:11 Http1TlsServer.close -> @nish.Http1TlsServer.close
-  callee +9:11 HttpServer.h1Opened -> @nish.HttpServer.h1Opened
-  callee +9:28 Http1TlsServer.fd -> @nish.Http1TlsServer.fd
-  callee +15:9 HttpServer.rest -> @nish.HttpServer.rest
+  local +0:11 h1Tls: Http1TlsServer | null (const)
+  callee +5:12 HttpServer.drawHandshake -> @nish.HttpServer.drawHandshake
+  callee +6:9 HttpServer.refuseWaiting -> @nish.HttpServer.refuseWaiting
+  local +9:13 slot: i32 (const)
+  callee +9:25 Http1TlsServer.accept -> @nish.Http1TlsServer.accept
+  local +11:15 s: HttpServerH1Slot | null (const)
+  callee +11:44 HttpServer.h1Record -> @nish.HttpServer.h1Record
+  callee +14:11 Http1TlsServer.close -> @nish.Http1TlsServer.close
+  callee +16:11 HttpServer.h1Opened -> @nish.HttpServer.h1Opened
+  callee +16:28 Http1TlsServer.fd -> @nish.Http1TlsServer.fd
+  callee +22:9 HttpServer.rest -> @nish.HttpServer.rest
+function HttpServer.drawHandshake(this: HttpServer): boolean -> @nish.HttpServer.drawHandshake [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: nish_random_try_fill nish_wipe
+  pointer this: size=568 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function HttpServer.refuseWaiting(this: HttpServer, fd: i32, token: i32): void -> @nish.HttpServer.refuseWaiting [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_tcp_accept
+  escaping: fd token
+  calls: nish.HttpServer.rest nish_net_close nish_tcp_accept
+  pointer this: size=568 writesThrough=false captured=false passedTo=nish.HttpServer.rest#0
+  stackSites=1 stackLocals=1
+  local +0:11 peer: u8[] (const)
+  local +1:9 conn: i32 (let)
+  callee +9:7 HttpServer.rest -> @nish.HttpServer.rest
 function HttpServer.h1Record(this: HttpServer, base: i32, slot: i32): HttpServerH1Slot | null -> @nish.HttpServer.h1Record [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.HttpServer.h1Slot
@@ -44603,18 +44625,20 @@ function HttpServer.putField(this: HttpServer, r: HttpServerRequest, n: i32, nam
   callee -3:10 HttpServer.put -> @nish.HttpServer.put
 function HttpServer.acceptHttp2(this: HttpServer): void -> @nish.HttpServer.acceptHttp2 [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish.Http2TlsServer.accept nish.Http2TlsServer.close nish.Http2TlsServer.fd nish.HttpServer.h2Opened nish.HttpServer.rest nish_random_fill
-  pointer this: size=568 writesThrough=false captured=false passedTo=nish.HttpServer.h2Opened#0 nish.HttpServer.rest#0
+  sharedWrite: via nish.HttpServer.drawHandshake
+  calls: nish.Http2TlsServer.accept nish.Http2TlsServer.close nish.Http2TlsServer.fd nish.HttpServer.drawHandshake nish.HttpServer.h2Opened nish.HttpServer.refuseWaiting nish.HttpServer.rest
+  pointer this: size=568 writesThrough=false captured=false passedTo=nish.HttpServer.drawHandshake#0 nish.HttpServer.refuseWaiting#0 nish.HttpServer.h2Opened#0 nish.HttpServer.rest#0
   stackSites=0 stackLocals=0
-  local -5:11 h2: Http2TlsServer | null (const)
-  local +2:13 slot: i32 (const)
-  callee +2:25 Http2TlsServer.accept -> @nish.Http2TlsServer.accept
-  local +5:15 v: i64 (const)
-  callee +6:14 HttpServer.h2Opened -> @nish.HttpServer.h2Opened
-  callee +6:68 Http2TlsServer.fd -> @nish.Http2TlsServer.fd
-  callee +7:11 Http2TlsServer.close -> @nish.Http2TlsServer.close
-  callee +13:9 HttpServer.rest -> @nish.HttpServer.rest
+  local +0:11 h2: Http2TlsServer | null (const)
+  callee +5:12 HttpServer.drawHandshake -> @nish.HttpServer.drawHandshake
+  callee +6:9 HttpServer.refuseWaiting -> @nish.HttpServer.refuseWaiting
+  local +9:13 slot: i32 (const)
+  callee +9:25 Http2TlsServer.accept -> @nish.Http2TlsServer.accept
+  local +12:15 v: i64 (const)
+  callee +13:14 HttpServer.h2Opened -> @nish.HttpServer.h2Opened
+  callee +13:68 Http2TlsServer.fd -> @nish.Http2TlsServer.fd
+  callee +14:11 Http2TlsServer.close -> @nish.Http2TlsServer.close
+  callee +20:9 HttpServer.rest -> @nish.HttpServer.rest
 function HttpServer.acceptH2c(this: HttpServer): void -> @nish.HttpServer.acceptH2c [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2CleartextServer.accept

@@ -531,7 +531,10 @@ export class ArenaDb {
         sock.connected = false
         sock.interest = H1_WANT_WRITE
         sock.deadline = deadline
-        const fd: i32 = !drawn ? toI32(-1) : this.target.unix ? unixConnect(this.target.path) : tcpConnect(this.address)
+        let fd: i32 = toI32(-1)
+        if (drawn) {
+          fd = this.target.unix ? unixConnect(this.target.path) : tcpConnect(this.address)
+        }
         sock.fd = fd
         if (fd < 0 || pollAdd(this.loop, fd, H1_WANT_WRITE, want) < 0) {
           this.fail(sock, pool.connection(want))

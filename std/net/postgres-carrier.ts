@@ -1686,7 +1686,11 @@ const pgCarrierTlsStart = (name: string): TlsRecordClient | null => {
   const random: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
   const x25519: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
   const p256: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
-  if (!crypto.tryGetRandomValues(random) || !crypto.tryGetRandomValues(x25519) || !crypto.tryGetRandomValues(p256)) {
+  if (
+    !crypto.tryGetRandomValues(random) ||
+    !crypto.tryGetRandomValues(x25519) ||
+    !crypto.tryGetRandomValues(p256)
+  ) {
     secureZero(x25519)
     secureZero(p256)
     return null

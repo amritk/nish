@@ -384,16 +384,17 @@ function ArenaDb.dispatch(this: ArenaDb, h: HttpServer, pool: PgPool): void -> @
   callee +6:14 PgPool.dispatch -> @nish.PgPool.dispatch
 function ArenaDb.connectAndFlush(this: ArenaDb, pool: PgPool, connect: boolean): boolean -> @ArenaDb.connectAndFlush [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: ArenaDb.fail ArenaDb.flush nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgPool.connect nish.PgPool.connection nish.PgPool.wanted nish_monotonic_nanos nish_panic_overflow nish_poll_add nish_poll_modify nish_random_fill nish_tcp_connect nish_unix_connect
+  sharedWrite: +0:32
+  calls: ArenaDb.fail ArenaDb.flush nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgPool.connect nish.PgPool.connection nish.PgPool.wanted nish_monotonic_nanos nish_panic_overflow nish_poll_add nish_poll_modify nish_random_try_fill nish_tcp_connect nish_unix_connect
   pointer this: size=112 writesThrough=false captured=false passedTo=ArenaDb.fail#0 ArenaDb.flush#0 ArenaDb.fail#0
   pointer pool: size=96 writesThrough=true captured=false passedTo=nish.PgPool.wanted#0 nish.PgPool.connect#0 nish.PgPool.connection#0 nish.PgPool.wanted#0 nish.PgPool.connection#0
   stackSites=0 stackLocals=0
-  local -6:9 failed: boolean (let)
-  local -4:11 want: i32 (let)
-  callee -4:23 PgPool.wanted -> @nish.PgPool.wanted
-  local -3:13 deadline: i64 (const)
-  local -1:15 sock: ArenaSocket (const)
+  local -7:9 failed: boolean (let)
+  local -5:11 want: i32 (let)
+  callee -5:23 PgPool.wanted -> @nish.PgPool.wanted
+  local -4:13 deadline: i64 (const)
+  local -2:15 sock: ArenaSocket (const)
+  local +0:15 drawn: boolean (const)
   callee +1:9 PgPool.connect -> @nish.PgPool.connect
   local +6:15 fd: i32 (const)
   callee +9:11 ArenaDb.fail -> @ArenaDb.fail
