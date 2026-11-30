@@ -15748,7 +15748,7 @@ if (dealtHere("netStartup")) {
       allowed: [16],
       fed: "minted\n",
       starved: "null: could not mint a self-signed certificate: the operating system gave no randomness\n",
-      what: "relayMintIdentity answers null with the error the relay refuses to start on",
+      what: "relayMintIdentity answers null with its no-randomness error",
     },
   ]
   for (const p of starvedPrograms) {

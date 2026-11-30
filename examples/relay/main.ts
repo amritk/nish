@@ -232,6 +232,16 @@ export const main = (): i32 => {
   if (resetKey === null || retryKey === null || entropy === null) {
     // Without randomness the QUIC keys would be guessable: the relay refuses to start.
     writeError("[relay] the operating system gave no randomness for the QUIC keys: refusing to run\n")
+    // The keys drawn before the refused one go too.
+    if (resetKey !== null) {
+      secureZero(resetKey)
+    }
+    if (retryKey !== null) {
+      secureZero(retryKey)
+    }
+    if (entropy !== null) {
+      secureZero(entropy)
+    }
     wipe(key)
     return 1
   }
