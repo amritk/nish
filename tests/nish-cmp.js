@@ -12078,6 +12078,9 @@ const S12_ROUTE_HANDLES = "route handles"
 /** The changelog words of WP80 S13 (#2551), which seals RouteHandle's constructor and takes the strict case's request. */
 const S13_SEALED_ROUTES = "an unforgeable RouteHandle"
 
+/** WP80 S13's release-note words, from its squash subject, which 0.52.0 shipped before it and so left in the pending notes. */
+const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
+
 /**
  * examples-strict S8c's IR moves, one entry a module the change edits: each
  * names the module's own file, so it covers that module in every program that
@@ -27649,6 +27652,18 @@ const DECLARED = [
     file: "http-compress.ll",
     changelog: S9_HTTP_PANICS,
     why: "the HttpCompressor constructor, compress, compressAnyway and HttpBodyDecoder.decode test their level, length, coding and window as leading caller contracts with one message each, where the reference panics with its own messages, so the module's strings and every function after them move",
+  },
+  ...["handler.ll", "main.h", "main.ll", "router.ll"].map((file) => ({
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file,
+    changelog: S13_ROUTE_SEAL,
+    why: "std/net/router.ts declares an empty RouteSeal class that RouteHandle's constructor takes first, so the module and the program declare struct RouteSeal ahead of RouteHandle and every struct after it moves",
+  })),
+  {
+    program: "tests/link/net_router_handle_forged/main.ts",
+    file: "exit",
+    changelog: S13_ROUTE_SEAL,
+    why: "a negative test new with this change: new RouteHandle takes the RouteSeal only std/net/router.ts can make, so a program that builds one with the reference's two arguments, router and id, is refused, where the reference compiles it",
   },
 ]
 
