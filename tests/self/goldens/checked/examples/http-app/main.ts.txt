@@ -40755,11 +40755,11 @@ function RouteSeal.sealed(this: RouteSeal): i32 -> @nish.RouteSeal.sealed [metho
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function RouteHandle.constructor(this: RouteHandle, seal: RouteSeal, router: Router, id: i32): void -> @nish.RouteHandle.constructor [exported constructor]
+function RouteHandle.constructor(this: RouteHandle, _seal: RouteSeal, router: Router, id: i32): void -> @nish.RouteHandle.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: id router
   pointer this: size=16 writesThrough=true captured=false
-  pointer seal: size=0 writesThrough=false captured=false
+  pointer _seal: size=0 writesThrough=false captured=false
   pointer router: size=288 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Router.constructor(this: Router, limits: RouterLimits): void -> @nish.Router.constructor [exported constructor]

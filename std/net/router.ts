@@ -170,12 +170,12 @@ export class RouteHandle {
 
   /**
    * Names `id` in `router`; only `Router` calls it, since no other module can
-   * make `seal`, so a program takes its handles from `Router.addRoute`.
-   * @param seal the seal only this module makes
+   * make `_seal`, so a program takes its handles from `Router.addRoute`.
+   * @param _seal the seal only this module makes
    * @param router the router whose table holds the route
    * @param id the route's index, or a negative `ROUTER_*` code
    */
-  constructor(seal: RouteSeal, router: Router, id: i32) {
+  constructor(_seal: RouteSeal, router: Router, id: i32) {
     this.router = router
     this.id = id
   }

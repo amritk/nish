@@ -256,7 +256,7 @@ class RouteHandle
 
 | Member | |
 | --- | --- |
-| `new RouteHandle(seal: RouteSeal, router: Router, id: i32)` | Names `id` in `router`; only `Router` calls it, since no other module can make `seal`, so a program takes its handles from `Router.addRoute`. |
+| `new RouteHandle(seal: RouteSeal, router: Router, id: i32)` | Names `id` in `router`; only `Router` calls it, since no other module can make `_seal`, so a program takes its handles from `Router.addRoute`. |
 | `readonly id: i32` | The route's index, which `match` answers, or a negative `ROUTER_*` code. |
 | `readonly router: Router` | The router whose table holds the route. |
 
