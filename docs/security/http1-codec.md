@@ -805,6 +805,14 @@ buffer in `Http1Connection.feed` (`net_http1_server_feed_window`), `write`
 (`net_http1_write_chunk_window`), `websocketIsUtf8`
 (`net_websocket_utf8_window`), and the parser's and decoder's own `feed`
 (`net_http1_feed_window`, `net_websocket_feed_window`).
+`http1WriteChunk` and `http1Chunk` check the window as a caller contract
+(`src/caller-contract.ts`, #2399): a call whose window the caller proves
+reaches no panic, and `link/net_http_direct_strict: exits with 0 and stdout
+matches expected.out` calls both with the no-panic default. A constant that
+breaks the contract is a build error, NL2828:
+`net_http1_write_chunk_refused` (`off < 0`) and `net_http1_chunk_refused`
+(`len < 0`) fail when that test is dropped. The contract's third test, an
+offset past the end, has no negative of its own and is untested.
 
 **A window the program proves is not a panic it answers for** (#2296).
 `Http1Connection.feed`, `write`, `sendBody` and `sendFrame` each hand their

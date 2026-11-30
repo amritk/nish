@@ -337,11 +337,11 @@ const httpOws = (c: i32): boolean => c === 32 || c === 9
  *   when nothing offered is acceptable and identity is refused too
  */
 export const httpAcceptEncoding = (buf: u8[], start: i32, end: i32, offered: i32): i32 => {
-  const coding: i32 = httpTryAcceptEncoding(buf, start, end, offered)
-  if (coding === HTTP_CODING_BAD_WINDOW) {
+  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  if (start < 0 || end < start || end > toI32(buf.length)) {
     panic("httpAcceptEncoding: the window lies outside its buffer")
   }
-  return coding
+  return httpTryAcceptEncoding(buf, start, end, offered)
 }
 
 /**
@@ -607,8 +607,10 @@ export class HttpCompressor {
 
   /**
    * A compressor at `level` (`DEFLATE_FAST` suits a server) for bodies of
-   * `minLength` to `maxLength` bytes. A level outside 0 to 9, a negative
-   * `minLength` or a `maxLength` below it panics.
+   * `minLength` to `maxLength` bytes. A level outside 0 to 9 or a negative
+   * `minLength` is refused at build time where the caller cannot prove it; a
+   * `maxLength` below `minLength` leaves `compress` nothing to compress, and
+   * `compressAnyway` takes bodies up to `maxLength` (none, when negative).
    *
    * @param level the deflate level, 0 to 9, for bodies past `fixedLimit`, and
    *   for every body when `encoder` is `HTTP_ENCODER_LEVEL`
@@ -617,8 +619,11 @@ export class HttpCompressor {
    *   sized for it once, here
    */
   constructor(level: i32, minLength: i32, maxLength: i32) {
-    if (minLength < 0 || maxLength < minLength) {
-      panic("HttpCompressor: the lengths are out of order")
+    // A caller contract (`src/caller-contract.ts`): the level is the one
+    // `Deflater` takes. A `maxLength` below `minLength` needs no refusal: no
+    // body is both, so nothing is compressed.
+    if (level < 0 || toI64(level) * toI64(level) > toI64(81) || minLength < 0) {
+      panic("HttpCompressor: the level is outside 0 to 9, or minLength is negative")
     }
     this.gzip = new GzipCompressor(level)
     this.fixed = new GzipFixedCompressor()
@@ -665,11 +670,11 @@ export class HttpCompressor {
    *   to send the body uncompressed; `decision` says which reason applied
    */
   compress(coding: i32, body: u8[], off: i32, len: i32): i32 {
-    const n: i32 = this.tryCompress(coding, body, off, len)
-    if (this.decision === HTTP_COMPRESS_BAD_WINDOW) {
+    // A caller contract (`src/caller-contract.ts`): each call proves the window.
+    if (off < 0 || len < 0 || off > toI32(body.length) - len) {
       panic("HttpCompressor.compress: the window lies outside its body")
     }
-    return n
+    return this.tryCompress(coding, body, off, len)
   }
 
   /**
@@ -766,11 +771,11 @@ export class HttpCompressor {
    *   to send the body uncompressed
    */
   compressAnyway(coding: i32, body: u8[], off: i32, len: i32): i32 {
-    const n: i32 = this.tryCompressAnyway(coding, body, off, len)
-    if (this.decision === HTTP_COMPRESS_BAD_WINDOW) {
+    // A caller contract (`src/caller-contract.ts`): each call proves the window.
+    if (off < 0 || len < 0 || off > toI32(body.length) - len) {
       panic("HttpCompressor.compressAnyway: the window lies outside its body")
     }
-    return n
+    return this.tryCompressAnyway(coding, body, off, len)
   }
 
   /**
@@ -1080,11 +1085,11 @@ export const httpCompressorDefault = (): HttpCompressor => new HttpCompressor(DE
  * @returns the one coding named, `HTTP_CODING_IDENTITY` for none, or `HTTP_CODING_NONE`
  */
 export const httpContentEncoding = (buf: u8[], start: i32, end: i32): i32 => {
-  const coding: i32 = httpTryContentEncoding(buf, start, end)
-  if (coding === HTTP_CODING_BAD_WINDOW) {
+  // A caller contract (`src/caller-contract.ts`): each call proves the window.
+  if (start < 0 || end < start || end > toI32(buf.length)) {
     panic("httpContentEncoding: the window lies outside its buffer")
   }
-  return coding
+  return httpTryContentEncoding(buf, start, end)
 }
 
 /**
@@ -1224,14 +1229,20 @@ export class HttpBodyDecoder {
    *   After a refusal `output` means nothing.
    */
   decode(coding: i32, src: u8[], off: i32, len: i32): i32 {
-    if (coding !== HTTP_CODING_GZIP && coding !== HTTP_CODING_DEFLATE) {
-      panic(`HttpBodyDecoder.decode: coding ${coding} is neither gzip nor deflate`)
+    // A caller contract (`src/caller-contract.ts`): each call proves the
+    // coding is gzip or deflate and the window lies inside `src`.
+    if (
+      coding < HTTP_CODING_GZIP ||
+      coding > HTTP_CODING_DEFLATE ||
+      off < 0 ||
+      len < 0 ||
+      off > toI32(src.length) - len
+    ) {
+      panic(
+        "HttpBodyDecoder.decode: the coding is neither gzip nor deflate, or the window lies outside its buffer"
+      )
     }
-    const end: i32 = this.tryDecode(coding, src, off, len)
-    if (end === HTTP_DECODE_BAD_CALL) {
-      panic("HttpBodyDecoder.decode: the window lies outside its buffer")
-    }
-    return end
+    return this.tryDecode(coding, src, off, len)
   }
 
   /**

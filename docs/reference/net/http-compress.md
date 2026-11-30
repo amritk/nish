@@ -540,7 +540,7 @@ class HttpCompressor
 
 | Member | |
 | --- | --- |
-| `new HttpCompressor(level: i32, minLength: i32, maxLength: i32)` | A compressor at `level` (`DEFLATE_FAST` suits a server) for bodies of `minLength` to `maxLength` bytes. A level outside 0 to 9, a negative `minLength` or a `maxLength` below it panics. |
+| `new HttpCompressor(level: i32, minLength: i32, maxLength: i32)` | A compressor at `level` (`DEFLATE_FAST` suits a server) for bodies of `minLength` to `maxLength` bytes. A level outside 0 to 9 or a negative `minLength` is refused at build time where the caller cannot prove it; a `maxLength` below `minLength` leaves `compress` nothing to compress, and `compressAnyway` takes bodies up to `maxLength` (none, when negative). |
 | `decision: i32` | The last decision, an `HTTP_COMPRESS_*`; `HTTP_COMPRESS_NOT_ACCEPTED` before any. |
 | `encoder: i32` | `HTTP_ENCODER_AUTO` (the default), `HTTP_ENCODER_FIXED` or `HTTP_ENCODER_LEVEL`. |
 | `encoderRuns: i32` | How many times `compress` and `compressAnyway` ran an encoder, from 0: a count for a test or a profile to read, never consulted by a decision. It wraps past 2^31 - 1 to -2^31 rather than panic, as a server can run that many; read it as a difference between two reads. |

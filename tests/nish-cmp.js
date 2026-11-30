@@ -12060,6 +12060,9 @@ const S5_CRYPTO_BASE64 = "Sha256.update and base64Encode stop panicking"
 /** The changelog words of examples-strict S8c: the std/net QUIC and HTTP/3 modules and std/crypto/p256.ts that relay reaches answer or prove where they panicked. The change's commit subject carries these words verbatim. */
 const S8C_RELAY_STD = "relay's QUIC, HTTP/3 and P-256 std sites stop panicking"
 
+/** The changelog words of WP80 S9: the std/net HTTP answer methods, router and codec windows answer codes or refuse at build time. The change's commit subject carries these words verbatim. */
+const S9_HTTP_PANICS = "http panics become Results"
+
 /**
  * examples-strict S8c's IR moves, one entry a module the change edits: each
  * names the module's own file, so it covers that module in every program that
@@ -27507,6 +27510,62 @@ const DECLARED = [
     changelog: S5_CRYPTO_BASE64,
     why: "Sha256.update and updateAll answer a boolean in place of void, so the Sha256 methods this module declares change; a --no-sidecars run compares these wasm32 programs' modules",
   })),
+  ...[
+    "tests/link/net_handler_dead_loop/main.ts",
+    "tests/link/net_http3_server_listen_wide/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_router_checked/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "router.ll",
+    changelog: S9_HTTP_PANICS,
+    why: "Router.use answers a boolean in place of void, paramCount answers -1 for a route the table does not hold and refuses a negative one as a caller contract, and routerNoRoute goes, so every function after them in std/net/router.ts moves",
+  })),
+  {
+    program: "tests/link/net_router_checked/main.ts",
+    file: "main.ll",
+    changelog: S9_HTTP_PANICS,
+    why: "Router.use answers a boolean in place of void, so its declaration in the program's module changes",
+  },
+  ...[
+    "tests/link/net_handler_overlong/main.ts",
+    "tests/link/net_handler_short/main.ts",
+    "tests/link/net_handler_unbegun/main.ts",
+    "tests/link/net_http_direct_strict/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S9_HTTP_PANICS,
+    why: "the HttpHandler answer methods answer HANDLER_REFUSED with the reason in whyRefused where they panicked, and the program prints whyRefused, which the reference's std/net/handler.ts does not have",
+  })),
+  {
+    program: "tests/link/net_router_param_count_refused/main.ts",
+    file: "exit",
+    changelog: S9_HTTP_PANICS,
+    why: "a negative test new with this change: Router.paramCount refuses a negative route as a caller contract, where the reference's paramCount panics at run time, so the candidate refuses what the reference compiles",
+  },
+  ...[
+    "tests/link/net_http_accept_encoding_window_refused/main.ts",
+    "tests/link/net_http_content_encoding_window_refused/main.ts",
+    "tests/link/net_http_compressor_level_refused/main.ts",
+    "tests/link/net_http_compress_window_refused/main.ts",
+    "tests/link/net_http_compress_anyway_window_refused/main.ts",
+    "tests/link/net_http_body_decoder_coding_refused/main.ts",
+    "tests/link/net_http1_write_chunk_refused/main.ts",
+    "tests/link/net_http1_chunk_refused/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S9_HTTP_PANICS,
+    why: "a negative test new with this change: a constant that breaks the function's window, level or coding contract is refused at build time, where the reference's std/net reaches a run-time panic, so the candidate refuses what the reference compiles",
+  })),
+  {
+    program: "tests/link/net_http_compressor_direct/main.ts",
+    file: "http-compress.ll",
+    changelog: S9_HTTP_PANICS,
+    why: "the HttpCompressor constructor, compress, compressAnyway and HttpBodyDecoder.decode test their level, length, coding and window as leading caller contracts with one message each, where the reference panics with its own messages, so the module's strings and every function after them move",
+  },
 ]
 
 /**

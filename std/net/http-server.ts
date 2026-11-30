@@ -2990,7 +2990,9 @@ export class HttpServer {
    * @param route a route index the server's router gave out
    */
   streamBody(route: i32): void {
-    this.router.paramCount(route)
+    if (this.router.tryParamCount(route) < 0) {
+      panic(`HttpServer.streamBody: route ${route} is not one of the router's`)
+    }
     while (toI32(this.streamRoutes.length) <= route) {
       this.streamRoutes.push(false)
     }

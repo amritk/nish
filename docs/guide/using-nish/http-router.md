@@ -17,9 +17,8 @@ default, builds its table with `routerChecked(limits)`, which answers `Err` for
 a limit outside its range where `new Router` panics, and routes with
 `tryMatch`, which answers `ROUTER_NOT_FOUND` for a range outside its buffer
 where `match` panics. Every other answer is the same, so the rest of this page
-says `match` for both. `routerDecode` and `use` still panic on a range or a
-route the table does not hold, so the two examples that call them build with
-`--allow-panics` for now.
+says `match` for both. `routerDecode` still panics on a range outside its
+buffer, so the example that calls it builds with `--allow-panics` for now.
 
 <!-- nish:ok -->
 ```ts
@@ -287,13 +286,15 @@ checking a token, that you write once. `router.step()` names a step and
 answers its id, 0 for the first, or `ROUTER_FULL` once the table names
 `ROUTER_MAX_STEPS` (31). `router.use(route, step)` binds it to a route `add`
 answered, or to `ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED`, the
-requests no route answers. Binding a step twice binds it once; a route or a
-step the table does not hold panics.
+requests no route answers, and answers `true`. Binding a step twice binds it
+once; a route or a step the table does not hold binds nothing and answers
+`false`. A step outside 0 to 30 is a build error: a constant one is refused
+where it is written, and an id `step()` answered needs the guard below, since
+`step()` answers `ROUTER_FULL` once the table is full.
 
-<!-- allow-panics: calls `std/net/router.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
-import { ROUTER_NOT_FOUND, RouterLimits, routerChecked } from "nish/net/router";
+import { ROUTER_MAX_STEPS, ROUTER_NOT_FOUND, RouterLimits, routerChecked } from "nish/net/router";
 
 export const main = (): i32 => {
   const made = routerChecked(new RouterLimits());
@@ -305,6 +306,9 @@ export const main = (): i32 => {
   const admin: i32 = router.add("GET", "/admin");
   const auth: i32 = router.step();
   const log: i32 = router.step();
+  if (auth < 0 || log < 0 || auth >= ROUTER_MAX_STEPS || log >= ROUTER_MAX_STEPS) {
+    return 1;
+  }
   router.use(admin, auth);
   router.use(home, log);
   router.use(admin, log);

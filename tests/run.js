@@ -48735,6 +48735,22 @@ if (!only || "net_static".includes(only) || "http-app".includes(only)) {
         check("net_static app: a symbolic link out of the directory is 404", escape.status === 404 && !escape.body.toString().includes("beside the scope"), said(escape))
         const dots = get(p, "/static/../beside/secret.txt")
         check("net_static app: a `..` sent as it is is 404", dots.status === 404 && !dots.body.toString().includes("beside the scope"), said(dots))
+        // #2399: the example builds with no panic site, so a request line the
+        // codec refuses is answered, never a crash, and the next one served.
+        const malformed = await new Promise((resolve) => {
+          const sock = net.connect(p, "127.0.0.1", () => sock.write("GARBAGE \x01\r\n\r\n"))
+          let got = ""
+          sock.on("data", (chunk) => (got += chunk))
+          sock.on("close", () => resolve(got))
+          sock.on("error", (e) => resolve(`error: ${e.message}`))
+          setTimeout(() => sock.destroy(), 5000)
+        })
+        const after = get(p, "/static/site.css")
+        check(
+          "net_static app: a malformed request line is answered 400, and the next request is served 200",
+          malformed.startsWith("HTTP/1.1 400 ") && after.status === 200 && after.body.toString() === css,
+          `${JSON.stringify(malformed.slice(0, 80))}\n${said(after)}`
+        )
       }
       await stop(inside, "inside the scope")
 

@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 477,
+  "total": 464,
   "explicit": {
-    "kept": 224,
+    "kept": 211,
     "toFix": 7
   },
   "modules": {
@@ -55,24 +55,20 @@
     },
     "std/net/handler.ts": {
       "fault": 1,
-      "panic": 5
+      "panic": 3
     },
     "std/net/hpack.ts": {
       "window": 7
     },
     "std/net/http-compress.ts": {
-      "fault": 1,
-      "panic": 7
+      "fault": 1
     },
     "std/net/http-server.ts": {
       "array-length": 3,
       "io-exit": 4,
-      "panic": 45,
+      "panic": 46,
       "slice": 1,
       "window": 2
-    },
-    "std/net/http1-codec.ts": {
-      "panic": 2
     },
     "std/net/http1-server.ts": {
       "fault": 3,
@@ -125,8 +121,7 @@
       "fault": 1
     },
     "std/net/router.ts": {
-      "fault": 1,
-      "panic": 3
+      "fault": 1
     },
     "std/net/serve.ts": {
       "panic": 3,
@@ -364,11 +359,6 @@
     },
     {
       "module": "std/net/handler.ts",
-      "function": "HttpHandler.field",
-      "reason": "field requires a request taken and not yet answered, and at most HANDLER_MAX_ADDED fields per answer; a caller sequencing contract and a static cap"
-    },
-    {
-      "module": "std/net/handler.ts",
       "function": "HttpHandler.take",
       "reason": "take is documented to be called only when ready() is true; calling it otherwise is a caller ordering error"
     },
@@ -396,36 +386,6 @@
       "module": "std/net/static.ts",
       "function": "StaticFiles.serveHandler",
       "reason": "a request whose field spans disagree with its own header() answers, the handler's invariant; it was HttpRequest.valueStart's panic before; tryServeHandler answers Err instead"
-    },
-    {
-      "module": "std/net/http-compress.ts",
-      "function": "httpAcceptEncoding",
-      "reason": "the start/end window must lie inside buf, as documented; the caller computes it from its own parse"
-    },
-    {
-      "module": "std/net/http-compress.ts",
-      "function": "HttpCompressor.compress",
-      "reason": "the off/len window must lie inside body, as documented; the caller owns both"
-    },
-    {
-      "module": "std/net/http-compress.ts",
-      "function": "HttpCompressor.compressAnyway",
-      "reason": "the off/len window must lie inside body, as documented; the caller owns both"
-    },
-    {
-      "module": "std/net/http-compress.ts",
-      "function": "HttpCompressor.constructor",
-      "reason": "minLength must be non-negative and maxLength at least minLength; static configuration"
-    },
-    {
-      "module": "std/net/http-compress.ts",
-      "function": "HttpBodyDecoder.decode",
-      "reason": "coding must be gzip or deflate, which the caller reads from httpContentEncoding first, and the off/len window must lie inside src; the caller owns both"
-    },
-    {
-      "module": "std/net/http-compress.ts",
-      "function": "httpContentEncoding",
-      "reason": "the start/end window must lie inside buf, as documented; the caller computes it from its own parse"
     },
     {
       "module": "std/net/http-server.ts",
@@ -524,18 +484,13 @@
     },
     {
       "module": "std/net/http-server.ts",
+      "function": "HttpServer.streamBody",
+      "reason": "the route must be one the server's router gave out, a static caller value; it was routerNoRoute's panic in Router.paramCount before, which now answers -1"
+    },
+    {
+      "module": "std/net/http-server.ts",
       "function": "HttpServer.trailers",
       "reason": "trailers follow a started HTTP/2 response declared HTTP1_CHUNKED whose body is fully written, with names and values the carrier accepts; a caller sequencing and field contract like end"
-    },
-    {
-      "module": "std/net/http1-codec.ts",
-      "function": "http1Chunk",
-      "reason": "the window must lie inside data; the caller controls off and len"
-    },
-    {
-      "module": "std/net/http1-codec.ts",
-      "function": "http1WriteChunk",
-      "reason": "the window must lie inside data; the caller controls off and len"
     },
     {
       "module": "std/net/http2-frame.ts",
@@ -788,16 +743,6 @@
       "reason": "the stream ID must be 0 to 2^62 - 1, as the doc says; the program's choice"
     },
     {
-      "module": "std/net/router.ts",
-      "function": "Router.use",
-      "reason": "the step and route ids must be ones the table names; both are static caller values"
-    },
-    {
-      "module": "std/net/router.ts",
-      "function": "routerNoRoute",
-      "reason": "the route index must be in the table; the route ids are static caller values"
-    },
-    {
       "module": "std/net/upstream.ts",
       "function": "Upstream.constructor",
       "reason": "caps at least 1 and watch ids inside 0..HANDLER_MAX_WATCHED; static limits, and an unusable origin is already an error field"
@@ -972,7 +917,6 @@
       "GrpcServer.send": 1
     },
     "std/net/handler.ts": {
-      "HttpHandler.kept": 1,
       "HttpHandler.watch": 1
     },
     "std/net/hpack.ts": {
@@ -985,13 +929,21 @@
       "HpackTable.resize": 1
     },
     "std/net/http-compress.ts": {
+      "httpAcceptEncoding": 1,
+      "HttpBodyDecoder.decode": 1,
+      "HttpCompressor.compress": 1,
+      "HttpCompressor.compressAnyway": 1,
+      "HttpCompressor.constructor": 1,
+      "httpContentEncoding": 1,
       "httpSegments": 1
     },
     "std/net/http-server.ts": {
       "HttpServer.watch": 1
     },
     "std/net/http1-codec.ts": {
-      "Http1Parser.feed": 1
+      "http1Chunk": 1,
+      "Http1Parser.feed": 1,
+      "http1WriteChunk": 1
     },
     "std/net/http2-cleartext.ts": {
       "Http2CleartextServer.constructor": 2
@@ -1023,6 +975,8 @@
       "quicWorkerCheck": 1
     },
     "std/net/router.ts": {
+      "Router.paramCount": 1,
+      "Router.use": 1,
       "routerCheckRanges": 2,
       "routerDecode": 1
     },
