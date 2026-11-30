@@ -514,6 +514,8 @@ export class Run {
   /** Whether a second `issue` answered true, and the bytes it queued. */
   reissued: boolean = false;
   reissueBytes: i32 = 0;
+  /** How many bytes the first `issue` left to send: its NewSessionTicket record, or 0. */
+  issueBytes: i32 = 0;
   /** The x25519 share the ServerHello carried. */
   share: u8[];
   session: Session;
@@ -616,6 +618,7 @@ export const runOn = (conn: TlsRecordServer, ring: Ring, offer: Offer, now: i64,
   const sent: u8[] = drain(conn);
   run.serverNanos = run.serverNanos + (monotonicNanos() - started);
   run.wireBytes = run.wireBytes + toI32(sent.length);
+  run.issueBytes = toI32(sent.length);
   run.owedAfter = (conn.interest() & TLS_RECORD_TICKET) !== 0;
   run.reissued = conn.issue(ring.key, ring.info, now);
   run.reissueBytes = toI32(drain(conn).length);

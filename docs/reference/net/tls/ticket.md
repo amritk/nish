@@ -140,10 +140,10 @@ in locals and lends them to `tlsTicketSeal` and `tlsTicketOpen`, which
 read them only inside `exposeWith`. Beside each key it keeps a
 `TlsTicketKeyInfo` — the id, the time it was drawn, how many tickets it has
 sealed, and its seal cap. `tlsTicketKeyDraw` draws a key into a record and
-`tlsTicketKeyDue` says when to replace it. The rotation turn is the
-program's, because a function hands back one `Secret` and may not reassign
-a borrowed one: `wipe(previous)`, `previous = current`,
-`previousInfo.copyFrom(currentInfo)`, `current = tlsTicketKeyDraw(currentInfo, now)`.
+`tlsTicketKeyDue` says when to replace it. The turn is the program's (a function hands back
+one `Secret`): `const drawn = tlsTicketKeyDraw(fresh, now)`; on `null` keep both keys and
+records, else `wipe(previous)`, `previous = current`, `previousInfo.copyFrom(currentInfo)`,
+`currentInfo.copyFrom(fresh)`, `current = drawn`.
 
 </scalar-detail>
 
@@ -191,8 +191,8 @@ Draws a fresh key: 32 random bytes moved into the `Secret` it answers, a
 fresh random id in `info`, `now` as its creation time and a count of 0.
 The seal cap is left as the program set it. A source that fails answers
 `null` and leaves `info` as it was, so a program that keeps its old key
-keeps its record too. The id is drawn first, so a failed draw leaves at
-most a prefix of bytes that never become a key, and nothing is wiped.
+keeps its record too. The id is drawn first; a failed key draw drops at
+most a prefix of key bytes, unwiped, that never become a key.
 
 ```ts
 const tlsTicketKeyDraw: (

@@ -1633,14 +1633,15 @@ const shown = (r) => `exit ${r.status}\nstdout: ${r.stdout}\nstderr: ${r.stderr}
 /**
  * A failing entropy source, on Linux: a helper built into `dir` that installs
  * a seccomp filter answering EPERM to `getrandom`, then execs its arguments.
- * A `getrandom` asking for one of the byte counts in `allowed` still passes:
- * 16 lets a program that draws the Map hash seed before `main` reach its own
- * draws, which all ask for other sizes, and a further size lets one draw
- * succeed so the program reaches a later one. Answers the helper's path; null once its failed build is a
- * counted check, or once a kernel that takes no filter is a skip. `label`
- * names the checks. The program's exit status and its own stdout decide what
- * the caller checks, never a tool's words (docs/security/runtime.md,
- * "Properties verified").
+ * A `getrandom` that asks for one of the byte counts in `allowed` still
+ * passes. Allowing 16 lets the program draw its Map hash seed before `main`;
+ * allowing another size lets one draw of that size succeed, so the program
+ * reaches a later draw that fails. `label` names the checks.
+ *
+ * Answers the helper's path, or null when it cannot run: a failed build is
+ * recorded as a failed check, and a kernel that takes no filter as a skip.
+ * The caller decides by the program's exit status and its own stdout, never
+ * by a tool's words (docs/security/runtime.md, "Properties verified").
  */
 const noGetrandomHelper = (dir, label, allowed) => {
   const src = path.join(dir, "no-getrandom.c")
@@ -15682,9 +15683,9 @@ if (dealtHere("netStartup")) {
     {
       name: "net_tls_resume",
       allowed: [16, 12],
-      fed: "true 1 false false false\n",
-      starved: "false 0 true true true\n",
-      what: "TlsRecordServer.issue answers false with nothing sealed, TlsTcpClient fails with TLS_TCP_NO_ENTROPY, and fetchSync and fetch fail with HTTP_E_TLS",
+      fed: "true true 1 false false false 3 2\n",
+      starved: "false false 0 true true true 2 0\n",
+      what: "TlsRecordServer.issue answers false with nothing sealed or sent, TlsTcpClient fails with TLS_TCP_NO_ENTROPY and dials nothing, and fetchSync and fetch fail with HTTP_E_TLS having sent no byte",
     },
     {
       name: "std_dns_caps",
