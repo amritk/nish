@@ -101,6 +101,11 @@ answers (#2535), so a bare `i32` route is a type error at build time
 Nor can a program make a handle of its own: `new RouteHandle(...)` takes a
 seal only `std/net/router.ts` builds
 (``link/net_router_handle_forged: rejected with "main.ts:14:31: error: `new RouteHandle` expects 3 argument(s), got 2"``),
+nor make the seal itself, from a literal, a lookalike class or one named
+`RouteSeal`
+(``link/net_router_handle_sealed: rejected with "main.ts:15:47: error: `RouteSeal` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new RouteSeal(...)`"``,
+``link/net_router_handle_shaped: rejected with "main.ts:20:47: error: Argument 1 of `new RouteHandle`: expected RouteSeal, got Seal"``,
+``link/net_router_handle_lookalike: rejected with "std/net/router.ts:186:7: error: Class `RouteSeal` is declared in package the program itself and again in package `nish`; a class or interface name is still program-wide, so two packages cannot both declare one"``),
 and since `RouteHandle` has a method, `added`, an object literal shaped like
 one is refused at each of twelve sites, an annotation, an argument, a return
 and an array element among them (#2558;

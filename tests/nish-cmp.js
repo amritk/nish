@@ -12082,6 +12082,26 @@ const S13_SEALED_ROUTES = "an unforgeable RouteHandle"
 const S14_HANDLE_LITERAL = "object literal standing in for a RouteHandle"
 
 /**
+ * WP80 S14's moves. They are spread first into `DECLARED`, because the first
+ * matching entry names a difference and the WP49 stage 6 entries also match
+ * the two router tests' exit.
+ */
+const S14_DECLARED = [
+  {
+    program: "tests/link/net_router_handle_literal/main.ts",
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "a negative test new with this change: RouteHandle gains a method, added, so an object literal shaped like a handle is refused at build time in every position, where the reference's RouteHandle has no methods and the literal builds a handle the router answers for",
+  },
+  ...["tests/link/net_router/main.ts", "tests/link/net_router_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "the router tests call RouteHandle.added, which the reference's RouteHandle does not have, so the reference refuses what the candidate compiles",
+  })),
+]
+
+/**
  * examples-strict S8c's IR moves, one entry a module the change edits: each
  * names the module's own file, so it covers that module in every program that
  * links it and nothing else those programs write.
@@ -13526,6 +13546,7 @@ const LOOP_CARRIED_DECLARED = Object.entries({
   }))
 )
 const DECLARED = [
+  ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
@@ -27652,12 +27673,6 @@ const DECLARED = [
     file: "http-compress.ll",
     changelog: S9_HTTP_PANICS,
     why: "the HttpCompressor constructor, compress, compressAnyway and HttpBodyDecoder.decode test their level, length, coding and window as leading caller contracts with one message each, where the reference panics with its own messages, so the module's strings and every function after them move",
-  },
-  {
-    program: "tests/link/net_router_handle_literal/main.ts",
-    file: "exit",
-    changelog: S14_HANDLE_LITERAL,
-    why: "a negative test new with this change: RouteHandle gains a method, added, so an object literal shaped like a handle is refused at build time in every position, where the reference's RouteHandle has no methods and the literal builds a handle the router answers for",
   },
 ]
 
