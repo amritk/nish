@@ -12,7 +12,7 @@ stages:
     issue: 2577
     todos:
       - id: inventory-sites
-        content: Inventory all 54 std Err( lines (8 files) plus the null-fault sites, each as pass-through, conversion that keeps, flattens or drops — see WP67 S0 — the proposal (docs only)
+        content: Inventory all std Err( lines (159 in 22 files at S0) plus the null-fault sites, each as pass-through, conversion that keeps, flattens or drops — see WP67 S0 — the proposal (docs only)
         status: done
       - id: inventory-guard-hits
         content: Count where the S6 guard would fire in std/, examples/, tests/cases, tests/link and the docs/guide snippets — see WP67 S0 — the proposal (docs only)
@@ -370,7 +370,7 @@ The walk reads only the `Error` prefix and the class tag, so it is direct code, 
 This stage is one PR and changes docs only, the way WP62 and WP66 began. It writes [`docs/wp67-error-causes.md`](../../docs/wp67-error-causes.md) and registers it in `docs/MASTER_PLAN.md` and `docs/README.md`, as `docs/wp66-c-headers.md` is. There is no `docs/roadmap/` page: `main` retired those in #1998, and the sub-issues of #2576 track the stages. The design note carries the Approach's mapping table, with every row checked against main.
 
 **Inventories.**
-- **std sites.** A grep finds 54 `Err(` lines in 8 std files: bcrypt 26, bcrypt-batch 7, regex 4, sqlite 5, ring 4, term-io 4, shm 3, fetch 1. Postgres has none. The inventory sorts each one, and each null-fault site such as fetch's, into one of four kinds: pass-through, conversion that keeps the cause, conversion that flattens it, or conversion that drops it. S5 and S6 are measured against this list.
+- **std sites.** The plan's first grep found 54 `Err(` lines in 8 std files; S0's inventory (`docs/wp67-error-causes.md` §4.1) counts 159 lines in 22 files. The inventory sorts each one, and each null-fault site such as fetch's, into one of four kinds: pass-through, conversion that keeps the cause, conversion that flattens it, or conversion that drops it. S5 and S6 are measured against this list.
 - **Guard hits.** Count where the S6 guard would fire in `std/`, `examples/`, `tests/cases`, `tests/link` and the guide's `nish:ok` snippets. That count sizes S6.
 
 **Preconditions.** Each is answered with a test or a citation:

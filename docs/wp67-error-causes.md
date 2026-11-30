@@ -24,7 +24,7 @@ one error type to another, in three places:
 | Where | What happens today | Evidence |
 | --- | --- | --- |
 | A conversion in user code | The original is dropped. The guide teaches it: `if (r.isErr()) { return Err(ConfigError.BadPort); }` | [`docs/guide/language/errors.md`](guide/language/errors.md#passing-a-failure-up), line 263 |
-| std wrapping | A lower failure's text is folded into a message string, or the lower failure is replaced | §4.1: 6 sites flatten and 4 drop, for example `std/net/fetch.ts:3587`, `std/crypto/bcrypt.ts:2090`, `std/regex.ts:6041` |
+| std wrapping | A lower failure's text is folded into a message string, or the lower failure is replaced | §4.1: 5 sites flatten and 4 drop, for example `std/net/fetch.ts:3587`, `std/crypto/bcrypt.ts:2090`, `std/regex.ts:6041` |
 | `r.expect(message)` | Prints only `message`: the error never reaches stderr | §5, P9: `r.expect("boom")` prints `boom`, and `nish_panic` (`runtime/runtime.c:835`) writes one string |
 
 There is also no shared error type. TypeScript's `Error` is refused by the
@@ -72,7 +72,8 @@ to convert.
   clone; the note records it). A class that implements an interface lays out
   the interface's fields first. A plain class carries no header: probe P1
   below compiles `class Other { x: i32 }` to `%struct.Other = type { i32 }`.
-- **No `static` members** (LANGUAGE.md line 3416): a user class with
+- **No `static` members** (LANGUAGE.md lines 3416-3422), except a class's
+  typed JSON options, `static readonly json = { ... }`: a user class with
   `static make()` is refused with "Method `make` of class `F`: `static`
   members are not supported (use a top-level function)".
 - **No string literal types** outside `HostHandle<"kind">`: NL2674
@@ -100,7 +101,7 @@ to convert.
 - **The panic path does not allocate.** `nish_panic(const nish_str *s)` writes
   `s` to descriptor 2 and exits 1 (`runtime/runtime.c:835`); out of memory goes
   through `nish_oom` → `nish_die` (line 189). On wasm32, `NISH_DIE` hands the
-  host a pointer and a length (`runtime/runtime-wasm.c:52`, `590`).
+  host a pointer and a length (`runtime/runtime-wasm.c:61-67`, `590`).
 - **An implicit std import has a precedent.** WP32's
   `importCollections` (`src/checker.ts:367-379`) synthesises
   `import { Map, Set } from "nish/collections"` only in a module that names
@@ -112,8 +113,12 @@ to convert.
   `path:line:col` with it, and `tests/link/*/expected.panics` pins them.
 - **No `Error` or `ErrorOptions` is declared** in `std/`, `src/`,
   `runtime/` or `examples/`. The `new Error` hits in `src/emit-ts-edits.ts:991`,
-  `998`, `src/emit-ts-storage.ts:127` and `src/interop-wasm.ts` sit inside
-  strings of generated JavaScript, not live code.
+  `998` and `src/interop-wasm.ts` sit inside strings of generated JavaScript.
+  The live `throw new Error(...)` calls are all in JavaScript or TypeScript
+  hosts, which construct the host's own `Error` and declare none:
+  `examples/wasm-arena/page.ts:251`, `258`, `263`, `283`,
+  `runtime/nish.mjs:128` and `374-433`, `runtime/core/host.mjs`,
+  `runtime/page-frame.mjs` and `runtime/vite.mjs`.
 
 ## 4. Inventories
 
@@ -152,14 +157,14 @@ added because most sites convert nothing:
 | `net/static.ts` | 3 | | 3 | | | |
 | `net/webtransport.ts` | 2 | 2 | | | | |
 | `regex.ts` | 3 | 1 | | | 2 | |
-| `sqlite.ts` | 21 | 4 | 5 | 11 | 1 | |
+| `sqlite.ts` | 21 | 4 | 5 | 12 | | |
 | `sync/ring.ts` | 10 | 10 | | | | |
 | `sync/shm.ts` | 6 | 3 | | 3 | | |
 | `temporal.ts` | 4 | 3 | | | | 1 |
 | `term-io.ts` | 4 | 2 | 1 | | | 1 |
 | `term-pixels.ts` | 3 | 2 | | | | 1 |
 | `threads.ts` | 2 | 2 | | | | |
-| **Total** | **159** | **101** | **34** | **14** | **6** | **4** |
+| **Total** | **159** | **101** | **34** | **15** | **5** | **4** |
 
 The sites S5 changes:
 
@@ -169,7 +174,6 @@ The sites S5 changes:
 | flattens | `std/crypto/bcrypt.ts:2090` | `` Err(`bcrypt: lane ${k}: ${why}`) `` |
 | flattens | `std/net/handler.ts:2727` | `` Err(`HttpHandler: pollCreate failed: ${loop}`) `` |
 | flattens | `std/regex.ts:6041`, `6046` | `` Err(`regex: ${p.error} at byte ${p.errorAt}`) ``, `` Err(`regex: ${error}`) `` |
-| flattens | `std/sqlite.ts:428` | a new `SqliteError` built from the lower code and its text |
 | drops | `std/crypto/bcrypt.ts:374` | `Err("bcrypt: the salt is not bcrypt base64")` after a failed decode |
 | drops | `std/temporal.ts:1944` | `Err(temporalDateParseError(text))` after a failed lower parse |
 | drops | `std/term-io.ts:928` | `Err("the terminal refused raw mode")` |
@@ -177,19 +181,20 @@ The sites S5 changes:
 
 Calls a reader may make differently, recorded so S5 does not re-litigate them:
 `sqlite.ts:252` and `654` were counted pass-through (they could be origin);
-`sqlite.ts:428` flattens (it could be read as keeps, since the code
-survives); `bcrypt.ts:374` and `temporal.ts:1944` drop a lower result whose
+`sqlite.ts:428` keeps (it carries the lower code, and builds its message from
+the call's own arguments, not from the lower failure's text); `bcrypt.ts:374` and `temporal.ts:1944` drop a lower result whose
 error is `null` or carries no detail, so "drops" may fall to 2; the
 validators in `cli-args.ts` that build a message from the bad input string
 were counted origin, since the input is not a failure.
 
-Of the 159, 35 sit in a branch narrowed to an error arm: 32 pass-through and
-3 that are not.
+Of the 159, 35 sit in a branch narrowed to an error arm: 32 of the 34
+pass-throughs (the other two return an error held in a variable outside such
+a branch) and the 3 guard hits of §4.2.
 
 **Null-fault sites.** Sites where a lower call answers `null` (or a fault
 object) for failure and the caller builds an error from it, which S5 must
 also give a cause where one exists: `fetch.ts:3587`; `handler.ts:558`, `728`,
-`2554`, `2727`; `http-server.ts:569`; `regex.ts:6041`, `6046`;
+`2554`, `2727`; `regex.ts:6041`, `6046`;
 `sqlite.ts:252`, `290`, `312`, `428`, `432`, `456`, `479`, `654`, `766`,
 `981`, `1017`, `1045`, `1077`, `1152`; `shm.ts:176`, `229`, `253`;
 `term-io.ts:928`; `bcrypt.ts:374`; `temporal.ts:1944`.
@@ -205,13 +210,20 @@ arm when `x` does not keep that error. Counted by a scanner over each tree on
 | `std/` | 3 | `crypto/bcrypt.ts:2090` (the narrowing `if (parsed.isErr())` is line 2088; `why` is the wrapped text), `sqlite.ts:456` (narrowed by `isErr() && …`, so the scanner's call is ambiguous), `term-pixels.ts:371` |
 | `examples/` | 0 | |
 | `tests/cases/` | 0 | |
+| `src/` | 0 | no live `Err(` call: its 25 lines are in message strings and comments |
 | `tests/link/` | 1 | `ffi_opaque_result/main.ts:12`, a ternary inside a negative case |
-| `docs/guide/` `nish:ok` blocks | 5 | `language/errors.md:262` (the `ConfigError.BadPort` example), `sqlite.md:191`, `259`, `345`, `451` |
+| `docs/guide/` `nish:ok` blocks | 5 | `language/errors.md:263` (the `ConfigError.BadPort` example), `sqlite.md:191`, `259`, `345`, `451` |
 | **Total** | **9** | |
 
-The guide has 343 `nish:ok` and 111 `nish:err` blocks. std also has 32 bare
-`Err(x.error)` pass-throughs; those keep the error and do not fire. S6 sizes
-to nine fixes plus `src/`, which S8 handles after a release.
+Each hit is cited at its `Err(` line. The guide has 343 `nish:ok` and 111
+`nish:err` blocks. The 32 narrowed pass-throughs (`Err(x.error)`) keep the
+error and do not fire. S6 sizes to nine fixes. `src/` has no hit today, so
+S6's guard can apply to every module, `src/` included, without breaking the
+self-host build; S8 is adoption (keeping causes in the compiler's own errors),
+not a switch-on. One `src/` string teaches the drop: NL2023's suggestion,
+"convert the error first: `if (r.isErr()) { return Err(...); }`"
+(`src/result.ts:266`, `src/codes.ts:1114`), which S6 rewords to offer
+`.context(...)`.
 
 ## 5. Preconditions
 
@@ -268,7 +280,9 @@ the three-field prefix plus nothing; under option (b) its tag is its `name`
 constant `"Error"`.
 
 **P4, `--emit-ts`.** Builtin Result methods are lowered through helpers:
-`r.expect(m)` becomes `expectLazy(r, () => m)` through `walk.helperName`, and
+`r.expect(m)` with a computed `m` becomes `expectLazy(r, () => m)` through
+`walk.helperName` (`lazyArgument` answers null for an identifier or a
+literal, which needs no thunk), and
 the lowering calls `walk.missType()` because "An untyped body binds no call"
 (`src/emit-ts-control.ts:110-142`; other `missType()` calls at lines 82, 134,
 255 and `src/emit-ts-edits.ts:602`). `walk.typeAt(node)` answers -1 and misses
@@ -350,10 +364,13 @@ could let `name` be the tag; this one does not.
 ## 6. The class tag (P3)
 
 **Chosen: (b).** The compiler owns every implementer's `name` initialiser:
-`readonly name: string = "DbError"`. It emits one unique, private string
-constant per class (`@.errname.DbError`), and a tag check compares the
-constant's *address*, never its text, so two classes whose names collide in
-different modules still differ.
+`readonly name: string = "DbError"`. It emits one private string constant per
+class (`@.errname.DbError`), and a tag check compares the constant's
+*address*, never its text. Today's string constants are
+`private unnamed_addr constant` (`src/emit-strings.ts:63`, `119`), which lets
+LLVM merge two with equal contents; the tag constants are emitted **without**
+`unnamed_addr`, so their addresses are significant and two classes whose
+names collide in different modules keep distinct tags.
 
 Why not (a), a hidden header word before field 0:
 
@@ -367,9 +384,29 @@ Why not (a), a hidden header word before field 0:
 - Field initialisers like `readonly name: string = "NotFound"` are already
   accepted (the P12 probe reached the union check with them).
 
-The rule S2 enforces: in a class that implements `Error`, `name` is
-`readonly`, has the class's own name as its initialiser, and is assigned
-nowhere else; a different initialiser or an assignment is refused. Every
+### What keeps a tag honest
+
+An address compare is only sound if a tag constant's address can reach a
+`name` slot in exactly one way: the initialiser of its own class. Probes on
+the seed, with a user-land `interface E0 { name; message; cause }`, found
+four other ways, and the design closes each:
+
+| Route | Today on the seed | Closed by | Stage |
+| --- | --- | --- | --- |
+| Assigning through the interface: `p.name = f.name` on an `E0`-typed value | Compiles and runs (the interface field is writable; a class widens by bitcast) | `Error` declares `readonly name` (§7). A probe with `readonly name` in the interface refuses `f.name = "z"`: "Cannot assign to readonly field `name` of `E0`" | S1 |
+| An object literal typed as the interface: `const e: E0 = { name: f.name, … }` | Compiles and runs, and still does with `readonly name` | An object literal or spread whose type is `Error` or an implementer is refused: an `Error` value comes only from `new Error` or an implementer's constructor | S1 |
+| A constructor that sets `name` from a parameter: `this.name = n` | Compiles and runs: `new F(f.name, "b")` copies the tag | In an implementer, `name` has the class's own name as its only initialiser and is assigned nowhere, constructors included | S2 |
+| A generic implementer: `class W<T> implements E0` | `W<i32>` and `W<string>` lay out as `{ i8*, i8*, %struct.E0*, i32 }` and `{ …, i8* }`, with one initialiser | A generic class implementing `Error` is refused, with a new code; `Failure<C>` is the one built-in exception, safe because every `C` is a string pointer (P8) | S2 |
+
+Copying a `name` into an ordinary `string` variable stays legal: the tag only
+matters in a `name` slot, and the four rows are every way into one. The lib
+`Error` that `tsc` reads keeps a writable `name`, so `tsc` accepts an
+assignment Nish refuses, as it accepts other code Nish refuses; under
+`--emit-ts` the check is `instanceof` and an assigned `name` is harmless.
+
+Refusing generic implementers rather than giving each instantiation its own
+constant keeps `findCause` simple: a query names one class, and a generic one
+would need its instantiation spelled at the call, which P11 rules out. Every
 `Failure<C>` shares the tag `"Failure"`; its code is checked separately.
 
 ## 7. The surface
@@ -378,7 +415,7 @@ Built in, reached with no import (P6):
 
 ```ts
 interface Error {                    // TypeScript's own, as Nish sees it (P1)
-  name: string;
+  readonly name: string;             // readonly: closes a forged tag (§6)
   message: string;
   cause: Error | null;
 }
@@ -495,8 +532,14 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   general default type arguments (P8); the bodies live in an implicitly
   imported std module (P6); the LANGUAGE.md rule states that a union of
   `Error` implementers is refused and a kind enum field is the route (P12).
-  Q1 (P1) is S1's to settle.
-- **S2 — the class tag and enrichment.** Uses option (b) (§6). **Changed:**
+  Q1 (P1) is S1's to settle. **Added by the tag (§6):** `Error`'s `name` is
+  `readonly`, and an object literal or spread typed as `Error` or an
+  implementer is refused, each with a negative.
+- **S2 — the class tag and enrichment.** Uses option (b) (§6), with tag
+  constants emitted without `unnamed_addr`. **Added:** an implementer's
+  `name` is assigned nowhere but its own initialiser, and a generic
+  implementer of `Error` other than `Failure<C>` is refused with a new code,
+  each with a negative. **Changed:**
   `time` is not `f64 | null`; it is `timed: boolean` plus `time: f64` (P10).
   **Changed:** `withTime` is refused on wasm32, with a negative (P10).
   `findCause`'s spelling waits on Q2 (P11).
@@ -506,12 +549,17 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   design.
 - **S5 — std keeps every cause.** Measured against §4.1's 159 lines, not the
   plan's 54. The sites move: fetch 3288 → `3587`, bcrypt 2005 → `2090`, regex
-  4968 → `6041` (and `6046`). Add `handler.ts:2727` and `sqlite.ts:428`
-  (flattens) and the four drops to its list. Every walk is a builtin or a
-  class's own `cause` field (P1).
-- **S6 — the guard.** Nine hits (§4.2), five of them guide snippets.
+  4968 → `6041` (and `6046`). Add `handler.ts:2727` (flattens) and the four
+  drops to its list; `sqlite.ts:428` keeps its code and needs no change.
+  Every walk is a builtin or a class's own `cause` field (P1).
+- **S6 — the guard.** Nine hits (§4.2), five of them guide snippets. `src/`
+  has none, so the guard covers `src/` from the start. **Added:** reword
+  NL2023's suggestion (`src/result.ts:266`, `src/codes.ts:1114`), which
+  teaches the drop, to offer `.context(...)`.
 - **S7 — the guide.** As planned.
-- **S8 — the compiler.** As planned, after a release ships S1 to S6.
+- **S8 — the compiler.** After a release ships S1 to S6. The guard already
+  holds for `src/` (S6), so S8 is the adoption: the compiler's own errors keep
+  their causes.
 
 ## 11. Decisions
 
