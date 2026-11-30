@@ -16594,6 +16594,29 @@ const DECLARED = [
     changelog: "prove a net-call window whose length is a guarded local",
     why: "the case reads and writes a window whose length is a local a guard bounds by `buf.length - off`, which the reference's prover does not read, so under `--deny-panics` only the candidate compiles it (WP88 S1)",
   },
+  // WP88 S1: pgAsyncRead refuses a `want` past the buffer's room before its
+  // netRead, which the prover reads as the read's window, so the read's
+  // window check and panic block leave postgres-async.ll and the guard's
+  // compare and early return join it.
+  ...byFinding("prove a net-call window whose length is a guarded local")(
+    "pgAsyncRead guards its read's length against the buffer's room, which proves the netRead window, so its window check and panic block leave the IR and the guard's compare and return join it",
+    {
+      "tests/link/net_serve_pg/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_cancel/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_caps_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_depth_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_double_release_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_flat/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_pipeline/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_release_closed_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_release_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_seat_statement_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_seat_ticket_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_size_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/tfb_async_db/main.ts": ["postgres-async.ll"],
+    }
+  ),
   ...deflateWindow(),
   ...s1Contracts(),
   ...s1bHeld(),
