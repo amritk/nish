@@ -1,7 +1,8 @@
-// `Router.paramCount` with a constant negative route, a code `add` or
-// `match` answers rather than a route, breaks its caller contract
-// (std/net/router.ts), so the call is refused at build time with NL2828.
-// This fails if the contract's `route < 0` test is dropped.
+// `Router.paramCount` takes the `RouteHandle` `Router.addRoute` answered, so
+// a code `add` or `match` answers, such as -3, is no route to it and the
+// call is refused at build time (std/net/router.ts). An index from `match`
+// goes to `tryParamCount` instead. This fails if `paramCount` takes an `i32`
+// route again.
 import { Router, RouterLimits, routerChecked } from "nish/net/router"
 
 export const main = (): i32 => {

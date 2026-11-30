@@ -21,7 +21,7 @@ import {
   HttpHandler,
   HttpRequest,
 } from "nish/net/handler"
-import { ROUTER_METHOD_NOT_ALLOWED, ROUTER_NOT_FOUND, Router, RouterLimits } from "nish/net/router"
+import { RouteHandle, Router, RouterLimits } from "nish/net/router"
 import {
   connectResult,
   netAddress,
@@ -73,23 +73,23 @@ class App {
 
   constructor() {
     const router = new Router(new RouterLimits())
-    router.add("GET", "/")
-    router.add("GET", "/admin")
+    const home: RouteHandle = router.addRoute("GET", "/")
+    const admin: RouteHandle = router.addRoute("GET", "/admin")
     router.add("GET", "/plain")
-    router.add("GET", "/late")
+    const late: RouteHandle = router.addRoute("GET", "/late")
     this.id = router.step()
     this.auth = router.step()
     this.tag = router.step()
     this.late = router.step()
-    router.use(HOME, this.id)
-    router.use(ADMIN, this.id)
-    router.use(ROUTER_NOT_FOUND, this.id)
-    router.use(ROUTER_METHOD_NOT_ALLOWED, this.id)
-    router.use(ADMIN, this.auth)
-    router.use(HOME, this.tag)
-    router.use(ADMIN, this.tag)
-    router.use(LATE, this.id)
-    router.use(LATE, this.late)
+    router.use(home, this.id)
+    router.use(admin, this.id)
+    router.use(router.notFound(), this.id)
+    router.use(router.methodNotAllowed(), this.id)
+    router.use(admin, this.auth)
+    router.use(home, this.tag)
+    router.use(admin, this.tag)
+    router.use(late, this.id)
+    router.use(late, this.late)
     const limits = new HandlerLimits()
     limits.slots = 4
     const listener: i32 = tcpListen("127.0.0.1", 0, 16)

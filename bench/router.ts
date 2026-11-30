@@ -434,7 +434,7 @@ export const main = (): i32 => {
   // or the static column would be timing the tree for the ones left out.
   let staticRoutes: i32 = 0
   for (let r: i32 = 0; r < toI32(rows.length); r++) {
-    if (router.paramCount(r) === 0) {
+    if (router.tryParamCount(r) === 0) {
       staticRoutes += 1
     }
   }
@@ -448,7 +448,7 @@ export const main = (): i32 => {
     staticTargets.push(target)
     const a = router.match(method, 0, toI32(method.length), target, 0, toI32(target.length), params)
     const b = linearMatch(table, method, target, check)
-    if (a < 0 || a !== b || router.paramCount(a) !== 0 || router.lastVisited() !== 0) {
+    if (a < 0 || a !== b || router.tryParamCount(a) !== 0 || router.lastVisited() !== 0) {
       panic(`router.ts: ${staticNames[k]} is route ${a} to the router and ${b} to the scan`)
     }
   }

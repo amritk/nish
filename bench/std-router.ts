@@ -107,7 +107,7 @@ export const main = (): i32 => {
     )
     sum += toI64(route) * 1000003
     if (route >= 0) {
-      const pairs: i32 = router.paramCount(route)
+      const pairs: i32 = router.tryParamCount(route)
       for (let k: i32 = 0; k < 2 * pairs && k < toI32(params.length); k++) {
         sum += toI64(params[k]) * toI64(k + 1)
       }

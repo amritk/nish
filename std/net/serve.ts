@@ -1577,7 +1577,7 @@ class ServeConns {
     }
     r.route = route
     e.route = route
-    r.paramCount = route >= 0 ? router.paramCount(route) : 0
+    r.paramCount = route >= 0 ? router.tryParamCount(route) : 0
     // The router found where the path ends, before any query, as it matched.
     r.pathEnd = router.pathEnd
   }

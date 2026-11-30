@@ -173,9 +173,9 @@ handler's pool, so do not keep it after answering.
 
 Some work belongs to many routes: checking a token, tagging every answer with
 a request id. A *step* does it once. `router.step()` names one and answers
-its id, 0 for the first; `router.use(route, step)` binds it to a route, or to
-`ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED` for the requests no route
-answers. A table names at most `ROUTER_MAX_STEPS` (31); past that `step`
+its id, 0 for the first; `router.use(route, step)` binds it to a route, named
+by the handle `router.addRoute` answered, or to `router.notFound()` or
+`router.methodNotAllowed()` for the requests no route answers. A table names at most `ROUTER_MAX_STEPS` (31); past that `step`
 answers `ROUTER_FULL`.
 
 Steps are pulled, like requests. `h.before(req)` answers the next step bound
@@ -213,16 +213,16 @@ export const main = (): i32 => {
     return 1;
   }
   const router = table.value;
-  router.add("GET", "/");
-  router.add("GET", "/admin");
+  const hello = router.addRoute("GET", "/");
+  const admin = router.addRoute("GET", "/admin");
   const AUTH: i32 = router.step();
   const SERVED: i32 = router.step();
   if (AUTH < 0 || SERVED < 0 || AUTH >= ROUTER_MAX_STEPS || SERVED >= ROUTER_MAX_STEPS) {
     return 1;
   }
-  router.use(ADMIN, AUTH);
-  router.use(HELLO, SERVED);
-  router.use(ADMIN, SERVED);
+  router.use(admin, AUTH);
+  router.use(hello, SERVED);
+  router.use(admin, SERVED);
   const listener: i32 = tcpListen("127.0.0.1", 8080, 1024);
   if (listener < 0) {
     return 1;

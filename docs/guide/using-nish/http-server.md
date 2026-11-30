@@ -352,7 +352,7 @@ can be read as it arrives on the HTTP/2 listeners. Mark its route once,
 before the first `wait`:
 
 ```ts
-const upload: i32 = router.add("POST", "/upload")
+const upload: RouteHandle = router.addRoute("POST", "/upload")
 server.streamBody(upload)
 ```
 

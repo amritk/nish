@@ -130,6 +130,7 @@ import {
   ROUTER_BAD_ESCAPE,
   ROUTER_METHOD_NOT_ALLOWED,
   ROUTER_NO_ROOM,
+  RouteHandle,
   Router,
   routerDecode,
 } from "nish/net/router"
@@ -2684,7 +2685,7 @@ export class HttpServer {
       }
     }
     r.route = route
-    r.paramCount = route >= 0 ? this.router.paramCount(route) : 0
+    r.paramCount = route >= 0 ? this.router.tryParamCount(route) : 0
   }
 
   /** Appends `buf[start .. start + n)` to `r`'s body; the caller has kept it within `maxBody`. */
@@ -2986,25 +2987,29 @@ export class HttpServer {
    * reset arrives. The program reads `body` up to `bodyLength`, hands bytes
    * back with `consume`, and only then does the peer get window to send
    * more. HTTP/1.1 and HTTP/3 requests to `route` keep the whole body, up to
-   * `maxBody`. Panics when `route` is not one of the router's.
-   * @param route a route index the server's router gave out
+   * `maxBody`. A handle another router made, or one for a route the
+   * server's router does not hold, marks nothing and answers false.
+   * @param route a handle the server's router's `addRoute` answered
+   * @returns true once the route takes its body in pieces, false for a route the server's router does not hold
    */
-  streamBody(route: i32): void {
-    if (this.router.tryParamCount(route) < 0) {
-      panic(`HttpServer.streamBody: route ${route} is not one of the router's`)
+  streamBody(route: RouteHandle): boolean {
+    if (this.router.paramCount(route) < 0) {
+      return false
     }
-    while (toI32(this.streamRoutes.length) <= route) {
+    const id: i32 = route.id
+    while (toI32(this.streamRoutes.length) <= id) {
       this.streamRoutes.push(false)
     }
     const routes: boolean[] = this.streamRoutes
     const count: i32 = this.streamCount
-    if (route >= 0 && route < toI32(routes.length) && !routes[route]) {
-      routes[route] = true
+    if (id >= 0 && id < toI32(routes.length) && !routes[id]) {
+      routes[id] = true
       // One per route, and a router has far fewer than two billion.
       if (count < 2147483647) {
         this.streamCount = count + 1
       }
     }
+    return true
   }
 
   /** Whether `route` takes its body in pieces. */
