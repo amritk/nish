@@ -137,11 +137,29 @@ export class RouterLimits {
 }
 
 /**
+ * What only this module can make, so only `Router` builds a `RouteHandle`:
+ * the class is not exported, and its method keeps an object literal from
+ * standing in for one, so `new RouteHandle(...)` in another module is
+ * refused at build time (`tests/link/net_router_handle_forged`).
+ */
+class RouteSeal {
+  /**
+   * Nothing: the method is what makes `new` the one way to build a seal.
+   * @returns 0
+   */
+  sealed(): i32 {
+    return 0
+  }
+}
+
+/**
  * A route `Router.addRoute` named, which `Router.use`, `Router.paramCount`
  * and `HttpServer.streamBody` take: a bare index is no handle, so a route the
- * program never named is refused at build time. `id` is what `match` answers
- * for the route, or the negative `ROUTER_*` code `addRoute` answered instead.
- * A handle answers only for the router that made it; any other router binds
+ * program never named is refused at build time. Only `Router` makes one —
+ * `addRoute`, `notFound` and `methodNotAllowed` — since its constructor takes
+ * a seal no other module can build. `id` is what `match` answers for the
+ * route, or the negative `ROUTER_*` code `addRoute` answered instead. A
+ * handle answers only for the router that made it; any other router binds
  * nothing to it and counts no parameters for it.
  */
 export class RouteHandle {
@@ -151,12 +169,13 @@ export class RouteHandle {
   readonly id: i32
 
   /**
-   * Names `id` in `router`; a program takes its handles from `Router.addRoute`,
-   * and a handle made here for an index the table does not hold binds nothing.
+   * Names `id` in `router`; only `Router` calls it, since no other module can
+   * make `seal`, so a program takes its handles from `Router.addRoute`.
+   * @param seal the seal only this module makes
    * @param router the router whose table holds the route
    * @param id the route's index, or a negative `ROUTER_*` code
    */
-  constructor(router: Router, id: i32) {
+  constructor(seal: RouteSeal, router: Router, id: i32) {
     this.router = router
     this.id = id
   }
@@ -442,7 +461,7 @@ export class Router {
    * @returns a handle whose `id` is `ROUTER_NOT_FOUND`
    */
   notFound(): RouteHandle {
-    return new RouteHandle(this, ROUTER_NOT_FOUND)
+    return new RouteHandle(new RouteSeal(), this, ROUTER_NOT_FOUND)
   }
 
   /**
@@ -451,7 +470,7 @@ export class Router {
    * @returns a handle whose `id` is `ROUTER_METHOD_NOT_ALLOWED`
    */
   methodNotAllowed(): RouteHandle {
-    return new RouteHandle(this, ROUTER_METHOD_NOT_ALLOWED)
+    return new RouteHandle(new RouteSeal(), this, ROUTER_METHOD_NOT_ALLOWED)
   }
 
   /**
@@ -475,7 +494,7 @@ export class Router {
    * @returns the route's handle, whose `id` is negative when the pattern was refused
    */
   addRoute(method: string, pattern: string): RouteHandle {
-    return new RouteHandle(this, this.add(method, pattern))
+    return new RouteHandle(new RouteSeal(), this, this.add(method, pattern))
   }
 
   /**
