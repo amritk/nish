@@ -80,7 +80,11 @@ export const main = (): i32 => {
       return 1
     }
     const body: u8[] = read
-    for (let r: i32 = 0; r < toI32(labels.length) && r < toI32(levels.length) && r < toI32(encoders.length); r++) {
+    for (
+      let r: i32 = 0;
+      r < toI32(labels.length) && r < toI32(levels.length) && r < toI32(encoders.length);
+      r++
+    ) {
       if (timeRow(labels[r], levels[r], encoders[r], f - 3, body, calls, dir) !== 0) {
         return 1
       }
