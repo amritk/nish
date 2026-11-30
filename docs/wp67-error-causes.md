@@ -369,8 +369,11 @@ class (`@.errname.DbError`), and a tag check compares the constant's
 *address*, never its text. Today's string constants are
 `private unnamed_addr constant` (`src/emit-strings.ts:63`, `119`), which lets
 LLVM merge two with equal contents; the tag constants are emitted **without**
-`unnamed_addr`, so their addresses are significant and two classes whose
-names collide in different modules keep distinct tags.
+`unnamed_addr`, so their addresses are significant. Two classes cannot share
+a name (a class name is program-wide, LANGUAGE.md line 3736, NL3028), so the
+merge this prevents is a tag with a user string literal of the same text: an
+`"Failure"` literal merged into `Failure`'s tag would carry it into any
+`name` slot a string can reach.
 
 Why not (a), a hidden header word before field 0:
 
@@ -389,7 +392,8 @@ Why not (a), a hidden header word before field 0:
 An address compare is only sound if a tag constant's address can reach a
 `name` slot in exactly one way: the initialiser of its own class. Probes on
 the seed, with a user-land `interface E0 { name; message; cause }`, found
-four other ways, and the design closes each:
+these other ways, and the design closes each (rows 5 to 9 compile and print
+the other class's name; probes run with `readonly name` already in `E0`):
 
 | Route | Today on the seed | Closed by | Stage |
 | --- | --- | --- | --- |
@@ -397,9 +401,28 @@ four other ways, and the design closes each:
 | An object literal typed as the interface: `const e: E0 = { name: f.name, … }` | Compiles and runs, and still does with `readonly name` | An object literal or spread whose type is `Error` or an implementer is refused: an `Error` value comes only from `new Error` or an implementer's constructor | S1 |
 | A constructor that sets `name` from a parameter: `this.name = n` | Compiles and runs: `new F(f.name, "b")` copies the tag | In an implementer, `name` has the class's own name as its only initialiser and is assigned nowhere, constructors included | S2 |
 | A generic implementer: `class W<T> implements E0` | `W<i32>` and `W<string>` lay out as `{ i8*, i8*, %struct.E0*, i32 }` and `{ …, i8* }`, with one initialiser | A generic class implementing `Error` is refused, with a new code; `Failure<C>` is the one built-in exception, safe because every `C` is a string pointer (P8) | S2 |
+| A second interface with a writable `name`: `class F implements E0, Named`, `interface Named { name: string }`, then `const n: Named = f; n.name = g.name` | Compiles and runs: `f.name` prints `G` | Every interface a class implementing `Error` lists must declare `name` `readonly`; a writable `name` is refused at the `implements` clause, with a new code | S2 |
+| The same, `Named` with more fields (`{ name; message }`, or a writable copy of all three) | Compiles and runs | The same rule | S2 |
+| The same through a generic interface, `implements E0, Named<i32>` | Compiles and runs | The same rule: it checks each instantiation listed | S2 |
+| The same through an `Named[]` element (`arr[0].name = g.name`) | Compiles and runs | The same rule | S2 |
+| The same through a function parameter (`function set(n: Named, s: string) { n.name = s }`, `set(f, g.name)`) | Compiles and runs | The same rule | S2 |
+
+Why the second-interface rule covers every alias of the slot: an `F` converts
+to an interface only if `F` lists it in `implements` (LANGUAGE.md lines 6897-6899),
+each listed interface's fields are `F`'s first fields in order (line 6885),
+and Nish has no `extends` for classes or interfaces (lines 3405, 6769). So
+every interface that can view an implementer has `name` as its field 0, every
+write to that slot from outside the class goes through one such interface,
+and the rule refuses every one whose `name` is writable. An interface naming
+only `message` or `cause` cannot be listed at all (the probe is refused:
+"field 1 is `message: string` in `Msg` but `name: string` in `F`"). `message`
+and `cause` stay writable through any interface; neither is a tag.
 
 Copying a `name` into an ordinary `string` variable stays legal: the tag only
-matters in a `name` slot, and the four rows are every way into one. The lib
+matters in a `name` slot. The rows cover the writes into one: the class's own
+initialiser and constructor (S2), and writes through an interface view, whether
+`Error` (S1), another listed interface (S2) or an object literal built as one
+(S1). A probe that finds a new way in reopens this table. The lib
 `Error` that `tsc` reads keeps a writable `name`, so `tsc` accepts an
 assignment Nish refuses, as it accepts other code Nish refuses; under
 `--emit-ts` the check is `instanceof` and an assigned `name` is harmless.
@@ -537,9 +560,11 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   implementer is refused, each with a negative.
 - **S2 — the class tag and enrichment.** Uses option (b) (§6), with tag
   constants emitted without `unnamed_addr`. **Added:** an implementer's
-  `name` is assigned nowhere but its own initialiser, and a generic
-  implementer of `Error` other than `Failure<C>` is refused with a new code,
-  each with a negative. **Changed:**
+  `name` is assigned nowhere but its own initialiser; a generic implementer
+  of `Error` other than `Failure<C>` is refused with a new code; and every
+  other interface an implementer lists must declare `name` `readonly`
+  (refused at the `implements` clause with a new code; negatives for a plain,
+  a wider and a generic interface). **Changed:**
   `time` is not `f64 | null`; it is `timed: boolean` plus `time: f64` (P10).
   **Changed:** `withTime` is refused on wasm32, with a negative (P10).
   `findCause`'s spelling waits on Q2 (P11).
