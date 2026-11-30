@@ -172,6 +172,80 @@ Storage 3.3% fewer. The compile-time cost was cut back from +4.7% to +1.5% of
 `src/`'s `--link` compile without losing a proof (#217). `tests/run.js`'s
 `range_reference` holds the IR to that.
 
+**Exit facts** (#2223) carry facts back out of a call. When the callee returns
+normally, the caller may assume what every one of its normal returns leaves
+true about its parameters and about the fields reached through them. A
+router's private `enter(target, tStart, tEnd)` checks `0 <= tStart < tEnd <=
+target.length` and answers `false` otherwise. So a caller's `if
+(!this.enter(...)) return` leaves those facts in place, and the caller does not
+check them again.
+
+- **Which callees qualify.** A callee qualifies in two cases. One is a free
+  function that is not exported and not `hidden` (`FunctionSig.hidden`). The
+  other is a method written `private`. The parser keeps no `private` flag, so
+  it is read from the words before the name, as `src/module-twins.ts` does.
+  The callee must also meet every one of these conditions:
+  - It is declared in the caller's own source file.
+  - It is not a constructor, a generic instantiation, a foreign function,
+    `async`, or a generator.
+  - It takes no compile-time parameter.
+  - It is on no call cycle: a callee that can reach itself gets none.
+  - Its body holds no `try`, whose `finally` runs after a `return`. It holds
+    no arrow, nested function or class, which could outlive the call.
+- **Which facts.** The facts are what `EntryFacts` can state, now at the exit
+  instead of the entry:
+  - the floor and `maxIndex` of an integer parameter;
+  - a parameter-rooted path's length against a constant or an index
+    parameter (`this.buf.length`, `target.length`).
+
+  A parameter cannot be assigned, so a fact about it at the return is a fact
+  about the argument the caller passed. The range of a returned value stays
+  the return summary's (§2.4 above), and no fact rests on it.
+- **How the returns are joined.** The exit facts are the meet
+  (`joinEntryFacts`) of the state at every `return` and at the end of the body
+  when it can be reached. A return is walked as far as its expression, so a
+  field it writes is in its state.
+  - A `throw`, a `panic` or a `process.exit` ends the path without returning,
+    so it adds nothing. A `catch` in the caller resumes from the state before
+    the `try`, and an exit fact never reaches it.
+  - For a `boolean` callee, the returns of the literals `true` and `false` are
+    joined apart, and a return of any other expression joins both. A condition
+    that is the call itself, or the call with `!` in front, takes the arm that
+    its branch implies, as a passed check does (§2.2). A call anywhere else
+    takes the meet of both arms.
+  - An early return is one more exit in the meet.
+- **What the caller does with them.** After the call, the facts are mapped
+  back onto the arguments, the reverse of `siteFacts`:
+  - An index parameter maps to the local that the caller passed, and only when
+    no later argument writes it.
+  - A holder parameter maps to the local or the `this`-rooted path the caller
+    passed.
+
+  They are then added to the caller's state, after the call's own effects
+  (`applyCallEffects`). From there they are ordinary facts. A later write to
+  the local or the field drops them, as does an assignment the prover cannot
+  see through or an opaque call, as it would any fact.
+- **Settling.** Exit facts are computed in the call-site ranges fixpoint
+  (`src/ranges.ts`), from the same walk that settles a body's entry facts. A
+  change marks the callee's callers stale, as a return summary's change does.
+  After 16 moves the callee's exits are given up. If the fixpoint does not
+  settle, every exit is cleared with the entries, and no proof drawn from one
+  is kept.
+- **Why a public method never qualifies.** The body that a public method or an
+  exported function has at a call is not the body the caller was checked
+  against:
+  - A module twin may keep a different body behind one public signature
+    (`src/module-twins.ts` compares the signature and lets the body differ).
+  - A sidecar or a C host links against the declaration alone.
+  - A package can be rebuilt without the module that calls it.
+
+  An exit fact would bake one body's behaviour into another module's code, so
+  facts never cross a module boundary or an export. That holds even in a
+  closed `--link` build, where an export does take entry facts. Entry facts
+  are a promise the caller keeps, and every caller is seen. An exit fact is a
+  promise the callee keeps, and an export's body is not fixed.
+  `tests/link/range_exit_export` pins it.
+
 **The floor.** When nothing proves an access, the panic is emitted. Safety is
 the default, and speed is what the proofs buy.
 
