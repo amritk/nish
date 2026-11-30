@@ -997,5 +997,185 @@
     "std/threads.ts": {
       "scopeWithStack": 1
     }
+  },
+  "closedWorld": {
+    "note": [
+      "The same count under a closed-world link: each std/ module is imported by a generated program that names every value it exports, built with --link (tests/run.js, the std-panics section). A downstream program links, so these are the sites it can see; the counts above are open-world builds of each module as a root.",
+      "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
+      "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
+    ],
+    "total": 395,
+    "modules": {
+      "std/cli-flags.ts": {
+        "panic": 9
+      },
+      "std/compress/gzip.ts": {
+        "panic": 2
+      },
+      "std/crypto/base64url.ts": {
+        "panic": 7
+      },
+      "std/crypto/x509-random.ts": {
+        "io-exit": 2
+      },
+      "std/json-typed.ts": {
+        "slice": 1
+      },
+      "std/net/buffer-pool.ts": {
+        "panic": 4
+      },
+      "std/net/dns-config.ts": {
+        "panic": 16
+      },
+      "std/net/dns-message.ts": {
+        "panic": 3
+      },
+      "std/net/dns-resolver.ts": {
+        "panic": 10
+      },
+      "std/net/dns.ts": {
+        "io-exit": 1,
+        "panic": 3,
+        "slice": 2
+      },
+      "std/net/fetch.ts": {
+        "io-exit": 3
+      },
+      "std/net/grpc.ts": {
+        "overflow": 2,
+        "panic": 5
+      },
+      "std/net/handler.ts": {
+        "panic": 3
+      },
+      "std/net/hpack.ts": {
+        "window": 4
+      },
+      "std/net/http-server.ts": {
+        "array-length": 3,
+        "io-exit": 4,
+        "panic": 46,
+        "slice": 1,
+        "window": 2
+      },
+      "std/net/http1-server.ts": {
+        "fault": 2,
+        "slice": 1,
+        "window": 5
+      },
+      "std/net/http2-cleartext.ts": {
+        "slice": 3
+      },
+      "std/net/http2-frame.ts": {
+        "panic": 7
+      },
+      "std/net/http2.ts": {
+        "panic": 2
+      },
+      "std/net/http3-server.ts": {
+        "fault": 2
+      },
+      "std/net/oidc.ts": {
+        "overflow": 3,
+        "slice": 2
+      },
+      "std/net/postgres-async.ts": {
+        "io-exit": 1,
+        "panic": 9,
+        "slice": 10
+      },
+      "std/net/postgres-carrier.ts": {
+        "io-exit": 4,
+        "panic": 12,
+        "slice": 5
+      },
+      "std/net/postgres.ts": {
+        "array-length": 23,
+        "index": 16,
+        "panic": 40,
+        "slice": 12
+      },
+      "std/net/prefork.ts": {
+        "panic": 1
+      },
+      "std/net/qpack.ts": {
+        "panic": 1,
+        "window": 1
+      },
+      "std/net/serve.ts": {
+        "panic": 3,
+        "slice": 8,
+        "window": 2
+      },
+      "std/net/static.ts": {
+        "panic": 1
+      },
+      "std/net/tls-tcp.ts": {
+        "io-exit": 3,
+        "slice": 4
+      },
+      "std/net/tls.ts": {
+        "io-exit": 1
+      },
+      "std/net/tls/ticket.ts": {
+        "io-exit": 3
+      },
+      "std/net/upstream.ts": {
+        "panic": 4,
+        "slice": 1
+      },
+      "std/net/url.ts": {
+        "panic": 1
+      },
+      "std/net/webtransport.ts": {
+        "overflow": 2
+      },
+      "std/random.ts": {
+        "panic": 1
+      },
+      "std/release.ts": {
+        "slice": 6
+      },
+      "std/sqlite.ts": {
+        "ffi-nul": 7,
+        "overflow": 7
+      },
+      "std/sync/ring.ts": {
+        "panic": 16
+      },
+      "std/temporal.ts": {
+        "panic": 1,
+        "slice": 1
+      },
+      "std/term-pixels.ts": {
+        "panic": 8,
+        "slice": 1
+      },
+      "std/threads.ts": {
+        "index": 16,
+        "panic": 2
+      },
+      "std/yaml.ts": {
+        "panic": 1
+      }
+    },
+    "unmeasured": [
+      {
+        "module": "std/gpu/sys.ts",
+        "reason": "declares foreign SDL3 and wgpu-native functions, so a --link build needs those libraries, which the runner lacks, and a program that declares foreign functions is not built closed-world (src/visibility.ts)"
+      },
+      {
+        "module": "std/pair.ts",
+        "reason": "exports types only, so there is no value to import"
+      },
+      {
+        "module": "std/region.ts",
+        "reason": "the builtin module nish:region; nish/region is refused as an import"
+      },
+      {
+        "module": "std/secret.ts",
+        "reason": "the builtin module nish:secret; nish/secret is refused as an import"
+      }
+    ]
   }
 }
