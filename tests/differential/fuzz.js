@@ -617,7 +617,18 @@ const DECLARED = []
  * each checked one. `onlyAddsLoopGuards` stays, held to fabricated pairs, for
  * the next release that adds guards the same way.
  */
-const DECLARED_CHECKS = []
+const DECLARED_CHECKS = [
+  {
+    changelog: "loop-carried bounds in while loops and conjunctive conditions",
+    why:
+      "a counter stepped at most once a pass of a bounded loop is proven in range (src/bounds.ts), so its step and the " +
+      "arithmetic on it lose their overflow checks. Sound on the three seeds the fuzz range moves, each checked by " +
+      "hand and by running both binaries, which print the same stdout: 20261091 85:11 `v0--` runs at most 4 passes " +
+      "from 4; 20261093 48:5 `v1--` at most 4 passes from 3; 20261125 55:43 `i3*v0` and 58:5 `v0--` with v0 = 0 over " +
+      "one pass",
+    explains: (reference, candidate) => onlyDropsStepChecks(reference, candidate),
+  },
+]
 
 /** How many times each runtime panic is called, and each check block opened, in an IR text. */
 const panicCounts = (ir) => {
@@ -669,6 +680,135 @@ const onlyDropsChecks = (reference, candidate) => {
     }
   }
   return true
+}
+
+const CHECKED_OP =
+  /^ {2}(%\d+) = call \{ (i\d+), i1 \} @llvm\.s(add|sub|mul)\.with\.overflow\.i\d+\(i\d+ (\S+), i\d+ (\S+)\)$/
+
+/**
+ * `text` as lines with each checked `add`, `sub` or `mul` (the overflow call,
+ * its two `extractvalue`s, the branch to its `ovf.fail` block and the `ovf.ok`
+ * label) written as its `nsw` form, the value and the label renamed to what
+ * stands in for them, and `fail` naming the block a checked line branched to.
+ * The `ovf.fail` blocks themselves, whose `phi` lists one edge per check, are
+ * left out of `lines` and their labels listed in `fails`.
+ */
+const collapsedChecks = (text) => {
+  const lines = text.split("\n")
+  const out = []
+  let renames = new Map()
+  let start = 0
+  // Values and labels are numbered per function, so each function's renames stay in it.
+  const rename = () => {
+    for (const entry of out.slice(start)) {
+      entry.line = entry.line.replace(/%[\w.]+\b/g, (name) => renames.get(name) ?? name)
+    }
+    renames = new Map()
+    start = out.length
+  }
+  let block = "entry"
+  const fails = []
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startsWith("define ")) {
+      rename()
+      block = "entry"
+    }
+    if (/^ovf\.fail(\.\d+)?:$/.test(lines[i])) {
+      fails.push(lines[i])
+      while (i < lines.length && lines[i] !== "  unreachable") {
+        i++
+      }
+      continue
+    }
+    block = /^([\w.]+):$/.exec(lines[i])?.[1] ?? block
+    const op = CHECKED_OP.exec(lines[i])
+    const [, value, ty, kind, lhs, rhs] = op ?? []
+    const sum =
+      op && new RegExp(`^ {2}(%\\d+) = extractvalue \\{ ${ty}, i1 \\} \\${value}, 0$`).exec(lines[i + 1])
+    const flag =
+      op && new RegExp(`^ {2}(%\\d+) = extractvalue \\{ ${ty}, i1 \\} \\${value}, 1$`).exec(lines[i + 2])
+    const branch =
+      flag &&
+      new RegExp(
+        `^ {2}br i1 \\${flag[1]}, label %(ovf\\.fail(?:\\.\\d+)?), label %(ovf\\.ok(?:\\.\\d+)?)$`
+      ).exec(lines[i + 3])
+    if (sum && branch && lines[i + 4] === "" && lines[i + 5] === `${branch[2]}:`) {
+      renames.set(sum[1], value)
+      renames.set(`%${branch[2]}`, `%${block}`)
+      out.push({
+        line: `  ${value} = ${kind} nsw ${ty} ${lhs}, ${rhs}`,
+        fail: branch[1],
+      })
+      i += 5
+      continue
+    }
+    out.push({ line: lines[i], fail: null })
+  }
+  rename()
+  return { lines: out, fails }
+}
+
+/**
+ * The candidate is the reference with overflow checks dropped from a
+ * loop-carried counter and nothing else: written with every checked `add`,
+ * `sub` and `mul` as its `nsw` form, the two texts are the same up to value
+ * numbering, and each check only the reference makes is on a step that loads
+ * a local and stores the result back to it, or on arithmetic reading a local
+ * such a dropped step writes in the same function. At least one is dropped. A
+ * dropped check anywhere else, a dropped division or bounds check, or a
+ * function whose last overflow check goes (and its `ovf.fail` block with it)
+ * stays a disagreement.
+ */
+const onlyDropsStepChecks = (reference, candidate) => {
+  const { lines: ref, fails: refFails } = collapsedChecks(reference)
+  const { lines: cand, fails: candFails } = collapsedChecks(candidate)
+  const refLines = renumberValues(ref.map((e) => e.line).join("\n")).split("\n")
+  const candLines = renumberValues(cand.map((e) => e.line).join("\n")).split("\n")
+  if (refLines.length !== candLines.length || refLines.some((line, i) => line !== candLines[i])) {
+    return false
+  }
+  if (
+    refFails.join() !== candFails.join() ||
+    cand.some((e, i) => e.fail !== null && e.fail !== ref[i].fail)
+  ) {
+    return false
+  }
+  const dropped = new Set(ref.flatMap((e, i) => (e.fail !== null && cand[i].fail === null ? [i] : [])))
+  if (dropped.size === 0) {
+    return false
+  }
+  // Per function: where each value is loaded from, and which locals a dropped step writes back.
+  let loads = new Map()
+  let steps = new Set()
+  let pending = []
+  const settle = () => pending.every(([lhs, rhs]) => steps.has(loads.get(lhs)) || steps.has(loads.get(rhs)))
+  for (let i = 0; i < ref.length; i++) {
+    const line = ref[i].line
+    if (line.startsWith("define ")) {
+      if (!settle()) {
+        return false
+      }
+      loads = new Map()
+      steps = new Set()
+      pending = []
+    }
+    const load = /^ {2}(%\d+) = load i\d+, i\d+\* (%[\w.]+\.addr), align \d+$/.exec(line)
+    if (load) {
+      loads.set(load[1], load[2])
+    }
+    if (dropped.has(i)) {
+      const [, value, lhs, rhs] = /^ {2}(%\d+) = \w+ nsw i\d+ (\S+), (\S+)$/.exec(line)
+      const store = new RegExp(`^ {2}store i\\d+ \\${value}, i\\d+\\* (%[\\w.]+\\.addr), align \\d+$`).exec(
+        ref[i + 1].line
+      )
+      if (store && loads.get(lhs) === store[1]) {
+        steps.add(store[1])
+      } else {
+        pending.push([lhs, rhs])
+      }
+    }
+  }
+  return settle()
 }
 
 const GUARD_BRANCH = /^\s*br i1 %\d+, label %add\.checked(\.\d+)?, label %add\.nsw(\.\d+)?$/
@@ -966,6 +1106,7 @@ const selfCheckDeclarations = () => {
     ],
     ["a dropped division or `pop` check is explained, and only that", checksFailure()],
     ["an added loop guard is explained, and only that", guardsFailure()],
+    ["a dropped loop-carried step check is explained, and only that", stepChecksFailure()],
     [
       "a declaration whose words the release notes do not carry fails",
       unnamed.length === 1 && unnamed[0].changelog === "Close CG-9"
@@ -997,6 +1138,94 @@ const checksFailure = () => {
   for (const [reference, candidate, want, what] of cases) {
     if (onlyDropsChecks(reference, candidate) !== want) {
       return `onlyDropsChecks is ${!want} for ${what}`
+    }
+  }
+  return null
+}
+
+/**
+ * `onlyDropsStepChecks` over fabricated functions: each op loads a local,
+ * adds, subtracts or multiplies it by 1, checked or `nsw`, and stores the
+ * result to the local `to` names, if any. A dropped step, and a dropped op
+ * reading the local it steps, are explained; a dropped op on another local, a
+ * step stored elsewhere, no drop, an added check, a vanished or added
+ * `ovf.fail` block and a kept check moved to another one are not. Answers the first case that comes out wrong, or null.
+ */
+const stepChecksFailure = () => {
+  const fn = (ops) => {
+    let n = 0
+    let ok = 0
+    let body = ""
+    for (const { checked, kind, from, to } of ops) {
+      const loaded = n++
+      body += `  %${loaded} = load i32, i32* %${from}.addr, align 4\n`
+      let result = n++
+      if (checked) {
+        const label = ok === 0 ? "ovf.ok" : `ovf.ok.${ok}`
+        ok++
+        result = n++
+        body += `  %${result - 1} = call { i32, i1 } @llvm.s${kind}.with.overflow.i32(i32 %${loaded}, i32 1)\n`
+        body += `  %${result} = extractvalue { i32, i1 } %${result - 1}, 0\n  %${n} = extractvalue { i32, i1 } %${result - 1}, 1\n`
+        body += `  br i1 %${n++}, label %ovf.fail, label %${label}\n\n${label}:\n`
+      } else {
+        body += `  %${result} = ${kind} nsw i32 %${loaded}, 1\n`
+      }
+      body += to === undefined ? "" : `  store i32 %${result}, i32* %${to}.addr, align 4\n`
+    }
+    const fail = ok === 0 ? "" : "\novf.fail:\n  call void @nish_panic_overflow(i32 0)\n  unreachable\n"
+    return `define internal i32 @f() {\nentry:\n${body}  ret i32 0\n${fail}}\n`
+  }
+  const step = (checked, to = "v") => ({ checked, kind: "sub", from: "v", to })
+  const other = (checked) => ({ checked, kind: "add", from: "w" })
+  const reads = (checked) => ({ checked, kind: "mul", from: "v" })
+  // A second, unused `ovf.fail.1` block, and the first check branching to it.
+  const spare = (text) =>
+    text.replace(/}\n$/, "ovf.fail.1:\n  call void @nish_panic_overflow(i32 1)\n  unreachable\n}\n")
+  const moved = (text) => text.replace("label %ovf.fail,", "label %ovf.fail.1,")
+  const cases = [
+    [
+      [step(true), other(true), reads(true)],
+      [step(false), other(true), reads(false)],
+      true,
+      "a dropped step and a read of its local",
+    ],
+    [
+      [step(true), other(true), reads(true)],
+      [step(true), other(false), reads(true)],
+      false,
+      "a dropped op on another local",
+    ],
+    [
+      [step(true, "u"), other(true)],
+      [step(false, "u"), other(true)],
+      false,
+      "a dropped step stored elsewhere",
+    ],
+    [[step(true), other(true)], [step(true), other(true)], false, "no check dropped"],
+    [[step(false), other(true)], [step(true), other(true)], false, "a check added"],
+    [
+      [step(true), reads(true)],
+      [step(false), reads(false)],
+      false,
+      "the last check and its ovf.fail block dropped",
+    ],
+    [
+      fn([step(true), other(true)]),
+      spare(fn([step(false), other(true)])),
+      false,
+      "an ovf.fail block only the candidate has",
+    ],
+    [
+      spare(fn([step(true), other(true)])),
+      moved(spare(fn([step(false), other(true)]))),
+      false,
+      "a kept check branching to another ovf.fail block",
+    ],
+  ]
+  const irOf = (ops) => (typeof ops === "string" ? ops : fn(ops))
+  for (const [reference, candidate, want, what] of cases) {
+    if (onlyDropsStepChecks(irOf(reference), irOf(candidate)) !== want) {
+      return `onlyDropsStepChecks is ${!want} for ${what}`
     }
   }
   return null

@@ -5,18 +5,18 @@
 @.str.4 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"none\00" }, align 8
 @.str.5 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"\C3\A0\00" }, align 8
 
-declare void @nish_free_arena() #2
-declare noundef i64 @nish_arena_mark() #2
-declare void @nish_arena_release(i64 noundef) #2
-declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
-declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #2
-declare i64 @nish_str_index_of(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
-declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
-declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
-declare extern_weak void @nish_panic_overflow(i32 noundef) #4
-declare i64 @llvm.smin.i64(i64, i64) #5
-declare i64 @llvm.smax.i64(i64, i64) #5
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #5
+declare void @nish_free_arena() #3
+declare noundef i64 @nish_arena_mark() #3
+declare void @nish_arena_release(i64 noundef) #3
+declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #3
+declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #3
+declare i64 @nish_str_index_of(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #4
+declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #3
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #3
+declare extern_weak void @nish_panic_overflow(i32 noundef) #5
+declare i64 @llvm.smin.i64(i64, i64) #6
+declare i64 @llvm.smax.i64(i64, i64) #6
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #6
 
 define internal noundef nonnull align 8 i8* @afterColon(i8* noundef nonnull noalias readonly align 8 %line) #0 {
 entry:
@@ -57,7 +57,7 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef i32 @countSpaces(i8* noundef nonnull noalias readonly align 8 nocapture %text) #0 {
+define internal noundef i32 @countSpaces(i8* noundef nonnull noalias readonly align 8 nocapture %text) #1 {
 entry:
   %spaces.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
@@ -85,31 +85,22 @@ while.body:
 
 if.then:
   %12 = load i32, i32* %spaces.addr, align 4
-  %13 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %12, i32 1)
-  %14 = extractvalue { i32, i1 } %13, 0
-  %15 = extractvalue { i32, i1 } %13, 1
-  br i1 %15, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %14, i32* %spaces.addr, align 4
+  %13 = add nsw i32 %12, 1
+  store i32 %13, i32* %spaces.addr, align 4
   br label %if.end
 
 if.end:
-  %16 = load i32, i32* %i.addr, align 4
-  %17 = add nsw i32 %16, 1
-  store i32 %17, i32* %i.addr, align 4
+  %14 = load i32, i32* %i.addr, align 4
+  %15 = add nsw i32 %14, 1
+  store i32 %15, i32* %i.addr, align 4
   br label %while.cond
 
 while.end:
-  %18 = load i32, i32* %spaces.addr, align 4
-  ret i32 %18
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  %16 = load i32, i32* %spaces.addr, align 4
+  ret i32 %16
 }
 
-define internal noundef zeroext i1 @hasArrow(i8* noundef nonnull noalias readonly align 8 nocapture %text) #1 {
+define internal noundef zeroext i1 @hasArrow(i8* noundef nonnull noalias readonly align 8 nocapture %text) #2 {
 entry:
   %0 = call i64 @nish_str_index_of(i8* %text, i8* bitcast ({ i64, [3 x i8] }* @.str.1 to i8*))
   %1 = trunc i64 %0 to i32
@@ -117,7 +108,7 @@ entry:
   ret i1 %2
 }
 
-define internal noundef nonnull align 8 i8* @tail(i8* noundef nonnull noalias readonly align 8 nocapture %text, i32 noundef %from) #2 {
+define internal noundef nonnull align 8 i8* @tail(i8* noundef nonnull noalias readonly align 8 nocapture %text, i32 noundef %from) #3 {
 entry:
   %0 = bitcast i8* %text to i64*
   %1 = load i64, i64* %0, align 8
@@ -198,11 +189,12 @@ entry:
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #3 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
-attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #5 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #1 = { nounwind readonly "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #4 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
+attributes #5 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #6 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
