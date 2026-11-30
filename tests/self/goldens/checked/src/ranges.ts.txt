@@ -423,8 +423,9 @@ function entriesThatGrow(bodies: RangeBody[]): boolean[] -> @entriesThatGrow
   local +5:14 body: RangeBody (const)
   callee +6:9 callsExits -> @callsExits
   local +7:18 callee: i32 (const)
-  local +16:11 at: i32 (const)
-  local +20:16 callee: i32 (const)
+  local +15:7 next: i32 (let)
+  local +17:11 at: i32 (const)
+  local +22:16 callee: i32 (const)
 function touchCallees(touched: boolean[], sites: RangeSite[] | null): void -> @touchCallees
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

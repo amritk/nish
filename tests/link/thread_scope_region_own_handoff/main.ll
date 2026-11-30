@@ -234,63 +234,53 @@ entry:
   store %struct.Counter* %Counter.obj, %struct.Counter** %c.addr, align 8
   %0 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
   %1 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 1, i32 0
-  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
-  %3 = load i64, i64* %2, align 8, !alias.scope !11, !noalias !12, !tbaa !18
-  %4 = icmp ult i64 0, %3
-  br i1 %4, label %bounds.ok, label %bounds.fail
-
-bounds.fail:
-  call void @nish_panic_index(i64 0, i64 %3)
-  unreachable
-
-bounds.ok:
-  %5 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 1, i32 1, i64 0
-  %6 = bitcast i32* %5 to i8*
-  %7 = bitcast i8* %6 to i32*
-  %8 = getelementptr inbounds i32, i32* %7, i64 0
-  %9 = load i32, i32* %8, align 4, !alias.scope !12, !noalias !11, !tbaa !14
-  call void @Counter.reset(%struct.Counter* %0, i32 %9)
-  %10 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
-  %11 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
-  %12 = getelementptr inbounds %struct.Counter, %struct.Counter* %11, i32 0, i32 0
-  %13 = load i32, i32* %12, align 4, !tbaa !26
-  %14 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %13, i32 1)
-  %15 = extractvalue { i32, i1 } %14, 0
-  %16 = extractvalue { i32, i1 } %14, 1
-  br i1 %16, label %ovf.fail, label %ovf.ok
+  %2 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 1, i32 1, i64 0
+  %3 = bitcast i32* %2 to i8*
+  %4 = bitcast i8* %3 to i32*
+  %5 = getelementptr inbounds i32, i32* %4, i64 0
+  %6 = load i32, i32* %5, align 4, !alias.scope !12, !noalias !11, !tbaa !14
+  call void @Counter.reset(%struct.Counter* %0, i32 %6)
+  %7 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
+  %8 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
+  %9 = getelementptr inbounds %struct.Counter, %struct.Counter* %8, i32 0, i32 0
+  %10 = load i32, i32* %9, align 4, !tbaa !26
+  %11 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %10, i32 1)
+  %12 = extractvalue { i32, i1 } %11, 0
+  %13 = extractvalue { i32, i1 } %11, 1
+  br i1 %13, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %17 = getelementptr inbounds %struct.Counter, %struct.Counter* %10, i32 0, i32 0
-  store i32 %15, i32* %17, align 4, !tbaa !26
-  %18 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
-  %19 = getelementptr inbounds %struct.Counter, %struct.Counter* %18, i32 0, i32 1
-  %20 = load %struct.Inner*, %struct.Inner** %19, align 8, !tbaa !27
-  %21 = getelementptr inbounds %struct.Inner, %struct.Inner* %20, i32 0, i32 0
-  store i32 3, i32* %21, align 4, !tbaa !4
-  %22 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
-  %23 = getelementptr inbounds %struct.Counter, %struct.Counter* %22, i32 0, i32 0
-  %24 = load i32, i32* %23, align 4, !tbaa !26
-  %25 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %24, i32 10)
-  %26 = extractvalue { i32, i1 } %25, 0
-  %27 = extractvalue { i32, i1 } %25, 1
-  br i1 %27, label %ovf.fail, label %ovf.ok.1
+  %14 = getelementptr inbounds %struct.Counter, %struct.Counter* %7, i32 0, i32 0
+  store i32 %12, i32* %14, align 4, !tbaa !26
+  %15 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
+  %16 = getelementptr inbounds %struct.Counter, %struct.Counter* %15, i32 0, i32 1
+  %17 = load %struct.Inner*, %struct.Inner** %16, align 8, !tbaa !27
+  %18 = getelementptr inbounds %struct.Inner, %struct.Inner* %17, i32 0, i32 0
+  store i32 3, i32* %18, align 4, !tbaa !4
+  %19 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
+  %20 = getelementptr inbounds %struct.Counter, %struct.Counter* %19, i32 0, i32 0
+  %21 = load i32, i32* %20, align 4, !tbaa !26
+  %22 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %21, i32 10)
+  %23 = extractvalue { i32, i1 } %22, 0
+  %24 = extractvalue { i32, i1 } %22, 1
+  br i1 %24, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %28 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
-  %29 = getelementptr inbounds %struct.Counter, %struct.Counter* %28, i32 0, i32 1
-  %30 = load %struct.Inner*, %struct.Inner** %29, align 8, !tbaa !27
-  %31 = getelementptr inbounds %struct.Inner, %struct.Inner* %30, i32 0, i32 0
-  %32 = load i32, i32* %31, align 4, !tbaa !4
-  %33 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %26, i32 %32)
-  %34 = extractvalue { i32, i1 } %33, 0
-  %35 = extractvalue { i32, i1 } %33, 1
-  br i1 %35, label %ovf.fail, label %ovf.ok.2
+  %25 = load %struct.Counter*, %struct.Counter** %c.addr, align 8
+  %26 = getelementptr inbounds %struct.Counter, %struct.Counter* %25, i32 0, i32 1
+  %27 = load %struct.Inner*, %struct.Inner** %26, align 8, !tbaa !27
+  %28 = getelementptr inbounds %struct.Inner, %struct.Inner* %27, i32 0, i32 0
+  %29 = load i32, i32* %28, align 4, !tbaa !4
+  %30 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %23, i32 %29)
+  %31 = extractvalue { i32, i1 } %30, 0
+  %32 = extractvalue { i32, i1 } %30, 1
+  br i1 %32, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  ret i32 %34
+  ret i32 %31
 
 ovf.fail:
-  %ovf.op = phi i32 [ 0, %bounds.ok ], [ 2, %ovf.ok ], [ 0, %ovf.ok.1 ]
+  %ovf.op = phi i32 [ 0, %entry ], [ 2, %ovf.ok ], [ 0, %ovf.ok.1 ]
   call void @nish_panic_overflow(i32 %ovf.op)
   unreachable
 }
