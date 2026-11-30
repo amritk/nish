@@ -3,189 +3,199 @@ name: WP67 — TypeScript's Error as the base, Failure as the error everyone use
 overview: Nish errors are Result values, and today a conversion drops the original, std flattens causes into text, expect prints only its own message, and TypeScript's Error is refused. WP67 makes Error the built-in base every error class implements (name, message, cause), adds Failure, a built-in class that implements Error with a typed code, visibility, location, context and a read-only cause chain, plus wrap, r.context, findCause, a log serializer and a masked client form; expect prints every link; and a conversion that drops the failure it converts is a compile error.
 priority: -20
 labels: [ready]
+issue: 2576
 stages:
   - id: s0-proposal
-    title: S0 — the WP67 proposal (docs only)
+    title: WP67 S0 — the proposal (docs only)
     goal: docs/wp67-error-causes.md and docs/roadmap/wp67-error-causes.md exist, every claim checked against main, the std and guard-hit inventories recorded, preconditions P1 to P12 answered, decisions D1 to D14 recorded.
     verification: npm run lint && node docs/check-links.mjs
+    issue: 2577
     todos:
       - id: inventory-sites
-        content: Inventory all 54 std Err( lines (8 files) plus the null-fault sites, each as pass-through, conversion that keeps, flattens or drops — see S0 — the proposal
+        content: Inventory all 54 std Err( lines (8 files) plus the null-fault sites, each as pass-through, conversion that keeps, flattens or drops — see WP67 S0 — the proposal (docs only)
         status: pending
       - id: inventory-guard-hits
-        content: Count where the S6 guard would fire in std/, examples/, tests/cases, tests/link and the docs/guide snippets — see S0 — the proposal
+        content: Count where the S6 guard would fire in std/, examples/, tests/cases, tests/link and the docs/guide snippets — see WP67 S0 — the proposal (docs only)
         status: pending
       - id: check-preconditions
-        content: Answer preconditions P1 to P12, choose the class tag's form for P3, and name the stage that lifts any that fail — see S0 — the proposal
+        content: Answer preconditions P1 to P12, choose the class tag's form for P3, and name the stage that lifts any that fail — see WP67 S0 — the proposal (docs only)
         status: pending
       - id: design-note
-        content: Write docs/wp67-error-causes.md with the Error base, the error-type rule, the Failure surface, the TypeScript-sketch mapping table, the class tag, the chain rendering, the expect format, the guard, std adoption, the compiler stage and D1 to D14 — see S0 — the proposal
+        content: Write docs/wp67-error-causes.md with the Error base, the error-type rule, the Failure surface, the TypeScript-sketch mapping table, the class tag, the chain rendering, the expect format, the guard, std adoption, the compiler stage and D1 to D14 — see WP67 S0 — the proposal (docs only)
         status: pending
       - id: roadmap-page
-        content: Write docs/roadmap/wp67-error-causes.md (stages S1 to S8 unticked) plus its docs/roadmap/index.md rows, scalar.config.json route and docs/MASTER_PLAN.md and docs/README.md rows — see S0 — the proposal
+        content: Write docs/roadmap/wp67-error-causes.md (stages S1 to S8 unticked) plus its docs/roadmap/index.md rows, scalar.config.json route and docs/MASTER_PLAN.md and docs/README.md rows — see WP67 S0 — the proposal (docs only)
         status: pending
   - id: s1-failure-core
-    title: S1 — the Error base, the error-type rule and the Failure core
+    title: WP67 S1 — the Error base, the error-type rule and the Failure core
     goal: Error is a built-in interface (name, message, cause) that classes implement and new Error builds; the error-type rule is enforced with two new codes; Failure implements Error with readonly code, visibility and location; Failure.internal, Failure.public, Failure.from, wrap, wrapPublic and r.context build one and keep the original as the cause.
     verification: node tests/run.js error_base && node tests/run.js failure_ && node tests/run.js res_context && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint, each summary read for a nonzero case count
+    issue: 2578
     todos:
       - id: error-interface
-        content: Make Error a built-in interface in the checker with the prefix name, message, cause (Error or null), so a class that implements Error is checked as WP25's prefix and widens to Error with no copy — see S1 — the Error base and the Failure core
+        content: Make Error a built-in interface in the checker with the prefix name, message, cause (Error or null), so a class that implements Error is checked as WP25's prefix and widens to Error with no copy — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: new-error
-        content: Lower new Error(message) and new Error(message, { cause }) as a builtin constructor, the options literal typed from context and the cause any error type widened to Error — see S1 — the Error base and the Failure core
+        content: Lower new Error(message) and new Error(message, { cause }) as a builtin constructor, the options literal typed from context and the cause any error type widened to Error — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: lang-rule
-        content: Add the Error base, the error-type rule and the Failure core surface to docs/LANGUAGE.md under Result and error handling, and drop Error from its refused names — see S1 — the Error base and the Failure core
+        content: Add the Error base, the error-type rule and the Failure core surface to docs/LANGUAGE.md under Result and error handling, and drop Error from its refused names — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: rule-codes
-        content: Add the two new codes to src/codes.ts (an error builtin or Failure conversion on a non-error type, a findCause type argument that does not implement Error), each with a tests/link negative and expected.err — see S1 — the Error base and the Failure core
+        content: Add the two new codes to src/codes.ts (an error builtin or Failure conversion on a non-error type, a findCause type argument that does not implement Error), each with a tests/link negative and expected.err — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: failure-type
-        content: Declare Failure, FailureCode and FailureField in runtime/nish.d.ts with a doc comment per member and place them where P6 decides, with any layout in src/runtime.ts and its runtime/nish.h twin — see S1 — the Error base and the Failure core
+        content: Declare Failure, FailureCode and FailureField in runtime/nish.d.ts with a doc comment per member and place them where P6 decides, with any layout in src/runtime.ts and its runtime/nish.h twin — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: failure-readonly
-        content: Declare every Failure field readonly and refuse new Failure(...) in favour of the factories — see S1 — the Error base and the Failure core
+        content: Declare every Failure field readonly and refuse new Failure(...) in favour of the factories — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: failure-location
-        content: Record the call site of each factory, wrap and context call as a constant module-relative file colon line colon column string — see S1 — the Error base and the Failure core
+        content: Record the call site of each factory, wrap and context call as a constant module-relative file colon line colon column string — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: failure-factories
-        content: Add Failure.internal, Failure.public and Failure.from(e, code, message) as members of the built-in Failure, keeping e as the cause — see S1 — the Error base and the Failure core
+        content: Add Failure.internal, Failure.public and Failure.from(e, code, message) as members of the built-in Failure, keeping e as the cause — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: failure-wrap
-        content: Add e.wrap(code, message) and e.wrapPublic(code, message), each a new Failure whose cause is e widened to Error — see S1 — the Error base and the Failure core
+        content: Add e.wrap(code, message) and e.wrapPublic(code, message), each a new Failure whose cause is e widened to Error — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: context-method
-        content: Add r.context(message) and r.context(code, message) to the Result surface beside expect in src/result.ts and src/emit-result.ts, allocating only on the error arm — see S1 — the Error base and the Failure core
+        content: Add r.context(message) and r.context(code, message) to the Result surface beside expect in src/result.ts and src/emit-result.ts, allocating only on the error arm — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: s1-emit-ts
-        content: Give Error, Failure and r.context an --emit-ts lowering through walk.typeAt, new Error as the native Error and runtime/nish.mjs defining Failure as a subclass of Error with the native cause — see S1 — the Error base and the Failure core
+        content: Give Error, Failure and r.context an --emit-ts lowering through walk.typeAt, new Error as the native Error and runtime/nish.mjs defining Failure as a subclass of Error with the native cause — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
       - id: s1-cases
         content: Add tests/cases/error_base_*, failure_core_* and res_context_* with .ll goldens, llvm-as and .out, and register them with node tests/differential/goldens.js --update — see Tests
         status: pending
       - id: s1-docs
-        content: Add the IR cookbook entries and a docs/guide section, and regenerate docs/reference with node scripts/gen-reference.mjs — see S1 — the Error base and the Failure core
+        content: Add the IR cookbook entries and a docs/guide section, and regenerate docs/reference with node scripts/gen-reference.mjs — see WP67 S1 — the Error base, the error-type rule and the Failure core
         status: pending
   - id: s2-context-queries
-    title: S2 — the class tag, context, timestamp and chain queries
+    title: WP67 S2 — the class tag, context, timestamp and chain queries
     goal: An error object carries the class tag P3 chose; a Failure carries key-value context added with withContext and an opt-in creation time stamped by withTime (D9); hasCode and findCause answer across the whole chain.
     verification: node tests/run.js error_tag && node tests/run.js failure_context && node tests/run.js failure_query && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check
+    issue: 2579
     todos:
       - id: error-tag
-        content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-class.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see S2 — the class tag, context, timestamp and queries
+        content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-class.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: with-context
-        content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see S2 — the class tag, context, timestamp and queries
+        content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: failure-time
-        content: Add e.withTime(), returning a new Failure stamped with Date.now(), so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see S2 — the class tag, context, timestamp and queries
+        content: Add e.withTime(), returning a new Failure stamped with Date.now(), so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: has-find-code
-        content: Add e.hasCode(code) over every Failure link and findCause<C>(e) returning the first link of class C or null, both walking with the D4 cycle check and 64-link cap — see S2 — the class tag, context, timestamp and queries
+        content: Add e.hasCode(code) over every Failure link and findCause<C>(e) returning the first link of class C or null, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: s2-cases
         content: Add tests/cases/error_tag_*, failure_context_* and failure_query_* with goldens, plus the emit-ts lowering of each — see Tests
         status: pending
   - id: s3-render
-    title: S3 — rendering a failure for people, logs and clients
+    title: WP67 S3 — rendering a failure for people, logs and clients
     goal: errorChain and errorText render any error type's chain, e.toLogJson writes the whole failure as one JSON object, and e.toPublic hands a client only what visibility allows.
     verification: node tests/run.js err_chain && node tests/run.js failure_render && node tests/run.js link && node scripts/security-scope.mjs && npm run check && npm run lint
+    issue: 2580
     todos:
       - id: builtin-check
-        content: Declare errorChain and errorText in runtime/nish.d.ts, check them in src/builtins.ts, list them in src/capabilities.ts and lower them per E in src/emit-builtins.ts — see S3 — rendering
+        content: Declare errorChain and errorText in runtime/nish.d.ts, check them in src/builtins.ts, list them in src/capabilities.ts and lower them per E in src/emit-builtins.ts — see WP67 S3 — rendering a failure for people, logs and clients
         status: pending
       - id: log-json
-        content: Add e.toLogJson() writing name, code, message, visibility, location, time when stamped, context and the cause array as one JSON object, every string JSON-escaped — see S3 — rendering
+        content: Add e.toLogJson() writing name, code, message, visibility, location, time when stamped, context and the cause array as one JSON object, every string JSON-escaped — see WP67 S3 — rendering a failure for people, logs and clients
         status: pending
       - id: to-public
-        content: Add e.toPublic() and e.toPublicJson(), giving the code and message of a public head and INTERNAL with a fixed message otherwise, never context, location or a cause — see S3 — rendering
+        content: Add e.toPublic() and e.toPublicJson(), giving the code and message of a public head and INTERNAL with a fixed message otherwise, never context, location or a cause — see WP67 S3 — rendering a failure for people, logs and clients
         status: pending
       - id: chain-cap
-        content: Stop every walk at a link already visited or after 64 links and end it with a truncation line (D4) — see S3 — rendering
+        content: Stop every walk at a link already visited or after 64 links and end it with a truncation line (D4) — see WP67 S3 — rendering a failure for people, logs and clients
         status: pending
       - id: chain-escape
-        content: Escape C0 controls and DEL in each errorText link and add the docs/security record and its docs/security/README.md row, citing the check that fails without each bound — see S3 — rendering
+        content: Escape C0 controls and DEL in each errorText link and add the docs/security record and its docs/security/README.md row, citing the check that fails without each bound — see WP67 S3 — rendering a failure for people, logs and clients
         status: pending
       - id: s3-cases
         content: Add tests/cases/err_chain_* and failure_render_* with goldens and llvm-as, plus the emit-ts lowering of each — see Tests
         status: pending
   - id: s4-expect
-    title: S4 — expect prints the error and every cause
+    title: WP67 S4 — expect prints the error and every cause
     goal: r.expect(msg) on an Err prints msg, the error and one caused-by line per link on stderr without allocating, with exit status 1 unchanged.
     verification: node tests/run.js res_expect_chain && node tests/run.js panics && node tests/run.js c-symbols && node tests/run.js wasi && node tests/nish-cmp.js
+    issue: 2581
     todos:
       - id: expect-runtime
-        content: Add a panic that writes its message in pieces (claim, one write per link, exit) to runtime/runtime.c and runtime/runtime-wasm.c, reserved in src/c-symbols.ts — see S4 — expect prints every cause
+        content: Add a panic that writes its message in pieces (claim, one write per link, exit) to runtime/runtime.c and runtime/runtime-wasm.c, reserved in src/c-symbols.ts — see WP67 S4 — expect prints the error and every cause
         status: pending
       - id: expect-lowering
-        content: Lower expect's error arm in src/emit-result.ts through that panic, one piece per link — see S4 — expect prints every cause
+        content: Lower expect's error arm in src/emit-result.ts through that panic, one piece per link — see WP67 S4 — expect prints the error and every cause
         status: pending
       - id: expect-case
-        content: Add tests/cases/res_expect_chain with a stderr and exit-status check, and keep panics_expect and panics_oom passing — see S4 — expect prints every cause
+        content: Add tests/cases/res_expect_chain with a stderr and exit-status check, and keep panics_expect and panics_oom passing — see WP67 S4 — expect prints the error and every cause
         status: pending
       - id: expect-goldens
-        content: Regenerate the .ll and --emit-panics goldens that move and add DECLARED entries in tests/nish-cmp.js — see S4 — expect prints every cause
+        content: Regenerate the .ll and --emit-panics goldens that move and add DECLARED entries in tests/nish-cmp.js — see WP67 S4 — expect prints the error and every cause
         status: pending
   - id: s5-std
-    title: S5 — std keeps every cause
+    title: WP67 S5 — std keeps every cause
     goal: Every std conversion site in the S0 inventory keeps the original instead of folding it into text, and std's error classes implement Error (D12).
     verification: node tests/run.js std && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/nish-cmp.js
+    issue: 2582
     todos:
       - id: std-fetch
-        content: Export HttpClientFault with doc comments and keep it as the cause at std/net/fetch.ts:3288, deciding the text field and FetchSyncClient.errorText — see S5 — std keeps every cause
+        content: Export HttpClientFault with doc comments and keep it as the cause at std/net/fetch.ts:3288, deciding the text field and FetchSyncClient.errorText — see WP67 S5 — std keeps every cause
         status: pending
       - id: std-string-errors
-        content: Replace the flattened strings at std/crypto/bcrypt.ts:2005 and std/regex.ts:4968 with errors that carry the original — see S5 — std keeps every cause
+        content: Replace the flattened strings at std/crypto/bcrypt.ts:2005 and std/regex.ts:4968 with errors that carry the original — see WP67 S5 — std keeps every cause
         status: pending
       - id: std-other-classes
-        content: Make FetchError, SqliteError, PgError and ShmError implement Error with name, message and cause as their first fields (D12), with a cause only where S0 found an underlying failure — see S5 — std keeps every cause
+        content: Make FetchError, SqliteError, PgError and ShmError implement Error with name, message and cause as their first fields (D12), with a cause only where S0 found an underlying failure — see WP67 S5 — std keeps every cause
         status: pending
       - id: std-records
-        content: Update the docs/security records whose scope names fetch, bcrypt, regex, sqlite, postgres and shm, and their README rows — see S5 — std keeps every cause
+        content: Update the docs/security records whose scope names fetch, bcrypt, regex, sqlite, postgres and shm, and their README rows — see WP67 S5 — std keeps every cause
         status: pending
       - id: std-regen
-        content: Regenerate docs/reference, the checked goldens and the moved std line pins, add DECLARED entries for moved IR, and add one case per module that shows the chain reaching the original — see S5 — std keeps every cause
+        content: Regenerate docs/reference, the checked goldens and the moved std line pins, add DECLARED entries for moved IR, and add one case per module that shows the chain reaching the original — see WP67 S5 — std keeps every cause
         status: pending
   - id: s6-guard
-    title: S6 — the guard against a dropped cause
+    title: WP67 S6 — the guard against a dropped cause
     goal: A return Err(x) in a branch narrowed to an error arm is a compile error unless x keeps the original, and the whole repo builds clean under it.
     verification: node tests/run.js link && node scripts/gen-diagnostic-codes.mjs --check && node tests/run.js std && node tests/run.js guide, plus each examples/ program S0 counted rebuilt with build/nish
+    issue: 2583
     todos:
       - id: guard-check
-        content: Add the dropped-cause check beside narrowResultTest in src/result.ts with the next free code in src/codes.ts and a fix that rewrites to .context — see S6 — the guard
+        content: Add the dropped-cause check beside narrowResultTest in src/result.ts with the next free code in src/codes.ts and a fix that rewrites to .context — see WP67 S6 — the guard against a dropped cause
         status: pending
       - id: guard-negative
-        content: Add tests/link negatives with expected.err for each narrowing spelling and for an interpolated r.error, plus positives for each kept form — see S6 — the guard
+        content: Add tests/link negatives with expected.err for each narrowing spelling and for an interpolated r.error, plus positives for each kept form — see WP67 S6 — the guard against a dropped cause
         status: pending
       - id: guard-repo-clean
-        content: Fix every hit S0 counted in examples/, tests/cases, tests/link and the guide snippets in the same PR — see S6 — the guard
+        content: Fix every hit S0 counted in examples/, tests/cases, tests/link and the guide snippets in the same PR — see WP67 S6 — the guard against a dropped cause
         status: pending
   - id: s7-guide
-    title: S7 — the user guide and the agents' idiom
+    title: WP67 S7 — the user guide and the agents' idiom
     goal: docs/guide/language/errors.md teaches Error and implements for library errors, Failure for applications, the chain, logging and the client form, and the guard, and its ConfigError.BadPort example keeps its cause.
     verification: node tests/run.js guide && node docs/check-links.mjs && npm run lint
+    issue: 2584
     todos:
       - id: guide-page
-        content: Rewrite Passing a failure up in docs/guide/language/errors.md, add Error and Failure sections and the docs/AI.md idiom — see S7 — the guide
+        content: Rewrite Passing a failure up in docs/guide/language/errors.md, add Error and Failure sections and the docs/AI.md idiom — see WP67 S7 — the user guide and the agents' idiom
         status: pending
       - id: roadmap-tick
-        content: Tick each stage on docs/roadmap/wp67-error-causes.md in the PR that lands it — see S7 — the guide
+        content: Tick each stage on docs/roadmap/wp67-error-causes.md in the PR that lands it — see WP67 S7 — the user guide and the agents' idiom
         status: pending
   - id: s8-self
-    title: S8 — the compiler keeps its own causes
+    title: WP67 S8 — the compiler keeps its own causes
     goal: Once a release ships S1 to S6, src/ is built under the guard with zero hits and each of its error conversions keeps its cause.
     verification: bash scripts/fetch-seed.sh --force && node tests/run.js wasi && node tests/run.js performance && node tests/self/goldens.js --update && npm run check
+    issue: 2585
     todos:
       - id: self-wait-release
-        content: Start only after the release carrying S1 to S6 is the seed in build/seed — see S8 — the compiler
+        content: Start only after the release carrying S1 to S6 is the seed in build/seed — see WP67 S8 — the compiler keeps its own causes
         status: pending
       - id: self-inventory
-        content: List every src/ site that converts one Result error into another — see S8 — the compiler
+        content: List every src/ site that converts one Result error into another — see WP67 S8 — the compiler keeps its own causes
         status: pending
       - id: self-adopt
-        content: Keep the cause at every listed site (context, wrap or a class that implements Error), then turn the guard on for src/ — see S8 — the compiler
+        content: Keep the cause at every listed site (context, wrap or a class that implements Error), then turn the guard on for src/ — see WP67 S8 — the compiler keeps its own causes
         status: pending
 ---
 
@@ -353,7 +363,7 @@ caused by: USER_NOT_FOUND: User does not exist (src/users.ts:9:16)
 
 The walk reads only the `Error` prefix and the class tag, so it is direct code, it needs no vtable, and it does not wait on WP60 (D5).
 
-## S0 — the proposal
+## WP67 S0 — the proposal (docs only)
 
 This stage is one PR and changes docs only, the way WP62 and WP66 began. It writes [`docs/wp67-error-causes.md`](../../docs/wp67-error-causes.md) and [`docs/roadmap/wp67-error-causes.md`](../../docs/roadmap/wp67-error-causes.md), and registers them in `docs/roadmap/index.md`, `scalar.config.json`, `docs/MASTER_PLAN.md` and `docs/README.md`. The design note carries the Approach's mapping table, with every row checked against main.
 
@@ -394,7 +404,7 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 - **D13, decided.** The concrete type is named `Failure`, after Swift's `Result<Success, Failure>` and Scala's `Try` / `Failure`. `Error` is the base interface, not the concrete type (D14). The names weighed against it were `Report` (Rust's eyre and miette), `Problem` (RFC 9457), `NishError` (reads as an error from the compiler or runtime) and `BaseError` (implies subclassing; TypeScript's `Error` is already the base).
 - **D14, decided.** The base is TypeScript's own `Error`, reached by `implements`, not `extends`. `implements` is WP25's prefix check, so every error shares `name`, `message` and `cause` at the same offsets and widens to `Error` with no copy. The class tag (P3) recovers the class behind a link. `extends`, `super` and overriding stay removed; inheritance is revisited only after WP60 lands dynamic dispatch, in its own WP.
 
-## S1 — the Error base and the Failure core
+## WP67 S1 — the Error base, the error-type rule and the Failure core
 
 **The `Error` base.**
 - `Error` is a built-in interface in the checker with the prefix `name: string`, `message: string`, `cause: Error | null` (P1). It is TypeScript's lib `Error` as Nish sees it: `stack` is not modelled, and `runtime/nish.d.ts` does not redeclare it.
@@ -442,7 +452,7 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 
 **Done also means:** IR cookbook entries, a guide section, `docs/reference` regenerated, and the new cases registered as differential goldens. `src/` may not use any of this until a release ships it (S8).
 
-## S2 — the class tag, context, timestamp and queries
+## WP67 S2 — the class tag, context, timestamp and chain queries
 
 - **The class tag.** Every object of a class that implements `Error`, `new Error` and `Failure` included, carries the tag P3 chose. A class that does not implement `Error` is unchanged, byte for byte. A class that implements `Error` and other interfaces keeps every prefix, shown by a case that widens it both ways. Under `--emit-ts` the tag is the JS class itself.
 - **`withContext`.** `e.withContext(key, value)` returns a new `Failure` with the same head and cause, and the context array copied with the pair appended. `location` stays the original creation site.
@@ -451,7 +461,7 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 - **`findCause`.** `findCause<C>(e)` walks the head, then each `cause`, and returns the first link whose tag is `C`, narrowed to `C`, or `null` (P11). It accepts any error type for `e`; a string or enum head has no links and answers `null`.
 - Both walks use D4's cycle check and 64-link cap.
 
-## S3 — rendering
+## WP67 S3 — rendering a failure for people, logs and clients
 
 **`errorChain` and `errorText`.**
 - `errorChain<E>(e: E): string[]` and `errorText<E>(e: E): string` are free-function builtins:
@@ -483,7 +493,7 @@ Every string goes through the same escaping `std/json` uses. The output is one l
 
 Each bound cites the check that fails without it. `node scripts/security-scope.mjs` must pass.
 
-## S4 — expect prints every cause
+## WP67 S4 — expect prints the error and every cause
 
 `r.expect(m)` on an Err writes `m: <link 0>`, then one `caused by: <link n>` line per further link, rendered as S3 does. The first-panic claim, `NISH_FUZZ_ABORT` and exit 1 are all unchanged.
 
@@ -496,7 +506,7 @@ It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `s
 
 `panic(message)` does not change. `tests/cases/res_expect_chain` asserts the stderr text and exit status, and `panics_expect` and `panics_oom` keep passing. Every `expect` site's IR moves, so the goldens, the `--emit-panics` goldens and the `DECLARED` entries in `tests/nish-cmp.js` move with it.
 
-## S5 — std keeps every cause
+## WP67 S5 — std keeps every cause
 
 Per D12, std keeps its typed classes and each one `implements Error`.
 
@@ -510,7 +520,7 @@ Per D12, std keeps its typed classes and each one `implements Error`.
 
 Moving fields to make room for the `Error` prefix, or turning a string error into a class or a `Failure`, is a breaking API change on 0.x (`feat(...)!`). Its release-note words go into `DECLARED`, and the squash subject carries them. Each touched file's `docs/security/` record and its README row are updated, and any `std/*.ts:LINE:COL` pins that move are regenerated.
 
-## S6 — the guard
+## WP67 S6 — the guard against a dropped cause
 
 **What it checks.** Inside a branch where `r` is narrowed to its error arm (`isErr()`, `!r.ok`, or the else of `isOk()`), a `return Err(x)` is a compile error (D2) unless the original is *kept*. Kept means exactly one of:
 - `x` is `r.error` itself;
@@ -531,7 +541,7 @@ Writing `return r.context(...)` in place of the branch is the shortest kept form
 
 **Landing clean.** S5 lands first. S6 fixes every hit S0 counted in the same PR. A change that makes a compiling program refuse adds `file: "exit"` `DECLARED` entries for each corpus program it flips.
 
-## S7 — the guide
+## WP67 S7 — the user guide and the agents' idiom
 
 [`docs/guide/language/errors.md`](../../docs/guide/language/errors.md) gains an `Error` section, a `Failure` section and a rewritten "Passing a failure up".
 
@@ -552,7 +562,7 @@ The page also covers the rest:
 - It shows `errorText`, the new `expect` output and a `nish:err` block for the guard.
 - Every page that shows `expect` output, an old std error message or the old "Unsupported type reference `Error`" refusal is grepped and updated, along with the `docs/AI.md` idiom.
 
-## S8 — the compiler
+## WP67 S8 — the compiler keeps its own causes
 
 Per D6, the compiler adopts causes for its own errors once the rolling freeze allows it. `src/` may not use `Error`, `Failure`, `context`, `findCause`, the chain builtins or a guarded `cause` until a release ships them and that release is the seed. S8:
 1. waits for that release;
