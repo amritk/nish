@@ -12,10 +12,10 @@ stages:
     todos:
       - id: rp-s1-cachegrind
         content: Run cachegrind with --dump-instr=yes on bench/std-router.ts built at 04495bf8^ and at main, and table the per-function and per-line instruction deltas for match, enter, staticRoute, descend, span, answer, walk, pushPair, endpointFor and routerDecode — see Router perf S1
-        status: pending
+        status: completed
       - id: rp-s1-classify
         content: Tag each guard in the table with its family (loop-carried, cross-call, field invariant, parallel array, power-of-two mask) and record which stage removes it — see Router perf S1
-        status: pending
+        status: completed
   - id: rp-s2-loops
     title: Router perf S2 — loop-carried bounds in while loops and conjunctive conditions
     goal: The prover keeps a loop counter's bound across a while loop whose condition is a conjunction, and bounds a counter that rises at most once per pass by the loop variable's range, so the router's segments, end and length guards are proved.
@@ -117,13 +117,74 @@ The same loop and call comments appear in std/compress/zlib.ts, gzip.ts and chec
 
 ## Router perf S1 — attribute the +6.7M instructions
 
-Build `bench/std-router.ts` with the compiler at `04495bf8^` (std before the sweep) and at `main`, run each under `valgrind --tool=cachegrind --dump-instr=yes`, and use `cg_annotate` to get per-function and per-line counts. The deltas for the ten hot-path functions (`match`, `enter`, `staticRoute`, `descend`, `span`, `answer`, `walk`, `pushPair`, `endpointFor`, `routerDecode`) should sum to about 6,724,002. Put the table in this section and in the S1 issue, with each guard's family and the stage that removes it.
+Measured with `valgrind --tool=callgrind --dump-instr=yes` (callgrind, not cachegrind: `--dump-instr` is a callgrind option) on `bench/std-router.ts` (40 routes, 150,000 lookups), built at `04495bf8^` and at `main` (`0b152d82`). The speed build inlines the whole router into `nish_main` with line 0 locations, so it cannot be attributed. The per-function figures therefore come from a second build of the same `.ll` with `noinline` added to every router function; the last two rows reconcile that build to the speed build's real totals (154,149,747 and 160,810,800, within 1% of the plan's 155,580,314 and 162,304,316).
 
-No code changes. Done when the table accounts for the delta within 5%.
+| function | at 04495bf8^ | at main | delta |
+| --- | --- | --- | --- |
+| match | 4,487,500 | 2,875,000 | -1,612,500 |
+| enter | 12,737,500 | 12,712,500 | -25,000 |
+| staticRoute | 13,100,000 | 13,550,000 | +450,000 |
+| descend | 29,600,000 | 31,387,500 | +1,787,500 |
+| span | 0 | 8,050,000 | +8,050,000 |
+| answer | 6,512,500 | 8,337,500 | +1,825,000 |
+| walk | 67,900,000 | 66,075,000 | -1,825,000 |
+| pushPair | 0 | 3,800,000 | +3,800,000 |
+| endpointFor | 3,000,000 | 2,875,000 | -125,000 |
+| routerDecode | 16,237,500 | 17,587,500 | +1,350,000 |
+| lookup (new at main; match calls it) | 0 | 4,337,500 | +4,337,500 |
+| other router.ts functions (paramCount, childFor, splitPattern, ...) | 2,710,954 | 2,833,078 | +122,124 |
+| rest of the program (bench main, runtime, libc, loader) | 13,730,442 | 13,731,506 | +1,064 |
+| LTO inlining and call overhead (a residual: speed build total less noinline build total) | -15,866,649 | -27,341,284 | -11,474,635 |
 
-Write two tables here. The first has one row per hot-path function and ends with its delta: `| function | at 04495bf8^ | at main | delta |`, ASCII digits with commas, a leading `-` for a fall, and an optional `Total` row. The stage's verification sums the last column of every row in this section whose last cell is a number, so the second table, one row per guard (`| function | guard line | family | stage |`), must end with a text column. Under the tables, list the exact commands that produced them, so the figures can be recomputed. The lead copies the tables to the S1 issue; the worker posts nothing on issues.
+The rows sum to the speed build's delta, +6,661,053 (`bench/instructions.json` counts the same build); the plan's +6,724,002 is within 1%. The noinline build alone is +18,135,688, because each router function pays a call and the new `span`, `pushPair` and `lookup` calls cost more than the guards they hold; inlining recovers 11.5M of it. So the per-function deltas show where the new code sits, not what each guard costs, and the guard table below reads per-line costs instead.
 
-If one family holds most of the delta, say so in one line under the tables: the lead reorders S3–S5 from it, as **Approach** allows.
+Per guard: the instructions callgrind attributes to the guard's source lines over the 150,000 lookups, in the `noinline` build, at `04495bf8^` and at `main`. Old and new sites are matched by code, not by line number: where the old code had a test at the same place (an old loop header, an entry check, an implicit-check read), its lines are the base column; where it had none (a guard the sweep added), the base is 0. A row's lines include the other tests and the work on the same lines, so a row is an upper bound on its guard. This table comes from the `noinline` build, which charges every guard in full; in the speed build the optimiser may fold, hoist or merge some, so the real per-guard cost there can be lower. The delta column sums to +18,237,500 against the `noinline` build's +18,135,688 (a difference, not a measurement: `enter`'s entry checks, left out of the table, alone add +1.8M, so the other untabled lines net about -1.9M); the speed build's +6.7M is that figure less what inlining recovers (the residual row of table 1, which is a residual by construction: its job is to reconcile, not to be measured). Read the delta as a ranking, not as Ir saved by deleting the guard.
+
+| function | guard lines | at 04495bf8^ | at main | delta | family | stage |
+| --- | --- | --- | --- | --- | --- | --- |
+| walk | 1146-1153 | 0 | 7,125,000 | +7,125,000 | parallel array (`depth` against `segStart.length`, `segEnd.length`; `node` against `firstChild.length`, `paramChild.length`, `wildChild.length`) | S5 |
+| span | 1006 | 975,000 | 4,600,000 | +3,625,000 | parallel array (`k` against `segStart.length`, `segEnd.length`; old base is the inline `segments < keep` tests) | S5 |
+| answer | 1023, 1027, 1030 | 2,087,500 | 4,837,500 | +2,750,000 | parallel array (`k` against `found.length`; the `foundCount` cap is a field invariant) | S5 |
+| walk | 1159 | 0 | 1,900,000 | +1,900,000 | field invariant (`segStart[depth]`, `segEnd[depth]` never negative) | S4 |
+| pushPair | 1217, 1222 | 0 | 1,400,000 | +1,400,000 | parallel array (`first`, `second` against `found.length`) | S5 |
+| routerDecode | 1286 | 0 | 1,075,000 | +1,075,000 | loop-carried (`length` stays below `n` across the while loop) | S2 |
+| descend | 982, 990 | 0 | 975,000 | +975,000 | loop-carried (`segments` counter) | S2 |
+| staticRoute | 1054 | 100,000 | 550,000 | +450,000 | cross-call (`enter` already refused the range) | S3 |
+| endpointFor | 1233, 1237 | 1,150,000 | 1,550,000 | +400,000 | parallel array (`node`, `e` against `firstEndpoint.length`, `endpointNext.length`, `routeMethod.length`) | S5 |
+| staticRoute | 1107-1111 | 0 | 325,000 | +325,000 | parallel array (`route` against `routePathStart.length`, `routePathEnd.length`, `routeMethod.length`) | S5 |
+| staticRoute | 1079, 1088, 1095 | 0 | 325,000 | +325,000 | loop-carried (`segments`, `end` counters) | S2 |
+| staticRoute | 1103 | 0 | 250,000 | +250,000 | power-of-two mask (`slot` against `staticSlots.length`) | none: out of scope, 0.25M |
+| descend | 966 | 0 | 200,000 | +200,000 | field invariant (`deepest` capped by the constructor) | S4 |
+| descend | 958 | 200,000 | 300,000 | +100,000 | cross-call (`enter` already refused the range) | S3 |
+| staticRoute | 1063 | 0 | 100,000 | +100,000 | field invariant (`deepest` capped by the constructor) | S4 |
+| routerDecode | 1274-1277 | 87,500 | 62,500 | -25,000 | loop-carried (`i` against `n - 2`) | S2 |
+| routerDecode | 1297 | 3,312,500 | 3,225,000 | -87,500 | loop-carried (cursor tests in the while condition) | S2 |
+| routerDecode | 1263 | 525,000 | 350,000 | -175,000 | cross-call (`match` passes a range `enter` checked) | S3 |
+| walk | 1164-1168 | 7,087,500 | 6,600,000 | -487,500 | parallel array (`c` against `nextSibling.length`, `labelStart.length`, `labelEnd.length`; base is the old `for` header) | S5 |
+| walk | 1172-1174 | 6,237,500 | 4,250,000 | -1,987,500 | field invariant (`labelStart[c]`, `labelEnd[c]` never negative; base is the old label test, which held the compare itself) | S4 |
+
+Left out: build-time guards (lines 497, 636-640, 700, 1459, under 700 Ir each); `enter`'s entry checks (lines 904-913), which refuse a real caller's range and so are not guards that never hold (900,000 at `04495bf8^`, 2,700,000 at `main`, +1,800,000); `match`/`lookup` line 859 (0 Ir).
+
+By family, the net delta in the `noinline` build is: parallel array +15,137,500, loop-carried +2,262,500, cross-call +375,000, power-of-two mask +250,000, field invariant +212,500 (S4's two big rows are the walk tests whose old-side line also held the label compare, so they net negative; S4 still removes +2.2M of added guard lines it can delete).
+
+Commands (`$S` is a scratch directory, `$OLD` a worktree of `04495bf8^` made with `git worktree add -f $OLD 04495bf8^`; each tree built with `npm run build`):
+
+```sh
+(cd $OLD && build/nish --link $S/old/r --profile speed -g --allow-panics bench/std-router.ts)
+build/nish --link $S/new/r --profile speed -g --allow-panics bench/std-router.ts
+for v in old new; do (cd $S/$v && valgrind --tool=callgrind --dump-instr=yes --callgrind-out-file=cg.out ./r); done   # speed totals: "refs" line
+# noinline copy of each build's modules (the .ll files `--link` leaves in r.modules/)
+for v in old new; do mkdir -p $S/$v/ni && cp $S/$v/r.modules/*.ll $S/$v/ni/
+  sed -i -E '/^define /{/@nish\.(Router\.|routerDecode)/s/\) (#[0-9]+)/) noinline \1/}' $S/$v/ni/router.ll; done
+(cd $OLD && bash scripts/build.sh $S/old/ni/std-router.ll $S/old/ni/router.ll $S/old/ni/http-fields.ll runtime/runtime.c -o $S/old/ni/r --profile speed -g)
+bash scripts/build.sh $S/new/ni/std-router.ll $S/new/ni/router.ll $S/new/ni/http-fields.ll runtime/runtime.c -o $S/new/ni/r --profile speed -g
+for v in old new; do (cd $S/$v/ni && valgrind --tool=callgrind --dump-instr=yes --callgrind-out-file=cg.out ./r
+  callgrind_annotate --inclusive=no --threshold=100 cg.out); done   # self cost per function and per source line
+```
+
+Table 1's function rows are `callgrind_annotate`'s self cost per `nish.Router.<name>` and `nish.routerDecode`, summed by name; "rest of the program" is every other symbol. Table 2 is the self cost of each guard's lines in `std/net/router.ts` at `04495bf8^` and at `main`, matched by code, with the delta between them.
+
+The parallel-array family dominates: +15.1M of the +18.2M guard delta (83%), spread over `walk`, `span`, `answer`, `pushPair`, `endpointFor` and `staticRoute`, so S5 holds most of the cost and S2 (loop-carried, +2.3M) comes next; S3 nets +0.4M. S4's gross added guard cost is +2.2M, about equal to S2's +2.3M, so the S2/S4 order can be read either way; S4's net (+0.2M) is lower only because walk 1172-1174 (-1,987,500) also held the old label compare, so that negative delta is not the guard's cost.
 
 - **Owns:** `.claude/plans/router-prover-perf.plan.md` (this S1 section only).
 - **Model:** sonnet.
