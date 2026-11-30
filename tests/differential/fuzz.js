@@ -617,12 +617,11 @@ const DECLARED = []
  * each checked one. `onlyAddsLoopGuards` stays, held to fabricated pairs, for
  * the next release that adds guards the same way.
  *
- * 0.52.0 shipped the loop-carried bounds in while loops, which an entry here
- * stated with
- * `explains: (reference, candidate) => onlyDropsStepChecks(reference, candidate)`:
- * a counter stepped at most once a pass of a bounded loop loses the overflow
- * checks on its step. `onlyDropsStepChecks` stays, held to fabricated pairs,
- * for the next release that proves a step the same way.
+ * 0.52.0 shipped the loop-carried bounds (#2542), which an entry here stated
+ * with `explains: (reference, candidate) => onlyDropsStepChecks(reference, candidate)`:
+ * a counter stepped at most once a pass of a bounded loop loses its step's
+ * overflow check. `onlyDropsStepChecks` stays, held to fabricated pairs, for
+ * the next release that proves a step the same way.
  */
 const DECLARED_CHECKS = []
 
