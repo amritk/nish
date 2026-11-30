@@ -13464,6 +13464,8 @@ const LOOP_CARRIED = "loop-carried bounds in while loops and conjunctive conditi
 const LOOP_CARRIED_DECLARED = Object.entries({
       "tests/cases/arr_bounds_counter_per_pass.ts": ["arr_bounds_counter_per_pass.ll"],
       "tests/cases/arr_bounds_while_conj.ts": ["arr_bounds_while_conj.ll"],
+      "tests/cases/arr_bounds_while_bound_moves.ts": ["arr_bounds_while_bound_moves.ll"],
+      "tests/cases/arr_bounds_while_router.ts": ["arr_bounds_while_router.ll"],
       "tests/cases/cls_inline_array.ts": ["cls_inline_array.ll"],
       "tests/cases/cls_inline_array_call.ts": ["cls_inline_array_call.ll"],
       "tests/cases/ovf_proven_below.ts": ["ovf_proven_below.ll"],
