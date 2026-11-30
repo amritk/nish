@@ -2681,7 +2681,7 @@ const gatherReturns = (n: Node, out: Node[]): boolean => {
     n.kind === NodeKind.FunctionDecl ||
     n.kind === NodeKind.Class ||
     n.kind === NodeKind.Try ||
-    isOrReturn(n)
+    isOrReturnExit(n)
   ) {
     return false
   }
@@ -2700,7 +2700,7 @@ const gatherReturns = (n: Node, out: Node[]): boolean => {
  * Whether `n` is a call of a method named `orReturn`: the early return of a
  * `Result`'s error, read by name, so a class's own `orReturn` counts too.
  */
-const isOrReturn = (n: Node): boolean =>
+const isOrReturnExit = (n: Node): boolean =>
   n.kind === NodeKind.Call && n.children[0].kind === NodeKind.Member && n.children[0].text === "orReturn"
 
 /** Whether `body` holds nothing `gatherReturns` refuses: no arrow, nested declaration, `try` or `orReturn()`. */

@@ -396,11 +396,11 @@ const isPrivateMethod = (sig: FunctionSig): boolean => {
     return false
   }
   const text = origin.text
-  const end = decl.children[0].start < text.length ? decl.children[0].start : text.length
-  let i = decl.start < 0 ? 0 : decl.start
-  while (i < end) {
+  const end = decl.children[0].start
+  let i = decl.start
+  while (i >= 0 && i < end && i < text.length) {
     const code = text.charCodeAt(i)
-    const next = i + 1 < end ? text.charCodeAt(i + 1) : 32
+    const next = i + 1 < end && i + 1 < text.length ? text.charCodeAt(i + 1) : 32
     if (isBlankCode(code)) {
       i++
     } else if (code === 47 && next === 42) {
@@ -411,7 +411,12 @@ const isPrivateMethod = (sig: FunctionSig): boolean => {
       i = line < 0 || line >= end ? end : line + 1
     } else {
       let stop = i + 1
-      while (stop < end && !isBlankCode(text.charCodeAt(stop)) && text.charCodeAt(stop) !== 47) {
+      while (
+        stop < end &&
+        stop < text.length &&
+        !isBlankCode(text.charCodeAt(stop)) &&
+        text.charCodeAt(stop) !== 47
+      ) {
         stop++
       }
       if (stop - i === 7 && text.indexOf("private", i) === i) {
