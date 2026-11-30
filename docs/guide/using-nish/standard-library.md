@@ -3450,11 +3450,16 @@ and whose `giveSecret` wipes the buffer whole.
 A TLS server that resumes sessions seals its tickets with
 `nish/net/tls/ticket`: `tlsTicketSeal` and `tlsTicketOpen` take the ticket key
 as a borrowed `Secret<u8[]>`, so your program keeps the current and previous
-keys in locals — draw both with `tlsTicketKeyDraw` at start-up, each into its
-own `TlsTicketKeyInfo` — and runs the rotation itself when `tlsTicketKeyDue`
-says so — `wipe(previous)`, `previous = current`,
-`previousInfo.copyFrom(currentInfo)`, `current = tlsTicketKeyDraw(currentInfo,
-now)`. Every time it takes is `monotonicNanos()`, read by you and passed in.
+keys in locals, each with its own `TlsTicketKeyInfo`. `tlsTicketKeyDraw`
+answers `null` when no randomness could be drawn, and leaves the record as it
+was; a start-up draw that answers `null` leaves the server no key to seal
+with, so enable no tickets. When `tlsTicketKeyDue` says so, your program runs
+the rotation itself, drawing first into a fresh record:
+`const drawn = tlsTicketKeyDraw(fresh, now)`. On `null`, keep both keys and
+both records and try again later; otherwise `wipe(previous)`,
+`previous = current`, `previousInfo.copyFrom(currentInfo)`,
+`currentInfo.copyFrom(fresh)`, `current = drawn`. Every time it takes is
+`monotonicNanos()`, read by you and passed in.
 
 The servers strike each ticket they resume in a `TlsTicketStrikes` you make and
 lend them: its `take` answers false for a replay, and for every ticket once the
