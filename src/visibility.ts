@@ -151,4 +151,12 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
  * asks the same question.
  */
 export const hostVisible = (mode: BuildMode, exported: boolean, isEntry: boolean): boolean =>
-  isEntry || (!mode.closedWorld && (exported || mode.everySymbolPublic))
+  isEntry || (!mode.closedWorld && openWorldVisible(mode, exported))
+
+/**
+ * Whether the same program built open-world would let a host call a function:
+ * what `hostVisible` answers when the build is not closed. A closed-world build
+ * enters such a function knowing nothing when no call in the program reaches it
+ * (`src/ranges.ts`), so it proves at least what the open build does.
+ */
+export const openWorldVisible = (mode: BuildMode, exported: boolean): boolean => exported || mode.everySymbolPublic
