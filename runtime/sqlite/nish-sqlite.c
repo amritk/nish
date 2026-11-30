@@ -54,7 +54,8 @@
 
 #include "../nish.h"
 
-/* SQLite's page cache, pcache1, with its largest key kept honest.
+/* SQLite's page cache, pcache1, behind a wrapper that knows when a truncate
+ * has nothing to drop.
  *
  * pcache1 keeps `iMaxKey`, the largest page number it has held since the
  * last truncate, so that a truncate after a commit scans only the hash
@@ -67,87 +68,118 @@
  * the cache: an index written at random keys splits often enough that, with
  * a 64 MiB cache, that scan measured 1.5% of a write-heavy server's CPU.
  *
- * sqlite3.c is never edited (README.md), so the fix is here: the same
- * pcache1, installed through SQLITE_CONFIG_PCACHE2 before SQLite starts,
- * with three of its methods wrapped. A rekey that raises the largest key
- * parks a page above every other; until the page leaves that key, every
- * fetch and rekey of the cache records the largest key it brings in. When
- * the parked page moves down again and still holds the largest key, the
- * largest key goes back to the larger of what was recorded and the page's
- * new number. Anything else - a fetch above the parked key, a truncate, the
- * cache destroyed, a second cache parking meanwhile - leaves pcache1's own
- * value standing, which is too large at worst, and too large costs only the
- * scan. One record serves a thread: a split's three rekeys run back to back
- * on one connection. */
-typedef struct nishsqlite_park {
-  PCache1 *cache;   /* the cache with a parked page, NULL when none */
-  unsigned int key; /* the parked page's key */
-  unsigned int max; /* the cache's largest key apart from the parked page */
-} nishsqlite_park;
+ * sqlite3.c is never edited and no SQLite struct is written (README.md), so
+ * the fix is a page cache of SQLite's public kind: the default methods, as
+ * SQLITE_CONFIG_GETPCACHE2 hands them out, behind a handle of our own that
+ * keeps `bound`, a key no page of the cache is above. A truncate whose limit
+ * is above `bound` has nothing to drop and is not passed on, so pcache1's
+ * scan runs only when there are pages to drop: after a rollback, say.
+ *
+ * Pages take keys only through a fetch and a rekey, so those raise `bound`.
+ * To bring it down after a split's swap, a page that takes a key above every
+ * other is "parked": `below` bounds every other page's key. When the parked
+ * page moves again, `bound` becomes the larger of `below` and its new key.
+ * Pages that leave (a discard, a shrink, a page pcache1 recycles) only make
+ * `bound` looser, never wrong. SQLite calls a cache's methods one at a time
+ * (each cache belongs to one pager, used under its connection's mutex), so
+ * the handle needs no lock of its own. */
+typedef struct nishsqlite_pcache {
+  sqlite3_pcache *base; /* the default cache's own handle */
+  unsigned int bound;   /* no page's key is above this */
+  unsigned int parked;  /* the key of a page above every other; 0 when none */
+  unsigned int below;   /* with a page parked, no other page's key is above this */
+} nishsqlite_pcache;
 
-static NISH_TLS nishsqlite_park nishsqlite_parked;
+static sqlite3_pcache_methods2 nishsqlite_pcache_base;
+
+/* A page now holds `key`. */
+static inline void nishsqlite_pcache_holds(nishsqlite_pcache *c, unsigned int key) {
+  if (key > c->bound) {
+    c->below = c->bound;
+    c->parked = key;
+    c->bound = key;
+  } else if (c->parked != 0 && key != c->parked && key > c->below) {
+    c->below = key;
+  }
+}
+
+static sqlite3_pcache *nishsqlite_pcache_create(int size, int extra, int purgeable) {
+  nishsqlite_pcache *c = sqlite3_malloc(sizeof *c);
+  if (c == NULL) return NULL;
+  c->base = nishsqlite_pcache_base.xCreate(size, extra, purgeable);
+  if (c->base == NULL) {
+    sqlite3_free(c);
+    return NULL;
+  }
+  c->bound = 0;
+  c->parked = 0;
+  c->below = 0;
+  return (sqlite3_pcache *)c;
+}
+
+static void nishsqlite_pcache_cachesize(sqlite3_pcache *p, int pages) {
+  nishsqlite_pcache_base.xCachesize(((nishsqlite_pcache *)p)->base, pages);
+}
+
+static int nishsqlite_pcache_pagecount(sqlite3_pcache *p) {
+  return nishsqlite_pcache_base.xPagecount(((nishsqlite_pcache *)p)->base);
+}
 
 static sqlite3_pcache_page *nishsqlite_pcache_fetch(sqlite3_pcache *p, unsigned int key, int create) {
-  sqlite3_pcache_page *page = pcache1Fetch(p, key, create);
-  if (nishsqlite_parked.cache == (PCache1 *)p && page != NULL && key > nishsqlite_parked.max) {
-    nishsqlite_parked.max = key;
-  }
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  sqlite3_pcache_page *page = nishsqlite_pcache_base.xFetch(c->base, key, create);
+  if (page != NULL) nishsqlite_pcache_holds(c, key);
   return page;
+}
+
+static void nishsqlite_pcache_unpin(sqlite3_pcache *p, sqlite3_pcache_page *page, int discard) {
+  nishsqlite_pcache_base.xUnpin(((nishsqlite_pcache *)p)->base, page, discard);
 }
 
 static void nishsqlite_pcache_rekey(sqlite3_pcache *p, sqlite3_pcache_page *page, unsigned int from,
                                     unsigned int to) {
-  PCache1 *cache = (PCache1 *)p;
-  unsigned int before = cache->iMaxKey;
-  pcache1Rekey(p, page, from, to);
-  if (to > before) {
-    nishsqlite_parked.cache = cache;
-    nishsqlite_parked.key = to;
-    nishsqlite_parked.max = before;
-  } else if (nishsqlite_parked.cache == cache) {
-    if (from == nishsqlite_parked.key) {
-      if (cache->iMaxKey == from) {
-        cache->iMaxKey = nishsqlite_parked.max > to ? nishsqlite_parked.max : to;
-      }
-      nishsqlite_parked.cache = NULL;
-    } else if (to > nishsqlite_parked.max) {
-      nishsqlite_parked.max = to;
-    }
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  nishsqlite_pcache_base.xRekey(c->base, page, from, to);
+  if (c->parked != 0 && from == c->parked) {
+    /* The parked page moves: every other page is at `below` or under. */
+    c->parked = 0;
+    c->bound = c->below;
   }
+  nishsqlite_pcache_holds(c, to);
 }
 
 static void nishsqlite_pcache_truncate(sqlite3_pcache *p, unsigned int limit) {
-  if (nishsqlite_parked.cache == (PCache1 *)p) {
-    nishsqlite_parked.cache = NULL;
-  }
-  pcache1Truncate(p, limit);
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  if (limit > c->bound) return;
+  nishsqlite_pcache_base.xTruncate(c->base, limit);
+  c->bound = limit > 0 ? limit - 1 : 0;
+  c->parked = 0;
 }
 
 static void nishsqlite_pcache_destroy(sqlite3_pcache *p) {
-  if (nishsqlite_parked.cache == (PCache1 *)p) {
-    nishsqlite_parked.cache = NULL;
-  }
-  pcache1Destroy(p);
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  nishsqlite_pcache_base.xDestroy(c->base);
+  sqlite3_free(c);
+}
+
+static void nishsqlite_pcache_shrink(sqlite3_pcache *p) {
+  nishsqlite_pcache_base.xShrink(((nishsqlite_pcache *)p)->base);
 }
 
 /* Before main, so before any thread can start SQLite: sqlite3_config is
  * refused once SQLite is initialised and is not itself thread-safe. */
 __attribute__((constructor)) static void nishsqlite_pcache_install(void) {
-  static const sqlite3_pcache_methods2 methods = {
-      1,
-      0,
-      pcache1Init,
-      pcache1Shutdown,
-      pcache1Create,
-      pcache1Cachesize,
-      pcache1Pagecount,
-      nishsqlite_pcache_fetch,
-      pcache1Unpin,
-      nishsqlite_pcache_rekey,
-      nishsqlite_pcache_truncate,
-      nishsqlite_pcache_destroy,
-      pcache1Shrink,
-  };
+  if (sqlite3_config(SQLITE_CONFIG_GETPCACHE2, &nishsqlite_pcache_base) != SQLITE_OK) return;
+  sqlite3_pcache_methods2 methods = nishsqlite_pcache_base;
+  methods.xCreate = nishsqlite_pcache_create;
+  methods.xCachesize = nishsqlite_pcache_cachesize;
+  methods.xPagecount = nishsqlite_pcache_pagecount;
+  methods.xFetch = nishsqlite_pcache_fetch;
+  methods.xUnpin = nishsqlite_pcache_unpin;
+  methods.xRekey = nishsqlite_pcache_rekey;
+  methods.xTruncate = nishsqlite_pcache_truncate;
+  methods.xDestroy = nishsqlite_pcache_destroy;
+  methods.xShrink = nishsqlite_pcache_shrink;
   sqlite3_config(SQLITE_CONFIG_PCACHE2, &methods);
 }
 

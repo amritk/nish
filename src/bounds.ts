@@ -5805,11 +5805,14 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
 
   if (stmt.kind === NodeKind.While) {
     const label = takeLabel(walk)
+    const accumulated = accumulatorFacts(walk, state, stmt)
     forgetAcross(walk, state, stmt)
+    addFacts(state, accumulated.top)
     walk.loops = walk.loops + 1
     walkExpression(walk, state, stmt.children[0])
     const body = cloneState(state)
     addFacts(body, conditionFacts(walk, state, stmt.children[0]).whenTrue)
+    addFacts(body, accumulated.body)
     // A `continue` here goes back to the condition, which was walked in the
     // state `forgetAcross` left, so its states are collected only to keep them
     // away from an enclosing loop's update.
@@ -5864,7 +5867,7 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
     }
     const accumulated = accumulatorFacts(walk, state, stmt)
     forgetAcross(walk, state, stmt)
-    addFacts(state, accumulated)
+    addFacts(state, accumulated.top)
     walk.loops = walk.loops + 1
     const cond = stmt.children[1]
     if (cond.kind !== NodeKind.Empty) {
@@ -5874,6 +5877,7 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
     if (cond.kind !== NodeKind.Empty) {
       addFacts(body, conditionFacts(walk, state, cond).whenTrue)
     }
+    addFacts(body, accumulated.body)
     const outer = walk.continues
     const outerBreaks = walk.breaks
     walk.continues = []
@@ -6717,45 +6721,118 @@ const maskedRange = (walk: BoundsWalk, state: State, e: Node, type: i32): Interv
 
 // ---- Bounded accumulation -----------------------------------------------------------
 
+/** A `for` or `while` loop's condition. */
+const loopCondition = (loop: Node): Node => (loop.kind === NodeKind.For ? loop.children[1] : loop.children[0])
+
+/** A `for` or `while` loop's body. */
+const loopBody = (loop: Node): Node => (loop.kind === NodeKind.For ? loop.children[3] : loop.children[1])
+
+/** The conjuncts of `expr`'s `&&` chain, each one true whenever `expr` is. */
+const conjunctsOf = (expr: Node, out: Node[]): void => {
+  const e = unwrapBoundsParens(expr)
+  if (e.kind === NodeKind.Binary && e.text === "&&") {
+    conjunctsOf(e.children[0], out)
+    conjunctsOf(e.children[1], out)
+    return
+  }
+  out.push(e)
+}
+
 /**
- * The bound a `for` loop's counter gives the number of passes, or -1 when it
- * gives none. The shape is `for (...; i < X; i++)` (or `<=`, or a step of
- * `i += c` with `c >= 1`) where the body writes `i` nowhere, `X` is a literal
- * or a local the loop does not write that the state bounds, and `i` has a
- * floor on the way in: each pass moves `i` up by at least one, and the pass
- * that would reach the bound is the condition's `false`.
+ * The bound a loop's counter gives the number of passes, or -1 when it gives
+ * none. The shape is a condition with a conjunct `i < X` (or `<=`) and a step
+ * `i++` (or `i += c` with `c >= 1`) every pass makes: a `for` loop's update,
+ * or in a `while` loop a statement of the body that no `continue` can skip.
+ * The loop writes `i` nowhere else but upward, `X` is a literal, a local the
+ * loop does not write that the state bounds, or else an `i32` at most its
+ * type's maximum, and `i` has a floor on the way in: each pass moves `i` up by
+ * at least one, and the pass that would reach the bound is the condition's
+ * `false`. Of several such conjuncts the tightest bounds the loop.
  */
 const passBound = (walk: BoundsWalk, state: State, loop: Node, effects: Effects): i64 => {
   const ctx = walk.ctx
-  const cond = unwrapBoundsParens(loop.children[1])
-  if (cond.kind !== NodeKind.Binary || (cond.text !== "<" && cond.text !== "<=")) {
-    return toI64(-1)
-  }
-  const i = indexLocal(ctx, cond.children[0])
-  if (i === null || ctx.table.baseOf(i.type) !== T_I32 || !stepsByOne(ctx, loop.children[2], i)) {
-    return toI64(-1)
-  }
-  if (contains(effects.clobbered, i) || contains(effects.decremented, i)) {
-    return toI64(-1)
-  }
-  const strict = cond.text === "<"
-  // `i < K` holds on every pass the body runs.
-  let ceiling = toI64(-1)
-  const literal = literalValue(cond.children[1])
-  const bound = indexLocal(ctx, cond.children[1])
-  if (literal >= 0) {
-    ceiling = strict ? toI64(literal) : toI64(literal) + toI64(1)
-  } else if (bound !== null && !writesVariable(effects, bound)) {
-    const below = maxIndexOf(state, bound)
-    if (below >= 0) {
-      ceiling = strict ? toI64(below) - toI64(1) : toI64(below)
+  const conjuncts: Node[] = []
+  conjunctsOf(loopCondition(loop), conjuncts)
+  let best = toI64(-1)
+  for (const cond of conjuncts) {
+    if (cond.kind !== NodeKind.Binary || (cond.text !== "<" && cond.text !== "<=")) {
+      continue
+    }
+    const i = indexLocal(ctx, cond.children[0])
+    if (i === null || ctx.table.baseOf(i.type) !== T_I32) {
+      continue
+    }
+    const steps =
+      loop.kind === NodeKind.For
+        ? stepsByOne(ctx, loop.children[2], i)
+        : stepsEveryPass(ctx, loopBody(loop), i) && !containsKind(loopBody(loop), NodeKind.Continue)
+    if (!steps || contains(effects.clobbered, i) || contains(effects.decremented, i)) {
+      continue
+    }
+    const strict = cond.text === "<"
+    // The largest value `X` can hold on any pass, which `i` stays below (or at).
+    let top = toI64(-1)
+    const literal = literalValue(cond.children[1])
+    const bound = indexLocal(ctx, cond.children[1])
+    if (literal >= 0) {
+      top = toI64(literal)
+    } else if (bound !== null && !writesVariable(effects, bound) && maxIndexOf(state, bound) >= 0) {
+      top = toI64(maxIndexOf(state, bound)) - toI64(1)
+    } else if (ctx.table.baseOf(ctx.program.nodeTypes[cond.children[1].id]) === T_I32) {
+      top = I32_MAX
+    }
+    const ceiling = strict ? top : top + toI64(1)
+    const floor = minValueOf(state, i)
+    if (top < toI64(0) || floor < 0) {
+      continue
+    }
+    const passes = ceiling > toI64(floor) ? ceiling - toI64(floor) : toI64(0)
+    if (best < toI64(0) || passes < best) {
+      best = passes
     }
   }
-  const floor = minValueOf(state, i)
-  if (ceiling < toI64(0) || floor < 0) {
-    return toI64(-1)
+  return best
+}
+
+/**
+ * Whether `stmt` steps `i` by one or more each time it runs to its end: a step
+ * itself, a block with one among its statements, or an `if` whose arms both
+ * do. A path that leaves early — a `break` or a `return` — ends the loop, so
+ * only falling off the end, or a `continue`, could skip the step.
+ */
+const stepsEveryPass = (ctx: CheckContext, stmt: Node, i: Local): boolean => {
+  if (stmt.kind === NodeKind.ExprStmt) {
+    return stepsByOne(ctx, stmt.children[0], i)
   }
-  return ceiling > toI64(floor) ? ceiling - toI64(floor) : toI64(0)
+  if (stmt.kind === NodeKind.Block) {
+    for (const child of stmt.children) {
+      if (stepsEveryPass(ctx, child, i)) {
+        return true
+      }
+    }
+    return false
+  }
+  return (
+    stmt.kind === NodeKind.If &&
+    stepsEveryPass(ctx, stmt.children[1], i) &&
+    stepsEveryPass(ctx, stmt.children[2], i)
+  )
+}
+
+/** Whether `node` holds a node of `kind`, outside any function inside it. */
+const containsKind = (node: Node, kind: NodeKind): boolean => {
+  if (node.kind === kind) {
+    return true
+  }
+  if (node.kind === NodeKind.Arrow) {
+    return false
+  }
+  for (const child of node.children) {
+    if (containsKind(child, kind)) {
+      return true
+    }
+  }
+  return false
 }
 
 /** Whether `expr` names the local `v`. */
@@ -6884,19 +6961,33 @@ const stepRange = (walk: BoundsWalk, node: Node, v: Local): Interval | null => {
   return negate ? new Interval(-range.hi, -range.lo) : range
 }
 
+/** What a bounded accumulation proves of a loop: at its top and after it, and on entry to its body. */
+class LoopFacts {
+  top: Fact[]
+  body: Fact[]
+
+  constructor() {
+    this.top = []
+    this.body = []
+  }
+}
+
 /**
- * The facts a bounded accumulation keeps at the top of a `for` loop, which
- * `forgetAcross` would otherwise drop: a local that every pass moves by at
- * most a bounded step, in a loop that makes at most `passBound` passes, stays
- * within its entry range widened by that many steps — on every pass, part way
- * through one, and after the loop. `sum = sum + toI32(buf[i])` over 256 bytes
- * is at most 65280, and `count++` once a pass under `i <= n` is at most `n`.
- * Checked arithmetic is what makes the steps steps: a step past the range
- * panics rather than landing anywhere.
+ * The facts a bounded accumulation keeps at the top of a `for` or `while`
+ * loop, which `forgetAcross` would otherwise drop: a local that every pass
+ * moves by at most a bounded step, in a loop that makes at most `passBound`
+ * passes, stays within its entry range widened by that many steps — on every
+ * pass, part way through one, and after the loop. `sum = sum + toI32(buf[i])`
+ * over 256 bytes is at most 65280, and `count++` once a pass under `i <= n` is
+ * at most `n`. A pass the body runs has at least one more pass after it, so
+ * the body starts from the range widened by one step fewer: `count + 1` there
+ * cannot pass the bound the loop's end holds. Checked arithmetic is what makes
+ * the steps steps: a step past the range panics rather than landing anywhere.
  */
-const accumulatorFacts = (walk: BoundsWalk, state: State, loop: Node): Fact[] => {
-  const out: Fact[] = []
-  if (loop.children[1].kind === NodeKind.Empty) {
+const accumulatorFacts = (walk: BoundsWalk, state: State, loop: Node): LoopFacts => {
+  const out = new LoopFacts()
+  const cond = loopCondition(loop)
+  if (cond.kind === NodeKind.Empty) {
     return out
   }
   const effects = new Effects()
@@ -6906,28 +6997,37 @@ const accumulatorFacts = (walk: BoundsWalk, state: State, loop: Node): Fact[] =>
     return out
   }
   const list: Accumulator[] = []
-  collectSteps(walk, loop.children[3], list, false)
+  collectSteps(walk, loopBody(loop), list, false)
   // A write in the condition or the update runs on a schedule of its own,
   // which the per-pass count does not cover.
   const head = new Effects()
-  collectEffects(walk, loop.children[1], head)
-  collectEffects(walk, loop.children[2], head)
+  collectEffects(walk, cond, head)
+  if (loop.kind === NodeKind.For) {
+    collectEffects(walk, loop.children[2], head)
+  }
   for (const a of list) {
     if (!a.bounded || a.up >= STEP_LIMIT || a.down <= -STEP_LIMIT || writesVariable(head, a.v)) {
       continue
     }
-    const up = a.up * passes
-    const down = a.down * passes
-    const lo = localLow(state, a.v, T_I32) + down
-    const hi = localHigh(state, a.v, T_I32) + up
-    if (lo >= toI64(0) && lo < I32_MAX) {
-      out.push(new Fact(FACT_MIN_VALUE, a.v, null, toI32(lo)))
-    }
-    if (hi >= toI64(0) && hi < I32_MAX - toI64(1)) {
-      out.push(new Fact(FACT_MAX_INDEX, a.v, null, toI32(hi) + 1))
+    accumulatedRange(state, a, passes, out.top)
+    if (passes >= toI64(1)) {
+      accumulatedRange(state, a, passes - toI64(1), out.body)
     }
   }
   return out
+}
+
+/** Push to `out` the range `a`'s local keeps over `passes` steps from its entry range. */
+const accumulatedRange = (state: State, a: Accumulator, passes: i64, out: Fact[]): void => {
+  const lo = localLow(state, a.v, T_I32) + a.down * passes
+  const hi = localHigh(state, a.v, T_I32) + a.up * passes
+  if (lo >= toI64(0) && lo < I32_MAX) {
+    out.push(new Fact(FACT_MIN_VALUE, a.v, null, toI32(lo)))
+  }
+  // `hi + 1` must fit an `i32`: a local at most `I32_MAX - 1` is below `I32_MAX`.
+  if (hi >= toI64(0) && hi < I32_MAX) {
+    out.push(new Fact(FACT_MAX_INDEX, a.v, null, toI32(hi) + 1))
+  }
 }
 
 /**

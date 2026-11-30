@@ -631,7 +631,7 @@ function report(name: string, passed: i32, total: i32, first: i32): void -> @rep
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via report
-  calls: near nish.atan2F64 nish.hypotF64 nish.tanF64 nish_panic_overflow report
+  calls: near nish.atan2F64 nish.hypotF64 nish.tanF64 report
   stackSites=11 stackLocals=11
   local +0:9 tanIn0: f64[] (const)
   local +69:9 tanWant: f64[] (const)

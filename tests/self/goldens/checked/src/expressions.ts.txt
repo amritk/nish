@@ -2117,7 +2117,7 @@ function tagVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null 
 function narrowToTags(ctx: CheckContext, scope: Scope, local: Local, members: i32[], keep: boolean): void -> @narrowToTags [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via narrowToVariants
-  calls: Scope.typeOf TypeTable.isUnion TypeTable.memberValue TypeTable.stripNull TypeTable.tagsOf TypeTable.variantsOf narrowToVariants nish_array_grow nish_panic_overflow
+  calls: Scope.typeOf TypeTable.isUnion TypeTable.memberValue TypeTable.stripNull TypeTable.tagsOf TypeTable.variantsOf narrowToVariants nish_array_grow
   pointer ctx: size=448 writesThrough=false captured=false passedTo=narrowToVariants#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.typeOf#0 narrowToVariants#1
   pointer local: size=64 writesThrough=true captured=true passedTo=Scope.typeOf#1 narrowToVariants#2

@@ -225,7 +225,7 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef i32 @countScalar(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs, i8 noundef %byte) #0 {
+define internal noundef i32 @countScalar(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs, i8 noundef %byte) #1 {
 entry:
   %count.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
@@ -254,31 +254,22 @@ for.body:
 
 if.then:
   %13 = load i32, i32* %count.addr, align 4
-  %14 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %13, i32 1)
-  %15 = extractvalue { i32, i1 } %14, 0
-  %16 = extractvalue { i32, i1 } %14, 1
-  br i1 %16, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %15, i32* %count.addr, align 4
+  %14 = add nsw i32 %13, 1
+  store i32 %14, i32* %count.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc
 
 for.inc:
-  %17 = load i32, i32* %i.addr, align 4
-  %18 = add nsw i32 %17, 1
-  store i32 %18, i32* %i.addr, align 4
+  %15 = load i32, i32* %i.addr, align 4
+  %16 = add nsw i32 %15, 1
+  store i32 %16, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %19 = load i32, i32* %count.addr, align 4
-  ret i32 %19
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  %17 = load i32, i32* %count.addr, align 4
+  ret i32 %17
 }
 
 define internal noundef i32 @countLanes(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs, i8 noundef %byte) #0 {

@@ -14,31 +14,31 @@
 @nish_arena = external thread_local(initialexec) global %struct.nish_arena, align 8
 
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
-declare void @nish.Rng.constructor(%struct.Rng* noundef nonnull noalias align 8 dereferenceable(4) nocapture, i32 noundef) #2
-declare noundef i32 @nish.Rng.nextI32(%struct.Rng* noundef nonnull align 8 dereferenceable(4) nocapture) #2
-declare noundef double @nish.Rng.nextF64(%struct.Rng* noundef nonnull align 8 dereferenceable(4) nocapture) #2
-declare noundef i32 @nish.Rng.nextInt(%struct.Rng* noundef nonnull align 8 dereferenceable(4) nocapture, i32 noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(4) %struct.ThreadScope* @nish.scope() #2
-declare void @nish.ThreadScope.spawnThunk$void$fn.16.nish_main$arrow0(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Mutex$$Tally* noundef, i32 noundef) #0
-declare void @nish.ThreadScope.spawnThunk$void$fn.16.nish_main$arrow1(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Mutex$$Tally* noundef, i32 noundef) #0
-declare void @nish.ThreadScope.spawnThunk$void$fn.16.nish_main$arrow2(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Mutex$$Tally* noundef, i32 noundef) #0
-declare void @nish.ThreadScope.spawnThunk$void$fn.16.nish_main$arrow3(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Mutex$$Tally* noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.parallelFrom$i32$fn.16.nish_main$arrow4(i32 noundef) #0
-declare void @nish.Mutex$$Tally.constructor(%struct.Mutex$$Tally* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Tally* noundef nonnull align 8 dereferenceable(4)) #2
-declare noundef nonnull align 8 dereferenceable(16) %struct.MutexGuard$$Tally* @nish.Mutex$$Tally.lock(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
-declare void @nish.MutexGuard$$Tally.constructor(%struct.MutexGuard$$Tally* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Tally* noundef nonnull align 8 dereferenceable(4)) #2
+declare void @nish.Rng.constructor(%struct.Rng* noundef nonnull noalias align 8 dereferenceable(4) nocapture, i32 noundef) #0
+declare noundef i32 @nish.Rng.nextI32(%struct.Rng* noundef nonnull align 8 dereferenceable(4) nocapture) #0
+declare noundef double @nish.Rng.nextF64(%struct.Rng* noundef nonnull align 8 dereferenceable(4) nocapture) #0
+declare noundef i32 @nish.Rng.nextInt(%struct.Rng* noundef nonnull align 8 dereferenceable(4) nocapture, i32 noundef, i32 noundef) #1
+declare noundef nonnull align 8 dereferenceable(4) %struct.ThreadScope* @nish.scope() #0
+declare void @nish.ThreadScope.spawnThunk$void$fn.16.nish_main$arrow0(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Mutex$$Tally* noundef, i32 noundef) #1
+declare void @nish.ThreadScope.spawnThunk$void$fn.16.nish_main$arrow1(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Mutex$$Tally* noundef, i32 noundef) #1
+declare void @nish.ThreadScope.spawnThunk$void$fn.16.nish_main$arrow2(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Mutex$$Tally* noundef, i32 noundef) #1
+declare void @nish.ThreadScope.spawnThunk$void$fn.16.nish_main$arrow3(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Mutex$$Tally* noundef, i32 noundef) #1
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.parallelFrom$i32$fn.16.nish_main$arrow4(i32 noundef) #1
+declare void @nish.Mutex$$Tally.constructor(%struct.Mutex$$Tally* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Tally* noundef nonnull align 8 dereferenceable(4)) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.MutexGuard$$Tally* @nish.Mutex$$Tally.lock(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #1
+declare void @nish.MutexGuard$$Tally.constructor(%struct.MutexGuard$$Tally* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Tally* noundef nonnull align 8 dereferenceable(4)) #0
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
-declare void @nish_free_arena() #2
-declare noundef i64 @nish_arena_mark() #2
-declare void @nish_arena_release(i64 noundef) #2
-declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
-declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
-declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
-declare noalias noundef nonnull align 8 i8* @nish_str_from_f64(double noundef) #2
-declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #2
+declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
+declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_from_f64(double noundef) #0
+declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #0
 declare void @nish_panic_index(i64 noundef, i64 noundef) #4
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
-declare void @nish_scope_join(i8* noundef nonnull) #0
+declare void @nish_scope_join(i8* noundef nonnull) #1
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #5
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #6 {
@@ -103,34 +103,25 @@ for.body:
 
 if.then:
   %14 = load i32, i32* %hits.addr, align 4
-  %15 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %14, i32 1)
-  %16 = extractvalue { i32, i1 } %15, 0
-  %17 = extractvalue { i32, i1 } %15, 1
-  br i1 %17, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %16, i32* %hits.addr, align 4
+  %15 = add nsw i32 %14, 1
+  store i32 %15, i32* %hits.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc
 
 for.inc:
-  %18 = load i32, i32* %i.addr, align 4
-  %19 = add nsw i32 %18, 1
-  store i32 %19, i32* %i.addr, align 4
+  %16 = load i32, i32* %i.addr, align 4
+  %17 = add nsw i32 %16, 1
+  store i32 %17, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %20 = load i32, i32* %hits.addr, align 4
-  ret i32 %20
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  %18 = load i32, i32* %hits.addr, align 4
+  ret i32 %18
 }
 
-define internal void @throwInto(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %seed, i32 noundef %n) #0 {
+define internal void @throwInto(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %seed, i32 noundef %n) #1 {
 entry:
   %hits.addr = alloca i32, align 4
   %g.addr = alloca %struct.MutexGuard$$Tally*, align 8
@@ -165,7 +156,7 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef zeroext i1 @inBounds(%struct.Rng* noundef nonnull align 8 dereferenceable(4) nocapture %r, i32 noundef %lo, i32 noundef %hi, i32 noundef %n) #0 {
+define internal noundef zeroext i1 @inBounds(%struct.Rng* noundef nonnull align 8 dereferenceable(4) nocapture %r, i32 noundef %lo, i32 noundef %hi, i32 noundef %n) #1 {
 entry:
   %ok.addr = alloca i1, align 1
   %i.addr = alloca i32, align 4
@@ -213,7 +204,7 @@ for.end:
   ret i1 %10
 }
 
-define internal noundef zeroext i1 @even(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %counts, i32 noundef %want, i32 noundef %slack) #1 {
+define internal noundef zeroext i1 @even(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %counts, i32 noundef %want, i32 noundef %slack) #2 {
 entry:
   %ok.addr = alloca i1, align 1
   %c.addr = alloca i32, align 4
@@ -269,7 +260,7 @@ forof.end:
   ret i1 %18
 }
 
-define internal void @ranges() #0 {
+define internal void @ranges() #1 {
 entry:
   %d.addr = alloca %struct.Rng*, align 8
   %Rng.obj = alloca %struct.Rng, align 8
@@ -805,7 +796,7 @@ ovf.fail:
   unreachable
 }
 
-define noundef i32 @nish_main() #0 {
+define noundef i32 @nish_main() #1 {
 entry:
   %r.addr = alloca %struct.Rng*, align 8
   %Rng.obj = alloca %struct.Rng, align 8
@@ -977,31 +968,31 @@ bounds.ok.2:
   ret i32 0
 }
 
-define hidden void @nish_main$arrow0(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %n) #0 {
+define hidden void @nish_main$arrow0(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %n) #1 {
 entry:
   call void @throwInto(%struct.Mutex$$Tally* %tally, i32 1, i32 %n)
   ret void
 }
 
-define hidden void @nish_main$arrow1(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %n) #0 {
+define hidden void @nish_main$arrow1(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %n) #1 {
 entry:
   call void @throwInto(%struct.Mutex$$Tally* %tally, i32 2, i32 %n)
   ret void
 }
 
-define hidden void @nish_main$arrow2(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %n) #0 {
+define hidden void @nish_main$arrow2(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %n) #1 {
 entry:
   call void @throwInto(%struct.Mutex$$Tally* %tally, i32 3, i32 %n)
   ret void
 }
 
-define hidden void @nish_main$arrow3(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %n) #0 {
+define hidden void @nish_main$arrow3(%struct.Mutex$$Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %tally, i32 noundef %n) #1 {
 entry:
   call void @throwInto(%struct.Mutex$$Tally* %tally, i32 4, i32 %n)
   ret void
 }
 
-define hidden noundef i32 @nish_main$arrow4(i32 noundef %i) #0 {
+define hidden noundef i32 @nish_main$arrow4(i32 noundef %i) #1 {
 entry:
   %own.addr = alloca %struct.Rng*, align 8
   %Rng.obj = alloca %struct.Rng, align 8
@@ -1023,16 +1014,16 @@ ovf.fail:
   unreachable
 }
 
-define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #1 {
 entry:
   %0 = call i32 @nish_main()
   call void @nish_free_arena()
   ret i32 %0
 }
 
-attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
 attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
 attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #5 = { nounwind willreturn readnone "probe-stack"="inline-asm" }

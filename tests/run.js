@@ -6548,6 +6548,63 @@ if (dealtHere("performance")) {
     offsets.stderr
   )
 
+  // Router perf S2: a `while` loop takes its pass bound from any conjunct of its
+  // condition, and a counter raised at most once a pass is bounded by its entry
+  // value plus the passes. Each function's overflow sites are read from
+  // `--emit-panics`: the proven cases keep none, and a counter raised twice a
+  // pass keeps all three of its checks. `Scan` keeps the shapes of the
+  // `descend` and `staticRoute` scans in std/net/router.ts.
+  /** The `kind line:col` of each unproven site of `fn` in the case's `--emit-panics` report. */
+  const unproven = (name, fn) => {
+    const json = path.join(buildDir, `${name}_panics.json`)
+    const run = compile(name, `${name}_panics.ll`, ["--allow-panics", "--emit-panics", json])
+    if (run.status !== 0 || !fs.existsSync(json)) {
+      return `exit ${run.status}: ${run.stderr}`
+    }
+    const found = JSON.parse(fs.readFileSync(json, "utf8")).functions.find((f) => f.name === fn)
+    return found === undefined
+      ? `no function ${fn}`
+      : found.panics
+          .filter((p) => !p.proven)
+          .map((p) => `${p.kind} ${p.line}:${p.column}`)
+          .join(",")
+  }
+  for (const [name, fn] of [
+    ["arr_bounds_while_conj", "countPositive"],
+    ["arr_bounds_while_conj", "firstHundred"],
+    ["arr_bounds_counter_per_pass", "slashes"],
+    ["arr_bounds_counter_per_pass", "decoded"],
+    ["arr_bounds_while_router", "Scan.descend"],
+    ["arr_bounds_while_router", "Scan.staticRoute"],
+  ]) {
+    const sites = unproven(name, fn)
+    check(`perf_bounds_loop_carried: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
+  }
+  const twice = unproven("arr_bounds_counter_twice", "twice")
+  check(
+    "perf_bounds_loop_carried: a counter raised twice a pass keeps its three overflow checks",
+    twice === "overflow 13:15,overflow 14:15,overflow 18:10",
+    twice
+  )
+  // Each guard that keeps the pass bound sound has a case that fails without
+  // it: a `continue` that skips the step, an `if` that steps in one arm only, a
+  // counter set back, a counter lowered, and a bound the body raises. Every
+  // `+ 1` the proof must not reach keeps its check.
+  for (const [name, fn, sites] of [
+    ["arr_bounds_while_continue", "skipped", "overflow 13:14,overflow 18:10"],
+    ["arr_bounds_while_then_step", "halfStepped", "overflow 15:12,overflow 17:10"],
+    ["arr_bounds_counter_reset", "restarted", "overflow 16:12,overflow 18:10"],
+    ["arr_bounds_counter_lowered", "lowered", "overflow 16:12,overflow 18:10"],
+    ["arr_bounds_while_bound_moves", "widened", "overflow 17:10"],
+  ]) {
+    const found = unproven(name, fn)
+    check(
+      `perf_bounds_loop_carried: \`${fn}\` in ${name} keeps its overflow checks`,
+      found === sites,
+      found
+    )
+  }
+
   // WP15 §4/§8: a `substring` bound the proof could not place in [0, s.length]
   // keeps JavaScript's clamp, and is reported once per bound -- so the one call
   // here, with neither end proven, warns twice and names each bound.
@@ -10238,11 +10295,12 @@ if (dealtHere("selfHosting")) {
         `${nishCmp.stdout}${nishCmp.stderr}`
       )
 
-      // The window starts where the last fuzz.js declaration (0.44.0's loop
-      // guards) needed it, at 20261176, which holds a guarded counted loop; a
+      // The window starts where the last fuzz.js declaration (loop-carried
+      // bounds in while loops) needed it, at 20261091, whose window holds
+      // 20261091 and 20261093, two programs whose step checks it drops; a
       // new entry no program in the run uses fails as stale, so it moves with
       // the next one. Any 16 programs are as random.
-      const stage1FuzzSeed = 20261176
+      const stage1FuzzSeed = 20261091
       const stage1Fuzz = spawnSync(
         "node",
         [
@@ -13786,11 +13844,13 @@ int main(void) {
       )
     }
 
-    // The page cache the adapter installs keeps its largest key at the
-    // database's end across B-tree splits that swap page numbers through the
-    // lock-byte page's key, so a commit's truncate scans only the slots past
-    // the end, not the whole hash table: tests/runtime/sqlite-pcache-test.c
-    // is one unit with the adapter and reads pcache1's own `iMaxKey`.
+    // The page cache the adapter installs, the default one behind a handle of
+    // its own, keeps a bound on its keys that comes back to the database's end
+    // after B-tree splits swap page numbers through the lock-byte page's key,
+    // so a commit's truncate, with nothing to drop, never reaches pcache1 and
+    // its whole-table scan; a truncate with pages to drop still drops them.
+    // tests/runtime/sqlite-pcache-test.c is one unit with the adapter and
+    // records, under it, which keys the default cache holds.
     {
       const exe = path.join(sqDir, "pcache-park")
       const db = path.join(sqDir, "pcache-park.db")
@@ -13813,8 +13873,8 @@ int main(void) {
       )
       const ran = built.status === 0 ? spawnSync(exe, [db], { encoding: "utf8" }) : null
       check(
-        "sqlite-link: after every commit of random index keys the page cache's largest key is the database's last page, though splits parked pages past it",
-        ran !== null && ran.status === 0 && Number(ran.stdout) > 0,
+        "sqlite-link: a commit's truncate after random index keys never reaches pcache1, though splits parked pages past the end, and a rollback's still drops its pages",
+        ran !== null && ran.status === 0 && /^\d+ \d+ \d+\n$/.test(ran.stdout),
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
     }
