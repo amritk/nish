@@ -1230,8 +1230,16 @@ export class HttpBodyDecoder {
   decode(coding: i32, src: u8[], off: i32, len: i32): i32 {
     // A caller contract (`src/caller-contract.ts`): each call proves the
     // coding is gzip or deflate and the window lies inside `src`.
-    if (coding < HTTP_CODING_GZIP || coding > HTTP_CODING_DEFLATE || off < 0 || len < 0 || off > toI32(src.length) - len) {
-      panic("HttpBodyDecoder.decode: the coding is neither gzip nor deflate, or the window lies outside its buffer")
+    if (
+      coding < HTTP_CODING_GZIP ||
+      coding > HTTP_CODING_DEFLATE ||
+      off < 0 ||
+      len < 0 ||
+      off > toI32(src.length) - len
+    ) {
+      panic(
+        "HttpBodyDecoder.decode: the coding is neither gzip nor deflate, or the window lies outside its buffer"
+      )
     }
     return this.tryDecode(coding, src, off, len)
   }
