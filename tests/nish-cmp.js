@@ -1696,7 +1696,7 @@ const lentHandles = () =>
     program,
     file: "exit",
     changelog: LENT_HANDLES,
-    why: "the program declares a handle class whose constructor opens a native object from the pointer of a handle lent to it, which the candidate compiles and the reference refuses, because it has no handle classes",
+    why: "the program declares a handle class whose constructor opens a native object from the pointer of a handle lent to it, which the candidate compiles and the reference refuses, because its handle walk reads a native field only as `this.f` in a method, not in a constructor or through a lent handle",
   }))
 
 /** The changelog words of WP89 S6, a module file chosen by target. */
@@ -12075,6 +12075,8 @@ const S9_HTTP_PANICS = "http panics become Results"
 
 /** WP80 S12's release-note words, lower-case after the first word so they match the capitalised subject. */
 const S12_ROUTE_HANDLES = "route handles"
+/** The changelog words of WP80 S13 (#2551), which seals RouteHandle's constructor and takes the strict case's request. */
+const S13_SEALED_ROUTES = "an unforgeable RouteHandle"
 
 /**
  * examples-strict S8c's IR moves, one entry a module the change edits: each
@@ -27630,6 +27632,18 @@ const DECLARED = [
     changelog: S9_HTTP_PANICS,
     why: "a negative test new with this change: a constant that breaks the function's window, level or coding contract is refused at build time, where the reference's std/net reaches a run-time panic, so the candidate refuses what the reference compiles",
   })),
+  ...["handler.ll", "main.h", "main.ll", "router.ll"].map((file) => ({
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file,
+    changelog: S13_SEALED_ROUTES,
+    why: "the program takes its request with HttpHandler.take and asks Router.addRoute for a refused route where it built a RouteHandle past the table, and RouteHandle's constructor takes a RouteSeal, so std/net/router.ts and the program's modules move",
+  })),
+  {
+    program: "tests/link/net_router_handle_forged/main.ts",
+    file: "exit",
+    changelog: S13_SEALED_ROUTES,
+    why: "a negative test new with this change: RouteHandle's constructor takes a RouteSeal std/net/router.ts does not export, so the candidate refuses `new RouteHandle(router, 5)`, which the reference's two-argument constructor compiles",
+  },
   {
     program: "tests/link/net_http_compressor_direct/main.ts",
     file: "http-compress.ll",
