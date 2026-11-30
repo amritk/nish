@@ -1791,7 +1791,7 @@ const DEALT_SECTIONS = {
   performance: { name: "the performance section", selected: selects("performance") },
   memAwfy: { name: "the mem_awfy section", selected: selects("mem_awfy") },
   stdPanics: { name: "the std-panics section", selected: selects("std-panics") },
-  downstreamReport: { name: "the downstream-report section", selected: selects("downstream-report") },
+  downstreamReport: { name: "the downstream-report section", selected: selects("downstream-report", "closed-world") },
   fix: {
     name: "the tests/fix section",
     // Every run takes it, whatever its filter, as it did before it was dealt.
@@ -7669,6 +7669,66 @@ if (dealtHere("downstreamReport")) {
       built.stderr,
     ].join("\n")
   )
+}
+
+// A `--link` build is closed-world (src/visibility.ts), so its exported
+// functions take entry facts from their call sites; it must prove at least
+// what the same program's open-world build proves (#2525). An export no call
+// reaches was left unreached, and the private callees only it calls were
+// walked knowing nothing: the jsonField program's three std/bytes.ts sites
+// and tests/downstream-report/main.ts's fifteen json ones were open under
+// `--link` alone. Each program is built both ways with --emit-panics, and a
+// site open in the closed-world report and proven (or absent) in the
+// open-world one fails, whatever module it is in.
+if (dealtHere("downstreamReport")) {
+  const dir = path.join(buildDir, "closed_world")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const programs = [
+    ["json-field", path.join("tests", "link", "std_json_field_closed_world", "main.ts")],
+    ["downstream-report", path.join("tests", "downstream-report", "main.ts")],
+  ]
+  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.proven !== true
+  const openSites = (report) => {
+    const keys = new Set()
+    for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
+      for (const site of fn.panics) {
+        if (open(site)) {
+          keys.add(`${fn.module}:${site.line}:${site.column} ${site.kind} ${fn.name}${site.callee === undefined ? "" : ` -> ${site.callee}`}`)
+        }
+      }
+    }
+    return keys
+  }
+  const builds = programs.flatMap(([name, main]) =>
+    ["open", "closed"].map(async (mode) => {
+      const out = path.join(dir, `${name}-${mode}`)
+      const report = `${out}.panics.json`
+      const link = mode === "closed" ? ["--link", path.join(out, "exe")] : []
+      const built = await spawnAsync(NISH, [main, "--emit-panics", report, "--json", "-o", `${out}/`, ...link], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 600_000,
+      })
+      return { name, mode, built, report }
+    })
+  )
+  const done = await Promise.all(builds)
+  for (const [name] of programs) {
+    const [opened, closed] = ["open", "closed"].map((mode) => done.find((b) => b.name === name && b.mode === mode))
+    const ok = [opened, closed].every((b) => b.built.status === 0 && fs.existsSync(b.report))
+    const openWorld = ok ? openSites(opened.report) : new Set()
+    const weaker = ok ? [...openSites(closed.report)].filter((s) => !openWorld.has(s)).sort() : []
+    check(
+      `closed-world: ${name}'s --link build leaves open no site its open-world build proves`,
+      ok && weaker.length === 0,
+      [
+        ...[opened, closed].map((b) => `${b.mode}-world build exit ${b.built.status}${fs.existsSync(b.report) ? "" : ", no report"}`),
+        ...weaker.map((s) => `open under --link, proven open-world: ${s}`),
+        ok ? "" : [opened, closed].map((b) => `${b.built.stdout}${b.built.stderr}`).join("\n"),
+      ].join("\n")
+    )
+  }
 }
 
 // #207's criteria 1 and 2, measured by hand there and pinned here (#325). The
