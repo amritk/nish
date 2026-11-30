@@ -75,12 +75,18 @@ Fix the prover, not the std functions: every open-world proof already exists, so
 
 Reuses #2525.
 
+**Owns:** `src/**`, `tests/run.js`, `tests/link/**`, `tests/downstream-report/**`, `tests/std-panics.json`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/wp*.md`, `docs/MASTER_PLAN.md` (generated, regenerated only: `tests/self/goldens/checked/**`, `tests/differential/**`, `docs/IR_COOKBOOK.md`, `docs/reference/**`)
+
 1. Reproduce with `jsonHex4` alone: a program calling `jsonField` once, built with and without `--link exe`, and `--emit-panics` on each. Bisect which input to `takesEntryFacts` or which entry join differs, and find the fact the closed-world walk lacks at `std/json.ts:419`.
 2. Fix it in `src/ranges.ts`, `src/visibility.ts` or `src/bounds.ts` so an entry fact only adds to what a body proves on its own. Treat the `std/bytes.ts` and `jsonTokDigitsExceed` sites as the same bug until shown otherwise; a second cause gets its own todo here.
 3. Drop the 15 `unowned` entries from `tests/downstream-report/known.json`; the remaining entries are #2493's.
 4. A `src/` change: run `wasi` and `performance` (NL9007 ratchet), regenerate `tests/self/goldens/checked/`, rerun the cookbook check, and add `DECLARED` entries to `tests/nish-cmp.js` for any corpus program whose IR moves.
 
 ## Measure std panics under a closed-world link
+
+**Owns:** `tests/run.js`, `tests/std-panics.json`, `tests/link/**`, `tests/wordings/**`, `tests/downstream-report/**`, `tests/nish-cmp.js`, `docs/security/crypto-aead.md`, `docs/security/crypto-chacha20-hw.md`, `docs/security/README.md`, `docs/wp68-shared-libraries.md`, `std/**/*.ts` (doc comments only) (generated, regenerated only: `tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`)
+
+A diff under `std/crypto/**` is a sensitive path for the run's merge gate, so this stage's PR is reviewed and then waits for a human merge rather than merging autonomously.
 
 1. Add a closed-world pass to the std-panics section of [`tests/run.js`](../../tests/run.js) (around line 7099): the same programs built with `--link`, counted against their own ceiling in [`tests/std-panics.json`](../../tests/std-panics.json), with a check that fails when a site open closed-world is proven open-world (the gap from the first stage, kept closed).
 2. Try vector's chacha shape under `--link`: a program that imports `nish/crypto/chacha20poly1305` and calls `chacha20Poly1305Open` the way vector's scope-plain and scope-poly1305 tests do. If it reproduces, the fix belongs to the first stage's cause (reopen #2525 with the case). If not, record it in `docs/security/crypto-aead.md` as an open, unreproduced finding naming vector's report.
@@ -89,6 +95,8 @@ Reuses #2525.
 ## Close the std-panics-downstream acceptance follow-up
 
 Reuses #2513. The owner ruled on criteria 3, 5 and 6 when the plan was filed.
+
+**Owns:** none. The stage changes no file: its work is the re-check and comments on #2513 and #2500, which the run's lead carries out at acceptance, with no worker session and no PR.
 
 | Criterion | Ruling | Work |
 | --- | --- | --- |
@@ -114,3 +122,14 @@ The stage closes #2513 when every row is recorded.
 ## Verification
 
 Each stage's `verification` line; the first stage's is the `src/` set from `CLAUDE.md`'s definition of done. CI's nine `test` shards on the PR head are the full-suite gate.
+
+## Acceptance
+
+Derived from the goals above, not given separately.
+
+1. `nish tests/downstream-report/main.ts --link exe --emit-panics` reports no `std/json.ts` or `std/json-tokenizer.ts` site, and `tests/downstream-report/known.json` holds only #2493's entries.
+2. The one-line `jsonField` program builds with `--link exe --deny-panics` and exits 0; for it and for `tests/downstream-report/main.ts`, no site is proven in the open-world build and open in the `--link` build.
+3. `node tests/run.js std-panics` counts each module's sites under `--link` as well as without it, against a ceiling in `tests/std-panics.json`, and fails when a site is added to either count.
+4. AEAD-5, its `docs/security/README.md` row and the `chacha20Poly1305TagMatch` doc comment name the build mode their count was taken in; vector's five `chacha20poly1305.ts` sites are either reproduced and fixed, or recorded as an open, unreproduced finding.
+5. No `bench/instructions.json` row rises, and `src/` gains no NL9007 warning.
+6. Each of #2513's criteria 1, 3, 5 and 6 is met or carries its ruling on #2513, #2500 names `copyBytes`, `checksumWindow` and `zlibWindow`, and #2513 is closed.
