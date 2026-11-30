@@ -385,8 +385,9 @@ const keepReturn = (tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bou
 
 /**
  * Whether a method is written `private`: the word among those before its
- * name. No class inherits, so such a method's calls are all in its class, and
- * each runs the one body.
+ * name, comments skipped, so a `public` method with `private` only in a
+ * comment before its name is not. No class inherits, so such a method's
+ * calls are all in its class, and each runs the one body.
  */
 const isPrivateMethod = (sig: FunctionSig): boolean => {
   const origin = sig.origin
@@ -396,26 +397,34 @@ const isPrivateMethod = (sig: FunctionSig): boolean => {
   }
   const text = origin.text
   const end = decl.children[0].start < text.length ? decl.children[0].start : text.length
-  let from = -1
-  for (let i = decl.start < 0 ? 0 : decl.start; i <= end; i++) {
-    let code = 32
-    if (i >= 0 && i < end && i < text.length) {
-      code = text.charCodeAt(i)
-    }
-    const blank = code === 32 || code === 9 || code === 10 || code === 13
-    if (!blank) {
-      if (from < 0) {
-        from = i
+  let i = decl.start < 0 ? 0 : decl.start
+  while (i < end) {
+    const code = text.charCodeAt(i)
+    const next = i + 1 < end ? text.charCodeAt(i + 1) : 32
+    if (isBlankCode(code)) {
+      i++
+    } else if (code === 47 && next === 42) {
+      const close = text.indexOf("*/", i + 2)
+      i = close < 0 || close + 2 > end ? end : close + 2
+    } else if (code === 47 && next === 47) {
+      const line = text.indexOf("\n", i + 2)
+      i = line < 0 || line >= end ? end : line + 1
+    } else {
+      let stop = i + 1
+      while (stop < end && !isBlankCode(text.charCodeAt(stop)) && text.charCodeAt(stop) !== 47) {
+        stop++
       }
-    } else if (from >= 0) {
-      if (i - from === 7 && text.indexOf("private", from) === from) {
+      if (stop - i === 7 && text.indexOf("private", i) === i) {
         return true
       }
-      from = -1
+      i = stop
     }
   }
   return false
 }
+
+/** Whether `code` is a space, tab, line feed or carriage return. */
+const isBlankCode = (code: i32): boolean => code === 32 || code === 9 || code === 10 || code === 13
 
 /**
  * Whether a caller may take the facts `body`'s returns leave (#2223): a

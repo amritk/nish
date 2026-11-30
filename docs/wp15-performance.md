@@ -199,7 +199,9 @@ check them again.
 - **Which callees qualify.** A callee qualifies in two cases. One is a free
   function that is not exported and not `hidden` (`FunctionSig.hidden`). The
   other is a method written `private`. The parser keeps no `private` flag, so
-  it is read from the words before the name, as `src/module-twins.ts` does.
+  it is read from the words before the name, comments skipped
+  (`isPrivateMethod` in `src/ranges.ts`). A `public` method with `private` only in a
+  comment does not qualify (`tests/cases/arr_bounds_exit_fact_refs`).
   The callee must also meet every one of these conditions:
   - It is declared in the caller's own source file, and it has a caller.
   - It is not a constructor, a generic instantiation, a foreign function,
@@ -207,12 +209,20 @@ check them again.
   - It takes no compile-time parameter.
   - Its body holds no arrow, nested function or class, which could outlive
     the call (`plainBody` in `src/bounds.ts`). It holds no `try` either, which
-    the language refuses (NL1033).
+    the language refuses (NL1033). It holds no `orReturn()`, a return that no
+    `return` statement shows: a body with one gathers no exits at all.
+  - The call names the callee. A call through a function reference, a
+    parameter or a local holding a function, takes no exit fact
+    (`tests/cases/arr_bounds_exit_fact_refs`).
 
   Recursion qualifies. Exits start at nothing known and each round walks the
   body with the last round's exits at its own calls. Every round's exits hold
   of any call that returns, by induction on how deeply its recursive calls
-  nest, and so does the settled one.
+  nest, and so does the settled one. Since they start at nothing known, a
+  fact that holds before the recursive call survives it, and a fact that only
+  the recursive call's answer carries does not
+  (`tests/cases/arr_bounds_exit_fact_recursive`: `pick` is proved, `reach`
+  keeps its check).
 - **Which facts.** The facts are what `EntryFacts` can state, now at the exit
   instead of the entry:
   - the floor and `maxIndex` of an integer parameter;
@@ -224,7 +234,9 @@ check them again.
   the return summary's (§2.4 above), and no fact rests on it.
 - **How the returns are joined.** The exit facts are the meet
   (`joinEntryFacts`) of the state at every `return` and at the end of the body
-  when it can be reached. A return is walked as far as its expression, so a
+  when it can be reached. Every early exit counts: an `orReturn()` returns
+  with no `return` statement, so a callee whose body holds one leaves no exit
+  facts (`tests/cases/arr_bounds_exit_fact_orreturn`). A return is walked as far as its expression, so a
   field it writes is in its state.
   - A `throw`, a `panic` or a `process.exit` ends the path without returning,
     so it adds nothing. With `try` refused, no caller resumes after one.
@@ -251,7 +263,8 @@ check them again.
 - **Settling.** Exit facts are computed in the call-site ranges fixpoint
   (`src/ranges.ts`), from the same walk that settles a body's entry facts. A
   change marks the callee's callers stale, as a return summary's change does.
-  After 16 moves the callee's exits are given up. If the fixpoint does not
+  After 16 moves the callee's exits are given up; no test case reaches that
+  bound. If the fixpoint does not
   settle, every exit is cleared with the entries, and no proof drawn from one
   is kept.
 - **Why a public method never qualifies.** The body that a public method or an

@@ -6646,12 +6646,15 @@ if (dealtHere("performance")) {
     check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
   }
   // Each guard has its case: a return path that leaves no fact (an unguarded
-  // `true`, an early return, a `||` that answers true untested), and a callee
-  // that is public or exported. Every access keeps its check.
+  // `true`, an early return, a `||` that answers true untested, an
+  // `orReturn()` as a statement or inside a `return`), and a callee that is
+  // public or exported. Every access keeps its check.
   for (const [name, fn, sites] of [
     ["arr_bounds_exit_fact_broken", "Window.at", "index 36:14"],
     ["arr_bounds_exit_fact_broken", "Window.third", "index 46:12"],
     ["arr_bounds_exit_fact_broken", "pick", "index 54:12"],
+    ["arr_bounds_exit_fact_orreturn", "use", "overflow 22:10,index 22:10"],
+    ["arr_bounds_exit_fact_orreturn", "pick", "overflow 31:10,index 31:10"],
     ["arr_bounds_exit_fact_public", "Window.at", "index 23:14"],
     ["arr_bounds_exit_fact_public", "pick", "index 33:12"],
   ]) {

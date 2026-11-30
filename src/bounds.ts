@@ -2672,14 +2672,16 @@ const isNamed = (n: Node, name: string): boolean => n.kind === NodeKind.Ident &&
 /**
  * The `return` statements of `body`, into `out`; false when the body holds
  * something that could outlive a call of it — an arrow, a nested function or
- * class — or a `try`, whose `finally` runs after a `return`.
+ * class — a `try`, whose `finally` runs after a `return`, or an
+ * `orReturn()`, a return no `return` statement shows.
  */
 const gatherReturns = (n: Node, out: Node[]): boolean => {
   if (
     n.kind === NodeKind.Arrow ||
     n.kind === NodeKind.FunctionDecl ||
     n.kind === NodeKind.Class ||
-    n.kind === NodeKind.Try
+    n.kind === NodeKind.Try ||
+    isOrReturn(n)
   ) {
     return false
   }
@@ -2694,7 +2696,14 @@ const gatherReturns = (n: Node, out: Node[]): boolean => {
   return true
 }
 
-/** Whether `body` holds nothing `gatherReturns` refuses: no arrow, nested declaration or `try`. */
+/**
+ * Whether `n` is a call of a method named `orReturn`: the early return of a
+ * `Result`'s error, read by name, so a class's own `orReturn` counts too.
+ */
+const isOrReturn = (n: Node): boolean =>
+  n.kind === NodeKind.Call && n.children[0].kind === NodeKind.Member && n.children[0].text === "orReturn"
+
+/** Whether `body` holds nothing `gatherReturns` refuses: no arrow, nested declaration, `try` or `orReturn()`. */
 export const plainBody = (body: Node): boolean => gatherReturns(body, [])
 
 /** How many times `body` declares `name`: a `let`, `const`, `for` head or parameter. */
