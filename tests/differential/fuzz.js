@@ -616,19 +616,15 @@ const DECLARED = []
  * a counted loop gains a pre-loop overflow flag and an unchecked add beside
  * each checked one. `onlyAddsLoopGuards` stays, held to fabricated pairs, for
  * the next release that adds guards the same way.
+ *
+ * 0.52.0 shipped the loop-carried bounds in while loops, which an entry here
+ * stated with
+ * `explains: (reference, candidate) => onlyDropsStepChecks(reference, candidate)`:
+ * a counter stepped at most once a pass of a bounded loop loses the overflow
+ * checks on its step. `onlyDropsStepChecks` stays, held to fabricated pairs,
+ * for the next release that proves a step the same way.
  */
-const DECLARED_CHECKS = [
-  {
-    changelog: "loop-carried bounds in while loops and conjunctive conditions",
-    why:
-      "a counter stepped at most once a pass of a bounded loop is proven in range (src/bounds.ts), so its step and the " +
-      "arithmetic on it lose their overflow checks. Sound on the three seeds the fuzz range moves, each checked by " +
-      "hand and by running both binaries, which print the same stdout: 20261091 85:11 `v0--` runs at most 4 passes " +
-      "from 4; 20261093 48:5 `v1--` at most 4 passes from 3; 20261125 55:43 `i3*v0` and 58:5 `v0--` with v0 = 0 over " +
-      "one pass",
-    explains: (reference, candidate) => onlyDropsStepChecks(reference, candidate),
-  },
-]
+const DECLARED_CHECKS = []
 
 /** How many times each runtime panic is called, and each check block opened, in an IR text. */
 const panicCounts = (ir) => {
