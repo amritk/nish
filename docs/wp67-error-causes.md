@@ -325,14 +325,14 @@ reason `Date.now` gives. **S2 changes:** the surface sketch's
 `time: f64 | null` is replaced, and S2 adds a wasm32 negative.
 
 **P11, `findCause<C>`.** Type arguments are not written at a call site
-(LANGUAGE.md 3478-3486), because the parser cannot tell `f<T>(x)` from two
-comparisons without lookahead it does not take. The plan's row assumed the
+(LANGUAGE.md 3478-3486): `identity<i32>(7)` is refused with "Type arguments
+are not written at a call site in Nish". The plan's row assumed the
 checker supports `f<i32>(x)`; it does not. Two routes, recorded as **open
-question Q2 (S2/S3):** (a) a parser exception for the one builtin name
-`findCause`, whose `<` is always a type argument list; or (b) a type-directed
+question Q2 (S2/S3):** (a) an exception to that refusal for the one
+builtin name `findCause`; or (b) a type-directed
 form, `const db: DbError | null = findCause(err)`, where the class comes from
-the declared type. This note recommends (b): it needs no parser change and
-reads as TypeScript under `tsc` if the `.d.ts` declares
+the declared type. This note recommends (b): it needs no exception to the
+refusal, and reads as TypeScript under `tsc` if the `.d.ts` declares
 `findCause<C>(e: Error): C | null`. Either way the native lowering compares
 the class tag (P3), and `--emit-ts` emits `instanceof C`. A
 `findCause` whose `C` is `Failure<DbCode>` matches a `Failure` link whose code
@@ -546,4 +546,4 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   builtins (recommended), or drop `es2022.error` from `tsconfig.json`'s lib
   and declare `cause: Error | null` in `runtime/nish.d.ts` (P1).
 - **Q2 (S2, S3).** `findCause`'s spelling: the class from the declared type
-  (recommended) or a parser exception for `findCause<C>(e)` (P11).
+  (recommended) or an exception that admits `findCause<C>(e)` (P11).
