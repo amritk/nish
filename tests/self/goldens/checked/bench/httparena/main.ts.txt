@@ -44256,16 +44256,16 @@ import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 78:10 uncheckedGet from "nish:unsafe"
 unsafe import 78:24 wrappingAdd from "nish:unsafe"
-unsafe call 1217:20 wrappingAdd (node 4643)
-unsafe call 1265:22 wrappingAdd (node 4941)
-unsafe call 1387:21 wrappingAdd (node 5551)
-unsafe call 1389:24 uncheckedGet (node 5590)
-unsafe call 1388:39 wrappingAdd (node 5570)
-unsafe call 1593:21 wrappingAdd (node 6682)
-unsafe call 1597:9 uncheckedGet (node 6708)
-unsafe call 1597:32 uncheckedGet (node 6714)
-unsafe call 1600:9 wrappingAdd (node 6728)
-unsafe call 1601:9 wrappingAdd (node 6741)
+unsafe call 1229:20 wrappingAdd (node 4655)
+unsafe call 1277:22 wrappingAdd (node 4953)
+unsafe call 1399:21 wrappingAdd (node 5563)
+unsafe call 1401:24 uncheckedGet (node 5602)
+unsafe call 1400:39 wrappingAdd (node 5582)
+unsafe call 1605:21 wrappingAdd (node 6694)
+unsafe call 1609:9 uncheckedGet (node 6720)
+unsafe call 1609:32 uncheckedGet (node 6726)
+unsafe call 1612:9 wrappingAdd (node 6740)
+unsafe call 1613:9 wrappingAdd (node 6753)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -44314,6 +44314,7 @@ struct RouteHandle (class) size=16 align=8 exported
   field router: Router index=0 offset=0 readonly
   field id: i32 index=1 offset=8 readonly
   constructor -> @nish.RouteHandle.constructor
+  method added -> @nish.RouteHandle.added
 struct Router (class) size=192 align=8 exported
   field nodes: RouterNode[] index=0 offset=0
   field labels: u8[] index=1 offset=8
@@ -44391,6 +44392,10 @@ function RouteHandle.constructor(this: RouteHandle, _seal: RouteSeal, router: Ro
   pointer this: size=16 writesThrough=true captured=false
   pointer _seal: size=0 writesThrough=false captured=false
   pointer router: size=192 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function RouteHandle.added(this: RouteHandle): boolean -> @nish.RouteHandle.added [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.constructor(this: Router, limits: RouterLimits): void -> @nish.Router.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false

@@ -12078,6 +12078,29 @@ const S12_ROUTE_HANDLES = "route handles"
 /** The changelog words of WP80 S13 (#2551), which seals RouteHandle's constructor and takes the strict case's request. */
 const S13_SEALED_ROUTES = "an unforgeable RouteHandle"
 
+/** WP80 S14's release-note words: an object literal no longer builds a RouteHandle. The change's commit subject carries these words verbatim. */
+const S14_HANDLE_LITERAL = "object literal standing in for a RouteHandle"
+
+/**
+ * WP80 S14's moves. They are spread first into `DECLARED`, because the first
+ * matching entry names a difference and the WP49 stage 6 entries also match
+ * the two router tests' exit.
+ */
+const S14_DECLARED = [
+  {
+    program: "tests/link/net_router_handle_literal/main.ts",
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "a negative test new with this change: RouteHandle gains a method, added, so an object literal shaped like a handle is refused at build time in every position, where the reference's RouteHandle has no methods and the literal builds a handle the router answers for",
+  },
+  ...["tests/link/net_router/main.ts", "tests/link/net_router_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "the router tests call RouteHandle.added, which the reference's RouteHandle does not have, so the reference refuses what the candidate compiles",
+  })),
+]
+
 /** WP80 S13's release-note words, from its squash subject, which 0.52.0 shipped before it and so left in the pending notes. */
 const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
 
@@ -13526,6 +13549,7 @@ const LOOP_CARRIED_DECLARED = Object.entries({
   }))
 )
 const DECLARED = [
+  ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
