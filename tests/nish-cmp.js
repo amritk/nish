@@ -1689,6 +1689,16 @@ const ownedHandles = () =>
     why: "the program declares a class that owns a native object and closes it with `[Symbol.dispose]` and `using`, which the candidate compiles and the reference refuses, because it lets only nish/threads' scope and lock and the builtin arena be disposed",
   }))
 
+/** The changelog words of WP89 S5b, a handle class that opens a child from its parent's pointer. */
+const LENT_HANDLES = "a handle class opens a child from its parent's pointer"
+const lentHandles = () =>
+  ["tests/cases/ffi_handle_lent.ts", "tests/link/ffi_handle_lent/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: LENT_HANDLES,
+    why: "the program declares a handle class whose constructor opens a native object from the pointer of a handle lent to it, which the candidate compiles and the reference refuses, because it has no handle classes",
+  }))
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -16521,6 +16531,7 @@ const DECLARED = [
   ...cliArgsMisuse(),
   ...s7PanicReview(),
   ...ownedHandles(),
+  ...lentHandles(),
   ...storageIndex(),
   ...arenaStrict(),
   {
