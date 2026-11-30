@@ -238,19 +238,18 @@ handle gracefully. Both were documented already.
 
 Since #2150 (WP83 S4) the DER reader, the extension readers, the mint and the
 signature checks keep one panic site between them under the no-panic check,
-and `nish/crypto/x509-random` two. Every other index is proven in range by a
+and `nish/crypto/x509-random` none since #2559, where its two `io-exit` sites
+became `null` answers (X509-6). Every other index is proven in range by a
 check beside it. Every sum of a length and an offset is taken as a `u32` sum
 whose operands a comparison just before it bounds, so it cannot wrap, and is
 refused past the buffer before it is used; the other sums add a constant of at
 most 64 to an offset that is 0 to 4 (`x509DerTime`), below `limit - 2`
 (`x509DerReadInto`) or below `n - 64` (`derToPem`).
-`tests/std-panics.json` counts the three that stay:
+`tests/std-panics.json` counts the one that stays:
 
 | Site | Kind | Why it stays |
 | --- | --- | --- |
 | `std/crypto/x509.ts`, `x509DerText` | `slice` | `String.fromBytes` keeps its own range check, which no proof removes yet. The range is an element `x509DerRead` gave, and it is checked against the buffer just before the call. Outside it the function answers `null`, never an invented `""`: a `""` dNSName would read, in a name constraint, as the subtree that permits every name, so its callers (`x509ReadSubjectAltName`, `x509ReadSubtrees`) refuse the certificate on `null`. The check is never reached. |
-| `std/crypto/x509-random.ts`, `x509DrawP256Key` | `io-exit` | `crypto.getRandomValues` exits the process when the operating system cannot give randomness. A key drawn from anything else would be a made-up value, so failing closed is the contract. |
-| `std/crypto/x509-random.ts`, `x509DrawSerial` | `io-exit` | The same call, for the serial. |
 
 `tests/link/crypto_x509_malformed` reaches its summary on every edited input
 (the "No malformed certificate … panics" row of the table above), and `tests/link/crypto_pki_malformed` does the same through
@@ -267,5 +266,6 @@ comment it summarises:
   `nish/crypto/pki`.
 - `pemToDer` refuses a file in which any block, of any label, is malformed.
 - `x509MintSelfSigned` refuses a common name that is not UTF-8 or holds a NUL,
-  and its key and serial must come from `crypto.getRandomValues`, which
-  `crypto/x509-random.ts` draws for a native program (X509-6).
+  and its key and serial must come from the operating system's CSPRNG, which
+  `crypto/x509-random.ts` draws for a native program, answering `null` when
+  there is none (X509-6).
