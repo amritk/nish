@@ -7705,6 +7705,7 @@ if (dealtHere("downstreamReport")) {
       const out = path.join(dir, `${name}-${mode}`)
       const report = `${out}.panics.json`
       const link = mode === "closed" ? ["--link", path.join(out, "exe")] : []
+      // strict: a refused build is a site left open in that mode, which is what the check compares
       const built = await spawnAsync(NISH, [main, "--emit-panics", report, "--json", "-o", `${out}/`, ...link], {
         cwd: root,
         encoding: "utf8",
