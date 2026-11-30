@@ -120,7 +120,7 @@ between them is an `if` that only leaves, so that site is proven.
 `tests/link/fault_contract_proven` and `fault_contract_early_exit` are the
 same shapes on a two-module program, each pinned by its `expected.panics`,
 and each `fault_contract_*` negative stays unproven under `--deny-panics`;
-`tests/std-panics.json` counts 3 `panic` sites in `std/net/handler.ts`. A
+`tests/std-panics.json` counts 1 `panic` site in `std/net/handler.ts`. A
 program that calls `new HttpHandler` itself (`bench/http1-server.ts`,
 `bench/handler-ring/server.ts`) still holds an unproven `fault` site. The
 constructor no longer panics on a failed `pollCreate`: it makes a dead
