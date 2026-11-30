@@ -212,19 +212,16 @@ class RangeBody {
   openRoot: boolean
   /** Its entry settled while the program's own calls reached it, and no later round moves it. */
   frozen: boolean
+  /** Whether its walks gather a summary of what it returns (`markSummaries`). */
+  summarising: boolean
+  /** Whether its walks gather the facts every return leaves (`markExits`). */
+  exits: boolean
   /**
-   * Whether its walks gather a summary of what it returns (`markSummaries`),
-   * and how often that summary has changed: past `RETURN_MOVES` it is given
+   * How often its return summary has changed: past `RETURN_MOVES` it is given
    * up for good, which is what ends a recursion whose range keeps growing.
    */
-  summarising: boolean
   returnMoves: i32
-  /**
-   * Whether its walks gather the facts every return leaves (`markExits`), and
-   * how often they have changed: past `RETURN_MOVES` they are given up, as a
-   * return summary is.
-   */
-  exits: boolean
+  /** How often its exit facts have changed: past `RETURN_MOVES` they are given up, as a return summary is. */
   exitMoves: i32
   /** Its program's callee table (`RangeTables.calleesOf`). */
   callees: i32[]
@@ -401,7 +398,10 @@ const isPrivateMethod = (sig: FunctionSig): boolean => {
   const end = decl.children[0].start < text.length ? decl.children[0].start : text.length
   let from = -1
   for (let i = decl.start < 0 ? 0 : decl.start; i <= end; i++) {
-    const code = i < end && i < text.length ? text.charCodeAt(i) : 32
+    let code = 32
+    if (i >= 0 && i < end && i < text.length) {
+      code = text.charCodeAt(i)
+    }
     const blank = code === 32 || code === 9 || code === 10 || code === 13
     if (!blank) {
       if (from < 0) {

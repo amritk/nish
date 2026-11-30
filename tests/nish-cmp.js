@@ -13541,8 +13541,18 @@ const EXIT_FACTS_DECLARED = Object.entries({
         : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
   }))
 )
+/** The changelog words of WP80 S13 (#2551), which seals RouteHandle's constructor with a RouteSeal. */
+const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
+/** WP80 S13: the program's modules declare `RouteSeal` ahead of `RouteHandle`, so every struct after it moves. */
+const S13_ROUTE_SEAL_DECLARED = ["handler.ll", "main.h", "main.ll"].map((file) => ({
+  program: "tests/link/net_http_direct_strict/main.ts",
+  file,
+  changelog: S13_ROUTE_SEAL,
+  why: "RouteHandle's constructor takes a RouteSeal first, so the module declares struct RouteSeal and every struct after it moves",
+}))
 const DECLARED = [
   ...LOOP_CARRIED_DECLARED,
+  ...S13_ROUTE_SEAL_DECLARED,
   ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
