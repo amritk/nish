@@ -242,7 +242,8 @@ export const readCanvas = async ({
       ...WEBGPU_FLAGS,
       "about:blank",
     ],
-    { stdio: ["ignore", "ignore", "pipe"] }
+    // Its own process group, so the helpers it forks die with it.
+    { stdio: ["ignore", "ignore", "pipe"], detached: true }
   )
   let timer = null
   try {
@@ -293,11 +294,20 @@ export const readCanvas = async ({
       browser.exitCode !== null || browser.signalCode !== null
         ? Promise.resolve()
         : new Promise((resolve) => browser.once("exit", resolve))
-    browser.kill("SIGKILL")
+    try {
+      process.kill(-browser.pid, "SIGKILL")
+    } catch {
+      browser.kill("SIGKILL")
+    }
     await exited
     server.close()
-    // Chromium's helper processes can still be writing the profile.
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    // A helper that outlived the kill can still be writing the profile; a
+    // temporary directory left behind must not replace the run's answer.
+    try {
+      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    } catch {
+      // The directory stays in os.tmpdir().
+    }
   }
 }
 

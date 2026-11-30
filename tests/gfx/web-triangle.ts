@@ -107,7 +107,7 @@ const drawPage = (): Result<i32, GpuError> => {
  * @returns 0 drawn, 77 with no adapter, 1 with no configured canvas, or 10
  * plus the kind of the error a call answered
  */
-export function run(): i32 {
+export const run = (): i32 => {
   const r = drawPage()
   if (r.isErr()) {
     const kind = r.error.kind
