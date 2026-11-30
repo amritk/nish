@@ -103,12 +103,11 @@ A refused file operation fails with an error your program sees, as a missing
 permission would. A refused process or socket call **ends the program** with
 `SIGSYS`, which a shell reports as exit status 159:
 
-```bash
-./app
-```
-
-```log
+```text
+$ ./app
 Bad system call
+$ echo $?
+159
 ```
 
 ## Granting one directory

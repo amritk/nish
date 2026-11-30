@@ -130,11 +130,8 @@ program above prints it, or `Err("stdin ended")` when stdin closes while the
 program runs, after putting the terminal back. A pipe on either side is the
 usual reason it cannot start:
 
-```bash
-./ball < /dev/null
 ```
-
-```log
+$ ./ball < /dev/null
 stdin is not a terminal (a pipe or CI?)
 ```
 

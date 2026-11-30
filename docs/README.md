@@ -155,9 +155,9 @@ who write programs in Nish. A page there follows these rules:
   compile alone.
 - **A shown error or log is fenced `log`.** What the compiler, a program or
   a tool prints as a diagnostic, a panic, a refusal, a status line or a log
-  line goes in a ` ```log ` block, which the site highlights as a log; the
-  command that prints it goes in a ` ```bash ` block above, with no `$`
-  prompt. A program's ordinary output stays in a plain ` ``` ` block. The
+  line goes in a ` ```log ` block, which the site highlights as a log. A
+  block that shows a command with its output keeps its own fence, and a
+  program's ordinary output stays in a plain ` ``` ` block. The
   same holds for an error a JSON Schema description in `schemas/` shows, and
   `scripts/gen-reference.mjs` fences each diagnostic's fragment and example
   this way.

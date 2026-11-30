@@ -264,11 +264,8 @@ export const main = (): i32 => {
 };
 ```
 
-```bash
-nish run sums.ts
-```
-
-```log
+```console
+$ nish run sums.ts
 PASS  four numbers
 PASS  no numbers
 sums: 2 passed, 0 failed, 0 skipped

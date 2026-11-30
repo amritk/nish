@@ -88,11 +88,8 @@ under `nish run`.
 watches every file the program was built from. When one changes it builds
 again and puts the new program in place of the running one:
 
-```bash
-nish run --watch server.ts 8080
-```
-
-```log
+```console
+$ nish run --watch server.ts 8080
 watch: built in 1830 ms
 listening on 8080
 watch: rebuilt in 412 ms
@@ -512,11 +509,8 @@ export const main = (): i32 => {
 };
 ```
 
-```bash
-nish bad.ts
-```
-
-```log
+```console
+$ nish bad.ts
 bad.ts:3:7: error: Loose equality is forbidden; use === / !==
   3 |   if (x == 1) {
     |       ^~~~~~

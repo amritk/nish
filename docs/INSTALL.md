@@ -255,11 +255,8 @@ command that refuses.** The table below is the whole list, so musl, FreeBSD and
 32-bit anything are outside it, and outside it `nish` prints what happened,
 names the four platforms that do have a binary, and exits 3:
 
-```bash
-nish --version
 ```
-
-```log
+$ nish --version
 nish: no prebuilt compiler for freebsd/x64
 
   This package installs a prebuilt native compiler. One is published for:
