@@ -43,7 +43,7 @@
     "std-json-typed": { "n": 2000, "instructions": 158506537, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
     "std-cli-args": { "n": 20000, "instructions": 78877248, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
     "std-http1": { "n": 8000, "instructions": 113292236, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
-    "std-router": { "n": 150000, "instructions": 157642450, "commit": "6434a43c", "valgrind": "valgrind-3.26.0" },
+    "std-router": { "n": 150000, "instructions": 148631405, "commit": "b25fb1ef", "valgrind": "valgrind-3.26.0" },
     "std-ring": { "n": 8000, "instructions": 129526568, "commit": "2c49f59a", "valgrind": "valgrind-3.26.0" },
     "std-net-quic-packet": { "n": 50000, "instructions": 104542422, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
     "std-net-tls-record": { "n": 1000, "instructions": 141975480, "commit": "7a8009233", "valgrind": "valgrind-3.26.0" },
