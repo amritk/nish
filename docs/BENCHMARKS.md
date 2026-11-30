@@ -4664,7 +4664,7 @@ Read by each side's least count:
 - head against main in this run: 3,795 more at 2,000 requests on both routes, 3,795 (`/plaintext`) and 5,788 (`/id`) at 4,000; the copies 5,392 (`/plaintext`) and 3,767 (`/id`) at 2,000 and 3,767 and 3,464 at 4,000. That is the first table's once-a-process cost plus one round's move, none of it a request's.
 <!-- http-steps:end -->
 
-<!-- brotli-s1:begin -->
+<!-- brotli-measure:begin -->
 ## gzip's levels against Brotli's qualities on json-comp's bodies (WP73 S1)
 
 `bench/run.mjs` does not measure this section; it carries it over unchanged.
@@ -4725,4 +4725,4 @@ The verdict is **no-go**:
   compression time, 75.46 µs against 21.48, costs more than the size gives
   back.
 - gzip 1-auto scores 1,482 under gzip 1, inside the 2,341 band.
-<!-- brotli-s1:end -->
+<!-- brotli-measure:end -->
