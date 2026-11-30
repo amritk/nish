@@ -10139,11 +10139,12 @@ if (dealtHere("selfHosting")) {
         `${nishCmp.stdout}${nishCmp.stderr}`
       )
 
-      // The window starts where the last fuzz.js declaration (0.44.0's loop
-      // guards) needed it, at 20261176, which holds a guarded counted loop; a
+      // The window starts where the last fuzz.js declaration (loop-carried
+      // bounds in while loops) needed it, at 20261091, whose window holds
+      // 20261091 and 20261093, two programs whose step checks it drops; a
       // new entry no program in the run uses fails as stale, so it moves with
       // the next one. Any 16 programs are as random.
-      const stage1FuzzSeed = 20261176
+      const stage1FuzzSeed = 20261091
       const stage1Fuzz = spawnSync(
         "node",
         [
