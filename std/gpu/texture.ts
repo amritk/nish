@@ -21,6 +21,12 @@ import {
   nishgfx_texture_write,
 } from "nish/gpu/sys"
 
+// Each handle's type, named so the wasm32 twin (texture.wasm32.ts), which
+// holds a page's HostHandle, spells every field the same.
+type GpuTextureRef = NishGfxTexture | null
+type GpuSamplerRef = NishGfxSampler | null
+type GpuBindGroupRef = NishGfxBindGroup | null
+
 /** A sampler reads the nearest texel. */
 export const GPU_FILTER_NEAREST: i32 = 0
 /** A sampler blends the four nearest texels. */
@@ -36,7 +42,7 @@ export const GPU_TEXTURE_MAX: i32 = 16384
  */
 export class Texture {
   /** @internal Read by std/gpu. */
-  readonly texture: NishGfxTexture | null
+  readonly texture: GpuTextureRef
   /** Its width in pixels. */
   width: u32
   /** Its height in pixels. */
@@ -124,7 +130,7 @@ export const createTexture = (gpu: GpuContext, width: i32, height: i32): Result<
  */
 export class Sampler {
   /** @internal Read by std/gpu. */
-  readonly sampler: NishGfxSampler | null
+  readonly sampler: GpuSamplerRef
 
   /**
    * Opens a sampler on `gpu`'s device. `createSampler` calls it once it has
@@ -187,7 +193,7 @@ const BINDING_REFUSED: string = "a binding is 0 or above, and a group takes at m
  */
 export class BindGroup {
   /** @internal Read by std/gpu. */
-  readonly group: NishGfxBindGroup | null
+  readonly group: GpuBindGroupRef
 
   /**
    * Opens a group that follows group `index` of `pipeline`'s layout.
