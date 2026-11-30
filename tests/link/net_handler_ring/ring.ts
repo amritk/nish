@@ -34,10 +34,11 @@ const TURN: i32 = 20
 /** Answers every whole request the handler holds with an empty 200. */
 const answer = (h: HttpHandler): i32 => {
   let n: i32 = 0
-  while (h.ready()) {
-    const r: HttpRequest = h.take()
+  let r: HttpRequest | null = h.take()
+  while (r !== null) {
     h.empty(r, 200)
     n += 1
+    r = h.take()
   }
   return n
 }

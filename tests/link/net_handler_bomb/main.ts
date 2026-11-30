@@ -73,8 +73,8 @@ class App {
 
   turn(): void {
     this.h.wait(toI32(1))
-    while (this.h.ready()) {
-      const req: HttpRequest = this.h.take()
+    let req: HttpRequest | null = this.h.take()
+    while (req !== null) {
       this.taken += 1
       this.length = req.bodyLength
       this.coding = req.decodedFrom
@@ -84,6 +84,7 @@ class App {
         this.matched = req.body[k] === this.expect[k]
       }
       this.h.send(req, 200, this.text, this.ok, ZERO, toI32(this.ok.length))
+      req = this.h.take()
     }
   }
 }

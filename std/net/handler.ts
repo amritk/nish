@@ -11,13 +11,14 @@
  *     const h = new HttpHandler(new HandlerLimits(), tcpListen("0.0.0.0", 8080, 1024), router)
  *     while (true) {
  *       h.wait(1000)
- *       while (h.ready()) {
- *         const req = h.take()
+ *       let req = h.take()
+ *       while (req !== null) {
  *         switch (req.route) {
  *           case HOME: h.send(req, 200, TEXT, hello, 0, hello.length); break
  *           case USER: { const w = h.json(); ...; h.sendJson(req, 200); break }
  *           default: h.refuse(req)   // 404, or 405 with its Allow
  *         }
+ *         req = h.take()
  *       }
  *     }
  *
@@ -310,12 +311,12 @@ export class HttpRequest {
   head: u8[]
   /**
    * Four per field, into `head`: name start and end, value start and end.
-   * @internal Filled by `HttpHandler` in this module when it copies the head, and read by `header`, `valueStart` and `valueEnd`.
+   * @internal Filled by `HttpHandler` in this module when it copies the head, and read by `header`, `tryValueStart` and `tryValueEnd`.
    */
   spans: i32[]
   /**
    * The route parameters as `[start, end)` pairs into `head`, in the pattern's order.
-   * @internal Filled by `HttpHandler` in this module from `Router.match`; programs read them through `paramStart`, `param` and the rest.
+   * @internal Filled by `HttpHandler` in this module from `Router.match`; programs read them through `tryParamStart`, `param` and the rest.
    */
   params: i32[]
   /** The body, `body[0 .. bodyLength)`. */
@@ -464,53 +465,51 @@ export class HttpRequest {
   }
 
   /**
-   * Where parameter `k` starts in `head`. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
-   * @param k the parameter's position in the route pattern, from 0
-   * @returns the byte offset in `head` of the parameter's first raw byte
-   */
-  paramStart(k: i32): i32 {
-    return this.paramBound(k, HANDLER_ZERO)
-  }
-
-  /**
-   * Where parameter `k` ends in `head`. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
-   * @param k the parameter's position in the route pattern, from 0
-   * @returns the byte offset in `head` just past the parameter's last raw byte
-   */
-  paramEnd(k: i32): i32 {
-    return this.paramBound(k, toI32(1))
-  }
-
-  /**
-   * Whether parameter `k`, raw, is exactly `text`. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
+   * Whether parameter `k`, raw, is exactly `text`: false when the route has
+   * no parameter `k`.
    * @param k the parameter's position in the route pattern, from 0
    * @param text the value to compare with, as it would appear still percent-encoded
-   * @returns true when the raw parameter bytes are exactly `text`
+   * @returns true when the route has parameter `k` and its raw bytes are exactly `text`
    */
   paramIs(k: i32, text: string): boolean {
-    return handlerSpanIs(this.head, this.paramBound(k, HANDLER_ZERO), this.paramBound(k, toI32(1)), text)
+    const start: i32 = this.paramAt(k, HANDLER_ZERO)
+    const end: i32 = this.paramAt(k, toI32(1))
+    return start >= 0 && end >= 0 && handlerSpanIs(this.head, start, end, text)
   }
 
   /**
    * Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its
-   * length, `ROUTER_BAD_ESCAPE` for a malformed escape, or `ROUTER_NO_ROOM`
-   * when `out` is too short. Nothing is written on a code. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
+   * length, `ROUTER_BAD_ESCAPE` for a malformed escape, `ROUTER_NO_ROOM`
+   * when `out` is too short, or `HANDLER_ABSENT` when the route has no
+   * parameter `k`. Nothing is written on a code.
    * @param k the parameter's position in the route pattern, from 0
    * @param out where the decoded bytes go, from index 0; the caller's buffer
-   * @returns how many decoded bytes were written, or a negative `ROUTER_*` code
+   * @returns how many decoded bytes were written, `HANDLER_ABSENT`, or a negative `ROUTER_*` code
    */
   param(k: i32, out: u8[]): i32 {
-    return routerDecode(this.head, this.paramBound(k, HANDLER_ZERO), this.paramBound(k, toI32(1)), out)
+    const start: i32 = this.paramAt(k, HANDLER_ZERO)
+    const end: i32 = this.paramAt(k, toI32(1))
+    const head: u8[] = this.head
+    if (start < 0 || end < 0 || end < start || end > toI32(head.length)) {
+      return HANDLER_ABSENT
+    }
+    return routerDecode(head, start, end, out)
   }
 
   /**
    * Parameter `k` read as a decimal number that is not negative and fits an
-   * `i32`, or -1. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
+   * `i32`, or -1, which is also the answer when the route has no parameter
+   * `k`; `tryParamDecimal` tells the two apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the number the parameter's digits spell, or -1 when it is empty, holds a non-digit or overflows
+   * @returns the number the parameter's digits spell, or -1 when the route has no parameter `k` or it is empty, holds a non-digit or overflows
    */
   paramDecimal(k: i32): i32 {
-    return handlerDecimal(this.head, this.paramBound(k, HANDLER_ZERO), this.paramBound(k, toI32(1)))
+    const start: i32 = this.paramAt(k, HANDLER_ZERO)
+    const end: i32 = this.paramAt(k, toI32(1))
+    if (start < 0 || end < 0) {
+      return -1
+    }
+    return handlerDecimal(this.head, start, end)
   }
 
   /**
@@ -547,19 +546,6 @@ export class HttpRequest {
       return Err(end.error)
     }
     return Ok(handlerDecimal(this.head, start.value, end.value))
-  }
-
-  /**
-   * Parameter `k`'s start (`side` 0) or end (`side` 1) in `head`: the one
-   * place the parameter contract panics.
-   */
-  private paramBound(k: i32, side: i32): i32 {
-    const bound: i32 = this.paramAt(k, side)
-    if (bound < 0) {
-      // A parameter the route does not have: the program's own mistake.
-      panic(this.paramFault(k))
-    }
-    return bound
   }
 
   /**
@@ -700,7 +686,7 @@ export class HttpRequest {
   /**
    * The index of the first field named `name`, which is lowercase, or `HANDLER_ABSENT`.
    * @param name the field name in lowercase, since the parser lowercased every name it kept
-   * @returns the field's index for `valueStart` and `valueEnd`, or `HANDLER_ABSENT` when no field has the name
+   * @returns the field's index for `tryValueStart` and `tryValueEnd`, or `HANDLER_ABSENT` when no field has the name
    */
   header(name: string): i32 {
     // `at` steps four slots a field, so it is `4 * i` without the product;
@@ -713,28 +699,6 @@ export class HttpRequest {
       at += 4
     }
     return HANDLER_ABSENT
-  }
-
-  /**
-   * Where field `i`'s value starts in `head`. Panics on an `i` that is not a
-   * field index, a caller contract: pass only what `header` answered, after
-   * checking it is not `HANDLER_ABSENT`.
-   * @param i a field index, as `header` answered it
-   * @returns the byte offset in `head` of the value's first byte
-   */
-  valueStart(i: i32): i32 {
-    return this.valueBound(i, toI32(2))
-  }
-
-  /**
-   * Where field `i`'s value ends in `head`. Panics on an `i` that is not a
-   * field index, a caller contract: pass only what `header` answered, after
-   * checking it is not `HANDLER_ABSENT`.
-   * @param i a field index, as `header` answered it
-   * @returns the byte offset in `head` just past the value's last byte
-   */
-  valueEnd(i: i32): i32 {
-    return this.valueBound(i, toI32(3))
   }
 
   /**
@@ -755,16 +719,6 @@ export class HttpRequest {
    */
   tryValueEnd(i: i32): Result<i32, string> {
     return this.tryValueBound(i, toI32(3))
-  }
-
-  /** Field `i`'s value start (`part` 2) or end (`part` 3): the one place the field contract panics. */
-  private valueBound(i: i32, part: i32): i32 {
-    const bound: i32 = this.valueAt(i, part)
-    if (bound < 0) {
-      // A field index `header` did not answer: the program's own mistake.
-      panic(this.valueFault(i))
-    }
-    return bound
   }
 
   /** Field `i`'s value start (`part` 2) or end (`part` 3) in `head`, or why `i` is no field index. */
@@ -1801,15 +1755,11 @@ export class HttpHandler {
   }
 
   /**
-   * The next whole request, which the program now owes an answer. Panics when none is `ready`.
-   * @returns the oldest queued request, the program's until it answers it
+   * The next whole request, which the program now owes an answer, or null when none is `ready`.
+   * @returns the oldest queued request, the program's until it answers it, or null
    */
-  take(): HttpRequest {
-    const r: HttpRequest | null = this.next()
-    if (r === null) {
-      panic("HttpHandler.take: no request is ready")
-    }
-    return r
+  take(): HttpRequest | null {
+    return this.next()
   }
 
   /**

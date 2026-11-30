@@ -14,7 +14,9 @@
  *     const files = new StaticFiles("./public", new StaticLimits())
  *     // per request:
  *     case ASSETS: {
- *       const sent: i32 = files.serve(server, r, r.paramStart(0), r.paramEnd(0))
+ *       const start = r.tryParamStart(0)
+ *       const end = r.tryParamEnd(0)
+ *       const sent: i32 = start.isErr() || end.isErr() ? STATIC_NOT_FOUND : files.serve(server, r, start.value, end.value)
  *       if (sent === STATIC_NOT_FOUND) server.empty(r, 404)
  *     }
  *
@@ -741,9 +743,10 @@ export class StaticFiles {
 
   /**
    * `serve` through `nish/net/handler`'s HTTP/1.1 carrier. Panics where
-   * `HttpHandler.start`, `write` or `end` would, and on a field index the
-   * handler gives no value span for; `tryServeHandler` answers each as an
-   * `Err` instead.
+   * `HttpHandler.start`, `write` or `end` would, and on a field index
+   * `header` answered that `tryValueStart` gives no value span for, the
+   * handler's own invariant; `tryServeHandler` answers each as an `Err`
+   * instead.
    * @param h the handler `r` came from
    * @param r a request taken and not yet answered
    * @param pathStart where the path starts in `r.head`
@@ -754,9 +757,9 @@ export class StaticFiles {
     const head: boolean = r.methodIs("HEAD")
     const planned = this.staticRequest(r, pathStart, pathEnd)
     if (planned.isErr()) {
-      // `HttpRequest.valueStart`'s contract, as this read it before: an index
-      // `header` answered always has a span, so this is the handler's fault.
-      // `tryServeHandler` answers it as an `Err` instead.
+      // `staticRequest` reads each field with `HttpRequest.tryValueStart` and
+      // `tryValueEnd`: an index `header` answered always has a span, so an
+      // `Err` is the handler's own fault. `tryServeHandler` answers it instead.
       panic(planned.error)
     }
     const status: i32 = planned.value

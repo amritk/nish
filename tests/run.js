@@ -1822,7 +1822,7 @@ const DEALT_SECTIONS = {
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
   sqliteLink: { name: "the SQLite link section", selected: selects("sqlite-link") },
-  fileServer: { name: "the file-server example's flat-memory check", selected: selects("file-server") },
+  fileServer: { name: "the file-server example's flat-memory check and the server examples' malformed-request check", selected: selects("file-server", "prefork-server") },
   unboundedPass: {
     name: "NL9018 on a request loop (--json, the flag, the http1 servers and their RSS)",
     selected: selects("nl9018", "unbounded_pass"),
@@ -14541,6 +14541,66 @@ if (dealtHere("fileServer")) {
           })
         })
       })
+  // One raw exchange on a fresh connection: what the server sent before it
+  // closed, or null when nothing listens on the port yet.
+  const rawExchange = (port, bytes) =>
+    new Promise((resolve) => {
+      const sock = net.connect(port, "127.0.0.1", () => sock.write(bytes))
+      let got = ""
+      let refused = false
+      sock.on("data", (chunk) => (got += chunk))
+      sock.on("close", () => resolve(refused ? null : got))
+      sock.on("error", (e) => {
+        refused = e.code === "ECONNREFUSED"
+        if (!refused) got += `error: ${e.message}`
+      })
+      setTimeout(() => sock.destroy(), 5000)
+    })
+  // Starts a server example in its own process group, sends a request line
+  // the codec refuses, then a GET on a fresh connection, and stops the whole
+  // group (a prefork supervisor and its workers). `port` null reads it from
+  // the `http://127.0.0.1:<port>/` line the example prints.
+  const badThenGood = (exe, args, env, port) =>
+    new Promise((resolve) => {
+      const server = spawn(exe, args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env }, detached: true })
+      let out = ""
+      let settled = false
+      const finish = (r) => {
+        if (settled) return
+        settled = true
+        clearTimeout(cap)
+        try {
+          process.kill(-server.pid, "SIGKILL")
+        } catch {
+          // The group has already gone.
+        }
+        resolve({ ...r, out })
+      }
+      const cap = setTimeout(() => finish({ bad: "", good: "", error: "no answer in 20 s" }), 20_000)
+      server.on("error", (e) => finish({ bad: "", good: "", error: String(e) }))
+      server.stderr.on("data", (d) => (out += d))
+      const exchange = async (p) => {
+        let bad = null
+        for (let tries = 0; bad === null && tries < 100 && !settled; tries++) {
+          bad = await rawExchange(p, "GARBAGE \x01\r\n\r\n")
+          if (bad === null) await new Promise((r) => setTimeout(r, 100))
+        }
+        const good = (await rawExchange(p, "GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")) ?? ""
+        finish({ bad: bad ?? "", good: good.slice(0, 200) })
+      }
+      let started = false
+      server.stdout.on("data", (d) => {
+        out += d
+        const seen = /http:\/\/127\.0\.0\.1:(\d+)\//.exec(out)
+        if (port !== null || seen === null || started) return
+        started = true
+        exchange(Number(seen[1]))
+      })
+      if (port !== null) {
+        started = true
+        exchange(port)
+      }
+    })
     if (check("file-server: examples/file-server.ts links", built.status === 0, shown(built))) {
       const window = path.join(fsDir, "window.bin")
       const large = path.join(fsDir, "large.bin")
@@ -14592,6 +14652,36 @@ if (dealtHere("fileServer")) {
             headOnly.head.includes(`Content-Length: ${1 << 26}`) &&
             headOnly.got === 0,
           JSON.stringify(headOnly)
+        )
+      }
+      // #2535: built with no panic site, the example answers a request line
+      // the codec refuses 400 and serves the next connection 200.
+      const pair = await badThenGood(exe, [window, "0"], {}, null)
+      check(
+        "file-server: a malformed request line is answered 400, and the next request is served 200",
+        pair.bad.startsWith("HTTP/1.1 400 ") && pair.good.startsWith("HTTP/1.1 200 "),
+        JSON.stringify(pair)
+      )
+      const pfExe = path.join(fsDir, "prefork-server")
+      const pfBuilt = spawnNish([path.join(root, "examples", "prefork-server.ts"), "-o", fsDir + path.sep, "--link", pfExe], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300_000,
+        killSignal: "SIGKILL",
+      })
+      if (check("prefork-server: examples/prefork-server.ts links with no --allow-panics", pfBuilt.status === 0, shown(pfBuilt))) {
+        const port = await new Promise((resolve) => {
+          const probe = net.createServer()
+          probe.listen(0, "127.0.0.1", () => {
+            const p = probe.address().port
+            probe.close(() => resolve(p))
+          })
+        })
+        const pf = await badThenGood(pfExe, [String(port)], { NISH_WORKERS: "1" }, port)
+        check(
+          "prefork-server: a malformed request line is answered 400, and the next request is served 200",
+          pf.bad.startsWith("HTTP/1.1 400 ") && pf.good.startsWith("HTTP/1.1 200 ") && pf.good.endsWith("worker 0\n"),
+          JSON.stringify(pf)
         )
       }
     }
@@ -28589,7 +28679,7 @@ if (dealtHere("cliChecks")) {
       "zlib-each":
         "std/compress/deflate.ts:909:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:246:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+        "std/net/http-server.ts:247:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`

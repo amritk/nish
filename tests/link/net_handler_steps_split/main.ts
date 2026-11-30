@@ -26,11 +26,11 @@ export const main = (): i32 => {
     }
     h.wait(5)
   }
-  if (!h.ready()) {
+  const r = h.take()
+  if (r === null) {
     console.log("no request")
     return 0
   }
-  const r = h.take()
   h.field(r, ascii("x-step"), ascii("1\r\nset-cookie: taken=1"))
   const body: u8[] = ascii("ok")
   const code: i32 = h.send(r, 200, ascii("text/plain"), body, 0, toI32(body.length))

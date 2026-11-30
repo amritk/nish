@@ -206,7 +206,7 @@ QUIC: false on cleartext HTTP/1.1 and h2c.
 | You want | Call |
 | --- | --- |
 | the method or path, compared | `r.methodIs("POST")`, `r.pathIs("/health")` |
-| route parameter `k` | `r.paramStart(k)`, `r.paramEnd(k)` into `r.head`; `r.paramIs(k, "me")`; `r.param(k, out)` percent-decodes into `out`; `r.paramDecimal(k)` is the number, or -1 |
+| route parameter `k` | `r.tryParamStart(k)`, `r.tryParamEnd(k)` into `r.head`, `Err` when the route has no parameter `k`; `r.paramIs(k, "me")`; `r.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `r.paramDecimal(k)` is the number, or -1 |
 | a query value | `r.query("name", out)` form-decodes into `out`; `r.hasQuery("name")`; `r.queryIndex("name")` sets `r.queryValueStart` and `r.queryValueEnd` |
 | a field | `r.header("content-type")` answers its index, or `HANDLER_ABSENT`; `r.valueStart(i)`, `r.valueEnd(i)`; `r.headerIs("accept", "application/json")` |
 
@@ -352,7 +352,9 @@ can be read as it arrives on the HTTP/2 listeners. Mark its route once,
 before the first `wait`:
 
 ```ts
-const upload: i32 = router.add("POST", "/upload")
+import { RouteHandle } from "nish/net/router"
+
+const upload: RouteHandle = router.addRoute("POST", "/upload")
 server.streamBody(upload)
 ```
 
@@ -370,7 +372,7 @@ while (server.ready()) {
   const r = server.take()
   if (server.hungUp(r)) {
     server.refuse(r)
-  } else if (r.route === upload) {
+  } else if (r.route === upload.id) {
     total = total + r.bodyLength
     server.consume(r, r.bodyLength)
     if (r.bodyEnded) {

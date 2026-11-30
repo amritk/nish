@@ -18,6 +18,8 @@ export const main = (): i32 => {
   console.log(`first: ${first === HANDLER_NO_LOOP ? "HANDLER_NO_LOOP" : `${first}`}`)
   console.log(`second: ${second === HANDLER_NO_LOOP ? "HANDLER_NO_LOOP" : `${second}`}`)
   console.log(`queued: ${h.next() === null ? "none" : "some"}`)
+  // `take` answers null rather than panicking when no request is ready.
+  console.log(`taken: ${h.take() === null ? "none" : "some"}`)
   // A dead handler watches nothing, so `tryWatch` refuses instead of
   // answering `Ok(true)`.
   console.log(`tryWatch: ${h.tryWatch(listener, 0).ok ? "Ok" : "Err"}`)

@@ -894,14 +894,15 @@ const answered: boolean[] = new Array<boolean>(256)
 
 while (running) {
   handler.wait(50)
-  while (handler.ready()) {
-    const req: HttpRequest = handler.take()
+  let req: HttpRequest | null = handler.take()
+  while (req !== null) {
     const q: i32 = req.route === USER
       ? carrier.runInt(req, users, toI64(req.paramDecimal(0)), USER)
       : carrier.run(req, ARTICLE)
     if (q === PG_CARRIER_FULL) {
       handler.send(req, 503, text, none, 0, 0)
     }
+    req = handler.take()
   }
   let event: i32 = carrier.next()
   while (event !== PG_CARRIER_NONE) {

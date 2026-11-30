@@ -186,7 +186,8 @@ your program reads and answers it.
   `call`, as a unary one, then send each reply with `grpc.send(r, buf, off,
   len)` and end the call with `grpc.finish(r, GRPC_OK, "")`.
 - **Client streaming** (many requests, one reply) and **bidirectional**:
-  mark the route with `server.streamBody(route)`, so `take` hands the call
+  mark the route with `server.streamBody(route)`, passing the handle
+  `router.addRoute` answered for it, so `take` hands the call
   over at its head and again each time more of its body arrives. Check it
   once with `grpc.open(r)`, which refuses what `call` refuses, then read
   each message with `grpc.next(r)`.
@@ -379,7 +380,7 @@ export const main = (): i32 => {
     return 1;
   }
   const router = table.value;
-  router.add("POST", "/calc.Calculator/SumAll");
+  const sumAll = router.addRoute("POST", "/calc.Calculator/SumAll");
   router.add("POST", "/calc.Calculator/Count");
   const listener: i32 = tcpListen("127.0.0.1", 50051, 1024);
   if (listener < 0) {
@@ -388,7 +389,7 @@ export const main = (): i32 => {
   }
   const server = new HttpServer(new HttpServerLimits(), router);
   server.listenH2c(listener, new Http2Config(), 256);
-  server.streamBody(SUM_ALL);
+  server.streamBody(sumAll);
   const grpc = new GrpcServer(server, new GrpcLimits());
   const out = new ProtoWriter([]);
   const sums: SumCall[] = [];

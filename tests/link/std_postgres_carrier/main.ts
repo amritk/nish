@@ -624,9 +624,11 @@ class App {
     this.backend.serve()
     this.h.wait(toI32(1))
     let taken: i32 = 0
-    while (this.h.ready()) {
-      this.take(this.h.take())
+    let req: HttpRequest | null = this.h.take()
+    while (req !== null) {
+      this.take(req)
       taken += 1
+      req = this.h.take()
     }
     if (taken > 0) {
       this.lastTaken = taken
