@@ -15743,6 +15743,13 @@ if (dealtHere("netStartup")) {
       starved: "closed failed\n",
       what: "PgCarrier's TLS start ends the connection with no ClientHello sent and fails the query with PG_ERR_CLOSED and socketError -1",
     },
+    {
+      name: "net_relay",
+      allowed: [16],
+      fed: "minted\n",
+      starved: "null: could not mint a self-signed certificate: the operating system gave no randomness\n",
+      what: "relayMintIdentity answers null with the error the relay refuses to start on",
+    },
   ]
   for (const p of starvedPrograms) {
     if (process.platform !== "linux" || (only && !p.name.includes(only) && !"entropy".includes(only))) {
