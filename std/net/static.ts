@@ -830,7 +830,7 @@ export class StaticFiles {
    * Reads the request's conditional, range and coding headers and plans the
    * answer: its status, or `STATIC_NOT_FOUND`; `Err` when the handler gives
    * no value span for a field index its `header` answered.
-   * @internal Called by `serveHandler` and `tryServeHandler`.
+   * @internal Called by `tryServeHandler`, which `serveHandler` answers through.
    */
   staticRequest(r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
     const ae: i32 = r.header("accept-encoding")

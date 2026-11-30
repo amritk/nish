@@ -276,7 +276,7 @@ stages:
         content: Make StaticFiles.serveHandler (std/net/static.ts) delegate to tryServeHandler so it holds no panic, document what it answers on the handler's Err, drop the "Panics where" doc wording, and pin the Err answer with a tests/link/net_static case that fails when the guard is removed - see WP80 S13
         status: pending
       - id: s13-handle
-        content: Make RouteHandle (std/net/router.ts) impossible to build outside the router, so only Router.addRoute and Router.match hand one out, with a tests/link negative that refuses new RouteHandle(r, n) at build time; if Nish cannot express that without a src/ change, record the gap in this plan's S13 section and the PR body and keep the run-time false/-1 pin in tests/link/net_router - see WP80 S13
+        content: Make RouteHandle (std/net/router.ts) impossible to build outside the router, so only the router hands one out (Router.addRoute, notFound and methodNotAllowed), with a tests/link negative that refuses new RouteHandle(r, n) at build time; if Nish cannot express that without a src/ change, record the gap in this plan's S13 section and the PR body and keep the run-time false/-1 pin in tests/link/net_router - see WP80 S13
         status: pending
       - id: s13-docs
         content: Update docs/guide/using-nish/networking.md (and static-files.md and http-router.md where they show the changed calls) for addRoute, RouteHandle, take and the reads; regenerate the pinned std/net line numbers, the checked goldens and docs/reference; add the nish-cmp DECLARED and file exit entries the PR's IR moves and flips need; lower tests/std-panics.json to the new exact counts - see WP80 S13
@@ -442,7 +442,7 @@ Added on the owner's decision on #2546 (2026-11-30, via `/decide`): a small fix-
 - **`take` in the strict case.** `tests/link/net_http_direct_strict` gets its request from `HttpHandler.take`, handles its `null`, and still builds without `--allow-panics`.
 - **`serveHandler` without a panic.** `StaticFiles.serveHandler` delegates to `tryServeHandler`, so its `panic(planned.error)` and the "Panics where …" doc go. What it answers on the handler's `Err` is documented and pinned by a `tests/link/net_static` case that fails when the guard is removed.
 - **The guide.** `docs/guide/using-nish/networking.md` shows `addRoute`, `RouteHandle`, `take` and the reads.
-- **An unforgeable `RouteHandle`, if the language allows it.** Only `Router.addRoute` and `Router.match` hand one out, and a `tests/link` negative refuses `new RouteHandle(r, n)` at build time. If Nish cannot say that without a `src/` change, this section records the gap and the run-time `false`/-1 pin in `tests/link/net_router` stays.
+- **An unforgeable `RouteHandle`, if the language allows it.** Only the router hands one out (`Router.addRoute`, `notFound` and `methodNotAllowed`), and a `tests/link` negative refuses `new RouteHandle(r, n)` at build time. If Nish cannot say that without a `src/` change, this section records the gap and the run-time `false`/-1 pin in `tests/link/net_router` stays.
 
 There is no `src/` change. Rule 6 holds: no count in `bench/instructions.json` may rise.
 
