@@ -3,11 +3,13 @@ name: Every builtin and std API that can fail returns a Result
 overview: After crypto.getRandomValues (the entropy-result plan), the remaining builtins and runtime paths that exit the process on an environment failure — the file builtins, a sized thread scope, the nish:async poller and the Map startup seed — plus the std panics that are really input or environment errors, report the failure as a value instead. First make every such exit visible to --emit-panics so a ratchet counts what is left.
 priority: -8
 labels: [ready]
+issue: 2589
 stages:
   - id: exit-sites-visible
     title: Make every runtime exit on an environment failure a counted panic site
     goal: The sized-thread-scope stack failure, the nish:async poller create and wait failures and the Map startup seed failure each have a src/panics.ts kind, appear in --emit-panics at the call sites that reach them, and are counted by tests/std-panics.json and the std-panics ratchet
     verification: node tests/run.js panics && node tests/run.js std-panics && node tests/run.js deny_panics && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js
+    issue: 2590
     todos:
       - id: ev-kinds
         content: Add a panic kind per runtime exit (thread stack, async poller, async wait, Map seed) in src/panics.ts with its advice text — see Make every runtime exit on an environment failure a counted panic site
@@ -24,6 +26,7 @@ stages:
     after: [exit-sites-visible]
     labels: [needs-decision]
     verification: node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
+    issue: 2591
     todos:
       - id: fb-freeze
         content: Move every src/ call of the three builtins to an answering twin that compiles under both the seed and the new compiler, and check it with a seed build of src/ before any other change — see Make readFileSync, writeFileSync and appendFileSync return a Result
@@ -42,6 +45,7 @@ stages:
     goal: A scopeWithStack scope whose thread cannot be created (pthread_attr_init, setstacksize or pthread_create failing) answers Err with a positive errno to the program instead of exiting through nish_stack_fail, and its panic kind has no site left
     after: [file-builtins-result]
     verification: node tests/run.js threads && node tests/run.js parallel && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
+    issue: 2592
     todos:
       - id: ts-runtime
         content: Make nish_jobs_run_sized return the errno, join the threads that did start, and run none of the rest — see Report a sized thread scope that cannot start its threads as a Result
@@ -57,6 +61,7 @@ stages:
     goal: When epoll_create1 or kqueue fails, or epoll_wait or kevent fails with anything but EINTR, every task waiting on I/O resumes with an error its own read, write, accept or connect returns, instead of the process exiting through nish_async_die, and both panic kinds have no site left
     after: [thread-start-result]
     verification: node tests/run.js async && node tests/run.js net_ && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && node tests/nish-cmp.js && node bench/run.mjs --instructions --check
+    issue: 2593
     todos:
       - id: ap-runtime
         content: Fire a waiting slot with the poller's errno on a create failure, and every pending slot on a wait failure, in runtime/runtime-async.c — see Fail the waiting I/O with an error when the nish:async poller fails
@@ -73,6 +78,7 @@ stages:
     after: [async-poller-result]
     labels: [needs-decision]
     verification: node tests/run.js map && node tests/run.js panics && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
+    issue: 2594
     todos:
       - id: ms-decided
         content: Build the option the owner chose for the seed failure — see Decide and record what a Map startup seed failure does
@@ -85,6 +91,7 @@ stages:
     goal: tests/std-panics.json has explicit.toFix 0, and every kept std panic is a contract the docs/LANGUAGE.md "Panics the standard library keeps" rule admits; each input or environment failure it moved answers a Result, null or the module's existing error route
     after: [map-seed-startup]
     verification: node tests/run.js std-panics && node tests/run.js panics && node tests/run.js threads && node tests/run.js postgres && node tests/run.js net_ && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && node tests/nish-cmp.js && node bench/run.mjs --instructions --check
+    issue: 2595
     todos:
       - id: sk-tofix
         content: List the toFix sites with a current compiler and route each to a Result, null or its module's error state — see Turn the std panics that are input or environment errors into results
