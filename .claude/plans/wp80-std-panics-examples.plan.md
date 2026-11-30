@@ -181,30 +181,39 @@ stages:
     todos:
       - id: s9-copy
         content: Route the try paths of std/net/handler.ts (HttpHandler.wait) and std/net/static.ts (StaticFiles.tryServeHandler) through tryCopyBytes instead of copyBytes, so copyBytes's range panic (std/bytes.ts:526:5) is not reached; std/bytes.ts itself is not changed - see WP80 S9
-        status: pending
+        status: done
       - id: s9-decoder
         content: Answer the http-compress windows and the HttpBodyDecoder limit with a Result (std/net/http-compress.ts, the 9 sites), and make openHttpHandler refuse a bad limit with its Result before it builds the decoder, so none of those panics is reached from the Result form; a std/compress site still reached after that is reported, not fixed - see WP80 S9
-        status: pending
+        status: done
       - id: s9-chunk
         content: Prove the chunk-size digit index of std/net/http1-codec.ts (:2536:5) with the prover, or answer it with a Result the server already maps to a 400, never a made-up value and never misuse - see WP80 S9
-        status: pending
+        status: done
       - id: s9-router
         content: Answer the router window guards (routerOutside and the other window checks in std/net/router.ts, 7 sites) with a Result or a try twin, where Router.match and paramCount already have a checked form, instead of misuse - see WP80 S9
-        status: pending
+        status: done
       - id: s9-routes
         content: Replace the route ids Router.use and routerNoRoute take (std/net/router.ts, std/net/handler.ts, 7 and 1 sites) with typed route handles the router hands back, so an id outside the table cannot be written, with no misuse and no --deny-misuse link case - see WP80 S9
-        status: pending
+        status: done
       - id: s9-params
         content: Make the param index (HttpRequest.paramBound in std/net/handler.ts and HttpServerRequest.checkParam in std/net/http-server.ts) a typed route handle whose pattern arity the compiler reads, so req.param(2) on /users/:id is a build error; waits for WP96 S2 (#2501) for the pattern's arity, and keeps the existing tryParamStart and tryParamEnd Results for a computed index - see WP80 S9
         status: pending
       - id: s9-optout
         content: Drop http-app's opt-out header, its smoke args and the ALLOW_PANICS its tests/run.js build passes, and every guide marker and sentence the stale opt-out check reports freed (docs/guide/using-nish/api-server.md among them), once the sites above that http-app reaches are gone - see WP80 S9
-        status: pending
+        status: done
       - id: s9-pins
         content: Regenerate the pinned std/net line numbers, the checked goldens and docs/reference, and add the nish-cmp DECLARED and file exit entries the PR's IR moves need - see WP80 S9
-        status: pending
+        status: done
       - id: s9-ratchet
         content: Lower tests/std-panics.json to the new exact per-module counts and lower each instruction count that fell to CI's figure, with the before and after table in the PR body; no count may rise - see WP80 S9
+        status: done
+      - id: s9-residual-answers
+        content: Answer the HttpHandler answer methods with HANDLER_REFUSED and whyRefused(), Router.use with false and paramCount with -1, and make the http-compress and http1 chunk windows, the HttpCompressor level and HttpBodyDecoder coding caller contracts, with a strict tests/link program calling each directly - see WP80 S9, residual scope
+        status: done
+      - id: s9-residual-refusals
+        content: Refuse a constant step outside 0 to 30 at Router.use and a constant negative route at paramCount at build time, each with a tests/link negative - see WP80 S9, residual scope
+        status: done
+      - id: s9-residual-arity
+        content: Tie a route handle to its pattern's arity so HttpRequest.paramBound and valueBound are build errors; the checker has no feature that carries a route's parameter count to its handle, so both stay counted - see WP80 S9, residual scope
         status: pending
   - id: s11-gzip-window
     title: WP80 S11 — gzipWindow answers GZIP_ERR_WINDOW, the gzip limit and max become caller contracts
@@ -322,6 +331,8 @@ Added on the owner's decision on #2128 and re-sorted under the panic order of ru
 The type, `Result` and proof work starts now. Once http-app reaches no site, its opt-out header, its smoke args and the `ALLOW_PANICS` its `tests/run.js` build passes are dropped, along with the guide markers the stale opt-out check reports freed. There is no `src/` change in this stage; the compiler work is WP96. A new export is public std API, so it lands with its doc comment, `@param`, `@returns` and reference page.
 
 **Residual scope (#2524, re-taken on c09eec5d).** #2402 and #2460 landed the first two passes. WP96 is done, so what is left is taken whole: the window sites of `std/net/router.ts`, `std/net/http-compress.ts` and `std/net/http1-codec.ts` and the call-order sites of `HttpHandler` answer a `Result` or a code through their `try` twins; `Router.use`, `routerNoRoute` and `HttpRequest.paramBound` take typed route handles; `HttpHandler.watch`, `httpSegments` and the three config constructors (`Router`, `HttpCompressor`, `HttpBodyDecoder`) become build-time refusals through the constant-bound contract and the fault rule. `copyBytes` is in scope here too. Where the checker cannot tie a handle to its pattern's arity, `paramBound` stays counted and the PR names the missing checker feature.
+
+**What the residual pass did (#2399).** The route handles became constant-bound caller contracts rather than a new type: `Router.use` refuses a constant step outside 0 to 30 and `paramCount` a constant negative route at build time, and a computed id answers `false` or -1. `HttpRequest.paramBound` and `valueBound` stay counted: no checker feature carries a pattern's parameter count to the route index `add` answers. The `HttpCompressor` constructor's chain still reaches `std/compress/gzip.ts` and `checksum.ts` sites, which are S11's.
 
 Owns: `std/net/handler.ts`, `std/net/static.ts`, `std/net/router.ts`, `std/net/http-compress.ts`, `std/net/http1-codec.ts`, `examples/http-app/**`, the guide pages of their markers (`docs/guide/using-nish/api-server.md`), and its own entries in the shared files. S9 runs at the same time as S10, and their Owns are disjoint.
 
