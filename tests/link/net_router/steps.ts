@@ -42,7 +42,6 @@ export const stepChecks = (t: Suite): void => {
   const elsewhere: RouteHandle = other.addRoute("GET", "/");
   t.eqBool("another router's handle binds nothing", r.use(elsewhere, auth), false);
   t.eqI32("so the route with its index keeps its steps", r.steps(elsewhere.id), toI32(1));
-  t.eqBool("a handle made for an index past the table binds nothing", r.use(new RouteHandle(r, echo.id + 1), id), false);
   t.eqBool("nor does one holding a refusal code", r.use(r.addRoute("GET", "/"), id), false);
   const later: i32 = r.add("GET", "/later");
   t.eqI32("a route added after the steps starts bound to none", r.steps(later), toI32(0));

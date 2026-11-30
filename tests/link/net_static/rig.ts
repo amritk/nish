@@ -50,6 +50,8 @@ export class StaticRig {
   tryMode: boolean = false
   /** In `tryMode`, the `Err` a second `tryServeHandler` of an answered request gave, or `""`. */
   again: string = ""
+  /** Out of `tryMode`, what a second `serveHandler` of an answered request gave. */
+  againCode: i32 = 0
 
   constructor(limits: StaticLimits) {
     const serverLimits = new HttpServerLimits()
@@ -133,6 +135,10 @@ export class StaticRig {
       }
     } else {
       this.last = this.files.serveHandler(this.handler, r, start.value, end.value)
+      if (this.last !== STATIC_NOT_FOUND) {
+        // Answered: a second answer is a broken contract, `HANDLER_REFUSED`.
+        this.againCode = this.files.serveHandler(this.handler, r, start.value, end.value)
+      }
     }
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1

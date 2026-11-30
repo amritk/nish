@@ -63,7 +63,7 @@
 
 import { realpathSync, statMtimeSync } from "nish:fs"
 import { tryCopyBytes } from "nish/bytes"
-import { HANDLER_SENT, HttpHandler, HttpRequest } from "nish/net/handler"
+import { HANDLER_REFUSED, HANDLER_SENT, HttpHandler, HttpRequest } from "nish/net/handler"
 import { HTTP_DATE_SIZE, httpDateWrite, httpFieldBytes } from "nish/net/http-fields"
 import { HttpServer, HttpServerRequest } from "nish/net/http-server"
 import { tryPercentDecode } from "nish/net/url"
@@ -742,67 +742,38 @@ export class StaticFiles {
   }
 
   /**
-   * `serve` through `nish/net/handler`'s HTTP/1.1 carrier. Panics where
-   * `HttpHandler.start`, `write` or `end` would, and on a field index
-   * `header` answered that `tryValueStart` gives no value span for, the
-   * handler's own invariant; `tryServeHandler` answers each as an `Err`
-   * instead.
+   * `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It is
+   * `tryServeHandler` with each `Err` answered as `HANDLER_REFUSED`, the code
+   * the handler's own answer methods give a broken call, and never panics. A
+   * refusal before the head (a request not taken or already answered, or a
+   * field index the handler gives no value span for) leaves `r` as it was; a
+   * body the handler refused has closed the connection and handed `r` back.
+   * `tryServeHandler` gives the reason.
    * @param h the handler `r` came from
    * @param r a request taken and not yet answered
    * @param pathStart where the path starts in `r.head`
    * @param pathEnd one past its last byte
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED`, or `STATIC_NOT_FOUND` with nothing sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED`, `STATIC_NOT_FOUND` with nothing sent, or `HANDLER_REFUSED`
    */
   serveHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): i32 {
-    const head: boolean = r.methodIs("HEAD")
-    const planned = this.staticRequest(r, pathStart, pathEnd)
-    if (planned.isErr()) {
-      // `staticRequest` reads each field with `HttpRequest.tryValueStart` and
-      // `tryValueEnd`: an index `header` answered always has a span, so an
-      // `Err` is the handler's own fault. `tryServeHandler` answers it instead.
-      panic(planned.error)
-    }
-    const status: i32 = planned.value
-    if (status === STATIC_NOT_FOUND) {
-      return STATIC_NOT_FOUND
-    }
-    const names: u8[][] = []
-    const values: u8[][] = []
-    this.staticFields(status, names, values)
-    let sent: i32 = h.start(r, status, names, values, toI32(this.staticBodyLength(status)))
-    if (sent === HANDLER_SENT && !head && this.staticBodyLength(status) > 0) {
-      let pos: i64 = this.from
-      while (sent === HANDLER_SENT && pos < this.to) {
-        const n: i32 = this.staticFill(pos)
-        // `staticLoad` made `slot` an index of `bytes`, or -1.
-        const slot: i32 = this.slot
-        sent = h.write(
-          r,
-          slot >= 0 && slot < toI32(this.bytes.length) ? this.bytes[slot] : this.chunk,
-          slot >= 0 ? toI32(pos) : toI32(0),
-          n
-        )
-        pos = staticAdd64(pos, toI64(n))
-      }
-    }
-    this.staticClose()
-    // `end` also after `HANDLER_DROPPED`: it is what hands `r` back.
-    return h.end(r)
+    const served: Result<i32, string> = this.tryServeHandler(h, r, pathStart, pathEnd)
+    return served.isErr() ? HANDLER_REFUSED : served.value
   }
 
   /**
-   * `serveHandler` through the handler's `try` calls: a misuse that makes
-   * `start`, `write` or `end` panic comes back as the handler's reason
-   * instead, with the file closed; so does a field index the handler gives
-   * no value span for, before anything is sent. An `Err` from before the
-   * head (that field index, a request not taken) leaves `r` owed an answer;
-   * one from after it (`tryWrite` or `tryEnd` refusing the body) has closed
-   * the connection and handed `r` back, as `HttpHandler` describes.
+   * `serveHandler` through the handler's `try` calls: a call `start`,
+   * `write` or `end` would answer `HANDLER_REFUSED` comes back as the
+   * handler's reason instead, with the file closed; so does a field index
+   * the handler gives no value span for, before anything is sent. An `Err`
+   * from before the head (that field index, a request not taken) leaves `r`
+   * owed an answer; one from after it (`tryWrite` or `tryEnd` refusing the
+   * body) has closed the connection and handed `r` back, as `HttpHandler`
+   * describes.
    * @param h the handler `r` came from
    * @param r a request taken and not yet answered
    * @param pathStart where the path starts in `r.head`
    * @param pathEnd one past its last byte
-   * @returns Ok of what `serveHandler` answers, or Err of the handler's reason
+   * @returns Ok of `HANDLER_SENT`, `HANDLER_DROPPED` or `STATIC_NOT_FOUND`, or Err of the handler's reason
    */
   tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
     const head: boolean = r.methodIs("HEAD")
@@ -859,7 +830,7 @@ export class StaticFiles {
    * Reads the request's conditional, range and coding headers and plans the
    * answer: its status, or `STATIC_NOT_FOUND`; `Err` when the handler gives
    * no value span for a field index its `header` answered.
-   * @internal Called by `serveHandler` and `tryServeHandler`.
+   * @internal Called by `tryServeHandler`, which `serveHandler` answers through.
    */
   staticRequest(r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
     const ae: i32 = r.header("accept-encoding")

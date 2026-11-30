@@ -16,6 +16,36 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-11-30
+
+### Breaking changes
+
+- std: Typed route handles and Result reads for the HTTP handler (WP80 S12) ([#2543](https://github.com/amritk/nish/pull/2543))
+
+### Fixed
+
+- runtime: Http panics become Results, typed route handles and build-time refusals ([#2526](https://github.com/amritk/nish/pull/2526))
+- checker: Prove under --link what the open-world build proves ([#2539](https://github.com/amritk/nish/pull/2539))
+- sqlite: The page cache reaches pcache1 only through the public PCACHE2 methods, writing none of SQLite's state ([#2533](https://github.com/amritk/nish/pull/2533))
+
+### Performance
+
+- bench: Measure gzip levels against Brotli qualities on json-comp bodies, a no-go for WP73 ([#2531](https://github.com/amritk/nish/pull/2531))
+- checker: Loop-carried bounds in while loops and conjunctive conditions ([#2542](https://github.com/amritk/nish/pull/2542))
+- std: Pack the router's parallel arrays so one index checks one length ([#2550](https://github.com/amritk/nish/pull/2550))
+
+### Documentation
+
+- plan: Add std-panics-closed-world, proving under --link what the open-world build proves ([#2530](https://github.com/amritk/nish/pull/2530))
+- plan: Add WP80 S12, typed route handles and Result reads for the HTTP handler ([#2536](https://github.com/amritk/nish/pull/2536))
+- plan: Attribute the router's +6.7M instructions to functions and guards ([#2541](https://github.com/amritk/nish/pull/2541))
+
+### Tests
+
+- checker: Measure std panics under a closed-world link ([#2544](https://github.com/amritk/nish/pull/2544))
+- checker: Lower std-panics closedWorld ceilings to the counts on main ([`cd4a555`](https://github.com/amritk/nish/commit/cd4a555))
+
+
 ## [0.51.0] - 2026-11-29
 
 ### Breaking changes
@@ -2559,3 +2589,4 @@ file per release, and each release's notes and downloads are on the
 [0.49.1]: https://github.com/amritk/nish/releases/tag/v0.49.1
 [0.50.0]: https://github.com/amritk/nish/releases/tag/v0.50.0
 [0.51.0]: https://github.com/amritk/nish/releases/tag/v0.51.0
+[0.52.0]: https://github.com/amritk/nish/releases/tag/v0.52.0
