@@ -4,6 +4,7 @@ entry: src/ranges.ts src/bounds.ts src/annotations.ts src/secret.ts src/attribut
 import BoundsWalk from "./bounds" -> struct BoundsWalk
 import CallSummary from "./bounds" -> struct CallSummary
 import EntryFacts from "./bounds" -> struct EntryFacts
+import ExitFacts from "./bounds" -> struct ExitFacts
 import NOT_HERE from "./bounds" -> const NOT_HERE
 import NO_RECORD from "./bounds" -> const NO_RECORD
 import RangeSite from "./bounds" -> struct RangeSite
@@ -11,14 +12,17 @@ import RangeTables from "./bounds" -> struct RangeTables
 import callsNothing from "./bounds" -> function @callsNothing
 import checksOverflow from "./bounds" -> function @checksOverflow
 import commitProofs from "./bounds" -> function @commitProofs
+import gatheredExit from "./bounds" -> function @gatheredExit
 import gatheredReturn from "./bounds" -> function @gatheredReturn
 import isBoundsAssignment from "./bounds" -> function @isBoundsAssignment
 import isInertBuiltin from "./bounds" -> function @isInertBuiltin
 import isOpenAccess from "./bounds" -> function @isOpenAccess
 import joinEntryFacts from "./bounds" -> function @joinEntryFacts
 import parameterLocals from "./bounds" -> function @parameterLocals
+import plainBody from "./bounds" -> function @plainBody
 import recordStoreType from "./bounds" -> function @recordStoreType
 import sameEntryFacts from "./bounds" -> function @sameEntryFacts
+import sameExit from "./bounds" -> function @sameExit
 import sameReturn from "./bounds" -> function @sameReturn
 import unwrapBoundsParens from "./bounds" -> function @unwrapBoundsParens
 import widenEntryFacts from "./bounds" -> function @widenEntryFacts
@@ -31,6 +35,7 @@ import FunctionSig from "./program" -> struct FunctionSig
 import Instantiation from "./program" -> struct Instantiation
 import ROLE_CONSTRUCTOR from "./program" -> const ROLE_CONSTRUCTOR
 import ROLE_FUNCTION from "./program" -> const ROLE_FUNCTION
+import ROLE_METHOD from "./program" -> const ROLE_METHOD
 import isShmWindowIntrinsic from "./shm-window" -> function @isShmWindowIntrinsic
 import Local from "./symbols" -> struct Local
 import T_I32 from "./types" -> const T_I32
@@ -40,7 +45,7 @@ import hostVisible from "./visibility" -> function @hostVisible
 import openWorldVisible from "./visibility" -> function @openWorldVisible
 const ROUND_LIMIT: i32 = 64
 const RETURN_MOVES: i32 = 16
-struct RangeBody (class) size=128 align=8
+struct RangeBody (class) size=136 align=8
   field ctx: CheckContext index=0 offset=0
   field sig: FunctionSig index=1 offset=8
   field body: Node index=2 offset=16
@@ -57,11 +62,13 @@ struct RangeBody (class) size=128 align=8
   field frozen: boolean index=13 offset=76
   field summarising: boolean index=14 offset=77
   field returnMoves: i32 index=15 offset=80
-  field callees: i32[] index=16 offset=88
-  field params: Local | null[] | null index=17 offset=96
-  field moves: i32[] index=18 offset=104
-  field callers: i32[] index=19 offset=112
-  field returnParams: Local | null[] | null index=20 offset=120
+  field exits: boolean index=16 offset=84
+  field exitMoves: i32 index=17 offset=88
+  field callees: i32[] index=18 offset=96
+  field params: Local | null[] | null index=19 offset=104
+  field moves: i32[] index=20 offset=112
+  field callers: i32[] index=21 offset=120
+  field returnParams: Local | null[] | null index=22 offset=128
   constructor -> @RangeBody.constructor
 struct StoreScan (class) size=88 align=8
   field ctx: CheckContext index=0 offset=0
@@ -86,12 +93,12 @@ function RangeBody.constructor(this: RangeBody, ctx: CheckContext, sig: Function
   sharedWrite: +0:7
   escaping: body callees ctx instance sig
   calls: StoreScan.constructor isShmWindowIntrinsic nish_alloc_struct nish_array_grow
-  pointer this: size=128 writesThrough=true captured=false
+  pointer this: size=136 writesThrough=true captured=false
   pointer ctx: size=448 writesThrough=true captured=true passedTo=StoreScan.constructor#1
   pointer sig: size=336 writesThrough=true captured=true passedTo=isShmWindowIntrinsic#1
   pointer body: size=40 writesThrough=true captured=true
   pointer instance: size=192 writesThrough=true captured=true
-  pointer tables: size=64 writesThrough=true captured=true passedTo=StoreScan.constructor#2
+  pointer tables: size=72 writesThrough=true captured=true passedTo=StoreScan.constructor#2
   pointer callees: size=0 writesThrough=true captured=true passedTo=StoreScan.constructor#3
   stackSites=0 stackLocals=0
   local -12:9 k: i32 (let)
@@ -128,13 +135,13 @@ function markSummaries(bodies: RangeBody[], reference: boolean): void -> @markSu
   callee +15:31 isOpen -> @isOpen
 function summaryType(body: RangeBody): i32 -> @summaryType
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer body: size=128 writesThrough=false captured=false
+  pointer body: size=136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function returnParamsOf(body: RangeBody): Local | null[] -> @returnParamsOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: parameterLocals
-  pointer body: size=128 writesThrough=true captured=false
+  pointer body: size=136 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -8:9 known: Local | null[] | null (const)
   local -1:9 params: Local | null[] (const)
@@ -144,9 +151,9 @@ function keepReturn(tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bou
   sharedWrite: +0:3
   escaping: at
   calls: RangeTables.returnOf RangeTables.setReturn gatheredReturn nish_panic_overflow sameReturn
-  pointer tables: size=64 writesThrough=false captured=false passedTo=RangeTables.returnOf#0 RangeTables.setReturn#0
+  pointer tables: size=72 writesThrough=false captured=false passedTo=RangeTables.returnOf#0 RangeTables.setReturn#0
   pointer bodies: size=0 writesThrough=true captured=false
-  pointer walk: size=200 writesThrough=false captured=false passedTo=gatheredReturn#0
+  pointer walk: size=216 writesThrough=false captured=false passedTo=gatheredReturn#0
   stackSites=0 stackLocals=0
   local -8:9 body: RangeBody (const)
   local -4:7 next: ReturnSummary | null (let)
@@ -155,6 +162,62 @@ function keepReturn(tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bou
   callee -3:18 RangeTables.returnOf -> @RangeTables.returnOf
   callee +6:3 RangeTables.setReturn -> @RangeTables.setReturn
   local +7:14 caller: i32 (const)
+function isPrivateMethod(sig: FunctionSig): boolean -> @isPrivateMethod
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_panic_overflow nish_str_index_of nish_str_index_of_from
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 origin: SourceFile | null (const)
+  local +1:9 decl: Node (const)
+  local +5:9 text: string (const)
+  local +6:9 end: i32 (const)
+  local +7:7 from: i32 (let)
+  local +8:12 i: i32 (let)
+  local +9:11 code: i32 (const)
+  local +10:11 blank: boolean (const)
+function takesExitFacts(body: RangeBody): boolean -> @takesExitFacts
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via plainBody
+  calls: FunctionSig.definedIn FunctionSig.foreign FunctionSig.isAsync isPrivateMethod plainBody
+  pointer body: size=136 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 sig: FunctionSig (const)
+  local +1:9 role: boolean (const)
+  callee +1:75 isPrivateMethod -> @isPrivateMethod
+  callee +9:6 FunctionSig.isAsync -> @FunctionSig.isAsync
+  callee +11:6 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +12:5 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +13:5 plainBody -> @plainBody
+function markExits(bodies: RangeBody[]): void -> @markExits
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: takesExitFacts
+  pointer bodies: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -1:14 body: RangeBody (const)
+  callee +0:18 takesExitFacts -> @takesExitFacts
+function callsExits(bodies: RangeBody[], body: RangeBody): boolean -> @callsExits
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer bodies: size=0 writesThrough=false captured=false
+  pointer body: size=136 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 callee: i32 (const)
+function keepExit(tables: RangeTables, bodies: RangeBody[], at: i32, walk: BoundsWalk): boolean -> @keepExit
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at
+  calls: RangeTables.exitOf RangeTables.setExit gatheredExit nish_panic_overflow sameExit
+  pointer tables: size=72 writesThrough=false captured=false passedTo=RangeTables.exitOf#0 RangeTables.setExit#0
+  pointer bodies: size=0 writesThrough=true captured=false
+  pointer walk: size=216 writesThrough=false captured=false passedTo=gatheredExit#0
+  stackSites=0 stackLocals=0
+  local -8:9 body: RangeBody (const)
+  local -4:7 next: ExitFacts | null (let)
+  callee -4:32 gatheredExit -> @gatheredExit
+  callee -3:7 sameExit -> @sameExit
+  callee -3:16 RangeTables.exitOf -> @RangeTables.exitOf
+  callee +5:3 RangeTables.setExit -> @RangeTables.setExit
+  local +6:14 caller: i32 (const)
 function takesEntryFacts(sig: FunctionSig, mode: BuildMode, isEntry: boolean): boolean -> @takesEntryFacts
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: isEntry
@@ -168,17 +231,17 @@ function paramsOf(body: RangeBody, entering: EntryFacts | null): Local | null[] 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: EntryFacts.isEmpty parameterLocals
-  pointer body: size=128 writesThrough=true captured=false
+  pointer body: size=136 writesThrough=true captured=false
   pointer entering: size=56 writesThrough=false captured=false passedTo=EntryFacts.isEmpty#0
   stackSites=0 stackLocals=0
   local -8:9 known: Local | null[] | null (const)
-  callee -4:28 EntryFacts.isEmpty -> @EntryFacts.isEmpty
+  callee -4:44 EntryFacts.isEmpty -> @EntryFacts.isEmpty
   local -1:9 params: Local | null[] (const)
   callee -1:18 parameterLocals -> @parameterLocals
 function bodyOf(tables: RangeTables, bodies: RangeBody[], sig: FunctionSig): RangeBody | null -> @bodyOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.get
-  pointer tables: size=64 writesThrough=false captured=false
+  pointer tables: size=72 writesThrough=false captured=false
   pointer bodies: size=0 writesThrough=false captured=false
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -188,7 +251,7 @@ function proveCallSiteRanges(contexts: CheckContext[], mode: BuildMode, referenc
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RangeTables.calleesOf
   escaping: reference
-  calls: EntryFacts.isEmpty FunctionSig.body FunctionSig.definedIn RangeBody.constructor RangeTables.add RangeTables.calleesOf RangeTables.clearReturns RangeTables.constructor commitProofs enterUnreachedRoots forceCalls isOpen markSummaries narrowCandidates nish_alloc_struct nish_array_grow openWorldVisible paramsOf retractWarnings settleEntries summarise takesEntryFacts walkWithRanges
+  calls: EntryFacts.isEmpty FunctionSig.body FunctionSig.definedIn RangeBody.constructor RangeTables.add RangeTables.calleesOf RangeTables.clearExits RangeTables.clearReturns RangeTables.constructor callsExits commitProofs enterUnreachedRoots forceCalls isOpen markExits markSummaries narrowCandidates nish_alloc_struct nish_array_grow openWorldVisible paramsOf retractWarnings settleEntries summarise takesEntryFacts walkWithRanges
   pointer contexts: size=0 writesThrough=false captured=false
   pointer mode: size=4 writesThrough=false captured=false passedTo=takesEntryFacts#1 openWorldVisible#0
   stackSites=2 stackLocals=2
@@ -218,27 +281,30 @@ function proveCallSiteRanges(contexts: CheckContext[], mode: BuildMode, referenc
   local +32:9 order: i32[] (const)
   callee +32:17 summarise -> @summarise
   callee +33:3 markSummaries -> @markSummaries
-  callee +34:3 narrowCandidates -> @narrowCandidates
-  local +37:14 body: RangeBody (const)
-  local +38:11 instance: Instantiation | null (const)
-  callee +40:7 forceCalls -> @forceCalls
-  local +44:7 settled: boolean (let)
-  callee +44:17 settleEntries -> @settleEntries
-  callee +45:18 enterUnreachedRoots -> @enterUnreachedRoots
-  callee +46:15 settleEntries -> @settleEntries
-  callee +50:5 RangeTables.clearReturns -> @RangeTables.clearReturns
-  local +59:14 body: RangeBody (const)
-  local +60:11 last: BoundsWalk | null (const)
-  callee +62:7 commitProofs -> @commitProofs
-  callee +63:7 retractWarnings -> @retractWarnings
-  local +66:11 entering: EntryFacts | null (const)
-  local +67:11 known: boolean (const)
-  callee +67:41 EntryFacts.isEmpty -> @EntryFacts.isEmpty
-  callee +68:10 isOpen -> @isOpen
-  local +71:11 walk: BoundsWalk (const)
-  callee +71:18 walkWithRanges -> @walkWithRanges
-  callee +73:7 paramsOf -> @paramsOf
-  callee +83:5 retractWarnings -> @retractWarnings
+  callee +34:3 markExits -> @markExits
+  callee +35:3 narrowCandidates -> @narrowCandidates
+  local +38:14 body: RangeBody (const)
+  local +39:11 instance: Instantiation | null (const)
+  callee +41:7 forceCalls -> @forceCalls
+  local +45:7 settled: boolean (let)
+  callee +45:17 settleEntries -> @settleEntries
+  callee +46:18 enterUnreachedRoots -> @enterUnreachedRoots
+  callee +47:15 settleEntries -> @settleEntries
+  callee +51:5 RangeTables.clearReturns -> @RangeTables.clearReturns
+  callee +52:5 RangeTables.clearExits -> @RangeTables.clearExits
+  local +61:14 body: RangeBody (const)
+  local +62:11 last: BoundsWalk | null (const)
+  callee +64:7 commitProofs -> @commitProofs
+  callee +65:7 retractWarnings -> @retractWarnings
+  local +68:11 entering: EntryFacts | null (const)
+  local +69:11 known: boolean (const)
+  callee +69:41 EntryFacts.isEmpty -> @EntryFacts.isEmpty
+  callee +70:10 isOpen -> @isOpen
+  callee +70:74 callsExits -> @callsExits
+  local +73:11 walk: BoundsWalk (const)
+  callee +73:18 walkWithRanges -> @walkWithRanges
+  callee +75:7 paramsOf -> @paramsOf
+  callee +86:5 retractWarnings -> @retractWarnings
 function enterUnreachedRoots(bodies: RangeBody[]): boolean -> @enterUnreachedRoots
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -252,7 +318,7 @@ function narrowCandidates(tables: RangeTables, bodies: RangeBody[], order: i32[]
   sharedWrite: +0:7
   escaping: reference
   calls: RangeTables.dropCandidate callsUseful isOpen nish_arena_mark nish_arena_release nish_array_grow nish_panic_overflow
-  pointer tables: size=64 writesThrough=false captured=false passedTo=RangeTables.dropCandidate#0
+  pointer tables: size=72 writesThrough=false captured=false passedTo=RangeTables.dropCandidate#0
   pointer bodies: size=0 writesThrough=false captured=false
   pointer order: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -281,18 +347,18 @@ function callsUseful(scan: StoreScan, useful: boolean[]): boolean -> @callsUsefu
 function settleEntries(tables: RangeTables, bodies: RangeBody[], reference: boolean): boolean -> @settleEntries
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: EntryFacts.constructor EntryFacts.isEmpty RangeTables.settleEmpty candidateCalls feedsEntry forceUnseen joinEntryFacts keepReturn nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow paramsOf returnParamsOf sameEntryFacts summaryType touchCallees walkWithRanges widenEntryFacts
-  pointer tables: size=64 writesThrough=true captured=true passedTo=walkWithRanges#3 keepReturn#0 RangeTables.settleEmpty#0
-  pointer bodies: size=0 writesThrough=true captured=false passedTo=feedsEntry#0 candidateCalls#0 forceUnseen#0 keepReturn#1
+  calls: EntryFacts.constructor EntryFacts.isEmpty RangeTables.settleEmpty candidateCalls feedsEntry forceUnseen joinEntryFacts keepExit keepReturn nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow paramsOf returnParamsOf sameEntryFacts summaryType touchCallees walkWithRanges widenEntryFacts
+  pointer tables: size=72 writesThrough=true captured=true passedTo=walkWithRanges#3 keepReturn#0 keepExit#0 RangeTables.settleEmpty#0
+  pointer bodies: size=0 writesThrough=true captured=false passedTo=feedsEntry#0 candidateCalls#0 forceUnseen#0 keepReturn#1 keepExit#1
   stackSites=1 stackLocals=1
-  local -31:9 touched: boolean[] (const)
-  local -30:14 body: RangeBody (const)
-  local -27:7 rounds: i32 (let)
-  local -26:7 changed: boolean (let)
-  local -19:9 walkedAt: i32 (let)
-  local -18:16 body: RangeBody (const)
-  local -14:13 reached: boolean (const)
-  local -13:13 walks: boolean (const)
+  local -32:9 touched: boolean[] (const)
+  local -31:14 body: RangeBody (const)
+  local -28:7 rounds: i32 (let)
+  local -27:7 changed: boolean (let)
+  local -20:9 walkedAt: i32 (let)
+  local -19:16 body: RangeBody (const)
+  local -15:13 reached: boolean (const)
+  local -14:13 walks: boolean (const)
   callee -6:10 feedsEntry -> @feedsEntry
   local +3:15 walk: BoundsWalk (const)
   callee +3:22 walkWithRanges -> @walkWithRanges
@@ -300,35 +366,36 @@ function settleEntries(tables: RangeTables, bodies: RangeBody[], reference: bool
   callee +11:46 candidateCalls -> @candidateCalls
   callee +12:11 summaryType -> @summaryType
   callee +13:11 returnParamsOf -> @returnParamsOf
-  callee +15:9 touchCallees -> @touchCallees
   callee +16:9 touchCallees -> @touchCallees
-  callee +19:9 forceUnseen -> @forceUnseen
-  callee +21:13 keepReturn -> @keepReturn
-  local +27:9 at: i32 (let)
-  local +28:16 body: RangeBody (const)
-  local +34:16 body: RangeBody (const)
-  local +35:13 sites: RangeSite[] | null (const)
-  local +39:18 site: RangeSite (const)
-  local +43:17 callee: RangeBody (const)
-  local +44:17 joined: EntryFacts | null (const)
-  callee +47:36 EntryFacts.isEmpty -> @EntryFacts.isEmpty
-  callee +48:29 joinEntryFacts -> @joinEntryFacts
-  local +54:16 body: RangeBody (const)
-  local +55:13 self: i32 (const)
-  local +56:11 moved: boolean (let)
-  local +67:11 next: EntryFacts | null (let)
-  callee +69:16 new EntryFacts -> @EntryFacts.constructor
-  local +71:13 now: EntryFacts | null (const)
-  callee +73:16 widenEntryFacts -> @widenEntryFacts
-  local +75:13 same: boolean (const)
-  callee +75:53 sameEntryFacts -> @sameEntryFacts
-  callee +80:44 EntryFacts.isEmpty -> @EntryFacts.isEmpty
-  callee +81:11 RangeTables.settleEmpty -> @RangeTables.settleEmpty
+  callee +17:9 touchCallees -> @touchCallees
+  callee +20:9 forceUnseen -> @forceUnseen
+  callee +22:13 keepReturn -> @keepReturn
+  callee +25:13 keepExit -> @keepExit
+  local +31:9 at: i32 (let)
+  local +32:16 body: RangeBody (const)
+  local +38:16 body: RangeBody (const)
+  local +39:13 sites: RangeSite[] | null (const)
+  local +43:18 site: RangeSite (const)
+  local +47:17 callee: RangeBody (const)
+  local +48:17 joined: EntryFacts | null (const)
+  callee +51:36 EntryFacts.isEmpty -> @EntryFacts.isEmpty
+  callee +52:29 joinEntryFacts -> @joinEntryFacts
+  local +58:16 body: RangeBody (const)
+  local +59:13 self: i32 (const)
+  local +60:11 moved: boolean (let)
+  local +71:11 next: EntryFacts | null (let)
+  callee +73:16 new EntryFacts -> @EntryFacts.constructor
+  local +75:13 now: EntryFacts | null (const)
+  callee +77:16 widenEntryFacts -> @widenEntryFacts
+  local +79:13 same: boolean (const)
+  callee +79:53 sameEntryFacts -> @sameEntryFacts
+  callee +84:44 EntryFacts.isEmpty -> @EntryFacts.isEmpty
+  callee +85:11 RangeTables.settleEmpty -> @RangeTables.settleEmpty
 function candidateCalls(bodies: RangeBody[], body: RangeBody): i32 -> @candidateCalls
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
   pointer bodies: size=0 writesThrough=false captured=false
-  pointer body: size=128 writesThrough=false captured=false
+  pointer body: size=136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 count: i32 (let)
   local +1:14 at: i32 (const)
@@ -336,7 +403,7 @@ function feedsEntry(bodies: RangeBody[], body: RangeBody): boolean -> @feedsEntr
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: EntryFacts.isEmpty
   pointer bodies: size=0 writesThrough=false captured=false
-  pointer body: size=128 writesThrough=false captured=false
+  pointer body: size=136 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 callee: i32 (const)
   local +2:13 entering: EntryFacts | null (const)
@@ -353,7 +420,7 @@ function forceCalls(tables: RangeTables, bodies: RangeBody[], callees: FunctionS
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: bodyOf forceCalls nish_panic_index
-  pointer tables: size=64 writesThrough=false captured=false passedTo=bodyOf#0 forceCalls#0
+  pointer tables: size=72 writesThrough=false captured=false passedTo=bodyOf#0 forceCalls#0
   pointer bodies: size=0 writesThrough=false captured=false passedTo=bodyOf#1 forceCalls#1
   pointer callees: size=0 writesThrough=false captured=false passedTo=forceCalls#2
   pointer node: size=40 writesThrough=false captured=false
@@ -368,7 +435,7 @@ function forceUnseen(bodies: RangeBody[], body: RangeBody, seen: RangeSite[], to
   sharedWrite: +0:7
   calls: nish_panic_overflow sawCall
   pointer bodies: size=0 writesThrough=true captured=false
-  pointer body: size=128 writesThrough=false captured=false
+  pointer body: size=136 writesThrough=false captured=false
   pointer seen: size=0 writesThrough=false captured=false passedTo=sawCall#1
   pointer touched: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -395,7 +462,7 @@ function summarise(tables: RangeTables, bodies: RangeBody[]): i32[] -> @summaris
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: CallSummary.constructor RangeTables.setSummary calleesFirst mergeNumbers mergeStrings nish_alloc_struct nish_panic_overflow scanStores
-  pointer tables: size=64 writesThrough=false captured=false passedTo=RangeTables.setSummary#0
+  pointer tables: size=72 writesThrough=false captured=false passedTo=RangeTables.setSummary#0
   pointer bodies: size=0 writesThrough=false captured=false passedTo=calleesFirst#0
   stackSites=0 stackLocals=0
   local -21:14 body: RangeBody (const)
@@ -437,7 +504,7 @@ function StoreScan.constructor(this: StoreScan, ctx: CheckContext, tables: Range
   escaping: ctx known tables
   pointer this: size=88 writesThrough=true captured=false
   pointer ctx: size=448 writesThrough=true captured=true
-  pointer tables: size=64 writesThrough=true captured=true
+  pointer tables: size=72 writesThrough=true captured=true
   pointer known: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function scanStores(node: Node, scan: StoreScan, inArrow: boolean): void -> @scanStores
