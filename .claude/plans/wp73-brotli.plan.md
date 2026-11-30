@@ -9,7 +9,7 @@ stages:
   - id: s1-measure
     title: WP73 S1 — gzip's levels against Brotli's qualities on HttpArena's json-comp bodies, scored by its own formula, ending in a go or no-go
     goal: A bench in bench/brotli scores gzip at DEFLATE_FAST, DEFLATE_DEFAULT and DEFLATE_BEST and the reference Brotli at qualities 0 to 5, with its static dictionary and without, on json-comp's bodies by json-comp's formula, and records a go or no-go with the table in docs/BENCHMARKS.md.
-    verification: node bench/brotli/run.mjs --rounds 5 prints every row decoded back byte for byte, the docs/BENCHMARKS.md table names its machine and commit, the verdict is in docs/wp73-brotli.md §1, and npm run lint, npm run lint:dead and node docs/check-links.mjs pass
+    verification: node bench/brotli/run.mjs --rounds 5 && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js checked
     issue: 2035
     todos:
       - id: s1-bodies
@@ -28,16 +28,19 @@ stages:
         content: Add the table to docs/BENCHMARKS.md and bench/brotli/README.md with machine and commit, and write the verdict into docs/wp73-brotli.md §1 — see S1 — the verdict
         status: pending
       - id: s1-close-out
-        content: On a go, name the qualities and dictionary choice S2 builds; on a no-go, set json-comp's level in docs/wp71-httparena.md and close S2 and S3 as not planned — see S1 — the verdict
+        content: On a go, state in docs/wp73-brotli.md §1 and the PR body the qualities and dictionary choice S2 builds (the lead copies it to S2's issue); on a no-go, set json-comp's level in docs/wp71-httparena.md (the lead closes S2 and S3 as not planned) — see S1 — the verdict
         status: pending
   - id: s2-encoder
     title: WP73 S2 — nish/compress/brotli, an encoder at the qualities S1 picked (only if S1 says go)
     goal: Only if S1 recorded a go, std/compress/brotli.ts compresses into a caller's buffer at the qualities S1 picked, and every output decodes byte for byte under Node's reference decoder.
-    verification: node tests/run.js std_brotli && node bench/brotli/run.mjs --rounds 5 && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node tests/run.js std_brotli && node tests/run.js brotli && node bench/brotli/run.mjs --rounds 5 && node scripts/rfc-specs.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2036
     todos:
+      - id: s2-spec
+        content: Land RFC 7932 spec-first per contracts/README.md — contracts/rfc7932-brotli.json, specs/rfc7932-brotli.md (and its .xml), test/spec/rfc7932-brotli.ts pinning the contract's hash — before the module's code, and run vector's check and mutate on it — see S2 — the encoder
+        status: pending
       - id: s2-module
-        content: Add std/compress/brotli.ts, an RFC 7932 encoder at S1's qualities into a caller-held buffer, with doc comments on every export — see S2 — the encoder
+        content: Add std/compress/brotli.ts, an RFC 7932 encoder at S1's qualities into a caller-held buffer, with doc comments on every export, and add compress/brotli to the stdModuleNames literal in src/std-modules.ts — see S2 — the encoder
         status: pending
       - id: s2-dictionary
         content: Include the static dictionary only if S1's table shows it pays on json-comp's bodies — see S2 — the encoder
@@ -101,6 +104,8 @@ Measure before building. An encoder is a large module (and, with the static dict
 
 ## WP73 S1 — gzip's levels against Brotli's qualities on HttpArena's json-comp bodies, scored by its own formula, ending in a go or no-go
 
+**Owns:** `bench/brotli/**`, `docs/BENCHMARKS.md`, `docs/wp73-brotli.md`, `docs/wp71-httparena.md`, and the generated `tests/self/goldens/checked/**` (bench programs are pinned there)
+
 Spec: [§1](../../docs/wp73-brotli.md#1-measured-first-s1). Nothing in `std/` changes in this stage; it adds `bench/brotli/`, mirroring [`bench/gzip/`](../../bench/gzip/README.md) (a Nish side, a C side, a `run.mjs` that builds both and runs them alternately).
 
 ### S1 — the bodies
@@ -126,9 +131,13 @@ Each row's score is `json-comp`'s formula: rate × (smallest bytes in the table 
 - `bench/brotli/README.md`: how to run it and the same table;
 - [docs/wp73-brotli.md](../../docs/wp73-brotli.md) §1: go or no-go in one line, with the quality (or qualities) S2 builds and whether the static dictionary pays.
 
-On a **go**, the stage's PR names in S2's issue the qualities and the dictionary choice S2 builds. On a **no-go**, gzip's best-scoring level becomes `json-comp`'s, a change to the entry in [docs/wp71-httparena.md](../../docs/wp71-httparena.md) and not to `std/`, and S2 and S3 are closed as not planned with a link to the table.
+On a **go**, the stage's PR body and §1 name the qualities and the dictionary choice S2 builds, and the lead copies them to S2's issue after the merge. On a **no-go**, gzip's best-scoring level becomes `json-comp`'s, a change to the entry in [docs/wp71-httparena.md](../../docs/wp71-httparena.md) and not to `std/`, and the lead closes S2 and S3 as not planned with a link to the table (the worker posts nothing on issues).
 
 ## WP73 S2 — nish/compress/brotli, an encoder at the qualities S1 picked (only if S1 says go)
+
+**Owns:** `std/compress/brotli.ts`, `src/std-modules.ts` (the `stdModuleNames` literal only), `contracts/rfc7932-brotli.json`, `specs/rfc7932-brotli.*`, `test/spec/rfc7932-brotli.ts`, `tests/run.js`, `tests/link/std_brotli*/**`, `bench/brotli/**`, `docs/BENCHMARKS.md`, `docs/wp73-brotli.md`, `docs/guide/using-nish/compression.md`, `docs/guide/using-nish/standard-library.md`, `THIRD_PARTY_NOTICES.md`, `tests/std-panics.json`, and the generated `tests/self/goldens/checked/**`, `docs/reference/**`, `scalar.config.json`
+
+**Starts after S1 merges with a go** (it consumes S1's qualities, dictionary verdict and `bench/brotli/`). The spec-first rule applies: the file cites RFC 7932, so `node scripts/rfc-specs.mjs` refuses it without the contract.
 
 **Built only if WP73 S1 recorded a go.** If S1's verdict is no-go, this issue is closed as not planned with a link to S1's table, and nothing here is built. Spec: [§2](../../docs/wp73-brotli.md#2-the-encoder-nishcompressbrotli-s2).
 
@@ -188,3 +197,12 @@ Spec: [§3](../../docs/wp73-brotli.md#3-br-in-nishnethttp-compress-s3). Waits on
 ## Verification
 
 Each stage's `verification` line, plus the definition of done in [CLAUDE.md](../../CLAUDE.md#definition-of-done): `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, and CI's nine test shards green on the head.
+
+## Acceptance criteria
+
+1. `node bench/brotli/run.mjs --rounds 5` builds a Nish gzip side and a C Brotli side, runs every row (gzip at DEFLATE_FAST/DEFAULT/BEST; Brotli q0–q5, with and without the static dictionary) over json-comp's bodies, and exits non-zero if any output fails to decode back byte for byte.
+2. Each row's score is json-comp's formula, with the rate taken from a measured uncompressed per-request cost plus the row's compression time, and a noise band from the rounds' spread.
+3. `docs/BENCHMARKS.md` carries the table, naming the machine and a commit `main` can reach, and only fields `run.mjs` prints; `bench/brotli/README.md` has the same table and how to run it.
+4. `docs/wp73-brotli.md` §1 states go or no-go in one line, with the quality(ies) and dictionary choice on a go; on a no-go `docs/wp71-httparena.md` names gzip's best-scoring level for json-comp.
+5. Nothing under `std/` or `src/` changes in S1; `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs` pass and CI's `ci-gate` is green.
+6. On a go only: `std/compress/brotli.ts` (spec-first, RFC 7932 contract) encodes into a caller-held buffer at S1's qualities, every output decodes under `zlib.brotliDecompressSync`, a too-small buffer is a `Result` error reached by a `tests/link` negative, and its guide pages and generated reference move with it.
