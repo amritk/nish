@@ -12066,6 +12066,9 @@ const S9_HTTP_PANICS = "http panics become Results"
 /** WP80 S12's release-note words, lower-case after the first word so they match the capitalised subject. */
 const S12_ROUTE_HANDLES = "route handles"
 
+/** WP80 S14's release-note words: an object literal no longer builds a RouteHandle. The change's commit subject carries these words verbatim. */
+const S14_HANDLE_LITERAL = "object literal standing in for a RouteHandle"
+
 /**
  * examples-strict S8c's IR moves, one entry a module the change edits: each
  * names the module's own file, so it covers that module in every program that
@@ -27624,6 +27627,12 @@ const DECLARED = [
     file: "http-compress.ll",
     changelog: S9_HTTP_PANICS,
     why: "the HttpCompressor constructor, compress, compressAnyway and HttpBodyDecoder.decode test their level, length, coding and window as leading caller contracts with one message each, where the reference panics with its own messages, so the module's strings and every function after them move",
+  },
+  {
+    program: "tests/link/net_router_handle_literal/main.ts",
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "a negative test new with this change: RouteHandle gains a method, added, so an object literal shaped like a handle is refused at build time in every position, where the reference's RouteHandle has no methods and the literal builds a handle the router answers for",
   },
 ]
 
