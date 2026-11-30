@@ -1120,8 +1120,28 @@
     },
     "unmeasured": [
       {
+        "module": "std/gpu/buffer.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gpu/context.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gpu/frame.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
+        "module": "std/gpu/pipeline.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
+      {
         "module": "std/gpu/sys.ts",
         "reason": "declares foreign SDL3 and wgpu-native functions, so a --link build needs those libraries, which the runner lacks, and a program that declares foreign functions is not built closed-world (src/visibility.ts)"
+      },
+      {
+        "module": "std/gpu/texture.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
       },
       {
         "module": "std/pair.ts",

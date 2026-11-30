@@ -194,8 +194,8 @@ const builderProblem = (b: RenderPipelineBuilder): string => {
   if (b.blend !== GPU_BLEND_NONE && b.blend !== GPU_BLEND_ALPHA) {
     return "a blend is a GPU_BLEND_* value"
   }
-  const n = b.formats.length
-  if (n > GPU_MAX_ATTRIBUTES || b.offsets.length !== n || b.locations.length !== n) {
+  const n: i32 = toI32(b.formats.length)
+  if (n > GPU_MAX_ATTRIBUTES || toI32(b.offsets.length) !== n || toI32(b.locations.length) !== n) {
     return "a pipeline takes at most GPU_MAX_ATTRIBUTES attributes"
   }
   // The lengths are equal by the test above; the loop reads all three so that

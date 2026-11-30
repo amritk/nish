@@ -597,6 +597,29 @@ const diagnosticsOf = (stdout) =>
 /** One `--json` diagnostic as a report line: `file:line:col CODE message`. */
 const diagnosticLine = (d) => `${d.file}:${d.line}:${d.column} ${d.code} ${d.message}`
 
+/** The names of the values a std/ module exports, read from its `export const|function|class|let` lines. */
+const stdValueExports = (module) =>
+  [...fs.readFileSync(path.join(root, module), "utf8").matchAll(/^export (?:const|function|class|let) ([A-Za-z_]\w*)/gm)].map((m) => m[1])
+
+/**
+ * Writes `file`, a program that imports every value `module` exports and whose
+ * `main` does nothing, and returns its path. The checks that compile each std/
+ * module as the entry go through it for a module whose exports name a handle
+ * class: the entry refuses such an export (NL2827, its exports are C symbols),
+ * while an imported module's exports are built as its importers see them.
+ */
+const stdImporter = (module, file) => {
+  const names = stdValueExports(module)
+  fs.writeFileSync(file, `import { ${names.join(", ")} } from "nish/${module.slice("std/".length, -".ts".length)}"\nexport const main = (): void => {}\n`)
+  return file
+}
+
+/** Whether a `--json` compile was refused, and only for an entry export that names a handle class (NL2827). */
+const refusedForHandleExport = (result) => {
+  const errors = diagnosticsOf(result.stdout).filter((d) => d.severity === "error")
+  return result.status !== 0 && errors.length > 0 && errors.every((d) => d.code === "NL2827")
+}
+
 /**
  * Every module of the library under `dir` (`std/` by default), at any depth, as
  * `std/<path>` with `/` separators, sorted. Recursive because a module may live in
@@ -6993,21 +7016,23 @@ if (dealtHere("performance")) {
   const gateRuns = gateSources.flatMap((source) => ["i32", "f64"].map((mode) => ({ source, mode })))
   // An opt-out example names `--allow-panics` on its `// smoke: args` line;
   // the gate builds it as that line does, and every other one strict.
-  const gateResults = await pool(gateRuns, defaultJobs(), ({ source, mode }) =>
-    spawnAsync(
-      NISH,
-      withAllowPanics(NISH, [
-        source,
-        ...optOutArgs(source),
-        "-o",
-        `${path.join(buildDir, "perf_gate", mode, source.replace(/[/.]/g, "_"))}/`,
-        "--number-mode",
-        mode,
-        "--json",
-      ]),
-      { cwd: root, encoding: "utf8" }
-    )
-  )
+  // A std/ module whose exports name a handle class cannot be the entry
+  // (NL2827), so it is gated through a program that imports its exports, and
+  // its own warnings are still the ones read.
+  const gateResults = await pool(gateRuns, defaultJobs(), async ({ source, mode }) => {
+    const out = path.join(buildDir, "perf_gate", mode, source.replace(/[/.]/g, "_"))
+    const compile = (entry) =>
+      spawnAsync(NISH, withAllowPanics(NISH, [entry, ...optOutArgs(source), "-o", `${out}/`, "--number-mode", mode, "--json"]), {
+        cwd: root,
+        encoding: "utf8",
+      })
+    const direct = await compile(source)
+    if (!source.startsWith("std/") || !refusedForHandleExport(direct)) {
+      return direct
+    }
+    fs.mkdirSync(out, { recursive: true })
+    return compile(stdImporter(source, path.join(out, "importer.ts")))
+  })
   for (const [at, { source, mode }] of gateRuns.entries()) {
     const result = gateResults[at]
     const diagnostics = diagnosticsOf(result.stdout)
@@ -7404,14 +7429,19 @@ if (dealtHere("stdPanics")) {
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts") && fs.existsSync(path.join(root, f)))
   const sweepDir = path.join(buildDir, "std_panics")
   fs.rmSync(sweepDir, { recursive: true, force: true })
-  const runs = await pool(modules, defaultJobs(), (module, at) => {
+  const runs = await pool(modules, defaultJobs(), async (module, at) => {
     const out = path.join(sweepDir, String(at))
     fs.mkdirSync(out, { recursive: true })
     // --allow-panics: the sweep counts sites, so it must build the module that has them
-    return spawnAsync(NISH, withAllowPanics(NISH, [module, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`]), {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const compile = (entry) =>
+      spawnAsync(NISH, withAllowPanics(NISH, [entry, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`, "--json"]), {
+        cwd: root,
+        encoding: "utf8",
+      })
+    const direct = await compile(module)
+    // A module whose exports name a handle class cannot be the entry (NL2827);
+    // a program that imports its exports reports the module's own sites.
+    return refusedForHandleExport(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
   })
   const unreported = []
   const reports = []
@@ -7426,7 +7456,7 @@ if (dealtHere("stdPanics")) {
   const { sites, obligations: obligationSites } = stdPanicSites(reports)
   const obligations = obligationCounts(obligationSites.values())
   check(
-    `std-panics: each of the ${modules.length} git-tracked std/ modules compiles as a root and reports its panic sites`,
+    `std-panics: each of the ${modules.length} git-tracked std/ modules compiles as a root (one whose exports name a handle class, through a program that imports them) and reports its panic sites`,
     modules.length > 0 && unreported.length === 0,
     unreported.join("\n")
   )
@@ -7689,11 +7719,8 @@ if (dealtHere("stdPanics")) {
     const closedDir = path.join(sweepDir, "closed")
     fs.mkdirSync(closedDir, { recursive: true })
     const wrappers = modules.map((module, at) => {
-      const names = [...fs.readFileSync(path.join(root, module), "utf8").matchAll(/^export (?:const|function|class|let) ([A-Za-z_]\w*)/gm)].map(
-        (m) => m[1]
-      )
-      const main = path.join(closedDir, `${at}.ts`)
-      fs.writeFileSync(main, `import { ${names.join(", ")} } from "nish/${module.slice("std/".length, -".ts".length)}"\nexport const main = (): void => {}\n`)
+      const names = stdValueExports(module)
+      const main = names.length === 0 ? path.join(closedDir, `${at}.ts`) : stdImporter(module, path.join(closedDir, `${at}.ts`))
       return { module, at, main, names }
     })
     const builds = wrappers.flatMap((w) => ["open", "closed"].map((mode) => ({ ...w, mode })))
@@ -12840,7 +12867,8 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // The modules a counted program must reach itself, never by an exemption.
   const COVERAGE_REQUIRED = ["std/regex.ts", "std/collections.ts"]
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
-  const EXEMPT_LINES = 42
+  // A new module no counted run can reach (std/gpu's, which need a GPU device) raises it with its line.
+  const EXEMPT_LINES = 47
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
