@@ -1,10 +1,10 @@
 ---
-name: WP67 — Failure, the built-in error type, and every error keeps its cause chain
-overview: Nish errors are Result values, and today a conversion drops the original, std flattens causes into text, and expect prints only its own message. WP67 adds Failure, one built-in error type every program can use — a typed code, a message, a public or internal visibility, the call site's location, key-value context and a read-only cause chain — with wrap, r.context, chain queries, a log serializer and a masked client form; expect prints every link; and a conversion that drops the failure it converts is a compile error.
+name: WP67 — TypeScript's Error as the base, Failure as the error everyone uses, and every error keeps its cause chain
+overview: Nish errors are Result values, and today a conversion drops the original, std flattens causes into text, expect prints only its own message, and TypeScript's Error is refused. WP67 makes Error the built-in base every error class implements (name, message, cause), adds Failure, a built-in class that implements Error with a typed code, visibility, location, context and a read-only cause chain, plus wrap, r.context, findCause, a log serializer and a masked client form; expect prints every link; and a conversion that drops the failure it converts is a compile error.
 stages:
   - id: s0-proposal
     title: S0 — the WP67 proposal (docs only)
-    goal: docs/wp67-error-causes.md and docs/roadmap/wp67-error-causes.md exist, every claim checked against main, the std and guard-hit inventories recorded, preconditions P1 to P11 answered, decisions D1 to D12 recorded.
+    goal: docs/wp67-error-causes.md and docs/roadmap/wp67-error-causes.md exist, every claim checked against main, the std and guard-hit inventories recorded, preconditions P1 to P12 answered, decisions D1 to D14 recorded.
     verification: npm run lint && node docs/check-links.mjs
     todos:
       - id: inventory-sites
@@ -14,68 +14,77 @@ stages:
         content: Count where the S6 guard would fire in std/, examples/, tests/cases, tests/link and the docs/guide snippets — see S0 — the proposal
         status: pending
       - id: check-preconditions
-        content: Answer preconditions P1 to P11 and name the stage that lifts any that fail — see S0 — the proposal
+        content: Answer preconditions P1 to P12, choose the class tag's form for P3, and name the stage that lifts any that fail — see S0 — the proposal
         status: pending
       - id: design-note
-        content: Write docs/wp67-error-causes.md with the error-type rule, the Failure surface, the TypeScript-sketch mapping table, the chain rendering, the expect format, the guard, std adoption, the compiler stage and D1 to D12 — see S0 — the proposal
+        content: Write docs/wp67-error-causes.md with the Error base, the error-type rule, the Failure surface, the TypeScript-sketch mapping table, the class tag, the chain rendering, the expect format, the guard, std adoption, the compiler stage and D1 to D14 — see S0 — the proposal
         status: pending
       - id: roadmap-page
         content: Write docs/roadmap/wp67-error-causes.md (stages S1 to S8 unticked) plus its docs/roadmap/index.md rows, scalar.config.json route and docs/MASTER_PLAN.md and docs/README.md rows — see S0 — the proposal
         status: pending
   - id: s1-failure-core
-    title: S1 — the error-type rule and the Failure core
-    goal: The error-type rule is enforced with two new codes; Failure with code, message, visibility, location and a read-only cause exists; Failure.internal, Failure.public, Failure.from, wrap, wrapPublic and r.context build one and keep the original as the cause.
-    verification: node tests/run.js failure_ && node tests/run.js res_context && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint, each summary read for a nonzero case count
+    title: S1 — the Error base, the error-type rule and the Failure core
+    goal: Error is a built-in interface (name, message, cause) that classes implement and new Error builds; the error-type rule is enforced with two new codes; Failure implements Error with readonly code, visibility and location; Failure.internal, Failure.public, Failure.from, wrap, wrapPublic and r.context build one and keep the original as the cause.
+    verification: node tests/run.js error_base && node tests/run.js failure_ && node tests/run.js res_context && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint, each summary read for a nonzero case count
     todos:
+      - id: error-interface
+        content: Make Error a built-in interface in the checker with the prefix name, message, cause (Error or null), so a class that implements Error is checked as WP25's prefix and widens to Error with no copy — see S1 — the Error base and the Failure core
+        status: pending
+      - id: new-error
+        content: Lower new Error(message) and new Error(message, { cause }) as a builtin constructor, the options literal typed from context and the cause any error type widened to Error — see S1 — the Error base and the Failure core
+        status: pending
       - id: lang-rule
-        content: Add the error-type and cause-field rule and the Failure core surface to docs/LANGUAGE.md under Result and error handling — see S1 — the rule and the Failure core
+        content: Add the Error base, the error-type rule and the Failure core surface to docs/LANGUAGE.md under Result and error handling, and drop Error from its refused names — see S1 — the Error base and the Failure core
         status: pending
       - id: rule-codes
-        content: Add the two new codes to src/codes.ts (cause field of a non-error type, a Failure conversion or chain builtin on a non-error type), each with a tests/link negative and expected.err — see S1 — the rule and the Failure core
+        content: Add the two new codes to src/codes.ts (an error builtin or Failure conversion on a non-error type, a findCause type argument that does not implement Error), each with a tests/link negative and expected.err — see S1 — the Error base and the Failure core
         status: pending
       - id: failure-type
-        content: Declare Failure, FailureCode and FailureField in runtime/nish.d.ts with a doc comment per member and place them where P6 decides, with any layout in src/runtime.ts and its runtime/nish.h twin — see S1 — the rule and the Failure core
+        content: Declare Failure, FailureCode and FailureField in runtime/nish.d.ts with a doc comment per member and place them where P6 decides, with any layout in src/runtime.ts and its runtime/nish.h twin — see S1 — the Error base and the Failure core
         status: pending
       - id: failure-readonly
-        content: Refuse every assignment to a Failure field in the checker, as a Result is refused, and refuse new Failure(...) in favour of the factories — see S1 — the rule and the Failure core
+        content: Declare every Failure field readonly and refuse new Failure(...) in favour of the factories — see S1 — the Error base and the Failure core
         status: pending
       - id: failure-location
-        content: Record the call site of each factory, wrap and context call as a constant module-relative file colon line colon column string — see S1 — the rule and the Failure core
+        content: Record the call site of each factory, wrap and context call as a constant module-relative file colon line colon column string — see S1 — the Error base and the Failure core
         status: pending
       - id: failure-factories
-        content: Add Failure.internal, Failure.public and Failure.from(e, code, message) as members of the built-in Failure, converting any error type link by link — see S1 — the rule and the Failure core
+        content: Add Failure.internal, Failure.public and Failure.from(e, code, message) as members of the built-in Failure, keeping e as the cause — see S1 — the Error base and the Failure core
         status: pending
       - id: failure-wrap
-        content: Add e.wrap(code, message) and e.wrapPublic(code, message), each a new Failure whose cause is e with its code erased to text — see S1 — the rule and the Failure core
+        content: Add e.wrap(code, message) and e.wrapPublic(code, message), each a new Failure whose cause is e widened to Error — see S1 — the Error base and the Failure core
         status: pending
       - id: context-method
-        content: Add r.context(message) and r.context(code, message) to the Result surface beside expect in src/result.ts and src/emit-result.ts, allocating only on the error arm — see S1 — the rule and the Failure core
+        content: Add r.context(message) and r.context(code, message) to the Result surface beside expect in src/result.ts and src/emit-result.ts, allocating only on the error arm — see S1 — the Error base and the Failure core
         status: pending
       - id: s1-emit-ts
-        content: Give Failure and r.context an --emit-ts lowering through walk.typeAt, with runtime/nish.mjs defining Failure as a subclass of Error whose cause is the native one — see S1 — the rule and the Failure core
+        content: Give Error, Failure and r.context an --emit-ts lowering through walk.typeAt, new Error as the native Error and runtime/nish.mjs defining Failure as a subclass of Error with the native cause — see S1 — the Error base and the Failure core
         status: pending
       - id: s1-cases
-        content: Add tests/cases/failure_core_* and res_context_* with .ll goldens, llvm-as and .out, and register them with node tests/differential/goldens.js --update — see Tests
+        content: Add tests/cases/error_base_*, failure_core_* and res_context_* with .ll goldens, llvm-as and .out, and register them with node tests/differential/goldens.js --update — see Tests
         status: pending
       - id: s1-docs
-        content: Add the IR cookbook entries and a docs/guide section, and regenerate docs/reference with node scripts/gen-reference.mjs — see S1 — the rule and the Failure core
+        content: Add the IR cookbook entries and a docs/guide section, and regenerate docs/reference with node scripts/gen-reference.mjs — see S1 — the Error base and the Failure core
         status: pending
   - id: s2-context-queries
-    title: S2 — context, timestamp and chain queries
-    goal: A Failure carries key-value context added with withContext, an opt-in creation time stamped by withTime (D9), and answers hasCode and findCode across its whole chain.
-    verification: node tests/run.js failure_context && node tests/run.js failure_query && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check
+    title: S2 — the class tag, context, timestamp and chain queries
+    goal: An error object carries the class tag P3 chose; a Failure carries key-value context added with withContext and an opt-in creation time stamped by withTime (D9); hasCode and findCause answer across the whole chain.
+    verification: node tests/run.js error_tag && node tests/run.js failure_context && node tests/run.js failure_query && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check
     todos:
+      - id: error-tag
+        content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-class.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see S2 — the class tag, context, timestamp and queries
+        status: pending
       - id: with-context
-        content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see S2 — context, timestamp and queries
+        content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see S2 — the class tag, context, timestamp and queries
         status: pending
       - id: failure-time
-        content: Add e.withTime(), returning a new Failure stamped with Date.now(), so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see S2 — context, timestamp and queries
+        content: Add e.withTime(), returning a new Failure stamped with Date.now(), so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see S2 — the class tag, context, timestamp and queries
         status: pending
       - id: has-find-code
-        content: Add e.hasCode(code) and e.findCode(code), walking the head and every cause link by code text, stopping after 64 links — see S2 — context, timestamp and queries
+        content: Add e.hasCode(code) over every Failure link and findCause<C>(e) returning the first link of class C or null, both walking with the D4 cycle check and 64-link cap — see S2 — the class tag, context, timestamp and queries
         status: pending
       - id: s2-cases
-        content: Add tests/cases/failure_context_* and failure_query_* with goldens, plus the emit-ts lowering of each method — see Tests
+        content: Add tests/cases/error_tag_*, failure_context_* and failure_query_* with goldens, plus the emit-ts lowering of each — see Tests
         status: pending
   - id: s3-render
     title: S3 — rendering a failure for people, logs and clients
@@ -86,13 +95,13 @@ stages:
         content: Declare errorChain and errorText in runtime/nish.d.ts, check them in src/builtins.ts, list them in src/capabilities.ts and lower them per E in src/emit-builtins.ts — see S3 — rendering
         status: pending
       - id: log-json
-        content: Add e.toLogJson() writing code, message, visibility, location, time when stamped, context and the cause array as one JSON object, every string JSON-escaped — see S3 — rendering
+        content: Add e.toLogJson() writing name, code, message, visibility, location, time when stamped, context and the cause array as one JSON object, every string JSON-escaped — see S3 — rendering
         status: pending
       - id: to-public
         content: Add e.toPublic() and e.toPublicJson(), giving the code and message of a public head and INTERNAL with a fixed message otherwise, never context, location or a cause — see S3 — rendering
         status: pending
       - id: chain-cap
-        content: Stop every walk after 64 links and end it with a truncation line (D4) — see S3 — rendering
+        content: Stop every walk at a link already visited or after 64 links and end it with a truncation line (D4) — see S3 — rendering
         status: pending
       - id: chain-escape
         content: Escape C0 controls and DEL in each errorText link and add the docs/security record and its docs/security/README.md row, citing the check that fails without each bound — see S3 — rendering
@@ -129,13 +138,13 @@ stages:
         content: Replace the flattened strings at std/crypto/bcrypt.ts:2005 and std/regex.ts:4968 with errors that carry the original — see S5 — std keeps every cause
         status: pending
       - id: std-other-classes
-        content: Give SqliteError and ShmError a cause only where S0 found an underlying failure, and leave PgError alone unless S0 found a site — see S5 — std keeps every cause
+        content: Make FetchError, SqliteError, PgError and ShmError take the shape D12 settles, with a cause only where S0 found an underlying failure — see S5 — std keeps every cause
         status: pending
       - id: std-records
-        content: Update the docs/security records whose scope names fetch, bcrypt, regex, sqlite and shm, and their README rows — see S5 — std keeps every cause
+        content: Update the docs/security records whose scope names fetch, bcrypt, regex, sqlite, postgres and shm, and their README rows — see S5 — std keeps every cause
         status: pending
       - id: std-regen
-        content: Regenerate docs/reference and the checked goldens, add DECLARED entries for moved IR, and add one case per module that shows the chain reaching the original — see S5 — std keeps every cause
+        content: Regenerate docs/reference, the checked goldens and the moved std line pins, add DECLARED entries for moved IR, and add one case per module that shows the chain reaching the original — see S5 — std keeps every cause
         status: pending
   - id: s6-guard
     title: S6 — the guard against a dropped cause
@@ -153,11 +162,11 @@ stages:
         status: pending
   - id: s7-guide
     title: S7 — the user guide and the agents' idiom
-    goal: docs/guide/language/errors.md teaches Failure for applications, typed causes for libraries, the chain, logging and the client form, and the guard, and its ConfigError.BadPort example keeps its cause.
+    goal: docs/guide/language/errors.md teaches Error and implements for library errors, Failure for applications, the chain, logging and the client form, and the guard, and its ConfigError.BadPort example keeps its cause.
     verification: node tests/run.js guide && node docs/check-links.mjs && npm run lint
     todos:
       - id: guide-page
-        content: Rewrite Passing a failure up in docs/guide/language/errors.md, add a Failure section and the docs/AI.md idiom — see S7 — the guide
+        content: Rewrite Passing a failure up in docs/guide/language/errors.md, add Error and Failure sections and the docs/AI.md idiom — see S7 — the guide
         status: pending
       - id: roadmap-tick
         content: Tick each stage on docs/roadmap/wp67-error-causes.md in the PR that lands it — see S7 — the guide
@@ -174,20 +183,21 @@ stages:
         content: List every src/ site that converts one Result error into another — see S8 — the compiler
         status: pending
       - id: self-adopt
-        content: Keep the cause at every listed site (context, wrap or a cause field), then turn the guard on for src/ — see S8 — the compiler
+        content: Keep the cause at every listed site (context, wrap or a class that implements Error), then turn the guard on for src/ — see S8 — the compiler
         status: pending
 ---
 
-# WP67 — Failure, the built-in error type, and every error keeps its cause chain
+# WP67 — TypeScript's Error as the base, Failure as the error everyone uses, and every error keeps its cause chain
 
 ## Context
 
-Nish has no `Error`, no `throw` and no `try` ([`docs/LANGUAGE.md`](../../docs/LANGUAGE.md), "Result and error handling"). A failure is the `E` of a `Result<T, E>`: a `string`, an enum or a class. The language also has:
-- no inheritance (`reject_cls_extends`);
+Nish has no `throw` and no `try` ([`docs/LANGUAGE.md`](../../docs/LANGUAGE.md), "Result and error handling"). A failure is the `E` of a `Result<T, E>`: a `string`, an enum or a class. The language also has:
+- no `Error`: the seed refuses it with "Unsupported type reference `Error`", although [`tsconfig.json`](../../tsconfig.json) targets `"lib": ["ES2022"]`, so `npm run check` already knows `Error` with `cause`;
+- no inheritance: `extends` and `super` were removed in WP25 ([`docs/wp25-inheritance.md`](../../docs/wp25-inheritance.md), commit `bd0440a8`), and `implements` became a **prefix** check, so a class's first fields are the interface's and widening reuses the pointer;
+- `readonly` class fields, assignable only in the constructor (LANGUAGE.md, Classes);
 - no `unknown`;
 - no string literal types (NL1053; a string enum is the closed set);
 - no `static` members (LANGUAGE.md, Classes);
-- no `readonly` class fields;
 - no dynamic dispatch yet (WP60, issue 1872, open).
 
 Reading the clock is a capability (`CAP_CLOCK`, [`src/capabilities.ts`](../../src/capabilities.ts)). So there is no shared error type for every program to use, ES2022's `Error.cause` has nothing to attach to, and causes are lost in three places:
@@ -200,19 +210,28 @@ Reading the clock is a capability (`CAP_CLOCK`, [`src/capabilities.ts`](../../sr
 
 `orReturn()` already passes an error through unchanged, so a propagated chain stays intact. Causes are lost only at a conversion, because conversion is awkward. `orReturn()` needs the caller's error type to match, so every mismatch is a hand-written `isErr()` branch, and in that branch dropping the original is the easiest thing to type.
 
-The owner asked for one built-in error type that every program uses. It must be extensible and customisable, and it must carry everything a failure needs: a typed code, a message, the cause, structured context, a public or internal visibility, a timestamp and a location. It also needs factories, fluent enrichment, chain queries, a log serializer and a masked client form. This revision of WP67 takes that request in. Before it, WP67 planned a minimal `Failure`: a message, a cause and an `i32` code.
+The owner asked for one built-in error type that every program uses. It must be extensible and customisable, and it must carry everything a failure needs: a typed code, a message, the cause, structured context, a public or internal visibility, a timestamp and a location. It also needs factories, fluent enrichment, chain queries, a log serializer and a masked client form. The owner also asked that it build on TypeScript's own `Error`, so a Nish error reads as TypeScript to anyone who knows TypeScript. This revision of WP67 takes both in.
 
 ## Approach
 
-Make keeping the cause the easy path, then make dropping it an error. This is the split Rust settled on: libraries keep typed errors, and applications use one general error with context.
+Make TypeScript's `Error` the base every error shares, make keeping the cause the easy path, then make dropping it an error. This is the split Rust settled on: libraries keep typed errors, and applications use one general error with context.
 
-1. **Applications use `Failure`.** It is built in: no import and no declaration. Every application can return `Result<T, Failure<MyCode>>` and get code, message, location, context and chain for free.
-2. **Libraries may keep typed errors.** A library can keep an error class with structured fields and a statically typed `cause`. Any such class meets the structural error-type rule, so `Failure.from`, `r.context` and the chain builtins accept it without loss.
-3. **`r.context(...)` and `e.wrap(...)` convert and keep the original.** Converting and propagating become one line, with nothing to drop:
+1. **`Error` is the base, reached by `implements` (D14).** `Error` becomes a built-in interface with the prefix `name`, `message`, `cause`. Any class that `implements Error` declares those three as its first fields, then its own. That is how an error is extensible and customisable: its own fields, its own constructor, and the shared prefix every tool reads. `new Error(message, { cause })` works as in TypeScript.
+2. **Applications use `Failure`.** It is a built-in class that `implements Error`: no import and no declaration. Every application can return `Result<T, Failure<MyCode>>` and get code, message, location, context and chain for free.
+3. **Libraries keep typed errors.** A library error is a class that `implements Error`, with structured fields and a `cause`. `Failure.from`, `r.context`, `findCause` and the chain builtins accept it without loss.
+4. **`r.context(...)` and `e.wrap(...)` convert and keep the original.** Converting and propagating become one line, with nothing to drop:
    ```ts
    const port = parsePort(text).context(ConfigCode.BadPort, "parsing the port").orReturn();
    ```
-4. **Any other conversion must keep the cause, or it does not compile** (S6, D2). The diagnostic's fix is `.context(...)`.
+5. **Any other conversion must keep the cause, or it does not compile** (S6, D2). The diagnostic's fix is `.context(...)`.
+
+### Why `implements`, not `extends`
+
+`extends` was removed in WP25 because it bought a field prefix and member reuse but never polymorphism: dispatch is static, so a method called through the base ran the base's body. `implements` kept the prefix. For an error that is all a base is for: `name`, `message` and `cause` at the same offsets in every error, so one walk reads any chain. The two things `implements` cannot give are recovered without inheritance:
+- **Which class a link is.** Once a `Failure` is widened to an `Error` link, its code, context and location are behind the prefix. A *class tag* on each error object (P3, S2) lets `findCause<C>`, `hasCode` and the renderers recover the class. It is a closed-world identity check, not a vtable: no method is dispatched through it.
+- **Member reuse.** `Failure`'s builders are built in, and a library class writes its own constructor.
+
+Under tsc, a class that `implements Error` is a valid `Error`: `cause: Error | null` is assignable to lib's `cause?: unknown`, and `stack?` is optional. So `npm run check`, `--emit-ts` output and native Nish agree on every program. `extends Error` comes back only if WP60 brings dynamic dispatch and a later WP revisits inheritance.
 
 ### From the TypeScript sketch to Nish
 
@@ -220,53 +239,78 @@ The request was sketched as a TypeScript class that extends `Error`. Each part m
 
 | Sketch | In Nish | Why |
 | --- | --- | --- |
-| A generic class `<TCode extends string>` that extends `Error` | `Failure<C>`, built in. `C` is a string enum. `Failure` with no argument is `Failure<FailureCode>`, and `FailureCode` has one member, `Internal = "INTERNAL"` | There are no literal types (NL1053), so a string enum is the closed, switchable code set, and a `switch` on `e.code` is exhaustive. No default type argument exists, so the checker special-cases the bare name (P8) |
-| Extends `Error`, for tooling | Under `--emit-ts`, `runtime/nish.mjs` defines `Failure` as a subclass of `Error` whose `cause` is the native one, so Node, `util.inspect` and Sentry see a real `Error` | Native Nish has no inheritance, and its tooling is `toLogJson` (S3) |
-| Readonly fields; builders return a new instance | The checker refuses every assignment to a `Failure` field, as it does for a `Result`. `withContext`, `wrap` and `context` return a new `Failure`, and allocate only on the error path | Nish has no `readonly` fields, but a built-in type can enforce it. A cause chain that can never be reassigned can never loop (D4) |
-| `code: TCode` | `code: C` | — |
-| `message: string` | `message: string` | — |
-| `cause: unknown` | `cause: Failure<string> \| null`. A link keeps its code as text, so a `Failure<DbCode>` under a `Failure<CheckoutCode>` keeps everything except its enum type | There is no `unknown` and no existential type. Erasing a link's code to text is what lets one chain hold failures from many modules (P1, P8) |
-| `context: Record<string, unknown>` | `context: readonly FailureField[]`, where `FailureField` is `{ key: string; value: string }`, kept in insertion order | There is no `unknown`. A template literal turns any value into a string. Order is kept, and a repeated key is kept beside the first, which answers "preserve both" (D10) |
-| `visibility: 'public' \| 'internal'` | `public: boolean`. It is `false` unless the failure was made by `Failure.public` or `wrapPublic` | The only fail-closed default is internal |
+| A generic class `<TCode extends string>` that extends `Error` | `class Failure<C> implements Error`, built in. `C` is a string enum. `Failure` with no argument is `Failure<FailureCode>`, and `FailureCode` has one member, `Internal = "INTERNAL"` | `extends` is refused (WP25); `implements` gives the same prefix and the same widening (D14). There are no literal types (NL1053), so a string enum is the closed, switchable code set, and a `switch` on `e.code` is exhaustive. No default type argument exists, so the checker special-cases the bare name (P8) |
+| Extends `Error`, for tooling | Under `--emit-ts`, `new Error` is the native `Error` and `runtime/nish.mjs` defines `Failure` as a subclass of `Error` with the native `cause`, so Node, `util.inspect` and Sentry see a real `Error` | Native Nish tooling is `toLogJson` (S3) and `expect`'s chain (S4) |
+| Readonly fields; builders return a new instance | Every `Failure` field is `readonly`, and `new Failure(...)` is refused in favour of the factories. `withContext`, `wrap` and `context` return a new `Failure`, and allocate only on the error path | Nish has `readonly` fields. A chain of `Failure` links can never be reassigned, so it can never loop. A user class's `cause` may still be mutable (D4) |
+| `name` | `readonly name: string`, `"Failure"` on every `Failure` | The first field of the `Error` prefix |
+| `code: TCode` | `readonly code: C` | — |
+| `message: string` | `readonly message: string` | — |
+| `cause: unknown` | `readonly cause: Error \| null`. A link is any class that implements `Error`, a `new Error`, or a `Failure` of any code, widened with no copy | There is no `unknown`. `Error` is the one type every link shares; the class tag recovers the rest (P3) |
+| `context: Record<string, unknown>` | `readonly context: readonly FailureField[]`, where `FailureField` is `{ key: string; value: string }`, kept in insertion order | There is no `unknown`. A template literal turns any value into a string. Order is kept, and a repeated key is kept beside the first, which answers "preserve both" (D10) |
+| `visibility: 'public' \| 'internal'` | `readonly public: boolean`. It is `false` unless the failure was made by `Failure.public` or `wrapPublic` | The only fail-closed default is internal (D11) |
 | `timestamp: string`, captured at creation | Opt-in (D9). `e.withTime()` returns a new `Failure` stamped with `Date.now()`, and `toLogJson` writes it as ISO-8601 UTC. An unstamped failure has no time | Reading the clock is `CAP_CLOCK`. Stamping every failure would give that capability to every program that builds one |
-| `location`, parsed from `stack` | `location: string`: the call site of the factory, `wrap` or `context` call, as `src/users.ts:42:15` relative to the package root. It is a constant, so there is no stack walk and no runtime cost, as with Rust's `#[track_caller]` | There is no stack. The compiler knows the site (P9) |
+| `location`, parsed from `stack` | `readonly location: string`: the call site of the factory, `wrap` or `context` call, as `src/users.ts:42:15` relative to the package root. It is a constant, so there is no stack walk and no runtime cost, as with Rust's `#[track_caller]` | There is no stack. The compiler knows the site (P9) |
 | `captureStackTrace`, `setPrototypeOf` | Not needed | There is no prototype chain to fix, and the location is exact at compile time |
-| The static factories `internal` / `public(code, message, cause?)` | `Failure.internal(code, message)` and `Failure.public(code, message)` | Built-in members, the way `Date.now()` is. A user class still has no `static` |
-| The static `fromUnknown(e, code, message)` | `Failure.from(e, code, message)`, for `e` of any error type. It is monomorphised per type, and each link is converted on the way in | There is no `unknown` or `catch`. The error types are known statically |
+| The static factories `internal` / `public(code, message, cause?)` | `Failure.internal(code, message)` and `Failure.public(code, message)` | Built-in members, the way `Date.now()` is. A user class still has no `static` (P7) |
+| The static `fromUnknown(e, code, message)` | `Failure.from(e, code, message)`, for `e` of any error type, kept as the cause | There is no `unknown` or `catch`. The error types are known statically |
 | `withContext(data)` | `e.withContext(key, value)`, one pair a call, chainable | There are no object maps of `unknown` |
 | `wrap(code, message, visibility?)` | `e.wrap(code, message)` and `e.wrapPublic(code, message)` | A bare boolean argument is unreadable at the call |
-| `hasCode(code)` | `e.hasCode(code: string)`, true when the head or any link has the code text | — |
-| `findCause(ctor)` | `e.findCode(code): Failure<string> \| null`, which returns the link and its context. Finding a link by class is out of scope | There are no runtime types (Out of scope) |
-| `toLogObject()` | `e.toLogJson(): string`, one JSON object with the cause chain as an array | No circular-reference guard is needed: fields are strings and the chain cannot loop. The 64-link cap still applies (D4) |
+| `hasCode(code)` | `e.hasCode(code: string)`, true when the head or any `Failure` link has the code text | Codes are text below the head; the class tag finds the `Failure` links |
+| `findCause(ctor)` | `findCause<C>(e): C \| null`, a builtin with an explicit type argument, for `C` any class that implements `Error` | There is no class value to pass, so the class is the type argument, which the checker supports (LANGUAGE.md, explicit type arguments) and the class tag answers (P11) |
+| `toLogObject()` | `e.toLogJson(): string`, one JSON object with the cause chain as an array | Fields are strings and the walk stops at a visited link or after 64 (D4) |
 | `toClientResponse()` | `e.toPublic(): PublicFailure { code; message }` and `e.toPublicJson()`. An internal head gives `INTERNAL` / `An unexpected error occurred` | Only the head's visibility counts, so wrapping a public failure in an internal one masks it |
 
 ### The surface, sketched
 
 ```ts
 // Built in, no import. Shapes only: P6 decides where the bodies live.
+interface Error {                    // TypeScript's own, as Nish sees it (P1)
+  name: string;
+  message: string;
+  cause: Error | null;
+}
+// new Error(message) and new Error(message, { cause }) are built in (P2).
+
 enum FailureCode { Internal = "INTERNAL" }
 
-class FailureField { key: string; value: string; }
+class FailureField { readonly key: string; readonly value: string; }
 
-class Failure<C> {                 // C: a string enum, or string for a cause link
-  code: C;                         // every field: assignment refused (S1)
-  message: string;
-  public: boolean;
-  location: string;                // "src/users.ts:42:15"
-  context: readonly FailureField[];
-  cause: Failure<string> | null;
-  time: f64 | null;                // unix ms, set only by withTime (D9; representation per P10)
+class Failure<C> implements Error {  // C: a string enum, or string
+  readonly name: string;             // "Failure"
+  readonly message: string;
+  readonly cause: Error | null;      // the Error prefix ends here
+  readonly code: C;
+  readonly public: boolean;
+  readonly location: string;         // "src/users.ts:42:15"
+  readonly context: readonly FailureField[];
+  readonly time: f64 | null;         // unix ms, set only by withTime (D9; representation per P10)
 
   // Failure.internal(code, message), Failure.public(code, message), Failure.from(e, code, message)
   withContext(key: string, value: string): Failure<C>;
-  withTime(): Failure<C>;          // reads the clock: CAP_CLOCK
+  withTime(): Failure<C>;            // reads the clock: CAP_CLOCK
   wrap<D>(code: D, message: string): Failure<D>;
   wrapPublic<D>(code: D, message: string): Failure<D>;
   hasCode(code: string): boolean;
-  findCode(code: string): Failure<string> | null;
   toLogJson(): string;
   toPublic(): PublicFailure;
   toPublicJson(): string;
+}
+
+// Free builtins over any error type E.
+findCause<C>(e: E): C | null;        // C implements Error
+errorChain(e: E): string[];
+errorText(e: E): string;
+```
+
+A library error, extended its own way:
+
+```ts
+class DbError implements Error {
+  readonly name: string = "DbError";
+  message: string;
+  cause: Error | null;
+  sqlState: string;                  // its own fields follow the prefix
+  constructor(message: string, sqlState: string, cause: Error | null) { … }
 }
 ```
 
@@ -277,7 +321,7 @@ enum UserCode { DbTimeout = "DB_TIMEOUT", NotFound = "USER_NOT_FOUND" }
 enum CheckoutCode { Failed = "CHECKOUT_FAILED" }
 
 const findUser = (id: string): Result<User, Failure<UserCode>> => {
-  const row = db.queryUser(id)                       // Result<User | null, SqliteError>
+  const row = db.queryUser(id)                       // Result<User | null, DbError>
     .context(UserCode.DbTimeout, "database query failed")
     .orReturn();
   if (row === null) {
@@ -293,16 +337,19 @@ const checkout = (userId: string, cartId: string): Result<Order, Failure<Checkou
   }
   // …
 };
+
+// Later, at a retry boundary:
+const db = findCause<DbError>(err);                  // DbError | null
 ```
 
-`r.expect("checkout")` on that error prints, one link per line:
+`r.expect("checkout")` on that error prints, one link per line. A `Failure` link renders as `CODE: message (location)`, any other link as `name: message`:
 
 ```
 checkout: CHECKOUT_FAILED: Unable to verify customer account (src/checkout.ts:14:29)
 caused by: USER_NOT_FOUND: User does not exist (src/users.ts:9:16)
 ```
 
-Causes are typed statically below the head and erased to `Failure<string>` links in the chain. So the walk is direct code, the design needs no vtable, and it does not wait on WP60 (D5).
+The walk reads only the `Error` prefix and the class tag, so it is direct code, it needs no vtable, and it does not wait on WP60 (D5).
 
 ## S0 — the proposal
 
@@ -316,68 +363,68 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 
 | | Question | Why it matters |
 | --- | --- | --- |
-| P1 | May a class field be `Self \| null`, and may a generic class `Failure<C>` hold a field of its own other instantiation `Failure<string> \| null`? | The erased cause chain |
-| P2 | May a discriminated union of classes be nullable? | A library error whose cause can be one of several classes |
-| P3 | A union variant's tag must be its first field (NL2523). Can a variant also carry `message` and `cause`, and can the walk narrow per variant? | Converting a union error |
-| P4 | How do `src/emit-ts-*.ts` lower a builtin and a Result method, and must an untyped walk refuse them (`walk.missType()`)? | `--emit-ts` |
+| P1 | Can the checker hold `Error` as a built-in interface with the prefix `name`, `message`, `cause: Error \| null`, where an interface field is a nullable reference to its own interface? `runtime/nish.d.ts` must not redeclare `Error` (lib's `cause?: unknown` would clash), so does `npm run check` accept every implementer against lib's `Error`? On a value typed `Error`, tsc sees `cause` as `unknown`, so code that walks `e.cause` through `Error` does not type-check: is every walk in std and the guide a builtin (`errorChain`, `findCause`) or a class's own `cause` field? No `Error` or `ErrorOptions` is declared in std, src, examples, tests or runtime today (checked) | The base |
+| P2 | How is `new Error(message, { cause })` lowered, given `new` on an interface is refused? Is the options literal typed from context, and may `cause` be any error type, widened to `Error` (a string or enum error becomes a `new Error` link)? What layout does a bare `new Error` object have, and does it carry the class tag? | Building an `Error` |
+| P3 | **The class tag.** How does a walk learn a link's class once it is widened to `Error`? (a) A hidden header word before field 0 on every object of a class that implements `Error`, holding a per-class id. (b) No header: the compiler owns each implementer's `name` initialiser (`readonly name = "<Class>"`) and compares the constant's address. Choose one, and show it keeps the prefix for a class that also implements other interfaces, costs nothing for a class that does not implement `Error`, and survives `--emit-ts` (there, `instanceof`) | `findCause`, `hasCode`, rendering |
+| P4 | How do `src/emit-ts-*.ts` lower a builtin, a built-in constructor and a Result method, and must an untyped walk refuse them (`walk.missType()`)? | `--emit-ts` |
 | P5 | Can expect's panic print a chain without allocating? `panics_oom` panics with no memory left. | S4's runtime design |
-| P6 | Where do `Failure`'s bodies live: emitted by the compiler (`src/runtime.ts` and `runtime/nish.h`), or written in Nish as a prelude module linked only when a program names `Failure`? What does `Failure` cost a program that never uses it? | Pay only for what you use. The serializers are easier to write in Nish |
+| P6 | Where do `Failure`'s bodies live: emitted by the compiler (`src/runtime.ts` and `runtime/nish.h`), or written in Nish as a prelude module linked only when a program names `Failure`? What does `Error` or `Failure` cost a program that never uses it? | Pay only for what you use. The serializers are easier to write in Nish |
 | P7 | Can the checker give a built-in class members called as `Failure.internal(...)` while user classes still refuse `static`, and how does `--emit-ts` spell them? | The factories |
-| P8 | Can the checker treat a bare `Failure` as `Failure<FailureCode>` with no general default type arguments, and accept `C` as a string enum or `string` only (constraint refusal otherwise)? Does `String(code)` lower for a generic `C`? | The typed code and erasing it in links |
+| P8 | Can the checker treat a bare `Failure` as `Failure<FailureCode>` with no general default type arguments, and accept `C` as a string enum or `string` only (constraint refusal otherwise)? Does `String(code)` lower for a generic `C`? Is the layout of `Failure<C>` the same for every string enum `C`, so a link's code reads as text? | The typed code |
 | P9 | Does the checker know each call's module-relative path, line and column at the point it lowers a built-in call, and is that path the same in every build (no absolute path, so builds stay reproducible)? | `location` |
 | P10 | How is an optional time stored (`f64 \| null`, or a sentinel if a nullable number is refused)? Does `withTime` give `CAP_CLOCK` only to programs that call it, which `tests/link/*/expected.caps.json` goldens move, and does wasm32 without a host clock have one? | `withTime` (D9) |
-| P11 | Can the checker refuse assignment to a built-in class's fields the way it refuses `r.ok = false` (`reject_result_immutable`)? | Read-only fields |
+| P11 | Does `findCause<C>(e)` take its explicit type argument as a builtin (LANGUAGE.md, explicit type arguments, `f<i32>(x)`), refuse a `C` that does not implement `Error`, and under `--emit-ts` pass the class so the lowering is `instanceof C`? How does `findCause<Failure<DbCode>>` match: any `Failure` link, or one whose code is a member of `DbCode`? | `findCause` |
+| P12 | A discriminated union's tag must be its first field (NL2523), but an implementer's first field is `name`. Can a union of classes that implement `Error` be an error type, with `name` as the discriminant, or by another route? If not, a library uses one class with a kind enum field, and the rule says so | Union errors |
 
 **Decisions:**
 - **D1, decided.** The field is named `cause`, matching ES2022 and `--emit-ts`.
 - **D2, decided.** The guard is an error, not a warning. It has no opt-out: the only way past it is to keep the cause.
 - **D3, decided.** Changing `expect`'s stderr is not treated as a breaking change for now.
-- **D4, decided.** `Failure`'s fields are read-only, so a `Failure` chain cannot loop. A user error class's `cause` is still mutable, so every walk (`errorChain`, `errorText`, `hasCode`, `toLogJson`, `expect`) also stops at a link it has already visited or after 64 links, and prints `(cause chain truncated)`.
-- **D5, decided.** Do not wait for WP60. Concrete typed causes plus `Failure` cover every case. A `Dyn<I>` cause becomes one more allowed cause type when WP60 stage 3 lands.
+- **D4, decided.** `Failure`'s fields are `readonly`, so a chain of `Failure` links cannot loop. A user class's `cause` may be mutable, so every walk (`errorChain`, `errorText`, `hasCode`, `findCause`, `toLogJson`, `expect`) also stops at a link it has already visited or after 64 links, and prints `(cause chain truncated)`.
+- **D5, decided.** Do not wait for WP60. The `Error` prefix and the class tag cover every walk. The tag is an identity check, not dispatch.
 - **D6, decided.** `src/` adopts causes for its own errors once the rolling freeze allows it (S8).
-- **D7, decided.** `Failure` and `r.context` are built in, so keeping the cause is the easy path.
-- **D8, decided.** The code is generic over a string enum, `Failure<C>`, and is erased to text in cause links. The bare name means `Failure<FailureCode>`. This is the request's generic `TCode` in the form Nish allows.
+- **D7, decided.** `Error`, `Failure` and `r.context` are built in, so keeping the cause is the easy path.
+- **D8, decided.** The code is generic over a string enum, `Failure<C>`. The bare name means `Failure<FailureCode>`. This is the request's generic `TCode` in the form Nish allows.
 - **D9, decided.** The timestamp is opt-in. `e.withTime()` stamps a new `Failure` with `Date.now()`, so only a program that calls it holds `CAP_CLOCK`. `toLogJson` writes `time` only when it is set. A failure built without it has no time, and its log line can add one.
 - **D10, decided.** Context values are strings, added one pair at a time and kept in order. A repeated key is kept, not overwritten. A typed value union is out of scope. Context never reaches `toPublic`.
-- **D13, decided.** The type is named `Failure`, after Swift's `Result<Success, Failure>` and Scala's `Try` / `Failure`. The names weighed against it were `Report` (Rust's eyre and miette), `Problem` (RFC 9457), `NishError` (reads as an error from the compiler or runtime) and `BaseError` (implies subclassing, which Nish has none of). `Error` would collide with TypeScript's global `Error`, both when `npm run check` type-checks against `runtime/nish.d.ts` and in `--emit-ts` output.
 - **D11, decided.** `toPublic` fails closed. Only a head made by `Failure.public` or `wrapPublic` shows its code and message. Everything else is `INTERNAL`, and no context, location or cause ever reaches it.
+- **D13, decided.** The concrete type is named `Failure`, after Swift's `Result<Success, Failure>` and Scala's `Try` / `Failure`. `Error` is the base interface, not the concrete type (D14). The names weighed against it were `Report` (Rust's eyre and miette), `Problem` (RFC 9457), `NishError` (reads as an error from the compiler or runtime) and `BaseError` (implies subclassing; TypeScript's `Error` is already the base).
+- **D14, decided.** The base is TypeScript's own `Error`, reached by `implements`, not `extends`. `implements` is WP25's prefix check, so every error shares `name`, `message` and `cause` at the same offsets and widens to `Error` with no copy. The class tag (P3) recovers the class behind a link. `extends`, `super` and overriding stay removed; inheritance is revisited only after WP60 lands dynamic dispatch, in its own WP.
 
 ### Decision needed
 
-- **D12, std's errors.** std's error classes (`FetchError`, `SqliteError`, `PgError`, `ShmError`) can keep their typed classes, which meet the error-type rule and convert into `Failure` without loss (WP67 until now). Or they can become `Failure<FetchCode>` and the like, so that "the error class everyone uses" includes std. This changes S5.
+- **D12, std's errors.** std's error classes (`FetchError`, `SqliteError`, `PgError`, `ShmError`) can keep their typed classes and `implements Error`, gaining `name`, `message` and `cause` as their first fields. Or they can become `Failure<FetchCode>` and the like, so that "the error everyone uses" is one class across std. This changes S5.
 
-## S1 — the rule and the Failure core
+## S1 — the Error base and the Failure core
+
+**The `Error` base.**
+- `Error` is a built-in interface in the checker with the prefix `name: string`, `message: string`, `cause: Error | null` (P1). It is TypeScript's lib `Error` as Nish sees it: `stack` is not modelled, and `runtime/nish.d.ts` does not redeclare it.
+- A class that `implements Error` declares those three as its first fields, in that order, checked as WP25's prefix. It widens to `Error` with no copy.
+- `new Error(message)` and `new Error(message, { cause })` are a builtin constructor (P2). The options literal is typed from context. `cause` accepts any error type: an implementer or `Error` is widened, and a string or enum error becomes a `new Error` link with that text as its message. `name` is `"Error"`.
+- LANGUAGE.md drops `Error` from what the checker refuses, and adds the base, the rule and the `Failure` surface under "Result and error handling".
 
 **The error-type rule.**
 - An *error type* is one of:
   - a `string`;
   - an enum;
-  - `Failure<C>`;
-  - an *error class*: a class with a `message: string` field;
-  - a discriminated union of error classes (P3).
-- An error class may also have a `cause` field. Its type is one of:
-  - `string | null`;
-  - `C | null`, for an error class `C` (itself included, P1);
-  - `Failure<string> | null`;
-  - a nullable union of error classes (P2).
-- The rule is structural: no annotation and no base class. This is how a library error is extensible: its own fields, with `Failure` as its cause when it wraps an application failure.
+  - `Error`;
+  - a class that `implements Error`, `Failure<C>` among them;
+  - a union of such classes, if P12 allows it.
+- The rule is nominal through `implements`: a class with a `message` field that does not implement `Error` is not an error class. That is what makes `findCause` and the guard's kept forms checkable.
 - There are two new codes:
-  - one for a `cause` field of a non-error type;
-  - one for `Failure.from`, `context`, `errorChain` or `errorText` on a non-error type.
+  - one for `Failure.from`, `context`, `errorChain`, `errorText` or `findCause` on a non-error type;
+  - one for a `findCause` type argument that does not implement `Error`.
 
   Each lands with a `tests/link` negative that has an `expected.err`.
 
 **`Failure`.**
-- Its shape is the Approach's sketch. It is declared in [`runtime/nish.d.ts`](../../runtime/nish.d.ts) with a doc comment per member and `@param` / `@returns` (`node scripts/gen-reference.mjs --check`).
+- Its shape is the Approach's sketch: `class Failure<C> implements Error`, every field `readonly`. It is declared in [`runtime/nish.d.ts`](../../runtime/nish.d.ts) with a doc comment per member and `@param` / `@returns` (`node scripts/gen-reference.mjs --check`).
 - It is placed where P6 decides. If the compiler lays it out, `src/runtime.ts` and `runtime/nish.h` change together.
-- `new Failure(...)` is refused in favour of the factories. Every field assignment is refused (P11).
+- `new Failure(...)` is refused in favour of the factories. Assignment to a field is refused by `readonly`.
 
 **Building one.**
 - `Failure.internal(code, message)` and `Failure.public(code, message)` (P7).
-- `Failure.from(e, code, message)`, where `e` is any error type converted into a `Failure<string>` cause:
-  - a `string`, or an enum member, becomes a link with code `INTERNAL` and that text as its message;
-  - an error class becomes a link with its `message`, and its own `cause` is converted the same way;
-  - a `Failure<D>` is linked with its code erased to text.
+- `Failure.from(e, code, message)`, where `e` is any error type, kept as the new head's `cause`: an implementer or `Error` is widened with no copy, and a string or enum error becomes a `new Error` link.
 - `e.wrap(code, message)` and `e.wrapPublic(code, message)` build a new head whose cause is `e`.
 - `r.context(message)` and `r.context(code, message)` return `Result<T, Failure<…>>`:
   - on Ok, the same value, with no allocation (`res_context_ok` shows it);
@@ -392,18 +439,18 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 
 **`--emit-ts`.**
 - Every member is lowered through `walk.typeAt`, and `walk.missType()` is called when the walk is untyped (P4).
-- `runtime/nish.mjs` defines `Failure` as a subclass of `Error` with the native `cause`. Node then prints a real `Error`, and Sentry or `util.inspect` read it.
+- `new Error` is the native `Error`. `runtime/nish.mjs` defines `Failure` as a subclass of `Error` with the native `cause`. A user class that implements `Error` stays a plain class, which tsc accepts as an `Error`.
 
 **Done also means:** IR cookbook entries, a guide section, `docs/reference` regenerated, and the new cases registered as differential goldens. `src/` may not use any of this until a release ships it (S8).
 
-## S2 — context, timestamp and queries
+## S2 — the class tag, context, timestamp and queries
 
+- **The class tag.** Every object of a class that implements `Error`, `new Error` and `Failure` included, carries the tag P3 chose. A class that does not implement `Error` is unchanged, byte for byte. A class that implements `Error` and other interfaces keeps every prefix, shown by a case that widens it both ways. Under `--emit-ts` the tag is the JS class itself.
 - **`withContext`.** `e.withContext(key, value)` returns a new `Failure` with the same head and cause, and the context array copied with the pair appended. `location` stays the original creation site.
 - **`withTime`.** `e.withTime()` returns a new `Failure` with `time` set from `Date.now()` (D9). It is the only `Failure` member that reads the clock, so `CAP_CLOCK` is recorded for the programs that call it in `src/capabilities.ts`, the `tests/link/*/expected.caps.json` goldens that move, and the guide's capability page.
-- **`hasCode` and `findCode`.**
-  - `e.hasCode(code)` compares `String(e.code)`, then each link's code, with `code`. It is what crosses module boundaries, since codes are text below the head.
-  - `e.findCode(code)` returns the first matching link (the head converted to `Failure<string>` if it matches), or `null`.
-  - Both stop at 64 links (D4).
+- **`hasCode`.** `e.hasCode(code)` compares `String(e.code)`, then the code of each link whose tag is `Failure`, with `code`. Other links have no code and are skipped.
+- **`findCause`.** `findCause<C>(e)` walks the head, then each `cause`, and returns the first link whose tag is `C`, narrowed to `C`, or `null` (P11). It accepts any error type for `e`; a string or enum head has no links and answers `null`.
+- Both walks use D4's cycle check and 64-link cap.
 
 ## S3 — rendering
 
@@ -416,15 +463,15 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 - Each link renders as follows:
   - a string is itself;
   - an enum member is its name;
-  - an error class is its `message`, followed by its `cause`;
-  - a `Failure` is `CODE: message (location)`;
-  - a union narrows to each variant in turn.
+  - a `Failure` link, found by its tag, is `CODE: message (location)`;
+  - any other `Error` link is `name: message`;
+  - after the head, the walk follows `cause` through the `Error` prefix.
 
 **`toLogJson`.** One object, with keys in this order:
-- `code`, `message`, `public` and `location`;
+- `name`, `code`, `message`, `public` and `location`;
 - `time`, as ISO-8601 UTC, only when `withTime` stamped it;
 - `context`, as an object (a repeated key becomes an array of its values in order);
-- `cause`, as an array of link objects of the same shape, head first.
+- `cause`, as an array of link objects, head first: a `Failure` link has the same shape, and any other link has `name` and `message`.
 
 Every string goes through the same escaping `std/json` uses. The output is one line, for Pino, Datadog and the like.
 
@@ -432,7 +479,7 @@ Every string goes through the same escaping `std/json` uses. The output is one l
 
 **Escaping and bounds.** Causes carry peer text (an HTTP reason phrase, a TLS alert, a SQLite message), so each `errorText` and `expect` link escapes C0 controls and DEL. This is attacker-facing output, so it lands with a `docs/security/` record and its `docs/security/README.md` row. The record states:
 - the escape;
-- the 64-link cap;
+- the cycle check and the 64-link cap;
 - `toPublic`'s masking.
 
 Each bound cites the check that fails without it. `node scripts/security-scope.mjs` must pass.
@@ -452,18 +499,17 @@ It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `s
 
 ## S5 — std keeps every cause
 
-D12 settles the shape: either typed classes with a `cause`, or `Failure<ModuleCode>`.
+D12 settles the shape: either typed classes that `implements Error`, or `Failure<ModuleCode>`.
 
 | Site | Today | After |
 | --- | --- | --- |
-| [`std/net/fetch.ts:3288`](../../std/net/fetch.ts) | `FetchError(fault.code, "${name}: ${fault.text}")`. The code is kept and the fault's text is flattened. | `HttpClientFault` (fetch.ts:1698, not exported today) is exported with doc comments and becomes the cause. S5 decides whether the flattened text stays, and checks the `FetchSyncClient.errorText` path (fetch.ts:2201). |
+| [`std/net/fetch.ts:3288`](../../std/net/fetch.ts) | `FetchError(fault.code, "${name}: ${fault.text}")`. The code is kept and the fault's text is flattened. | `HttpClientFault` (fetch.ts:1698, not exported today) implements `Error`, is exported with doc comments and becomes the cause. S5 decides whether the flattened text stays, and checks the `FetchSyncClient.errorText` path (fetch.ts:2201). |
 | [`std/crypto/bcrypt.ts:2005`](../../std/crypto/bcrypt.ts) | ``Err(`bcrypt: lane ${k}: ${why}`)`` | An error carrying the lane and the original |
 | [`std/regex.ts:4968`](../../std/regex.ts) | ``Err(`regex: ${p.error} at byte ${p.errorAt}`)`` | An error carrying the message and the byte offset |
-| `SqliteError`, `ShmError` | No cause | A `cause` only where S0 found an underlying failure |
-| `PgError` | `lastError` and `lastNotice` fields; no `Err(` site | Unchanged unless S0 finds a conversion |
+| `FetchError`, `SqliteError`, `PgError`, `ShmError` | Plain classes with no `name` or `cause` | The D12 shape. A `cause` is set only where S0 found an underlying failure |
 | Pass-through: bcrypt.ts:875, 896, 1861, 1923, 2076, bcrypt-batch.ts (per S0) and term-io.ts:1035 | `Err(x.error)` | Unchanged; they already keep the chain |
 
-Turning a string error into a class or a `Failure` is a breaking API change on 0.x (`feat(...)!`). Its release-note words go into `DECLARED`, and the squash subject carries them. Each touched file's `docs/security/` record and its README row are updated, and any `std/*.ts:LINE:COL` pins that move are regenerated.
+Moving fields to make room for the `Error` prefix, or turning a string error into a class or a `Failure`, is a breaking API change on 0.x (`feat(...)!`). Its release-note words go into `DECLARED`, and the squash subject carries them. Each touched file's `docs/security/` record and its README row are updated, and any `std/*.ts:LINE:COL` pins that move are regenerated.
 
 ## S6 — the guard
 
@@ -471,9 +517,10 @@ Turning a string error into a class or a `Failure` is a breaking API change on 0
 - `x` is `r.error` itself;
 - `x` is `r.error.wrap(...)` or `r.error.wrapPublic(...)`, with any number of `.withContext(...)` calls after it;
 - `x` is `Failure.from(r.error, …)`;
-- `x` is a `new C(...)` whose argument, for the parameter `C`'s constructor assigns to `this.cause`, is `r.error`.
+- `x` is `new Error(message, { cause: r.error })`, or `new Error(r.error)` for a string or enum error;
+- `x` is a `new C(...)` for a class `C` that implements `Error`, whose argument for the parameter the constructor assigns to `this.cause` is `r.error`.
 
-Reading `r.error` anywhere else, such as in a template literal, `.length` or `startsWith`, does not count. So the flattening at bcrypt.ts:2005 is caught.
+Writing `return r.context(...)` in place of the branch is the shortest kept form. Reading `r.error` anywhere else, such as in a template literal, `.length` or `startsWith`, does not count. So the flattening at bcrypt.ts:2005 is caught.
 
 **The message and its fix.**
 - The message is `` the failure in `r` is dropped: keep `r.error` as the new error's `cause`, or write `r.context(…)` ``.
@@ -487,24 +534,28 @@ Reading `r.error` anywhere else, such as in a template literal, `.length` or `st
 
 ## S7 — the guide
 
-[`docs/guide/language/errors.md`](../../docs/guide/language/errors.md) gains a `Failure` section and a rewritten "Passing a failure up". The `Failure` section covers:
+[`docs/guide/language/errors.md`](../../docs/guide/language/errors.md) gains an `Error` section, a `Failure` section and a rewritten "Passing a failure up".
+
+The `Error` section covers `new Error(message, { cause })`, writing a class that `implements Error` with its own fields, why it is `implements` and not `extends` (a short pointer to WP25), and `findCause<C>`.
+
+The `Failure` section covers:
 - codes as a string enum;
 - the factories, `wrap` and `context`;
-- `withContext`;
+- `withContext` and `withTime`;
 - `location`;
 - `hasCode`;
 - `toLogJson` for logs, and `toPublic` at an HTTP boundary.
 
-"Passing a failure up" teaches `Failure` for applications and a typed error class with a `cause` for libraries.
+"Passing a failure up" teaches `Failure` for applications and a class that implements `Error` for libraries.
 
 The page also covers the rest:
 - The `ConfigError.BadPort` example keeps its cause.
 - It shows `errorText`, the new `expect` output and a `nish:err` block for the guard.
-- Every page that shows `expect` output or an old std error message is grepped and updated, along with the `docs/AI.md` idiom.
+- Every page that shows `expect` output, an old std error message or the old "Unsupported type reference `Error`" refusal is grepped and updated, along with the `docs/AI.md` idiom.
 
 ## S8 — the compiler
 
-Per D6, the compiler adopts causes for its own errors once the rolling freeze allows it. `src/` may not use `Failure`, `context`, the chain builtins or a guarded `cause` until a release ships them and that release is the seed. S8:
+Per D6, the compiler adopts causes for its own errors once the rolling freeze allows it. `src/` may not use `Error`, `Failure`, `context`, `findCause`, the chain builtins or a guarded `cause` until a release ships them and that release is the seed. S8:
 1. waits for that release;
 2. lists every place `src/` converts one Result error into another;
 3. keeps the cause at each one;
@@ -512,9 +563,10 @@ Per D6, the compiler adopts causes for its own errors once the rolling freeze al
 
 ## Out of scope
 
-- `throw`, `try`, `catch`, inheritance, `instanceof` and `AggregateError`. `Failure` subclasses `Error` only in `--emit-ts` output.
-- Stack traces. `location` per link is the replacement.
-- Finding a link by class (`findCause(ctor)`, Go's `errors.As`), which needs runtime types. It can come later as `causeOf<C>(e)`.
+- `extends`, `super` and overriding, `Error` included. Inheritance stays removed (WP25); a later WP may revisit it once WP60 lands dynamic dispatch.
+- `throw`, `try`, `catch`, `instanceof` as an expression and `AggregateError`. `findCause<C>` is the one class test.
+- Stack traces and `stack`. `location` per link is the replacement.
+- Making a user class a real JS `Error` under `--emit-ts`. Only `new Error` and `Failure` are native there; a user implementer is a plain class that tsc accepts as an `Error`.
 - Typed context values (numbers, booleans, nested objects). A value is a string.
 - `map`, `andThen` and `orElse`.
 - Implicit conversion (`From<E>`). `context` and `wrap` are explicit calls.
@@ -524,19 +576,20 @@ Per D6, the compiler adopts causes for its own errors once the rolling freeze al
 ## Tests
 
 - **S1.**
-  - `tests/cases/failure_core_{internal,public,from_string,from_enum,from_class,from_failure,wrap,location,readonly}` and `res_context_{ok,string,enum,class,failure,code}`, each with a `.ll` golden, an `llvm-as` pass and a `.out`. Mirror `res_basic`, `res_propagate` and `res_unwrap`.
+  - `tests/cases/error_base_{new,new_cause,implements,widen,cause_string,emit_ts}`, `failure_core_{internal,public,from_string,from_enum,from_class,from_failure,wrap,location,readonly}` and `res_context_{ok,string,enum,class,failure,code}`, each with a `.ll` golden, an `llvm-as` pass and a `.out`. Mirror `res_basic`, `res_propagate` and `res_unwrap`.
   - `res_context_ok` shows the Ok arm allocates nothing.
-  - `failure_core_readonly` is a negative for field assignment.
-  - The two new codes, each provoked by a `tests/link` negative with an `expected.err`.
-- **S2.** `failure_context_{order,repeat,copy}` (the old failure is unchanged after `withContext`), `failure_query_{has,find,cap}`, plus `failure_time_{stamped,unstamped}` and the `tests/link` caps golden showing `CAP_CLOCK` only where `withTime` is called.
+  - `error_base_implements` shows an implementer under `npm run check` and widened to `Error` with no copy in its `.ll`.
+  - `failure_core_readonly` is a negative for field assignment and for `new Failure`.
+  - The two new codes, each provoked by a `tests/link` negative with an `expected.err`, plus a negative for a class that implements `Error` with its fields out of prefix order.
+- **S2.** `error_tag_{class,multi_interface,plain_unchanged}`, `failure_context_{order,repeat,copy}` (the old failure is unchanged after `withContext`), `failure_query_{has,has_skips_plain,find,find_none,find_failure,cap,cycle}`, plus `failure_time_{stamped,unstamped}` and the `tests/link` caps golden showing `CAP_CLOCK` only where `withTime` is called.
 - **S3.**
-  - `err_chain_{string,enum,class,self,union,cycle,cap,escape}` and `failure_render_{log_json,public,internal_masked,wrapped_public_masked}`.
-  - The security record's checks: escape, cap and masking, each failing with its guard removed.
+  - `err_chain_{string,enum,error,class,failure,mixed,cycle,cap,escape}` and `failure_render_{log_json,log_json_mixed,public,internal_masked,wrapped_public_masked}`.
+  - The security record's checks: escape, cycle check, cap and masking, each failing with its guard removed.
 - **S4.** `tests/cases/res_expect_chain` (stderr and exit 1), mirroring `panics_expect`. `panics_oom` must still pass.
-- **S5.** For each changed std module, a case that provokes the failure and asserts that `errorChain` reaches the original link.
+- **S5.** For each changed std module, a case that provokes the failure and asserts that `findCause` or `errorChain` reaches the original link.
 - **S6.**
   - `tests/link` negatives, each with an `expected.err`: one per narrowing spelling, plus one for an interpolated `r.error`.
-  - Positives for each kept form.
+  - Positives for each kept form, `new Error(…, { cause: r.error })` among them.
 
 A `tests/run.js` filter is a substring match and passes with zero matching cases. Each stage's run is read for its case count, not only its exit status.
 
