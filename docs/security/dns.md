@@ -389,7 +389,7 @@ sites the prover discharges:
 | File | Before | After | What is left |
 | --- | --- | --- | --- |
 | `std/net/dns-message.ts` | 80 | 4 | the four explicit panics on the caller's arguments |
-| `std/net/dns.ts` | 55 | 7 | four explicit panics; `crypto.getRandomValues`'s exit, gone since #2559, which draws the ID with `crypto.tryGetRandomValues` (`tests/std-panics.json` no longer counts an `io-exit` in the file); the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, which the socket builtins check at run time (the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
+| `std/net/dns.ts` | 55 | 5 | three explicit panics (`tests/std-panics.json` counts `"panic": 3, "slice": 2`); `crypto.getRandomValues`'s exit, gone since #2559, which draws the ID with `crypto.tryGetRandomValues` (`tests/std-panics.json` no longer counts an `io-exit` in the file); the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, which the socket builtins check at run time (the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
 | `std/net/dns-resolver.ts` | 232 | 12 | eleven explicit panics; one overflow, gone since WP82 S9 (below) |
 | `std/net/dns-config.ts` | 117 | 21 | explicit panics on the caller's arguments |
 
