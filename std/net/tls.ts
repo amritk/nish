@@ -22,8 +22,8 @@
  * space (RFC 9001 §4.1.3). Neither needs anything else from here.
  *
  * **Sans-IO.** Nothing here reads a socket or a clock, and the random device
- * only for a session ticket's age obfuscation, where a failed draw sends no
- * ticket. The
+ * only for a session ticket: its age obfuscation here and its seal nonce in
+ * `nish/net/tls/ticket`, where a failed draw seals and sends no ticket. The
  * server random and the ephemeral private key (32 bytes, the x25519 key or,
  * its top bit cleared, the secp256r1 scalar) are constructor arguments, so a test injects RFC 8448's and a server draws them with
  * `crypto.tryGetRandomValues`. Signing is handed off the same way: once the
@@ -2624,6 +2624,15 @@ export class TlsServer {
 
   /** `issue`'s ticket: sealed into `ticketScratch`, its PSK zeroed, and the NewSessionTicket written. */
   private writeTicket(key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean {
+    // Drawn before the seal, so a refused draw leaves `info` and `issuing` as they were.
+    const b: u8[] = this.ageAddBytes
+    if (!crypto.tryGetRandomValues(b)) {
+      return false // no obfuscation draw, so no ticket is sealed or sent
+    }
+    // Made four bytes long by the constructor; the test is the shape the bounds proof reads.
+    if (toI32(b.length) < 4) {
+      return false
+    }
     const issuing: TlsTicketState = this.issuing
     issuing.suite = this.suite
     issuing.lifetime = TLS_TICKET_LIFETIME_SECONDS
@@ -2638,14 +2647,6 @@ export class TlsServer {
     const length: i32 = tlsTicketSeal(key, info, issuing, now, this.ticketScratch)
     secureZero(issuing.psk)
     if (length === 0) {
-      return false
-    }
-    const b: u8[] = this.ageAddBytes
-    if (!crypto.tryGetRandomValues(b)) {
-      return false // no obfuscation draw, so no ticket is sent
-    }
-    // Made four bytes long by the constructor; the test is the shape the bounds proof reads.
-    if (toI32(b.length) < 4) {
       return false
     }
     const ageAdd: u32 = toU32(

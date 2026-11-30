@@ -173,9 +173,10 @@ const TLS_TCP_ADDRESS_SIZE: i32 = 18
 
 /**
  * A client's `failure()` when the operating system gave no randomness for its client random or
- * ephemeral keys: nothing was dialled and no ClientHello was written. Linux's EIO.
+ * ephemeral keys: nothing was dialled and no ClientHello was written. Linux's ENODATA, an errno
+ * connect(2) does not list, so it is not read as one of `tcpConnect`'s failures.
  */
-export const TLS_TCP_NO_ENTROPY: i32 = -5
+export const TLS_TCP_NO_ENTROPY: i32 = -61
 
 /** What `tlsConnect` answers when the connection did not open within its timeout. Linux's ETIMEDOUT. */
 export const TLS_TCP_TIMED_OUT: i32 = -110
@@ -1081,7 +1082,8 @@ export class TlsTcpClient {
   /**
    * Why the connection failed below TLS, or 0: `tcpConnect`'s or
    * `connectResult`'s failure, or what ended `tlsConnect`'s wait — its
-   * timeout (`TLS_TCP_TIMED_OUT`) or its loop's failure.
+   * timeout (`TLS_TCP_TIMED_OUT`) or its loop's failure — or `TLS_TCP_NO_ENTROPY` when
+   * the constructor drew no randomness.
    *
    * @internal Read by the free functions of this module.
    */
@@ -1157,7 +1159,7 @@ export class TlsTcpClient {
    * Why a failed connection failed: the TCP failure when TCP did not connect, else the alert
    * (`TlsRecordClient.failure`).
    *
-   * @returns A negative `nish:net` failure or `TLS_TCP_TIMED_OUT` when the trouble was below TLS,
+   * @returns A negative `nish:net` failure, `TLS_TCP_TIMED_OUT` or `TLS_TCP_NO_ENTROPY` when the trouble was below TLS,
    *   otherwise what `TlsRecordClient.failure` answers.
    */
   failure(): i32 {
@@ -1580,7 +1582,7 @@ const tlsTcpPending = (start: i32, end: i32): i32 =>
  * client's last flight sent, or it fails, or `timeoutMs` milliseconds pass,
  * reading the roots included. Answers the client either way: `open()` says
  * whether it opened; otherwise `failure()` says why — the TCP failure, the
- * alert, or `TLS_TCP_TIMED_OUT`, the client closed.
+ * alert, `TLS_TCP_TIMED_OUT` or `TLS_TCP_NO_ENTROPY`, the client closed.
  *
  * Nothing is looked up: to reach a name, resolve it first with `nish/net/dns`'s
  * `resolveHost`; the name the certificate must carry is always `serverName`,

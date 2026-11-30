@@ -1449,18 +1449,21 @@ interop server does not.
   id and key with `crypto.tryGetRandomValues`, moves the key into a `Secret`,
   fills `info` (new id, `now`, a count of 0) and returns the key. When the
   operating system gives no randomness it answers `null` and leaves `info`
-  as it was, so the caller can keep its current key (#2559); `tlsTicketSeal`
-  answers 0, no ticket, when its nonce cannot be drawn, and
-  `TlsRecordServer.issue` answers `false`, sending none, when its age
-  obfuscation cannot be. A `TlsTcpClient` whose client random or key shares
+  as it was, its id, time and count, so the caller can keep its current key
+  (#2559); `tlsTicketSeal` answers 0, no ticket, when its nonce cannot be
+  drawn, and `TlsRecordServer.issue` answers `false`, sealing and sending
+  none and leaving the key's count as it was, when its age obfuscation
+  cannot be, which it draws before the seal. A `TlsTcpClient` whose client random or key shares
   cannot be drawn fails before it dials, `failure()` `TLS_TCP_NO_ENTROPY`.
   `tests/run.js`, "net_tls_ticket: with getrandom refused, tlsTicketKeyDraw
   answers null with its info untouched and tlsTicketSeal answers 0, exit 0"
   and "net_tls_resume: with getrandom refused, TlsRecordServer.issue answers
-  false, TlsTcpClient fails with TLS_TCP_NO_ENTROPY, and fetchSync and fetch
+  false with nothing sealed, TlsTcpClient fails with TLS_TCP_NO_ENTROPY, and fetchSync and fetch
   fail with HTTP_E_TLS, exit 0", run each route under a seccomp filter that
-  refuses `getrandom` (all but the map seed, and the 12-octet nonce for
-  `issue`'s age draw); each fails with its route's check removed.
+  refuses `getrandom` (all but the 16-octet draws, the map seed's and a key
+  id's, and for `net_tls_resume` the 12-octet seal nonce, so `issue`'s
+  4-octet age draw is the one refused); each fails with its route's check
+  removed.
   `tlsTicketKeyDue(info, now): boolean` says when the current key should be
   replaced.
 

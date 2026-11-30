@@ -419,9 +419,10 @@ export class DnsClient {
 
   /**
    * The core's next piece of work, with a random ID no send has used: one is
-   * drawn only after the last went out, so an empty call or a close costs no
-   * draw. A draw the operating system refuses leaves `idDrawn` false, and
-   * `pump` fails that try rather than send it.
+   * drawn only after the last went out, so once a draw succeeds an empty call
+   * or a close costs no other. A draw the operating system refuses leaves
+   * `idDrawn` and `idFresh` false, so the next call draws again, and `pump`
+   * fails that try rather than send it.
    */
   private nextOutgoing(): i32 {
     if (!this.idFresh) {

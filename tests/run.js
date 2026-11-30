@@ -15675,16 +15675,16 @@ if (dealtHere("netStartup")) {
     {
       name: "net_tls_ticket",
       allowed: [16],
-      fed: "true true true\n",
-      starved: "false false false\n",
+      fed: "true false true\n",
+      starved: "false true false\n",
       what: "tlsTicketKeyDraw answers null with its info untouched and tlsTicketSeal answers 0",
     },
     {
       name: "net_tls_resume",
       allowed: [16, 12],
-      fed: "true false false false\n",
-      starved: "false true true true\n",
-      what: "TlsRecordServer.issue answers false, TlsTcpClient fails with TLS_TCP_NO_ENTROPY, and fetchSync and fetch fail with HTTP_E_TLS",
+      fed: "true 1 false false false\n",
+      starved: "false 0 true true true\n",
+      what: "TlsRecordServer.issue answers false with nothing sealed, TlsTcpClient fails with TLS_TCP_NO_ENTROPY, and fetchSync and fetch fail with HTTP_E_TLS",
     },
     {
       name: "std_dns_caps",

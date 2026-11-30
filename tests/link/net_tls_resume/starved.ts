@@ -2,20 +2,22 @@
 // the TLS TCP client and fetch's https handshake, for the check in
 // `tests/run.js` that runs this program twice: as it is, and under a helper
 // that makes `getrandom` answer EPERM to every size but 16 (the Map seed) and
-// 12 (a ticket's seal nonce). It prints `<issued> <client> <sync> <async>`:
+// 12 (a ticket's seal nonce). It prints `<issued> <sealed> <client> <sync> <async>`:
 //
 // - whether a `TlsRecordServer` that opened an in-memory handshake, with
 //   ticket keys made from fixed bytes, issued its ticket. Starved, the seal's
-//   nonce passes and the ticket's 4-byte age-add draw does not, so `issue`
+//   nonce would pass and the ticket's 4-byte age-add draw does not, so `issue`
 //   answers false;
+// - how many tickets the key's record counts as sealed: the age-add is drawn
+//   before the seal, so starved it is 0, not a ticket never sent;
 // - whether a `TlsTcpClient` aimed at a listener that never accepts failed
 //   with `TLS_TCP_NO_ENTROPY`, which it does starved, with nothing dialled;
 // - whether an https `FetchSyncClient.fetch`, and an `await fetch`, of that
 //   listener failed with `HTTP_E_TLS`, which a 32-byte draw refused makes
 //   them do; with the source answering, both wait out their read timeout.
 //
-// With the source answering that is `true false false false`; with it
-// failing, `false true true true`, exit 0. A route that went back to
+// With the source answering that is `true 1 false false false`; with it
+// failing, `false 0 true true true`, exit 0. A route that went back to
 // `crypto.getRandomValues` would exit 1 instead.
 import { writeFileSync } from "nish:fs"
 import { netAddress, netClose, netLocalPort, tcpListen } from "nish:net"
@@ -43,7 +45,8 @@ const optionsFor = (pem: string): HttpOptions => {
 export async function main(): Promise<i32> {
   const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()))
   conn.tls.enableTickets()
-  const run: Run = runOn(conn, new Ring(8, 5), new Offer(), START, true, true)
+  const ring: Ring = new Ring(8, 5)
+  const run: Run = runOn(conn, ring, new Offer(), START, true, true)
 
   const listener: i32 = tcpListen("127.0.0.1", 0, 4)
   if (listener < 0) {
@@ -68,6 +71,6 @@ export async function main(): Promise<i32> {
   const asyncStarved: boolean = r.isErr() && r.error.code === HTTP_E_TLS
   netClose(listener)
 
-  console.log(`${run.issued} ${clientStarved} ${syncStarved} ${asyncStarved}`)
+  console.log(`${run.issued} ${ring.info.sealed} ${clientStarved} ${syncStarved} ${asyncStarved}`)
   return 0
 }

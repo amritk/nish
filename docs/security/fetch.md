@@ -428,8 +428,8 @@ A handshake whose client random or key shares the operating system cannot
 draw is `HTTP_E_TLS`, "the operating system gave no randomness for the TLS
 handshake", from `fetchSync` and the async `fetch` alike, and no ClientHello
 is sent, rather than the process exiting (#2559; `tests/run.js`,
-"net_tls_resume: with getrandom refused, TlsRecordServer.issue answers false,
-TlsTcpClient fails with TLS_TCP_NO_ENTROPY, and fetchSync and fetch fail with
+"net_tls_resume: with getrandom refused, TlsRecordServer.issue answers false
+with nothing sealed, TlsTcpClient fails with TLS_TCP_NO_ENTROPY, and fetchSync and fetch fail with
 HTTP_E_TLS, exit 0", which fails with the draw's check in
 `httpClientTlsStart` removed).
 
