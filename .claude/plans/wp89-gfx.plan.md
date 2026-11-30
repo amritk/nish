@@ -469,6 +469,12 @@ The milestone is `examples/gfx/triangle.ts`: an indexed, coloured triangle from 
 - `docs/security/gfx.md` gains `runtime/page-gpu.mjs` in its scope: the page decodes handles and the command ring from module memory, so each bound it checks (handle table index, ring record length) cites the check that fails without it.
 - `docs/guide/using-nish/gpu.md` gains its browser section.
 
+**Owns:** `runtime/page-gpu.mjs`, `runtime/page-gpu.d.ts`, `package.json` (`exports` only), `std/gpu/**`, `tests/gfx.js`, `tests/gfx/**`, `docs/security/gfx.md` and its `docs/security/README.md` row, `scripts/security-scope.mjs`, `docs/guide/using-nish/gpu.md`, `docs/reference/**`, `scalar.config.json` (reference routes only), `scripts/undocumented.txt` (shrink only), `scripts/ci-scope.mjs` and `tests/run.js` (only the ci-scope check's `gfx` read set, if the lane must read a new path), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S5, S6. **Sensitive:** `package.json` is a CODEOWNERS path, so the stage ends as a reviewed PR for the owner to merge.
+
+S7 also gives the later stages somewhere of their own to put checks: `tests/gfx.js` runs every `tests/gfx/checks/*.js` module (each exporting a function that takes the helpers `runGfxChecks` gets), and the headless Chromium readback lives in `tests/gfx/chromium.js` for S14 and S19 to import. From S12 on, a stage adds its own files there and does not edit `tests/gfx.js`.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node tests/run.js security-scope`, `node tests/run.js ci-scope`, `node scripts/gen-reference.mjs --check`.
+
 ## WP89 S8 — std/gfx, the app runner, input, SpriteBatch and framebuffer present
 
 - **`std/gfx/app.ts`.** `runApp({ step?, update?, draw, stepsPerSecond, maxStepsPerFrame, framesInFlight })`.
@@ -493,6 +499,10 @@ The milestone is `examples/gfx/triangle.ts`: an indexed, coloured triangle from 
 - **`examples/gfx/sprites.ts`:** bouncing sprites on both backends.
 - **`docs/guide/using-nish/gfx-games.md`**, with its route in `scalar.config.json`, linked from the browser-games page. `docs/reference/` is regenerated for `std/gfx`.
 
+**Owns:** `std/gfx/**`, `runtime/page-gfx.mjs`, `runtime/page-gfx.d.ts`, `package.json` (`exports` only), `runtime/gfx/nish-gfx.{h,c}` (new entry points only: the wait-with-timeout event call, and `nishgfx_window_set_fullscreen` and `nishgfx_display_mode`, which S12 would otherwise add, so S12 can run beside S11 without the shim), `runtime/gfx/nish-gfx.overrides.json`, `runtime/gfx/README.md`, `std/gpu/sys.ts` (regenerated), `src/std-modules.ts` (new `gfx/*` names only), `examples/gfx/sprites.ts`, `examples/game-starter/**`, `tests/gfx.js`, `tests/gfx/**`, `docs/wp89-gfx.md` (§4), `docs/guide/using-nish/gfx-games.md`, `docs/guide/**` (the browser-games link only), `scalar.config.json`, `docs/reference/**`, `scripts/undocumented.txt` (shrink only), `docs/security/gfx.md` and its README row (the page module reads input events), `tests/runtime-budgets.js` and `docs/wp7-runtime.md` (gfx rows, if `.text` grows), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S7. **Sensitive:** `package.json`.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node tests/run.js c-symbols`, `node tests/run.js budget`, `node tests/run.js security-scope`, `node scripts/gen-reference.mjs --check`.
+
 ## WP89 S9 — auto-scaling, present-mode choice and the sprite bench
 
 - **`std/gfx/scale.ts`.** The controller from S1: it renders to an offscreen target at the current scale and upscales it to the surface. Its test feeds synthetic frame times (a load step up, then down) and asserts that the scale converges inside its bounds without oscillating.
@@ -509,6 +519,10 @@ The milestone is `examples/gfx/triangle.ts`: an indexed, coloured triangle from 
 ### Decided
 
 The reference machine for the recorded real-GPU run is the owner's own machine, run by hand, as [sweep-followups](sweep-followups.plan.md) S13 does for WebGPU. CI's software GPU cannot show 60 FPS for 10,000 sprites, so the stage's agent prepares the bench and its command line, and asks the owner on the stage's issue to run it and paste the output, which the stage then records.
+
+**Owns:** `std/gfx/**`, `std/gpu/**` (the present mode on the context, timestamp queries, the allocation counter), `runtime/gfx/nish-gfx.{h,c}` (new entry points only), `runtime/gfx/nish-gfx.overrides.json`, `bench/gfx-sprites/**`, `bench/gfx-idle/**`, `tests/gfx.js`, `tests/gfx/**`, `.github/workflows/ci.yml` (the `gfx` job's budget steps), `scripts/ci-scope.mjs` and `tests/run.js` (only the ci-scope check's `gfx` entry), `docs/BENCHMARKS.md`, `docs/guide/using-nish/gfx-games.md`, `docs/reference/**`, `scalar.config.json` (reference routes only), `tests/runtime-budgets.js` and `docs/wp7-runtime.md` (gfx rows), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S8. **Sensitive:** `.github/workflows/ci.yml`. **Needs the owner:** the real-GPU run in the Decided section above.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node tests/run.js ci-scope`, `node tests/run.js budget`, `node scripts/gen-reference.mjs --check`, the bench's own budget check under lavapipe.
 
 ## WP89 S10 — Windows, once WP79 ships its core runtime
 
@@ -552,6 +566,10 @@ The shim draws but cannot compute: [runtime/gfx/nish-gfx.h](../../runtime/gfx/ni
 - **The readback is a bound the security record lists.** `bytes` past the buffer's size or `dst`'s length is refused in C, and [docs/security/gfx.md](../../docs/security/gfx.md) gains the row, citing the `tests/gfx.js` check that reads past the end and fails when the guard is removed.
 - `node tests/run.js c-symbols` reserves any new libc call; `docs/reference/` is regenerated; `docs/guide/using-nish/gpu.md` gains a compute section.
 
+**Owns:** `runtime/gfx/nish-gfx.{h,c}` (compute entry points only), `runtime/gfx/nish-gfx.overrides.json`, `runtime/gfx/README.md`, `std/gpu/**`, `runtime/page-gpu.mjs`, `runtime/page-gpu.d.ts`, `examples/gfx/compute.ts`, `tests/gfx.js`, `tests/gfx/triangle.c`, `tests/gfx/checks/compute.js`, `docs/security/gfx.md` and its README row, `docs/guide/using-nish/gpu.md`, `docs/reference/**` (the `std/gpu` pages), `scalar.config.json` (`std/gpu` reference routes only), `src/c-symbols.ts` (only if a libc call is new), `tests/runtime-budgets.js` and `docs/wp7-runtime.md` (gfx rows), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S7 and S9. S9 is a sequencing edge, not a code one: S8 and S9 also change the shim, `std/gpu/sys.ts` (generated from it) and `tests/gfx.js`, so S11 follows them. **Runs with:** S12.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node tests/run.js c-symbols`, `node tests/run.js budget`, `node tests/run.js security-scope`, `node scripts/gen-reference.mjs --check`, and the guard-removed run of the readback bound check.
+
 ## WP89 S12 — the demo harness, frame statistics and HUD
 
 One harness, imported by every demo, so the demos differ only in what they draw. Depends on S8 (`runApp`, `SpriteBatch`, input) and S9 (the scale controller, timestamp queries, the allocation counter).
@@ -567,6 +585,10 @@ One harness, imported by every demo, so the demos differ only in what they draw.
   - `examples/gfx/sprites.ts` (S8) moves onto the harness, which shows the harness works on a demo that already exists.
   - A Nish test feeds the statistics synthetic frame times and pins the median, 1% low and p99.
   - `tests/gfx.js` runs sprites with `--offscreen --frames 600 --bench 0` and checks that every field is present and `allocsPerFrame` is 0.
+
+**Owns:** `examples/gfx/demos/harness.ts`, `examples/gfx/demos/hud.ts`, `examples/gfx/sprites.ts` (the move onto the harness), `tests/gfx/checks/harness.js`, `tests/gfx/nish/harness*` (the statistics test program), `tests/gfx/grid.js` (the 16×9 grid comparison every later demo uses), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). Not the shim (S8 adds the display calls) and not `tests/gfx.js`. A gap in `std/gfx` or `std/gpu` is reported on the stage's issue, not patched here. **Depends on:** S8, S9. **Runs with:** S11.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
 
 ## WP89 S13 — art styles, a post-process chain every demo can switch
 
@@ -586,6 +608,10 @@ The same scene can look like a neon poster, an inked comic or a 16-colour pixel-
 - **Cost.** Switching style only changes which pipelines run; it allocates nothing. The harness's bench line gains the style name and the chain's GPU time.
 - **Checks.** A fixed test scene (coloured shapes and a gradient, drawn by the stage itself) through each style at `--offscreen --size 320x180`, against one reference grid per style; zero allocations while cycling styles for 600 frames.
 
+**Owns:** `examples/gfx/demos/styles.ts`, `examples/gfx/demos/test-scene.ts`, `examples/gfx/demos/harness.ts` (Tab and the bench line's style fields), `examples/gfx/demos/hud.ts` (the style name), `tests/gfx/checks/styles.js`, `tests/gfx/grids/styles-*`, the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S12. After S13 the harness, HUD and style chain are fixed: a demo stage that needs a change to them says so on its issue and the lead sequences it.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
+
 ## WP89 S14 — Raymarch, a signed-distance scene drawn in one fragment shader
 
 The showcase for "detailed graphics at the display's rate": a whole lit 3D scene computed per pixel, with the CPU doing almost nothing. Needs only S5's primitives and S12's harness.
@@ -598,6 +624,10 @@ The showcase for "detailed graphics at the display's rate": a whole lit 3D scene
 - **Per frame on the CPU:** one 64-byte uniform write (time, resolution, camera) and one draw of a fullscreen triangle. `update` allocates nothing.
 - **It holds the display's rate.** It renders at S9's internal scale and upscales; the HUD shows the scale the controller chose, so a weak GPU visibly trades resolution for rate instead of dropping frames.
 - **Checks:** the frame at `--offscreen --size 320x180 --time 2.0` against its reference grid under lavapipe; zero allocations over 600 frames; the wasm32 build against the same grid in headless Chromium.
+
+**Owns:** `examples/gfx/demos/raymarch.ts`, `tests/gfx/checks/raymarch.js`, `tests/gfx/grids/raymarch*`, the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S13 (its default style). **Runs with:** S15, S16.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
 
 ## WP89 S15 — Particles, a million particles simulated and drawn on the GPU
 
@@ -615,6 +645,10 @@ Shows the CPU cost of a frame staying flat while the GPU does a million things. 
   - the offscreen frame at a fixed time against its reference grid;
   - zero allocations;
   - the CPU time per frame at 2^14 and at 2^20 particles, within each other's noise band, which is the flat-cost claim as a failing check.
+
+**Owns:** `examples/gfx/demos/particles.ts`, `tests/gfx/checks/particles.js`, `tests/gfx/grids/particles*`, `tests/gfx/nish/particles*` (the Nish reference integration), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S11, S13. **Runs with:** S14, S16, then S17 and S18.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
 
 ## WP89 S16 — Swarm, a hundred thousand boids simulated in Nish on every core
 
@@ -636,6 +670,10 @@ The demo for Nish's own speed rather than the GPU's: the simulation is Nish code
 
 Measured against a C twin (owner, on planning). `bench/gfx-swarm/step.c` is the same kernel in C, compiled at `-O3` by `bench/run.mjs` with the clang the toolchain already uses, its default auto-vectorisation and `-ffp-contract=off` (so no fused multiply-add changes a bit), run single-threaded and with `pthread`s over the same split on every core. Its column sits beside each Nish variant in the step-time table, and it passes the same determinism check against the Nish scalar form, so the two compute the same answer. The twin is a bench side the bench wrote, and the table says so. S17's frame has its own twin.
 
+**Owns:** `examples/gfx/demos/swarm.ts`, `bench/gfx-swarm/**`, `bench/run.mjs` (the C twin's build and the swarm rows), `bench/instructions.json` (its new row only), `bench/README.md`, `tests/gfx/checks/swarm.js`, `tests/gfx/grids/swarm*`, the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S13. **Runs with:** S14, S15.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node bench/run.mjs --instructions --check`, the bench's determinism check against the scalar form and the C twin.
+
 ## WP89 S17 — Terrain, a landscape rendered on the CPU in Nish and presented at native size
 
 A software renderer in Nish, drawing every pixel on the CPU at full native size, presented through the GPU. Depends on S8 (`std/gfx/framebuffer.ts`) and S12.
@@ -649,6 +687,10 @@ A software renderer in Nish, drawing every pixel on the CPU at full native size,
 - **`bench/gfx-terrain`.** Renders offscreen with no GPU and prints megapixels per second and FPS at 1920×1080, 2560×1440 and 3840×2160 for 1, 2, 4 and every core. It pins an instruction-count row for one 320×180 frame and zero allocations per frame, and checks the offscreen frame at a fixed time against its reference grid.
 - **The C twin** (decided in S16). `bench/gfx-terrain/frame.c` is the column caster in C at `-O3`, built by `bench/run.mjs`, split over the same columns with `pthread`s. It prints its megapixels per second beside Nish's for each size and core count, and its frame at the fixed time matches the same reference grid.
 
+**Owns:** `examples/gfx/demos/terrain.ts`, `bench/gfx-terrain/**`, `bench/run.mjs` (the terrain rows), `bench/instructions.json` (its new row only), `bench/README.md`, `tests/gfx/checks/terrain.js`, `tests/gfx/grids/terrain*`, the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S13, and S16, which adds the C-twin build path to `bench/run.mjs` and shares `bench/instructions.json`. **Runs with:** S15, S18.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node bench/run.mjs --instructions --check`.
+
 ## WP89 S18 — Diorama, a 2D and 3D world in one scene
 
 2D art in a 3D world, and a 3D world that becomes a 2D game view. Depends on S12 and S13; the 3D set uses the raymarch technique of S14, written for this scene.
@@ -658,6 +700,10 @@ A software renderer in Nish, drawing every pixel on the CPU at full native size,
 - **The camera.** It orbits the diorama in perspective with depth of field. On Space it blends from perspective to orthographic in one second and lands on a flat 2D side view with parallax layers, where the arrow keys walk a character across them; Space again lifts back into 3D. The blend is one interpolated projection matrix, so the same scene is both views.
 - **Its look:** ink and cel by default, which makes the 2D and 3D parts read as one drawing; Pixel art turns the side view into a retro platformer look.
 - **Checks.** Offscreen frames at fixed times in the 3D view, halfway through the blend and in the 2D view, against their reference grids; a Nish test that the back-to-front sort orders a shuffled set of cut-outs by view depth; zero allocations per frame.
+
+**Owns:** `examples/gfx/demos/diorama.ts` (and any `examples/gfx/demos/diorama-*.ts`), `tests/gfx/checks/diorama.js`, `tests/gfx/grids/diorama*`, `tests/gfx/nish/diorama*` (the sort-order test), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). **Depends on:** S13, S14. **Runs with:** S15, S16, S17.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read).
 
 ## WP89 S19 — the demos in the browser
 
@@ -671,6 +717,10 @@ The same demo sources, built for wasm32, live on one page. Depends on S7, S8 and
 
 The gallery lives on the docs site (owner, on planning). `build.mjs` writes it to `docs/site/demos/`, built and committed the way `docs/site/break/` is, and linked from the docs site's landing page (`docs/site/`). A `tests/run.js` section dealt to the `test` shards, as `breakWeb` is, runs `build.mjs --check`, so the committed gallery cannot go stale against the demo sources.
 
+**Owns:** `examples/gfx/demos/build.mjs`, `docs/site/demos/**`, `docs/site/{page.js,site.js}` (the landing page's link only), `tests/run.js` (the gallery section only), `tests/shard-costs.json`, `tests/gfx/checks/gallery.js`, `scripts/ci-scope.mjs` and its `tests/run.js` check (only if a lane must read the new files), the `tests/self/goldens/checked/**` files its own regeneration moves (one that moves another running stage's file is reported to the lead, not committed). No `runtime/` change: if the page needs one, the stage stops and says so on its issue. **Depends on:** S14, S15, S16, S17, S18 (and so S7, S8).
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `bash scripts/fetch-gfx.sh && node tests/run.js gfx` (its SKIP count read), `node examples/gfx/demos/build.mjs --check`, `node tests/run.js ci-scope`, the gallery section by its `tests/run.js` filter.
+
 ## WP89 S20 — the demos measured on a real monitor
 
 CI's lavapipe proves the demos are correct and allocation-free, not that they max out a 240 Hz panel. Depends on every demo stage.
@@ -679,6 +729,37 @@ CI's lavapipe proves the demos are correct and allocation-free, not that they ma
 - **The owner's run.** As S9's Decided section does, the stage's agent prepares the command and asks the owner on the stage's issue to run it on their machine and paste the output.
 - **The record.** A `## GPU demos` section in [docs/BENCHMARKS.md](../../docs/BENCHMARKS.md) names the commit `main` can reach, the CPU, GPU, driver, OS and display (resolution and refresh), and every figure as printed. A per-second maximum is quoted as a maximum. The commit carries a `Measured:` trailer with the same figures.
 - **`docs/guide/using-nish/gfx-demos.md`**, with its route in [scalar.config.json](../../scalar.config.json): what each demo shows, how to run each one (`nish run examples/gfx/demos/raymarch.ts`, the flags), the recorded table, and a link to the gallery.
+
+**Owns:** `bench/gfx-demos.mjs`, `docs/BENCHMARKS.md` (the `## GPU demos` section), `docs/guide/using-nish/gfx-demos.md`, `docs/guide/**` (index and nav links only), `scalar.config.json` (its route). **Depends on:** S19. **Needs the owner:** the run on a real monitor, as S9's.
+
+**Verify:** `npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs`, `node bench/gfx-demos.mjs --help` (or a one-second dry run under lavapipe), and each figure in the record recomputed from the owner's pasted output.
+
+## Acceptance criteria
+
+Derived from the stage goals above. Each is a result a user of Nish checks, not a todo. 1 to 7 are met (S1 to S6).
+
+1. A `declare function` that takes an `f32[]`, `u16[]`, `u32[]` or `i32[]` (or its `readonly` form) and an element count compiles, and the C function reads exactly the elements Nish wrote: a native round trip prints them.
+2. A buffer run that mixes element types, an `f64[]` buffer, or a count of the wrong type is refused with a coded diagnostic whose wording `docs/LANGUAGE.md` states.
+3. `nish c-import` on a header declaring `const float *p, size_t n` (and the `uint16_t`, `uint32_t`, `int32_t` forms) emits a binding whose parameter is the typed buffer.
+4. `docs/wp89-gfx.md` exists, answers each S1 question, and pins SDL3, wgpu-native and webgpu.h with a URL and sha256 each.
+5. A program that declares no `nishgfx_` function builds and links exactly as before; the C triangle reads back its expected pixels on a software GPU in CI; a missing library prints a SKIP line, never a silent pass.
+6. A `std/` module with a `<name>.wasm32.ts` sibling, and a package with a `nish-wasm32` export condition, resolve to the wasm32 file under `--target wasm32` and to the plain one natively; the two files disagreeing on an export is a coded diagnostic.
+7. A Nish program opens a window (offscreen under test) and clears it each frame, and the readback matches the colour.
+8. `examples/gfx/triangle.ts` matches its reference pixels natively and, built unchanged for wasm32, in headless Chromium.
+9. `examples/gfx/sprites.ts` runs on both backends, and `examples/game-starter` runs natively through framebuffer present; in wait-for-events mode an idle app draws no frames and a wake runs no burst of steps.
+10. The sprite bench stays inside its CI budget, and `docs/BENCHMARKS.md` records a real-GPU run.
+11. `examples/gfx/compute.ts` gives the same numbers as the Nish computation natively and in headless Chromium, and a readback past a buffer's end is refused by a check that fails when its guard is removed.
+12. The sprites example run through the harness with `--offscreen --frames 600 --bench 0` prints every bench field with `allocsPerFrame` 0, and the statistics test pins the median, 1% low and p99.
+13. Each of the five styles draws the test scene to its reference grid at 320×180, and cycling the styles for 600 frames allocates nothing.
+14. Raymarch's frame at `--time 2.0` matches its grid natively under lavapipe and as wasm32 in headless Chromium, with zero allocations over 600 frames.
+15. Particles after 60 steps on 1,024 particles reads back within `f32` tolerance of the Nish integration, its frame matches its grid, and the CPU time per frame at 2^14 and 2^20 particles sits within each other's noise band.
+16. Swarm's SIMD and parallel forms, and the C twin, give bitwise the scalar form's positions after 100 steps; a step allocates nothing; its instruction-count row is in `bench/instructions.json`.
+17. Terrain's offscreen frame, and the C twin's, match the same reference grid; a frame allocates nothing; its instruction-count row is in `bench/instructions.json`.
+18. Diorama's 3D, mid-blend and 2D frames match their grids, the sort test orders a shuffled set by view depth, and a frame allocates nothing.
+19. `node examples/gfx/demos/build.mjs --check` exits 0 in a `test` shard, and each demo in the gallery runs 120 non-blank frames in headless Chromium.
+20. `docs/BENCHMARKS.md` has a `## GPU demos` section naming a commit `main` reaches, the owner's machine and display, and every figure as the bench printed it; the guide page is routed.
+
+A run covers the criteria of the stages it merges and names the rest as not attempted.
 
 ## Out of scope
 
