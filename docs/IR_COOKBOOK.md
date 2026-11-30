@@ -33443,7 +33443,7 @@ through the same calls — the sites `--emit-panics` writes:
                 { "kind": "call", "at": "builtin-capabilities.ts:4:16", "callee": "load", "via": "io-exit" },
                 { "kind": "overflow", "at": "builtin-capabilities.ts:6:36", "proven": true },
                 { "kind": "index", "at": "builtin-capabilities.ts:7:9", "proven": true },
-                { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": false }
+                { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": true }
               ]
             },
             {

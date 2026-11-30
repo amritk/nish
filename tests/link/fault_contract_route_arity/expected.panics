@@ -1,7 +1,7 @@
 {"functions":[
 {"name":"main","symbol":"nish_main","module":"tests/link/fault_contract_route_arity/main.ts","line":11,"panics":[{"kind":"fault","line":12,"column":17,"proven":true},{"kind":"oom","line":13,"column":15,"allowed":true}]},
 {"name":"Route.constructor","symbol":"Route.constructor","module":"tests/link/fault_contract_route_arity/pool.ts","line":4,"panics":[]},
-{"name":"arityFault","symbol":"arityFault","module":"tests/link/fault_contract_route_arity/pool.ts","line":11,"panics":[{"kind":"overflow","line":13,"column":39,"proven":true},{"kind":"index","line":14,"column":9,"proven":true},{"kind":"overflow","line":15,"column":7,"proven":false},{"kind":"oom","line":18,"column":29,"allowed":true}]},
-{"name":"checkArity","symbol":"checkArity","module":"tests/link/fault_contract_route_arity/pool.ts","line":21,"panics":[{"kind":"call","line":22,"column":25,"callee":"arityFault","via":"overflow"},{"kind":"panic","line":24,"column":5,"proven":true}]},
+{"name":"arityFault","symbol":"arityFault","module":"tests/link/fault_contract_route_arity/pool.ts","line":11,"panics":[{"kind":"overflow","line":13,"column":39,"proven":true},{"kind":"index","line":14,"column":9,"proven":true},{"kind":"overflow","line":15,"column":7,"proven":true},{"kind":"oom","line":18,"column":29,"allowed":true}]},
+{"name":"checkArity","symbol":"checkArity","module":"tests/link/fault_contract_route_arity/pool.ts","line":21,"panics":[{"kind":"panic","line":24,"column":5,"proven":true}]},
 {"name":"route1","symbol":"route1","module":"tests/link/fault_contract_route_arity/pool.ts","line":29,"panics":[{"kind":"fault","line":30,"column":3,"proven":false},{"kind":"oom","line":31,"column":10,"allowed":true}]}
 ]}

@@ -6552,7 +6552,8 @@ if (dealtHere("performance")) {
   // condition, and a counter raised at most once a pass is bounded by its entry
   // value plus the passes. Each function's overflow sites are read from
   // `--emit-panics`: the proven cases keep none, and a counter raised twice a
-  // pass keeps all three of its checks.
+  // pass keeps all three of its checks. `Scan` keeps the shapes of the
+  // `descend` and `staticRoute` scans in std/net/router.ts.
   /** The `kind line:col` of each unproven site of `fn` in the case's `--emit-panics` report. */
   const unproven = (name, fn) => {
     const json = path.join(buildDir, `${name}_panics.json`)
@@ -6573,6 +6574,8 @@ if (dealtHere("performance")) {
     ["arr_bounds_while_conj", "firstHundred"],
     ["arr_bounds_counter_per_pass", "slashes"],
     ["arr_bounds_counter_per_pass", "decoded"],
+    ["arr_bounds_while_router", "Scan.descend"],
+    ["arr_bounds_while_router", "Scan.staticRoute"],
   ]) {
     const sites = unproven(name, fn)
     check(`perf_bounds_loop_carried: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
@@ -6583,6 +6586,23 @@ if (dealtHere("performance")) {
     twice === "overflow 13:15,overflow 14:15,overflow 18:10",
     twice
   )
+  // Each guard that keeps the pass bound sound has a case that fails without
+  // it: a `continue` that skips the step, an `if` that steps in one arm only, a
+  // counter set back, and a bound the body raises. Every `+ 1` the proof must
+  // not reach keeps its check.
+  for (const [name, fn, sites] of [
+    ["arr_bounds_while_continue", "skipped", "overflow 13:14,overflow 18:10"],
+    ["arr_bounds_while_then_step", "halfStepped", "overflow 15:12,overflow 17:10"],
+    ["arr_bounds_counter_reset", "restarted", "overflow 16:12,overflow 18:10"],
+    ["arr_bounds_while_bound_moves", "widened", "overflow 17:10"],
+  ]) {
+    const found = unproven(name, fn)
+    check(
+      `perf_bounds_loop_carried: \`${fn}\` in ${name} keeps its overflow checks`,
+      found === sites,
+      found
+    )
+  }
 
   // WP15 §4/§8: a `substring` bound the proof could not place in [0, s.length]
   // keeps JavaScript's clamp, and is reported once per bound -- so the one call
