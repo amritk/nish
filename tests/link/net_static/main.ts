@@ -24,6 +24,7 @@ import { Secret, secret, wipe } from "nish:secret"
 import { mkdirSync, unlinkSync, writeFileBytesSync, writeFileSync } from "nish:fs"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
 import { Suite } from "nish/testing"
+import { HANDLER_REFUSED } from "nish/net/handler"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame"
 import { QpackEncoder } from "nish/net/qpack"
@@ -428,6 +429,10 @@ const handlerChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string
   t.ok("handler: a traversal, 404 and refused", statusOf(r) === "404" && rig.files.refused && r.indexOf("outside") < 0)
   const big: string = h1(rig, key, port, "GET", "/static/big.bin", "")
   t.ok("handler: a file past the cache streams whole", statusOf(big) === "200" && toI32(bodyOf(big).length) === BIG)
+  rig.twice = true
+  expect(t, "handler: a GET answered, then served again", h1(rig, key, port, "GET", "/static/site.css", ""), "200", "body{color:red}\n", ["etag", etag])
+  t.eqI32("serveHandler: a second answer to it is HANDLER_REFUSED, not a panic", rig.againCode, HANDLER_REFUSED)
+  rig.twice = false
   rig.tryMode = true
   expect(t, "tryServeHandler: a GET of site.css, Ok and 200", h1(rig, key, port, "GET", "/static/site.css", ""), "200", "body{color:red}\n", ["etag", etag])
   t.eqStr("tryServeHandler: a second answer to it is an Err", rig.again, "HttpHandler.start: the request is not one taken and unanswered (state 0)")
