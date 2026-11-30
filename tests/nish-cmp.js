@@ -13482,6 +13482,7 @@ const DECLARED = [
   ...decoderLimit(
     "HttpBodyDecoder's constructor opens with the httpCheckBodyDecoder fault guard and http-compress.ll gains httpBodyDecoderFault, so the module moves",
     {
+      "bench/brotli/main.ts": ["http-compress.ll"],
       "bench/http-app-carrier.ts": ["http-compress.ll"],
       "bench/http1-conn/main.ts": ["http-compress.ll"],
       "bench/http1-request/main.ts": ["http-compress.ll"],
