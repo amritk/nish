@@ -977,7 +977,7 @@
       "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
       "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
     ],
-    "total": 395,
+    "total": 390,
     "modules": {
       "std/cli-flags.ts": {
         "panic": 9
@@ -1018,16 +1018,13 @@
         "overflow": 2,
         "panic": 5
       },
-      "std/net/handler.ts": {
-        "panic": 3
-      },
       "std/net/hpack.ts": {
         "window": 4
       },
       "std/net/http-server.ts": {
         "array-length": 3,
         "io-exit": 4,
-        "panic": 46,
+        "panic": 44,
         "slice": 1,
         "window": 2
       },
