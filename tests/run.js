@@ -5495,11 +5495,11 @@ if (dealtHere("tlsClient")) {
 // A guard refusing `len > buf.length - off` leaves `off + len <= buf.length`,
 // and `provesWindow` (src/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
 // under --deny-panics the guarded read compiles. The same read refuses with the
-// guard taken out, and with a store to the length, to the offset or a call
-// that may grow or shrink the buffer between the guard and the read, since
-// each of those drops the fact. `net_window_guarded_len` is the golden.
+// guard taken out or missing `off < 0`, and with a store to the length, to the
+// offset or to the buffer, or a call that may grow or shrink the buffer,
+// between the guard and the read, since each of those drops the fact. `net_window_guarded_len` is the golden.
 if (!only || "net_window_ bounds".includes(only)) {
-  const windowRead = (name, guard, between) => {
+  const windowRead = (name, guard, between, low = "off < 0 || ") => {
     const src = path.join(buildDir, `net_window_${name}.ts`)
     fs.writeFileSync(
       src,
@@ -5507,10 +5507,11 @@ if (!only || "net_window_ bounds".includes(only)) {
         "const touch = (b: u8[]): void => {",
         "  b.push(1);",
         "};",
-        "const read = (fd: i32, buf: u8[], at: i32, want: i32): i32 => {",
+        "const read = (fd: i32, src: u8[], other: u8[], at: i32, want: i32): i32 => {",
+        "  let buf = src;",
         "  let off = at;",
         "  let len = want;",
-        `  if (off < 0 || off > buf.length || len < 0${guard}) {`,
+        `  if (${low}off > buf.length || len < 0${guard}) {`,
         "    return -1;",
         "  }",
         `  ${between}`,
@@ -5519,7 +5520,7 @@ if (!only || "net_window_ bounds".includes(only)) {
         "export const main = (): number => {",
         "  const b: u8[] = [1, 2, 3];",
         "  touch(b);",
-        "  console.log(read(-1, b, 0, 1));",
+        "  console.log(read(-1, b, b, 0, 1));",
         "  return 0;",
         "};",
         "",
@@ -5538,13 +5539,17 @@ if (!only || "net_window_ bounds".includes(only)) {
     guarded.status === 0,
     guarded.stderr
   )
-  for (const [what, g, between] of [
+  for (const [what, g, between, low] of [
     ["with the guard taken out", "", ""],
+    ["with no `off < 0` in the guard", guard, "", ""],
     ["with a store to the length after the guard", guard, "len = 2;"],
     ["with a store to the offset after the guard", guard, "off = 1;"],
+    ["with `off += 1` after the guard", guard, "off += 1;"],
+    ["with `len++` after the guard", guard, "len++;"],
+    ["with a store to the buffer after the guard", guard, "buf = other;"],
     ["with a call taking the buffer after the guard", guard, "touch(buf);"],
   ]) {
-    const r = windowRead(what.replace(/\W+/g, "_"), g, between)
+    const r = windowRead(what.replace(/\W+/g, "_"), g, between, low)
     check(`net_window: the same read refuses ${what}`, refusesWindow(r), `exit ${r.status}\n${r.stderr}`)
   }
 }
