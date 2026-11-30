@@ -7,7 +7,8 @@
 // `HANDLER_REFUSED` with its reason, so the default rule builds this with no
 // flag (the `strict` marker). This fails if any of them is a panic site
 // again. It also pins the answers that replaced panics: `field` past
-// `HANDLER_MAX_ADDED` and on a request no longer held answers false, and
+// `HANDLER_MAX_ADDED` and on a request no longer held (a second request,
+// answered with no field added) answers false, and
 // `Router.paramCount` and `Router.use` on a route the table does not hold
 // answer -1 and false; dropping any of those guards changes the output.
 // `HttpCompressor` is called from `net_http_compressor_direct` instead: its
@@ -114,6 +115,21 @@ const answer = (h: HttpHandler, r: HttpRequest): void => {
   console.log(`send after: ${h.send(r, 200, ascii("text/plain"), body, 0, 0)}`)
 }
 
+/** A request a fresh loopback client sends to `addr`, once `h` takes it. */
+const taken = (h: HttpHandler, addr: u8[]): HttpRequest | null => {
+  const fd: i32 = tcpConnect(addr)
+  const request: u8[] = ascii("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+  let sent: boolean = false
+  for (let turn: i32 = 0; turn < 2000 && !h.ready(); turn++) {
+    // 35 bytes to a fresh loopback socket go in one write.
+    if (fd >= 0 && !sent) {
+      sent = netWrite(fd, request, 0, toI32(request.length)) > 0
+    }
+    h.wait(5)
+  }
+  return h.next()
+}
+
 export const main = (): i32 => {
   codec()
   const made: Result<Router, string> = routerChecked(new RouterLimits())
@@ -143,21 +159,21 @@ export const main = (): i32 => {
   const h: HttpHandler = opened.value
   const addr: u8[] = new Array<u8>(18)
   netAddress(addr, "127.0.0.1", netLocalPort(listener))
-  const fd: i32 = tcpConnect(addr)
-  const request: u8[] = ascii("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
-  let sent: boolean = false
-  for (let turn: i32 = 0; turn < 2000 && !h.ready(); turn++) {
-    // 35 bytes to a fresh loopback socket go in one write.
-    if (fd >= 0 && !sent) {
-      sent = netWrite(fd, request, 0, toI32(request.length)) > 0
-    }
-    h.wait(5)
-  }
-  const r: HttpRequest | null = h.next()
+  const r: HttpRequest | null = taken(h, addr)
   if (r === null) {
     console.log("no request")
     return 1
   }
   answer(h, r)
+  // A second request, answered with no field added: its `added` is 0, so
+  // only the not-held guard makes the field after its answer false.
+  const second: HttpRequest | null = taken(h, addr)
+  if (second === null) {
+    console.log("no second request")
+    return 1
+  }
+  const none: u8[] = []
+  console.log(`second trySend: ${shown(h.trySend(second, 200, ascii("text/plain"), none, 0, 0))}`)
+  console.log(`answered field: ${h.field(second, ascii("x-d"), ascii("4"))}`)
   return 0
 }

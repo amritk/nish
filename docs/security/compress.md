@@ -108,8 +108,9 @@ test is dropped: `net_http_accept_encoding_window_refused` (`start < 0`),
 `net_http_compress_window_refused` (`compress`, `off < 0`),
 `net_http_compress_anyway_window_refused` (`compressAnyway`, `len < 0`) and
 `net_http_body_decoder_coding_refused` (`decode`, a coding past deflate).
-The other tests of each contract (`end > length`, `minLength < 0`, the
-offset past the end, a negative `decode` window) have no negative of their
+The other tests of each contract (`end > length`, `minLength < 0`, a
+`decode` coding below gzip (`coding < HTTP_CODING_GZIP`), the offset past
+the end, a negative `decode` window) have no negative of their
 own and are untested. `link/net_http_direct_strict: exits with 0 and stdout
 matches expected.out` calls `httpAcceptEncoding`, `httpContentEncoding` and
 `decode` with the no-panic default; `link/net_http_compressor_direct` calls
