@@ -38,6 +38,15 @@ import {
 } from "nish/net/tls/ticket";
 
 const SECOND: i64 = 1000000000;
+
+/** A drawn ticket key; these checks run where the source works, so a failure is a bug here. */
+const drawnKey = (info: TlsTicketKeyInfo, now: i64): Secret<u8[]> => {
+  const key: Secret<u8[]> | null = drawnKey(info, now);
+  if (key === null) {
+    panic("tlsTicketKeyDraw: the source failed");
+  }
+  return key;
+};
 const MINUTE: i64 = SECOND * 60;
 const HOUR: i64 = MINUTE * 60;
 /** The record's bounds, written here as literals so a change to the module's own constants fails a check. */
@@ -119,7 +128,7 @@ const flipped = (ticket: u8[], at: i32): u8[] => {
 /** 1. A round trip under `suite`: every field of the state comes back, and the id is the ticket's nonce. */
 const roundTrip = (t: Suite, name: string, suite: i32): void => {
   const info = new TlsTicketKeyInfo();
-  const key: Secret<u8[]> = tlsTicketKeyDraw(info, START);
+  const key: Secret<u8[]> = drawnKey(info, START);
   const state: TlsTicketState = stateFor(suite, START - HOUR);
   const ticket: u8[] = sealed(key, info, state, START + MINUTE);
   t.eqI32(`${name}: the ticket is key id, nonce, plaintext and tag`, toI32(ticket.length), toI32(16 + 12 + 24 + 15 + 16) + state.pskLength);
@@ -142,7 +151,7 @@ const roundTrip = (t: Suite, name: string, suite: i32): void => {
 /** 1. A flipped bit in each region of a ticket, and the PSK array wiped after a refused tag. */
 const tampering = (t: Suite): void => {
   const info = new TlsTicketKeyInfo();
-  const key: Secret<u8[]> = tlsTicketKeyDraw(info, START);
+  const key: Secret<u8[]> = drawnKey(info, START);
   const ticket: u8[] = sealed(key, info, stateFor(TLS_AES_256_GCM_SHA384, START), START);
   const last: i32 = toI32(ticket.length) - 1;
   const out = new TlsTicketState();
@@ -160,7 +169,7 @@ const tampering = (t: Suite): void => {
 
   // The key-id gate: the id matches and the key does not, then the key matches and the id does not.
   const otherInfo = new TlsTicketKeyInfo();
-  const other: Secret<u8[]> = tlsTicketKeyDraw(otherInfo, START);
+  const other: Secret<u8[]> = drawnKey(otherInfo, START);
   t.ok("a ticket opened with another key under its own key's id: refused", !tlsTicketOpen(other, info, ticket, START, out));
   t.ok("the untouched ticket opens again", tlsTicketOpen(key, info, ticket, START, out));
   const renamed = new TlsTicketKeyInfo();
@@ -178,7 +187,7 @@ const tampering = (t: Suite): void => {
 /** 2. The ticket's own bounds. */
 const ticketBounds = (t: Suite): void => {
   const info = new TlsTicketKeyInfo();
-  const key: Secret<u8[]> = tlsTicketKeyDraw(info, START);
+  const key: Secret<u8[]> = drawnKey(info, START);
   const out = new TlsTicketState();
   const issued: i64 = START + HOUR;
   const ticket: u8[] = sealed(key, info, stateFor(TLS_AES_128_GCM_SHA256, START), issued);
@@ -210,7 +219,7 @@ const ticketBounds = (t: Suite): void => {
 /** 3. The key's bounds: its windows, its cap, and when it is due. */
 const keyBounds = (t: Suite): void => {
   const info = new TlsTicketKeyInfo();
-  const key: Secret<u8[]> = tlsTicketKeyDraw(info, START);
+  const key: Secret<u8[]> = drawnKey(info, START);
   const out = new TlsTicketState();
   const state: TlsTicketState = stateFor(TLS_AES_128_GCM_SHA256, START);
   t.eqI64("a key's default seal cap is 2^30", new TlsTicketKeyInfo().sealCap, toI64(1073741824));
@@ -237,7 +246,7 @@ const keyBounds = (t: Suite): void => {
   // The seal cap, brought forward to 2.
   const capped = new TlsTicketKeyInfo();
   capped.sealCap = 2;
-  const small: Secret<u8[]> = tlsTicketKeyDraw(capped, START);
+  const small: Secret<u8[]> = drawnKey(capped, START);
   t.ok("a key capped at 2 seals its first ticket", toI32(sealed(small, capped, state, START).length) > 0);
   t.ok("and is not yet due", !tlsTicketKeyDue(capped, START));
   t.ok("it seals its second", toI32(sealed(small, capped, state, START).length) > 0);
@@ -260,8 +269,8 @@ export const ticketRotationTurns = (t: Suite): void => {
   const state: TlsTicketState = stateFor(TLS_CHACHA20_POLY1305_SHA256, START);
   const currentInfo = new TlsTicketKeyInfo();
   const previousInfo = new TlsTicketKeyInfo();
-  let previous: Secret<u8[]> = tlsTicketKeyDraw(previousInfo, START);
-  let current: Secret<u8[]> = tlsTicketKeyDraw(currentInfo, START);
+  let previous: Secret<u8[]> = drawnKey(previousInfo, START);
+  let current: Secret<u8[]> = drawnKey(currentInfo, START);
   let now: i64 = START;
   let ticket: u8[] = sealed(current, currentInfo, state, now);
   let older: u8[] = [];
@@ -270,7 +279,7 @@ export const ticketRotationTurns = (t: Suite): void => {
     wipe(previous);
     previous = current;
     previousInfo.copyFrom(currentInfo);
-    current = tlsTicketKeyDraw(currentInfo, now);
+    current = drawnKey(currentInfo, now);
     t.ok(`turn ${turn}: the last turn's ticket opens under the previous key`, tlsTicketOpen(previous, previousInfo, ticket, now, out));
     t.ok(`turn ${turn}: and not under the current one`, !tlsTicketOpen(current, currentInfo, ticket, now, out));
     if (turn > 1) {
@@ -353,7 +362,7 @@ const strikes = (t: Suite): void => {
 /** 1–5 together: a ticket opened, then struck, so that its replay is refused. */
 const resumption = (t: Suite): void => {
   const info = new TlsTicketKeyInfo();
-  const key: Secret<u8[]> = tlsTicketKeyDraw(info, START);
+  const key: Secret<u8[]> = drawnKey(info, START);
   const register = new TlsTicketStrikes(64);
   const ticket: u8[] = sealed(key, info, stateFor(TLS_AES_128_GCM_SHA256, START), START);
   const out = new TlsTicketState();

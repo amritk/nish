@@ -378,6 +378,15 @@ export const sessionFor = (psk: u8[], before: u8[], sh: u8[]): Session => {
 };
 
 /** A ticket as the client keeps it: what it sends back, and the PSK it binds with. */
+/** A ticket key drawn at `START`; this client runs where the source works, so a failure is a bug here. */
+const drawnKey = (info: TlsTicketKeyInfo): Secret<u8[]> => {
+  const key: Secret<u8[]> | null = tlsTicketKeyDraw(info, START);
+  if (key === null) {
+    panic("tlsTicketKeyDraw: the source failed");
+  }
+  return key;
+};
+
 export class Ticket {
   ok: boolean = false;
   ticket: u8[];
@@ -431,11 +440,11 @@ export class Ring {
 
   constructor(capacity: i32) {
     this.previousInfo = new TlsTicketKeyInfo();
-    const previous: Secret<u8[]> = tlsTicketKeyDraw(this.previousInfo, START);
+    const previous: Secret<u8[]> = drawnKey(this.previousInfo);
     this.previous = secret(secretCopy(previous));
     wipe(previous);
     this.info = new TlsTicketKeyInfo();
-    const key: Secret<u8[]> = tlsTicketKeyDraw(this.info, START);
+    const key: Secret<u8[]> = drawnKey(this.info);
     this.key = secret(secretCopy(key));
     wipe(key);
     this.strikes = new TlsTicketStrikes(capacity);
