@@ -6,16 +6,16 @@ import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 76:10 uncheckedGet from "nish:unsafe"
 unsafe import 76:24 wrappingAdd from "nish:unsafe"
-unsafe call 1136:20 wrappingAdd (node 4651)
-unsafe call 1197:22 wrappingAdd (node 4991)
-unsafe call 1329:21 wrappingAdd (node 5658)
-unsafe call 1331:24 uncheckedGet (node 5697)
-unsafe call 1330:39 wrappingAdd (node 5677)
-unsafe call 1535:21 wrappingAdd (node 6789)
-unsafe call 1539:9 uncheckedGet (node 6815)
-unsafe call 1539:32 uncheckedGet (node 6821)
-unsafe call 1542:9 wrappingAdd (node 6835)
-unsafe call 1543:9 wrappingAdd (node 6848)
+unsafe call 1139:20 wrappingAdd (node 4669)
+unsafe call 1200:22 wrappingAdd (node 5009)
+unsafe call 1332:21 wrappingAdd (node 5676)
+unsafe call 1334:24 uncheckedGet (node 5715)
+unsafe call 1333:39 wrappingAdd (node 5695)
+unsafe call 1538:21 wrappingAdd (node 6807)
+unsafe call 1542:9 uncheckedGet (node 6833)
+unsafe call 1542:32 uncheckedGet (node 6839)
+unsafe call 1545:9 wrappingAdd (node 6853)
+unsafe call 1546:9 wrappingAdd (node 6866)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -136,12 +136,12 @@ function Router.nodeCount(this: Router): i32 -> @nish.Router.nodeCount [exported
   pointer this: size=288 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Router.paramCount(this: Router, route: i32): i32 -> @nish.Router.paramCount [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
-  calls: nish.Router.tryParamCount nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Router.tryParamCount#0
+  calls: nish.Router.routes nish_panic
+  pointer this: size=288 writesThrough=false captured=false passedTo=nish.Router.routes#0
   stackSites=0 stackLocals=0
-  callee +0:12 Router.tryParamCount -> @nish.Router.tryParamCount
+  callee +0:17 Router.routes -> @nish.Router.routes
 function Router.tryParamCount(this: Router, route: i32): i32 -> @nish.Router.tryParamCount [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: route
