@@ -8,7 +8,7 @@ The 68 codes of band 1. [Diagnostics](../diagnostics.md) says what a code promis
 
 The message of an error contains:
 
-```text
+```log
 … (it aborts rather than unwinding): return a `Result<T, E>` for a failure a caller should handle, or `panic(message)` to end the process
 ```
 
@@ -16,7 +16,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (modules are resolved at compile time)
 ```
 
@@ -24,7 +24,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (no dynamic property interception)
 ```
 
@@ -32,7 +32,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (no event loop or promises)
 ```
 
@@ -42,7 +42,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (no interpreter at runtime)
 ```
 
@@ -50,7 +50,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (no runtime metadata or class rewriting)
 ```
 
@@ -58,7 +58,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (object layout is fixed at compile time)
 ```
 
@@ -66,7 +66,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; use `null` with a `T | null` type
 ```
 
@@ -74,7 +74,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; use `obj.name` (no dynamic property lookup)
 ```
 
@@ -82,7 +82,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `__proto__` access is forbidden in …
 ```
 
@@ -90,7 +90,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `__proto__` is forbidden in …
 ```
 
@@ -98,7 +98,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `.prototype` access is forbidden in …
 ```
 
@@ -106,7 +106,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `any` is forbidden in …
 ```
 
@@ -114,7 +114,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `arguments` is forbidden in …
 ```
 
@@ -122,7 +122,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `async` functions are forbidden in …
 ```
 
@@ -132,7 +132,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `bigint` literals are forbidden in …
 ```
 
@@ -140,7 +140,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `bigint` type is forbidden in …
 ```
 
@@ -148,7 +148,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `debugger` is forbidden in …
 ```
 
@@ -156,7 +156,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `declare global` is forbidden in …
 ```
 
@@ -164,7 +164,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `delete` is forbidden in …
 ```
 
@@ -172,7 +172,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Function` constructor is forbidden in …
 ```
 
@@ -186,7 +186,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Function` constructor is forbidden in Nish (no interpreter at runtime)
 ```
 
@@ -194,7 +194,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `Function` is forbidden in …
 ```
 
@@ -204,7 +204,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Function` type is forbidden in …
 ```
 
@@ -212,7 +212,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `globalThis` is forbidden in …
 ```
 
@@ -220,7 +220,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `in` operator is forbidden in …
 ```
 
@@ -228,7 +228,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `instanceof` is forbidden in …
 ```
 
@@ -236,7 +236,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `namespace` and `module` blocks are forbidden in …
 ```
 
@@ -244,7 +244,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `new Function` is forbidden in …
 ```
 
@@ -252,7 +252,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Reflect` is forbidden in …
 ```
 
@@ -260,7 +260,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Symbol` is forbidden in …
 ```
 
@@ -268,7 +268,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `symbol` type is forbidden in …
 ```
 
@@ -276,7 +276,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Symbol` type is forbidden in …
 ```
 
@@ -290,7 +290,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Symbol` type is forbidden in Nish (no symbol type)
 ```
 
@@ -298,7 +298,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `try`/`catch`/`finally` is forbidden in …
 ```
 
@@ -306,7 +306,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `typeof` is forbidden in …
 ```
 
@@ -314,7 +314,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `unknown` is forbidden in …
 ```
 
@@ -322,7 +322,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `var` is forbidden; use `let` or `const`
 ```
 
@@ -330,7 +330,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `void` expressions are forbidden in …
 ```
 
@@ -338,7 +338,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `with` is forbidden in …
 ```
 
@@ -346,7 +346,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `yield` is forbidden in …
 ```
 
@@ -354,7 +354,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 Comma expressions are forbidden in …
 ```
 
@@ -362,7 +362,7 @@ Comma expressions are forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Computed property names are forbidden in …
 ```
 
@@ -381,7 +381,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Computed property names are forbidden in Nish (member names are fixed at compile time)
 ```
 
@@ -389,7 +389,7 @@ Computed property names are forbidden in Nish (member names are fixed at compile
 
 The message of an error contains:
 
-```text
+```log
 Element access requires a numeric index in …
 ```
 
@@ -397,7 +397,7 @@ Element access requires a numeric index in …
 
 The message of an error contains:
 
-```text
+```log
 Enum members must be numeric literals in …
 ```
 
@@ -405,7 +405,7 @@ Enum members must be numeric literals in …
 
 The message of an error contains:
 
-```text
+```log
 Generators are forbidden in …
 ```
 
@@ -413,7 +413,7 @@ Generators are forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Generic type parameters are forbidden in …
 ```
 
@@ -423,7 +423,7 @@ Generic type parameters are forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Labeled statements are forbidden in …
 ```
 
@@ -431,7 +431,7 @@ Labeled statements are forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Loose equality is forbidden; use === / !==…
 ```
 
@@ -439,7 +439,7 @@ Loose equality is forbidden; use === / !==…
 
 The message of an error contains:
 
-```text
+```log
 Nullish coalescing `??` is forbidden in …
 ```
 
@@ -453,7 +453,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Nullish coalescing `??` is forbidden in Nish (narrow with `!== null` instead)
 ```
 
@@ -461,7 +461,7 @@ Nullish coalescing `??` is forbidden in Nish (narrow with `!== null` instead)
 
 The message of an error contains:
 
-```text
+```log
 Optional chaining `?.` is forbidden in …
 ```
 
@@ -469,7 +469,7 @@ Optional chaining `?.` is forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Regular expression literals are forbidden in …
 ```
 
@@ -477,7 +477,7 @@ Regular expression literals are forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Type assertion to `any` is forbidden in …
 ```
 
@@ -485,7 +485,7 @@ Type assertion to `any` is forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Type assertion to `unknown` is forbidden in …
 ```
 
@@ -493,7 +493,7 @@ Type assertion to `unknown` is forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Union types other than `T | null` are forbidden in …
 ```
 
@@ -501,7 +501,7 @@ Union types other than `T | null` are forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 Generic type parameters are forbidden on a …
 ```
 
@@ -509,7 +509,7 @@ Generic type parameters are forbidden on a …
 
 The message of an error contains:
 
-```text
+```log
 Generic type parameters are forbidden on a method in …
 ```
 
@@ -519,7 +519,7 @@ Generic type parameters are forbidden on a method in …
 
 The message of an error contains:
 
-```text
+```log
 … (it enumerates property names, and object layout is fixed at compile time); use `for...of`
 ```
 
@@ -527,7 +527,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (an import names source this compiler reads, never a resource loaded at run time)
 ```
 
@@ -538,7 +538,7 @@ The message of an error contains:
 import { one } from "./wordings_lib" with { type: "json" };
 ```
 
-```text
+```log
 Import attributes (`with { ... }`) are forbidden in Nish (an import names source this compiler reads, never a resource loaded at run time)
 ```
 
@@ -546,7 +546,7 @@ Import attributes (`with { ... }`) are forbidden in Nish (an import names source
 
 The message of an error contains:
 
-```text
+```log
 … (an export is a declaration, and a declaration has a name; import it by that name)
 ```
 
@@ -557,7 +557,7 @@ The message of an error contains:
 import { "one" as uno } from "./wordings_lib";
 ```
 
-```text
+```log
 A module export name written as a string is forbidden in Nish (an export is a declaration, and a declaration has a name; import it by that name)
 ```
 
@@ -565,7 +565,7 @@ A module export name written as a string is forbidden in Nish (an export is a de
 
 The message of an error contains:
 
-```text
+```log
 … (a module has no top-level code, so there is nothing to defer)
 ```
 
@@ -576,7 +576,7 @@ The message of an error contains:
 import defer * as lib from "./wordings_lib";
 ```
 
-```text
+```log
 `import defer` is forbidden in Nish (a module has no top-level code, so there is nothing to defer)
 ```
 
@@ -584,7 +584,7 @@ import defer * as lib from "./wordings_lib";
 
 The message of an error contains:
 
-```text
+```log
 … (a module has no runtime object; resolve paths at compile time)
 ```
 
@@ -598,7 +598,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `import.meta` is forbidden in Nish (a module has no runtime object; resolve paths at compile time)
 ```
 
@@ -606,7 +606,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 Object spread is forbidden in …
 ```
 
@@ -616,7 +616,7 @@ Object spread is forbidden in …
 
 The message of an error contains:
 
-```text
+```log
 `?.` is allowed only in a chain that ends in `??`, whose default stands in when a link is `null`: write `a?.b ?? d`, or narrow with `!== null`
 ```
 
@@ -631,7 +631,7 @@ class Node {
 export const f = (a: Node | null): i32 => a?.value;
 ```
 
-```text
+```log
 `?.` is allowed only in a chain that ends in `??`, whose default stands in when a link is `null`: write `a?.b ?? d`, or narrow with `!== null`
 ```
 
@@ -639,7 +639,7 @@ export const f = (a: Node | null): i32 => a?.value;
 
 The message of an error contains:
 
-```text
+```log
 Only a top-level function or an arrow may be `async`: a method, a field or a constructor cannot, because a task never keeps a `this`
 ```
 
@@ -647,7 +647,7 @@ Only a top-level function or an arrow may be `async`: a method, a field or a con
 
 The message of an error contains:
 
-```text
+```log
 …` has no initializer: every member of an enum whose members are strings is given its own string literal
 ```
 
@@ -664,7 +664,7 @@ enum Role {
 export const test = (): i32 => 0;
 ```
 
-```text
+```log
 String enum member `Role.Guest` has no initializer: every member of an enum whose members are strings is given its own string literal
 ```
 
@@ -672,7 +672,7 @@ String enum member `Role.Guest` has no initializer: every member of an enum whos
 
 The message of an error contains:
 
-```text
+```log
 An enum member's value cannot be a template literal: write it as a plain string literal, which is fixed when the enum is declared
 ```
 
@@ -687,7 +687,7 @@ enum Role {
 export const test = (): i32 => 0;
 ```
 
-```text
+```log
 An enum member's value cannot be a template literal: write it as a plain string literal, which is fixed when the enum is declared
 ```
 
@@ -695,7 +695,7 @@ An enum member's value cannot be a template literal: write it as a plain string 
 
 The message of an error contains:
 
-```text
+```log
 A string enum member's value must be a string literal: a computed value is not supported, because the enum's strings are a table fixed when it is declared
 ```
 
@@ -712,7 +712,7 @@ enum Role {
 export const test = (): i32 => 0;
 ```
 
-```text
+```log
 A string enum member's value must be a string literal: a computed value is not supported, because the enum's strings are a table fixed when it is declared
 ```
 
@@ -720,7 +720,7 @@ A string enum member's value must be a string literal: a computed value is not s
 
 The message of an error contains:
 
-```text
+```log
 An element read cannot end a `?.` chain or be what a `?.` tests: past the end of the array JavaScript answers `undefined` and carries on, and the bounds check panics (test the index against `length`, or narrow the array with `!== null` and read the element into a `const`)
 ```
 
@@ -728,6 +728,6 @@ An element read cannot end a `?.` chain or be what a `?.` tests: past the end of
 
 The message of an error contains:
 
-```text
+```log
 An optional call `f?.()` is not supported, with or without `--compat`: call `f()` directly, or narrow `f` with `!== null` first
 ```

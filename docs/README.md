@@ -153,6 +153,14 @@ who write programs in Nish. A page there follows these rules:
   written out together, each at its path, and the last is compiled with its
   marker, so only it may be `nish:err`; each other `.ts` fence must also
   compile alone.
+- **A shown error or log is fenced `log`.** What the compiler, a program or
+  a tool prints as a diagnostic, a panic, a refusal, a status line or a log
+  line goes in a ` ```log ` block, which the site highlights as a log. A
+  block that shows a command with its output keeps its own fence, and a
+  program's ordinary output stays in a plain ` ``` ` block. The
+  same holds for an error a JSON Schema description in `schemas/` shows, and
+  `scripts/gen-reference.mjs` fences each diagnostic's fragment and example
+  this way.
 - **The reference is normative.** Each page links the
   [LANGUAGE.md](LANGUAGE.md) section that governs it and describes nothing
   that section does not say; where the two disagree, the guide is wrong.
@@ -443,7 +451,8 @@ checked.
   card per band, and `diagnostics/nl<band>xxx.md` lists the band's codes,
   each under its own heading: band 0 from the constants of `src/codes.ts` and their
   doc comments, every other code from its four rule tables with its
-  fragment, each `tests/wordings/nl####_*.ts` example with its `.err`, and
+  fragment (fenced `log`), each `tests/wordings/nl####_*.ts` example with
+  its `.err` (fenced `log`), and
   the reason `tests/wordings/unreachable.txt` gives for a code no program
   provokes. The run fails unless the band pages render `RULE_COUNT` plus
   four codes between them.

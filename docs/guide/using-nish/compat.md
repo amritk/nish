@@ -124,7 +124,7 @@ costs, as a performance warning (`NL9020`), because arithmetic that may leave
 double would carry on. `--no-warn-performance`
 silences it.
 
-```text
+```log
 app.ts:1:1: performance: `--number-mode i32` beside the compatibility dialect: a bare `number` is the 32-bit integer and not the double a JavaScript engine computes with, so arithmetic that leaves 32 bits panics here where it would carry on there; drop `--number-mode i32` for the dialect's own f64
 ```
 
@@ -237,7 +237,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 main.ts:3:13: performance: `p` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? "fallback"`)
 ```
 

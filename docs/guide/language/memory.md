@@ -188,7 +188,7 @@ names it, compile with `--explain-memory`. It prints one line for each loop
 whose passes keep what they allocate, and for each function that keeps memory
 after it returns, with the reason and where the memory is finally released:
 
-```
+```log
 app.ts:12:3: memory: this loop keeps what each pass allocates until `main` returns, because line 13 grows `seen`, an array older than the pass
 explain-memory: 1 of 4 allocating loops keep what a pass allocates past the pass; 0 of 2 allocating functions with a scalar result keep what they allocate past the call
 ```
@@ -271,7 +271,7 @@ each of the others, build it with `--link` (or `nish run` it) and add
 is refused at the first test, since a host may link it. For the program
 above it prints:
 
-```
+```log
 app.ts:1:7: layout: Node: 4 not made in a loop or recursion, 32 → 16 bytes
 explain-layout: 0 of 1 classes compact
 ```

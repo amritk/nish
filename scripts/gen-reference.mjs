@@ -2069,12 +2069,7 @@ const renderDiagnostics = (link) => {
       if (r.prose) {
         out.push(`\`${r.name}\` in \`${codesSource}\`. ${escapeProse(r.prose)}`, "")
       } else {
-        out.push(
-          `The message of ${r.kind} contains:`,
-          "",
-          fenceOf("text", fragmentText(r.fragment, seen)),
-          ""
-        )
+        out.push(`The message of ${r.kind} contains:`, "", fenceOf("log", fragmentText(r.fragment, seen)), "")
       }
       const why = unreachable.get(r.code)
       if (why?.startsWith("retired")) {
@@ -2089,7 +2084,7 @@ const renderDiagnostics = (link) => {
           "",
           fenceOf("ts", e.source),
           "",
-          fenceOf("text", e.err),
+          fenceOf("log", e.err),
           ""
         )
       }

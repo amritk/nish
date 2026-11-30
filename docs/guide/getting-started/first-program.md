@@ -88,7 +88,7 @@ nish hello.ts --link hello
 ./hello
 ```
 
-```
+```log
 wrote hello.ll
 linked hello: 4712 bytes (speed)
 hello from Nish
@@ -186,7 +186,7 @@ be a `boolean`. Ask for the fix:
 nish --fix check.ts
 ```
 
-```
+```log
 fixed check.ts (1 edit)
 ```
 
@@ -246,7 +246,7 @@ number:
 nish run --allow-panics overflow.ts
 ```
 
-```
+```log
 attempt to add with overflow
 ```
 

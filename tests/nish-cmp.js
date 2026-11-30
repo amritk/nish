@@ -1689,6 +1689,16 @@ const ownedHandles = () =>
     why: "the program declares a class that owns a native object and closes it with `[Symbol.dispose]` and `using`, which the candidate compiles and the reference refuses, because it lets only nish/threads' scope and lock and the builtin arena be disposed",
   }))
 
+/** The changelog words of WP89 S5b, a handle class that opens a child from its parent's pointer. */
+const LENT_HANDLES = "a handle class opens a child from its parent's pointer"
+const lentHandles = () =>
+  ["tests/cases/ffi_handle_lent.ts", "tests/link/ffi_handle_lent/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: LENT_HANDLES,
+    why: "the program declares a handle class whose constructor opens a native object from the pointer of a handle lent to it, which the candidate compiles and the reference refuses, because its handle walk reads a native field only as `this.f` in a method, not in a constructor or through a lent handle",
+  }))
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -12065,6 +12075,11 @@ const S9_HTTP_PANICS = "http panics become Results"
 
 /** WP80 S12's release-note words, lower-case after the first word so they match the capitalised subject. */
 const S12_ROUTE_HANDLES = "route handles"
+/** The changelog words of WP80 S13 (#2551), which seals RouteHandle's constructor and takes the strict case's request. */
+const S13_SEALED_ROUTES = "an unforgeable RouteHandle"
+
+/** WP80 S13's release-note words, from its squash subject, which 0.52.0 shipped before it and so left in the pending notes. */
+const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
 
 /**
  * examples-strict S8c's IR moves, one entry a module the change edits: each
@@ -13514,13 +13529,23 @@ const LOOP_CARRIED_DECLARED = Object.entries({
 /** Router perf S3's release-note words: a caller assumes the facts every return of a private method or module-local function leaves. The change's commit subject carries them verbatim. */
 const EXIT_FACTS = "callee exit facts for private methods and module-local functions"
 /** The compiler modules whose module-local functions and private methods now leave exit facts their callers read, so an index or overflow check goes and the module's IR moves. */
-const EXIT_FACTS_SRC = ["checker.ll", "emit-parallel.ll", "generics.ll", "handles.ll", "panics.ll", "validator.ll"]
+const EXIT_FACTS_SRC = [
+  "checker.ll",
+  "defaults.ll",
+  "emit-parallel.ll",
+  "generics.ll",
+  "handles.ll",
+  "overloads.ll",
+  "panics.ll",
+  "validator.ll",
+]
 /** Router perf S3: a fact every return of a private method or module-local function leaves is assumed after its call, so the listed modules drop checks the callee already made. */
 const EXIT_FACTS_DECLARED = Object.entries({
   "tests/cases/arr_bounds_exit_fact.ts": ["arr_bounds_exit_fact.ll"],
   "tests/cases/arr_bounds_exit_fact_exported.ts": ["arr_bounds_exit_fact_exported.ll"],
   "tests/cases/arr_bounds_exit_fact_via.ts": ["arr_bounds_exit_fact_via.ll"],
   "tests/cases/panics_overflow_via.ts": ["panics_overflow_via.ll"],
+  "tests/cases/union_narrowing_index_const.ts": ["union_narrowing_index_const.ll"],
   "tests/link/net_http_direct_strict/main.ts": ["router.ll"],
   "src/caller-contract.ts": EXIT_FACTS_SRC,
   "src/contract-violation.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
@@ -13541,18 +13566,8 @@ const EXIT_FACTS_DECLARED = Object.entries({
         : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
   }))
 )
-/** The changelog words of WP80 S13 (#2551), which seals RouteHandle's constructor with a RouteSeal. */
-const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
-/** WP80 S13: the program's modules declare `RouteSeal` ahead of `RouteHandle`, so every struct after it moves. */
-const S13_ROUTE_SEAL_DECLARED = ["handler.ll", "main.h", "main.ll"].map((file) => ({
-  program: "tests/link/net_http_direct_strict/main.ts",
-  file,
-  changelog: S13_ROUTE_SEAL,
-  why: "RouteHandle's constructor takes a RouteSeal first, so the module declares struct RouteSeal and every struct after it moves",
-}))
 const DECLARED = [
   ...LOOP_CARRIED_DECLARED,
-  ...S13_ROUTE_SEAL_DECLARED,
   ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
@@ -16563,6 +16578,7 @@ const DECLARED = [
   ...cliArgsMisuse(),
   ...s7PanicReview(),
   ...ownedHandles(),
+  ...lentHandles(),
   ...storageIndex(),
   ...arenaStrict(),
   {
@@ -27661,11 +27677,35 @@ const DECLARED = [
     changelog: S9_HTTP_PANICS,
     why: "a negative test new with this change: a constant that breaks the function's window, level or coding contract is refused at build time, where the reference's std/net reaches a run-time panic, so the candidate refuses what the reference compiles",
   })),
+  ...["handler.ll", "main.h", "main.ll", "router.ll"].map((file) => ({
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file,
+    changelog: S13_SEALED_ROUTES,
+    why: "the program takes its request with HttpHandler.take and asks Router.addRoute for a refused route where it built a RouteHandle past the table, and RouteHandle's constructor takes a RouteSeal, so std/net/router.ts and the program's modules move",
+  })),
+  {
+    program: "tests/link/net_router_handle_forged/main.ts",
+    file: "exit",
+    changelog: S13_SEALED_ROUTES,
+    why: "a negative test new with this change: RouteHandle's constructor takes a RouteSeal std/net/router.ts does not export, so the candidate refuses `new RouteHandle(router, 5)`, which the reference's two-argument constructor compiles",
+  },
   {
     program: "tests/link/net_http_compressor_direct/main.ts",
     file: "http-compress.ll",
     changelog: S9_HTTP_PANICS,
     why: "the HttpCompressor constructor, compress, compressAnyway and HttpBodyDecoder.decode test their level, length, coding and window as leading caller contracts with one message each, where the reference panics with its own messages, so the module's strings and every function after them move",
+  },
+  ...["handler.ll", "main.h", "main.ll", "router.ll"].map((file) => ({
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file,
+    changelog: S13_ROUTE_SEAL,
+    why: "std/net/router.ts declares an empty RouteSeal class that RouteHandle's constructor takes first, so the module and the program declare struct RouteSeal ahead of RouteHandle and every struct after it moves",
+  })),
+  {
+    program: "tests/link/net_router_handle_forged/main.ts",
+    file: "exit",
+    changelog: S13_ROUTE_SEAL,
+    why: "a negative test new with this change: new RouteHandle takes the RouteSeal only std/net/router.ts can make, so a program that builds one with the reference's two arguments, router and id, is refused, where the reference compiles it",
   },
 ]
 

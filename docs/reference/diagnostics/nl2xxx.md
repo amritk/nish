@@ -8,7 +8,7 @@ The 821 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promi
 
 The message of an error contains:
 
-```text
+```log
 … (an override keeps the signature; there is no overloading)
 ```
 
@@ -18,7 +18,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (array length is read-only; use `push`)
 ```
 
@@ -26,7 +26,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (build the parts with template literals first)
 ```
 
@@ -34,7 +34,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (fields must match exactly, in order)
 ```
 
@@ -44,7 +44,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (it has `isOk`, `isErr`, `orReturn`, `unwrapOr` and `expect`)
 ```
 
@@ -58,7 +58,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unknown method `nope` on Result<i32, string> (it has `isOk`, `isErr`, `orReturn`, `unwrapOr` and `expect`)
 ```
 
@@ -66,7 +66,7 @@ Unknown method `nope` on Result<i32, string> (it has `isOk`, `isErr`, `orReturn`
 
 The message of an error contains:
 
-```text
+```log
 … (it has `ok`, `value` and `error`)
 ```
 
@@ -80,7 +80,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unknown property `nope` on Result<i32, string> (it has `ok`, `value` and `error`)
 ```
 
@@ -88,7 +88,7 @@ Unknown property `nope` on Result<i32, string> (it has `ok`, `value` and `error`
 
 The message of an error contains:
 
-```text
+```log
 … (the element type of …
 ```
 
@@ -96,7 +96,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (use --number-mode f64 or toF64(x))
 ```
 
@@ -104,7 +104,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … (use `if` / `else`; only an integer switch lowers to a jump table)
 ```
 
@@ -112,7 +112,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … | null` is not supported: only class, interface, array, and string types can be nullable (a scalar has no null value)
 ```
 
@@ -120,7 +120,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … are not supported
 ```
 
@@ -130,7 +130,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … argument(s), got …
 ```
 
@@ -138,7 +138,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … but its initializer is …
 ```
 
@@ -151,7 +151,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Field `x` of class `Point` is i32 but its initializer is string
 ```
 
@@ -159,7 +159,7 @@ Field `x` of class `Point` is i32 but its initializer is string
 
 The message of an error contains:
 
-```text
+```log
 … but the discriminant is …
 ```
 
@@ -167,7 +167,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … cannot be optional (every field has a fixed slot)
 ```
 
@@ -180,7 +180,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Field `x` of class `Point` cannot be optional (every field has a fixed slot)
 ```
 
@@ -188,7 +188,7 @@ Field `x` of class `Point` cannot be optional (every field has a fixed slot)
 
 The message of an error contains:
 
-```text
+```log
 … cannot have type void
 ```
 
@@ -201,7 +201,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Field `x` of class `Point` cannot have type void
 ```
 
@@ -209,7 +209,7 @@ Field `x` of class `Point` cannot have type void
 
 The message of an error contains:
 
-```text
+```log
 … clashes with method `
 ```
 
@@ -219,7 +219,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … must be named
 ```
 
@@ -232,7 +232,7 @@ export default class {
 }
 ```
 
-```text
+```log
 Classes must be named
 ```
 
@@ -240,7 +240,7 @@ Classes must be named
 
 The message of an error contains:
 
-```text
+```log
 … needs a type annotation
 ```
 
@@ -250,7 +250,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … produces no value and can only be used as a statement
 ```
 
@@ -267,7 +267,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `expect()` on Result<void, string> produces no value and can only be used as a statement
 ```
 
@@ -275,7 +275,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … to an element of …
 ```
 
@@ -283,7 +283,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … values; build it with `[]` and `push` instead
 ```
 
@@ -291,7 +291,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; convert the error first: `if (r.isErr()) { return Err(...); }`
 ```
 
@@ -299,7 +299,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; declare the type as `
 ```
 
@@ -307,7 +307,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; if (r.isErr()) { ... }`), propagate it with `.orReturn()`, or end on it with `.expect(message)`
 ```
 
@@ -315,7 +315,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; there is no top-level code to build anything else
 ```
 
@@ -323,7 +323,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: `static` members are not supported (use a top-level function or const)
 ```
 
@@ -331,7 +331,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a `Result` is immutable once built (return a new `ok(...)` or `err(...)` instead)
 ```
 
@@ -341,7 +341,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: definite-assignment assertions (`!`) are not supported
 ```
 
@@ -354,7 +354,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Field `x` of class `Point`: definite-assignment assertions (`!`) are not supported
 ```
 
@@ -362,7 +362,7 @@ Field `x` of class `Point`: definite-assignment assertions (`!`) are not support
 
 The message of an error contains:
 
-```text
+```log
 …: initializers must be literals (assign other values in the constructor)
 ```
 
@@ -377,7 +377,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Field `x` of class `Point`: initializers must be literals (assign other values in the constructor)
 ```
 
@@ -385,7 +385,7 @@ Field `x` of class `Point`: initializers must be literals (assign other values i
 
 The message of an error contains:
 
-```text
+```log
 …: unsupported modifier `
 ```
 
@@ -395,7 +395,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ….isErr()`, or use `.orReturn()`, `.unwrapOr(v)` or `.expect(message)`
 ```
 
@@ -403,7 +403,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …"`) are not supported; modules have no top-level code
 ```
 
@@ -411,7 +411,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …(...)` is a `Result<T, E>`, not …
 ```
 
@@ -425,7 +425,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Ok(...)` is a `Result<T, E>`, not i32
 ```
 
@@ -433,7 +433,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …(...)` needs a contextual `Result<T, E>` type (annotate the function's return type, e.g. `function f(): Result<number, string>`)
 ```
 
@@ -441,7 +441,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …()` in the constructor of `…
 ```
 
@@ -459,7 +459,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Cannot call `this.scale()` in the constructor of `Point` before field `x` is assigned
 ```
 
@@ -467,7 +467,7 @@ Cannot call `this.scale()` in the constructor of `Point` before field `x` is ass
 
 The message of an error contains:
 
-```text
+```log
 …); handle it here instead: `if (r.isErr()) { ... }`
 ```
 
@@ -475,7 +475,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` (Phase 1 supports number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
@@ -494,7 +494,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void)
 ```
 
@@ -502,7 +502,7 @@ Unsupported type `keyof Point` (Phase 1 supports number, i32, i64, u8, u16, u32,
 
 The message of an error contains:
 
-```text
+```log
 ` (supported: number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)
 ```
 
@@ -510,7 +510,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` (the base's constructor and methods are part of `
 ```
 
@@ -520,7 +520,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` accepts string, number, or boolean, got …
 ```
 
@@ -528,7 +528,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` allocates a dynamically sized array on every iteration of this loop and nothing keeps it …
 ```
 
@@ -538,7 +538,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` because it is a module constant
 ```
 
@@ -546,7 +546,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` before the error is handled; …
 ```
 
@@ -554,7 +554,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` but not exported (add `export`)
 ```
 
@@ -562,7 +562,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` cannot be optional
 ```
 
@@ -576,7 +576,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Method `m` of class `Point` cannot be optional
 ```
 
@@ -584,7 +584,7 @@ Method `m` of class `Point` cannot be optional
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be used before `super(...)` in the constructor of `
 ```
 
@@ -594,7 +594,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` cannot declare methods (interfaces describe layout only)
 ```
 
@@ -607,7 +607,7 @@ interface Shape {
 }
 ```
 
-```text
+```log
 Interface `Shape` cannot declare methods (interfaces describe layout only)
 ```
 
@@ -615,7 +615,7 @@ Interface `Shape` cannot declare methods (interfaces describe layout only)
 
 The message of an error contains:
 
-```text
+```log
 ` cannot extend interface `
 ```
 
@@ -625,7 +625,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot extend itself
 ```
 
@@ -635,7 +635,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` clashes with field `
 ```
 
@@ -645,7 +645,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` does not fit in …
 ```
 
@@ -653,7 +653,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` does not fit in i32
 ```
 
@@ -661,7 +661,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the …
 ```
 
@@ -675,7 +675,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Literal `18014398509481985` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the u64 value instead
 ```
 
@@ -683,7 +683,7 @@ Literal `18014398509481985` exceeds 2^53 and cannot be written exactly (the pars
 
 The message of an error contains:
 
-```text
+```log
 …` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead
 ```
 
@@ -697,7 +697,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Literal `18014398509481985` exceeds 2^53 and cannot be written exactly (the parser already rounded it); compute the i64 value instead
 ```
 
@@ -705,7 +705,7 @@ Literal `18014398509481985` exceeds 2^53 and cannot be written exactly (the pars
 
 The message of an error contains:
 
-```text
+```log
 …` expects 0 argument(s) (the class has no constructor), got …
 ```
 
@@ -724,7 +724,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Point` expects 0 argument(s) (the class has no constructor), got 1
 ```
 
@@ -732,7 +732,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got …
 ```
 
@@ -740,7 +740,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` expects a number index, got …
 ```
 
@@ -753,7 +753,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `charCodeAt` expects a number index, got string
 ```
 
@@ -761,7 +761,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` expects a string, got …
 ```
 
@@ -769,7 +769,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` expects exactly …
 ```
 
@@ -777,7 +777,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` expects exactly 1 argument, got …
 ```
 
@@ -785,7 +785,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` expects f64, got …
 ```
 
@@ -799,7 +799,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Math.sqrt` expects f64, got string
 ```
 
@@ -807,7 +807,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` has more than one constructor (no overloads)
 ```
 
@@ -826,7 +826,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Class `Point` has more than one constructor (no overloads)
 ```
 
@@ -834,7 +834,7 @@ Class `Point` has more than one constructor (no overloads)
 
 The message of an error contains:
 
-```text
+```log
 …` has no `value`: its success arm carries nothing
 ```
 
@@ -853,7 +853,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Result<void, string>` has no `value`: its success arm carries nothing
 ```
 
@@ -861,7 +861,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` has no field `
 ```
 
@@ -869,7 +869,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` has no initializer and no constructor assigns it
 ```
 
@@ -877,7 +877,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` here: it only holds an error where the call failed; …
 ```
 
@@ -885,7 +885,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` in a constant of integer type (annotate it `f64`)
 ```
 
@@ -896,7 +896,7 @@ The message of an error contains:
 const RATIO: i32 = 1.5;
 ```
 
-```text
+```log
 Non-integer literal `1.5` in a constant of integer type (annotate it `f64`)
 ```
 
@@ -904,7 +904,7 @@ Non-integer literal `1.5` in a constant of integer type (annotate it `f64`)
 
 The message of an error contains:
 
-```text
+```log
 …` in a constant requires boolean operands
 ```
 
@@ -915,7 +915,7 @@ The message of an error contains:
 const FLAG: boolean = 1 && 2;
 ```
 
-```text
+```log
 Operator `&&` in a constant requires boolean operands
 ```
 
@@ -923,7 +923,7 @@ Operator `&&` in a constant requires boolean operands
 
 The message of an error contains:
 
-```text
+```log
 ` in a constant requires two operands of the same type, got …
 ```
 
@@ -931,7 +931,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` in i32 number mode (use --number-mode f64)
 ```
 
@@ -939,7 +939,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` is a constant imported from `…
 ```
 
@@ -954,7 +954,7 @@ const use = (x: LIMIT): i32 => 1;
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `LIMIT` is a constant imported from `./wordings_lib`, not a type
 ```
 
@@ -962,7 +962,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` is a function imported from `…
 ```
 
@@ -977,7 +977,7 @@ const use = (x: one): i32 => 1;
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `one` is a function imported from `./wordings_lib`, not a type
 ```
 
@@ -985,7 +985,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` is already declared as a class or interface
 ```
 
@@ -1000,7 +1000,7 @@ class Shape {
 const Shape = (): void => {};
 ```
 
-```text
+```log
 `Shape` is already declared as a class or interface
 ```
 
@@ -1008,7 +1008,7 @@ const Shape = (): void => {};
 
 The message of an error contains:
 
-```text
+```log
 ` is already declared as a function
 ```
 
@@ -1018,7 +1018,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is already declared in this module
 ```
 
@@ -1026,7 +1026,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is defined in terms of itself
 ```
 
@@ -1034,7 +1034,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is missing field `
 ```
 
@@ -1042,7 +1042,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` is not a declared interface
 ```
 
@@ -1059,7 +1059,7 @@ class Point implements Base {
 }
 ```
 
-```text
+```log
 `Base` is not a declared interface
 ```
 
@@ -1067,7 +1067,7 @@ class Point implements Base {
 
 The message of an error contains:
 
-```text
+```log
 ` is not a module constant, and a module constant's value must be known at compile time
 ```
 
@@ -1075,7 +1075,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not available on …
 ```
 
@@ -1083,7 +1083,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not definitely assigned in the constructor
 ```
 
@@ -1091,7 +1091,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` is not supported
 ```
 
@@ -1105,7 +1105,7 @@ declare interface Point {
 }
 ```
 
-```text
+```log
 `declare interface` is not supported
 ```
 
@@ -1113,7 +1113,7 @@ declare interface Point {
 
 The message of an error contains:
 
-```text
+```log
 ` is not supported; a module has no top-level code, so only `const` is available
 ```
 
@@ -1121,7 +1121,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not supported: inherited fields are read and written as `this.
 ```
 
@@ -1131,7 +1131,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is read before it is assigned in the constructor of `
 ```
 
@@ -1139,7 +1139,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is rebuilt from its own value on every iteration of this loop, so every pass copies all …
 ```
 
@@ -1149,7 +1149,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` is set twice in the object literal
 ```
 
@@ -1167,7 +1167,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Field `x` is set twice in the object literal
 ```
 
@@ -1175,7 +1175,7 @@ Field `x` is set twice in the object literal
 
 The message of an error contains:
 
-```text
+```log
 …` must be initialized
 ```
 
@@ -1189,7 +1189,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Variable `x` must be initialized
 ```
 
@@ -1197,7 +1197,7 @@ Variable `x` must be initialized
 
 The message of an error contains:
 
-```text
+```log
 …` must have a body
 ```
 
@@ -1211,7 +1211,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Method `m` of class `Point` must have a body
 ```
 
@@ -1219,7 +1219,7 @@ Method `m` of class `Point` must have a body
 
 The message of an error contains:
 
-```text
+```log
 …` must have a body (no overload signatures)
 ```
 
@@ -1233,7 +1233,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Constructor of class `Point` must have a body (no overload signatures)
 ```
 
@@ -1241,7 +1241,7 @@ Constructor of class `Point` must have a body (no overload signatures)
 
 The message of an error contains:
 
-```text
+```log
 …` must have plain identifier names
 ```
 
@@ -1254,7 +1254,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Members of `Point` must have plain identifier names
 ```
 
@@ -1262,7 +1262,7 @@ Members of `Point` must have plain identifier names
 
 The message of an error contains:
 
-```text
+```log
 ` must return a value of type …
 ```
 
@@ -1270,7 +1270,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` must start with `super(...)`: the constructor of `
 ```
 
@@ -1280,7 +1280,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` needs a type annotation
 ```
 
@@ -1288,7 +1288,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` needs an explicit return type annotation
 ```
 
@@ -1296,7 +1296,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` needs an initialiser
 ```
 
@@ -1307,7 +1307,7 @@ The message of an error contains:
 const LIMIT: i32;
 ```
 
-```text
+```log
 Module constant `LIMIT` needs an initialiser
 ```
 
@@ -1315,7 +1315,7 @@ Module constant `LIMIT` needs an initialiser
 
 The message of an error contains:
 
-```text
+```log
 …` requires a numeric variable, got …
 ```
 
@@ -1330,7 +1330,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Operator `++` requires a numeric variable, got string
 ```
 
@@ -1338,7 +1338,7 @@ Operator `++` requires a numeric variable, got string
 
 The message of an error contains:
 
-```text
+```log
 ` requires boolean operands, got …
 ```
 
@@ -1346,7 +1346,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` requires two …
 ```
 
@@ -1354,7 +1354,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` requires two operands of the same integer type, got …
 ```
 
@@ -1362,7 +1362,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` requires two operands of the same numeric type, got …
 ```
 
@@ -1370,7 +1370,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` requires two operands of the same type, got …
 ```
 
@@ -1384,7 +1384,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Operator `===` requires two operands of the same type, got string and i32
 ```
 
@@ -1399,7 +1399,7 @@ export const f = (c: Canvas, s: Socket): boolean => {
 };
 ```
 
-```text
+```log
 Operator `===` requires two operands of the same type, got HostHandle<"canvas"> and HostHandle<"socket">
 ```
 
@@ -1407,7 +1407,7 @@ Operator `===` requires two operands of the same type, got HostHandle<"canvas"> 
 
 The message of an error contains:
 
-```text
+```log
 …` returns before field `…
 ```
 
@@ -1423,7 +1423,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Constructor of `Point` returns before field `x` is assigned
 ```
 
@@ -1431,7 +1431,7 @@ Constructor of `Point` returns before field `x` is assigned
 
 The message of an error contains:
 
-```text
+```log
 ` returns void and can only be used as a statement
 ```
 
@@ -1439,7 +1439,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes no type argument (it is `new Array<…
 ```
 
@@ -1447,7 +1447,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes no type argument (it is an alias of `
 ```
 
@@ -1455,7 +1455,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` values; compare each with `null` and then compare the narrowed values
 ```
 
@@ -1463,7 +1463,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` when checking a single module
 ```
 
@@ -1473,7 +1473,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which already extends `
 ```
 
@@ -1483,7 +1483,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which does not extend a class
 ```
 
@@ -1493,7 +1493,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `; a derived class cannot redeclare or shadow an inherited field
 ```
 
@@ -1503,7 +1503,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …`; check for null first: `if (a !== null) { ... }`
 ```
 
@@ -1517,7 +1517,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Cannot index `i32[] | null`; check for null first: `if (a !== null) { ... }`
 ```
 
@@ -1525,7 +1525,7 @@ Cannot index `i32[] | null`; check for null first: `if (a !== null) { ... }`
 
 The message of an error contains:
 
-```text
+```log
 …`; check the nullable side against `null` first, then compare the narrowed values
 ```
 
@@ -1540,7 +1540,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Cannot compare string | null with string using `===`; check the nullable side against `null` first, then compare the narrowed values
 ```
 
@@ -1548,7 +1548,7 @@ Cannot compare string | null with string using `===`; check the nullable side ag
 
 The message of an error contains:
 
-```text
+```log
 `; use an object literal: `{ ... }`
 ```
 
@@ -1556,7 +1556,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …`: `static` members are not supported (use a top-level function)
 ```
 
@@ -1574,7 +1574,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Method `origin` of class `Point`: `static` members are not supported (use a top-level function)
 ```
 
@@ -1582,7 +1582,7 @@ Method `origin` of class `Point`: `static` members are not supported (use a top-
 
 The message of an error contains:
 
-```text
+```log
 …`: expected …
 ```
 
@@ -1600,7 +1600,7 @@ export const f = (s: Socket): i32 => {
 };
 ```
 
-```text
+```log
 Argument 1 of `draw`: expected HostHandle<"canvas">, got HostHandle<"socket">
 ```
 
@@ -1608,7 +1608,7 @@ Argument 1 of `draw`: expected HostHandle<"canvas">, got HostHandle<"socket">
 
 The message of an error contains:
 
-```text
+```log
 `: unsupported modifier `
 ```
 
@@ -1622,7 +1622,7 @@ class Point {
 }
 ```
 
-```text
+```log
 syntax error: a type annotation is required
 ```
 
@@ -1630,7 +1630,7 @@ syntax error: a type annotation is required
 
 The message of an error contains:
 
-```text
+```log
 `) are not supported; import functions by name
 ```
 
@@ -1638,7 +1638,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `): the type name is part of the ABI
 ```
 
@@ -1646,7 +1646,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Array` needs exactly one type argument, e.g. `Array<number>`
 ```
 
@@ -1660,7 +1660,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Array` needs exactly one type argument, e.g. `Array<number>`
 ```
 
@@ -1668,7 +1668,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `break` outside of a loop or `switch`
 ```
 
@@ -1676,7 +1676,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `case` label must be an integer literal or a module constant (LLVM's `switch` table holds constants)
 ```
 
@@ -1686,7 +1686,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `continue` outside of a loop
 ```
 
@@ -1694,7 +1694,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `declare function` is not supported yet
 ```
 
@@ -1704,7 +1704,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Err(...)` expects …
 ```
 
@@ -1718,7 +1718,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Err(...)` expects string for Result<i32, string>, got i32
 ```
 
@@ -1726,7 +1726,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `expect(...)` expects string, got …
 ```
 
@@ -1740,7 +1740,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `expect(...)` expects string, got i32
 ```
 
@@ -1748,7 +1748,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `export { ... }` / `export * from` are not supported; put `export` on the function declaration itself
 ```
 
@@ -1761,7 +1761,7 @@ const one = (): i32 => 1;
 export { one };
 ```
 
-```text
+```log
 `export { ... }` / `export * from` are not supported; put `export` on the function declaration itself
 ```
 
@@ -1769,7 +1769,7 @@ export { one };
 
 The message of an error contains:
 
-```text
+```log
 `export default` / `export =` are not supported; use a named `export function`
 ```
 
@@ -1780,7 +1780,7 @@ The message of an error contains:
 export default 1;
 ```
 
-```text
+```log
 `export default` / `export =` are not supported; use a named `export function`
 ```
 
@@ -1788,7 +1788,7 @@ export default 1;
 
 The message of an error contains:
 
-```text
+```log
 `export default` is not supported; use a named `export function`
 ```
 
@@ -1796,7 +1796,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `export default` is not supported; use a named `export`
 ```
 
@@ -1809,7 +1809,7 @@ export default class Point {
 }
 ```
 
-```text
+```log
 `export default` is not supported; use a named `export`
 ```
 
@@ -1817,7 +1817,7 @@ export default class Point {
 
 The message of an error contains:
 
-```text
+```log
 `extends` must name exactly one class declared in this module
 ```
 
@@ -1827,7 +1827,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `for await` is not supported…
 ```
 
@@ -1844,7 +1844,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `for await` is not supported here: a stream of promises would hold each as a value — `await` each call inside a plain `for` loop
 ```
 
@@ -1852,7 +1852,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `for...of` declares exactly one variable
 ```
 
@@ -1869,7 +1869,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `for...of` declares exactly one variable
 ```
 
@@ -1877,7 +1877,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `for...of` needs a `const` or `let` declaration, e.g. `for (const x of xs)`
 ```
 
@@ -1895,7 +1895,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `for...of` needs a `const` or `let` declaration, e.g. `for (const x of xs)`
 ```
 
@@ -1903,7 +1903,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `for...of` requires an array, got …
 ```
 
@@ -1911,7 +1911,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `implements` must name a declared interface
 ```
 
@@ -1926,7 +1926,7 @@ class Point implements a.B {
 }
 ```
 
-```text
+```log
 `implements` must name a declared interface
 ```
 
@@ -1934,7 +1934,7 @@ class Point implements a.B {
 
 The message of an error contains:
 
-```text
+```log
 `join` expects 0 or 1 arguments, got …
 ```
 
@@ -1949,7 +1949,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `join` expects 0 or 1 arguments, got 2
 ```
 
@@ -1957,7 +1957,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `main` cannot take parameters (command-line arguments are not supported yet)
 ```
 
@@ -1965,7 +1965,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `main` must return void or an i32 number (the process exit code), not …
 ```
 
@@ -1978,7 +1978,7 @@ export const main = (): string => {
 };
 ```
 
-```text
+```log
 `main` must return void or an i32 number (the process exit code), not string
 ```
 
@@ -1986,7 +1986,7 @@ export const main = (): string => {
 
 The message of an error contains:
 
-```text
+```log
 `Math.abs` expects a number, got …
 ```
 
@@ -2000,7 +2000,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Math.abs` expects a number, got string
 ```
 
@@ -2008,7 +2008,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `new Array` needs exactly one type argument, e.g. `new Array<number>(n)`
 ```
 
@@ -2022,7 +2022,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Array` needs exactly one type argument, e.g. `new Array<number>(n)`
 ```
 
@@ -2030,7 +2030,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `new Array<T>(n)` expects exactly 1 argument (the length), got …
 ```
 
@@ -2044,7 +2044,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Array<T>(n)` expects exactly 1 argument (the length), got 2
 ```
 
@@ -2052,7 +2052,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `new` requires a class name
 ```
 
@@ -2066,7 +2066,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new` requires a class name
 ```
 
@@ -2074,7 +2074,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `null` needs a contextual `T | null` type (annotate the variable, e.g. `let p: P | null = null`)
 ```
 
@@ -2088,7 +2088,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `null` needs a contextual `T | null` type (annotate the variable, e.g. `let p: P | null = null`)
 ```
 
@@ -2096,7 +2096,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `Number` expects a string, number, or boolean, got …
 ```
 
@@ -2104,7 +2104,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Ok(...)` expects …
 ```
 
@@ -2112,7 +2112,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `process.argv` is read-only
 ```
 
@@ -2120,7 +2120,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `process.argv` requires a `main` entry point (this program has no `export function main`)
 ```
 
@@ -2128,7 +2128,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Result` needs exactly two type arguments, e.g. `Result<number, string>`
 ```
 
@@ -2136,7 +2136,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Result<T, E> | null` is not supported: a `Result` already models absence through its error arm
 ```
 
@@ -2144,7 +2144,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Result<T, void>` is not supported: an error must carry a value (use `Result<T, string>`)
 ```
 
@@ -2158,7 +2158,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Result<T, void>` is not supported: an error must carry a value (use `Result<T, string>`)
 ```
 
@@ -2166,7 +2166,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `substring` expects 1 or 2 arguments, got …
 ```
 
@@ -2174,7 +2174,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `super(...)` in the constructor of `
 ```
 
@@ -2184,7 +2184,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `super(...)` is only valid as the first statement of the constructor of a class that `extends` another class
 ```
 
@@ -2194,7 +2194,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `super(...)` must be the first statement of the constructor of `
 ```
 
@@ -2204,7 +2204,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `super` can only be used as `super.method(...)`, or as `super(...)` at the start of a constructor
 ```
 
@@ -2214,7 +2214,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `super` expects 0 argument(s) (`
 ```
 
@@ -2224,7 +2224,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `super` is only valid inside a method or constructor of a class that `extends` another class
 ```
 
@@ -2234,7 +2234,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `switch` has more than one `default` clause
 ```
 
@@ -2253,7 +2253,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `switch` has more than one `default` clause
 ```
 
@@ -2261,7 +2261,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `this` cannot be used as a value in the constructor of `…
 ```
 
@@ -2280,7 +2280,7 @@ class Point {
 const use = (p: Point): void => {};
 ```
 
-```text
+```log
 `this` cannot be used as a value in the constructor of `Point` before field `x` is assigned
 ```
 
@@ -2288,7 +2288,7 @@ const use = (p: Point): void => {};
 
 The message of an error contains:
 
-```text
+```log
 `this` is only valid inside a method or constructor
 ```
 
@@ -2296,7 +2296,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `unwrapOr(...)` expects …
 ```
 
@@ -2304,7 +2304,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `unwrapOr(...)` needs a success value to fall back to, and `…
 ```
 
@@ -2321,7 +2321,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `unwrapOr(...)` needs a success value to fall back to, and `Result<void, string>` has none; use `if (r.isErr()) { ... }`
 ```
 
@@ -2329,7 +2329,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 A `case` clause cannot declare a variable directly; wrap the clause body in a block (`case 1: { ... }`)
 ```
 
@@ -2337,7 +2337,7 @@ A `case` clause cannot declare a variable directly; wrap the clause body in a bl
 
 The message of an error contains:
 
-```text
+```log
 A `case` clause with statements must end in `break`, `return`, `continue` or `process.exit` (…
 ```
 
@@ -2347,7 +2347,7 @@ A `case` clause with statements must end in `break`, `return`, `continue` or `pr
 
 The message of an error contains:
 
-```text
+```log
 A module constant's initialiser must be a literal, another constant, or arithmetic over them
 ```
 
@@ -2355,7 +2355,7 @@ A module constant's initialiser must be a literal, another constant, or arithmet
 
 The message of an error contains:
 
-```text
+```log
 Abstract classes are not supported
 ```
 
@@ -2363,7 +2363,7 @@ Abstract classes are not supported
 
 The message of an error contains:
 
-```text
+```log
 Array elements cannot be void
 ```
 
@@ -2379,7 +2379,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Array elements cannot be void
 ```
 
@@ -2387,7 +2387,7 @@ Array elements cannot be void
 
 The message of an error contains:
 
-```text
+```log
 Array index must be a number, got …
 ```
 
@@ -2395,7 +2395,7 @@ Array index must be a number, got …
 
 The message of an error contains:
 
-```text
+```log
 Array length must be a number, got …
 ```
 
@@ -2409,7 +2409,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Array length must be a number, got string
 ```
 
@@ -2417,7 +2417,7 @@ Array length must be a number, got string
 
 The message of an error contains:
 
-```text
+```log
 Array literal elements must all have the same type, got …
 ```
 
@@ -2425,7 +2425,7 @@ Array literal elements must all have the same type, got …
 
 The message of an error contains:
 
-```text
+```log
 …async functions are not supported
 ```
 
@@ -2435,7 +2435,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …async methods are not supported
 ```
 
@@ -2445,7 +2445,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …attempt to compute with overflow in a constant: the result does not fit in …
 ```
 
@@ -2453,7 +2453,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …attempt to divide by zero in a constant
 ```
 
@@ -2461,7 +2461,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 attempt to divide with overflow in a constant
 ```
 
@@ -2472,7 +2472,7 @@ attempt to divide with overflow in a constant
 const X: i32 = -2147483648 / -1;
 ```
 
-```text
+```log
 attempt to divide with overflow in a constant
 ```
 
@@ -2480,7 +2480,7 @@ attempt to divide with overflow in a constant
 
 The message of an error contains:
 
-```text
+```log
 Cannot assign …
 ```
 
@@ -2501,7 +2501,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Cannot assign string to i32 field `x`
 ```
 
@@ -2518,7 +2518,7 @@ export const f = (): Canvas => {
 };
 ```
 
-```text
+```log
 Cannot assign i32 to HostHandle<"canvas"> variable `c`
 ```
 
@@ -2526,7 +2526,7 @@ Cannot assign i32 to HostHandle<"canvas"> variable `c`
 
 The message of an error contains:
 
-```text
+```log
 Cannot assign to `
 ```
 
@@ -2534,7 +2534,7 @@ Cannot assign to `
 
 The message of an error contains:
 
-```text
+```log
 Cannot assign to property `…
 ```
 
@@ -2549,7 +2549,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Cannot assign to property `size` of string
 ```
 
@@ -2557,7 +2557,7 @@ Cannot assign to property `size` of string
 
 The message of an error contains:
 
-```text
+```log
 Cannot assign to readonly field `
 ```
 
@@ -2565,7 +2565,7 @@ Cannot assign to readonly field `
 
 The message of an error contains:
 
-```text
+```log
 Cannot call `…
 ```
 
@@ -2585,7 +2585,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Cannot call `scale` on `Point | null`; check for null first: `if (p !== null) { ... }` narrows `Point | null` to `Point`
 ```
 
@@ -2593,7 +2593,7 @@ Cannot call `scale` on `Point | null`; check for null first: `if (p !== null) { 
 
 The message of an error contains:
 
-```text
+```log
 Cannot declare a variable of type void
 ```
 
@@ -2609,7 +2609,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Cannot declare a variable of type void
 ```
 
@@ -2617,7 +2617,7 @@ Cannot declare a variable of type void
 
 The message of an error contains:
 
-```text
+```log
 Cannot index a value of type …
 ```
 
@@ -2625,7 +2625,7 @@ Cannot index a value of type …
 
 The message of an error contains:
 
-```text
+```log
 Cannot initialize …
 ```
 
@@ -2633,7 +2633,7 @@ Cannot initialize …
 
 The message of an error contains:
 
-```text
+```log
 Cannot push …
 ```
 
@@ -2641,7 +2641,7 @@ Cannot push …
 
 The message of an error contains:
 
-```text
+```log
 Cannot read property `
 ```
 
@@ -2649,7 +2649,7 @@ Cannot read property `
 
 The message of an error contains:
 
-```text
+```log
 Condition must be boolean, got …
 ```
 
@@ -2657,7 +2657,7 @@ Condition must be boolean, got …
 
 The message of an error contains:
 
-```text
+```log
 Constructors cannot declare a return type
 ```
 
@@ -2673,7 +2673,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Constructors cannot declare a return type
 ```
 
@@ -2681,7 +2681,7 @@ Constructors cannot declare a return type
 
 The message of an error contains:
 
-```text
+```log
 Default imports are not supported; use `import { …
 ```
 
@@ -2689,7 +2689,7 @@ Default imports are not supported; use `import { …
 
 The message of an error contains:
 
-```text
+```log
 Destructured constants are not supported
 ```
 
@@ -2700,7 +2700,7 @@ Destructured constants are not supported
 const { x } = { x: 1 };
 ```
 
-```text
+```log
 Destructured constants are not supported
 ```
 
@@ -2708,7 +2708,7 @@ Destructured constants are not supported
 
 The message of an error contains:
 
-```text
+```log
 Destructured parameters are not supported
 ```
 
@@ -2723,7 +2723,7 @@ interface Point {
 const read = ({ x }: Point): i32 => x;
 ```
 
-```text
+```log
 Destructured parameters are not supported
 ```
 
@@ -2731,7 +2731,7 @@ Destructured parameters are not supported
 
 The message of an error contains:
 
-```text
+```log
 A pattern may destructure an `await` only of …
 ```
 
@@ -2748,7 +2748,7 @@ export const main = async (): Promise<i32> => {
 };
 ```
 
-```text
+```log
 A pattern may destructure an `await` only of `awaitAll(...)`, whose names are the calls' answers: await into a name, then destructure the name
 ```
 
@@ -2756,7 +2756,7 @@ A pattern may destructure an `await` only of `awaitAll(...)`, whose names are th
 
 The message of an error contains:
 
-```text
+```log
 Duplicate `case` label `
 ```
 
@@ -2764,7 +2764,7 @@ Duplicate `case` label `
 
 The message of an error contains:
 
-```text
+```log
 Duplicate declaration of `…
 ```
 
@@ -2779,7 +2779,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Duplicate declaration of `x`
 ```
 
@@ -2787,7 +2787,7 @@ Duplicate declaration of `x`
 
 The message of an error contains:
 
-```text
+```log
 Duplicate function `…
 ```
 
@@ -2799,7 +2799,7 @@ const twice = (): i32 => 1;
 const twice = (): i32 => 2;
 ```
 
-```text
+```log
 Duplicate function `twice`
 ```
 
@@ -2807,7 +2807,7 @@ Duplicate function `twice`
 
 The message of an error contains:
 
-```text
+```log
 Duplicate member `…
 ```
 
@@ -2821,7 +2821,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Duplicate member `x` in class `Point`
 ```
 
@@ -2829,7 +2829,7 @@ Duplicate member `x` in class `Point`
 
 The message of an error contains:
 
-```text
+```log
 Duplicate parameter `…
 ```
 
@@ -2840,7 +2840,7 @@ Duplicate parameter `…
 const add = (a: i32, a: i32): i32 => a;
 ```
 
-```text
+```log
 Duplicate parameter `a`
 ```
 
@@ -2848,7 +2848,7 @@ Duplicate parameter `a`
 
 The message of an error contains:
 
-```text
+```log
 Empty array literal needs a type annotation, e.g. `const xs: number[] = []`
 ```
 
@@ -2856,7 +2856,7 @@ Empty array literal needs a type annotation, e.g. `const xs: number[] = []`
 
 The message of an error contains:
 
-```text
+```log
 Empty import list
 ```
 
@@ -2868,7 +2868,7 @@ Empty import list
 import {} from "./wordings_lib";
 ```
 
-```text
+```log
 Empty import list
 ```
 
@@ -2876,7 +2876,7 @@ Empty import list
 
 The message of an error contains:
 
-```text
+```log
 Expected a return value of type …
 ```
 
@@ -2889,7 +2889,7 @@ const one = (): i32 => {
 };
 ```
 
-```text
+```log
 Expected a return value of type i32
 ```
 
@@ -2897,7 +2897,7 @@ Expected a return value of type i32
 
 The message of an error contains:
 
-```text
+```log
 Function names starting with `nish_` are reserved for the runtime
 ```
 
@@ -2908,7 +2908,7 @@ Function names starting with `nish_` are reserved for the runtime
 const nish_alloc = (): i32 => 1;
 ```
 
-```text
+```log
 Function names starting with `nish_` are reserved for the runtime
 ```
 
@@ -2916,7 +2916,7 @@ Function names starting with `nish_` are reserved for the runtime
 
 The message of an error contains:
 
-```text
+```log
 Functions must be named
 ```
 
@@ -2927,7 +2927,7 @@ Functions must be named
 export default function (): void {}
 ```
 
-```text
+```log
 Functions must be named
 ```
 
@@ -2935,7 +2935,7 @@ Functions must be named
 
 The message of an error contains:
 
-```text
+```log
 Functions must have a body
 ```
 
@@ -2946,7 +2946,7 @@ Functions must have a body
 function ambient(): void;
 ```
 
-```text
+```log
 Functions must have a body
 ```
 
@@ -2954,7 +2954,7 @@ Functions must have a body
 
 The message of an error contains:
 
-```text
+```log
 Generators are not supported
 ```
 
@@ -2964,7 +2964,7 @@ Generators are not supported
 
 The message of an error contains:
 
-```text
+```log
 Generic classes are not supported
 ```
 
@@ -2974,7 +2974,7 @@ Generic classes are not supported
 
 The message of an error contains:
 
-```text
+```log
 Generic functions are not supported
 ```
 
@@ -2984,7 +2984,7 @@ Generic functions are not supported
 
 The message of an error contains:
 
-```text
+```log
 Generic methods are not supported
 ```
 
@@ -2994,7 +2994,7 @@ Generic methods are not supported
 
 The message of an error contains:
 
-```text
+```log
 Getters and setters are not supported in class `…
 ```
 
@@ -3010,7 +3010,7 @@ class Box {
 }
 ```
 
-```text
+```log
 Getters and setters are not supported in class `Box` (use a method)
 ```
 
@@ -3018,7 +3018,7 @@ Getters and setters are not supported in class `Box` (use a method)
 
 The message of an error contains:
 
-```text
+```log
 Holes in array literals are not supported
 ```
 
@@ -3032,7 +3032,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Holes in array literals are not supported
 ```
 
@@ -3040,7 +3040,7 @@ Holes in array literals are not supported
 
 The message of an error contains:
 
-```text
+```log
 Import must name the functions it imports
 ```
 
@@ -3050,7 +3050,7 @@ Import must name the functions it imports
 
 The message of an error contains:
 
-```text
+```log
 Import specifier must be a string literal
 ```
 
@@ -3061,7 +3061,7 @@ Import specifier must be a string literal
 import { one } from `./wordings_lib`;
 ```
 
-```text
+```log
 Import specifier must be a string literal
 ```
 
@@ -3069,7 +3069,7 @@ Import specifier must be a string literal
 
 The message of an error contains:
 
-```text
+```log
 Index signatures are not supported in class `…
 ```
 
@@ -3082,7 +3082,7 @@ class Table {
 }
 ```
 
-```text
+```log
 Index signatures are not supported in class `Table` (object layout is fixed)
 ```
 
@@ -3090,7 +3090,7 @@ Index signatures are not supported in class `Table` (object layout is fixed)
 
 The message of an error contains:
 
-```text
+```log
 Index signatures are not supported in interface `…
 ```
 
@@ -3103,7 +3103,7 @@ interface Table {
 }
 ```
 
-```text
+```log
 Index signatures are not supported in interface `Table` (object layout is fixed)
 ```
 
@@ -3111,7 +3111,7 @@ Index signatures are not supported in interface `Table` (object layout is fixed)
 
 The message of an error contains:
 
-```text
+```log
 Interface inheritance (`extends`) is not supported; list every field
 ```
 
@@ -3128,7 +3128,7 @@ interface Point extends Base {
 }
 ```
 
-```text
+```log
 Interface inheritance (`extends`) is not supported; list every field
 ```
 
@@ -3136,7 +3136,7 @@ Interface inheritance (`extends`) is not supported; list every field
 
 The message of an error contains:
 
-```text
+```log
 …internal: array method on non-array
 ```
 
@@ -3146,7 +3146,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 Labelled `break` is not supported
 ```
 
@@ -3156,7 +3156,7 @@ Labelled `break` is not supported
 
 The message of an error contains:
 
-```text
+```log
 Labelled `continue` is not supported
 ```
 
@@ -3166,7 +3166,7 @@ Labelled `continue` is not supported
 
 The message of an error contains:
 
-```text
+```log
 Module constant `
 ```
 
@@ -3174,7 +3174,7 @@ Module constant `
 
 The message of an error contains:
 
-```text
+```log
 Names starting with `nish_` are reserved for the runtime
 ```
 
@@ -3187,7 +3187,7 @@ class nish_Point {
 }
 ```
 
-```text
+```log
 Names starting with `nish_` are reserved for the runtime
 ```
 
@@ -3195,7 +3195,7 @@ Names starting with `nish_` are reserved for the runtime
 
 The message of an error contains:
 
-```text
+```log
 Negative literal `-…
 ```
 
@@ -3203,7 +3203,7 @@ Negative literal `-…
 
 The message of an error contains:
 
-```text
+```log
 Non-integer literal `
 ```
 
@@ -3211,7 +3211,7 @@ Non-integer literal `
 
 The message of an error contains:
 
-```text
+```log
 Object literal keys must be plain identifiers
 ```
 
@@ -3229,7 +3229,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Object literal keys must be plain identifiers
 ```
 
@@ -3237,7 +3237,7 @@ Object literal keys must be plain identifiers
 
 The message of an error contains:
 
-```text
+```log
 Object literal needs a contextual class or interface type (annotate the variable: `const p: P = { ... }`)
 ```
 
@@ -3245,7 +3245,7 @@ Object literal needs a contextual class or interface type (annotate the variable
 
 The message of an error contains:
 
-```text
+```log
 Only direct calls to named functions are supported
 ```
 
@@ -3262,7 +3262,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Only direct calls to named functions are supported
 ```
 
@@ -3270,7 +3270,7 @@ Only direct calls to named functions are supported
 
 The message of an error contains:
 
-```text
+```log
 Only functions can be exported for now, plus classes and interfaces (found `export` on …
 ```
 
@@ -3284,7 +3284,7 @@ Only functions can be exported for now, plus classes and interfaces (found `expo
 export import A = require("./wordings_lib");
 ```
 
-```text
+```log
 Only functions can be exported for now, plus classes and interfaces (found `export` on ImportEqualsDeclaration)
 ```
 
@@ -3292,7 +3292,7 @@ Only functions can be exported for now, plus classes and interfaces (found `expo
 
 The message of an error contains:
 
-```text
+```log
 Only relative import specifiers are supported (`./x` or `../x`), got `
 ```
 
@@ -3302,7 +3302,7 @@ Only relative import specifiers are supported (`./x` or `../x`), got `
 
 The message of an error contains:
 
-```text
+```log
 Only simple variables can be assigned
 ```
 
@@ -3310,7 +3310,7 @@ Only simple variables can be assigned
 
 The message of an error contains:
 
-```text
+```log
 Only the entry module may declare `export function main`
 ```
 
@@ -3318,7 +3318,7 @@ Only the entry module may declare `export function main`
 
 The message of an error contains:
 
-```text
+```log
 Only top-level function declarations are supported in Phase 1 (found …
 ```
 
@@ -3326,7 +3326,7 @@ Only top-level function declarations are supported in Phase 1 (found …
 
 The message of an error contains:
 
-```text
+```log
 Operator `+` requires two operands of the same numeric type or two strings, got …
 ```
 
@@ -3341,7 +3341,7 @@ export const f = (c: Canvas): Canvas => {
 };
 ```
 
-```text
+```log
 Operator `+` requires two operands of the same numeric type or two strings, got HostHandle<"canvas"> and i32
 ```
 
@@ -3349,7 +3349,7 @@ Operator `+` requires two operands of the same numeric type or two strings, got 
 
 The message of an error contains:
 
-```text
+```log
 Operator `~` requires an integer operand, got …
 ```
 
@@ -3357,7 +3357,7 @@ Operator `~` requires an integer operand, got …
 
 The message of an error contains:
 
-```text
+```log
 Optional/default parameters are not supported…
 ```
 
@@ -3371,7 +3371,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Optional/default parameters are not supported here: only a function, a method with a body or a constructor gives a parameter a default, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a `declare function`
 ```
 
@@ -3379,7 +3379,7 @@ Optional/default parameters are not supported here: only a function, a method wi
 
 The message of an error contains:
 
-```text
+```log
 Parameter properties (`constructor(public x: number)`) are not supported; declare the field and assign it
 ```
 
@@ -3392,7 +3392,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Parameter properties (`constructor(public x: number)`) are not supported; declare the field and assign it
 ```
 
@@ -3400,7 +3400,7 @@ Parameter properties (`constructor(public x: number)`) are not supported; declar
 
 The message of an error contains:
 
-```text
+```log
 Rest parameters are not supported…
 ```
 
@@ -3414,7 +3414,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a `declare function`
 ```
 
@@ -3422,7 +3422,7 @@ Rest parameters are not supported here: only a function, a method with a body or
 
 The message of an error contains:
 
-```text
+```log
 Return type mismatch: function returns …
 ```
 
@@ -3435,7 +3435,7 @@ const one = (): i32 => {
 };
 ```
 
-```text
+```log
 Return type mismatch: function returns i32 but expression is string
 ```
 
@@ -3443,7 +3443,7 @@ Return type mismatch: function returns i32 but expression is string
 
 The message of an error contains:
 
-```text
+```log
 Spread in array literals is not supported
 ```
 
@@ -3458,7 +3458,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Spread in array literals is not supported
 ```
 
@@ -3466,7 +3466,7 @@ Spread in array literals is not supported
 
 The message of an error contains:
 
-```text
+```log
 Template literal hole must be string, number, or boolean, got …
 ```
 
@@ -3481,7 +3481,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Template literal hole must be string, number, or boolean, got i32[]
 ```
 
@@ -3489,7 +3489,7 @@ Template literal hole must be string, number, or boolean, got i32[]
 
 The message of an error contains:
 
-```text
+```log
 Ternary branches cannot be void
 ```
 
@@ -3506,7 +3506,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Ternary branches cannot be void
 ```
 
@@ -3514,7 +3514,7 @@ Ternary branches cannot be void
 
 The message of an error contains:
 
-```text
+```log
 Ternary branches must have the same type, got …
 ```
 
@@ -3522,7 +3522,7 @@ Ternary branches must have the same type, got …
 
 The message of an error contains:
 
-```text
+```log
 The `for...of` variable cannot have an initializer
 ```
 
@@ -3539,7 +3539,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The `for...of` variable cannot have an initializer
 ```
 
@@ -3547,7 +3547,7 @@ The `for...of` variable cannot have an initializer
 
 The message of an error contains:
 
-```text
+```log
 The `for...of` variable takes the element type; remove the annotation
 ```
 
@@ -3564,7 +3564,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The `for...of` variable takes the element type; remove the annotation
 ```
 
@@ -3572,7 +3572,7 @@ The `for...of` variable takes the element type; remove the annotation
 
 The message of an error contains:
 
-```text
+```log
 Type-only imports are not supported
 ```
 
@@ -3583,7 +3583,7 @@ Type-only imports are not supported
 import type { Point } from "./wordings_lib";
 ```
 
-```text
+```log
 Type-only imports are not supported
 ```
 
@@ -3591,7 +3591,7 @@ Type-only imports are not supported
 
 The message of an error contains:
 
-```text
+```log
 Unknown builtin `
 ```
 
@@ -3599,7 +3599,7 @@ Unknown builtin `
 
 The message of an error contains:
 
-```text
+```log
 Unknown class `…
 ```
 
@@ -3613,7 +3613,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unknown class `Missing`
 ```
 
@@ -3621,7 +3621,7 @@ Unknown class `Missing`
 
 The message of an error contains:
 
-```text
+```log
 Unknown field `
 ```
 
@@ -3629,7 +3629,7 @@ Unknown field `
 
 The message of an error contains:
 
-```text
+```log
 Unknown function `…
 ```
 
@@ -3644,7 +3644,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unknown function `nope`
 ```
 
@@ -3652,7 +3652,7 @@ Unknown function `nope`
 
 The message of an error contains:
 
-```text
+```log
 Unknown identifier `
 ```
 
@@ -3660,7 +3660,7 @@ Unknown identifier `
 
 The message of an error contains:
 
-```text
+```log
 Unknown method `…
 ```
 
@@ -3675,7 +3675,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unknown method `toString` on u8; use a template literal: `${b}`
 ```
 
@@ -3691,7 +3691,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unknown method `toString` on i64; use a template literal: `${n}`
 ```
 
@@ -3707,7 +3707,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unknown method `toString` on i64
 ```
 
@@ -3715,7 +3715,7 @@ Unknown method `toString` on i64
 
 The message of an error contains:
 
-```text
+```log
 Unknown property `
 ```
 
@@ -3723,7 +3723,7 @@ Unknown property `
 
 The message of an error contains:
 
-```text
+```log
 Unreachable code after …
 ```
 
@@ -3731,7 +3731,7 @@ Unreachable code after …
 
 The message of an error contains:
 
-```text
+```log
 Unsupported `new …
 ```
 
@@ -3741,7 +3741,7 @@ Unsupported `new …
 
 The message of an error contains:
 
-```text
+```log
 Unsupported assignment operator `…
 ```
 
@@ -3760,7 +3760,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unsupported assignment operator `**=`
 ```
 
@@ -3768,7 +3768,7 @@ Unsupported assignment operator `**=`
 
 The message of an error contains:
 
-```text
+```log
 Unsupported binary operator `…
 ```
 
@@ -3782,7 +3782,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unsupported binary operator `**`
 ```
 
@@ -3790,7 +3790,7 @@ Unsupported binary operator `**`
 
 The message of an error contains:
 
-```text
+```log
 Unsupported class member in `…
 ```
 
@@ -3804,7 +3804,7 @@ class Point {
 }
 ```
 
-```text
+```log
 Unsupported class member in `Point`: ClassStaticBlockDeclaration
 ```
 
@@ -3812,7 +3812,7 @@ Unsupported class member in `Point`: ClassStaticBlockDeclaration
 
 The message of an error contains:
 
-```text
+```log
 Unsupported expression in Phase 1: …
 ```
 
@@ -3827,7 +3827,7 @@ export const f = (c: Canvas): number => {
 };
 ```
 
-```text
+```log
 Unsupported expression in Phase 1: AsExpression
 ```
 
@@ -3842,7 +3842,7 @@ export const f = (): Canvas => {
 };
 ```
 
-```text
+```log
 Unsupported expression in Phase 1: AsExpression
 ```
 
@@ -3856,7 +3856,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unsupported expression in Phase 1: SatisfiesExpression
 ```
 
@@ -3864,7 +3864,7 @@ Unsupported expression in Phase 1: SatisfiesExpression
 
 The message of an error contains:
 
-```text
+```log
 Unsupported interface member in `…
 ```
 
@@ -3878,7 +3878,7 @@ interface Point {
 }
 ```
 
-```text
+```log
 Unsupported interface member in `Point`: ConstructSignature
 ```
 
@@ -3886,7 +3886,7 @@ Unsupported interface member in `Point`: ConstructSignature
 
 The message of an error contains:
 
-```text
+```log
 Unsupported object literal member: …
 ```
 
@@ -3908,7 +3908,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unsupported object literal member: MethodDeclaration (only `key: value`)
 ```
 
@@ -3916,7 +3916,7 @@ Unsupported object literal member: MethodDeclaration (only `key: value`)
 
 The message of an error contains:
 
-```text
+```log
 Unsupported operator `…
 ```
 
@@ -3927,7 +3927,7 @@ Unsupported operator `…
 const MASK: i32 = 1 & 3;
 ```
 
-```text
+```log
 Unsupported operator `&` in a constant
 ```
 
@@ -3935,7 +3935,7 @@ Unsupported operator `&` in a constant
 
 The message of an error contains:
 
-```text
+```log
 Unsupported statement in Phase 1: …
 ```
 
@@ -3949,7 +3949,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unsupported statement in Phase 1: EmptyStatement
 ```
 
@@ -3957,7 +3957,7 @@ Unsupported statement in Phase 1: EmptyStatement
 
 The message of an error contains:
 
-```text
+```log
 Unsupported unary operator `…
 ```
 
@@ -3968,7 +3968,7 @@ Unsupported unary operator `…
 const MASK: i32 = ~1;
 ```
 
-```text
+```log
 Unsupported unary operator `~` on i32 in a constant
 ```
 
@@ -3976,7 +3976,7 @@ Unsupported unary operator `~` on i32 in a constant
 
 The message of an error contains:
 
-```text
+```log
 Unsupported unary operator `-` on …
 ```
 
@@ -3991,7 +3991,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unsupported unary operator `-` on string
 ```
 
@@ -3999,7 +3999,7 @@ Unsupported unary operator `-` on string
 
 The message of an error contains:
 
-```text
+```log
 Unsupported unary operator `!` on …
 ```
 
@@ -4013,7 +4013,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unsupported unary operator `!` on i32
 ```
 
@@ -4021,7 +4021,7 @@ Unsupported unary operator `!` on i32
 
 The message of an error contains:
 
-```text
+```log
 … to write through it)
 ```
 
@@ -4029,7 +4029,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `readonly` is only permitted on an array type, got …
 ```
 
@@ -4037,7 +4037,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `ReadonlyArray` needs exactly one type argument, e.g. `ReadonlyArray<number>`
 ```
 
@@ -4045,7 +4045,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 Cannot assign to an element of …
 ```
 
@@ -4053,7 +4053,7 @@ Cannot assign to an element of …
 
 The message of an error contains:
 
-```text
+```log
 ` expects an argument of type …
 ```
 
@@ -4061,7 +4061,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` expects a value of type …
 ```
 
@@ -4080,7 +4080,7 @@ export const f = (): Canvas => {
 };
 ```
 
-```text
+```log
 Field `c` of `Slot` expects a value of type HostHandle<"canvas">, got i32
 ```
 
@@ -4088,7 +4088,7 @@ Field `c` of `Slot` expects a value of type HostHandle<"canvas">, got i32
 
 The message of an error contains:
 
-```text
+```log
 …: a `Result` is immutable once built (return a new `Ok(...)` or `Err(...)` instead)
 ```
 
@@ -4096,7 +4096,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 Unary `+` is forbidden; it converts, and …
 ```
 
@@ -4104,7 +4104,7 @@ Unary `+` is forbidden; it converts, and …
 
 The message of an error contains:
 
-```text
+```log
 ` must be declared `const`, not `let`
 ```
 
@@ -4112,7 +4112,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes its signature from the arrow; drop the annotation on `
 ```
 
@@ -4120,7 +4120,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 A function declaration binds one name
 ```
 
@@ -4132,7 +4132,7 @@ const one = (): i32 => 1,
   two = (): i32 => 2;
 ```
 
-```text
+```log
 A function declaration binds one name
 ```
 
@@ -4140,7 +4140,7 @@ A function declaration binds one name
 
 The message of an error contains:
 
-```text
+```log
 ` is a built-in type name and cannot be used for a type alias
 ```
 
@@ -4148,7 +4148,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 Type aliases cannot be exported: an alias names a type inside one module (declare it in every module that needs it)
 ```
 
@@ -4158,7 +4158,7 @@ Type aliases cannot be exported: an alias names a type inside one module (declar
 
 The message of an error contains:
 
-```text
+```log
 … (the interface's fields must be the class's first fields, in order)
 ```
 
@@ -4166,7 +4166,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `extends` is not supported: Nish has no inheritance. Declare the base's fields as the first fields of `
 ```
 
@@ -4174,7 +4174,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `super` is not supported: Nish has no inheritance, so a class has no base class to reach
 ```
 
@@ -4182,7 +4182,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` has no member `
 ```
 
@@ -4190,7 +4190,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a built-in type name and cannot be used for an enum
 ```
 
@@ -4198,7 +4198,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` must be an integer literal
 ```
 
@@ -4206,7 +4206,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` must declare at least one member
 ```
 
@@ -4214,7 +4214,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `case` label must be an integer literal, a module constant, or an enum member (LLVM's `switch` table holds constants)
 ```
 
@@ -4222,7 +4222,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing
 ```
 
@@ -4230,7 +4230,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `declare enum` is not supported
 ```
 
@@ -4245,7 +4245,7 @@ declare enum Kind {
 }
 ```
 
-```text
+```log
 `declare enum` is not supported
 ```
 
@@ -4253,7 +4253,7 @@ declare enum Kind {
 
 The message of an error contains:
 
-```text
+```log
 An enum member name must be an identifier
 ```
 
@@ -4263,7 +4263,7 @@ An enum member name must be an identifier
 
 The message of an error contains:
 
-```text
+```log
 Enums cannot be exported: an enum names a type inside one module (declare it in every module that needs it)
 ```
 
@@ -4273,7 +4273,7 @@ Enums cannot be exported: an enum names a type inside one module (declare it in 
 
 The message of an error contains:
 
-```text
+```log
 `slice` expects 1 or 2 arguments, got …
 ```
 
@@ -4281,7 +4281,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` again afterwards rather than holding the element across it
 ```
 
@@ -4289,7 +4289,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, and the push may move that storage first; copy the fields you need into locals before pushing
 ```
 
@@ -4297,7 +4297,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … = ...`) is not supported: a type argument is inferred …
 ```
 
@@ -4311,7 +4311,7 @@ const dflt = <T = i32>(x: T): T => x;
 export const main = (): i32 => dflt(1);
 ```
 
-```text
+```log
 a default type argument (`T = ...`) is not supported: a type argument is inferred from the arguments
 ```
 
@@ -4319,7 +4319,7 @@ a default type argument (`T = ...`) is not supported: a type argument is inferre
 
 The message of an error contains:
 
-```text
+```log
 … are not supported yet
 ```
 
@@ -4329,7 +4329,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … extends ...`) is not supported yet: an unconstrained …
 ```
 
@@ -4339,7 +4339,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … generic instantiations, which is this compiler's limit …
 ```
 
@@ -4349,7 +4349,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: `$` separates a generic's name from its …
 ```
 
@@ -4357,7 +4357,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` has been instantiated …
 ```
 
@@ -4365,7 +4365,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a generic function, and a generic function cannot …
 ```
 
@@ -4375,7 +4375,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: a type parameter is inferred from the arguments, and …
 ```
 
@@ -4383,7 +4383,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `main` cannot be generic: the entry point is called by the C runtime, which has no type arguments to give it
 ```
 
@@ -4397,7 +4397,7 @@ export const main = <T>(x: T): i32 => {
 };
 ```
 
-```text
+```log
 `main` cannot be generic: the entry point is called by the C runtime, which has no type arguments to give it
 ```
 
@@ -4405,7 +4405,7 @@ export const main = <T>(x: T): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 Cannot infer `…
 ```
 
@@ -4422,7 +4422,7 @@ const firstOf = <T>(xs: T[]): T => xs[0];
 export const main = (): i32 => firstOf(5);
 ```
 
-```text
+```log
 Cannot infer `T` for `firstOf`: argument 1 is i32, which does not match the declared `T[]`
 ```
 
@@ -4430,7 +4430,7 @@ Cannot infer `T` for `firstOf`: argument 1 is i32, which does not match the decl
 
 The message of an error contains:
 
-```text
+```log
 Duplicate type parameter `…
 ```
 
@@ -4444,7 +4444,7 @@ const pair = <T, T>(a: T, b: T): T => a;
 export const main = (): i32 => pair(1, 2);
 ```
 
-```text
+```log
 Duplicate type parameter `T`
 ```
 
@@ -4452,7 +4452,7 @@ Duplicate type parameter `T`
 
 The message of an error contains:
 
-```text
+```log
 Type arguments are not written at a call site in …
 ```
 
@@ -4460,7 +4460,7 @@ Type arguments are not written at a call site in …
 
 The message of an error contains:
 
-```text
+```log
 …, and a declared C function returns a scalar only
 ```
 
@@ -4470,7 +4470,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and a declared C function takes scalars only
 ```
 
@@ -4480,7 +4480,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be exported: it is a C function this program calls, not one it defines
 ```
 
@@ -4490,7 +4490,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `declare function` cannot be generic: a C symbol is one function, not a template to instantiate
 ```
 
@@ -4498,7 +4498,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `declare function` declares a C function this program calls, so it must have no body
 ```
 
@@ -4506,7 +4506,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` under a type constructor instead of passing it on, so the chain has no end; pass `
 ```
 
@@ -4514,7 +4514,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` (the builtin modules are …
 ```
 
@@ -4522,7 +4522,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` has no export `
 ```
 
@@ -4530,7 +4530,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a builtin function and can only be called
 ```
 
@@ -4538,7 +4538,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` is a builtin imported from `…
 ```
 
@@ -4556,7 +4556,7 @@ const use = (x: write): i32 => 1;
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `write` is a builtin imported from `nish:io`, not a type
 ```
 
@@ -4564,7 +4564,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 ` is a builtin value and cannot be called
 ```
 
@@ -4572,7 +4572,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is already imported from `
 ```
 
@@ -4580,7 +4580,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a generic …
 ```
 
@@ -4590,7 +4590,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is generic: it must be written with its type arguments, e.g. …
 ```
 
@@ -4598,7 +4598,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` is not generic, so `new …
 ```
 
@@ -4618,7 +4618,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Point` is not generic, so `new Point` takes no type arguments
 ```
 
@@ -4626,7 +4626,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` under a type constructor instead of passing it on, so the chain has no end; name `…
 ```
 
@@ -4657,7 +4657,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Monomorphising `Nest` would not terminate: `Nest<i32>` names `Nest<i32[]>`, which puts `i32` under a type constructor instead of passing it on, so the chain has no end; name `T` itself, or a type that does not mention it
 ```
 
@@ -4665,7 +4665,7 @@ Monomorphising `Nest` would not terminate: `Nest<i32>` names `Nest<i32[]>`, whic
 
 The message of an error contains:
 
-```text
+```log
 ` must be relative (`./x`, `../x`), a package name (`hash`, `@scope/hash`), or one of …
 ```
 
@@ -4673,7 +4673,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and a declared C function returns a scalar or `CPtr` only
 ```
 
@@ -4683,7 +4683,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and a declared C function takes scalars and `CPtr` only
 ```
 
@@ -4693,7 +4693,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a foreign pointer may only appear in a `declare function` signature or on a local bound to one, because it is an address a C function owns and this compiler can neither lay it out nor say how long it lives
 ```
 
@@ -4701,7 +4701,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be nullable: a foreign pointer is narrowed with `!== null` before it is passed back, because only the C function it came from can hand out a null one
 ```
 
@@ -4711,7 +4711,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` takes no type arguments: only a generic …
 ```
 
@@ -4732,7 +4732,7 @@ export const valueOf = (p: Plain<i32>): i32 => p.value;
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `Plain` in `./wordings_generic_class` takes no type arguments: only a generic class or interface is written with them
 ```
 
@@ -4740,7 +4740,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` is not supported: a constraint cannot mention a type parameter, because it is resolved once for the template rather than once per instantiation; name a class or interface, with any type arguments written out
 ```
 
@@ -4761,7 +4761,7 @@ export const unwrap = <T, U extends Container<T>>(c: U, fallback: T): T => fallb
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `U extends Container<T>` is not supported: a constraint cannot mention a type parameter, because it is resolved once for the template rather than once per instantiation; name a class or interface, with any type arguments written out
 ```
 
@@ -4769,7 +4769,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` is not supported: a constraint must be a declared class or interface, because the members a type parameter has are its constraint's
 ```
 
@@ -4784,7 +4784,7 @@ export const echo = <T extends string>(s: T): T => s;
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `T extends string` is not supported: a constraint must be a declared class or interface, because the members a type parameter has are its constraint's
 ```
 
@@ -4792,7 +4792,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` does not implement it; pass …
 ```
 
@@ -4816,7 +4816,7 @@ const countOf = <T extends Counter>(c: T): i32 => c.count;
 export const main = (): i32 => countOf(new Gauge());
 ```
 
-```text
+```log
 `T` of `countOf` requires `T extends Counter`, and `Gauge` does not implement it; pass `Counter` itself, because a class constraint is satisfied by that class alone
 ```
 
@@ -4824,7 +4824,7 @@ export const main = (): i32 => countOf(new Gauge());
 
 The message of an error contains:
 
-```text
+```log
 …`: an unconstrained type parameter has no members; …
 ```
 
@@ -4848,7 +4848,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Cannot assign to `value` of `T`: an unconstrained type parameter has no members; say which ones it has with `<T extends Cell>`
 ```
 
@@ -4856,7 +4856,7 @@ Cannot assign to `value` of `T`: an unconstrained type parameter has no members;
 
 The message of an error contains:
 
-```text
+```log
 …`: a constrained type parameter has only the members its constraint declares
 ```
 
@@ -4884,7 +4884,7 @@ const grown = <T extends Shape>(shape: T): i32 => shape.grow();
 export const main = (): i32 => grown(new Circle());
 ```
 
-```text
+```log
 Unknown method `grow` on interface `Shape`, the constraint of `T`: a constrained type parameter has only the members its constraint declares
 ```
 
@@ -4892,7 +4892,7 @@ Unknown method `grow` on interface `Shape`, the constraint of `T`: a constrained
 
 The message of an error contains:
 
-```text
+```log
 …`: a class's type parameters are in scope in its methods, and a diagnostic that names `…
 ```
 
@@ -4917,7 +4917,7 @@ class Box<T> {
 export const main = (): i32 => new Box<i32>(1).value;
 ```
 
-```text
+```log
 Type parameter `T` of `Box.also` shadows `Box`'s own `T`: a class's type parameters are in scope in its methods, and a diagnostic that names `T` has to mean one of them; give the method's another name
 ```
 
@@ -4925,7 +4925,7 @@ Type parameter `T` of `Box.also` shadows `Box`'s own `T`: a class's type paramet
 
 The message of an error contains:
 
-```text
+```log
 `integer` is reserved for ranged integers (`integer<Lo, Hi>`) and cannot be declared as …
 ```
 
@@ -4941,7 +4941,7 @@ class integer {
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `integer` is reserved for ranged integers (`integer<Lo, Hi>`) and cannot be declared as a class
 ```
 
@@ -4949,7 +4949,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 `integer<Lo, Hi>` is reserved for ranged integers, which this compiler does not have yet
 ```
 
@@ -4959,7 +4959,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array
 ```
 
@@ -4976,7 +4976,7 @@ const inc = (x: i32): i32 => x + 1;
 export const main = (): i32 => (same(inc, inc) ? 1 : 0);
 ```
 
-```text
+```log
 `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array
 ```
 
@@ -4984,7 +4984,7 @@ export const main = (): i32 => (same(inc, inc) ? 1 : 0);
 
 The message of an error contains:
 
-```text
+```log
 …`, which belongs to the function it is written in: an arrow given to `expose` or `exposeWith` reads only its own parameters and the module's top-level names, so nothing it computes from the plaintext leaves but its result; pass what it needs as `exposeWith`'s argument
 ```
 
@@ -5007,7 +5007,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow reads `leak`, which belongs to the function it is written in: an arrow given to `expose` or `exposeWith` reads only its own parameters and the module's top-level names, so nothing it computes from the plaintext leaves but its result; pass what it needs as `exposeWith`'s argument
 ```
 
@@ -5015,7 +5015,7 @@ The arrow reads `leak`, which belongs to the function it is written in: an arrow
 
 The message of an error contains:
 
-```text
+```log
 an arrow in value position is not yet a function reference: declare it as a top-level function and name it
 ```
 
@@ -5032,7 +5032,7 @@ const make = (): ((x: i32) => i32) => {
 export const main = (): i32 => make()(1);
 ```
 
-```text
+```log
 an arrow in value position is not yet a function reference: declare it as a top-level function and name it
 ```
 
@@ -5040,7 +5040,7 @@ an arrow in value position is not yet a function reference: declare it as a top-
 
 The message of an error contains:
 
-```text
+```log
 ` is a function type, which may only annotate a parameter of a top-level function: a function is never a value in …
 ```
 
@@ -5050,7 +5050,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` cannot have a function type here: a function type may only annotate a parameter of a top-level function, which is monomorphised for each function it is given, and this is a parameter of …
 ```
 
@@ -5070,7 +5070,7 @@ class Counter {
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `step` cannot have a function type here: a function type may only annotate a parameter of a top-level function, which is monomorphised for each function it is given, and this is a parameter of a method or a constructor
 ```
 
@@ -5078,7 +5078,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` must be the name of a top-level function or an arrow written at the call, because `…
 ```
 
@@ -5094,7 +5094,7 @@ const notAFunction: i32 = 5;
 export const main = (): i32 => apply(notAFunction, 3);
 ```
 
-```text
+```log
 Argument 1 of `apply` must be the name of a top-level function or an arrow written at the call, because `f` is a function parameter, resolved at compile time; `notAFunction` is a constant, and a constant is never a function
 ```
 
@@ -5108,7 +5108,7 @@ const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
 export const main = (): i32 => apply(Math.abs, -2);
 ```
 
-```text
+```log
 Argument 1 of `apply` must be the name of a top-level function or an arrow written at the call, because `f` is a function parameter, resolved at compile time; a function parameter is bound to a callee, not a value computed at run time
 ```
 
@@ -5116,7 +5116,7 @@ Argument 1 of `apply` must be the name of a top-level function or an arrow writt
 
 The message of an error contains:
 
-```text
+```log
 …`; a function argument must have exactly its parameter's type
 ```
 
@@ -5132,7 +5132,7 @@ const add = (a: i32, b: i32): i32 => a + b;
 export const main = (): i32 => apply(add, 1);
 ```
 
-```text
+```log
 Argument 1 of `apply`: `add` is `(a: i32, b: i32) => i32`, and `f` is `(x: i32) => i32`; a function argument must have exactly its parameter's type
 ```
 
@@ -5153,7 +5153,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Argument 1 of `apply`: `g` is `(i32, i32) => i32`, and `f` is `(x: i32) => i32`; a function argument must have exactly its parameter's type
 ```
 
@@ -5161,7 +5161,7 @@ Argument 1 of `apply`: `g` is `(i32, i32) => i32`, and `f` is `(x: i32) => i32`;
 
 The message of an error contains:
 
-```text
+```log
 …` is generic, so it names no one function to pass as argument …
 ```
 
@@ -5177,7 +5177,7 @@ const keep = <T>(x: T): T => x;
 export const main = (): i32 => each([1, 2], keep).length;
 ```
 
-```text
+```log
 `keep` is generic, so it names no one function to pass as argument 2 of `each`; pass an arrow that calls it, such as `(x) => keep(x)`
 ```
 
@@ -5185,7 +5185,7 @@ export const main = (): i32 => each([1, 2], keep).length;
 
 The message of an error contains:
 
-```text
+```log
 …` mentions a type parameter no other argument binds; annotate the parameter
 ```
 
@@ -5199,7 +5199,7 @@ const count = <T>(pred: (x: T) => boolean): i32 => 0;
 export const main = (): i32 => count((x) => true);
 ```
 
-```text
+```log
 Cannot infer the type of `x` in the arrow passed to `count`: `T` mentions a type parameter no other argument binds; annotate the parameter
 ```
 
@@ -5207,7 +5207,7 @@ Cannot infer the type of `x` in the arrow passed to `count`: `T` mentions a type
 
 The message of an error contains:
 
-```text
+```log
 …`, which only its body could bind, and a block body's type is not inferred
 ```
 
@@ -5224,7 +5224,7 @@ export const main = (): i32 =>
   });
 ```
 
-```text
+```log
 The arrow passed to `make` needs a return type annotation: its result is `U`, which only its body could bind, and a block body's type is not inferred
 ```
 
@@ -5232,7 +5232,7 @@ The arrow passed to `make` needs a return type annotation: its result is `U`, wh
 
 The message of an error contains:
 
-```text
+```log
 The arrow passed as argument …
 ```
 
@@ -5245,7 +5245,7 @@ const fold = (xs: i32[], f: (acc: i32, x: i32) => i32): i32 => 0;
 export const main = (): i32 => fold([1], (acc, x, i) => acc + x + i);
 ```
 
-```text
+```log
 The arrow passed as argument 2 of `fold` takes 3 parameter(s), and `f` is `(acc: i32, x: i32) => i32`
 ```
 
@@ -5253,7 +5253,7 @@ The arrow passed as argument 2 of `fold` takes 3 parameter(s), and `f` is `(acc:
 
 The message of an error contains:
 
-```text
+```log
 …` runs it on several threads at once: a parallel body may read what its caller owns and write nothing but its result…
 ```
 
@@ -5279,7 +5279,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(x) => ...` writes memory its caller can see at tests/wordings/nl2345_par_shared_write_map_arrow.ts:13:5, and `parallelMap` runs it on several threads at once: a parallel body may read what its caller owns and write nothing but its result; make it answer what it computes and do the write after the call, or run it on the thread that called it, `const doubled: i32[] = []; for (const x of src) { seen.n = x; doubled.push(x * 2) }`
 ```
 
@@ -5307,7 +5307,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `tally` writes memory its caller can see at tests/wordings/nl2345_par_shared_write_map_into.ts:10:3, and `parallelMapInto` runs it on several threads at once: a parallel body may read what its caller owns and write nothing but its result; make it answer what it computes and do the write after the call, or run it on the thread that called it, `for (let i = 0; i < src.length; i++) { dst[i] = tally(src[i]) }`
 ```
 
@@ -5332,7 +5332,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(a, b) => ...` writes memory its caller can see at tests/wordings/nl2345_par_shared_write_reduce.ts:12:5, and `parallelReduce` runs it on several threads at once: a parallel body may read what its caller owns and write nothing but its result; make it answer what it computes and do the write after the call, or run it on the thread that called it, `let sum: i32 = 0; for (const b of src) { const a = sum; log.last = b; sum = a + b }`
 ```
 
@@ -5340,7 +5340,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` runs it on threads whose arenas are freed when they exit: a parallel body may not allocate (a string, an array, an object or a `Result`)
 ```
 
@@ -5350,7 +5350,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which could be the array `parallelMapInto` is writing: another thread would be writing it while this one reads, so `dst` may not be reachable from an element of `src`
 ```
 
@@ -5358,7 +5358,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` hands back only a number, a `boolean`…
 ```
 
@@ -5385,7 +5385,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `cellAt` answers `Cell`, and `parallelFrom` hands back only a number, a `boolean`, an enum, a `string` or an array of numbers, booleans or enums, which the join copies out of the worker's arena: anything else would point into memory the worker frees or reuses; answer the number or string the caller needs, one result per field if it needs several, and build the object from them after the call, or run it on the thread that called it, `const cells: Cell[] = []; for (let i2 = 0; i2 < 3; i2++) { cells.push(cellAt(i2)) }`
 ```
 
@@ -5410,7 +5410,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(x) => ...` answers `Cell`, and `parallelMap` hands back only a number, a `boolean`, an enum, a `string` or an array of numbers, booleans or enums, which the join copies out of the worker's arena: anything else would point into memory the worker frees or reuses; answer the number or string the caller needs, one result per field if it needs several, and build the object from them after the call, or run it on the thread that called it, `const cells: Cell[] = []; for (const x of src) { const c = new Cell(); c.v = x; cells.push(c) }`
 ```
 
@@ -5428,7 +5428,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(a, b) => ...` answers `string`, and `parallelReduce` hands back only a number, a `boolean` or an enum: a worker's arena is freed when its thread exits, so anything else would point into freed memory; answer a number and fold those, or run it on the thread that called it, `let joined: string = ""; for (const b of words) { const a = joined; joined = a + b }`
 ```
 
@@ -5458,7 +5458,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `make` answers `Cell`, and `spawn` hands back only a number, a `boolean`, an enum, a `string` or an array of numbers, booleans or enums, which the join copies out of the worker's arena: anything else would point into memory the worker frees or reuses; answer the number or string the caller needs, one result per field if it needs several, and build the object from them after the call, or run it on the thread that called it, `cells[0] = make(7)`
 ```
 
@@ -5466,7 +5466,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `, which is not associative: `parallelReduce` folds each block from the identity and then combines the blocks, which is a left fold only for an associative operator
 ```
 
@@ -5474,7 +5474,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `parallelReduce` folds every block from its identity, and the identity of `
 ```
 
@@ -5482,7 +5482,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` runs it on several threads that each have an arena of their own: a parallel body may not call `Arena.mark` or `Arena.used`, nor open a `using a = arena()` block, nor call `region`, `regionWith`, `child`, `childWith`, `enter`, `enterWith` or `free` (`nish:region`)
 ```
 
@@ -5490,7 +5490,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored…
 ```
 
@@ -5523,7 +5523,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(r) => ...` allocates at tests/wordings/nl2352_field_store.ts:18:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const r of rows) { r.label = `row ${r.n}`; ys.push(r.n) } ``
 ```
 
@@ -5547,7 +5547,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(x) => ...` allocates at tests/wordings/nl2352_push_captured.ts:9:15 and stores the allocation into memory, and `parallelMap` releases what a body allocates after every element: a parallel body may allocate only temporaries it drops before it returns, and this analysis stops following a value once it is stored; make it answer what it allocates and do the store after the call, or run it on the thread that called it, `` const ys: i32[] = []; for (const x of xs) { seen.push(`${x}`); ys.push(x * 2) } ``
 ```
 
@@ -5555,7 +5555,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: a key is hashed and compared by value, or by identity for a class instance, so it is a string, a number of any width, a boolean, an enum or a class, and not an interface, an array, a nullable type or a `Result`
 ```
 
@@ -5574,7 +5574,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Point` cannot be the key type of `Map<Point, i32>`: a key is hashed and compared by value, or by identity for a class instance, so it is a string, a number of any width, a boolean, an enum or a class, and not an interface, an array, a nullable type or a `Result`
 ```
 
@@ -5582,7 +5582,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: a value is stored in the table as it is, so it may not be `void`, nor an interface, whose record would be copied in rather than shared (use a class)
 ```
 
@@ -5601,7 +5601,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Point` cannot be the value type of `Map<string, Point>`: a value is stored in the table as it is, so it may not be `void`, nor an interface, whose record would be copied in rather than shared (use a class)
 ```
 
@@ -5609,7 +5609,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` takes no arguments in this version: a `Map` or `Set` starts empty, so create it with `…
 ```
 
@@ -5623,7 +5623,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Map<string, i32>` takes no arguments in this version: a `Map` or `Set` starts empty, so create it with `new Map<string, i32>()` and `set` or `add` each entry in a loop
 ```
 
@@ -5631,7 +5631,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
 ```
 
@@ -5646,7 +5646,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `entries` is not available on `Map<string, i32>`: a `Map` or `Set` in this version has no `entries`, because a `[key, value]` pair is a two-type tuple; `forEach((value, key) => ...)` visits each key with its value
 ```
 
@@ -5654,7 +5654,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` is not supported yet: its result is `V | undefined`, and this version cannot narrow one
 ```
 
@@ -5664,7 +5664,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … can only be the iterable of a `for...of`, which walks the entries in insertion order: an iterator is not a value in this version
 ```
 
@@ -5679,7 +5679,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `keys()` of `Map<string, i32>` can only be the iterable of a `for...of`, which walks the entries in insertion order: an iterator is not a value in this version
 ```
 
@@ -5687,7 +5687,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: a `Map` has size, get, set, has, delete, clear and forEach, and a `Set` has size, add, has, delete, clear and forEach
 ```
 
@@ -5701,7 +5701,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Unknown member `live` on `Set<i32>`: a `Map` has size, get, set, has, delete, clear and forEach, and a `Set` has size, add, has, delete, clear and forEach
 ```
 
@@ -5709,7 +5709,7 @@ Unknown member `live` on `Set<i32>`: a `Map` has size, get, set, has, delete, cl
 
 The message of an error contains:
 
-```text
+```log
 …` is read-only: it counts the entries, and `set`, `add`, `delete` and `clear` are what change it
 ```
 
@@ -5724,7 +5724,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `size` of `Set<i32>` is read-only: it counts the entries, and `set`, `add`, `delete` and `clear` are what change it
 ```
 
@@ -5732,7 +5732,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … and cannot be held in a `let`: only a `const` is narrowed, because a `let` can be assigned; bind it with `const` and test it with `!== undefined`, or give it a default with `??`
 ```
 
@@ -5747,7 +5747,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined` and cannot be held in a `let`: only a `const` is narrowed, because a `let` can be assigned; bind it with `const` and test it with `!== undefined`, or give it a default with `??`
 ```
 
@@ -5755,7 +5755,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … and cannot be passed as an argument: a value that may be missing does not cross a call; give it a default with `??`, or bind it to a `const` and pass it where `!== undefined` has narrowed it
 ```
 
@@ -5770,7 +5770,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined` and cannot be passed as an argument: a value that may be missing does not cross a call; give it a default with `??`, or bind it to a `const` and pass it where `!== undefined` has narrowed it
 ```
 
@@ -5778,7 +5778,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … and cannot be returned: a value that may be missing does not cross a call; return a default with `??`, or bind it to a `const` and return it where `!== undefined` has narrowed it
 ```
 
@@ -5793,7 +5793,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined` and cannot be returned: a value that may be missing does not cross a call; return a default with `??`, or bind it to a `const` and return it where `!== undefined` has narrowed it
 ```
 
@@ -5801,7 +5801,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … and cannot be stored in a field: a value that may be missing is never in memory; store a default with `??`, or bind it to a `const` and store it where `!== undefined` has narrowed it
 ```
 
@@ -5820,7 +5820,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined` and cannot be stored in a field: a value that may be missing is never in memory; store a default with `??`, or bind it to a `const` and store it where `!== undefined` has narrowed it
 ```
 
@@ -5828,7 +5828,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … and cannot be stored in an array element: a value that may be missing is never in memory; store a default with `??`, or bind it to a `const` and store it where `!== undefined` has narrowed it
 ```
 
@@ -5844,7 +5844,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined` and cannot be stored in an array element: a value that may be missing is never in memory; store a default with `??`, or bind it to a `const` and store it where `!== undefined` has narrowed it
 ```
 
@@ -5852,7 +5852,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … and cannot be a template literal hole: there is no `undefined` to print; give it a default with `??`, or bind it to a `const` and print it where `!== undefined` has narrowed it
 ```
 
@@ -5867,7 +5867,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined` and cannot be a template literal hole: there is no `undefined` to print; give it a default with `??`, or bind it to a `const` and print it where `!== undefined` has narrowed it
 ```
 
@@ -5875,7 +5875,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … and cannot be the operand of an operator other than `??`, `=== undefined` and `!== undefined`: give it a default with `??` first, or bind it to a `const` and use it where `!== undefined` has narrowed it
 ```
 
@@ -5890,7 +5890,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined` and cannot be the operand of an operator other than `??`, `=== undefined` and `!== undefined`: give it a default with `??` first, or bind it to a `const` and use it where `!== undefined` has narrowed it
 ```
 
@@ -5898,7 +5898,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … and cannot initialise a `const` annotated with its value type: annotate the `const` with the whole type, or with none, and test it with `!== undefined`, or give it a default with `??`
 ```
 
@@ -5913,7 +5913,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined` and cannot initialise a `const` annotated with its value type: annotate the `const` with the whole type, or with none, and test it with `!== undefined`, or give it a default with `??`
 ```
 
@@ -5921,7 +5921,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …, which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`
 ```
 
@@ -5936,7 +5936,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("a")` is `i32 | undefined`, which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`
 ```
 
@@ -5944,7 +5944,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 The right operand of `??` stands in for a missing value, so it must be `…
 ```
 
@@ -5958,7 +5958,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The right operand of `??` stands in for a missing value, so it must be `i32`, the type of the value on its left; got `string`
 ```
 
@@ -5966,7 +5966,7 @@ The right operand of `??` stands in for a missing value, so it must be `i32`, th
 
 The message of an error contains:
 
-```text
+```log
 … and cannot be the default of another `??`: the default stands in for a missing value, so it is a value; give this one a default of its own first, `a ?? (b ?? d)`
 ```
 
@@ -5980,7 +5980,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `m.get("b")` is `i32 | undefined` and cannot be the default of another `??`: the default stands in for a missing value, so it is a value; give this one a default of its own first, `a ?? (b ?? d)`
 ```
 
@@ -5988,7 +5988,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … cannot be stored: an iterator is not a value in this version, so a `Map` or `Set` is walked where it is, as the iterable of a `for...of`
 ```
 
@@ -6003,7 +6003,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `keys()` of `Map<string, i32>` cannot be stored: an iterator is not a value in this version, so a `Map` or `Set` is walked where it is, as the iterable of a `for...of`
 ```
 
@@ -6011,7 +6011,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … cannot be passed as an argument: an iterator is not a value in this version, so pass the `Map` or `Set` itself and walk it in the callee with a `for...of`
 ```
 
@@ -6027,7 +6027,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `values()` of `Map<string, i32>` cannot be passed as an argument: an iterator is not a value in this version, so pass the `Map` or `Set` itself and walk it in the callee with a `for...of`
 ```
 
@@ -6035,7 +6035,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … cannot be returned: an iterator is not a value in this version, so return the `Map` or `Set` itself and walk it with a `for...of` where it is used
 ```
 
@@ -6050,7 +6050,7 @@ const keysOf = (s: Set<i32>): i32[] => {
 export const main = (): i32 => keysOf(new Set<i32>()).length;
 ```
 
-```text
+```log
 `keys()` of `Set<i32>` cannot be returned: an iterator is not a value in this version, so return the `Map` or `Set` itself and walk it with a `for...of` where it is used
 ```
 
@@ -6058,7 +6058,7 @@ export const main = (): i32 => keysOf(new Set<i32>()).length;
 
 The message of an error contains:
 
-```text
+```log
 …`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of …
 ```
 
@@ -6074,7 +6074,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `for...of` over `Map<string, i32>` needs `entries()`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of m.keys())`
 ```
 
@@ -6082,7 +6082,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` has no exported function `
 ```
 
@@ -6090,7 +6090,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is inspected, and the value it replaces is dropped: test it first with `
 ```
 
@@ -6098,7 +6098,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `integer` needs exactly two bounds, e.g. `integer<0, 255>`
 ```
 
@@ -6111,7 +6111,7 @@ const widen = (x: integer<i32>): i32 => x
 export const main = (): i32 => widen(0)
 ```
 
-```text
+```log
 `integer` needs exactly two bounds, e.g. `integer<0, 255>`
 ```
 
@@ -6119,7 +6119,7 @@ export const main = (): i32 => widen(0)
 
 The message of an error contains:
 
-```text
+```log
 A bound of `integer<Lo, Hi>` must be an integer literal, got `…
 ```
 
@@ -6134,7 +6134,7 @@ const f = (x: integer<0, LIMIT>): i32 => x
 export const main = (): i32 => f(0)
 ```
 
-```text
+```log
 A bound of `integer<Lo, Hi>` must be an integer literal, got `LIMIT` (a type or a constant cannot state a bound)
 ```
 
@@ -6142,7 +6142,7 @@ A bound of `integer<Lo, Hi>` must be an integer literal, got `LIMIT` (a type or 
 
 The message of an error contains:
 
-```text
+```log
 …` where a bound of `integer<Lo, Hi>` is expected
 ```
 
@@ -6155,7 +6155,7 @@ const f = (x: integer<0.5, 9>): i32 => x
 export const main = (): i32 => f(1)
 ```
 
-```text
+```log
 Non-integer literal `0.5` where a bound of `integer<Lo, Hi>` is expected
 ```
 
@@ -6163,7 +6163,7 @@ Non-integer literal `0.5` where a bound of `integer<Lo, Hi>` is expected
 
 The message of an error contains:
 
-```text
+```log
 …>` is an empty range: the lower bound is greater than the upper bound
 ```
 
@@ -6176,7 +6176,7 @@ const f = (x: integer<1, -1>): i32 => x
 export const main = (): i32 => f(0)
 ```
 
-```text
+```log
 `integer<1, -1>` is an empty range: the lower bound is greater than the upper bound
 ```
 
@@ -6184,7 +6184,7 @@ export const main = (): i32 => f(0)
 
 The message of an error contains:
 
-```text
+```log
 …` of `integer<Lo, Hi>` is outside i32 (a ranged integer is always an i32)
 ```
 
@@ -6197,7 +6197,7 @@ const f = (x: integer<0, 0x80000000>): i32 => x
 export const main = (): i32 => f(0)
 ```
 
-```text
+```log
 Bound `0x80000000` of `integer<Lo, Hi>` is outside i32 (a ranged integer is always an i32)
 ```
 
@@ -6205,7 +6205,7 @@ Bound `0x80000000` of `integer<Lo, Hi>` is outside i32 (a ranged integer is alwa
 
 The message of an error contains:
 
-```text
+```log
 …` is only allowed as a bound of `integer<Lo, Hi>`
 ```
 
@@ -6218,7 +6218,7 @@ const values: (3)[] = [3]
 export const main = (): i32 => values.length
 ```
 
-```text
+```log
 A literal type `3` is only allowed as a bound of `integer<Lo, Hi>`
 ```
 
@@ -6226,7 +6226,7 @@ A literal type `3` is only allowed as a bound of `integer<Lo, Hi>`
 
 The message of an error contains:
 
-```text
+```log
 …` is outside the range of …
 ```
 
@@ -6239,7 +6239,7 @@ const first = (xs: integer<1, 12>[]): i32 => xs[0]
 export const main = (): i32 => first([0])
 ```
 
-```text
+```log
 Literal `0` is outside the range of integer<1, 12>
 ```
 
@@ -6247,7 +6247,7 @@ Literal `0` is outside the range of integer<1, 12>
 
 The message of an error contains:
 
-```text
+```log
 …, and a range is a promise the C side never made: declare it `i32`
 ```
 
@@ -6260,7 +6260,7 @@ declare function putchar(c: integer<0, 255>): i32
 export const main = (): i32 => putchar(65)
 ```
 
-```text
+```log
 `declare function putchar` takes `c` as integer<0, 255>, and a range is a promise the C side never made: declare it `i32`
 ```
 
@@ -6268,7 +6268,7 @@ export const main = (): i32 => putchar(65)
 
 The message of an error contains:
 
-```text
+```log
 …>(n)` would zero-fill with 0, which is outside the range; build it with `[]` and `push` instead
 ```
 
@@ -6282,7 +6282,7 @@ export const main = (): i32 => {
 }
 ```
 
-```text
+```log
 `new Array<integer<1, 12>>(n)` would zero-fill with 0, which is outside the range; build it with `[]` and `push` instead
 ```
 
@@ -6290,7 +6290,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `using` takes only `scope()` or a `Mutex`'s `lock()` from `nish/threads`, or the builtin `arena()`, in this version: they are the values whose disposal the language defines — a scope joins its tasks, a guard releases its lock, an arena releases what its block allocated — so a `using` of anything else would promise a disposal nothing performs
 ```
 
@@ -6309,7 +6309,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `using` takes only `scope()` or a `Mutex`'s `lock()` from `nish/threads`, or the builtin `arena()`, in this version: they are the values whose disposal the language defines — a scope joins its tasks, a guard releases its lock, an arena releases what its block allocated — so a `using` of anything else would promise a disposal nothing performs
 ```
 
@@ -6317,7 +6317,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `scope()` must be the initialiser of a `using` declaration: a scope joins its tasks when the block that declares it ends, so a scope bound any other way would be one nobody joins…
 ```
 
@@ -6338,7 +6338,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `scope()` must be the initialiser of a `using` declaration: a scope joins its tasks when the block that declares it ends, so a scope bound any other way would be one nobody joins; declare it as `using s = scope()`
 ```
 
@@ -6346,7 +6346,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` can only be the receiver of a `spawn` statement: passed, stored, returned or copied, it could be given a task after its block has joined it
 ```
 
@@ -6375,7 +6375,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A `ThreadScope` can only be the receiver of a `spawn` statement: passed, stored, returned or copied, it could be given a task after its block has joined it
 ```
 
@@ -6383,7 +6383,7 @@ A `ThreadScope` can only be the receiver of a `spawn` statement: passed, stored,
 
 The message of an error contains:
 
-```text
+```log
 A `using` declaration must be a statement of a block, `{ ... }`: its scope joins when that block ends, and a single-statement body is not a block
 ```
 
@@ -6401,7 +6401,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A `using` declaration must be a statement of a block, `{ ... }`: its scope joins when that block ends, and a single-statement body is not a block
 ```
 
@@ -6409,7 +6409,7 @@ A `using` declaration must be a statement of a block, `{ ... }`: its scope joins
 
 The message of an error contains:
 
-```text
+```log
 The task given to `spawn` must be a top-level function named at the call, not an arrow: a task is a unit of work a thread runs on its own, and its name is what a debugger or a profiler shows for that thread (declare the arrow as a `const` of the module and pass its name)
 ```
 
@@ -6419,7 +6419,7 @@ The task given to `spawn` must be a top-level function named at the call, not an
 
 The message of an error contains:
 
-```text
+```log
 …`, which a task cannot be handed: a `Result` is passed as its parts rather than as one value, so hand the task the value it holds
 ```
 
@@ -6443,7 +6443,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The argument of `spawn` is `Result<i32, i32>`, which a task cannot be handed: a `Result` is passed as its parts rather than as one value, so hand the task the value it holds
 ```
 
@@ -6451,7 +6451,7 @@ The argument of `spawn` is `Result<i32, i32>`, which a task cannot be handed: a 
 
 The message of an error contains:
 
-```text
+```log
 …` cannot declare `[Symbol.dispose]`: in this version `using` takes only `scope()` or a `Mutex`'s `lock()` from `nish/threads`, or the builtin `arena()`, whose disposal the compiler emits itself, so a disposal method of any other class would never be called
 ```
 
@@ -6468,7 +6468,7 @@ class Handle {
 export const main = (): i32 => new Handle().n;
 ```
 
-```text
+```log
 `Handle` cannot declare `[Symbol.dispose]`: in this version `using` takes only `scope()` or a `Mutex`'s `lock()` from `nish/threads`, or the builtin `arena()`, whose disposal the compiler emits itself, so a disposal method of any other class would never be called
 ```
 
@@ -6476,7 +6476,7 @@ export const main = (): i32 => new Handle().n;
 
 The message of an error contains:
 
-```text
+```log
 …: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read
 ```
 
@@ -6508,7 +6508,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This reads `sums`, a destination of a task of `s`, before the scope joins: a scope's tasks run, and store their answers, when its block ends, and under Node each runs and stores where it is spawned, so a destination is a fresh `const` array that is never handed on, and between a scope's first `spawn` and the end of its block its thread neither reads a destination nor writes memory a task may read
 ```
 
@@ -6516,7 +6516,7 @@ This reads `sums`, a destination of a task of `s`, before the scope joins: a sco
 
 The message of an error contains:
 
-```text
+```log
 …` copies bytes, so it needs an array whose elements are numbers (`u8[]`, `i32[]`, `f64[]`, ...), got …
 ```
 
@@ -6531,7 +6531,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `fill` copies bytes, so it needs an array whose elements are numbers (`u8[]`, `i32[]`, `f64[]`, ...), got string[]
 ```
 
@@ -6539,7 +6539,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `set` copies from an array of the receiver's element type, so it expects …
 ```
 
@@ -6555,7 +6555,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `set` copies from an array of the receiver's element type, so it expects f64[], got u8[]
 ```
 
@@ -6563,7 +6563,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `set` expects 1 or 2 arguments, got …
 ```
 
@@ -6578,7 +6578,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `set` expects 1 or 2 arguments, got 0
 ```
 
@@ -6586,7 +6586,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `fill` expects 1 to 3 arguments, got …
 ```
 
@@ -6601,7 +6601,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `fill` expects 1 to 3 arguments, got 4
 ```
 
@@ -6609,7 +6609,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` takes u32 or u64 operands (convert with toU32 or toU64), got …
 ```
 
@@ -6624,7 +6624,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `ctEq` takes u32 or u64 operands (convert with toU32 or toU64), got i32
 ```
 
@@ -6632,7 +6632,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` needs every operand of one type, got …
 ```
 
@@ -6648,7 +6648,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `ctSelect` needs every operand of one type, got u32 and u64
 ```
 
@@ -6656,7 +6656,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is refused: Nish has no `Date` object; the one `Date` member is `Date.now()`, the wall clock in milliseconds
 ```
 
@@ -6670,7 +6670,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Date()` is refused: Nish has no `Date` object; the one `Date` member is `Date.now()`, the wall clock in milliseconds
 ```
 
@@ -6678,7 +6678,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` fills a `u8[]`, got …
 ```
 
@@ -6693,7 +6693,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `crypto.getRandomValues` fills a `u8[]`, got i32[]
 ```
 
@@ -6701,7 +6701,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is refused: the one `crypto` member is `crypto.getRandomValues(bytes)`…
 ```
 
@@ -6715,7 +6715,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `crypto.randomUUID` is refused: the one `crypto` member is `crypto.getRandomValues(bytes)`, with its twin `crypto.tryGetRandomValues(bytes)`, which answers `false` instead of exiting
 ```
 
@@ -6723,7 +6723,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` reaches the operating system, and a wasm32 build has none to reach
 ```
 
@@ -6734,7 +6734,7 @@ The message of an error contains:
 export const now = (): f64 => Date.now();
 ```
 
-```text
+```log
 `Date.now` reaches the operating system, and a wasm32 build has none to reach
 ```
 
@@ -6742,7 +6742,7 @@ export const now = (): f64 => Date.now();
 
 The message of an error contains:
 
-```text
+```log
 …` sends from a `u8[]`, got …
 ```
 
@@ -6756,7 +6756,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `netWrite` sends from a `u8[]`, got i32[]
 ```
 
@@ -6764,7 +6764,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` fills an `i32[]`, got …
 ```
 
@@ -6781,7 +6781,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `udpRecvFrom` fills an `i32[]`, got f64[]
 ```
 
@@ -6789,7 +6789,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`, whose length is fixed: declare it `…
 ```
 
@@ -6804,7 +6804,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `push` is not a method of `Float64Array`, whose length is fixed: declare it `f64[]` to push and pop
 ```
 
@@ -6812,7 +6812,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `arena()` must be the initialiser of a `using` declaration, `using a = arena()`: the arena releases what was allocated after it when the block that declares it ends, and an `arena()` written anywhere else has no block to end
 ```
 
@@ -6820,7 +6820,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is the binding of a `using` declaration of `arena()` and cannot be read: it holds the mark its block releases to when it ends, and nothing but that release may see or move the mark
 ```
 
@@ -6828,7 +6828,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which is declared outside the block: the block releases what it allocated when it ends, and the local would outlive it pointing into freed memory
 ```
 
@@ -6836,7 +6836,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: the block releases what it allocated when it ends, and nothing proves the object it is stored into ends with it (allocate what must outlive the block before the block opens)
 ```
 
@@ -6844,7 +6844,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: the block releases what it allocated when it ends, and nothing proves the array it is stored into ends with it (allocate what must outlive the block before the block opens)
 ```
 
@@ -6852,7 +6852,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … and is stored into memory — handed to a callee that keeps it, or held by an object or an array — where this analysis stops following it, so nothing proves it is gone when the block releases
 ```
 
@@ -6860,7 +6860,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and the array is older than the block: a `push` moves the array's storage into the arena, which the block releases when it ends (push only onto a `const` the block binds to a fresh array)
 ```
 
@@ -6868,7 +6868,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: the block releases what it allocated before the function returns, so the caller would be handed freed memory
 ```
 
@@ -6876,7 +6876,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … and stores an allocation into memory, where this analysis stops following it: what it stores may be the block's and outlive the release
 ```
 
@@ -6884,7 +6884,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and this analysis cannot see what it does with memory, so nothing proves that what the block allocated is gone when it releases
 ```
 
@@ -6894,7 +6894,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: the block releases to the mark it took when it opened, which a release or a reset in between has already moved the arena below
 ```
 
@@ -6904,7 +6904,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and that scope is declared outside the block: the task runs, and its answer is stored, when the scope joins, after the block has released what it allocated
 ```
 
@@ -6912,7 +6912,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …>` is not key material: a `Secret` holds an array of integers (`u8[]`, `u32[]`, ...) or a record whose every field is an integer, because `wipe` has to reach every byte of it with one store
 ```
 
@@ -6920,7 +6920,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot hold a `Secret`: an element, a `Result` payload or a type argument outlives the function that made the secret, which then can neither return nor wipe it; hold a `Secret` in a local or a parameter
 ```
 
@@ -6928,7 +6928,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be a `Secret`: a field of a class or interface outlives the function that made the secret, which then can neither return nor wipe it; hold a `Secret` in a local, a parameter, or a `readonly` field of a class whose `wipe()` wipes it
 ```
 
@@ -6936,7 +6936,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 A `Secret` cannot be interpolated into a template literal: what it holds would leave in the string. Compute with it inside `expose` and interpolate what that returns
 ```
 
@@ -6944,7 +6944,7 @@ A `Secret` cannot be interpolated into a template literal: what it holds would l
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be handed a `Secret`: a builtin reaches the outside world or reads the bytes, and a `Secret` is read only through `expose`
 ```
 
@@ -6952,7 +6952,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 A `Secret` can be compared only with another `Secret` or with `null`: comparing it with a value would answer a question about the key, in time that depends on it. Use `timingSafeEqual` inside `expose`
 ```
 
@@ -6960,7 +6960,7 @@ A `Secret` can be compared only with another `Secret` or with `null`: comparing 
 
 The message of an error contains:
 
-```text
+```log
 A `Secret` cannot be a condition: a branch taken on key material is a timing channel, and a `Secret` is read only through `expose`
 ```
 
@@ -6968,7 +6968,7 @@ A `Secret` cannot be a condition: a branch taken on key material is a timing cha
 
 The message of an error contains:
 
-```text
+```log
 A `Secret` cannot be indexed or be an index: either reads key material outside `expose`, and an index that depends on a key is a cache-timing channel
 ```
 
@@ -6976,7 +6976,7 @@ A `Secret` cannot be indexed or be an index: either reads key material outside `
 
 The message of an error contains:
 
-```text
+```log
 ` of a `Secret` is read only by `nish:secret` itself: compute with the value inside `expose(key, f)`, which runs `f` with it
 ```
 
@@ -6984,7 +6984,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 A `Secret` is made by `secret(v)`, which moves `v` into it, not by `new`
 ```
 
@@ -6992,7 +6992,7 @@ A `Secret` is made by `secret(v)`, which moves `v` into it, not by `new`
 
 The message of an error contains:
 
-```text
+```log
 `wipe` zeroes a `Secret`, or an array or record of integers, and `
 ```
 
@@ -7000,7 +7000,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is made here and nobody owns it: a `Secret` leaves the function that made it returned or wiped, so bind it to a local (`const s = ...`) and `wipe(s)` once done, or return it
 ```
 
@@ -7008,7 +7008,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` that this exit leaves neither wiped nor returned: a `Secret` leaves the function that made it returned or wiped, on every path, so `wipe(…
 ```
 
@@ -7016,7 +7016,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` that can reach the end of its block neither wiped nor returned: a `Secret` leaves the function that made it returned or wiped, on every path, so `wipe(…
 ```
 
@@ -7024,7 +7024,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is assigned again while the `Secret` it holds is neither wiped nor returned, and that secret would be lost unwiped: `wipe(…
 ```
 
@@ -7032,7 +7032,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` may have been wiped already, and a wiped `Secret` holds zeros: read it before `wipe`, or make a new one
 ```
 
@@ -7040,7 +7040,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a `Secret`, and a `Secret` is not copied: two names for one key would leave one of them to be wiped by nobody. Pass it to a function, return it, `wipe` it, or move a local the function made into another (`const j = k`), after which `k` is not read
 ```
 
@@ -7048,7 +7048,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … would be key material outside the `Secret`'s rules
 ```
 
@@ -7056,7 +7056,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` was moved into another `Secret` local and cannot be read again: one key has one owner, which is the one that wipes it
 ```
 
@@ -7064,7 +7064,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `secret` takes a value only it will hold: a fresh value (a call, `new`, a literal) or a local it moves, not a parameter, a field or an element, whose owner would keep the plain bytes
 ```
 
@@ -7072,7 +7072,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` runs may reach no I/O, no clock, no entropy, no C, and no `panic` or exit whose message or status is computed, so that what it returns is all that leaves
 ```
 
@@ -7080,7 +7080,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` hands it — returns it, stores it or passes it where it is kept — and the key would outlive the `Secret` unwiped; return a value computed from it instead
 ```
 
@@ -7088,7 +7088,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` writes the argument `exposeWith` hands it, a channel out of `expose` its result type does not name: return what it computes instead
 ```
 
@@ -7096,7 +7096,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` returns must be a declared type that holds no `Secret`: that type is the one thing that leaves
 ```
 
@@ -7104,7 +7104,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` returns is the one thing that leaves the secret, so it is written down rather than inferred
 ```
 
@@ -7112,7 +7112,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: import `Secret`, `secret`, `expose`, `exposeWith` and `wipe` from `
 ```
 
@@ -7120,7 +7120,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` takes i32 or i64 operands (convert with toI32 or toI64), got …
 ```
 
@@ -7137,7 +7137,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `wrappingAdd` takes i32 or i64 operands (convert with toI32 or toI64), got u32
 ```
 
@@ -7145,7 +7145,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got …
 ```
 
@@ -7162,7 +7162,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got string[]
 ```
 
@@ -7170,7 +7170,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add `import { …
 ```
 
@@ -7184,7 +7184,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `uncheckedGet` is a `nish:unsafe` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add `import { uncheckedGet } from "nish:unsafe"`
 ```
 
@@ -7192,7 +7192,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … may keep no panic site but out of memory: …
 ```
 
@@ -7204,7 +7204,7 @@ The message of an error contains:
 export const at = (xs: i32[], i: i32): i32 => xs[i];
 ```
 
-```text
+```log
 `index` may panic here, and a module of this package, held to no panic by default (`--allow-panics` relaxes the modules `noPanic` does not list), may keep no panic site but out of memory: `i` is not proven to be in range for `xs` here: guard it with a test that reaches the access — `if (i >= 0 && i < xs.length)` proves both ends, and an unsigned index needs only the upper one
 ```
 
@@ -7216,7 +7216,7 @@ export const at = (xs: i32[], i: i32): i32 => xs[i];
 export const at = (xs: number[], i: number): number => xs[i];
 ```
 
-```text
+```log
 `index` may panic here, and a module of this package, held to no panic by default (`--allow-panics` relaxes the modules `noPanic` does not list), may keep no panic site but out of memory: `i` is not proven to be in range for `xs` here: no guard removes the check on an index of type `f64`, because the compiler credits no compare of it with the length: an `i32` index, or a `u8`, `u16` or `u32` one, has a guard that does
 ```
 
@@ -7229,7 +7229,7 @@ export const at = (xs: number[], i: number): number => xs[i];
 export const at = (xs: number[], i: i32): number => xs[i];
 ```
 
-```text
+```log
 `index` may panic here, and a module of this package, held to no panic by default (`--allow-panics` relaxes the modules `noPanic` does not list), may keep no panic site but out of memory: `i` is not proven to be in range for `xs` here: guard it with a test that reaches the access — `if (i >= 0 && i < toI32(xs.length))` proves both ends, and an unsigned index needs only the upper one
 ```
 
@@ -7247,7 +7247,7 @@ export const at = (xs: i32[], k: i32): i32 => {
 }
 ```
 
-```text
+```log
 `index` may panic here, and a module of this package, held to no panic by default (`--allow-panics` relaxes the modules `noPanic` does not list), may keep no panic site but out of memory: `i` is not proven to be in range for `xs` here: guard it with a test that reaches the access — `if (i >= 0 && i < toI32(xs.length))` proves both ends, and an unsigned index needs only the upper one
 ```
 
@@ -7262,7 +7262,7 @@ const toI32 = (x: number): number => x
 export const at = (xs: number[], i: i32): number => xs[i] + toI32(0);
 ```
 
-```text
+```log
 `index` may panic here, and a module of this package, held to no panic by default (`--allow-panics` relaxes the modules `noPanic` does not list), may keep no panic site but out of memory: `i` is not proven to be in range for `xs` here: no guard removes the check here, because the one the compiler credits for this index calls the builtin `toI32`, which this module's own `toI32` hides: rename it to guard the access
 ```
 
@@ -7277,7 +7277,7 @@ const toU32 = (x: i32): i32 => x
 export const at = (xs: i32[], i: u32): i32 => xs[i] + toU32(0);
 ```
 
-```text
+```log
 `index` may panic here, and a module of this package, held to no panic by default (`--allow-panics` relaxes the modules `noPanic` does not list), may keep no panic site but out of memory: `i` is not proven to be in range for `xs` here: no guard removes the check here, because the one the compiler credits for this index calls the builtin `toU32`, which this module's own `toU32` hides: rename it to guard the access
 ```
 
@@ -7289,7 +7289,7 @@ export const at = (xs: i32[], i: u32): i32 => xs[i] + toU32(0);
 export const at = (xs: i32[], i: u64): i32 => xs[i];
 ```
 
-```text
+```log
 `index` may panic here, and a module of this package, held to no panic by default (`--allow-panics` relaxes the modules `noPanic` does not list), may keep no panic site but out of memory: `i` is not proven to be in range for `xs` here: no guard removes the check on an index of type `u64`, because the compiler credits no compare of it with the length: an `i32` index, or a `u8`, `u16` or `u32` one, has a guard that does
 ```
 
@@ -7297,7 +7297,7 @@ export const at = (xs: i32[], i: u64): i32 => xs[i];
 
 The message of an error contains:
 
-```text
+```log
 …, outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a function that cannot panic, or make the call from a module outside the scope…
 ```
 
@@ -7311,7 +7311,7 @@ import { toFixed } from "nish/text";
 export const show = (x: f64, digits: i32): string => toFixed(x, digits);
 ```
 
-```text
+```log
 This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483:5, outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a function that cannot panic, or make the call from a module outside the scope: every module of this package is in it by default, and `--allow-panics` takes out the ones `noPanic` does not list
 ```
 
@@ -7319,7 +7319,7 @@ This call to `toFixed` may panic: it reaches the `panic` site at std/text.ts:483
 
 The message of an error contains:
 
-```text
+```log
 …`, which the capability policy does not grant (…
 ```
 
@@ -7340,7 +7340,7 @@ export const main = (): number => {
 };
 ```
 
-```text
+```log
 `main` reaches `exit`, which the capability policy does not grant (`--allow clock` does not list it); the chain that reaches it: nl2459_policy_allowlist.ts:9:5 calls stop, nl2459_policy_allowlist.ts:4:3 calls process.exit
 ```
 
@@ -7354,7 +7354,7 @@ const settings = (): string => readFileSync("settings.txt");
 export const main = (): number => settings().length;
 ```
 
-```text
+```log
 `main` reaches `fs.read`, which the capability policy does not grant (`--deny fs.read`); the chain that reaches it: nl2459_policy_deny.ts:5:35 calls settings, nl2459_policy_deny.ts:3:32 calls readFileSync
 ```
 
@@ -7368,7 +7368,7 @@ export const stamp = (): f64 => Date.now();
 export const twice = (n: i32): i32 => n * 2;
 ```
 
-```text
+```log
 `stamp` reaches `clock`, which the capability policy does not grant (`--deny clock`); the chain that reaches it: nl2459_policy_library.ts:3:33 calls Date.now
 ```
 
@@ -7383,7 +7383,7 @@ const load = (path: string): string => readFileSync(path);
 export const size = (): i32 => 3;
 ```
 
-```text
+```log
 `load` reaches `fs.read`, which the capability policy does not grant (`--deny fs.read`); the chain that reaches it: nl2459_policy_unexported.ts:4:40 calls readFileSync
 ```
 
@@ -7391,7 +7391,7 @@ export const size = (): i32 => 3;
 
 The message of an error contains:
 
-```text
+```log
 `Math.clz32` expects an i32 or a u32, got …
 ```
 
@@ -7405,7 +7405,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Math.clz32` expects an i32 or a u32, got i64 (convert with toI32 or toU32)
 ```
 
@@ -7413,7 +7413,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `indexOf` expects 1 or 2 arguments, got …
 ```
 
@@ -7421,7 +7421,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …finding, because the arena memory it describes stays allocated after nothing in the program can reach it any more…
 ```
 
@@ -7439,7 +7439,7 @@ export const lastLine = (rows: i32): i32 => {
 };
 ```
 
-```text
+```log
 `--deny-retention` refuses this NL9016 finding, because the arena memory it describes stays allocated after nothing in the program can reach it any more: `last` is given a new allocation on every pass of this loop and drops the one the pass before gave it: nothing can reach that value again and nothing frees it while the loop runs, so memory grows with every pass. Declare `last` with `const` inside the loop when only its pass reads it, or keep what the last pass needs as numbers and build the value once after the loop
 ```
 
@@ -7447,7 +7447,7 @@ export const lastLine = (rows: i32): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `new Mutex` takes a value that is fresh all the way down — a `new` expression or a literal whose every argument or element is a number, a `boolean`, an enum, a string literal or itself fresh — because the data a `Mutex` owns is reachable only through its guard, and a value the program already holds would be a path to it that skips the lock…
 ```
 
@@ -7471,7 +7471,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Mutex` takes a value that is fresh all the way down — a `new` expression or a literal whose every argument or element is a number, a `boolean`, an enum, a string literal or itself fresh — because the data a `Mutex` owns is reachable only through its guard, and a value the program already holds would be a path to it that skips the lock; build the value inside the call, `new Mutex<Hist>(new Hist(new Array<i32>(16)))`, or copy what it needs into a fresh one, `new Mutex<Hist>(new Hist(h.n))`
 ```
 
@@ -7479,7 +7479,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is not a member a program may name: the data a `Mutex` owns is reachable only through the guard its `lock()` answers, `using g = m.lock()`, so every path to it takes the lock
 ```
 
@@ -7501,7 +7501,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `guard` is not a member a program may name: the data a `Mutex` owns is reachable only through the guard its `lock()` answers, `using g = m.lock()`, so every path to it takes the lock
 ```
 
@@ -7509,7 +7509,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 `lock()` must be the initialiser of a `using` declaration: the lock is released when the block that declares it ends, so a guard bound any other way would be one nobody releases…
 ```
 
@@ -7531,7 +7531,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `lock()` must be the initialiser of a `using` declaration: the lock is released when the block that declares it ends, so a guard bound any other way would be one nobody releases; declare it as `using g = m.lock()`
 ```
 
@@ -7539,7 +7539,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ….value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock…
 ```
 
@@ -7570,7 +7570,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A guard is used only as `g.value`, and `g.value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock; write `g.value.n` where the value is used, or hand `g` to a helper whose parameter is a `MutexGuard<Counter>`
 ```
 
@@ -7578,7 +7578,7 @@ A guard is used only as `g.value`, and `g.value` only as the base of a field or 
 
 The message of an error contains:
 
-```text
+```log
 …` through a guard, whose chains are only the base of a further field or element read or store: a value that is not a number, a `boolean`, an enum or a `string`, which the read copies, would outlive the block that holds the lock…
 ```
 
@@ -7605,7 +7605,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This reads `Counter` through a guard, whose chains are only the base of a further field or element read or store: a value that is not a number, a `boolean`, an enum or a `string`, which the read copies, would outlive the block that holds the lock; do the work inside the guard's block, or read the numbers and strings it holds one at a time, `const c = g.value.n`
 ```
 
@@ -7634,7 +7634,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This reads `string | null` through a guard, whose chains are only the base of a further field or element read or store: a value that is not a number, a `boolean`, an enum or a `string`, which the read copies, would outlive the block that holds the lock; declare the field a `string` with `""` for none, `last: string = ""`
 ```
 
@@ -7642,7 +7642,7 @@ This reads `string | null` through a guard, whose chains are only the base of a 
 
 The message of an error contains:
 
-```text
+```log
 …` through a guard, which stores only a number, a `boolean`, an enum or a `string`, which the store copies, into a field or an element that already exists: anything else is a pointer, which may point into a task's arena, freed when the task is joined…
 ```
 
@@ -7671,7 +7671,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This stores `string[]` through a guard, which stores only a number, a `boolean`, an enum or a `string`, which the store copies, into a field or an element that already exists: anything else is a pointer, which may point into a task's arena, freed when the task is joined; build the value into the one the `Mutex` is made with, or store what it holds one at a time into slots that already exist, `g.value.names[0] = "x"`
 ```
 
@@ -7679,7 +7679,7 @@ This stores `string[]` through a guard, which stores only a number, a `boolean`,
 
 The message of an error contains:
 
-```text
+```log
 …` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined…
 ```
 
@@ -7708,7 +7708,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `push` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined; write what it does as reads and stores through the guard, into slots that already exist, `g.value.xs[0] = 1`
 ```
 
@@ -7716,7 +7716,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: inside a guard's block, directly or through any function it calls, there is no second `lock()`, no `scope()` or `spawn`, and no `parallelMapInto` or `parallelReduce`, so one lock is held at a time and nothing is waited on while it is held…
 ```
 
@@ -7743,7 +7743,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A second `lock()` is reached while `ga` holds its lock: inside a guard's block, directly or through any function it calls, there is no second `lock()`, no `scope()` or `spawn`, and no `parallelMapInto` or `parallelReduce`, so one lock is held at a time and nothing is waited on while it is held; move `b.lock()` below the end of the block that opens with `using ga = a.lock()`, which releases the lock
 ```
 
@@ -7751,7 +7751,7 @@ A second `lock()` is reached while `ga` holds its lock: inside a guard's block, 
 
 The message of an error contains:
 
-```text
+```log
 …, and `spawn` runs it beside the scope's other tasks: make scratch only this task uses inside it…
 ```
 
@@ -7797,7 +7797,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `count` writes memory its caller can see at tests/wordings/nl2471_mutex_task_unguarded.ts:23:3, and `spawn` runs it beside the scope's other tasks: make scratch only this task uses inside it, because an object handed in as the argument is shared memory even when the `spawn` made it, since where an argument was made is not tracked. Write memory the tasks share only through the guard of a `Mutex`; hand a value the parent needs back as the task's answer, or run it on the thread that called it, `done[0] = count(new Job(total, hits))`
 ```
 
@@ -7805,7 +7805,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`, before the scope joins: natively the scope's tasks run when its block ends and under Node each runs where it is spawned, so the parent locks what they share only before the statement that holds the first `spawn` or after the join…
 ```
 
@@ -7843,7 +7843,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This `lock()` locks a `Mutex` a task of `s` can reach through `arg`, before the scope joins: natively the scope's tasks run when its block ends and under Node each runs where it is spawned, so the parent locks what they share only before the statement that holds the first `spawn` or after the join; move `m.lock()` above the block that opens with `using s = scope()`, or below the end of that block
 ```
 
@@ -7851,7 +7851,7 @@ This `lock()` locks a `Mutex` a task of `s` can reach through `arg`, before the 
 
 The message of an error contains:
 
-```text
+```log
 …`: a `Mutex` reaches a task as its argument or as a field of the class its argument is, never deeper, so which tasks share a lock is a question the checker can answer…
 ```
 
@@ -7884,7 +7884,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The argument of `spawn` is `Mutex<Counter>[]`, which reaches a `Mutex` through `ms[i]`: a `Mutex` reaches a task as its argument or as a field of the class its argument is, never deeper, so which tasks share a lock is a question the checker can answer; hand the task the `Mutex` itself, `s.spawn(first, ms[i], done, 0)`, and declare its parameter a `Mutex` of the same data
 ```
 
@@ -7892,7 +7892,7 @@ The argument of `spawn` is `Mutex<Counter>[]`, which reaches a `Mutex` through `
 
 The message of an error contains:
 
-```text
+```log
 …` runs it on several threads at once: a lock is taken by a scope's task or by the thread that opened the scope, never by a parallel body…
 ```
 
@@ -7931,7 +7931,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `tally` takes a `Mutex`'s lock, and `parallelMapInto` runs it on several threads at once: a lock is taken by a scope's task or by the thread that opened the scope, never by a parallel body; run it as a scope's tasks instead, `{ using s2 = scope(); for (let i = 0; i < src.length; i++) { s2.spawn(tally, src[i], dst, i) } }`
 ```
 
@@ -7939,7 +7939,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: a sender's arena is freed when its scope joins, and only a string is copied out of it on the way, so anything else would point into freed memory…
 ```
 
@@ -7991,7 +7991,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A `Channel` carries a number, a `boolean`, an enum or a `string`, and this one would carry `string[]`: a sender's arena is freed when its scope joins, and only a string is copied out of it on the way, so anything else would point into freed memory; keep the values in an array the receiver can read and send each one's index, `const words = new Channel<i32>()`
 ```
 
@@ -7999,7 +7999,7 @@ A `Channel` carries a number, a `boolean`, an enum or a `string`, and this one w
 
 The message of an error contains:
 
-```text
+```log
 …: a channel is a `const` declared in the block that holds its scope's `using s = scope()`, or in the block that has the scope's block as one of its statements, before it, so each run of the declaration makes a channel for one run of one scope…
 ```
 
@@ -8047,7 +8047,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Channel` must be the initialiser of a `const`: a channel is a `const` declared in the block that holds its scope's `using s = scope()`, or in the block that has the scope's block as one of its statements, before it, so each run of the declaration makes a channel for one run of one scope; write `const ch = new Channel<i32>()` on the line before `using s = scope()`
 ```
 
@@ -8055,7 +8055,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: a channel is used only as the receiver of `send`, the iterable of a `for...of`, an argument, or a field its class's constructor sets from a parameter, so it is never bound, stored, returned or captured, and which tasks reach it is a question the checker can answer…
 ```
 
@@ -8109,7 +8109,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A `Channel` cannot be bound, stored, returned or compared here: a channel is used only as the receiver of `send`, the iterable of a `for...of`, an argument, or a field its class's constructor sets from a parameter, so it is never bound, stored, returned or captured, and which tasks reach it is a question the checker can answer; hand it to the task as its argument, `s.spawn(task, ch)`, or as a field the argument's constructor sets, `s.spawn(task, new Work(ch, n))`
 ```
 
@@ -8117,7 +8117,7 @@ A `Channel` cannot be bound, stored, returned or compared here: a channel is use
 
 The message of an error contains:
 
-```text
+```log
 `new Channel` takes no capacity: a channel is unbounded and `send` never waits, because under Node a scope's tasks run one at a time and nothing would drain a channel that was full…
 ```
 
@@ -8164,7 +8164,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Channel` takes no capacity: a channel is unbounded and `send` never waits, because under Node a scope's tasks run one at a time and nothing would drain a channel that was full; write `new Channel<i32>()`
 ```
 
@@ -8172,7 +8172,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: a channel is reachable from the tasks of one scope, the parent sends on it only before the block that holds that scope's spawns, and nobody closes it: it closes once the scope has started to join and every task that may send on it has returned…
 ```
 
@@ -8213,7 +8213,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The constructor of a class that holds a channel uses `this` other than to read or set its own fields, `this.f`, where a send made through it could not be counted: a channel is reachable from the tasks of one scope, the parent sends on it only before the block that holds that scope's spawns, and nobody closes it: it closes once the scope has started to join and every task that may send on it has returned; set only the object's own fields in the constructor, and move `remember(this)` to below the `new` that makes the object, naming the object where it names `this`
 ```
 
@@ -8261,7 +8261,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This sends on `ch` once its scope's block has begun: a channel is reachable from the tasks of one scope, the parent sends on it only before the block that holds that scope's spawns, and nobody closes it: it closes once the scope has started to join and every task that may send on it has returned; move `ch.send(7)` above the block that opens with `using s = scope()`
 ```
 
@@ -8299,7 +8299,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A `spawn` hands its task only a channel this function declared: a channel is reachable from the tasks of one scope, the parent sends on it only before the block that holds that scope's spawns, and nobody closes it: it closes once the scope has started to join and every task that may send on it has returned; declare the channel in the function that opens the scope, `const ch2 = new Channel<i32>()`, and hand the task that one
 ```
 
@@ -8330,7 +8330,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `ch` is reachable from the tasks of two scopes: a channel is reachable from the tasks of one scope, the parent sends on it only before the block that holds that scope's spawns, and nobody closes it: it closes once the scope has started to join and every task that may send on it has returned; spawn every task that reaches `ch` on one scope, `a.spawn(produce, ch, two, 0)`
 ```
 
@@ -8338,7 +8338,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: a channel has one receiver, either one task spawned outside any loop or the parent in a later statement of the block that has the scope's block as one of its statements, and inside a scope's block the parent receives nothing, so the parent's one wait is the join…
 ```
 
@@ -8386,7 +8386,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `ch` has a second receiver here: a channel has one receiver, either one task spawned outside any loop or the parent in a later statement of the block that has the scope's block as one of its statements, and inside a scope's block the parent receives nothing, so the parent's one wait is the join; receive in one task spawned outside the loop, or after the scope's block, `{ using s = scope(); ... } for (const x of ch) { ... }`
 ```
 
@@ -8394,7 +8394,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: under Node a task runs where it is spawned, so every task that may send on a channel is spawned, in the block's statement order, before the one task that receives on it, which is also what keeps channels from deadlocking…
 ```
 
@@ -8442,7 +8442,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `produce` may send on `ch` and is spawned after its receiver: under Node a task runs where it is spawned, so every task that may send on a channel is spawned, in the block's statement order, before the one task that receives on it, which is also what keeps channels from deadlocking; move the `spawn` of the receiving task below every `spawn` that sends, `s.spawn(produce, new Pipe(ch, 3), out, 1)` above `s.spawn(consume, new Pipe(ch, 0), out, 0)`
 ```
 
@@ -8450,7 +8450,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … holds its lock: a receive waits, and nothing waits while a lock is held, so there is no receive inside a guard's block, directly or through any function it calls (a `send` never waits, and may stay)
 ```
 
@@ -8496,7 +8496,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A loop over a channel is reached while `g` holds its lock: a receive waits, and nothing waits while a lock is held, so there is no receive inside a guard's block, directly or through any function it calls (a `send` never waits, and may stay)
 ```
 
@@ -8504,7 +8504,7 @@ A loop over a channel is reached while `g` holds its lock: a receive waits, and 
 
 The message of an error contains:
 
-```text
+```log
 …: no task both sends and receives on one channel, because a channel closes only once every task that may send on it has returned, and this one would wait in its own loop for its own return…
 ```
 
@@ -8560,7 +8560,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `echo` may both send and receive on `ch`: no task both sends and receives on one channel, because a channel closes only once every task that may send on it has returned, and this one would wait in its own loop for its own return; split it into a task that sends and a task that receives, or answer the result through a second channel
 ```
 
@@ -8568,7 +8568,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 A `Channel` is used inside an arrow here: an arrow is lifted into a function of its own that the channel rules do not follow, so a channel is declared, sent on and received from only in a top-level function's own body…
 ```
 
@@ -8611,7 +8611,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A `Channel` is used inside an arrow here: an arrow is lifted into a function of its own that the channel rules do not follow, so a channel is declared, sent on and received from only in a top-level function's own body; write the arrow as a module function, `const relayBody = (q: Pipe): i32 => { q.ch.send(1); return 1; }`, and pass `relayBody` where the arrow was
 ```
 
@@ -8643,7 +8643,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A `Channel` is used inside an arrow here: an arrow is lifted into a function of its own that the channel rules do not follow, so a channel is declared, sent on and received from only in a top-level function's own body; write the arrow as a module function, `const countTask = (out: Channel<boolean>): void => { out.send(true); out.send(false); }`, and pass `countTask` where the arrow was
 ```
 
@@ -8667,7 +8667,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 A `Channel` is used inside an arrow here: an arrow is lifted into a function of its own that the channel rules do not follow, so a channel is declared, sent on and received from only in a top-level function's own body; write the arrow as a module function, `const mainTask = (c: Channel<string>): void => { c.send("hi"); }`, and pass `mainTask` where the arrow was
 ```
 
@@ -8675,7 +8675,7 @@ A `Channel` is used inside an arrow here: an arrow is lifted into a function of 
 
 The message of an error contains:
 
-```text
+```log
 …: a field read or written as JSON is an `i32`, `u32`, `i64`, `f64`, `boolean`, `string` or a declared class, an array of one of those, or a `string`, a class or an array with `| null`…
 ```
 
@@ -8697,7 +8697,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `jsonEncode` cannot handle `Gauge.level`, which is `f32`: a field read or written as JSON is an `i32`, `u32`, `i64`, `f64`, `boolean`, `string` or a declared class, an array of one of those, or a `string`, a class or an array with `| null`; a `u64` and an enum are too, alone or in an array, and so is a `Map` whose keys are `string` and whose values are any of these, with `| null` or not; so are a union of classes, alone, with `| null` or in an array, and a variant's tag
 ```
 
@@ -8705,7 +8705,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`, which is not a class: typed JSON reads and writes an object through the fields of a declared class, and an interface, a generic class or any other type is not one in this version
 ```
 
@@ -8723,7 +8723,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `jsonEncode`'s value is `string`, which is not a class: typed JSON reads and writes an object through the fields of a declared class, and an interface, a generic class or any other type is not one in this version
 ```
 
@@ -8731,7 +8731,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is `readonly`, and `jsonDecode` assigns every field of the class it decodes into
 ```
 
@@ -8749,7 +8749,7 @@ class Ticket {
 export const main = (): i32 => jsonDecode(new JsonDecoder([], 0, 0, new JsonLimits()), new Ticket());
 ```
 
-```text
+```log
 `Ticket.serial` is `readonly`, and `jsonDecode` assigns every field of the class it decodes into
 ```
 
@@ -8757,7 +8757,7 @@ export const main = (): i32 => jsonDecode(new JsonDecoder([], 0, 0, new JsonLimi
 
 The message of an error contains:
 
-```text
+```log
 … parameter(s): an array's element and a `| null` field's object are made by the decoder with no arguments, so their class's constructor takes none…
 ```
 
@@ -8785,7 +8785,7 @@ class Page {
 export const main = (): i32 => jsonDecode(new JsonDecoder([], 0, 0, new JsonLimits()), new Page());
 ```
 
-```text
+```log
 `jsonDecode` makes a `Line` with `new Line()`, and its constructor takes 1 parameter(s): an array's element and a `| null` field's object are made by the decoder with no arguments, so their class's constructor takes none, and so is a `Map`'s value, one for each key, and a union's variant
 ```
 
@@ -8793,7 +8793,7 @@ export const main = (): i32 => jsonDecode(new JsonDecoder([], 0, 0, new JsonLimi
 
 The message of an error contains:
 
-```text
+```log
 `??` cannot default an element read: past the end of the array, JavaScript answers the default and …
 ```
 
@@ -8807,7 +8807,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `??` cannot default an element read: past the end of the array, JavaScript answers the default and Nish panics (test the index against `length`, or read the element into a `const` first)
 ```
 
@@ -8815,7 +8815,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is never `null` here, so `?.` has nothing to skip: write `…
 ```
 
@@ -8826,7 +8826,7 @@ The message of an error contains:
 export const f = (s: string): i32 => s?.length ?? 0;
 ```
 
-```text
+```log
 `s` is never `null` here, so `?.` has nothing to skip: write `.`
 ```
 
@@ -8834,7 +8834,7 @@ export const f = (s: string): i32 => s?.length ?? 0;
 
 The message of an error contains:
 
-```text
+```log
 …` ends a `?.` chain in `get`: give the map a default first, then default what `get` answers
 ```
 
@@ -8852,7 +8852,7 @@ class Holder {
 export const f = (h: Holder | null): i32 => h?.counts.get("a") ?? 0;
 ```
 
-```text
+```log
 `h?.counts.get("a")` ends a `?.` chain in `get`: give the map a default first, then default what `get` answers
 ```
 
@@ -8860,7 +8860,7 @@ export const f = (h: Holder | null): i32 => h?.counts.get("a") ?? 0;
 
 The message of an error contains:
 
-```text
+```log
 …with no type annotation, in a class that is not generic: it holds the class's typed JSON options and is not a field
 ```
 
@@ -8883,7 +8883,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `static` member `json` of class `User` is written `static readonly json = { ... }`, with no type annotation, in a class that is not generic: it holds the class's typed JSON options and is not a field
 ```
 
@@ -8891,7 +8891,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … is not written as a literal: typed JSON reads a class's options from its text when it writes the class's code, so `json` is an object literal, `rename` an object literal of string literals and `optional` an array literal of string literals…
 ```
 
@@ -8916,7 +8916,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `User.json`'s `rename.id` is not written as a literal: typed JSON reads a class's options from its text when it writes the class's code, so `json` is an object literal, `rename` an object literal of string literals and `optional` an array literal of string literals, and `presence` an object literal of string literals
 ```
 
@@ -8924,7 +8924,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: typed JSON's options are `rename` and `optional`…
 ```
 
@@ -8947,7 +8947,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence` and `tag`
 ```
 
@@ -8955,7 +8955,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: an option names one of the class's own fields, spelled as it is declared
 ```
 
@@ -8978,7 +8978,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `User.json` names `userID` in `rename`, which is not a field of `User`: an option names one of the class's own fields, spelled as it is declared
 ```
 
@@ -8986,7 +8986,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` to a value that is not a string: a field's key on the wire is a string literal
 ```
 
@@ -9009,7 +9009,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `User.json` renames `id` to a value that is not a string: a field's key on the wire is a string literal
 ```
 
@@ -9017,7 +9017,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: each field is renamed and made optional at most once, and no two fields share a key on the wire
 ```
 
@@ -9041,7 +9041,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `User.json` gives `id` and `name` one key, `name`: each field is renamed and made optional at most once, and no two fields share a key on the wire
 ```
 
@@ -9049,7 +9049,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` optional, and the field has no initializer: a missing optional key sets its field to the field's initializer, so an optional field declares one
 ```
 
@@ -9077,7 +9077,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `User.json` makes `name` optional, and the field has no initializer: a missing optional key sets its field to the field's initializer, so an optional field declares one
 ```
 
@@ -9085,7 +9085,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` to a key that is not valid UTF-8: the decoder reads every key as UTF-8 and refuses a lone surrogate, so no input could give it
 ```
 
@@ -9108,7 +9108,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `User.json` renames `id` to a key that is not valid UTF-8: the decoder reads every key as UTF-8 and refuses a lone surrogate, so no input could give it
 ```
 
@@ -9116,7 +9116,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`, a `let` of the function it is written in: a data-parallel body may read only a `const` or a parameter of that function, whose value no thread can change while the body runs; bind the value to a `const` before the call…
 ```
 
@@ -9135,7 +9135,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow reads `m`, a `let` of the function it is written in: a data-parallel body may read only a `const` or a parameter of that function, whose value no thread can change while the body runs; bind the value to a `const` before the call, `const mNow = m`, and read `mNow` in the arrow
 ```
 
@@ -9143,7 +9143,7 @@ The arrow reads `m`, a `let` of the function it is written in: a data-parallel b
 
 The message of an error contains:
 
-```text
+```log
 …` from outside the arrow it is written in: only an arrow written directly in a function's body may read that function's `const` locals and parameters, and an arrow inside another arrow reads only its own parameters and the module's top-level names; move the inner call into a top-level function that takes the value as a parameter
 ```
 
@@ -9162,7 +9162,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow reads `k` from outside the arrow it is written in: only an arrow written directly in a function's body may read that function's `const` locals and parameters, and an arrow inside another arrow reads only its own parameters and the module's top-level names; move the inner call into a top-level function that takes the value as a parameter
 ```
 
@@ -9170,7 +9170,7 @@ The arrow reads `k` from outside the arrow it is written in: only an arrow writt
 
 The message of an error contains:
 
-```text
+```log
 The arrow reads `this`: a data-parallel body may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the body needs of it, to a `const` before the call (`const self = this`, `const k = this.k`)
 ```
 
@@ -9190,7 +9190,7 @@ class Scaler {
 export const main = (): i32 => new Scaler().run([1, 2])[0];
 ```
 
-```text
+```log
 The arrow reads `this`: a data-parallel body may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the body needs of it, to a `const` before the call (`const self = this`, `const k = this.k`)
 ```
 
@@ -9198,7 +9198,7 @@ The arrow reads `this`: a data-parallel body may read the `const` locals and the
 
 The message of an error contains:
 
-```text
+```log
 …`, which belongs to the function it is written in: a data-parallel body reads a captured value and never writes it, because every thread reads the same one…
 ```
 
@@ -9219,7 +9219,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow assigns to `k`, which belongs to the function it is written in: a data-parallel body reads a captured value and never writes it, because every thread reads the same one; answer the value from the body instead, and read the answers from the array the call gives back, `const kValues = parallelMap([1, 2], (x): i32 => x)`
 ```
 
@@ -9240,7 +9240,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow assigns to `calls`, which belongs to the function it is written in: a data-parallel body reads a captured value and never writes it, because every thread reads the same one; answer the value from the reducer instead, and let `parallelReduce` fold it, `const callsTotal = parallelReduce([1, 2, 3], (a, b): i32 => a + b, 0)`
 ```
 
@@ -9248,7 +9248,7 @@ The arrow assigns to `calls`, which belongs to the function it is written in: a 
 
 The message of an error contains:
 
-```text
+```log
 …`, and a data-parallel body cannot capture it: …
 ```
 
@@ -9266,7 +9266,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow reads `r`, which is `Result<i32, string>`, and a data-parallel body cannot capture it: a `Result` is read through the test that narrowed it; bind the value it holds to a `const` instead
 ```
 
@@ -9274,7 +9274,7 @@ The arrow reads `r`, which is `Result<i32, string>`, and a data-parallel body ca
 
 The message of an error contains:
 
-```text
+```log
 …`, which could be the array `parallelMapInto` is writing: another thread would be writing it while this one reads; a captured array is known not to be `dst` only when one of the two is a `const` bound to an array of its own, such as a literal or a `new Array`, and the other is another such `const` or a parameter
 ```
 
@@ -9292,7 +9292,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(x) => ...` reads `dst`, and can reach a `i32[]` through `dst`, which could be the array `parallelMapInto` is writing: another thread would be writing it while this one reads; a captured array is known not to be `dst` only when one of the two is a `const` bound to an array of its own, such as a literal or a `new Array`, and the other is another such `const` or a parameter
 ```
 
@@ -9300,7 +9300,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`, a `let` of the function it is written in: a task's arrow may read only a `const` or a parameter of that function, which is handed to the task when it is spawned as its argument is and cannot change before it runs; bind the value to a `const` before the `spawn`…
 ```
 
@@ -9323,7 +9323,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow reads `k`, a `let` of the function it is written in: a task's arrow may read only a `const` or a parameter of that function, which is handed to the task when it is spawned as its argument is and cannot change before it runs; bind the value to a `const` before the `spawn`, `const kNow = k`, and read `kNow` in the arrow
 ```
 
@@ -9331,7 +9331,7 @@ The arrow reads `k`, a `let` of the function it is written in: a task's arrow ma
 
 The message of an error contains:
 
-```text
+```log
 The arrow reads `this`: a task's arrow may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the task needs of it, to a `const` before the `spawn` (`const self = this`, `const k = this.k`)
 ```
 
@@ -9357,7 +9357,7 @@ class W {
 export const main = (): i32 => new W().run();
 ```
 
-```text
+```log
 The arrow reads `this`: a task's arrow may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the task needs of it, to a `const` before the `spawn` (`const self = this`, `const k = this.k`)
 ```
 
@@ -9365,7 +9365,7 @@ The arrow reads `this`: a task's arrow may read the `const` locals and the param
 
 The message of an error contains:
 
-```text
+```log
 …`, which belongs to the function it is written in: a task reads a captured value and never writes it, because it is handed a copy of the value when it is spawned, as it is its argument…
 ```
 
@@ -9387,7 +9387,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow assigns to `n`, which belongs to the function it is written in: a task reads a captured value and never writes it, because it is handed a copy of the value when it is spawned, as it is its argument; make the task answer the value and give the `spawn` a destination, `s.spawn(task, arg, out, i)`, and read `out[i]` after the scope's block
 ```
 
@@ -9395,7 +9395,7 @@ The arrow assigns to `n`, which belongs to the function it is written in: a task
 
 The message of an error contains:
 
-```text
+```log
 …`, and a task cannot capture it: …
 ```
 
@@ -9418,7 +9418,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow reads `ch`, which is `Channel<i32>`, and a task cannot capture it: a guard, a channel or a scope is shared only by the rules of its own block; a task reaches a channel through its argument, `s.spawn(entry, arg)`, where the scope counts its senders
 ```
 
@@ -9426,7 +9426,7 @@ The arrow reads `ch`, which is `Channel<i32>`, and a task cannot capture it: a g
 
 The message of an error contains:
 
-```text
+```log
 …`: a captured value is the task's argument, and a `Mutex` reaches a task as an argument or as a field of the class an argument is, never deeper, so which tasks share a lock is a question the checker can answer
 ```
 
@@ -9472,7 +9472,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The task's arrow reads `o`, which is `Outer` and reaches a `Mutex` through `o.inner.m`: a captured value is the task's argument, and a `Mutex` reaches a task as an argument or as a field of the class an argument is, never deeper, so which tasks share a lock is a question the checker can answer
 ```
 
@@ -9480,7 +9480,7 @@ The task's arrow reads `o`, which is `Outer` and reaches a `Mutex` through `o.in
 
 The message of an error contains:
 
-```text
+```log
 …`, and a `spawn` without a destination stores nothing: a task's answer is kept only by `s.spawn(entry, arg, dst, at)`, which stores it in `dst[at]` when the scope joins, so make the task answer `void` or give it a destination…
 ```
 
@@ -9502,7 +9502,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `twice` answers `i32`, and a `spawn` without a destination stores nothing: a task's answer is kept only by `s.spawn(entry, arg, dst, at)`, which stores it in `dst[at]` when the scope joins, so make the task answer `void` or give it a destination, `const answer = new Array<i32>(1)` above the scope's block and `s.spawn(twice, 4, answer, 0)`
 ```
 
@@ -9510,7 +9510,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …. That reference would read the key outside the `Secret`, and zeros once it is wiped, so pass a fresh value (`secret([1, 2, 3])`, a `new`, or a call that makes one) or a copy: …
 ```
 
@@ -9518,7 +9518,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …`, before the scope joins: natively the scope's tasks run when its block ends and under Node each runs where it is spawned, so the parent touches what they share only before the statement that holds the first `spawn` or after the join…
 ```
 
@@ -9545,7 +9545,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This `load()` reaches an atomic a task of `s` can reach through `arg`, before the scope joins: natively the scope's tasks run when its block ends and under Node each runs where it is spawned, so the parent touches what they share only before the statement that holds the first `spawn` or after the join; move `a.load()` above the block that opens with `using s = scope()`, or below the end of that block
 ```
 
@@ -9553,7 +9553,7 @@ This `load()` reaches an atomic a task of `s` can reach through `arg`, before th
 
 The message of an error contains:
 
-```text
+```log
 …` is not a member a program may name: an atomic is read and updated only by calling its methods, `load()`, `add(n)` and the rest, each one indivisible: a plain read or store of its word would race with the update a task makes at the same moment
 ```
 
@@ -9570,7 +9570,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `value` is not a member a program may name: an atomic is read and updated only by calling its methods, `load()`, `add(n)` and the rest, each one indivisible: a plain read or store of its word would race with the update a task makes at the same moment
 ```
 
@@ -9578,7 +9578,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is a class of `nish/threads`, and its objects are made only as the module makes them: `new AtomicI32(v)`, `new AtomicI64(v)`, `new AtomicI32Array(n)`, `new AtomicI64Array(n)`, `new Mutex(v)`, `new Channel()`, `m.lock()` and `scope()`. An object literal would be a plain record under Node, with none of the methods the class is used through
 ```
 
@@ -9595,7 +9595,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `AtomicI32` is a class of `nish/threads`, and its objects are made only as the module makes them: `new AtomicI32(v)`, `new AtomicI64(v)`, `new AtomicI32Array(n)`, `new AtomicI64Array(n)`, `new Mutex(v)`, `new Channel()`, `m.lock()` and `scope()`. An object literal would be a plain record under Node, with none of the methods the class is used through
 ```
 
@@ -9603,7 +9603,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` also reaches: the scopes one `using` statement opens join one after the other natively, the last declared first, while under Node each task runs where it is spawned, so the tasks of sibling scopes share no lock, no atomic and no destination; open each scope in a block of its own, so the first joins before the second opens…
 ```
 
@@ -9628,7 +9628,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This `spawn` on `t` hands its task an atomic through `a`, which a task of `s` also reaches: the scopes one `using` statement opens join one after the other natively, the last declared first, while under Node each task runs where it is spawned, so the tasks of sibling scopes share no lock, no atomic and no destination; open each scope in a block of its own, so the first joins before the second opens, `{ using s = scope(); s.spawn(bump, a, out, 0) } { using t = scope(); t.spawn(peek, a, seen, 0) }`
 ```
 
@@ -9636,7 +9636,7 @@ This `spawn` on `t` hands its task an atomic through `a`, which a task of `s` al
 
 The message of an error contains:
 
-```text
+```log
 …` is not a type: only a member of an enum may be named with a dot in a type, and `…
 ```
 
@@ -9654,7 +9654,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Box.size` is not a type: only a member of an enum may be named with a dot in a type, and `Box` is not an enum
 ```
 
@@ -9662,7 +9662,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` to name as a type
 ```
 
@@ -9680,7 +9680,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Enum `Kind` has no member `Array` to name as a type
 ```
 
@@ -9688,7 +9688,7 @@ Enum `Kind` has no member `Array` to name as a type
 
 The message of an error contains:
 
-```text
+```log
 …` holds only the member `…
 ```
 
@@ -9707,7 +9707,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Type `Kind.Array` holds only the member `Kind.Array`, got `Kind.Scalar`
 ```
 
@@ -9715,7 +9715,7 @@ Type `Kind.Array` holds only the member `Kind.Array`, got `Kind.Scalar`
 
 The message of an error contains:
 
-```text
+```log
 …>(n)` would zero-fill with 0, which is not the member `…
 ```
 
@@ -9734,7 +9734,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Array<Kind.Array>(n)` would zero-fill with 0, which is not the member `Kind.Array`; build it with `[]` and `push` instead
 ```
 
@@ -9742,7 +9742,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` zero-fills the array its workers write, which a `…
 ```
 
@@ -9764,7 +9764,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(x) => ...` answers the member type `Kind.Array`, and `parallelMap` zero-fills the array its workers write, which a `Kind.Array` cannot hold; declare the body to answer `Kind`
 ```
 
@@ -9772,7 +9772,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` cannot be a union variant: a variant is a class or an interface that is not generic, because its tag is a field it declares itself
 ```
 
@@ -9813,7 +9813,7 @@ type IntRing = Ring<i32>;
 const take = (s: Circle | IntRing): Kind => s.kind;
 ```
 
-```text
+```log
 `Ring<i32>` cannot be a union variant: a variant is a class or an interface that is not generic, because its tag is a field it declares itself
 ```
 
@@ -9821,7 +9821,7 @@ const take = (s: Circle | IntRing): Kind => s.kind;
 
 The message of an error contains:
 
-```text
+```log
 …` cannot be a union variant: its first field must be its tag, a field whose type is one member of an enum, such as `readonly kind: Kind.Circle = Kind.Circle`
 ```
 
@@ -9865,7 +9865,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 `Point` cannot be a union variant: its first field must be its tag, a field whose type is one member of an enum, such as `readonly kind: Kind.Circle = Kind.Circle`
 ```
 
@@ -9873,7 +9873,7 @@ export const main = (): void => {
 
 The message of an error contains:
 
-```text
+```log
 Union variants must take their tags from one enum: `…
 ```
 
@@ -9912,7 +9912,7 @@ class Dot {
 const take = (s: Circle | Dot): i32 => 0;
 ```
 
-```text
+```log
 Union variants must take their tags from one enum: `Circle.kind` is a `Kind` and `Dot.kind` is a `Other`
 ```
 
@@ -9920,7 +9920,7 @@ Union variants must take their tags from one enum: `Circle.kind` is a `Kind` and
 
 The message of an error contains:
 
-```text
+```log
 Union variants must give their tag one name: the first field of `…
 ```
 
@@ -9955,7 +9955,7 @@ class Dot {
 const take = (s: Circle | Dot): i32 => 0;
 ```
 
-```text
+```log
 Union variants must give their tag one name: the first field of `Circle` is `kind` and the first field of `Dot` is `tag`
 ```
 
@@ -9963,7 +9963,7 @@ Union variants must give their tag one name: the first field of `Circle` is `kin
 
 The message of an error contains:
 
-```text
+```log
 …`, so it cannot tell them apart
 ```
 
@@ -9998,7 +9998,7 @@ class Ball {
 const take = (s: Circle | Ball): i32 => 0;
 ```
 
-```text
+```log
 Union variants `Circle` and `Ball` both have the tag `Kind.Circle`, so it cannot tell them apart
 ```
 
@@ -10006,7 +10006,7 @@ Union variants `Circle` and `Ball` both have the tag `Kind.Circle`, so it cannot
 
 The message of an error contains:
 
-```text
+```log
 A union needs two different variants: this one names only `…
 ```
 
@@ -10037,7 +10037,7 @@ const pick = (n: i32): Shape => (n > 0 ? new Circle() : new Square());
 const take = (s: Circle | Circle): i32 => 0;
 ```
 
-```text
+```log
 A union needs two different variants: this one names only `Circle`, so write that type itself
 ```
 
@@ -10045,7 +10045,7 @@ A union needs two different variants: this one names only `Circle`, so write tha
 
 The message of an error contains:
 
-```text
+```log
 …` until a test of the tag narrows it to one variant
 ```
 
@@ -10081,7 +10081,7 @@ class Ball {
 const radius = (s: Circle | Ball): i32 => s.r;
 ```
 
-```text
+```log
 `r` cannot be used on the union `Circle | Ball`: a union has only its tag `kind` until a test of the tag narrows it to one variant
 ```
 
@@ -10089,7 +10089,7 @@ const radius = (s: Circle | Ball): i32 => s.r;
 
 The message of an error contains:
 
-```text
+```log
 …`: a union is read-only, so assign to the variant itself
 ```
 
@@ -10128,7 +10128,7 @@ const reset = (s: Spot | Square): void => {
 };
 ```
 
-```text
+```log
 Cannot assign to `x` through the union `Square | Spot`: a union is read-only, so assign to the variant itself
 ```
 
@@ -10136,7 +10136,7 @@ Cannot assign to `x` through the union `Square | Spot`: a union is read-only, so
 
 The message of an error contains:
 
-```text
+```log
 …` cannot give a type to what it initialises: TypeScript would infer `…
 ```
 
@@ -10171,7 +10171,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 The tag `s.kind` cannot give a type to what it initialises: TypeScript would infer `Kind.Circle | Kind.Square`, a type this version does not have, so annotate it as `Kind`
 ```
 
@@ -10179,7 +10179,7 @@ The tag `s.kind` cannot give a type to what it initialises: TypeScript would inf
 
 The message of an error contains:
 
-```text
+```log
 …`, which share no member
 ```
 
@@ -10210,7 +10210,7 @@ const pick = (n: i32): Shape => (n > 0 ? new Circle() : new Square());
 const isTri = (s: Shape): boolean => s.kind === Kind.Tri;
 ```
 
-```text
+```log
 This `===` is always false: `s.kind` is `Kind.Circle | Kind.Square` and `Kind.Tri` is `Kind.Tri`, which share no member
 ```
 
@@ -10218,7 +10218,7 @@ This `===` is always false: `s.kind` is `Kind.Circle | Kind.Square` and `Kind.Tr
 
 The message of an error contains:
 
-```text
+```log
 …` can never match: the discriminant is `…
 ```
 
@@ -10258,7 +10258,7 @@ const weight = (s: Shape): i32 => {
 };
 ```
 
-```text
+```log
 `case Kind.Tri` can never match: the discriminant is `Kind.Circle | Kind.Square`
 ```
 
@@ -10266,7 +10266,7 @@ const weight = (s: Shape): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` cannot take a union as a type argument: in this version a union is the type of a local, …
 ```
 
@@ -10276,7 +10276,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …from here on, which this version does not track, so declare it as that type or give it a value of the whole union
 ```
 
@@ -10310,7 +10310,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 The variable `s` is `Circle | Square` and is given a `Circle`: TypeScript narrows it to `Circle` from here on, which this version does not track, so declare it as that type or give it a value of the whole union
 ```
 
@@ -10318,7 +10318,7 @@ The variable `s` is `Circle | Square` and is given a `Circle`: TypeScript narrow
 
 The message of an error contains:
 
-```text
+```log
 …` must be `readonly`, because the union tells its variants apart by it
 ```
 
@@ -10344,7 +10344,7 @@ interface Box {
 export const tagOf = (m: Dot | Box): Kind => m.kind;
 ```
 
-```text
+```log
 `Box` cannot be a union variant: its tag `kind` must be `readonly`, because the union tells its variants apart by it
 ```
 
@@ -10352,7 +10352,7 @@ export const tagOf = (m: Dot | Box): Kind => m.kind;
 
 The message of an error contains:
 
-```text
+```log
 …a guard is handed only to a function named at the call…
 ```
 
@@ -10392,7 +10392,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `g` is passed to a constructor: a guard is handed only to a function named at the call, neither a method, a constructor nor a generic, whose parameter is declared as the guard is, `MutexGuard<T>`, once per call, because that parameter is held to the rules of the guard's block; write the helper as `const useGuard = (g: MutexGuard<Counter>): void => { console.log(g.value.total) }` and call it as `useGuard(g)`
 ```
 
@@ -10426,7 +10426,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `g` is passed to `show`, a method: a guard is handed only to a function named at the call, neither a method, a constructor nor a generic, whose parameter is declared as the guard is, `MutexGuard<T>`, once per call, because that parameter is held to the rules of the guard's block; write the helper as `const useGuard = (g: MutexGuard<Counter>): void => { console.log(g.value.total) }` and call it as `useGuard(g)`
 ```
 
@@ -10462,7 +10462,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `g` is passed to `helper`, a generic function: a guard is handed only to a function named at the call, neither a method, a constructor nor a generic, whose parameter is declared as the guard is, `MutexGuard<T>`, once per call, because that parameter is held to the rules of the guard's block; write the helper as `const useGuard = (g: MutexGuard<Counter>): void => { console.log(g.value.total) }` and call it as `useGuard(g)`
 ```
 
@@ -10495,7 +10495,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `g` is passed to `take`, a method: a guard is handed only to a function named at the call, neither a method, a constructor nor a generic, whose parameter is declared as the guard is, `MutexGuard<T>`, once per call, because that parameter is held to the rules of the guard's block; write the helper as `const useGuard = (g: MutexGuard<Counter>): void => { console.log(g.value.n) }` and call it as `useGuard(g)`
 ```
 
@@ -10503,7 +10503,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 This stores `null` through a guard into a slot that holds an object, and a guard stores only a number, a `boolean`, an enum or a `string`, and a `null` only into a `string | null` slot, where the store frees the copy the slot held; keep a `boolean` field beside the slot, `g.value.hasNext = false`, and test it before reading the object
 ```
 
@@ -10529,7 +10529,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This stores `null` through a guard into a slot that holds an object, and a guard stores only a number, a `boolean`, an enum or a `string`, and a `null` only into a `string | null` slot, where the store frees the copy the slot held; keep a `boolean` field beside the slot, `g.value.hasNext = false`, and test it before reading the object
 ```
 
@@ -10537,7 +10537,7 @@ This stores `null` through a guard into a slot that holds an object, and a guard
 
 The message of an error contains:
 
-```text
+```log
 …, and a declared C function returns a scalar, a `CPtr` or a `string` it copies from a `const char *`
 ```
 
@@ -10545,7 +10545,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` the program holds: a nullable foreign parameter takes the literal `null` or a pointer narrowed with `!== null`, so C is never handed a null by a path nobody tested
 ```
 
@@ -10553,7 +10553,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …`, so it declares `wipe(): void`, taking no parameters: a holder's key ends in that method, which wipes every `Secret` field it holds, `wipe(this.…
 ```
 
@@ -10573,7 +10573,7 @@ class Holder {
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `Holder` holds the `Secret` field `k`, so it declares `wipe(): void`, taking no parameters: a holder's key ends in that method, which wipes every `Secret` field it holds, `wipe(this.k)`, on every path
 ```
 
@@ -10581,7 +10581,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` can leave this `wipe()` unwiped: a holder's `wipe()` ends every `Secret` field it holds itself, with `wipe(…
 ```
 
@@ -10606,7 +10606,7 @@ class Holder {
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `this.j` can leave this `wipe()` unwiped: a holder's `wipe()` ends every `Secret` field it holds itself, with `wipe(this.j)` on every path (a helper it calls does not count), because nothing else ever will
 ```
 
@@ -10614,7 +10614,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` is set from something other than `secret(...)`: a `Secret` field is set in its class's constructor, from `secret(v)`, so the holder is the only owner of the key it makes, and its `wipe()` the one place that key ends
 ```
 
@@ -10638,7 +10638,7 @@ class Holder {
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `this.k` is set from something other than `secret(...)`: a `Secret` field is set in its class's constructor, from `secret(v)`, so the holder is the only owner of the key it makes, and its `wipe()` the one place that key ends
 ```
 
@@ -10646,7 +10646,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` is set again while it may still hold a `Secret`: a `Secret` field is set once, in its class's constructor, and the key it held would be lost unwiped
 ```
 
@@ -10670,7 +10670,7 @@ class Holder {
 export const main = (): i32 => 0;
 ```
 
-```text
+```log
 `this.k` is set again while it may still hold a `Secret`: a `Secret` field is set once, in its class's constructor, and the key it held would be lost unwiped
 ```
 
@@ -10678,7 +10678,7 @@ export const main = (): i32 => 0;
 
 The message of an error contains:
 
-```text
+```log
 …` is a `Secret` field, which is read only as a call's argument or an `===`/`!==` operand: bound, returned, chosen or stored, it would be a second owner of the key the holder's `wipe()` ends, so pass it to `expose`, `exposeWith` or a function that takes a `Secret`
 ```
 
@@ -10707,7 +10707,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `k` is a `Secret` field, which is read only as a call's argument or an `===`/`!==` operand: bound, returned, chosen or stored, it would be a second owner of the key the holder's `wipe()` ends, so pass it to `expose`, `exposeWith` or a function that takes a `Secret`
 ```
 
@@ -10715,7 +10715,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` holds a `Secret` field and is made only by `new`: its constructor is the one place that field is set, from `secret(v)`, so an object literal or a decoded document cannot build it
 ```
 
@@ -10742,7 +10742,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Holder` holds a `Secret` field and is made only by `new`: its constructor is the one place that field is set, from `secret(v)`, so an object literal or a decoded document cannot build it
 ```
 
@@ -10750,7 +10750,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is a `Secret` parameter, which its caller owns and wipes: returned, it would be a second name for that key in the caller, one of the two wiped by nobody or both read once it is wiped. Return a value computed from it inside `expose`, or a new `secret(...)` made from one
 ```
 
@@ -10782,7 +10782,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `s` is a `Secret` parameter, which its caller owns and wipes: returned, it would be a second name for that key in the caller, one of the two wiped by nobody or both read once it is wiped. Return a value computed from it inside `expose`, or a new `secret(...)` made from one
 ```
 
@@ -10790,7 +10790,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is wiped outside its holder's `wipe()`: a `Secret` field ends only in that method, on every path, so a wipe anywhere else would leave the holder holding zeros that its other uses then read and its own `wipe()` wipes again; call the holder's `wipe()` instead
 ```
 
@@ -10819,7 +10819,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `k` is wiped outside its holder's `wipe()`: a `Secret` field ends only in that method, on every path, so a wipe anywhere else would leave the holder holding zeros that its other uses then read and its own `wipe()` wipes again; call the holder's `wipe()` instead
 ```
 
@@ -10827,7 +10827,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is a `Secret` parameter, which its caller owns and wipes: wiped here, the caller would go on reading zeros and wipe it again. Leave the wipe to the caller, which knows when it is done
 ```
 
@@ -10859,7 +10859,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `s` is a `Secret` parameter, which its caller owns and wipes: wiped here, the caller would go on reading zeros and wipe it again. Leave the wipe to the caller, which knows when it is done
 ```
 
@@ -10867,7 +10867,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` with no count after it: a run of buffers is followed by one `u64`, the count of elements C may touch in each
 ```
 
@@ -10875,7 +10875,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and the parameter after a run of buffers is their element count, a `u64`
 ```
 
@@ -10883,7 +10883,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and the only arrays a declared C function takes are of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, whose elements have one layout on every target
 ```
 
@@ -10891,7 +10891,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and a buffer a declared C function takes is never null: it has no length to hold the count to, so a C function that accepts `NULL, 0` is declared with a `CPtr | null` parameter
 ```
 
@@ -10899,7 +10899,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `declare function syscall` is refused: `syscall` is variadic in C and bypasses libc, so declare the libc function that wraps the system call instead
 ```
 
@@ -10907,7 +10907,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, and a call to a declared C function that takes a `u8[]` is not lowered yet: the declaration is checked, and the call waits for the release that passes the bytes and checks the count
 ```
 
@@ -10917,7 +10917,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and a declared C function takes scalars, `CPtr`, a `string` it borrows as `const char *` and a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]` buffer followed by its `u64` count
 ```
 
@@ -10925,7 +10925,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new …
 ```
 
@@ -10948,7 +10948,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Counter` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new Counter(...)`
 ```
 
@@ -10956,7 +10956,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` has no variant left here: the tests before this read excluded every variant of its union, which TypeScript types `never` and this version has no type for
 ```
 
@@ -11021,7 +11021,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 `s` has no variant left here: the tests before this read excluded every variant of its union, which TypeScript types `never` and this version has no type for
 ```
 
@@ -11029,7 +11029,7 @@ export const main = (): void => {
 
 The message of an error contains:
 
-```text
+```log
 …` read through a property path: a test of the tag narrows a variable, not a path, so copy the union into a local first and test that
 ```
 
@@ -11093,7 +11093,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 `r` cannot be used on the union `Circle | Square | Tri` read through a property path: a test of the tag narrows a variable, not a path, so copy the union into a local first and test that
 ```
 
@@ -11101,7 +11101,7 @@ export const main = (): void => {
 
 The message of an error contains:
 
-```text
+```log
 …` as its type, which every variant shares, so give it the one member it holds instead: `readonly …
 ```
 
@@ -11132,7 +11132,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 `First` cannot be a union variant: its tag `kind` has the whole enum `Kind` as its type, which every variant shares, so give it the one member it holds instead: `readonly kind: Kind.A = Kind.A`
 ```
 
@@ -11140,7 +11140,7 @@ export const main = (): void => {
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be used here: a handle may only be opened by `using`, returned by a function that opens it, moved into an owning field of a handle class, called, or lent to a parameter of its type, so that the close its owner emits is the last thing that names it
 ```
 
@@ -11148,7 +11148,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a handle class, and its name may be written only as the type of a parameter that borrows one, of a field of a handle class that owns one, or of the result of a top-level function that opens one: a value of this type anywhere else could outlive the close
 ```
 
@@ -11156,23 +11156,23 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
-` in a method of its class, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close
+```log
+` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close
 ```
 
 ## NL2563
 
 The message of an error contains:
 
-```text
-… = g(...)` as a statement at the top of the constructor, where `g` is a `declare function` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns
+```log
+… = g(...)` or a conditional whose arms are such calls or `null`, as a statement at the top of the constructor, where `g` is a `declare function` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns
 ```
 
 ## NL2564
 
 The message of an error contains:
 
-```text
+```log
 `: each field a handle class owns is a `CPtr`, an opaque `declare class`, a `HostHandle` or another handle class that does not hold this one, each but a `HostHandle` perhaps `| null` (a `HostHandle` is a scalar, whose none is `0`), `readonly` and with no initialiser, so it is written once by the constructor and closed once by the dispose
 ```
 
@@ -11180,7 +11180,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a handle class has no type parameters and no `implements`, so no other type can stand for it and outlive its close
 ```
 
@@ -11188,7 +11188,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot declare `static readonly json`: a handle is never serialised, and its options would name the pointer it owns
 ```
 
@@ -11196,7 +11196,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: a class that owns a C pointer and names no close would leak it at every exit
 ```
 
@@ -11204,7 +11204,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: its owner emits these closes at every exit and runs nothing else
 ```
 
@@ -11212,7 +11212,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not a `declare function`: a handle is closed by the C function its dispose names, and nothing else
 ```
 
@@ -11220,7 +11220,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` must take exactly one argument, the pointer the object owns, and be declared with one parameter
 ```
 
@@ -11228,7 +11228,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: test a `CPtr | null` field through a `const` first, as in `const p = this.
 ```
 
@@ -11236,7 +11236,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, and only its `[Symbol.dispose]` may call it on the pointer the object owns: the `using` block closes it at every exit, so a close written here would be followed by a use after close and a second close
 ```
 
@@ -11244,7 +11244,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not lowered yet: until a release emits its close, hold the `CPtr` in a local and close it yourself
 ```
 
@@ -11254,7 +11254,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Math.imul` expects an i32 or a u32, got …
 ```
 
@@ -11262,7 +11262,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Math.sign` expects a number, got …
 ```
 
@@ -11270,7 +11270,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which the root package does not grant it; grant it with …
 ```
 
@@ -11278,7 +11278,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` does not record for it; review the chain, then record it with `--update-capability-lock`
 ```
 
@@ -11286,7 +11286,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` name and is used only through an import of it: add `import { …
 ```
 
@@ -11294,7 +11294,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes an array whose elements are the vector's lane type, …
 ```
 
@@ -11302,7 +11302,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes a lane index that is an integer literal, from 0 to …
 ```
 
@@ -11310,7 +11310,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …): compare lane by lane with `eq`, `lt` and the rest, which answer a mask, and ask it `all` or `any`
 ```
 
@@ -11318,7 +11318,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` vector as its first argument, got …
 ```
 
@@ -11326,7 +11326,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, whose lanes are 0 to …
 ```
 
@@ -11334,7 +11334,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: no target can start a thread on less, and a task that ran on it would overflow before it did any work; ask for at least …
 ```
 
@@ -11342,7 +11342,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …`, a `let` of the function it is written in: an arrow argument is handed what it captures as an argument when the call is made, so it may read only a `const` or a parameter of that function, whose value is the one the arrow is handed; bind the value to a `const` before the call…
 ```
 
@@ -11360,7 +11360,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow reads `k`, a `let` of the function it is written in: an arrow argument is handed what it captures as an argument when the call is made, so it may read only a `const` or a parameter of that function, whose value is the one the arrow is handed; bind the value to a `const` before the call, `const kNow = k`, and read `kNow` in the arrow
 ```
 
@@ -11368,7 +11368,7 @@ The arrow reads `k`, a `let` of the function it is written in: an arrow argument
 
 The message of an error contains:
 
-```text
+```log
 …`, which belongs to the function it is written in: an arrow argument is handed what it captures as an argument when the call is made, so an assignment would change only its own copy; make the arrow answer the value and assign it after the call, or write through an object the function holds (`box.n = v`, `list.push(v)`)
 ```
 
@@ -11389,7 +11389,7 @@ const sum = (xs: i32[], total: i32): i32 => {
 export const main = (): i32 => sum([1, 2], 0);
 ```
 
-```text
+```log
 The arrow assigns to `total`, which belongs to the function it is written in: an arrow argument is handed what it captures as an argument when the call is made, so an assignment would change only its own copy; make the arrow answer the value and assign it after the call, or write through an object the function holds (`box.n = v`, `list.push(v)`)
 ```
 
@@ -11397,7 +11397,7 @@ The arrow assigns to `total`, which belongs to the function it is written in: an
 
 The message of an error contains:
 
-```text
+```log
 …`, a function parameter of the function it is written in: a function parameter is bound when that function is instantiated, not handed over as a value, so an arrow lifted into a function of its own cannot reach it; pass `…
 ```
 
@@ -11411,7 +11411,7 @@ const twiceThenOne = (g: (x: i32) => i32, x: i32): i32 => apply((v) => g(g(v)) +
 export const main = (): i32 => twiceThenOne((x) => x * 2, 1);
 ```
 
-```text
+```log
 The arrow names `g`, a function parameter of the function it is written in: a function parameter is bound when that function is instantiated, not handed over as a value, so an arrow lifted into a function of its own cannot reach it; pass `g` itself where the arrow stands when it fits the parameter, or give the callee a function parameter of its own for it
 ```
 
@@ -11419,7 +11419,7 @@ The arrow names `g`, a function parameter of the function it is written in: a fu
 
 The message of an error contains:
 
-```text
+```log
 …`, and an arrow argument cannot capture it: …
 ```
 
@@ -11439,7 +11439,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 The arrow reads `k`, which is `Secret<u8[]>`, and an arrow argument cannot capture it: a `Secret` is read only inside `expose`
 ```
 
@@ -11447,7 +11447,7 @@ The arrow reads `k`, which is `Secret<u8[]>`, and an arrow argument cannot captu
 
 The message of an error contains:
 
-```text
+```log
 …` runs captures nothing: a capture it could write through would be a channel out of it that its result type does not name; pass the value as `exposeWith`'s argument instead
 ```
 
@@ -11471,7 +11471,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(b) => ...` carries a value an arrow captured from the function it is written in, and what `expose` runs captures nothing: a capture it could write through would be a channel out of it that its result type does not name; pass the value as `exposeWith`'s argument instead
 ```
 
@@ -11479,7 +11479,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 The arrow reads `this`: an arrow argument may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the arrow needs of it, to a `const` before the call (`const self = this`, `const k = this.k`)
 ```
 
@@ -11498,7 +11498,7 @@ class Scaler {
 export const main = (): i32 => new Scaler().run(3);
 ```
 
-```text
+```log
 The arrow reads `this`: an arrow argument may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the arrow needs of it, to a `const` before the call (`const self = this`, `const k = this.k`)
 ```
 
@@ -11506,7 +11506,7 @@ The arrow reads `this`: an arrow argument may read the `const` locals and the pa
 
 The message of an error contains:
 
-```text
+```log
 ` takes an `i32[]`, got …
 ```
 
@@ -11514,7 +11514,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a presence field is a `boolean` that is not `readonly` and records whether one other field's key was given; it is off the wire, so no option renames it, makes it optional or records it
 ```
 
@@ -11541,7 +11541,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Patch.json`'s `presence` gives `a` the field `hasA`, which is recorded by a presence field of its own: a presence field is a `boolean` that is not `readonly` and records whether one other field's key was given; it is off the wire, so no option renames it, makes it optional or records it
 ```
 
@@ -11549,7 +11549,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …); review the grant, then record it with `--update-capability-lock`
 ```
 
@@ -11557,7 +11557,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` grant does not cover: it is granted …
 ```
 
@@ -11565,7 +11565,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …`: a default is a literal, an enum member or the name of an earlier parameter of the same number, `boolean` or enum type, because each call that leaves the argument out passes it as a constant
 ```
 
@@ -11581,7 +11581,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Default of parameter `y`: a default is a literal, an enum member or the name of an earlier parameter of the same number, `boolean` or enum type, because each call that leaves the argument out passes it as a constant
 ```
 
@@ -11589,7 +11589,7 @@ Default of parameter `y`: a default is a literal, an enum member or the name of 
 
 The message of an error contains:
 
-```text
+```log
 …` has a type parameter's type, so a default cannot be one value: the type is the caller's, and TypeScript refuses a constant for it too
 ```
 
@@ -11605,7 +11605,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Parameter `y` has a type parameter's type, so a default cannot be one value: the type is the caller's, and TypeScript refuses a constant for it too
 ```
 
@@ -11613,7 +11613,7 @@ Parameter `y` has a type parameter's type, so a default cannot be one value: the
 
 The message of an error contains:
 
-```text
+```log
 …` follows a parameter with a default, so it needs a default too: a call leaves out arguments only from the end
 ```
 
@@ -11629,7 +11629,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Parameter `y` follows a parameter with a default, so it needs a default too: a call leaves out arguments only from the end
 ```
 
@@ -11637,7 +11637,7 @@ Parameter `y` follows a parameter with a default, so it needs a default too: a c
 
 The message of an error contains:
 
-```text
+```log
 …` has a default and no type annotation; write its type before the default, `…
 ```
 
@@ -11653,7 +11653,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Parameter `y` has a default and no type annotation; write its type before the default, `y: T = 2`
 ```
 
@@ -11661,7 +11661,7 @@ Parameter `y` has a default and no type annotation; write its type before the de
 
 The message of an error contains:
 
-```text
+```log
 …` has both a parameter with a default and a rest parameter, which this version does not combine: write every argument before the rest, or pass the rest as an array
 ```
 
@@ -11677,7 +11677,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 `f` has both a parameter with a default and a rest parameter, which this version does not combine: write every argument before the rest, or pass the rest as an array
 ```
 
@@ -11685,7 +11685,7 @@ export const main = (): void => {
 
 The message of an error contains:
 
-```text
+```log
 …` cannot have a default: a call that passes nothing for it passes `[]`
 ```
 
@@ -11701,7 +11701,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Rest parameter `xs` cannot have a default: a call that passes nothing for it passes `[]`
 ```
 
@@ -11709,7 +11709,7 @@ Rest parameter `xs` cannot have a default: a call that passes nothing for it pas
 
 The message of an error contains:
 
-```text
+```log
 …` has a rest parameter, which a call through a function parameter does not gather; declare it `…
 ```
 
@@ -11729,7 +11729,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Argument 1 of `apply`: `total` has a rest parameter, which a call through a function parameter does not gather; declare it `xs: T[]` to pass it here
 ```
 
@@ -11737,7 +11737,7 @@ Argument 1 of `apply`: `total` has a rest parameter, which a call through a func
 
 The message of an error contains:
 
-```text
+```log
 …` must have an array type, `...…
 ```
 
@@ -11753,7 +11753,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Rest parameter `xs` must have an array type, `...xs: T[]`
 ```
 
@@ -11761,7 +11761,7 @@ Rest parameter `xs` must have an array type, `...xs: T[]`
 
 The message of an error contains:
 
-```text
+```log
 …` must be the last parameter
 ```
 
@@ -11777,7 +11777,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Rest parameter `xs` must be the last parameter
 ```
 
@@ -11785,7 +11785,7 @@ Rest parameter `xs` must be the last parameter
 
 The message of an error contains:
 
-```text
+```log
 …` cannot have a default or be a rest parameter: a call names the function it passes, and that is what instantiates the callee
 ```
 
@@ -11804,7 +11804,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Function parameter `g` cannot have a default or be a rest parameter: a call names the function it passes, and that is what instantiates the callee
 ```
 
@@ -11812,7 +11812,7 @@ Function parameter `g` cannot have a default or be a rest parameter: a call name
 
 The message of an error contains:
 
-```text
+```log
 Optional parameters are not supported: give `…
 ```
 
@@ -11828,7 +11828,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Optional parameters are not supported: give `y` a default instead, `y: i32 = <default>`, which a call that leaves it out passes
 ```
 
@@ -11836,7 +11836,7 @@ Optional parameters are not supported: give `y` a default instead, `y: i32 = <de
 
 The message of an error contains:
 
-```text
+```log
 Spread arguments are not supported: pass the array itself to a parameter of array type, or write each argument
 ```
 
@@ -11853,7 +11853,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Spread arguments are not supported: pass the array itself to a parameter of array type, or write each argument
 ```
 
@@ -11861,7 +11861,7 @@ Spread arguments are not supported: pass the array itself to a parameter of arra
 
 The message of an error contains:
 
-```text
+```log
 …` and cannot have a default in this version: a default is a number, a `boolean`, a `string` or an enum member
 ```
 
@@ -11877,7 +11877,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 Parameter `ys` is `i32[]` and cannot have a default in this version: a default is a number, a `boolean`, a `string` or an enum member
 ```
 
@@ -11885,7 +11885,7 @@ Parameter `ys` is `i32[]` and cannot have a default in this version: a default i
 
 The message of an error contains:
 
-```text
+```log
 A rest parameter copies each `…
 ```
 
@@ -11908,7 +11908,7 @@ export const main = (): void => {
 };
 ```
 
-```text
+```log
 A rest parameter copies each `Cell` record it gathers, so a write through the copy would not reach this one as it does in TypeScript; take a `Cell[]` parameter and pass `[...]`, which copies the same way and says so
 ```
 
@@ -11916,7 +11916,7 @@ A rest parameter copies each `Cell` record it gathers, so a write through the co
 
 The message of an error contains:
 
-```text
+```log
 …region memory kept by memory outside the region points at freed memory once …
 ```
 
@@ -11924,7 +11924,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …memory outside a region kept by the region's memory may be released
 ```
 
@@ -11932,7 +11932,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …may answer only a number, a `boolean`, an `enum` or a `Region`
 ```
 
@@ -11940,7 +11940,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …another thread allocates from an arena of its own, not from the region
 ```
 
@@ -11948,7 +11948,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which holds a `Region`, and a region is entered only on the thread that made it
 ```
 
@@ -11956,7 +11956,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … runs answers the region's root, which must be memory it allocated, and …
 ```
 
@@ -11964,7 +11964,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …storage outside the region that grows inside it would move into the region
 ```
 
@@ -11972,7 +11972,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, which the region rules have no facts for
 ```
 
@@ -11982,7 +11982,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …inside a region they would read the region's own arena, not the thread's
 ```
 
@@ -11990,7 +11990,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 A `Region` is made by `region(f)` or `regionWith(arg, f)`
 ```
 
@@ -11998,7 +11998,7 @@ A `Region` is made by `region(f)` or `regionWith(arg, f)`
 
 The message of an error contains:
 
-```text
+```log
 `sort` takes one comparator: write `xs.sort((a, b) => a - b)`, a function answering a negative number, zero or a positive number (without one JavaScript compares the elements as strings)
 ```
 
@@ -12006,7 +12006,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `sort` needs a comparator: write `xs.sort((a, b) => a - b)`, a function answering a negative number, zero or a positive number (without one JavaScript compares the elements as strings)
 ```
 
@@ -12014,7 +12014,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a mask type and has no constructor: a mask is what a lane-wise compare (`eq`, `lt` and the rest) answers
 ```
 
@@ -12022,7 +12022,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … mask is a value held only in a local, a parameter or a return of a function this module keeps; store the vectors it selects, or its `bitmask`
 ```
 
@@ -12030,7 +12030,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is float lane arithmetic and takes an `f32x4` or an `f64x2`, got …
 ```
 
@@ -12038,7 +12038,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes an `f32x4` or an `f64x2`, got …
 ```
 
@@ -12046,7 +12046,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes an integer vector, a `u8x16`, `u16x8`, `i32x4` or `u32x4`, got …
 ```
 
@@ -12054,7 +12054,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes an integer vector, a `u8x16`, `u16x8`, `i32x4` or `u32x4`, or a mask, got …
 ```
 
@@ -12062,7 +12062,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes a `nish:simd` mask, which a lane-wise compare answers, got …
 ```
 
@@ -12070,7 +12070,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; reinterpret the lanes with `asU8x16` and the rest
 ```
 
@@ -12078,7 +12078,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … takes the mask their compare answers, …
 ```
 
@@ -12086,7 +12086,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes a count that is an integer literal below the lane width, from 0 to …
 ```
 
@@ -12094,7 +12094,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a shift by the width or more moves every bit out, and a rotate by it is a rotate by …
 ```
 
@@ -12102,7 +12102,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … lane indices, one per lane of the answer, got …
 ```
 
@@ -12110,7 +12110,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes lane indices that are integer literals, from 0 to …
 ```
 
@@ -12118,7 +12118,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes two vectors of one type and one lane index per lane, got …
 ```
 
@@ -12126,7 +12126,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … is out of range for two …
 ```
 
@@ -12134,7 +12134,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … can overflow its lane type, so its total is `sumWrapping`, which wraps as the lanes do
 ```
 
@@ -12142,7 +12142,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `sumWrapping` takes an `i32x4` or a `u32x4`, got …
 ```
 
@@ -12150,7 +12150,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes a `nish:simd` vector, got …
 ```
 
@@ -12158,7 +12158,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` does not return a `Promise<T>`: an async function is passed only where the function type says it is awaited
 ```
 
@@ -12166,7 +12166,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` returns a `Promise<T>`: only an async function or an `async` arrow is passed where the function type is awaited
 ```
 
@@ -12174,7 +12174,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is only written inside an `async` function: make the function that holds it `async`, and `await` its calls
 ```
 
@@ -12182,7 +12182,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `await` stands at the top of a statement — an expression statement, a declaration's initializer, a `return` or the right side of `=` — and not inside another expression, which would hold a value across the wait
 ```
 
@@ -12190,7 +12190,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes a direct call to an `async` function, written where it is made: a promise is never a value to hold and await later
 ```
 
@@ -12198,7 +12198,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes a call to an `async` function, and `
 ```
 
@@ -12206,7 +12206,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is `async`: a call to it is awaited where it is made (`await`), or handed to `spawn` or `awaitAll` — a promise is never a value
 ```
 
@@ -12214,7 +12214,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a spawned task answers `void` or a `Result` it reports itself
 ```
 
@@ -12222,7 +12222,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `awaitAll` is awaited into one name per call: `const [a, b] = await awaitAll(f(x), g(y))`, from two to eight calls
 ```
 
@@ -12230,7 +12230,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `): an awaited call's frame is nested in its caller's, so recursion through `await` has no size — write it as a loop
 ```
 
@@ -12238,7 +12238,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not supported: a promise is never a value — `await` each call where it is made, or `awaitAll(f(x), g(y))` from `nish:async` to wait on several together
 ```
 
@@ -12246,7 +12246,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not supported: a promise is never a value — `await` the call to `
 ```
 
@@ -12254,7 +12254,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `await(...)` outside an `async` function is a call to a function named `await`, and there is none: `await` is written inside an `async` function, before its call, `await f(x)`
 ```
 
@@ -12262,7 +12262,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be built for wasm: a task is resumed by the native event loop, which a wasm module does not have
 ```
 
@@ -12270,7 +12270,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is checked, but not yet compiled: the lowering of `async` is not in this release
 ```
 
@@ -12280,7 +12280,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `Promise<T>` is only an `async` function's return type: a promise is never a value, so it cannot be held, passed or stored — `await` the call where it is made
 ```
 
@@ -12288,7 +12288,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 An `async` function's return type is `Promise<T>`: write the answer `T` inside it, `Promise<void>` for none
 ```
 
@@ -12296,7 +12296,7 @@ An `async` function's return type is `Promise<T>`: write the answer `T` inside i
 
 The message of an error contains:
 
-```text
+```log
 ` is a variable of the entry module's top-level code, which runs as `main`, so a function cannot read it; pass it as a parameter, or declare it as an annotated module `const` above the code
 ```
 
@@ -12304,7 +12304,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line
 ```
 
@@ -12312,7 +12312,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one
 ```
 
@@ -12320,7 +12320,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which has no `null`, so `null` cannot be its default: only a `T | null` parameter defaults to `null`
 ```
 
@@ -12328,7 +12328,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, and the one default a `T | null` parameter may have is `null`, which each call that leaves the argument out passes as a constant; any other value would be built by every such call
 ```
 
@@ -12336,7 +12336,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and only a scalar, an enum or a `HostHandle` crosses between the page and wasm: write it into module storage and pass its index
 ```
 
@@ -12349,7 +12349,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Parameter `v` of host function `size` is `any`, and only a scalar, an enum or a `HostHandle` crosses between the page and wasm: write it into module storage and pass its index
 ```
 
@@ -12362,7 +12362,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Parameter `p` of host function `norm` is `Point`, and only a scalar, an enum or a `HostHandle` crosses between the page and wasm: write it into module storage and pass its index
 ```
 
@@ -12375,7 +12375,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Parameter `f` of host function `each` is a function type, and only a scalar, an enum or a `HostHandle` crosses between the page and wasm: write it into module storage and pass its index
 ```
 
@@ -12388,7 +12388,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 A parameter of host function `count` is an object type, and only a scalar, an enum or a `HostHandle` crosses between the page and wasm: write it into module storage and pass its index
 ```
 
@@ -12401,7 +12401,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 A parameter of host function `area` is an object type, and only a scalar, an enum or a `HostHandle` crosses between the page and wasm: write it into module storage and pass its index
 ```
 
@@ -12414,7 +12414,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 The result of host function `corner` is an object type, and only a scalar, an enum or a `HostHandle` crosses between the page and wasm: write it into module storage and pass its index
 ```
 
@@ -12427,7 +12427,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Parameter `v` of host function `size` is `unknown`, and only a scalar, an enum or a `HostHandle` crosses between the page and wasm: write it into module storage and pass its index
 ```
 
@@ -12435,7 +12435,7 @@ Parameter `v` of host function `size` is `unknown`, and only a scalar, an enum o
 
 The message of an error contains:
 
-```text
+```log
 …` is generic, and a wasm import is one function with one signature: write it once per type it takes
 ```
 
@@ -12448,7 +12448,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Host function `first` is generic, and a wasm import is one function with one signature: write it once per type it takes
 ```
 
@@ -12456,7 +12456,7 @@ Host function `first` is generic, and a wasm import is one function with one sig
 
 The message of an error contains:
 
-```text
+```log
 …` returns a `Promise`, which wasm cannot wait for: await it in the page and call an export with the result
 ```
 
@@ -12469,7 +12469,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Host function `later` returns a `Promise`, which wasm cannot wait for: await it in the page and call an export with the result
 ```
 
@@ -12477,7 +12477,7 @@ Host function `later` returns a `Promise`, which wasm cannot wait for: await it 
 
 The message of an error contains:
 
-```text
+```log
 …, a buffer the page would lend wasm: pass it through module storage
 ```
 
@@ -12487,7 +12487,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a `string`: strings did not cross yet, so write the text into module storage and pass its length
 ```
 
@@ -12497,7 +12497,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` declares a C function, and a wasm module a page loads links no C: export `…
 ```
 
@@ -12510,7 +12510,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 `declare function c_abs` declares a C function, and a wasm module a page loads links no C: export `c_abs` from a host module the page provides (`--host`) and import it from there
 ```
 
@@ -12523,7 +12523,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 `declare function c_abs` declares a C function, and a wasm module a page loads links no C: export `c_abs` from a host module the page provides (`--host`) and import it from there
 ```
 
@@ -12531,7 +12531,7 @@ export const f = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` returns a `string`, which wasm cannot receive: return the text by writing it into a module-storage u8[] the module names, and return its length
 ```
 
@@ -12544,7 +12544,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Host function `title` returns a `string`, which wasm cannot receive: return the text by writing it into a module-storage u8[] the module names, and return its length
 ```
 
@@ -12552,7 +12552,7 @@ Host function `title` returns a `string`, which wasm cannot receive: return the 
 
 The message of an error contains:
 
-```text
+```log
 …` is only allowed as the kind of a `HostHandle<"kind">`
 ```
 
@@ -12565,7 +12565,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 A string literal type `"x"` is only allowed as the kind of a `HostHandle<"kind">`
 ```
 
@@ -12573,7 +12573,7 @@ A string literal type `"x"` is only allowed as the kind of a `HostHandle<"kind">
 
 The message of an error contains:
 
-```text
+```log
 `HostHandle` takes one type argument, its kind as a string literal of letters, digits and `_`, e.g. `HostHandle<"canvas">`
 ```
 
@@ -12587,7 +12587,7 @@ export const f = (c: Canvas): i32 => {
 };
 ```
 
-```text
+```log
 `HostHandle` takes one type argument, its kind as a string literal of letters, digits and `_`, e.g. `HostHandle<"canvas">`
 ```
 
@@ -12600,7 +12600,7 @@ export const f = (c: Canvas): i32 => {
 };
 ```
 
-```text
+```log
 `HostHandle` takes one type argument, its kind as a string literal of letters, digits and `_`, e.g. `HostHandle<"canvas">`
 ```
 
@@ -12608,7 +12608,7 @@ export const f = (c: Canvas): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …, and a handle starts as `0`, the handle that names nothing: every other one is given out by the page
 ```
 
@@ -12626,7 +12626,7 @@ export const f = (): Canvas => {
 };
 ```
 
-```text
+```log
 Field `c` of class `Slot` is HostHandle<"canvas">, and a handle starts as `0`, the handle that names nothing: every other one is given out by the page
 ```
 
@@ -12644,7 +12644,7 @@ export const f = (): Canvas => {
 };
 ```
 
-```text
+```log
 Field `c` of class `Slot` is HostHandle<"canvas">, and a handle starts as `0`, the handle that names nothing: every other one is given out by the page
 ```
 
@@ -12658,7 +12658,7 @@ export const f = (c: Canvas = 7): Canvas => {
 };
 ```
 
-```text
+```log
 Parameter `c` is HostHandle<"canvas">, and a handle starts as `0`, the handle that names nothing: every other one is given out by the page
 ```
 
@@ -12666,7 +12666,7 @@ Parameter `c` is HostHandle<"canvas">, and a handle starts as `0`, the handle th
 
 The message of an error contains:
 
-```text
+```log
 ` is a wait on the executor, written only where it is awaited: `await sleep(ms)`, `await readable(fd)` or `await writable(fd)`, inside an `async` function
 ```
 
@@ -12674,7 +12674,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes one `i32`: the milliseconds `sleep` waits, or the descriptor `readable` and `writable` wait on
 ```
 
@@ -12682,7 +12682,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, which lives in the spawner's region and is freed when the spawner returns, while the task may still wait: a spawned task takes numbers, `boolean`s, enums and `string`s, which are copied into its own region, and objects and arrays, which it shares with the spawner
 ```
 
@@ -12690,7 +12690,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a place, not a value: read and write its fields (`
 ```
 
@@ -12698,7 +12698,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be passed as an argument: it is a place, not a value; pass the index, or the fields the callee needs
 ```
 
@@ -12706,7 +12706,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` needs a length known at compile time: a literal, a module constant, or arithmetic over them, because the page reads its layout from the type
 ```
 
@@ -12714,7 +12714,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a place, not a value: index it (`
 ```
 
@@ -12722,7 +12722,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which is a place, not a value: loop over the index and use `
 ```
 
@@ -12730,7 +12730,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … but its `new` makes …
 ```
 
@@ -12738,7 +12738,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; a storage holds from 1 to …
 ```
 
@@ -12746,7 +12746,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, and a buffer window lends only `u8[]`, `u16[]`, `u32[]`, `i32[]`, `f32[]` or `f64[]` (or the typed array of each): copy the values into one of those
 ```
 
@@ -12759,7 +12759,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Parameter `xs` of host function `fill` is an array, and a buffer window lends only `u8[]`, `u16[]`, `u32[]`, `i32[]`, `f32[]` or `f64[]` (or the typed array of each): copy the values into one of those
 ```
 
@@ -12767,7 +12767,7 @@ Parameter `xs` of host function `fill` is an array, and a buffer window lends on
 
 The message of an error contains:
 
-```text
+```log
 …` is a buffer window with no `at: u32, n: u32` after it: a window is the buffer followed by the first element the page may touch and how many
 ```
 
@@ -12780,7 +12780,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Parameter `xs` of host function `fill` is a buffer window with no `at: u32, n: u32` after it: a window is the buffer followed by the first element the page may touch and how many
 ```
 
@@ -12788,7 +12788,7 @@ Parameter `xs` of host function `fill` is a buffer window with no `at: u32, n: u
 
 The message of an error contains:
 
-```text
+```log
 …`: a window's index and count are `u32`, the width of a wasm32 address
 ```
 
@@ -12801,7 +12801,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 Parameter `at` of host function `fill` is `u64`, the first element of the window `xs`: a window's index and count are `u32`, the width of a wasm32 address
 ```
 
@@ -12809,7 +12809,7 @@ Parameter `at` of host function `fill` is `u64`, the first element of the window
 
 The message of an error contains:
 
-```text
+```log
 ` go further than indexing: storage keeps its length, so a callee it is lent to only indexes the parameter, reads its `length`, loops over it, calls a method that reads it, or lends it on the same way — never passes it elsewhere, binds, returns or stores it, where it could be spelled `T[]` and resized
 ```
 
@@ -12817,7 +12817,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record
 ```
 
@@ -12825,7 +12825,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: its bytes are zero-filled where a page can read them, so an element is a number, a `boolean`, an enum or range whose zero is a member, a `HostHandle`, or an interface no class implements whose fields are all of these — never a string, an array, a class, a `Map` or a `| null`
 ```
 
@@ -12833,7 +12833,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …; give the type a zero member, or store the number and convert it where it is read
 ```
 
@@ -12841,7 +12841,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not available: index it, and keep a count beside it for the slots in use
 ```
 
@@ -12849,7 +12849,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …what a task hands on may be memory of its own region, freed while the task it spawned still holds it
 ```
 
@@ -12882,7 +12882,7 @@ export async function main(): Promise<i32> {
 }
 ```
 
-```text
+```log
 `outer` runs as a spawned task, in a region of its own that is freed when it ends, and spawns a task with an object or an array, itself or through a callee: what a task hands on may be memory of its own region, freed while the task it spawned still holds it
 ```
 
@@ -12890,7 +12890,7 @@ export async function main(): Promise<i32> {
 
 The message of an error contains:
 
-```text
+```log
 …a spawned task's function argument captures only numbers, booleans, enums and objects or arrays it may share…
 ```
 
@@ -12918,7 +12918,7 @@ export async function main(): Promise<i32> {
 }
 ```
 
-```text
+```log
 `spawn` hands `later<(n) => ...>` an arrow that reads `tag` of type string of the function it is written in: a spawned task's function argument captures only numbers, booleans, enums and objects or arrays it may share, because the task may run after that function returns; pass the value to the task as an argument of its own, or hand it a top-level function
 ```
 
@@ -12926,7 +12926,7 @@ export async function main(): Promise<i32> {
 
 The message of an error contains:
 
-```text
+```log
 …a task shares with its spawner only objects and arrays whose every part outlives the spawner's call; pass the task what it needs of it instead
 ```
 
@@ -12934,7 +12934,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers false
 ```
 
@@ -12942,7 +12942,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` from `nish:async` takes …
 ```
 
@@ -12950,7 +12950,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `nish.host` is an array of strings, each the path of a host module relative to `package.json`
 ```
 
@@ -12958,7 +12958,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …a `nish.host` entry is a host module's path relative to the directory `package.json` is in
 ```
 
@@ -12966,7 +12966,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …a `nish.host` entry names a host module the package has
 ```
 
@@ -12974,7 +12974,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `find` is not supported: TypeScript types its answer `T | undefined`, and Nish has no `undefined`, so a test of it would pass `tsc` and mean something else under Node; use `findIndex` and index the array, `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`
 ```
 
@@ -12982,7 +12982,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … parameters, and Nish passes at most two, the element and its index: JavaScript's third, the array itself, is the receiver the call already names, so read that instead
 ```
 
@@ -12990,7 +12990,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `slice` on an array expects 0 to 2 arguments, got …
 ```
 
@@ -12998,7 +12998,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …the clock and the random source answer differently on every run
 ```
 
@@ -13006,7 +13006,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …the environment and the terminal answer differently on every host
 ```
 
@@ -13014,7 +13014,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a child region's parent is the region entered when it is made, so `child` and `childWith` are called only in the function `enter` or `enterWith` runs, and that function only by them
 ```
 
@@ -13022,7 +13022,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` may spread `null`, which under Node copies no field at all: narrow it first, taking a member into a local to do so (`const s = o.f; if (s !== null) { ... { ...s } ... }`)
 ```
 
@@ -13046,7 +13046,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Spread of `Point | null` into `Point` may spread `null`, which under Node copies no field at all: narrow it first, taking a member into a local to do so (`const s = o.f; if (s !== null) { ... { ...s } ... }`)
 ```
 
@@ -13054,7 +13054,7 @@ Spread of `Point | null` into `Point` may spread `null`, which under Node copies
 
 The message of an error contains:
 
-```text
+```log
 …`: which fields a spread copies depends on the variant it holds at run time, so narrow it to one variant first, or set the fields by name
 ```
 
@@ -13094,7 +13094,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Spread of the union `Dot | Box` into `Out`: which fields a spread copies depends on the variant it holds at run time, so narrow it to one variant first, or set the fields by name
 ```
 
@@ -13102,7 +13102,7 @@ Spread of the union `Dot | Box` into `Out`: which fields a spread copies depends
 
 The message of an error contains:
 
-```text
+```log
 …`: only a value of a class or interface the program declares has fields an object spread copies one by one, so set each field by name
 ```
 
@@ -13122,7 +13122,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Spread of `i32` into `Point`: only a value of a class or interface the program declares has fields an object spread copies one by one, so set each field by name
 ```
 
@@ -13130,7 +13130,7 @@ Spread of `i32` into `Point`: only a value of a class or interface the program d
 
 The message of an error contains:
 
-```text
+```log
 …` does not declare: Node copies every own field of an instance and none of its methods, so a class instance is spread only into a type that declares each of its fields; otherwise set the fields by name
 ```
 
@@ -13154,7 +13154,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Spread of the `Tagged` instance into `Point` copies its field `tag`, which `Point` does not declare: Node copies every own field of an instance and none of its methods, so a class instance is spread only into a type that declares each of its fields; otherwise set the fields by name
 ```
 
@@ -13162,7 +13162,7 @@ Spread of the `Tagged` instance into `Point` copies its field `tag`, which `Poin
 
 The message of an error contains:
 
-```text
+```log
 …` does not declare, and Node would carry it on the object anyway: spread a value whose every field the target declares, or set the fields by name
 ```
 
@@ -13187,7 +13187,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Spread of `Point3` into `Point` copies field `z`, which `Point` does not declare, and Node would carry it on the object anyway: spread a value whose every field the target declares, or set the fields by name
 ```
 
@@ -13195,7 +13195,7 @@ Spread of `Point3` into `Point` copies field `z`, which `Point` does not declare
 
 The message of an error contains:
 
-```text
+```log
 …`: a spread copies each field as it is, so the two types must be the same; set it by name (`…
 ```
 
@@ -13219,7 +13219,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Field `x` spread from `Narrow` is `i32`, but `Wide` declares it `i64`: a spread copies each field as it is, so the two types must be the same; set it by name (`x: s.x`)
 ```
 
@@ -13227,7 +13227,7 @@ Field `x` spread from `Narrow` is `i32`, but `Wide` declares it `i64`: a spread 
 
 The message of an error contains:
 
-```text
+```log
 An object literal with a spread needs a contextual class or interface type, whose layout the spread's fields are copied into: annotate the variable (`const p: P = { ...s, x: 1 }`)
 ```
 
@@ -13247,7 +13247,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 An object literal with a spread needs a contextual class or interface type, whose layout the spread's fields are copied into: annotate the variable (`const p: P = { ...s, x: 1 }`)
 ```
 
@@ -13255,7 +13255,7 @@ An object literal with a spread needs a contextual class or interface type, whos
 
 The message of an error contains:
 
-```text
+```log
 …` after it, which TypeScript refuses (TS2783): set it after the spread, or leave it out
 ```
 
@@ -13276,7 +13276,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Field `x` is set by name and then always overwritten by the spread of `Point` after it, which TypeScript refuses (TS2783): set it after the spread, or leave it out
 ```
 
@@ -13284,7 +13284,7 @@ Field `x` is set by name and then always overwritten by the spread of `Point` af
 
 The message of an error contains:
 
-```text
+```log
 … spreads another value into the typed JSON options: typed JSON reads a class's options from its text, where a spread names nothing it can see, so write each option out by name
 ```
 
@@ -13310,7 +13310,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `User.json` spreads another value into the typed JSON options: typed JSON reads a class's options from its text, where a spread names nothing it can see, so write each option out by name
 ```
 
@@ -13318,7 +13318,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: use it, delete it, or rename it `…
 ```
 
@@ -13334,7 +13334,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `doubled` is declared but never read: use it, delete it, or rename it `_doubled` if it is unused on purpose
 ```
 
@@ -13342,7 +13342,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 This statement has no effect: its value is computed and thrown away…
 ```
 
@@ -13359,7 +13359,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 This statement has no effect: its value is computed and thrown away (to assign, write `=`); delete it, or use the value
 ```
 
@@ -13367,7 +13367,7 @@ This statement has no effect: its value is computed and thrown away (to assign, 
 
 The message of an error contains:
 
-```text
+```log
 …` to itself, which does nothing
 ```
 
@@ -13382,7 +13382,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `n = n` assigns `n` to itself, which does nothing
 ```
 
@@ -13390,7 +13390,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` does not depend on its value; one of them is probably meant to be something else (to mean it, copy the value to a second `const` first)
 ```
 
@@ -13409,7 +13409,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 Both operands of `===` are `a`, so `a === a` does not depend on its value; one of them is probably meant to be something else (to mean it, copy the value to a second `const` first)
 ```
 
@@ -13417,7 +13417,7 @@ Both operands of `===` are `a`, so `a === a` does not depend on its value; one o
 
 The message of an error contains:
 
-```text
+```log
 …` is already tested by an earlier branch of this `if`, so this branch never runs; test something else, or merge the two branches
 ```
 
@@ -13437,7 +13437,7 @@ const size = (n: i32): i32 => {
 export const main = (): i32 => size(5) - 1;
 ```
 
-```text
+```log
 `n > 10` is already tested by an earlier branch of this `if`, so this branch never runs; test something else, or merge the two branches
 ```
 
@@ -13445,7 +13445,7 @@ export const main = (): i32 => size(5) - 1;
 
 The message of an error contains:
 
-```text
+```log
 …; compare a signed value, or against a bound other than 0
 ```
 
@@ -13463,7 +13463,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `n` is u32, which is never below 0, so `n < 0` is always false; compare a signed value, or against a bound other than 0
 ```
 
@@ -13471,7 +13471,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` reads a file, and a freestanding wasm32 build has no file system to read (build with `--profile wasi`)
 ```
 
@@ -13479,7 +13479,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …`, a tagged union: `jsonDecode` decodes into the object it is given, and which variant a document holds is known only once its tag is read, so a union is decoded with `jsonDecodeUnion(d, prev)`, which answers the object it decoded into
 ```
 
@@ -13511,7 +13511,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `jsonDecode`'s value is `A | B`, a tagged union: `jsonDecode` decodes into the object it is given, and which variant a document holds is known only once its tag is read, so a union is decoded with `jsonDecodeUnion(d, prev)`, which answers the object it decoded into
 ```
 
@@ -13519,7 +13519,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: a decoder picks a union's variant by the string its tag is written as, so each variant of a union writes a different one
 ```
 
@@ -13552,7 +13552,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `A` and `B` both write their tag in `A | B` as `"A"`: a decoder picks a union's variant by the string its tag is written as, so each variant of a union writes a different one
 ```
 
@@ -13560,7 +13560,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: a decoder finds a union's tag before it knows which variant the object is, so every variant of a union writes its tag under the same key
 ```
 
@@ -13593,7 +13593,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `A` writes its tag `kind` under the key `"kind"` and `B` under `"type"`: a decoder finds a union's tag before it knows which variant the object is, so every variant of a union writes its tag under the same key
 ```
 
@@ -13601,7 +13601,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`'s `tag` is not a string literal: a variant's tag is written on the wire as a string, and typed JSON reads which one from the class's text
 ```
 
@@ -13634,7 +13634,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `A.json`'s `tag` is not a string literal: a variant's tag is written on the wire as a string, and typed JSON reads which one from the class's text
 ```
 
@@ -13642,7 +13642,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`, which is not a tagged union: `jsonDecodeUnion` picks a variant by the object's tag and answers it, so its value is a union of classes; a class is decoded into with `jsonDecode(d, out)`
 ```
 
@@ -13666,7 +13666,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `jsonDecodeUnion`'s value is `Point`, which is not a tagged union: `jsonDecodeUnion` picks a variant by the object's tag and answers it, so its value is a union of classes; a class is decoded into with `jsonDecode(d, out)`
 ```
 
@@ -13674,7 +13674,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` has no field whose type is one enum member: `tag` is the string a tagged union's variant writes its tag as, so only a variant gives one
 ```
 
@@ -13698,7 +13698,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Point.json` gives a `tag`, and `Point` has no field whose type is one enum member: `tag` is the string a tagged union's variant writes its tag as, so only a variant gives one
 ```
 
@@ -13706,7 +13706,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is generic: a function reference names one non-generic top-level function
 ```
 
@@ -13723,7 +13723,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `id` is generic: a function reference names one non-generic top-level function
 ```
 
@@ -13731,7 +13731,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` takes a function parameter, so it has no single body to refer to
 ```
 
@@ -13748,7 +13748,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `apply` takes a function parameter, so it has no single body to refer to
 ```
 
@@ -13756,7 +13756,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is async: a function reference cannot hold it, because its call is a promise
 ```
 
@@ -13772,7 +13772,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `later` is async: a function reference cannot hold it, because its call is a promise
 ```
 
@@ -13780,7 +13780,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is declared in C: a function reference names a function this program defines
 ```
 
@@ -13796,7 +13796,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `abs` is declared in C: a function reference names a function this program defines
 ```
 
@@ -13804,7 +13804,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: a function reference names a function whose every parameter the caller passes
 ```
 
@@ -13822,7 +13822,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `scale` has a parameter with a default: a function reference names a function whose every parameter the caller passes
 ```
 
@@ -13839,7 +13839,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `sum` has a rest parameter: a function reference names a function whose every parameter the caller passes
 ```
 
@@ -13847,7 +13847,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …>(n)` would zero-fill with 0, which names no function; build it with `[]` and `push` instead
 ```
 
@@ -13862,7 +13862,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `new Array<(i32) => i32>(n)` would zero-fill with 0, which names no function; build it with `[]` and `push` instead
 ```
 
@@ -13870,7 +13870,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`: a function reference names a top-level function and carries no environment
 ```
 
@@ -13886,7 +13886,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 this arrow captures `n`: a function reference names a top-level function and carries no environment
 ```
 
@@ -13894,7 +13894,7 @@ this arrow captures `n`: a function reference names a top-level function and car
 
 The message of an error contains:
 
-```text
+```log
 …` is a method: a function reference names a top-level function, and a method needs its receiver
 ```
 
@@ -13918,7 +13918,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `c.bump` is a method: a function reference names a top-level function, and a method needs its receiver
 ```
 
@@ -13926,7 +13926,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 … holds a function reference that code outside this program can reach: a reference is a tag this program's dispatcher reads, not an address, and a host could hand back one no dispatcher knows
 ```
 
@@ -13942,7 +13942,7 @@ export const pick = (): ((x: i32) => i32) => double;
 export const main = (): i32 => pick()(2);
 ```
 
-```text
+```log
 The return type of `pick` holds a function reference that code outside this program can reach: a reference is a tag this program's dispatcher reads, not an address, and a host could hand back one no dispatcher knows
 ```
 
@@ -13950,7 +13950,7 @@ The return type of `pick` holds a function reference that code outside this prog
 
 The message of an error contains:
 
-```text
+```log
 …` takes a top-level function or an arrow named at the call
 ```
 
@@ -13971,7 +13971,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `h` is a function reference: `parallelMap` takes a top-level function or an arrow named at the call
 ```
 
@@ -13979,7 +13979,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` takes a function parameter, so no function it could name has a single body to refer to
 ```
 
@@ -13994,7 +13994,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `(g: (x: i32) => i32) => i32` takes a function parameter, so no function it could name has a single body to refer to
 ```
 
@@ -14002,7 +14002,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`, which does not, so every call here would allocate `…
 ```
 
@@ -14044,7 +14044,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 this call through `h` can reach `u3`, which keeps `p`, and `u0`, which does not, so every call here would allocate `p` in the arena; `u3` reaches `h` through `h = u3` (nl2736_fnref_escape_join.ts:30): call `u3` directly, or store it where `h` does not read
 ```
 
@@ -14052,7 +14052,7 @@ this call through `h` can reach `u3`, which keeps `p`, and `u0`, which does not,
 
 The message of an error contains:
 
-```text
+```log
 ` is a function reference: it can be called, compared, stored and passed, nothing else
 ```
 
@@ -14060,7 +14060,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … cannot hold a function reference as its value: a `Map` value is not yet a place whose functions the compiler tracks; keep the references in an array and store the index in the map
 ```
 
@@ -14070,7 +14070,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name
 ```
 
@@ -14094,7 +14094,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `bump` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name
 ```
 
@@ -14102,7 +14102,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be an array element: a C struct layout is lent to C one at a time, by pointer
 ```
 
@@ -14110,7 +14110,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 A generic `declare class` is not supported: a C struct layout has no type parameters
 ```
 
@@ -14118,7 +14118,7 @@ A generic `declare class` is not supported: a C struct layout has no type parame
 
 The message of an error contains:
 
-```text
+```log
 …, and a C struct is only lent to C by pointer: take a `
 ```
 
@@ -14126,7 +14126,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ….<field>`) or pass it to a `declare function`, but it cannot be held as a value
 ```
 
@@ -14134,7 +14134,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …()`, which zero-fills it: an object literal cannot lay out a C struct
 ```
 
@@ -14142,7 +14142,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: a `declare class` embedded in its object is written field by field
 ```
 
@@ -14150,7 +14150,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot be exported: it has fields, and a C struct layout is built and read only in the module that declares it
 ```
 
@@ -14158,7 +14158,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … must be a plain field: a C struct field is not `static`, optional or `readonly`
 ```
 
@@ -14166,7 +14166,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … cannot have an initializer: `new` zero-fills a C struct
 ```
 
@@ -14174,7 +14174,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` in itself: a C struct cannot contain itself by value
 ```
 
@@ -14182,7 +14182,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` cannot `extends` or `implements`: a C struct layout is its own fields
 ```
 
@@ -14190,7 +14190,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a C struct layout has fields only
 ```
 
@@ -14198,7 +14198,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, which has no C layout: a field of a `declare class` is i32, i64, u8, u16, u32, u64, f32, f64, `CPtr`, `CPtr | null` or another `declare class`
 ```
 
@@ -14206,7 +14206,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, a `declare class`: C reads and writes its fields, and typed JSON only those of a class Nish lays out
 ```
 
@@ -14214,7 +14214,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is a `declare class` embedded in its object, which a spread cannot copy, so set each field by name
 ```
 
@@ -14222,7 +14222,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … has type `number`, whose width `--number-mode` chooses: a C struct field has one layout, so spell it `i32` or `f64`
 ```
 
@@ -14230,7 +14230,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: a C struct layout stays in the module that declares it and is lent only to a `declare function`, so no header, `.d.ts` or N-API binding describes it
 ```
 
@@ -14238,7 +14238,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
 ```
 
@@ -14253,7 +14253,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 `declare class Point` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
 ```
 
@@ -14268,7 +14268,7 @@ export const f = (): i32 => {
 };
 ```
 
-```text
+```log
 `declare class Point` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build
 ```
 
@@ -14276,7 +14276,7 @@ export const f = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` may be `null`: a nullable function reference is called only after a test such as `…
 ```
 
@@ -14291,7 +14291,7 @@ export const run = (h: F | null): i32 => h(1)
 export const main = (): i32 => run(null)
 ```
 
-```text
+```log
 `h` may be `null`: a nullable function reference is called only after a test such as `h !== null` proves it holds a function
 ```
 
@@ -14299,7 +14299,7 @@ export const main = (): i32 => run(null)
 
 The message of an error contains:
 
-```text
+```log
 …` makes, where JavaScript reads it once at the call: read it into a `const` first and pass the `const`
 ```
 
@@ -14327,7 +14327,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `b.op` is read again at each call `apply` makes, where JavaScript reads it once at the call: read it into a `const` first and pass the `const`
 ```
 
@@ -14335,7 +14335,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` calls it: pass it once a test such as `…
 ```
 
@@ -14357,7 +14357,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `h` may be `null`, and `apply` calls it: pass it once a test such as `h !== null` has narrowed it
 ```
 
@@ -14365,7 +14365,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const`
 ```
 
@@ -14388,7 +14388,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const`
 ```
 
@@ -14396,7 +14396,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` cannot hold a function reference in an arm: an arm is not a place a reference's set is built from, so hold it in a class field or an array
 ```
 
@@ -14417,7 +14417,7 @@ export const main = (): i32 => {
 };
 ```
 
-```text
+```log
 `Result<(i32) => i32, string>` cannot hold a function reference in an arm: an arm is not a place a reference's set is built from, so hold it in a class field or an array
 ```
 
@@ -14425,7 +14425,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: `readStruct` copies into the `declare class` its context names, so write `const s: Stat = readStruct(p)`
 ```
 
@@ -14433,7 +14433,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `readStruct(p)` needs a contextual `declare class` type to copy into (annotate it, e.g. `const s: Stat = readStruct(p)`)
 ```
 
@@ -14441,7 +14441,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `readStruct(p)` copies into a `declare class` layout, and …
 ```
 
@@ -14449,7 +14449,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: the runtime moves what a root reaches between calls, so everything it reaches is a number, a `boolean`, an enum, a string, an array, a class or a discriminated union of classes — never a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr`, a handle class or a C struct layout
 ```
 
@@ -14480,7 +14480,7 @@ const log = new Array<Log | null>(1)
 export const open = (): boolean => log[0] !== null
 ```
 
-```text
+```log
 Root storage `log` cannot keep Log.out (File): the runtime moves what a root reaches between calls, so everything it reaches is a number, a `boolean`, an enum, a string, an array, a class or a discriminated union of classes — never a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr`, a handle class or a C struct layout
 ```
 
@@ -14513,7 +14513,7 @@ export const total = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `scene` cannot keep Scene.shapes[] (Shape): the runtime moves what a root reaches between calls, so everything it reaches is a number, a `boolean`, an enum, a string, an array, a class or a discriminated union of classes — never a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr`, a handle class or a C struct layout
 ```
 
@@ -14540,7 +14540,7 @@ const path = new Array<Path | null>(1)
 export const has = (): boolean => path[0] !== null
 ```
 
-```text
+```log
 Root storage `path` cannot keep Path.end (Point): the runtime moves what a root reaches between calls, so everything it reaches is a number, a `boolean`, an enum, a string, an array, a class or a discriminated union of classes — never a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr`, a handle class or a C struct layout
 ```
 
@@ -14564,7 +14564,7 @@ export const size = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `cache` cannot keep Cache.names (Map<string, i32>): the runtime moves what a root reaches between calls, so everything it reaches is a number, a `boolean`, an enum, a string, an array, a class or a discriminated union of classes — never a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr`, a handle class or a C struct layout
 ```
 
@@ -14588,7 +14588,7 @@ export const count = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `seen` cannot keep Seen.ids (Set<i32>): the runtime moves what a root reaches between calls, so everything it reaches is a number, a `boolean`, an enum, a string, an array, a class or a discriminated union of classes — never a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr`, a handle class or a C struct layout
 ```
 
@@ -14596,7 +14596,7 @@ Root storage `seen` cannot keep Seen.ids (Set<i32>): the runtime moves what a ro
 
 The message of an error contains:
 
-```text
+```log
 …` cannot be exported: the runtime moves the objects its elements point to between calls, so a page has no layout it could read; export a function that reads it instead
 ```
 
@@ -14616,7 +14616,7 @@ export const tick = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `world` cannot be exported: the runtime moves the objects its elements point to between calls, so a page has no layout it could read; export a function that reads it instead
 ```
 
@@ -14624,7 +14624,7 @@ Root storage `world` cannot be exported: the runtime moves the objects its eleme
 
 The message of an error contains:
 
-```text
+```log
 …` cannot be kept in a program that loads `nish/threads` or `nish:region`: a thread and a region allocate from arenas of their own, and a root could be left pointing into one that is freed; keep that work in a program of its own
 ```
 
@@ -14652,7 +14652,7 @@ export const tick = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `world` cannot be kept in a program that loads `nish/threads` or `nish:region`: a thread and a region allocate from arenas of their own, and a root could be left pointing into one that is freed; keep that work in a program of its own
 ```
 
@@ -14676,7 +14676,7 @@ export const tick = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `world` cannot be kept in a program that loads `nish/threads` or `nish:region`: a thread and a region allocate from arenas of their own, and a root could be left pointing into one that is freed; keep that work in a program of its own
 ```
 
@@ -14684,7 +14684,7 @@ Root storage `world` cannot be kept in a program that loads `nish/threads` or `n
 
 The message of an error contains:
 
-```text
+```log
 …` cannot be kept in a build that writes a native shim (`--emit-napi`, `--emit-napi-async` or `--emit-header`): the shim releases the arena after a call that passes a string or an array, which would free what the root reaches; keep root storage in a native program or a page module
 ```
 
@@ -14712,7 +14712,7 @@ export const nameLength = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `player` cannot be kept in a build that writes a native shim (`--emit-napi`, `--emit-napi-async` or `--emit-header`): the shim releases the arena after a call that passes a string or an array, which would free what the root reaches; keep root storage in a native program or a page module
 ```
 
@@ -14740,7 +14740,7 @@ export const nameLength = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `player` cannot be kept in a build that writes a native shim (`--emit-napi`, `--emit-napi-async` or `--emit-header`): the shim releases the arena after a call that passes a string or an array, which would free what the root reaches; keep root storage in a native program or a page module
 ```
 
@@ -14768,7 +14768,7 @@ export const nameLength = (): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `player` cannot be kept in a build that writes a native shim (`--emit-napi`, `--emit-napi-async` or `--emit-header`): the shim releases the arena after a call that passes a string or an array, which would free what the root reaches; keep root storage in a native program or a page module
 ```
 
@@ -14776,7 +14776,7 @@ Root storage `player` cannot be kept in a build that writes a native shim (`--em
 
 The message of an error contains:
 
-```text
+```log
 …` cannot be kept in a WASI build that writes a loader (`--emit-dts`): its loader releases the arena after every call, which would free what the root reaches; build the page module freestanding (`--target wasm32`) or as an `--emit-dts` compile for the host
 ```
 
@@ -14799,7 +14799,7 @@ export const join = (score: i32): i32 => {
 }
 ```
 
-```text
+```log
 Root storage `player` cannot be kept in a WASI build that writes a loader (`--emit-dts`): its loader releases the arena after every call, which would free what the root reaches; build the page module freestanding (`--target wasm32`) or as an `--emit-dts` compile for the host
 ```
 
@@ -14807,7 +14807,7 @@ Root storage `player` cannot be kept in a WASI build that writes a loader (`--em
 
 The message of an error contains:
 
-```text
+```log
 … parameters, and Nish passes at most two, the value and its key: JavaScript's third, the map itself, is the receiver the call already names, so read that instead
 ```
 
@@ -14824,7 +14824,7 @@ export const main = (): i32 => {
 }
 ```
 
-```text
+```log
 The callback of `forEach` on a `Map` takes 3 parameters, and Nish passes at most two, the value and its key: JavaScript's third, the map itself, is the receiver the call already names, so read that instead
 ```
 
@@ -14832,7 +14832,7 @@ The callback of `forEach` on a `Map` takes 3 parameters, and Nish passes at most
 
 The message of an error contains:
 
-```text
+```log
 … parameters, and Nish passes one, the element: JavaScript passes it again as the second, and the set itself as the third, which is the receiver the call already names
 ```
 
@@ -14849,7 +14849,7 @@ export const main = (): i32 => {
 }
 ```
 
-```text
+```log
 The callback of `forEach` on a `Set` takes 2 parameters, and Nish passes one, the element: JavaScript passes it again as the second, and the set itself as the third, which is the receiver the call already names
 ```
 
@@ -14857,7 +14857,7 @@ The callback of `forEach` on a `Set` takes 2 parameters, and Nish passes one, th
 
 The message of an error contains:
 
-```text
+```log
 Destructuring assignment is not supported; destructure in a `const` or `let` declaration, or assign each name
 ```
 
@@ -14873,7 +14873,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 Destructuring assignment is not supported; destructure in a `const` or `let` declaration, or assign each name
 ```
 
@@ -14895,7 +14895,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 Destructuring assignment is not supported; destructure in a `const` or `let` declaration, or assign each name
 ```
 
@@ -14917,7 +14917,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 Destructuring assignment is not supported; destructure in a `const` or `let` declaration, or assign each name
 ```
 
@@ -14925,7 +14925,7 @@ Destructuring assignment is not supported; destructure in a `const` or `let` dec
 
 The message of an error contains:
 
-```text
+```log
 A default in a destructuring pattern is not supported; every name is read, and one that is missing has no default to take
 ```
 
@@ -14947,7 +14947,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 A default in a destructuring pattern is not supported; every name is read, and one that is missing has no default to take
 ```
 
@@ -14955,7 +14955,7 @@ A default in a destructuring pattern is not supported; every name is read, and o
 
 The message of an error contains:
 
-```text
+```log
 A rest element in a destructuring pattern is not supported; read each element you need by name
 ```
 
@@ -14969,7 +14969,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 A rest element in a destructuring pattern is not supported; read each element you need by name
 ```
 
@@ -14977,7 +14977,7 @@ A rest element in a destructuring pattern is not supported; read each element yo
 
 The message of an error contains:
 
-```text
+```log
 A nested destructuring pattern is not supported; bind the inner value to a name and destructure that
 ```
 
@@ -14991,7 +14991,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 A nested destructuring pattern is not supported; bind the inner value to a name and destructure that
 ```
 
@@ -14999,7 +14999,7 @@ A nested destructuring pattern is not supported; bind the inner value to a name 
 
 The message of an error contains:
 
-```text
+```log
 A destructuring key must be a field's name, not a computed or quoted key
 ```
 
@@ -15021,7 +15021,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 A destructuring key must be a field's name, not a computed or quoted key
 ```
 
@@ -15029,7 +15029,7 @@ A destructuring key must be a field's name, not a computed or quoted key
 
 The message of an error contains:
 
-```text
+```log
 Cannot destructure field `…
 ```
 
@@ -15051,7 +15051,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 Cannot destructure field `z`: Point has no such field
 ```
 
@@ -15059,7 +15059,7 @@ Cannot destructure field `z`: Point has no such field
 
 The message of an error contains:
 
-```text
+```log
 …, which may be absent; narrow it first, as in `if (p !== null)`
 ```
 
@@ -15084,7 +15084,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 Cannot destructure Point | null, which may be absent; narrow it first, as in `if (p !== null)`
 ```
 
@@ -15092,7 +15092,7 @@ Cannot destructure Point | null, which may be absent; narrow it first, as in `if
 
 The message of an error contains:
 
-```text
+```log
 A `Map` cannot be destructured; read each value with `get`
 ```
 
@@ -15107,7 +15107,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 A `Map` cannot be destructured; read each value with `get`
 ```
 
@@ -15115,7 +15115,7 @@ A `Map` cannot be destructured; read each value with `get`
 
 The message of an error contains:
 
-```text
+```log
 A `string` cannot be destructured; read each character by its index
 ```
 
@@ -15129,7 +15129,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 A `string` cannot be destructured; read each character by its index
 ```
 
@@ -15137,7 +15137,7 @@ A `string` cannot be destructured; read each character by its index
 
 The message of an error contains:
 
-```text
+```log
 An object pattern reads a class or interface value, got …
 ```
 
@@ -15152,7 +15152,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 An object pattern reads a class or interface value, got i32
 ```
 
@@ -15160,7 +15160,7 @@ An object pattern reads a class or interface value, got i32
 
 The message of an error contains:
 
-```text
+```log
 An array pattern reads an array, got …
 ```
 
@@ -15182,7 +15182,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 An array pattern reads an array, got Point
 ```
 
@@ -15190,7 +15190,7 @@ An array pattern reads an array, got Point
 
 The message of an error contains:
 
-```text
+```log
 A destructuring declaration must be initialized
 ```
 
@@ -15204,7 +15204,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 A destructuring declaration must be initialized
 ```
 
@@ -15212,7 +15212,7 @@ A destructuring declaration must be initialized
 
 The message of an error contains:
 
-```text
+```log
 A destructuring `for...of` head walks an array only; bind the element to a name and destructure it in the body
 ```
 
@@ -15228,7 +15228,7 @@ export const main = (): void => {
 }
 ```
 
-```text
+```log
 A destructuring `for...of` head walks an array only; bind the element to a name and destructure it in the body
 ```
 
@@ -15236,7 +15236,7 @@ A destructuring `for...of` head walks an array only; bind the element to a name 
 
 The message of an error contains:
 
-```text
+```log
 …`: each member of a string enum has its own string, because the string is how JSON and `String` name the member
 ```
 
@@ -15253,7 +15253,7 @@ enum Role {
 export const test = (): i32 => 0;
 ```
 
-```text
+```log
 Enum member `Role.Root` repeats the string of `Role.Admin`: each member of a string enum has its own string, because the string is how JSON and `String` name the member
 ```
 
@@ -15261,7 +15261,7 @@ Enum member `Role.Root` repeats the string of `Role.Admin`: each member of a str
 
 The message of an error contains:
 
-```text
+```log
 …` is not valid UTF-8: a string enum's values are written to and matched against JSON, which is UTF-8
 ```
 
@@ -15276,7 +15276,7 @@ enum Role {
 export const test = (): i32 => 0;
 ```
 
-```text
+```log
 Enum member `Role.Bad` is not valid UTF-8: a string enum's values are written to and matched against JSON, which is UTF-8
 ```
 
@@ -15284,7 +15284,7 @@ Enum member `Role.Bad` is not valid UTF-8: a string enum's values are written to
 
 The message of an error contains:
 
-```text
+```log
 …`: an enum value is not its string, so compare it with a member, such as `…
 ```
 
@@ -15302,7 +15302,7 @@ const isAdmin = (r: Role): boolean => r === "admin";
 export const test = (): i32 => (isAdmin(Role.Admin) ? 1 : 0);
 ```
 
-```text
+```log
 Cannot compare a `Role` with a string using `===`: an enum value is not its string, so compare it with a member, such as `Role.Admin`
 ```
 
@@ -15310,7 +15310,7 @@ Cannot compare a `Role` with a string using `===`: an enum value is not its stri
 
 The message of an error contains:
 
-```text
+```log
 …` is not a string: write `String(…
 ```
 
@@ -15329,7 +15329,7 @@ export const test = (): i32 => {
 };
 ```
 
-```text
+```log
 A `Role` is not a string: write `String(r)` for the member's string
 ```
 
@@ -15337,7 +15337,7 @@ A `Role` is not a string: write `String(r)` for the member's string
 
 The message of an error contains:
 
-```text
+```log
 …` is not one: write the member itself, such as `…
 ```
 
@@ -15355,7 +15355,7 @@ export const test = (): i32 => {
 };
 ```
 
-```text
+```log
 `"admin"` is a string, and a `Role` is not one: write the member itself, such as `Role.Admin`
 ```
 
@@ -15363,7 +15363,7 @@ export const test = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …: a table holds u8, u16, u32, i32, i64 or f64, the numbers whose bytes are their value
 ```
 
@@ -15371,7 +15371,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: its elements are constant data that nothing may write, and a `
 ```
 
@@ -15379,7 +15379,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` has no elements; a table holds at least one
 ```
 
@@ -15387,7 +15387,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … of constant table `
 ```
 
@@ -15395,7 +15395,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …` is a `declare class`, which C lays out with a pointer-wide slot per link, so it cannot implement `Compact`; drop the marker
 ```
 
@@ -15415,7 +15415,7 @@ export const main = (): number => {
 }
 ```
 
-```text
+```log
 `Clock` is a `declare class`, which C lays out with a pointer-wide slot per link, so it cannot implement `Compact`; drop the marker
 ```
 
@@ -15423,7 +15423,7 @@ export const main = (): number => {
 
 The message of an error contains:
 
-```text
+```log
 …`, whose links C would read as pointers; a `declare class` holds no object of a class that implements `Compact`
 ```
 
@@ -15448,7 +15448,7 @@ export const main = (): number => {
 }
 ```
 
-```text
+```log
 Field `cell` of `declare class` `Holder` holds the compact class `Cell`, whose links C would read as pointers; a `declare class` holds no object of a class that implements `Compact`
 ```
 
@@ -15456,7 +15456,7 @@ Field `cell` of `declare class` `Holder` holds the compact class `Cell`, whose l
 
 The message of an error contains:
 
-```text
+```log
 …`: the wipe reads a secret through a full pointer, so a class that holds one cannot implement `Compact`; keep the secret in a class of its own that does not
 ```
 
@@ -15485,7 +15485,7 @@ export const main = (): i32 => {
 }
 ```
 
-```text
+```log
 `Holder` implements `Compact` and holds the `Secret` field `k`: the wipe reads a secret through a full pointer, so a class that holds one cannot implement `Compact`; keep the secret in a class of its own that does not
 ```
 
@@ -15493,7 +15493,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 …` is generic, and a generic class cannot implement `Compact` in this version: its links would stay full pointers; drop the type parameters or the marker
 ```
 
@@ -15518,7 +15518,7 @@ export const main = (): i32 => {
 }
 ```
 
-```text
+```log
 `Gen` is generic, and a generic class cannot implement `Compact` in this version: its links would stay full pointers; drop the type parameters or the marker
 ```
 
@@ -15526,7 +15526,7 @@ export const main = (): i32 => {
 
 The message of an error contains:
 
-```text
+```log
 A `case` label of a `string` switch must be a string literal or a module constant (a label is compared without being run)
 ```
 
@@ -15534,7 +15534,7 @@ A `case` label of a `string` switch must be a string literal or a module constan
 
 The message of an error contains:
 
-```text
+```log
 ` is not compatible with its implementation: …
 ```
 
@@ -15542,7 +15542,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …): a call is held to the signatures written before the implementation, not to the implementation's own
 ```
 
@@ -15550,7 +15550,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` has overload signatures and cannot be described to C or Node
 ```
 
@@ -15558,7 +15558,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …can only be read as the left operand of `??`
 ```
 
@@ -15566,7 +15566,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …which has no `null` to stand for an omitted argument
 ```
 
@@ -15574,7 +15574,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: an opaque `declare class` is a C pointer, so like a `CPtr` it may only appear in a `declare function` signature or on a local bound to one
 ```
 
@@ -15582,7 +15582,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: an opaque `declare class` has no layout to build, so only a `declare function` that returns one can make it
 ```
 
@@ -15590,7 +15590,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: C keeps its fields, and only a `declare function` can read or change them
 ```
 
@@ -15598,7 +15598,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: an opaque `declare class` has no fields, so the `CPtr` is the value; declare the C function to return the class itself
 ```
 
@@ -15606,7 +15606,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `CountedBy` names the count of a buffer lent to C, so it is written only on a parameter of a `declare function`
 ```
 
@@ -15614,7 +15614,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `CountedBy` takes a buffer of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, and the name of its count parameter as a string literal, e.g. `CountedBy<u8[], "len">`
 ```
 
@@ -15622,7 +15622,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which is not one of its parameters
 ```
 
@@ -15630,7 +15630,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` names is a `u8`, `u16`, `u32` or `u64`, or a `declare class` whose one field is one
 ```
 
@@ -15638,7 +15638,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … is a fixed-length array, `Record<integer<0, Hi>, T>` for C's `T name[Hi + 1]`: its key must be `integer<0, Hi>`, a range from 0 with Hi below …
 ```
 
@@ -15646,7 +15646,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …, which has no C element layout: an element of a fixed-length array is i32, i64, u8, u16, u32, u64, f32 or f64
 ```
 
@@ -15654,7 +15654,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … is a fixed-length array embedded in its object, which a spread cannot copy, so set each element by index
 ```
 
@@ -15662,7 +15662,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `: a fixed-length array inside a `declare class` is written element by element (`
 ```
 
@@ -15670,7 +15670,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … elements inside a `declare class`: read and write it by index (`
 ```
 
@@ -15678,7 +15678,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … elements: its indices are 0 to …
 ```
 
@@ -15686,7 +15686,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` implements both `Compact` and `Wide`, which ask for its links to be 32-bit offsets and full pointers at once; keep one marker
 ```
 
@@ -15694,7 +15694,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` is not exported, but this class's initializers run in the module that builds it (export `
 ```
 
@@ -15702,7 +15702,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` again, which never ends (assign it in the constructor)
 ```
 
@@ -15710,7 +15710,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …a view `lend` borrows is its spawner's memory, lent only while the task runs…
 ```
 
@@ -15738,7 +15738,7 @@ export async function main(): Promise<i32> {
 }
 ```
 
-```text
+```log
 `task` runs as a spawned task, in a region of its own that is freed when it ends, and hands `lend(b)` to `refill`, which stores into it: a view `lend` borrows is its spawner's memory, lent only while the task runs, so the task may read it and copy out of it but may not write a pointer into it, grow it, or keep it past its end; copy what it needs out instead
 ```
 
@@ -15746,7 +15746,7 @@ export async function main(): Promise<i32> {
 
 The message of an error contains:
 
-```text
+```log
 ` takes u64 operands (convert with toU64), got …
 ```
 
@@ -15754,7 +15754,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …[]: the one count after a run is in elements, so every buffer of a run has the same element type; close the run with its count first
 ```
 
@@ -15767,7 +15767,7 @@ declare function blend(dst: f32[], mask: readonly u8[], n: u64): void
 export const main = (): i32 => 0
 ```
 
-```text
+```log
 Parameter `mask` of `declare function blend` is readonly u8[] in a run that `dst` opened as f32[]: the one count after a run is in elements, so every buffer of a run has the same element type; close the run with its count first
 ```
 
@@ -15775,7 +15775,7 @@ Parameter `mask` of `declare function blend` is readonly u8[] in a run that `dst
 
 The message of an error contains:
 
-```text
+```log
 … = p` as a statement at the top of the constructor, where `p` is a parameter of its type or a handle opened right there: any other write would drop a handle the object owns or own one twice
 ```
 
@@ -15818,7 +15818,7 @@ export const main = (): i32 => {
 }
 ```
 
-```text
+```log
 The field `slot` of handle class `Holder` owns a handle and is written only once, by `this.slot = p` as a statement at the top of the constructor, where `p` is a parameter of its type or a handle opened right there: any other write would drop a handle the object owns or own one twice
 ```
 
@@ -15826,7 +15826,7 @@ The field `slot` of handle class `Holder` owns a handle and is written only once
 
 The message of an error contains:
 
-```text
+```log
 …` opened as an argument of a `new` that takes ownership of it cannot be followed by an argument that may leave the function, as `.orReturn()` does: the handle is open by then and the object that would close it is never built; compute that argument first, into a `const`
 ```
 
@@ -15873,7 +15873,7 @@ export const main = (): i32 => {
 }
 ```
 
-```text
+```log
 A `Slot` opened as an argument of a `new` that takes ownership of it cannot be followed by an argument that may leave the function, as `.orReturn()` does: the handle is open by then and the object that would close it is never built; compute that argument first, into a `const`
 ```
 
@@ -15881,7 +15881,7 @@ A `Slot` opened as an argument of a `new` that takes ownership of it cannot be f
 
 The message of an error contains:
 
-```text
+```log
 …` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
 ```
 
@@ -15910,7 +15910,7 @@ export const main = (): i32 => {
 }
 ```
 
-```text
+```log
 Handle class `File` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports
 ```
 
@@ -15918,7 +15918,7 @@ Handle class `File` cannot cross an export of the entry module: the entry's expo
 
 The message of an error contains:
 
-```text
+```log
 …this call breaks `
 ```
 
@@ -15926,6 +15926,6 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 ` refuses this argument: …
 ```

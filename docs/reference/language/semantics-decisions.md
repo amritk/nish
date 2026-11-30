@@ -2407,7 +2407,7 @@ bracket out. The warnings name such a refusal only where they can also name a
 rewrite; this report names every one, on stderr, after the warnings (an
 excerpt of `tests/cases/explain_memory`):
 
-```
+```log
 tests/cases/explain_memory.ts:21:1: memory: `remember` keeps what it allocates until the memory of its caller is released, because the allocation on line 22 is stored into memory, where this analysis stops following it
 tests/cases/explain_memory.ts:43:20: memory: this loop's condition allocates on every pass, outside the scope a pass takes, and keeps it until `extra` returns
 tests/cases/explain_memory.ts:43:40: memory: this loop's update allocates on every pass, outside the scope a pass takes, and keeps it until `extra` returns

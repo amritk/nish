@@ -7568,7 +7568,10 @@ before code that may panic when those bytes matter.
 - **The write.** The constructor writes a native field once, as
   `this.file = g(...)` at its top level, with `g` a `declare function` and no
   exit before it (`_field_copy`, `_field_copy_twice`, `_field_copy_branch`,
-  `_field_copy_non_foreign`). It writes a field that owns another handle class
+  `_field_copy_non_foreign`). For a parent that may be `null`, the value may
+  be a conditional whose arms are each such a call or `null`,
+  `this.dev = i !== null ? dev_open(i) : null` (`ffi_handle_lent`,
+  `_field_copy_ternary`). It writes a field that owns another handle class
   once, as `this.child = c` at its top level, where `c` is a constructor
   parameter of that type or a handle opened right there (`new Child()` or a
   factory call), or `null` for a `Child | null` field: `` The field `child` of
@@ -7582,10 +7585,17 @@ before code that may panic when those bytes matter.
   of a `new` that takes ownership of it cannot be followed by an argument that
   may leave the function `` (`tests/link/reject_handle_sink_leave`).
 - **The read.** The pointer is read only as `this.file` inside a method of the
-  class, passed straight to a `declare function` or bound once to a `const`
-  (`_field_read_outside`, `_field_other_instance`, `_field_alias_copy`,
-  `_field_alias_let`, `_field_position`): `` The pointer `file` of handle class
-  `File` cannot be used here ``.
+  class, or in its constructor once an earlier statement wrote it, so a child
+  is opened from its parent's pointer (`_field_position_ctor`), or, in a
+  constructor or method of any class, as `f.file` of a `File` lent to a
+  parameter or held by `using`, which stays open until the body returns
+  (`ffi_handle_lent`, `_field_lent_escape`). It is passed straight to a
+  `declare function` or bound once to a `const`, which is passed straight to
+  one or compared with `null` (`_field_read_outside`, `_field_other_instance`,
+  `_field_alias_copy`, `_field_alias_let`, `_field_position`): `` The pointer
+  `file` of handle class `File` cannot be used here ``. The pointer of a
+  handle a field owns, `this.child.file`, is not read: the child's own methods
+  read it.
 - **The close.** `[Symbol.dispose](): void` is `close(this.file);` or
   `const p = this.file; if (p !== null) { close(p); }` for a `declare
   function` `close` of one parameter, once for each native field, the last
@@ -15080,7 +15090,7 @@ the policy does not grant is refused
 `dependencies` key grants a dependency its gated capabilities, as [a
 dependency's capabilities](#a-dependencys-capabilities) says (NL3041, NL3042):
 
-```text
+```log
 main.ts:6:36: error: `main` reaches `net`, which the capability policy does not grant (the root package's `deny`); the chain that reaches it: main.ts:6:36 calls dial, client.ts:5:10 calls netAddress
 ```
 
@@ -15151,7 +15161,7 @@ without one ([wp40-dependency-capabilities.md](wp40-dependency-capabilities.md))
 A dependency that reaches one it is not granted is refused (NL2576), in the
 dependency, naming the package, the capability and the function:
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which the root package does not grant it; grant it with "nish": { "capabilities": { "dependencies": { "pkg_http": ["net"] } } } — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -15211,7 +15221,7 @@ without one grants the capability whole, as before:
   `readFileSync`, `writeFileSync`, `spawnSync` or `netAddress` outside its
   grant is refused (NL2594), at the literal:
 
-  ```text
+  ```log
   node_modules/pkg_conf/src/index.ts:2:38: error: the dependency `pkg_conf` hands `readFileSync` "/etc/passwd", which its `fs.read` grant does not cover: it is granted fs.read=data; name it in the grant, or grant `fs.read` whole
   ```
 
@@ -15271,7 +15281,7 @@ file exists, every build is held to it:
 A dependency that reaches a capability its row does not record is refused
 (NL2577), in the dependency, with the same witness chain as NL2576:
 
-```text
+```log
 node_modules/pkg_http/src/index.ts:6:10: error: the dependency `pkg_http` reaches `net` through `dial`, which `nish-capabilities.lock.json` does not record for it; review the chain, then record it with `--update-capability-lock` — the chain that reaches it: node_modules/pkg_http/src/index.ts:6:10 calls netAddress
 ```
 
@@ -15330,7 +15340,7 @@ wasm32 and in the `--emit-ts` reading under Node
   without the flag lets `strtod` read 8 (`deterministic_parse`). Every decimal
   spelling already agreed: glibc, musl and Node round them all correctly.
 
-```text
+```log
 main.ts:2:15: error: `main` reaches `clock`, which `--deterministic` refuses: the clock and the random source answer differently on every run; the chain that reaches it: main.ts:2:15 calls Date.now
 ```
 
@@ -17908,7 +17918,7 @@ bracket out. The warnings name such a refusal only where they can also name a
 rewrite; this report names every one, on stderr, after the warnings (an
 excerpt of `tests/cases/explain_memory`):
 
-```
+```log
 tests/cases/explain_memory.ts:21:1: memory: `remember` keeps what it allocates until the memory of its caller is released, because the allocation on line 22 is stored into memory, where this analysis stops following it
 tests/cases/explain_memory.ts:43:20: memory: this loop's condition allocates on every pass, outside the scope a pass takes, and keeps it until `extra` returns
 tests/cases/explain_memory.ts:43:40: memory: this loop's update allocates on every pass, outside the scope a pass takes, and keeps it until `extra` returns
