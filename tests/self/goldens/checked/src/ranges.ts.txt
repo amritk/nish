@@ -183,7 +183,7 @@ function takesExitFacts(body: RangeBody): boolean -> @takesExitFacts
   stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig (const)
   local +1:9 role: boolean (const)
-  callee +1:75 isPrivateMethod -> @isPrivateMethod
+  callee +2:83 isPrivateMethod -> @isPrivateMethod
   callee +9:6 FunctionSig.isAsync -> @FunctionSig.isAsync
   callee +11:6 FunctionSig.foreign -> @FunctionSig.foreign
   callee +12:5 FunctionSig.definedIn -> @FunctionSig.definedIn
