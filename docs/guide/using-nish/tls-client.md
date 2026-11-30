@@ -24,10 +24,10 @@ so resolve a name first with [`nish/net/dns`](networking.md#names-nishnetdns).
 `serverName` is what the server is checked against and is sent as SNI unless
 it is an IP literal; it is always yours, never taken from the address.
 
-Most examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): they call TLS code
-in the standard library that keeps panic sites no proof removes yet. Their
-own code builds under the default: the first one tests each byte count
+The first example on this page builds with
+[`--allow-panics`](cli.md#asking-what-a-program-can-do): it calls TLS code
+in the standard library that keeps panic sites no proof removes yet. Its
+own code builds under the default: it tests each byte count
 against the room it gave the read, and its total against a limit, before it
 adds them up. The library calls will build under it once the standard
 library is made panic-free.
@@ -212,8 +212,7 @@ that decision the way `TlsTcpClient` does: the signature under the leaf's
 key, then the chain to a root in `trust` for the server's name at `nowMs`,
 and the verdict sent. Use it unless you have your own check.
 
-<!-- allow-panics: calls `std/net/tls/verify.ts` code that reaches `std/crypto/sha256.ts`, `std/crypto/sha512.ts` and `std/crypto/x509.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client";
 import { TlsClientTrust, tlsClientAuthenticate } from "nish/net/tls/verify";
