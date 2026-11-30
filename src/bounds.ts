@@ -6751,9 +6751,6 @@ const conjunctsOf = (expr: Node, out: Node[]): void => {
  */
 const passBound = (walk: BoundsWalk, state: State, loop: Node, effects: Effects): i64 => {
   const ctx = walk.ctx
-  if (loop.kind === NodeKind.While && containsKind(loop.children[1], NodeKind.Continue)) {
-    return toI64(-1)
-  }
   const conjuncts: Node[] = []
   conjunctsOf(loopCondition(loop), conjuncts)
   let best = toI64(-1)
@@ -6768,7 +6765,7 @@ const passBound = (walk: BoundsWalk, state: State, loop: Node, effects: Effects)
     const steps =
       loop.kind === NodeKind.For
         ? stepsByOne(ctx, loop.children[2], i)
-        : stepsEveryPass(ctx, loop.children[1], i)
+        : stepsEveryPass(ctx, loopBody(loop), i) && !containsKind(loopBody(loop), NodeKind.Continue)
     if (!steps || contains(effects.clobbered, i) || contains(effects.decremented, i)) {
       continue
     }
@@ -7027,6 +7024,7 @@ const accumulatedRange = (state: State, a: Accumulator, passes: i64, out: Fact[]
   if (lo >= toI64(0) && lo < I32_MAX) {
     out.push(new Fact(FACT_MIN_VALUE, a.v, null, toI32(lo)))
   }
+  // `hi + 1` must fit an `i32`: a local at most `I32_MAX - 1` is below `I32_MAX`.
   if (hi >= toI64(0) && hi < I32_MAX) {
     out.push(new Fact(FACT_MAX_INDEX, a.v, null, toI32(hi) + 1))
   }
