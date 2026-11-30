@@ -315,7 +315,8 @@ export const main = (): i32 => {
   router.use(admin, auth);
   router.use(home, log);
   router.use(admin, log);
-  router.use(router.notFound(), log);
+  const missing = router.notFound();
+  router.use(missing, log);
   console.log(`${router.steps(home.id)} ${router.steps(admin.id)} ${router.steps(ROUTER_NOT_FOUND)}`);
   return 0;
 };
