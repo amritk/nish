@@ -18,10 +18,12 @@ import {
 import { Secret, wipe } from "nish:secret";
 import { x509DrawP256Key, x509MintSelfSignedDrawn } from "nish/crypto/x509-random";
 
-const priv: Secret<u8[]> = x509DrawP256Key();
-const der: u8[] | null = x509MintSelfSignedDrawn(priv, "localhost", toI64(Date.now()), 14);
-// ... present `der` and sign the handshake with `priv` ...
-wipe(priv);
+const priv: Secret<u8[]> | null = x509DrawP256Key();  // null: the source failed
+if (priv !== null) {
+  const der: u8[] | null = x509MintSelfSignedDrawn(priv, "localhost", toI64(Date.now()), 14);
+  // ... present `der` and sign the handshake with `priv` ...
+  wipe(priv);
+}
 ```
 
 </scalar-code-group>
@@ -30,19 +32,19 @@ wipe(priv);
 
 <scalar-card title="x509​Draw​P256​Key" icon="phosphor/regular/function" href="#x509drawp256key">
 
-A fresh P-256 private key: `P256_SCALAR_SIZE` bytes from `crypto.getRandomValues`, drawn again until they hold a scalar in [1, n), which `p256PublicKey` is the test of.
+A fresh P-256 private key: `P256_SCALAR_SIZE` bytes from `crypto.tryGetRandomValues`, drawn again until they hold a scalar in [1, n), which `p256PublicKey` is the test of.
 
 </scalar-card>
 
 <scalar-card title="x509​Draw​Serial" icon="phosphor/regular/function" href="#x509drawserial">
 
-A fresh serial number for `x509MintSelfSigned`: `X509_MAX_SERIAL` (20) bytes from `crypto.getRandomValues` with the first one's top two bits set to `01`, so the INTEGER is positive, never zero, and always twenty octets long — 158 random bits, past the 64 the CA/Browser Forum asks of a serial.
+A fresh serial number for `x509MintSelfSigned`: `X509_MAX_SERIAL` (20) bytes from `crypto.tryGetRandomValues` with the first one's top two bits set to `01`, so the INTEGER is positive, never zero, and always twenty octets long — 158 random bits, past the 64 the CA/Browser Forum asks of a serial.
 
 </scalar-card>
 
 <scalar-card title="x509​Mint​Self​Signed​Drawn" icon="phosphor/regular/function" href="#x509mintselfsigneddrawn">
 
-`x509MintSelfSigned(priv, commonName, notBeforeMs, days, x509DrawSerial())`: the self-signed certificate with a serial drawn here, `null` for everything the mint answers `null` for.
+`x509MintSelfSigned(priv, commonName, notBeforeMs, days, x509DrawSerial())`: the self-signed certificate with a serial drawn here, `null` for everything the mint answers `null` for, and `null` when the serial cannot be drawn.
 
 </scalar-card>
 
@@ -50,7 +52,7 @@ A fresh serial number for `x509MintSelfSigned`: `X509_MAX_SERIAL` (20) bytes fro
 
 <scalar-detail title="Native only">
 
-Every function here reaches `crypto.getRandomValues`, so a
+Every function here reaches `crypto.tryGetRandomValues`, so a
 program that imports this module does not compile for wasm32, which has no
 entropy to reach. That is why it is a module of its own: `nish/crypto/x509`
 takes the key and the serial as arguments and imports nothing from here, so
@@ -64,37 +66,40 @@ a wasm32 program can still parse, verify and mint with bytes it was handed
 ### x509DrawP256Key
 
 A fresh P-256 private key: `P256_SCALAR_SIZE` bytes from
-`crypto.getRandomValues`, drawn again until they hold a scalar in [1, n),
+`crypto.tryGetRandomValues`, drawn again until they hold a scalar in [1, n),
 which `p256PublicKey` is the test of. Rejection rather than reduction mod n,
 so every key is equally likely; a draw is refused with odds below 2^-32. A
 refused draw is wiped before the next, and the caller wipes the one
-returned.
+returned. A source that fails answers `null`; the partial draw is wiped
+first, and no weaker key is made in its place.
 
 ```ts
-const x509DrawP256Key: () => Secret<u8[]>
+const x509DrawP256Key: () => Secret<u8[]> | null
 ```
 
-<scalar-field name="returns" type="Secret&lt;u8[]&gt;">
+<scalar-field name="returns" type="Secret&lt;u8[]&gt; | null">
 
-The 32-byte scalar, big-endian, in a new `Secret` the caller owns and wipes.
+The 32-byte scalar, big-endian, in a new `Secret` the caller owns and wipes,
+  or `null` when the operating system gave no randomness.
 
 </scalar-field>
 
 ### x509DrawSerial
 
 A fresh serial number for `x509MintSelfSigned`: `X509_MAX_SERIAL` (20) bytes
-from `crypto.getRandomValues` with the first one's top two bits set to `01`,
+from `crypto.tryGetRandomValues` with the first one's top two bits set to `01`,
 so the INTEGER is positive, never zero, and always twenty octets long — 158
 random bits, past the 64 the CA/Browser Forum asks of a serial. A serial is
 public, written into the certificate, so it is a plain array.
 
 ```ts
-const x509DrawSerial: () => u8[]
+const x509DrawSerial: () => u8[] | null
 ```
 
-<scalar-field name="returns" type="u8[]">
+<scalar-field name="returns" type="u8[] | null">
 
-The 20 serial octets, big-endian, in a fresh array.
+The 20 serial octets, big-endian, in a fresh array, or `null` when
+  the operating system gave no randomness.
 
 </scalar-field>
 
@@ -102,7 +107,7 @@ The 20 serial octets, big-endian, in a fresh array.
 
 `x509MintSelfSigned(priv, commonName, notBeforeMs, days, x509DrawSerial())`:
 the self-signed certificate with a serial drawn here, `null` for everything
-the mint answers `null` for. The key stays the caller's, since the server
+the mint answers `null` for, and `null` when the serial cannot be drawn. The key stays the caller's, since the server
 that presents the certificate signs its handshakes with it; draw one with
 `x509DrawP256Key`.
 

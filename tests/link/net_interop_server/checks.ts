@@ -11,7 +11,7 @@
 // configuration (`rebind.ts`).
 import { Secret, secret, wipe } from "nish:secret";
 import { Suite } from "nish/testing";
-import { tlsTicketKeyDraw } from "nish/net/tls/ticket";
+import { TlsTicketKeyInfo, tlsTicketKeyDraw } from "nish/net/tls/ticket";
 import { x509ParseCertificate } from "nish/crypto/x509";
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame";
 import {
@@ -47,6 +47,24 @@ import { H2TlsClient, QuicClient, WsClient, h3Answer } from "./client";
 import { parseServe, serve } from "./cli";
 import { certificateHash, loadChain, loadKey, mintCertificate, mintKey } from "./identity";
 import { InteropOptions, InteropServer, poolSlots, supportedTestcase } from "./server";
+
+/** A ticket key drawn now; these checks run where the source works, so a failure is a bug here. */
+const drawnTicketKey = (info: TlsTicketKeyInfo): Secret<u8[]> => {
+  const key: Secret<u8[]> | null = tlsTicketKeyDraw(info, monotonicNanos());
+  if (key === null) {
+    panic("tlsTicketKeyDraw: the source failed");
+  }
+  return key;
+};
+
+/** One `rotateTickets` turn now, as `drawnTicketKey` is one draw. */
+const rotated = (server: InteropServer): Secret<u8[]> => {
+  const key: Secret<u8[]> | null = server.h2.rotateTickets(monotonicNanos());
+  if (key === null) {
+    panic("rotateTickets: the source failed");
+  }
+  return key;
+};
 
 /** The file the checks ask for, and what it holds. */
 export const FILE: string = "/hello.txt";
@@ -266,7 +284,7 @@ const resumptionChecks = (t: Suite): void => {
   const key: Secret<u8[]> = secret(leafPrivate());
   const server = new InteropServer(options, [leafCertificate()]);
   server.h2.enableTickets();
-  const old: Secret<u8[]> = tlsTicketKeyDraw(server.h2.currentInfo, monotonicNanos());
+  const old: Secret<u8[]> = drawnTicketKey(server.h2.currentInfo);
   server.h2.previousInfo.copyFrom(server.h2.currentInfo);
   const port: i32 = server.h2.port;
 
@@ -298,13 +316,13 @@ const resumptionChecks = (t: Suite): void => {
   // register's. `replay`'s and `spare`'s were sealed under the first key.
   const spare = new H2TlsClient(server);
   t.ok("a second full handshake under the first key is issued a ticket", spare.resume(port, key, null, old, old) && !spare.resumed && spare.verified && spare.ticket.ok);
-  const kept: Secret<u8[]> = server.h2.rotateTickets(monotonicNanos());
+  const kept: Secret<u8[]> = rotated(server);
   const turned = new H2TlsClient(server);
   t.ok("after one rotation turn, a ticket sealed under the first key resumes under the previous one", turned.resume(port, key, replay.ticket, kept, old) && turned.resumed && turned.verified);
   const issued = new H2TlsClient(server);
   t.ok("and a full handshake after it is issued a ticket sealed under the second key", issued.resume(port, key, null, kept, old) && !issued.resumed && issued.verified && issued.ticket.ok);
   wipe(old);
-  const fresh: Secret<u8[]> = server.h2.rotateTickets(monotonicNanos());
+  const fresh: Secret<u8[]> = rotated(server);
   const retired = new H2TlsClient(server);
   t.ok("after the second turn, a ticket sealed under the first key falls back to a full handshake", retired.resume(port, key, spare.ticket, fresh, kept) && !retired.resumed && retired.verified);
   const later = new H2TlsClient(server);

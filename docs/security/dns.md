@@ -240,9 +240,14 @@ counted as malformed`, `notimp: fails the server too`).
 **The ID and the source port vary** (DNS-1). Each send carries the ID the
 caller gives `nextOutgoing`, a TCP retry a new one (`udp: the A query carries
 the ID it was drawn with`, `udp: the AAAA query carries its own`, `tc: with a
-new ID`); `DnsClient` draws it from `crypto.getRandomValues` and opens every
+new ID`); `DnsClient` draws it from `crypto.tryGetRandomValues` and opens every
 UDP try on a fresh, kernel-chosen port (`vary: IDs differ between queries`,
-`vary: source ports differ between queries`). The core takes the ID rather than
+`vary: source ports differ between queries`). When the operating system gives
+no ID, nothing is sent: the try fails the lookup at once with
+`DNS_RESOLVE_NO_ANSWER`, rather than exiting the process or sending a
+predictable ID (#2559; `tests/run.js`, "std_dns_caps: with getrandom refused,
+dnsLookupWith sends no query and answers DNS_RESOLVE_NO_ANSWER at once, exit
+0", which fails with the draw's check removed). The core takes the ID rather than
 drawing it so that it compiles on `wasm32`, where the random source is the
 host's.
 
@@ -384,7 +389,7 @@ sites the prover discharges:
 | File | Before | After | What is left |
 | --- | --- | --- | --- |
 | `std/net/dns-message.ts` | 80 | 4 | the four explicit panics on the caller's arguments |
-| `std/net/dns.ts` | 55 | 7 | four explicit panics; `crypto.getRandomValues`'s exit; the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, which the socket builtins check at run time (the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
+| `std/net/dns.ts` | 55 | 5 | three explicit panics (`tests/std-panics.json` counts `"panic": 3, "slice": 2`); `crypto.getRandomValues`'s exit, gone since #2559, which draws the ID with `crypto.tryGetRandomValues` (`tests/std-panics.json` no longer counts an `io-exit` in the file); the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, which the socket builtins check at run time (the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
 | `std/net/dns-resolver.ts` | 232 | 12 | eleven explicit panics; one overflow, gone since WP82 S9 (below) |
 | `std/net/dns-config.ts` | 117 | 21 | explicit panics on the caller's arguments |
 

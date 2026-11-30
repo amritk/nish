@@ -5,7 +5,7 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 457,
+  "total": 448,
   "explicit": {
     "kept": 205,
     "toFix": 7
@@ -23,9 +23,6 @@
     "std/crypto/base64url.ts": {
       "panic": 7
     },
-    "std/crypto/x509-random.ts": {
-      "io-exit": 2
-    },
     "std/json-typed.ts": {
       "slice": 1
     },
@@ -42,12 +39,8 @@
       "panic": 10
     },
     "std/net/dns.ts": {
-      "io-exit": 1,
       "panic": 3,
       "slice": 2
-    },
-    "std/net/fetch.ts": {
-      "io-exit": 3
     },
     "std/net/grpc.ts": {
       "overflow": 2,
@@ -128,14 +121,10 @@
       "window": 2
     },
     "std/net/tls-tcp.ts": {
-      "io-exit": 3,
       "slice": 4
     },
     "std/net/tls.ts": {
-      "io-exit": 1
-    },
-    "std/net/tls/ticket.ts": {
-      "io-exit": 3
+      "index": 4
     },
     "std/net/upstream.ts": {
       "panic": 4,
@@ -969,7 +958,7 @@
       "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
       "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
     ],
-    "total": 388,
+    "total": 379,
     "modules": {
       "std/cli-flags.ts": {
         "panic": 9
@@ -979,9 +968,6 @@
       },
       "std/crypto/base64url.ts": {
         "panic": 7
-      },
-      "std/crypto/x509-random.ts": {
-        "io-exit": 2
       },
       "std/json-typed.ts": {
         "slice": 1
@@ -999,12 +985,8 @@
         "panic": 10
       },
       "std/net/dns.ts": {
-        "io-exit": 1,
         "panic": 3,
         "slice": 2
-      },
-      "std/net/fetch.ts": {
-        "io-exit": 3
       },
       "std/net/grpc.ts": {
         "overflow": 2,
@@ -1070,14 +1052,10 @@
         "window": 2
       },
       "std/net/tls-tcp.ts": {
-        "io-exit": 3,
         "slice": 4
       },
       "std/net/tls.ts": {
-        "io-exit": 1
-      },
-      "std/net/tls/ticket.ts": {
-        "io-exit": 3
+        "index": 4
       },
       "std/net/upstream.ts": {
         "panic": 4,

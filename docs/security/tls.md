@@ -1445,18 +1445,46 @@ interop server does not.
   a leaked key opens holds either way: 14 hours of awake time, longer in wall
   time only by the time the machine slept.
 - **Rotation.** The program holds at most two keys, current and previous, in
-  locals. `tlsTicketKeyDraw(info, now): Secret<u8[]>` draws a fresh key and
-  id with `crypto.getRandomValues`, moves the key into a `Secret`, fills
-  `info` (new id, `now`, a count of 0) and returns the key;
+  locals. `tlsTicketKeyDraw(info, now): Secret<u8[]> | null` draws a fresh
+  id and key with `crypto.tryGetRandomValues`, moves the key into a `Secret`,
+  fills `info` (new id, `now`, a count of 0) and returns the key. When the
+  operating system gives no randomness it answers `null` and leaves `info`
+  as it was, its id, time and count, so the caller can keep its current key
+  (#2559); `tlsTicketSeal` answers 0, no ticket, when its nonce cannot be
+  drawn, and `TlsRecordServer.issue` answers `false`, sealing and sending
+  none and leaving the key's count as it was, when its age obfuscation
+  cannot be, which it draws before the seal. A `TlsTcpClient` whose client
+  random or key shares cannot be drawn fails before it dials, `failure()`
+  `TLS_TCP_NO_ENTROPY`: no connection reaches the listener it was aimed at.
+  `tests/run.js`, "net_tls_ticket: with getrandom refused, tlsTicketKeyDraw
+  answers null with its info untouched and tlsTicketSeal answers 0, exit 0"
+  and "net_tls_resume: with getrandom refused, TlsRecordServer.issue answers
+  false with nothing sealed or sent, TlsTcpClient fails with
+  TLS_TCP_NO_ENTROPY and dials nothing, and fetchSync and fetch fail with
+  HTTP_E_TLS having sent no byte, exit 0", run each route under a seccomp filter that
+  refuses `getrandom` (all but the 16-octet draws, the map seed's and a key
+  id's, and for `net_tls_resume` the 12-octet seal nonce, so `issue`'s
+  4-octet age draw is the one refused); each fails with its route's check
+  removed. `net_tls_resume` prints what each property needs: `issue`'s
+  answer, whether it left bytes to send, the key's sealed count, and how
+  many connections its listener took, so letting the age draw fall through
+  to the seal fails it (`issue` answers true and sends), and so does
+  dropping the constructor's `abort()` and `return` together (the client
+  dials: 3 connections, not 2). The `return` alone is backed by `abort()`,
+  whose failed state the next guard also returns on.
   `tlsTicketKeyDue(info, now): boolean` says when the current key should be
   replaced.
 
   The turn itself is the caller's, because a function hands back at
   most one `Secret` and may not reassign a borrowed one (NL2429, NL2442,
-  NL2444): `wipe(previous)` if there is one, `previous = current`, copy the
-  current record into the previous one, then
-  `current = tlsTicketKeyDraw(currentInfo, now)`. A program written that way
-  compiles under `nish:secret` today. The interop server rotates that way.
+  NL2444): draw into a fresh record first, and only on a key `wipe(previous)`
+  if there is one, `previous = current`, copy the current record into the
+  previous one and the fresh one into the current, then `current` is the
+  drawn key. A program written that way compiles under `nish:secret` today.
+  The interop server rotates that way (`rotateTickets` in
+  `tests/link/net_interop_server/h2.ts`), and read from its code, a refused
+  draw moves neither record and the still-due current key is tried again next
+  turn; no check refuses the server's draw, so this is untested.
 - **A ticket under a retired or unknown key** fails to open — its key id
   names neither key — and the client gets a full handshake (§4.2.11: unknown
   PSKs SHOULD be ignored). So does every ticket after the process restarts,
