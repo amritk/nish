@@ -5944,7 +5944,10 @@ before code that may panic when those bytes matter.
 - **The write.** The constructor writes a native field once, as
   `this.file = g(...)` at its top level, with `g` a `declare function` and no
   exit before it (`_field_copy`, `_field_copy_twice`, `_field_copy_branch`,
-  `_field_copy_non_foreign`). It writes a field that owns another handle class
+  `_field_copy_non_foreign`). For a parent that may be `null`, the value may
+  be a conditional whose arms are each such a call or `null`,
+  `this.dev = i !== null ? dev_open(i) : null` (`ffi_handle_lent`,
+  `_field_copy_ternary`). It writes a field that owns another handle class
   once, as `this.child = c` at its top level, where `c` is a constructor
   parameter of that type or a handle opened right there (`new Child()` or a
   factory call), or `null` for a `Child | null` field: `` The field `child` of
@@ -5958,10 +5961,17 @@ before code that may panic when those bytes matter.
   of a `new` that takes ownership of it cannot be followed by an argument that
   may leave the function `` (`tests/link/reject_handle_sink_leave`).
 - **The read.** The pointer is read only as `this.file` inside a method of the
-  class, passed straight to a `declare function` or bound once to a `const`
-  (`_field_read_outside`, `_field_other_instance`, `_field_alias_copy`,
-  `_field_alias_let`, `_field_position`): `` The pointer `file` of handle class
-  `File` cannot be used here ``.
+  class, or in its constructor once an earlier statement wrote it, so a child
+  is opened from its parent's pointer (`_field_position_ctor`), or, in a
+  constructor or method of any class, as `f.file` of a `File` lent to a
+  parameter or held by `using`, which stays open until the body returns
+  (`ffi_handle_lent`, `_field_lent_escape`). It is passed straight to a
+  `declare function` or bound once to a `const`, which is passed straight to
+  one or compared with `null` (`_field_read_outside`, `_field_other_instance`,
+  `_field_alias_copy`, `_field_alias_let`, `_field_position`): `` The pointer
+  `file` of handle class `File` cannot be used here ``. The pointer of a
+  handle a field owns, `this.child.file`, is not read: the child's own methods
+  read it.
 - **The close.** `[Symbol.dispose](): void` is `close(this.file);` or
   `const p = this.file; if (p !== null) { close(p); }` for a `declare
   function` `close` of one parameter, once for each native field, the last

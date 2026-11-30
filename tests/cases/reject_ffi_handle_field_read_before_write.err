@@ -1,0 +1,1 @@
+Field `root` is read before it is assigned in the constructor of `Chain`
