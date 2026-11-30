@@ -1,0 +1,1 @@
+main.ts:14:33: error: this call breaks `deflate`'s contract: `level > 9` holds for `level = 12`

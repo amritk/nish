@@ -50,11 +50,12 @@ export class Taken {
       h.wait(toI32(1))
       turns += 1
     }
-    if (!h.ready()) {
+    const req: HttpRequest | null = h.take()
+    if (req === null) {
       panic("no request")
     }
     this.h = h
-    this.req = h.take()
+    this.req = req
     this.client = client
   }
 }

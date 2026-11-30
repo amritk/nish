@@ -682,20 +682,38 @@ export interface QuicServerConfig {
 }
 
 /**
- * Panics, with the pair in the message, unless `config`'s worker fields are
- * both unset (`workerIndex` -1 and `workerCount` 0) or name a worker of a
- * steered group (0 <= k < N <= 255). `QuicListener` calls it when it is built,
- * before it reads a datagram, so an `Http3Server` panics through its listener.
+ * Why `config`'s worker fields are not a pair a server can run under, or ""
+ * when they are both unset (`workerIndex` -1 and `workerCount` 0) or name a
+ * worker of a steered group (0 <= k < N <= 255). A caller that ran it and
+ * left on a fault has made `quicWorkerCheck`'s check (the fault contract,
+ * `src/fault-contract.ts`).
+ *
+ * @param config The configuration whose `workerIndex` and `workerCount` are read.
+ * @returns "" for a valid pair, else the message naming it.
+ */
+export const quicWorkerFault = (config: QuicServerConfig): string => {
+  const k: i32 = config.workerIndex
+  const n: i32 = config.workerCount
+  if ((k === -1 && n === 0) || (k >= 0 && k < n && n <= QUIC_WORKER_MAX)) {
+    return ""
+  }
+  return `nish/net/quic: workerIndex ${k} and workerCount ${n}, not 0 <= k < n <= ${QUIC_WORKER_MAX}`
+}
+
+/**
+ * Panics, with the pair in the message, when `quicWorkerFault` finds one.
+ * `QuicListener` calls it when it is built, before it reads a datagram, so
+ * an `Http3Server` panics through its listener; a caller that ran
+ * `quicWorkerFault` on the same configuration and left on a fault has
+ * proved it cannot.
  *
  * @param config The configuration whose `workerIndex` and `workerCount` are checked.
  */
 export const quicWorkerCheck = (config: QuicServerConfig): void => {
-  const k: i32 = config.workerIndex
-  const n: i32 = config.workerCount
-  if ((k === -1 && n === 0) || (k >= 0 && k < n && n <= QUIC_WORKER_MAX)) {
-    return
+  const fault: string = quicWorkerFault(config)
+  if (fault.length > 0) {
+    panic(fault)
   }
-  panic(`nish/net/quic: workerIndex ${k} and workerCount ${n}, not 0 <= k < n <= ${QUIC_WORKER_MAX}`)
 }
 
 /**
@@ -1424,6 +1442,8 @@ export const quicStatelessResetToken = (key: u8[], cid: u8[]): u8[] => {
  * @param length The ID's length in bytes, at most 20: the caller's to keep, as nothing checks it.
  * @param out Where the 16-byte token goes; bytes that would fall past its end are not written.
  * @param outAt Where in `out` the token starts.
+ * @returns `true` once the token is written; `false`, writing nothing, when
+ *   `cid[at .. at + length)` lies outside `cid`.
  */
 export const quicConnResetTokenInto = (
   mac: HmacSha256Scratch,
@@ -1433,12 +1453,17 @@ export const quicConnResetTokenInto = (
   length: i32,
   out: u8[],
   outAt: i32
-): void => {
+): boolean => {
   using _scope = arena()
   const tag: u8[] = new Array<u8>(32)
-  mac.begin(key, QUIC_CONN_FROM, toI32(key.length))
-  mac.update(cid, at, length)
-  mac.finishInto(tag, QUIC_CONN_FROM)
+  if (
+    !mac.begin(key, QUIC_CONN_FROM, toI32(key.length)) ||
+    !mac.update(cid, at, length) ||
+    !mac.finishInto(tag, QUIC_CONN_FROM)
+  ) {
+    mac.wipe()
+    return false
+  }
   for (let k: i32 = 0; k < QUIC_RESET_TOKEN_SIZE && k < toI32(tag.length); k += 1) {
     const i: i32 = quicConnAt(outAt, k, toI32(out.length))
     if (i < 0 || i >= toI32(out.length)) {
@@ -1448,6 +1473,7 @@ export const quicConnResetTokenInto = (
   }
   secureZero(tag)
   mac.wipe()
+  return true
 }
 
 /** `base + k` when it indexes an array of `length` elements, else -1; the sum is taken in `i64`, so it cannot overflow. */
@@ -1457,22 +1483,19 @@ const quicConnAt = (base: i32, k: i32, length: i32): i32 => {
 }
 
 /**
- * A new array of `count` zero bytes: none for a count of 0 or less. A count
- * that fits a `u16` is sized at once; a larger one is pushed byte by byte,
- * so no `i32` length is computed for `new Array`.
+ * A new array of `count` zero bytes: none for a count of 0 or less, or for
+ * one past an `i32`, which no array can hold. One allocation, its length
+ * proven by the guards.
  */
 const quicConnBytes = (count: i64): u8[] => {
-  if (count <= 0) {
+  if (count <= 0 || count > 2147483647) {
     return []
   }
-  if (count <= 65535) {
-    return new Array<u8>(toU16(count))
+  const n: i32 = toI32(count)
+  if (n <= 0) {
+    return []
   }
-  const out: u8[] = []
-  while (toI64(out.length) < count) {
-    out.push(toU8(0))
-  }
-  return out
+  return new Array<u8>(n)
 }
 
 /**
@@ -3940,6 +3963,8 @@ export class QuicConnection {
       counter[k] = toU8(toI32((sequence >> (toI64(7 - k) * 8)) & 255))
     }
     const tag: u8[] = new Array<u8>(32)
+    // Every window is a whole array (the seed, the 8-byte counter, the
+    // 32-byte tag), so none of the three answers `false`.
     mac.begin(this.cidSeed, QUIC_CONN_FROM, toI32(this.cidSeed.length))
     mac.update(counter, QUIC_CONN_FROM, toI32(counter.length))
     mac.finishInto(tag, QUIC_CONN_FROM)

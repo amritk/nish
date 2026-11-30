@@ -86,15 +86,26 @@ fixed or open in the index.
 `add`'s refusals are the program's, not the attacker's, and are listed under
 the properties below.
 
-**`routerOutside` and `routerNoRoute` still panic for every caller**
-(#2296). Each is a bare `panic` a check in `match` or `paramCount` reaches,
-not the window guard shape the checker reads as a contract a caller proves
-([`window`](../reference/language/semantics-decisions.md#panic-sites)), so a program that calls `match` or
-`paramCount` reaches `std/net/router.ts:1290:3` and `1304:5` and builds with
-`--allow-panics`. A window contract read on a `start`/`end` pair rather than
-`off`/`len` would prove `match`'s `enter` checks where `match`'s callers have
-checked the range; #2296's caller stage does not add it. Untested: these two routes were read from `--emit-panics`
-on `examples/http-app/main.ts` and are pinned by no check.
+**`routerOutside` still panics for every caller of `match`** (#2296). It is
+a bare `panic` a check in `match` reaches, not the window guard shape the
+checker reads as a contract a caller proves
+([`window`](../reference/language/semantics-decisions.md#panic-sites)), so a
+program that calls `match` builds with `--allow-panics`. A window contract
+read on a `start`/`end` pair rather than `off`/`len` would prove it; no stage
+adds it yet. Untested: this route was read from `--emit-panics` on
+`examples/http-app/main.ts` and is pinned by no check. `routerNoRoute` is gone
+(#2399). `paramCount` and `use` take the `RouteHandle` that `addRoute`
+answers (#2535), so a bare `i32` route is a type error at build time
+(``link/net_router_param_count_refused: rejected with "main.ts:15:36: error: Argument 1 of `Router.paramCount`: expected RouteHandle, got i32"``,
+``link/net_router_use_unknown: rejected with "main.ts:11:47: error: Argument 1 of `Router.use`: expected RouteHandle, got i32"``).
+A handle made for an index past the table, or another router's handle,
+answers -1 from `paramCount` and `false` from `use`
+(`link/net_http_direct_strict: exits with 0 and stdout matches expected.out`,
+its `past the table: -1 false` and `another router's: -1 false` lines);
+`tryParamCount` takes an index and answers -1 for one the table does not
+hold. `use` answers `false` for a step `step()` has not handed out, and a
+constant step of 31 or more is refused at build time
+(``link/net_router_use_step_refused: rejected with "main.ts:14:18: error: this call breaks `Router.use`'s contract: `step >= 31` holds for `step = 40`"``).
 
 ## Properties verified
 

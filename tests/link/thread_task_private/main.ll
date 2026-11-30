@@ -129,60 +129,55 @@ for.body:
 
 if.then:
   %33 = load i32, i32* %count.addr, align 4
-  %34 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %33, i32 1)
-  %35 = extractvalue { i32, i1 } %34, 0
-  %36 = extractvalue { i32, i1 } %34, 1
-  br i1 %36, label %ovf.fail, label %ovf.ok
+  %34 = add nsw i32 %33, 1
+  store i32 %34, i32* %count.addr, align 4
+  %35 = load i32, i32* %i.addr, align 4
+  %36 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %35, i32 2)
+  %37 = extractvalue { i32, i1 } %36, 0
+  %38 = extractvalue { i32, i1 } %36, 1
+  br i1 %38, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %35, i32* %count.addr, align 4
-  %37 = load i32, i32* %i.addr, align 4
-  %38 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %37, i32 2)
-  %39 = extractvalue { i32, i1 } %38, 0
-  %40 = extractvalue { i32, i1 } %38, 1
-  br i1 %40, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  store i32 %39, i32* %j.addr, align 4
-  %41 = load %struct.nish_array*, %struct.nish_array** %marks.addr, align 8
-  %42 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %41, i64 0, i32 0
-  %43 = load i64, i64* %42, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %44 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %41, i64 0, i32 2
-  %45 = load i8*, i8** %44, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  store i32 %37, i32* %j.addr, align 4
+  %39 = load %struct.nish_array*, %struct.nish_array** %marks.addr, align 8
+  %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %39, i64 0, i32 0
+  %41 = load i64, i64* %40, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %42 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %39, i64 0, i32 2
+  %43 = load i8*, i8** %42, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   br label %for.cond.1
 
 for.cond.1:
-  %46 = load i32, i32* %j.addr, align 4
-  %47 = trunc i64 %43 to i32
-  %48 = icmp slt i32 %46, %47
-  br i1 %48, label %for.body.1, label %for.end.1
+  %44 = load i32, i32* %j.addr, align 4
+  %45 = trunc i64 %41 to i32
+  %46 = icmp slt i32 %44, %45
+  br i1 %46, label %for.body.1, label %for.end.1
 
 for.body.1:
-  %49 = load i32, i32* %j.addr, align 4
-  %50 = sext i32 %49 to i64
-  %51 = icmp ult i64 %50, %43
-  br i1 %51, label %bounds.ok, label %bounds.fail
+  %47 = load i32, i32* %j.addr, align 4
+  %48 = sext i32 %47 to i64
+  %49 = icmp ult i64 %48, %41
+  br i1 %49, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %50, i64 %43)
+  call void @nish_panic_index(i64 %48, i64 %41)
   unreachable
 
 bounds.ok:
-  %52 = bitcast i8* %45 to i32*
-  %53 = getelementptr inbounds i32, i32* %52, i64 %50
-  store i32 1, i32* %53, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  %50 = bitcast i8* %43 to i32*
+  %51 = getelementptr inbounds i32, i32* %50, i64 %48
+  store i32 1, i32* %51, align 4, !alias.scope !4, !noalias !3, !tbaa !14
   br label %for.inc.1
 
 for.inc.1:
-  %54 = load i32, i32* %j.addr, align 4
-  %55 = load i32, i32* %i.addr, align 4
-  %56 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %54, i32 %55)
-  %57 = extractvalue { i32, i1 } %56, 0
-  %58 = extractvalue { i32, i1 } %56, 1
-  br i1 %58, label %ovf.fail, label %ovf.ok.2
+  %52 = load i32, i32* %j.addr, align 4
+  %53 = load i32, i32* %i.addr, align 4
+  %54 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %52, i32 %53)
+  %55 = extractvalue { i32, i1 } %54, 0
+  %56 = extractvalue { i32, i1 } %54, 1
+  br i1 %56, label %ovf.fail, label %ovf.ok.1
 
-ovf.ok.2:
-  store i32 %57, i32* %j.addr, align 4
+ovf.ok.1:
+  store i32 %55, i32* %j.addr, align 4
   br label %for.cond.1
 
 for.end.1:
@@ -192,18 +187,18 @@ if.end:
   br label %for.inc
 
 for.inc:
-  %59 = load i32, i32* %i.addr, align 4
-  %60 = add nsw i32 %59, 1
-  store i32 %60, i32* %i.addr, align 4
+  %57 = load i32, i32* %i.addr, align 4
+  %58 = add nsw i32 %57, 1
+  store i32 %58, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %61 = load i32, i32* %count.addr, align 4
+  %59 = load i32, i32* %count.addr, align 4
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %61
+  ret i32 %59
 
 ovf.fail:
-  %ovf.op = phi i32 [ 0, %if.then ], [ 2, %ovf.ok ], [ 0, %for.inc.1 ]
+  %ovf.op = phi i32 [ 2, %if.then ], [ 0, %for.inc.1 ]
   call void @nish_panic_overflow(i32 %ovf.op)
   unreachable
 }

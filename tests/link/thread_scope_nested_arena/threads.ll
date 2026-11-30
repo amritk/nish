@@ -24,8 +24,8 @@ declare double @floor(double)
 declare double @ceil(double)
 declare double @trunc(double)
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
-declare noundef i32 @digits$(i8* noundef nonnull noalias readonly align 8 nocapture) #1
-declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
+declare noundef i32 @digits$(i8* noundef nonnull noalias readonly align 8 nocapture) #3
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
@@ -33,8 +33,8 @@ declare double @nish_floor(double) #0
 declare double @nish_ceil(double) #0
 declare void @nish_round_init(double (double)*, double (double)*, double (double)*) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #4
-declare void @nish_panic_index(i64 noundef, i64 noundef) #4
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #5
+declare void @nish_panic_index(i64 noundef, i64 noundef) #5
 declare void @nish_scope_spawn(i8* noundef nonnull, void (i8*)* noundef nonnull, void (i8*)* noundef nonnull, i8* noundef nonnull, i64 noundef) #1
 declare i32 @llvm.fptosi.sat.i32.f64(double) #0
 
@@ -44,7 +44,7 @@ entry:
   ret void
 }
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #6 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -1045,9 +1045,10 @@ if.end:
 attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #1 = { nounwind "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { nounwind readonly "probe-stack"="inline-asm" }
+attributes #4 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #5 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!32, !33, !34, !35, !36}
 !0 = !{!"nish TBAA"}

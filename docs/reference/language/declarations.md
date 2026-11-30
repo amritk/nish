@@ -5027,8 +5027,19 @@ export const main = (): i32 => {
 - **`copyBytes` panics on a range outside its array.** A negative `count`, or
   a window that does not lie inside `src` or `dst`, panics
   `copyBytes: the range lies outside an array` before any byte is written
-  (`tests/link/std_bytes_copy_outside`). Overlapping ranges of one array copy
-  as if every byte were read before any was written, as `copyWithin` does.
+  (`tests/link/std_bytes_copy_outside`, `tests/link/std_bytes_copy_past_dst`,
+  and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
+  one array copy as if every byte were read before any was written, as
+  `copyWithin` does. The range test is a caller contract
+  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  `count` whose caller first tests that `at` and `from` are not negative and
+  that both windows fit is proven and compiles
+  (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
+  (`std_bytes_copy_unproven`, `_unproven_clause`, `_unproven_dst`). The proof
+  is per call: an unproven call elsewhere in the program, including the
+  untested ones in `nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres`
+  and `nish/net/http-server`, leaves a proven call proven
+  (`tests/link/std_bytes_copy_held_mixed`, `std_bytes_copy_held_gzip`).
 - **`tryCopyBytes` answers `false` where `copyBytes` panics.** It takes the
   same arguments and checks the same ranges; a range `copyBytes` would panic
   on writes nothing and answers `false`, and every other copies and answers

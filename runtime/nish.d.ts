@@ -241,15 +241,18 @@ declare function Err<T, E>(error: E): Result<T, E>;
  * The disposable protocol `using` reads: declared here so that a program using
  * `nish/threads`'s scope, a `Mutex`'s lock, `arena()` or a handle class needs
  * no `"ESNext.Disposable"` in its `lib`. `nish` takes `using` only for a
- * `scope()`, a `lock()`, an `arena()` or a `new` of a handle class, and any
- * other `using` initialiser is refused.
+ * `scope()`, a `lock()`, an `arena()`, or a handle class's `new` or factory
+ * call, and any other `using` initialiser is refused.
  *
- * A handle class is a class with exactly one `readonly` `CPtr` or `CPtr | null`
- * field: it owns the C resource the pointer names, and its `[Symbol.dispose]():
- * void` is `close(this.file);` or `const p = this.file; if (p !== null) {
- * close(p); }` for a `declare function` `close` of one parameter. `using` of a
- * handle class closes it at every exit of its block, once, in the reverse of
- * the order the declarators opened; a panic and `process.exit` do not close.
+ * A handle class is a class that owns one or more `readonly` fields, each a
+ * `CPtr`, an opaque `declare class`, a `HostHandle` or another handle class
+ * (each but a `HostHandle` perhaps `| null`). Its `[Symbol.dispose](): void`
+ * closes each native field, the last declared first, as `close(this.file);`
+ * or `const p = this.file; if (p !== null) { close(p); }` for a `declare
+ * function` `close` of one parameter.
+ * `using` of a handle class closes it at every exit of its block, once, in the
+ * reverse of the order the declarators opened; a panic and `process.exit` do
+ * not close.
  * `--deny ffi` refuses that `using`. Any other class that declares
  * `[Symbol.dispose]` is refused.
  *
@@ -733,6 +736,26 @@ declare function geteuid(): i64;
  * @returns whether it is executable by the real user.
  */
 declare function isExecutableSync(path: string): boolean;
+
+// ---- Misuse (`nish:panic`) ---------------------------------------------------
+//
+// Declared as a global, as the `nish:unsafe` functions below are, so `tsc`
+// reads a program that names it, but `nish` refuses a call that is not
+// imported from `nish:panic`: the import is the module's visible opt-in. The
+// refusal reads `` `misuse` is a `nish:panic` name and is used only through an
+// import of it ``. A user function of the same name, with no import, is the
+// user's.
+
+/**
+ * `message` and a newline to stderr, then exit 1, as `panic` does: called
+ * only through an import of `nish:panic`, where it is an allowed `misuse`
+ * site in the no-panic scope (`--deny-misuse` refuses it). Statement
+ * position, and it terminates control flow. Capability: none.
+ *
+ * @param message what the caller got wrong; a string the program fixes.
+ * @returns never: the program ends.
+ */
+declare function misuse(message: string): never;
 
 // ---- Unsafe (`nish:unsafe`) --------------------------------------------------
 //
@@ -2488,7 +2511,7 @@ interface DateConstructor {
   now(): number;
 }
 
-/** The system's random source, with its one member. */
+/** The system's random source, with its one member and that member's answering twin. */
 declare var crypto: {
   /**
    * Every byte of `bytes` from the kernel's CSPRNG (`getrandom(2)` on Linux,
@@ -2504,7 +2527,7 @@ declare var crypto: {
    * panic, `crypto.getRandomValues: <n> bytes asked for, and one call fills at
    * most 65536`, exit 1. A source that fails is a panic too; nothing weaker is
    * ever substituted. It is the source for a key. `crypto` has no other member
-   * (NL2403, for example `crypto.randomUUID`). Refused at compile time on
+   * but its twin `tryGetRandomValues` (NL2403, for example `crypto.randomUUID`). Refused at compile time on
    * wasm32 and the WASI profile (NL2404). Under Node the prelude fills a plain
    * `u8[]` too and panics past 65,536 with the same words; without the prelude
    * it takes only a typed array. Capability: entropy.
@@ -2512,6 +2535,21 @@ declare var crypto: {
    * @param bytes the buffer filled.
    */
   getRandomValues(bytes: u8[]): void;
+  /**
+   * `getRandomValues`'s twin for code built without `--allow-panics`: the same
+   * fill from the same source under the same rules (a `u8[]` only, written,
+   * refused on wasm32 and the WASI profile, capability entropy), but where
+   * `getRandomValues` exits it answers `false`: more than 65,536 bytes, or a
+   * source that fails, which may leave a prefix of `bytes` written. Nothing
+   * weaker is ever substituted. An expression, so a caller can turn the
+   * `false` into its own `Result`; it is no panic site. `--emit-ts` writes it
+   * as a length test and the runtime's fill; the Node prelude that runs a
+   * source file as TypeScript does not define it.
+   *
+   * @param bytes the buffer filled.
+   * @returns `true` when every byte of `bytes` was filled, `false` otherwise.
+   */
+  tryGetRandomValues(bytes: u8[]): boolean;
 };
 
 // ---- The builtin modules (`nish:`) ---------------------------------------------
@@ -3708,6 +3746,51 @@ declare module "nish:net" {
    *   they serve descriptors.
    */
   export function netRingState(): i32;
+}
+
+/**
+ * A panic the author states can never happen in a fixed program: one call to
+ * `misuse(message)` from a module that imports it.
+ *
+ *     import { misuse } from "nish:panic";
+ *
+ *     export const pick = (mode: i32): i32 => {
+ *       if (mode === 0) return 10;
+ *       if (mode === 1) return 20;
+ *       misuse("pick: mode is 0 or 1");
+ *     };
+ *
+ * It lowers exactly like `panic`: the same message and newline to stderr, the
+ * same exit 1. The difference is only in the no-panic scope. A `misuse` call is
+ * a `misuse` site, which the default rule allows, as it allows `oom` and
+ * `unchecked`: `--emit-panics` lists it with `allowed: true`, and a caller in
+ * the scope raises neither NL2457 nor NL2458 for it. `--deny-misuse` refuses it
+ * again, as an ordinary unproven site.
+ *
+ * It is for a panic only a wrong program reaches: a caller that passes a value
+ * its documentation rules out, with the value fixed in the caller's own code.
+ * A panic that input can reach, from a file, the network, the terminal or an
+ * argument, stays proven away or becomes a `Result`. The global spelling is
+ * refused: `misuse` is called only through an import of `nish:panic`, so each
+ * module that uses it says so at its top.
+ *
+ * **Under Node.** `--emit-ts` writes the import as the runtime's `panic`, so the
+ * emitted program ends the same way. `runtime/nish.mjs` does not answer
+ * `nish:panic` yet, so a `.ts` file run directly under Node cannot import it.
+ *
+ * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#nishpanic-a-panic-for-misuse
+ */
+declare module "nish:panic" {
+  /**
+   * `message` and a newline to stderr, then exit 1, as `panic` does, recorded
+   * as an allowed `misuse` site rather than an unproven one. Statement
+   * position, and it terminates control flow, so it is `never`. Capability:
+   * none.
+   *
+   * @param message what the caller got wrong; a string the program fixes.
+   * @returns never: the program ends.
+   */
+  export function misuse(message: string): never;
 }
 
 /**

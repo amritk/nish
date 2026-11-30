@@ -18,12 +18,17 @@
  * **A builder, not a table.** Nish has no function values, so a command
  * cannot carry its handler; what a builder gives instead is a handle for
  * every command, flag and argument, so the program reads a value by the
- * handle it declared rather than by a name a typo can miss, and every
- * declaration mistake panics at the call that made it. Each declaration has
- * a `try` twin (`tryCommand`, `tryFlag`, ...) that answers the same mistake
- * as an `Err` instead, and the twins that declare a flag or an argument
- * answer a `CliFlag` or `CliArgument` that `ParseResult`'s `read` methods
- * take, so a program that uses them reaches no panic.
+ * handle it declared rather than by a name a typo can miss. A declaration
+ * mistake never panics: the call that made it answers `NO_HANDLE` (or
+ * nothing), the tree keeps the first such mistake, and every `parse` answers
+ * it as `PARSE_ERROR`, so `finish` prints it and exits 2 on every run of the
+ * program, whatever its arguments. A read by a handle no declaration answered
+ * answers what an unset flag or argument does: false, null or none. Each
+ * declaration has a `try` twin (`tryCommand`, `tryFlag`, ...) that answers
+ * the same mistake as an `Err` at the call instead, and the twins that
+ * declare a flag or an argument answer a `CliFlag` or `CliArgument` that
+ * `ParseResult`'s `read` methods take, so no handle can be one no
+ * declaration answered.
  *
  * **What it costs.** Declaring is linear in the declarations and builds no
  * help text. Parsing walks the arguments once, with one map lookup per
@@ -38,6 +43,12 @@ import { HelpMenu, Style } from "nish/cli"
 
 /** The handle of the tree's root, the program itself. */
 export const ROOT: i32 = 0
+
+/**
+ * What a declaration answers for a mistake, which no declaration's handle
+ * is: the tree keeps the mistake, and `Cli.parse` answers it as `PARSE_ERROR`.
+ */
+export const NO_HANDLE: i32 = -1
 
 /** `ParseResult.kind`: the arguments name a command to run. */
 export const PARSE_OK: i32 = 0
@@ -475,6 +486,8 @@ export class Cli {
   /** @internal Used by `ParseResult`. Every required flag, in the order `required` made it so. */
   requiredFlags: CliFlag[]
   private argList: CliArgument[]
+  /** The first declaration mistake, which every `parse` answers; empty for none. */
+  private mistake: string
 
   /**
    * A tree with only its root, the program `name` at `version`, for
@@ -500,6 +513,26 @@ export class Cli {
     this.negations = new Map<string, CliFlag>()
     this.requiredFlags = []
     this.argList = []
+    this.mistake = ""
+  }
+
+  /**
+   * The first declaration mistake the tree has kept, which every `parse`
+   * answers as `PARSE_ERROR`.
+   *
+   * @returns the error a `try` twin would have answered for it, such as
+   *   `"cli-args: flag(\"--x <\"): bad flag spec: ..."`; empty when every
+   *   declaration so far was right
+   */
+  declarationError(): string {
+    return this.mistake
+  }
+
+  /** Keeps `text` as the tree's mistake, unless one is already kept: the first wins. */
+  private keep(text: string): void {
+    if (this.mistake.length === 0) {
+      this.mistake = text
+    }
   }
 
   /** The command `handle`, or why it is none; `call` names the declaration in the error. */
@@ -518,23 +551,20 @@ export class Cli {
     return Err(`cli-args: ${call}: ${handle} is not a flag handle`)
   }
 
-  /** @internal Called by `ParseResult`. The flag `handle`, or a panic naming `call` when there is none. */
-  checkFlag(call: string, handle: i32): CliFlag {
-    const f = this.flagAt(call, handle)
-    if (f.isErr()) {
-      // A handle no declaration answered: the program's own mistake.
-      panic(f.error)
+  /** @internal Called by `ParseResult`. The flag `handle`, or null when no declaration answered it. */
+  checkFlag(handle: i32): CliFlag | null {
+    if (handle >= 0 && handle < toI32(this.flagList.length)) {
+      return this.flagList[handle]
     }
-    return f.value
+    return null
   }
 
-  /** @internal Called by `ParseResult`. The argument `handle`, or a panic naming `call` when there is none. */
-  checkArgument(call: string, handle: i32): CliArgument {
-    if (!(handle >= 0 && handle < toI32(this.argList.length))) {
-      // A handle no declaration answered: the program's own mistake.
-      panic(`cli-args: ${call}: ${handle} is not an argument handle`)
+  /** @internal Called by `ParseResult`. The argument `handle`, or null when no declaration answered it. */
+  checkArgument(handle: i32): CliArgument | null {
+    if (handle >= 0 && handle < toI32(this.argList.length)) {
+      return this.argList[handle]
     }
-    return this.argList[handle]
+    return null
   }
 
   /** A new child of `parent`, or why it cannot be; `call` names the declaration in the error. */
@@ -584,12 +614,12 @@ export class Cli {
   }
 
   /**
-   * `group`, answering a mistake rather than panicking on it.
+   * `group`, answering a mistake as an `Err` at the call.
    *
    * @param parent the handle of the group (or `ROOT`) the group goes in
    * @param name the word that names the group on the command line
    * @param description the group's line in its parent's help, and in its own
-   * @returns the group's handle, or the error `group` would panic with, and
+   * @returns the group's handle, or the error `group` would keep, and
    *   then the tree is unchanged
    */
   tryGroup(parent: i32, name: string, description: string): Result<i32, string> {
@@ -605,25 +635,25 @@ export class Cli {
    * an error.
    *
    * @param parent the handle of the group (or `ROOT`) the group goes in;
-   *   panics on a command, or on one that takes arguments or a required flag
-   * @param name the word that names the group on the command line; panics
+   *   a mistake on a command, or on one that takes arguments or a required flag
+   * @param name the word that names the group on the command line; a mistake
    *   when it is empty, has a space or `=`, starts with `-`, or is already a
    *   name in `parent`
    * @param description the group's line in its parent's help, and in its own
    * @returns the group's handle, for `command`, `group`, `flag`, `alias` and
-   *   `epilog`
+   *   `epilog`, or `NO_HANDLE` for a mistake
    */
   group(parent: i32, name: string, description: string): i32 {
     const c = this.tryGroup(parent, name, description)
     if (c.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(c.error)
+      this.keep(c.error)
+      return NO_HANDLE
     }
     return c.value
   }
 
   /**
-   * `command`, answering a mistake rather than panicking on it.
+   * `command`, answering a mistake as an `Err` at the call.
    *
    * @param parent the handle of the group (or `ROOT`) the command goes in
    * @param name the word that names the command on the command line
@@ -631,7 +661,7 @@ export class Cli {
    *   command: not negative, and no other command's
    * @param description the command's line in its parent's help, and in its
    *   own usage line
-   * @returns the command's handle, or the error `command` would panic with,
+   * @returns the command's handle, or the error `command` would keep,
    *   and then the tree is unchanged
    */
   tryCommand(parent: i32, name: string, id: i32, description: string): Result<i32, string> {
@@ -657,34 +687,34 @@ export class Cli {
    * `ParseResult.id`: not negative, which is a group's, and no other command's.
    *
    * @param parent the handle of the group (or `ROOT`) the command goes in;
-   *   panics on a command, or on one that takes arguments or a required flag
-   * @param name the word that names the command on the command line; panics
+   *   a mistake on a command, or on one that takes arguments or a required flag
+   * @param name the word that names the command on the command line; a mistake
    *   when it is empty, has a space or `=`, starts with `-`, or is already a
    *   name in `parent`
    * @param id what `ParseResult.id` answers when the arguments name this
-   *   command, so the program can switch on it; panics when negative or
+   *   command, so the program can switch on it; a mistake when negative or
    *   already another command's
    * @param description the command's line in its parent's help, and in its
    *   own usage line
    * @returns the command's handle, for `flag`, `argument`, `alias` and
-   *   `epilog`
+   *   `epilog`, or `NO_HANDLE` for a mistake
    */
   command(parent: i32, name: string, id: i32, description: string): i32 {
     const c = this.tryCommand(parent, name, id, description)
     if (c.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(c.error)
+      this.keep(c.error)
+      return NO_HANDLE
     }
     return c.value
   }
 
   /**
-   * `alias`, answering a mistake rather than panicking on it.
+   * `alias`, answering a mistake as an `Err` at the call.
    *
    * @param handle the command or group the alias names
    * @param name the other word, which the parent's help lists beside the
    *   first
-   * @returns nothing, or the error `alias` would panic with, and then the
+   * @returns nothing, or the error `alias` would keep, and then the
    *   tree is unchanged
    */
   tryAlias(handle: i32, name: string): Result<void, string> {
@@ -713,17 +743,16 @@ export class Cli {
   /**
    * Another name for the command or group `handle`, in the same scope.
    *
-   * @param handle the command or group the alias names; panics on `ROOT`
+   * @param handle the command or group the alias names; a mistake on `ROOT`
    *   or a handle no declaration answered
    * @param name the other word, which the parent's help lists beside the
-   *   first; panics when it is not a command name or is already a name in
+   *   first; a mistake when it is not a command name or is already a name in
    *   that scope
    */
   alias(handle: i32, name: string): void {
     const r = this.tryAlias(handle, name)
     if (r.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      this.keep(r.error)
     }
   }
 
@@ -788,13 +817,13 @@ export class Cli {
   }
 
   /**
-   * `globalFlag`, answering a mistake rather than panicking on it.
+   * `globalFlag`, answering a mistake as an `Err` at the call.
    *
    * @param spec the flag as the help writes it, in `globalFlag`'s syntax
    * @param description the flag's line in the `Global flags` help section
    * @returns the flag, for `ParseResult`'s `read` methods and, by its
    *   `handle`, for the methods that take one; or the error `globalFlag`
-   *   would panic with, and then the tree is unchanged
+   *   would keep, and then the tree is unchanged
    */
   tryGlobalFlag(spec: string, description: string): Result<CliFlag, string> {
     return this.addFlag(`globalFlag("${spec}")`, GLOBAL, this.root, spec, description)
@@ -806,24 +835,24 @@ export class Cli {
    * @param spec the flag as the help writes it: `--name`, optionally after
    *   `-x, ` for a one-letter short form, optionally followed by ` <value>`
    *   (required) or ` [value]` (optional); `--no-x` with no value is a flag
-   *   that is on until given. Panics on a malformed spec, on `-h`, `--help`,
+   *   that is on until given. A mistake on a malformed spec, on `-h`, `--help`,
    *   `-v` or `--version`, and on a name any flag already answers to
    * @param description the flag's line in the `Global flags` help section
    * @returns the flag's handle, for `ParseResult.flag`, `value`, `values`
    *   and `source`, and for `defaultValue`, `required`, `repeatable` and
-   *   `negatable`
+   *   `negatable`, or `NO_HANDLE` for a mistake
    */
   globalFlag(spec: string, description: string): i32 {
     const f = this.tryGlobalFlag(spec, description)
     if (f.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(f.error)
+      this.keep(f.error)
+      return NO_HANDLE
     }
     return f.value.handle
   }
 
   /**
-   * `flag`, answering a mistake rather than panicking on it.
+   * `flag`, answering a mistake as an `Err` at the call.
    *
    * @param cmd the handle of the command or group (or `ROOT`) that owns the
    *   flag
@@ -831,7 +860,7 @@ export class Cli {
    * @param description the flag's line in `cmd`'s `Flags` help section
    * @returns the flag, for `ParseResult`'s `read` methods and, by its
    *   `handle`, for the methods that take one; or the error `flag` would
-   *   panic with, and then the tree is unchanged
+   *   keep, and then the tree is unchanged
    */
   tryFlag(cmd: i32, spec: string, description: string): Result<CliFlag, string> {
     const call = `flag("${spec}")`
@@ -848,29 +877,29 @@ export class Cli {
    * @param cmd the handle of the command or group (or `ROOT`) that owns the
    *   flag; the flag is unknown everywhere else in the tree
    * @param spec the flag as the help writes it, in `globalFlag`'s syntax;
-   *   panics on a malformed spec, on `-h`, `--help`, `-v` or `--version`,
+   *   a mistake on a malformed spec, on `-h`, `--help`, `-v` or `--version`,
    *   and on a name `cmd` or a global flag already answers to
    * @param description the flag's line in `cmd`'s `Flags` help section
    * @returns the flag's handle, for `ParseResult.flag`, `value`, `values`
    *   and `source`, and for `defaultValue`, `required`, `repeatable` and
-   *   `negatable`
+   *   `negatable`, or `NO_HANDLE` for a mistake
    */
   flag(cmd: i32, spec: string, description: string): i32 {
     const f = this.tryFlag(cmd, spec, description)
     if (f.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(f.error)
+      this.keep(f.error)
+      return NO_HANDLE
     }
     return f.value.handle
   }
 
   /**
-   * `defaultValue`, answering a mistake rather than panicking on it.
+   * `defaultValue`, answering a mistake as an `Err` at the call.
    *
    * @param f the handle of a flag that takes a value and is not required
    * @param value what `value` and `values` answer when the arguments do not
    *   give the flag
-   * @returns nothing, or the error `defaultValue` would panic with, and then
+   * @returns nothing, or the error `defaultValue` would keep, and then
    *   the flag is unchanged
    */
   tryDefaultValue(f: i32, value: string): Result<void, string> {
@@ -894,7 +923,7 @@ export class Cli {
   /**
    * The value flag `f` answers when it is not given.
    *
-   * @param f the handle of a flag that takes a value; panics on one that
+   * @param f the handle of a flag that takes a value; a mistake on one that
    *   takes none or is required
    * @param value what `value` and `values` answer when the arguments do not
    *   give the flag, and what its help row shows as `(default: …)`; a later
@@ -903,16 +932,15 @@ export class Cli {
   defaultValue(f: i32, value: string): void {
     const r = this.tryDefaultValue(f, value)
     if (r.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      this.keep(r.error)
     }
   }
 
   /**
-   * `required`, answering a mistake rather than panicking on it.
+   * `required`, answering a mistake as an `Err` at the call.
    *
    * @param f the handle of a command's or a global flag without a default
-   * @returns nothing, or the error `required` would panic with, and then the
+   * @returns nothing, or the error `required` would keep, and then the
    *   flag is unchanged
    */
   tryRequired(f: i32): Result<void, string> {
@@ -941,22 +969,21 @@ export class Cli {
    * Makes `f` an error to leave out, for the command that owns it (every
    * command, for a global); a group's flag cannot be, as no parse ends at one.
    *
-   * @param f the handle of the flag; panics on a group's flag or one with a
+   * @param f the handle of the flag; a mistake on a group's flag or one with a
    *   default. Calling it twice is the same as once
    */
   required(f: i32): void {
     const r = this.tryRequired(f)
     if (r.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      this.keep(r.error)
     }
   }
 
   /**
-   * `repeatable`, answering a mistake rather than panicking on it.
+   * `repeatable`, answering a mistake as an `Err` at the call.
    *
    * @param f the handle of a flag that takes a value
-   * @returns nothing, or the error `repeatable` would panic with, and then
+   * @returns nothing, or the error `repeatable` would keep, and then
    *   the flag is unchanged
    */
   tryRepeatable(f: i32): Result<void, string> {
@@ -976,22 +1003,21 @@ export class Cli {
    * Makes `f` gather every value it is given, in order, for
    * `ParseResult.values`.
    *
-   * @param f the handle of a flag that takes a value; panics on one that
+   * @param f the handle of a flag that takes a value; a mistake on one that
    *   takes none
    */
   repeatable(f: i32): void {
     const r = this.tryRepeatable(f)
     if (r.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      this.keep(r.error)
     }
   }
 
   /**
-   * `negatable`, answering a mistake rather than panicking on it.
+   * `negatable`, answering a mistake as an `Err` at the call.
    *
    * @param f the handle of a flag declared `--x` with no value
-   * @returns nothing, or the error `negatable` would panic with, and then
+   * @returns nothing, or the error `negatable` would keep, and then
    *   the flag is unchanged
    */
   tryNegatable(f: i32): Result<void, string> {
@@ -1022,20 +1048,19 @@ export class Cli {
   /**
    * Adds `--no-x` to the boolean flag `--x`, which turns it back off.
    *
-   * @param f the handle of a flag declared `--x` with no value; panics on a
+   * @param f the handle of a flag declared `--x` with no value; a mistake on a
    *   flag that takes a value, one declared `--no-x`, or when `--no-x` is
    *   already a name a flag in its reach answers to
    */
   negatable(f: i32): void {
     const r = this.tryNegatable(f)
     if (r.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(r.error)
+      this.keep(r.error)
     }
   }
 
   /**
-   * `argument`, answering a mistake rather than panicking on it.
+   * `argument`, answering a mistake as an `Err` at the call.
    *
    * @param cmd the handle of the command that takes the argument
    * @param spec the argument as the help writes it, in `argument`'s forms
@@ -1043,7 +1068,7 @@ export class Cli {
    *   section
    * @returns the argument, for `ParseResult.readPositional` and
    *   `readPositionals` and, by its `handle`, for `positional` and
-   *   `positionals`; or the error `argument` would panic with, and then the
+   *   `positionals`; or the error `argument` would keep, and then the
    *   tree is unchanged
    */
   tryArgument(cmd: i32, spec: string, description: string): Result<CliArgument, string> {
@@ -1096,31 +1121,31 @@ export class Cli {
    * A positional argument of the command `cmd`: `<name>` required, `[name]`
    * optional, `<name...>` or `[name...]` taking every one left, last only.
    *
-   * @param cmd the handle of the command that takes the argument; panics on
+   * @param cmd the handle of the command that takes the argument; a mistake on
    *   a group, or on the root once it holds commands
    * @param spec the argument as the help writes it, one of the four forms
-   *   above; panics on a malformed one, on any argument after a variadic one,
+   *   above; a mistake on a malformed one, on any argument after a variadic one,
    *   and on a required one after an optional one
    * @param description the argument's line in `cmd`'s `Arguments` help
    *   section
    * @returns the argument's handle, for `ParseResult.positional` and
-   *   `positionals`
+   *   `positionals`, or `NO_HANDLE` for a mistake
    */
   argument(cmd: i32, spec: string, description: string): i32 {
     const a = this.tryArgument(cmd, spec, description)
     if (a.isErr()) {
-      // A declaration mistake, which the program's own code makes.
-      panic(a.error)
+      this.keep(a.error)
+      return NO_HANDLE
     }
     return a.value.handle
   }
 
   /**
-   * `epilog`, answering a mistake rather than panicking on it.
+   * `epilog`, answering a mistake as an `Err` at the call.
    *
    * @param handle the command or group (or `ROOT`) whose help ends with it
    * @param text what follows a blank line after the last row
-   * @returns nothing, or the error `epilog` would panic with on a handle no
+   * @returns nothing, or the error `epilog` would keep on a handle no
    *   declaration answered
    */
   tryEpilog(handle: i32, text: string): Result<void, string> {
@@ -1143,8 +1168,7 @@ export class Cli {
   epilog(handle: i32, text: string): void {
     const r = this.tryEpilog(handle, text)
     if (r.isErr()) {
-      // A handle no declaration answered: the program's own mistake.
-      panic(r.error)
+      this.keep(r.error)
     }
   }
 
@@ -1208,10 +1232,15 @@ export class Cli {
    *   with commands is a missing-command error
    * @returns a fresh answer the caller owns, holding this tree to read its
    *   values by handle; a usage error is its `PARSE_ERROR` kind, never a
-   *   panic
+   *   panic, and so is a declaration mistake the tree kept, whatever
+   *   `argv` holds (`declarationError`)
    */
   parse(argv: string[], start: i32): ParseResult {
     const r = new ParseResult(this)
+    if (this.mistake.length > 0) {
+      r.declarationFailed(this.mistake)
+      return r
+    }
     let i: i32 = start < 0 ? 0 : start
     let dashed = false
     while (i >= 0 && i < toI32(argv.length)) {
@@ -1459,17 +1488,17 @@ export class Cli {
   /**
    * The help of the command or group `handle`, painted with `style`.
    *
-   * @param handle the command or group (or `ROOT`) whose help it is; panics
-   *   on a handle no declaration answered
+   * @param handle the command or group (or `ROOT`) whose help it is
    * @param style how the help's names and headings are painted; a style
    *   that is off gives plain text
-   * @returns a fresh string, the whole page, built on each call
+   * @returns a fresh string, the whole page, built on each call; empty for a
+   *   handle no declaration answered, whose mistake is kept for `parse`
    */
   helpText(handle: i32, style: Style): string {
     const c = this.commandAt("help", handle)
     if (c.isErr()) {
-      // A handle no declaration answered: the program's own mistake.
-      panic(c.error)
+      this.keep(c.error)
+      return ""
     }
     return this.helpOf(c.value, style)
   }
@@ -1582,6 +1611,14 @@ export class ParseResult {
       this.message = `${this.errorPath}: ${text}`
       this.hint = usageHint(`${this.errorPath} --help`)
     }
+  }
+
+  /** @internal Called by `Cli`. Answers the tree's declaration mistake `text` as `PARSE_ERROR`, whatever the arguments. */
+  declarationFailed(text: string): void {
+    this.fail(this.at, text)
+    this.path = this.at.path
+    this.kind = PARSE_ERROR
+    this.exitCode = 2
   }
 
   /** @internal Called by `Cli`. Records flag `f` as given `value`. */
@@ -1785,73 +1822,79 @@ export class ParseResult {
   /**
    * Whether flag `f` is on, as `readFlag` answers.
    *
-   * @param f the handle of a flag anywhere in the tree; panics on a handle
-   *   no declaration answered
+   * @param f the handle of a flag anywhere in the tree; a handle no
+   *   declaration answered reads as a flag never given with no default
    * @returns the last of the arguments' settings for a boolean, so
    *   `--x --no-x` is off
    */
   flag(f: i32): boolean {
-    return this.readFlag(this.cli.checkFlag("flag", f))
+    const fl = this.cli.checkFlag(f)
+    return fl === null ? false : this.readFlag(fl)
   }
 
   /**
    * The value of flag `f`, as `readValue` answers.
    *
-   * @param f the handle of a flag anywhere in the tree; panics on a handle
-   *   no declaration answered
+   * @param f the handle of a flag anywhere in the tree; a handle no
+   *   declaration answered reads as a flag never given with no default
    * @returns the value as written, or `"true"` or `"false"` for a boolean
    *   that was given; null tells a flag never given and with no default
    */
   value(f: i32): string | null {
-    return this.readValue(this.cli.checkFlag("value", f))
+    const fl = this.cli.checkFlag(f)
+    return fl === null ? null : this.readValue(fl)
   }
 
   /**
    * Every value of flag `f`, as `readValues` answers.
    *
-   * @param f the handle of a flag anywhere in the tree; panics on a handle
-   *   no declaration answered
+   * @param f the handle of a flag anywhere in the tree; a handle no
+   *   declaration answered reads as a flag never given with no default
    * @returns a fresh array the caller owns
    */
   values(f: i32): string[] {
-    return this.readValues(this.cli.checkFlag("values", f))
+    const fl = this.cli.checkFlag(f)
+    return fl === null ? [] : this.readValues(fl)
   }
 
   /**
    * Where flag `f`'s value came from, as `readSource` answers.
    *
-   * @param f the handle of a flag anywhere in the tree; panics on a handle
-   *   no declaration answered
+   * @param f the handle of a flag anywhere in the tree; a handle no
+   *   declaration answered reads as a flag never given with no default
    * @returns `SOURCE_ARGV` when the arguments gave it, `SOURCE_DEFAULT` when
    *   it has a default or is declared `--no-x` (on by default), else
    *   `SOURCE_UNSET`
    */
   source(f: i32): i32 {
-    return this.readSource(this.cli.checkFlag("source", f))
+    const fl = this.cli.checkFlag(f)
+    return fl === null ? SOURCE_UNSET : this.readSource(fl)
   }
 
   /**
    * The argument `a`'s value, as `readPositional` answers.
    *
-   * @param a the handle of an argument; panics on a handle no `argument`
-   *   call answered
+   * @param a the handle of an argument; a handle no `argument`
+   *   call answered reads as an argument not given
    * @returns the word at the argument's place among the positionals, which
    *   for a variadic one is the first it took
    */
   positional(a: i32): string | null {
-    return this.readPositional(this.cli.checkArgument("positional", a))
+    const arg = this.cli.checkArgument(a)
+    return arg === null ? null : this.readPositional(arg)
   }
 
   /**
    * Every value from argument `a` on, as `readPositionals` answers.
    *
-   * @param a the handle of an argument; panics on a handle no `argument`
-   *   call answered
+   * @param a the handle of an argument; a handle no `argument`
+   *   call answered reads as an argument not given
    * @returns a fresh array the caller owns; empty when the argument was not
    *   given or belongs to another command
    */
   positionals(a: i32): string[] {
-    return this.readPositionals(this.cli.checkArgument("positionals", a))
+    const arg = this.cli.checkArgument(a)
+    return arg === null ? [] : this.readPositionals(arg)
   }
 
   /**

@@ -530,6 +530,12 @@ const RUNTIME_CROSS_THREADS_TEXT_BUDGET = 1664
  * close of that descriptor tells this file so (`nish_signal_fd_closing`), +61 between
  * them, so that a loop holding only ring slots and that descriptor can wait on its ring
  * directly (the ceiling stands at 1,024, leaving 199).
+ *
+ * **845 bytes** on 2026-11-28 with clang 18.1.3 on linux-x64, 825 before, once
+ * `crypto.tryGetRandomValues` (examples-strict S7e) shares the fill: the loop moves into
+ * `nish_random_draw`, which answers false where it called the panic, and
+ * `nish_random_try_fill` answers it, +20 between them; the ceiling stands at 1,024,
+ * leaving 179.
  */
 const RUNTIME_HOST_TEXT_BUDGET = 1024
 /**
@@ -1057,9 +1063,13 @@ export const SQLITE_BUILD_DEFINES = [
  * its callers at -Oz as at -O2; out of line it would be a call per field read.
  * Measured **10,873 bytes** on 2026-11-26 (565,112 for the unit), 10,631 on 0.48.0
  * before it, with the page cache's wrapped fetch, rekey, truncate and destroy and the
- * constructor that installs them (`nishsqlite_pcache_*`, 242).
+ * constructor that installs them (`nishsqlite_pcache_*`, 242). Measured **11,144 bytes**
+ * on 2026-11-30 (565,383 for the unit), 10,873 on `main` before it, once the page cache
+ * is the default one behind a handle of the adapter's own, called through the methods
+ * `SQLITE_CONFIG_GETPCACHE2` hands out, rather than pcache1's functions with `iMaxKey`
+ * written back: the nine pass-through methods and the handle's create and destroy (271).
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 11008
+const RUNTIME_SQLITE_TEXT_BUDGET = 11264
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
@@ -1236,8 +1246,12 @@ export const HTTP3_SERVER_START_BYTES = 16435456
  * (`docs/security/http3.md`, "Panic sites"): an `Http3Connection` keeps one
  * per-request `contentLeft` table where it kept `dataTotal` and
  * `contentLength`.
+ *
+ * Moved to **111,496 bytes** (+8) by relay's panic-free std (examples-strict
+ * S8c): an `Http3Connection` keeps `fault`, the string naming the rule a
+ * configuration breaks, where it panicked in the constructor.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 111488
+export const HTTP3_SERVER_SLOT_BYTES = 111496
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from

@@ -47,7 +47,8 @@
  * `call` reads it; the program then sends its replies with `send`, one
  * message each, and ends the call with `finish(r, GRPC_OK, "")`. A
  * client-streaming or bidirectional call's request is a stream of messages:
- * the program marks its route with `server.streamBody(route)`, reads the
+ * the program marks its route with `server.streamBody(route)`, passing the
+ * handle `router.addRoute` answered for it, reads the
  * call with `open`, and its messages with `next`, each time `take` hands the
  * request over:
  *

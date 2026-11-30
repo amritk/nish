@@ -1,0 +1,116 @@
+---
+name: std panics under a closed-world link
+overview: A closed-world build (--link) leaves std panic sites unproven that the same program's open-world build proves, so downstream programs like vector see open sites that std-panics and the security records say are gone. Fix the prover gap, measure std under both modes, correct the records that measured only one, and close the std-panics-downstream acceptance follow-up.
+priority: -10
+labels: [ready]
+issue: 2528
+stages:
+  - id: closed-world-gap
+    issue: 2525
+    title: Prove under --link what the open-world build proves
+    goal: A std site proven in a program's open-world build is proven in its closed-world --link build, and the 15 unowned json entries leave tests/downstream-report/known.json
+    verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js downstream-report && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
+    todos:
+      - id: gap-root-cause
+        content: Find which pass drops the proof under --link for jsonHex4, jsonTokDigitsExceed and bytesUtf8End — see Prove under --link what the open-world build proves
+        status: pending
+      - id: gap-fix
+        content: Fix the cause in src/ranges.ts, src/visibility.ts or src/bounds.ts so a closed-world entry is never weaker than the open-world one — see Prove under --link what the open-world build proves
+        status: pending
+      - id: gap-check
+        content: Add a tests/run.js check that builds the jsonField one-liner and the downstream-report program both ways and fails on a site proven open-world and open closed-world — see Tests
+        status: pending
+      - id: gap-known
+        content: Drop the 15 unowned entries from tests/downstream-report/known.json — see Prove under --link what the open-world build proves
+        status: pending
+  - id: closed-world-measure
+    title: Measure std panics under a closed-world link
+    goal: std-panics counts each module's sites under --link as well as without it, and AEAD-5 and every doc comment that claims a full discharge state the mode they were measured in
+    after: [closed-world-gap]
+    verification: node tests/run.js std-panics && node tests/run.js downstream-report && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/security-scope.mjs
+    issue: 2529
+    todos:
+      - id: measure-pass
+        content: Add a closed-world pass to the std-panics section of tests/run.js and its ceiling to tests/std-panics.json — see Measure std panics under a closed-world link
+        status: pending
+      - id: measure-chacha
+        content: Reproduce vector's five std/crypto/chacha20poly1305.ts sites under --link, or record them as unreproduced in docs/security/crypto-aead.md — see Measure std panics under a closed-world link
+        status: pending
+      - id: measure-records
+        content: Correct AEAD-5 in docs/security/crypto-aead.md, its docs/security/README.md row and the chacha20Poly1305TagMatch doc comment to name the build mode — see Measure std panics under a closed-world link
+        status: pending
+  - id: downstream-acceptance
+    issue: 2513
+    title: Close the std-panics-downstream acceptance follow-up
+    goal: Each of the four criteria #2513 lists is met, or the owner's ruling on it is written into the issue
+    after: [closed-world-measure]
+    verification: node tests/run.js downstream-report && node tests/run.js std-panics && npm run check && npm run lint
+    todos:
+      - id: accept-c1
+        content: Re-check criterion 1 against main once closed-world-gap lands — see Close the std-panics-downstream acceptance follow-up
+        status: pending
+      - id: accept-c3-c5
+        content: Record criteria 3 and 5 as met on #2513 with the owner's rulings — see Close the std-panics-downstream acceptance follow-up
+        status: pending
+      - id: accept-c6
+        content: Name the copyBytes, checksumWindow and zlibWindow contracts on #2500 and record criterion 6 as met — see Close the std-panics-downstream acceptance follow-up
+        status: pending
+---
+
+## Context
+
+A `--link` build is closed-world (`src/visibility.ts:141`): `hostVisible` answers no for an exported function, so `takesEntryFacts` (`src/ranges.ts:355`) gives it entry facts joined from its call sites. That should prove at least as much as the open-world build, which gives an exported function none. It proves less.
+
+- `build/nish tests/downstream-report/main.ts --emit-panics p.json --json -o out/` reports 0 open std sites; with `--link exe` it reports the 15 json sites `tests/downstream-report/known.json` pins as `"owner": "unowned"`. Their roots are `jsonHex4` (`std/json.ts:419`–`422`) and `jsonTokDigitsExceed` (`std/json-tokenizer.ts:295:72`).
+- A one-line `jsonField` program reports 0 sites without `--link` and 3 `std/bytes.ts` sites with it (`bytesUtf8End` 701–702, `skipJsonText` 587–589 via `skipJsonTextWalk` 756); `702:27` is proven in one mode and open in the other.
+- vector reports five `std/crypto/chacha20poly1305.ts` sites (`chacha20Poly1305TagMatch` 715–718, `chacha20Poly1305Open` 830). Every build mode tried on this repo reports 0, and vector's own build was not run, so these stay unreproduced.
+
+`node tests/run.js std-panics` and the AEAD-5 row in [`docs/security/crypto-aead.md`](../../docs/security/crypto-aead.md) measure only open-world builds, so both say 0 where a linked downstream program sees sites.
+
+## Approach
+
+Fix the prover, not the std functions: every open-world proof already exists, so the closed-world build is losing a fact, and a guard added to `jsonHex4` would hide the loss rather than remove it. The likely shape is a join that admits a call site whose state is weaker than the function's own guards (an entry fact that replaces, rather than adds to, what the body proves), but the stage starts from the reproduction, not from that guess.
+
+## Prove under --link what the open-world build proves
+
+Reuses #2525.
+
+1. Reproduce with `jsonHex4` alone: a program calling `jsonField` once, built with and without `--link exe`, and `--emit-panics` on each. Bisect which input to `takesEntryFacts` or which entry join differs, and find the fact the closed-world walk lacks at `std/json.ts:419`.
+2. Fix it in `src/ranges.ts`, `src/visibility.ts` or `src/bounds.ts` so an entry fact only adds to what a body proves on its own. Treat the `std/bytes.ts` and `jsonTokDigitsExceed` sites as the same bug until shown otherwise; a second cause gets its own todo here.
+3. Drop the 15 `unowned` entries from `tests/downstream-report/known.json`; the remaining entries are #2493's.
+4. A `src/` change: run `wasi` and `performance` (NL9007 ratchet), regenerate `tests/self/goldens/checked/`, rerun the cookbook check, and add `DECLARED` entries to `tests/nish-cmp.js` for any corpus program whose IR moves.
+
+## Measure std panics under a closed-world link
+
+1. Add a closed-world pass to the std-panics section of [`tests/run.js`](../../tests/run.js) (around line 7099): the same programs built with `--link`, counted against their own ceiling in [`tests/std-panics.json`](../../tests/std-panics.json), with a check that fails when a site open closed-world is proven open-world (the gap from the first stage, kept closed).
+2. Try vector's chacha shape under `--link`: a program that imports `nish/crypto/chacha20poly1305` and calls `chacha20Poly1305Open` the way vector's scope-plain and scope-poly1305 tests do. If it reproduces, the fix belongs to the first stage's cause (reopen #2525 with the case). If not, record it in `docs/security/crypto-aead.md` as an open, unreproduced finding naming vector's report.
+3. Correct AEAD-5 so its "0 sites" names the mode it was counted in and cites the new closed-world check; update its row in [`docs/security/README.md`](../../docs/security/README.md). Reword the `chacha20Poly1305TagMatch` doc comment ("the range prover discharges every index") to the same effect; a `std/` line move regenerates the pinned `std/crypto/chacha20poly1305.ts:LINE:COL` sites (`CLAUDE.md`, std line moves).
+
+## Close the std-panics-downstream acceptance follow-up
+
+Reuses #2513. The owner ruled on criteria 3, 5 and 6 when the plan was filed.
+
+| Criterion | Ruling | Work |
+| --- | --- | --- |
+| 1 | — | After the first two stages land, re-check against `main`: the 15 json sites are gone and `known.json` holds only #2493's entries. |
+| 3 | Met on the std side. vector's four `crypto.getRandomValues` calls are vector's to move to `crypto.tryGetRandomValues` (#2464); nish owes vector nothing more. | Record it on #2513. |
+| 5 | The ratchet is enough. `downstream-report` failing on a new or a fixed site meets the criterion; it becomes "fails on any entry" when #2493 empties `known.json`. | Record it on #2513 once criterion 1 holds. |
+| 6 | The `std/bytes.ts` `copyBytes`, `std/compress/checksum.ts` `checksumWindow` and `std/compress/zlib.ts` `zlibWindow` contracts are window checks that wait for WP96's constant bounds. | Comment on #2500 naming each function and its `tests/std-panics.json` `kept` entry, then record criterion 6 as met on #2513. The hkdf residue stays with #2493. |
+
+The stage closes #2513 when every row is recorded.
+
+## Out of scope
+
+- The 69 hkdf, hmac and sha512 sites #2493 owns.
+- vector's own `crypto.getRandomValues` calls (criterion 3's build failures are on vector's side).
+- Raising or lowering any `bench/instructions.json` row; a fix that raises one teaches the prover instead (`CLAUDE.md`).
+
+## Tests
+
+- New `tests/run.js` checks: an open-vs-closed comparison on the `jsonField` program and on `tests/downstream-report/main.ts`, failing on any site proven in one mode and open in the other; mirror the `downstream-report` checks around `tests/run.js:7581`.
+- A `tests/link` positive building the `jsonField` program with `--link exe --deny-panics`, which fails today with the three `std/bytes.ts` sites.
+- The closed-world std-panics pass gets the same fabricated-extra-site and over-listed-entry self-checks the open-world pass has.
+
+## Verification
+
+Each stage's `verification` line; the first stage's is the `src/` set from `CLAUDE.md`'s definition of done. CI's nine `test` shards on the PR head are the full-suite gate.

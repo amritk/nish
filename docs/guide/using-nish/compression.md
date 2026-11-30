@@ -15,9 +15,13 @@ read.
 The examples on this page build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do):
 `nish/compress/gzip` and `nish/compress/deflate` keep only the panics of their
-contract (a window outside its buffer, a level outside 0 to 9, a negative
-`limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room),
-so a call to them is refused by default. The code around the calls tests what
+contract (a level outside 0 to 9, a negative `limit`, a `commit` of more than
+`inputRoom()` bytes, a `read` with no room), so a call to them is refused by
+default. A window outside its array panics in neither: it answers
+`GZIP_ERR_WINDOW` or `DEFLATE_ERR_WINDOW`, with nothing read or written.
+`deflateCompress` and `deflateDecompress` are the exception to the rest: they
+answer `DEFLATE_ERR_LEVEL` for a level outside 0 to 9 instead, so a program
+that calls only them builds without the flag. The code around the calls tests what
 they answer instead: a size of -1 for a body too large to bound, an end
 that never passes the buffer it was written into, and a count of bytes no
 larger than the room the call was given, before it is added to a total.
@@ -27,7 +31,7 @@ len)`, the output goes into `out` from `at`, and the answer is where the output
 ends. Build the compressor once and keep it — it holds its tables, about
 330 KB — and a call allocates nothing:
 
-<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room) -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/compress/checksum.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate";
@@ -100,10 +104,13 @@ negative error code and never panics:
 | `DEFLATE_ERR_OUTPUT_LIMIT` | the output would pass `limit` or the end of `out` |
 | `DEFLATE_ERR_HUFFMAN`, `DEFLATE_ERR_SYMBOL`, `DEFLATE_ERR_BLOCK_TYPE`, `DEFLATE_ERR_STORED_LENGTH`, `DEFLATE_ERR_DISTANCE` | the DEFLATE stream is malformed |
 | `DEFLATE_ERR_TRAILING` | bytes follow a zlib or raw stream |
+| `DEFLATE_ERR_WINDOW` | from `decompressRange`, `Inflater.decompress`, `Inflater.inflate`, `deflateDecompress`, `Inflater.inflateAll`, `deflateCompress`, `Deflater.compress` and `FixedDeflater.compress` only: a window outside its array, or a negative `limit`. The zlib decoder's `decompress` panics on both instead; the gzip classes answer `GZIP_ERR_WINDOW` for the window and panic on the `limit` |
+| `DEFLATE_ERR_LEVEL` | from `deflateCompress` only: a level outside 0 to 9, which `new Deflater(level)` panics on instead |
+| `GZIP_ERR_WINDOW` | from every gzip class's `compress`, `decompress`, `write`, `flush`, `finish`, `feed` and `read`: a window outside its array, with nothing read or written and no state changed, so the call may be made again with one that fits |
 | `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE` | gzip's header, CRC-32 or length is wrong, or something other than another gzip member follows one |
 | `ZLIB_ERR_HEADER`, `ZLIB_ERR_ADLER`, `ZLIB_ERR_DICTIONARY` | zlib's header or Adler-32 is wrong, or the stream needs a preset dictionary |
 
-<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room) -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/compress/checksum.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_ERR_OUTPUT_LIMIT, DEFLATE_FAST } from "nish/compress/deflate";
@@ -140,7 +147,7 @@ for a `len` over 2,145,000,000, as `gzipFixedBound(n)` is for an `n` over
 `finish` answer `GZIP_ERR_FINISHED` and take nothing, until `start` begins
 another body.
 
-<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a window outside its buffer, a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room) -->
+<!-- allow-panics: calls `std/compress/gzip.ts` and `std/compress/deflate.ts` code that keeps only its contract's panics (a level outside 0 to 9, a negative `limit`, a `commit` of more than `inputRoom()` bytes, a `read` with no room), and reaches `std/bytes.ts` and `std/compress/checksum.ts` panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { GzipReader, GzipWriter, GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
@@ -236,7 +243,7 @@ output has no room for it yet (`H1_WRITE` says when to call again) and
 hold. On HTTP/2 and HTTP/3, read the field yourself and add the fields the
 compressor builds:
 
-<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`, `std/compress/deflate.ts` and `std/compress/checksum.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST } from "nish/compress/deflate";
@@ -340,7 +347,7 @@ about a third larger. Larger bodies use the level you gave. To force one
 encoder for every size, set `encoder` to `HTTP_ENCODER_FIXED` or
 `HTTP_ENCODER_LEVEL`.
 
-<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`, `std/compress/deflate.ts` and `std/compress/checksum.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DEFLATE_FAST } from "nish/compress/deflate";
@@ -447,6 +454,21 @@ build once, and `crc32` for a one-off) and Adler-32 (`adler32`,
 `adler32Update`). Both continue a running value, so a stream can be summed in
 pieces: start CRC-32 from 0 and Adler-32 from 1. Neither is a cryptographic
 hash; use [`nish/crypto`](standard-library.md#nishcrypto) for that.
+
+The one-off `crc32(buf, off, len)` and `adler32(buf, off, len)` answer an
+`i64`: the checksum widened, or -1 when `off` or `len` is negative or the
+window runs past `buf`'s end. They never panic, so a program that calls them
+builds under the default no-panic rule. Check for -1, then take the value
+with `toU32` to continue it with `Crc32.update` or `adler32Update`, which
+still panic on a bad window:
+
+```ts
+const sum: i64 = adler32(buf, 0, n)
+if (sum < 0) {
+  return -1
+}
+const running: u32 = adler32Update(toU32(sum), more, 0, m)
+```
 
 A native build on a CPU with the instructions for it computes CRC-32 there:
 PCLMULQDQ on x86-64, the ARMv8 CRC32 instructions on AArch64. The binary

@@ -374,15 +374,31 @@ class Sha512Engine {
     }
   }
 
-  /** @internal Called by `Sha512` and `Sha384`, which hold the engine. */
-  absorb(data: u8[], off: i32, len: i32): void {
-    if (this.finished) {
-      panic("sha512: update after digest")
-    }
+  /**
+   * Absorbs `data[off .. off + len)`: `false`, absorbing nothing, for a
+   * window outside `data` or an engine `finish` has ended.
+   *
+   * @internal Called by `Sha512` and `Sha384`, which hold the engine.
+   */
+  absorb(data: u8[], off: i32, len: i32): boolean {
     const size: i32 = toI32(data.length)
-    if (off < 0 || len < 0 || off > size - len) {
-      panic("sha512: the window is outside the buffer")
+    if (this.finished || off < 0 || len < 0 || off > size - len) {
+      return false
     }
+    this.absorbWindow(data, off, len)
+    return true
+  }
+
+  /**
+   * The body of `absorb` past its tests: absorbs `data[off .. off + len)`,
+   * a window its caller has checked lies inside `data`. Each loop's condition
+   * beyond its count bounds its own indices, so a bad window reads nothing
+   * outside `data`; it would only miscount, which is why every caller checks.
+   *
+   * @internal Called by `absorb` and `absorbWhole`.
+   */
+  absorbWindow(data: u8[], off: i32, len: i32): void {
+    const size: i32 = toI32(data.length)
     this.count = this.count + toU64(len)
     const block: u8[] = this.block
     const room: i32 = toI32(block.length)
@@ -421,19 +437,44 @@ class Sha512Engine {
 
   /**
    * Absorbs all of `data`. An array of up to 2^31 - 1 bytes goes through
-   * `absorb`. A longer one (possible under `--number-mode f64`, where `toI32`
-   * of its length would saturate and leave a prefix) is walked with a `number`
-   * offset instead, a block at a time through `block`, so it is absorbed
-   * whole. After `finish` it panics, as `absorb` does.
+   * `absorbWindow`. A longer one (possible under `--number-mode f64`, where
+   * `toI32` of its length would saturate and leave a prefix) is walked with a
+   * `number` offset instead, a block at a time through `block`, so it is
+   * absorbed whole. After `finish` it answers `false` and absorbs nothing,
+   * as `absorb` does; otherwise `true`.
    *
-   * @internal Called by `sha512`, `sha384` and `nish/crypto/hmac`.
+   * @internal Called by `nish/crypto/hmac` and `nish/crypto/hkdf`.
    */
-  absorbAll(data: u8[]): void {
+  absorbAll(data: u8[]): boolean {
+    if (this.finished) {
+      return false
+    }
+    this.absorbWhole(data)
+    return true
+  }
+
+  /**
+   * The same answer as `absorbAll`, kept for callers written against it.
+   *
+   * @internal Called by `nish/crypto/hkdf`.
+   */
+  tryAbsorbAll(data: u8[]): boolean {
+    return this.absorbAll(data)
+  }
+
+  /**
+   * `absorbAll` past its finished test, for a caller holding an engine that
+   * `finish` cannot have ended: one it made itself and has not digested
+   * (`sha512`, `sha384`, the HMAC key and pad blocks, a tag's inner digest).
+   * The whole array is the window, so there is no window to get wrong.
+   *
+   * @internal Called by `sha512`, `sha384`, `nish/crypto/hmac`,
+   *   `nish/crypto/hkdf` and `nish/crypto/ed25519`.
+   */
+  absorbWhole(data: u8[]): void {
     const n: number = data.length
-    if (this.finished || n <= 2147483647) {
-      // A finished engine panics in `absorb` before it reads the window, so
-      // the saturated length of a longer array is never used.
-      this.absorb(data, OFFSET_ZERO, toI32(n))
+    if (n <= 2147483647) {
+      this.absorbWindow(data, OFFSET_ZERO, toI32(n))
       return
     }
     this.count += toU64(toI64(n))
@@ -482,13 +523,34 @@ class Sha512Engine {
   /**
    * Pads (§5.1.2), compresses what is left, and writes the first
    * `out.length / 8` words of H(N) (§6.4.2, §6.5), at most eight, into `out`.
+   * A second call writes the same words: the padding is absorbed once.
    *
    * @internal Called by `Sha512` and `Sha384`, which hold the engine.
    */
   finish(out: u8[]): void {
-    if (this.finished) {
-      panic("sha512: digest taken twice")
+    if (!this.finished) {
+      this.pad()
     }
+    // Both sizes are whole words, so the digest is the first `out.length / 8`.
+    const state: u64[] = this.state
+    const size: i32 = toI32(out.length)
+    let p: i32 = 0
+    for (let i: i32 = 0; i < 8 && i < toI32(state.length) && p < size - 7; i++) {
+      const word: u64 = state[i]
+      out[p] = toU8(word >> 56)
+      out[p + 1] = toU8(word >> 48)
+      out[p + 2] = toU8(word >> 40)
+      out[p + 3] = toU8(word >> 32)
+      out[p + 4] = toU8(word >> 24)
+      out[p + 5] = toU8(word >> 16)
+      out[p + 6] = toU8(word >> 8)
+      out[p + 7] = toU8(word)
+      p += 8
+    }
+  }
+
+  /** Appends the padding and the length (§5.1.2) and compresses them: `finish`'s first call. */
+  private pad(): void {
     this.finished = true
     const block = this.block
     const room: i32 = toI32(block.length)
@@ -514,29 +576,14 @@ class Sha512Engine {
       shift += 8
     }
     this.compress(block, OFFSET_ZERO)
-    // Both sizes are whole words, so the digest is the first `out.length / 8`.
-    const state: u64[] = this.state
-    const size: i32 = toI32(out.length)
-    let p: i32 = 0
-    for (let i: i32 = 0; i < 8 && i < toI32(state.length) && p < size - 7; i++) {
-      const word: u64 = state[i]
-      out[p] = toU8(word >> 56)
-      out[p + 1] = toU8(word >> 48)
-      out[p + 2] = toU8(word >> 40)
-      out[p + 3] = toU8(word >> 32)
-      out[p + 4] = toU8(word >> 24)
-      out[p + 5] = toU8(word >> 16)
-      out[p + 6] = toU8(word >> 8)
-      out[p + 7] = toU8(word)
-      p += 8
-    }
   }
 }
 
 /**
  * A streaming SHA-512 hasher. `update` takes a window `(data, off, len)`;
- * `digest` answers a fresh 64-byte array, after which the hasher is spent and
- * another `update` or `digest` panics.
+ * `digest` answers a fresh 64-byte array and ends the message: a later
+ * `update` answers `false` and absorbs nothing, and a later `digest` answers
+ * the same digest.
  */
 export class Sha512 {
   /**
@@ -555,15 +602,34 @@ export class Sha512 {
   }
 
   /**
-   * Absorbs `data[off .. off + len)`. A window outside `data`, or an update
-   * after `digest`, panics.
+   * Absorbs `data[off .. off + len)`. A window outside `data`, or a call
+   * after `digest`, answers `false` and absorbs nothing rather than hashing a
+   * short read. Check it, since a digest over the wrong bytes looks exactly
+   * like a digest over the right ones.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
    * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, absorbing nothing,
+   *   for a window outside `data` or a hasher already digested.
    */
-  update(data: u8[], off: i32, len: i32): void {
-    this.engine.absorb(data, off, len)
+  update(data: u8[], off: i32, len: i32): boolean {
+    return this.engine.absorb(data, off, len)
+  }
+
+  /**
+   * The same answer as `update`, kept for callers written against it: a
+   * window outside `data`, or an update after `digest`, answers `false` and
+   * absorbs nothing.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, absorbing nothing,
+   *   for a window outside `data` or a hasher already digested.
+   */
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.engine.absorb(data, off, len)
   }
 
   /**
@@ -581,7 +647,7 @@ export class Sha512 {
 
   /**
    * Pads the message (§5.1.2) and answers its digest. Ends the computation: a
-   * second `digest` panics.
+   * second `digest` answers the same digest.
    *
    * @returns A fresh 64-byte digest, which the caller owns.
    */
@@ -613,15 +679,34 @@ export class Sha384 {
   }
 
   /**
-   * Absorbs `data[off .. off + len)`. A window outside `data`, or an update
-   * after `digest`, panics.
+   * Absorbs `data[off .. off + len)`. A window outside `data`, or a call
+   * after `digest`, answers `false` and absorbs nothing rather than hashing a
+   * short read. Check it, since a digest over the wrong bytes looks exactly
+   * like a digest over the right ones.
    *
    * @param data The buffer holding the window; it is read, not kept.
    * @param off Where the window starts in `data`.
    * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, absorbing nothing,
+   *   for a window outside `data` or a hasher already digested.
    */
-  update(data: u8[], off: i32, len: i32): void {
-    this.engine.absorb(data, off, len)
+  update(data: u8[], off: i32, len: i32): boolean {
+    return this.engine.absorb(data, off, len)
+  }
+
+  /**
+   * The same answer as `update`, kept for callers written against it: a
+   * window outside `data`, or an update after `digest`, answers `false` and
+   * absorbs nothing.
+   *
+   * @param data The buffer holding the window; it is read, not kept.
+   * @param off Where the window starts in `data`.
+   * @param len How many bytes to absorb; 0 absorbs nothing.
+   * @returns `true` once the window is absorbed; `false`, absorbing nothing,
+   *   for a window outside `data` or a hasher already digested.
+   */
+  tryUpdate(data: u8[], off: i32, len: i32): boolean {
+    return this.engine.absorb(data, off, len)
   }
 
   /**
@@ -639,7 +724,8 @@ export class Sha384 {
 
   /**
    * Pads the message (§5.1.2) and answers its digest, the first 48 bytes of the
-   * final hash value (§6.5). Ends the computation: a second `digest` panics.
+   * final hash value (§6.5). Ends the computation: a second `digest` answers
+   * the same digest.
    *
    * @returns A fresh 48-byte digest, which the caller owns.
    */
@@ -660,7 +746,7 @@ export class Sha384 {
  */
 export const sha512 = (data: u8[]): u8[] => {
   const hasher = new Sha512()
-  hasher.engine.absorbAll(data)
+  hasher.engine.absorbWhole(data)
   return hasher.digest()
 }
 
@@ -673,6 +759,6 @@ export const sha512 = (data: u8[]): u8[] => {
  */
 export const sha384 = (data: u8[]): u8[] => {
   const hasher = new Sha384()
-  hasher.engine.absorbAll(data)
+  hasher.engine.absorbWhole(data)
   return hasher.digest()
 }

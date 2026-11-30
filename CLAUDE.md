@@ -52,11 +52,26 @@ program it flips, and greps `docs/wp*.md`, `docs/MASTER_PLAN.md` and
 **`std/` line moves and panic proofs are pinned.** An edit that adds or
 removes lines in a `std/*.ts` file moves every `std/<file>.ts:LINE:COL` in
 `tests/link/*/expected.caps.json`, `tests/wordings/*.err` and
-`docs/reference/diagnostics/`: grep `std/<file>.ts:[0-9]` and regenerate them
-from the compiler's output in the same PR. A `nish:simd` access whose
+`docs/reference/diagnostics/`, the layout and panic-message pins in
+`tests/run.js` (`std/compress/deflate.ts:909:14: layout: ...`), and every
+`"module":"std/<file>.ts"` site's `"line"` and `"column"` in
+`tests/link/*/expected.panics`: grep `std/<file>.ts:[0-9]` and
+`"module":"std/<file>.ts"` across `tests/` and `docs/`, and regenerate them
+from the compiler's output in the same PR (`expected.panics` with
+`node tests/run.js <name> --update-link-goldens`). A `nish:simd` access whose
 lanes `bounds.ts` proves in range is recorded as a proven index site and an
 unguarded one as unproven (`src/attributes.ts`), so `std/` code a
 `--deny-panics` caller can reach uses only guarded ones.
+
+**Removing a panic site raises no instruction count.** A change that removes
+or proves a `std/` panic site may not raise any count in
+`bench/instructions.json`. Where the proof needs a slower form, teach the
+prover instead, as #2303 did for `new Array` lengths and slice ranges; only
+where that cannot be done, record the raise in the file's `raises` with a
+measured reason (`node bench/run.mjs --instructions --update --raise <row>
+--why "..."`; `bench/README.md` → "Raising a baseline"). CI's `lint` job runs
+`scripts/instruction-raises.mjs` against the merge-base's file and fails on a
+raise `raises` does not record.
 
 **A wrap is spelled, never cast.** Nish code here (`std/`, `src/`,
 `examples/`) never makes `i32` or `i64` arithmetic wrap by casting it through
@@ -67,14 +82,19 @@ multiply, a counter mod 2^32), it is `wrappingAdd`, `wrappingSub` or
 `wrappingMul` from `nish:unsafe`, so every deliberate wrap is greppable and
 reads as one. A value that is `u32` or `u64` all the way through wraps by its
 type and needs neither. `scripts/wrap-casts.mjs` (in `npm run lint`) fails on
-a new cast wrap; `scripts/wrap-casts.txt`, the casts from before the rule,
-only falls.
+any cast wrap.
 
 A new diagnostic code lands with a `tests/link` negative that provokes it
 (an `expected.err`): inline `tests/run.js` checks do not count toward "every
 registry code is provoked". A changed diagnostic message is grepped across
 the whole repo (`expected.err`, `expected.json`, the pinned negative cases)
 before pushing.
+
+**A new error path lands with the check that provokes it.** A `std/` change
+that adds an error code or a new failing return lands with a `tests/link`
+case or `tests/run.js` check that reaches it and fails when its guard is
+removed; one no test can reach is named as untested in the PR body and in
+its area's `docs/security/` record.
 
 **A record states only what its code or its recorded run does.** In
 `docs/security/*.md` and `docs/BENCHMARKS.md`, check each "only", "cannot"
@@ -110,6 +130,22 @@ shapes, and the native kernel where one replaces it; a loop the bench wrote
 says so. A claimed gain names its callers, found with `git grep` through
 every wrapper, and a stage's gate names a bench that reaches the changed
 function.
+
+**A `std/` resource owns its native handle and closes with `using`.** With
+one owner it holds the object directly, a pointer natively and a `HostHandle`
+on `wasm32`, as a [handle class](docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr):
+one field load and the direct call, and no use after close, proved with no
+runtime check. It holds a table id only for an object that is shared, kept in a
+collection or owned by the JS side, as `std/sqlite.ts` does (a use after
+close answers `MISUSE`). A bare `close()` is not the standard for a new
+module (`.claude/architecture.md` → "A `std/` resource").
+
+**Only a rise fails the instructions check.** `node bench/run.mjs
+--instructions --check` fails a row that rises past `bench/instructions.json`'s
+tolerance; a fall only prints a note, and `--instructions --update` locks the
+gain in. `--update` refuses a rise unless `--raise <row> --why <text>` names
+it, which records a `raises` entry; `scripts/instruction-raises.mjs` fails a
+raise with no entry.
 
 A public declaration of `std/` or `runtime/nish.d.ts` lands with a doc
 comment, a `@param` per parameter and a `@returns` for a non-`void` return:

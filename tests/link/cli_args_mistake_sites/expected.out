@@ -1,0 +1,12 @@
+group: no handle, parse error 2, cli-args: group(users): 42 is not a command handle
+command: no handle, parse error 2, cli-args: command(show): api list already has the id 1
+alias: void, parse error 2, cli-args: alias(ls): 42 is not a command handle
+globalFlag: no handle, parse error 2, cli-args: globalFlag("--verbose"): the global flags already has a flag of that name
+flag: no handle, parse error 2, cli-args: flag("--limit <n>"): 42 is not a command handle
+repeatable: void, parse error 2, cli-args: repeatable: 42 is not a flag handle
+argument: no handle, parse error 2, cli-args: argument("<id>"): a required argument may not follow an optional one
+epilog: void, parse error 2, cli-args: epilog: 42 is not a command handle
+first kept: void, parse error 2, cli-args: flag("--a"): 42 is not a command handle
+helpText of a foreign handle: empty
+helpText: void, parse error 2, cli-args: help: 42 is not a command handle
+NO_HANDLE fed on: no handle, parse error 2, cli-args: group(users): 42 is not a command handle

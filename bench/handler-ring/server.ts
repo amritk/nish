@@ -215,8 +215,8 @@ class Entry {
     while (true) {
       this.h.wait(TURN_MS)
       let taken: i32 = 0
-      while (this.h.ready()) {
-        const r: HttpRequest = this.h.take()
+      let r: HttpRequest | null = this.h.take()
+      while (r !== null) {
         taken = taken + 1
         if (r.route !== ROUTE_PLAINTEXT) {
           this.h.refuse(r)
@@ -225,6 +225,7 @@ class Entry {
         } else {
           this.h.sendFields(r, ERROR, this.names, this.values, this.oops, 0, toI32(this.oops.length))
         }
+        r = this.h.take()
       }
       if (this.napLoop >= 0 && taken < NAP_BELOW) {
         pollWait(this.napLoop, this.napReady, NAP_MS)

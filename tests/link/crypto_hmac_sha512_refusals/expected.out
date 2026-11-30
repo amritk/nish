@@ -1,0 +1,4 @@
+authenticating data[1 .. 4) of a 3-byte buffer
+accepted: false
+accepted after the tag: false
+tag is hmacSha512(key, "abc"): true

@@ -85,13 +85,14 @@ import {
   manifestLink,
   manifestNish,
 } from "./manifest"
-import { ALLOW_PANICS_FLAG, Options } from "./options"
+import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./options"
 import { packageDirOf, packageNameOf } from "./packages"
 import { basenameWithout, dirname, joinPath } from "./paths"
 import { hexOfI64, jsonQuote, splitByte } from "./strings"
 import { codeFor, TOOLCHAIN } from "./codes"
 import { Diagnostic, formatList, SourceFile } from "./diagnostics"
 import { EmittedProgram, emitTypeScript } from "./emit-ts"
+import { emitFaultEvals } from "./fault-eval"
 import { fixProgram, loadRoots } from "./fix"
 import {
   internalErrorFor,
@@ -1046,6 +1047,22 @@ const commandMain = (): number => {
         return 2
       }
       opts.emitPanics = process.argv[arg]
+    } else if (value === "--emit-fault-evals") {
+      // A test seam, not on `--help`: each answer the compile-time run of a
+      // fault guard gives is appended to the file (`src/fault-eval.ts`).
+      arg = arg + 1
+      if (arg >= process.argv.length) {
+        console.error("compile: --emit-fault-evals needs a file")
+        return 2
+      }
+      if (!makeDirectoryFor(process.argv[arg])) {
+        return 2
+      }
+      if (!emitFaultEvals(process.argv[arg])) {
+        console.error("compile: --emit-fault-evals needs a file name of at most 4096 characters")
+        return 2
+      }
+      writeFileSync(process.argv[arg], "")
     } else if (value === "--deny-panics") {
       // The default spelled out, kept for the scripts that pass it.
       opts.denyPanics = true
@@ -1059,6 +1076,10 @@ const commandMain = (): number => {
       // to run the same program.
       opts.denyPanics = false
       opts.denyPanicsFlag = false
+    } else if (value === DENY_MISUSE_FLAG) {
+      // Refuses a `misuse` site the scope otherwise allows; it widens no
+      // scope, so under `--allow-panics` it holds only the `noPanic` list.
+      opts.denyMisuse = true
     } else if (value === "--deny-retention") {
       opts.denyRetention = true
     } else if (value === "--explain-memory") {
@@ -1478,10 +1499,12 @@ const commandMain = (): number => {
   // fact about a checked program too, and the file would never be written,
   // nor a site refused. Only a scope the line asked for is refused: the
   // default one is skipped without a word, as every other check is.
-  if (emitAst && (opts.emitPanics.length > 0 || opts.denyPanicsFlag)) {
-    console.error(
-      `compile: \`${opts.denyPanicsFlag ? "--deny-panics" : "--emit-panics"}\` reports on a checked program, and --emit-ast stops before the check`
-    )
+  if (emitAst && (opts.emitPanics.length > 0 || opts.denyPanicsFlag || opts.denyMisuse)) {
+    let flag = opts.denyMisuse ? "--deny-misuse" : "--emit-panics"
+    if (opts.denyPanicsFlag) {
+      flag = "--deny-panics"
+    }
+    console.error(`compile: \`${flag}\` reports on a checked program, and --emit-ast stops before the check`)
     return 2
   }
   if (emitAst) {

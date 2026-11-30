@@ -269,12 +269,14 @@ export class Request {
   }
 
   /**
-   * Route parameter `k`, percent-decoded. Panics when the request's route has no parameter `k`.
+   * Route parameter `k`, percent-decoded: empty when the route has no
+   * parameter `k`, which `tryParam` tells apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the decoded value, or an empty string when it holds a malformed escape
+   * @returns the decoded value, or an empty string when the route has no parameter `k` or it holds a malformed escape
    */
   param(k: i32): string {
-    return this.paramText(k, serveSpanBuffer(this.raw.paramStart(k), this.raw.paramEnd(k)))
+    const out: Result<u8[], string> = this.paramBuffer(k)
+    return out.isErr() ? "" : this.paramText(k, out.value)
   }
 
   /**
@@ -336,22 +338,26 @@ export class Request {
   }
 
   /**
-   * Route parameter `k` read as a decimal number that is not negative and fits an `i32`. Panics when the request's route has no parameter `k`.
+   * Route parameter `k` read as a decimal number that is not negative and
+   * fits an `i32`, or -1, also the answer when the route has no parameter
+   * `k`; `tryParamNumber` tells the two apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the number, or -1 when it is empty, holds a non-digit or overflows
+   * @returns the number, or -1 when the route has no parameter `k` or it is empty, holds a non-digit or overflows
    */
   paramNumber(k: i32): i32 {
     return this.raw.paramDecimal(k)
   }
 
   /**
-   * Whether route parameter `k` holds a malformed percent escape, which a program answers 400. Panics when the request's route has no parameter `k`.
+   * Whether route parameter `k` holds a malformed percent escape, which a
+   * program answers 400: false when the route has no parameter `k`, which
+   * `tryParamMalformed` tells apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns true when decoding the parameter fails
+   * @returns true when the route has parameter `k` and decoding it fails
    */
   paramMalformed(k: i32): boolean {
-    const out: u8[] = serveSpanBuffer(this.raw.paramStart(k), this.raw.paramEnd(k))
-    return this.raw.param(k, out) === ROUTER_BAD_ESCAPE
+    const out: Result<u8[], string> = this.paramBuffer(k)
+    return out.isOk() && this.raw.param(k, out.value) === ROUTER_BAD_ESCAPE
   }
 
   /**
@@ -375,7 +381,12 @@ export class Request {
    */
   header(name: string): string {
     const i: i32 = this.raw.header(name)
-    return i < 0 ? "" : String.fromBytes(this.raw.head, this.raw.valueStart(i), this.raw.valueEnd(i))
+    if (i < 0) {
+      return ""
+    }
+    const start: Result<i32, string> = this.raw.tryValueStart(i)
+    const end: Result<i32, string> = this.raw.tryValueEnd(i)
+    return start.isErr() || end.isErr() ? "" : String.fromBytes(this.raw.head, start.value, end.value)
   }
 
   /**
@@ -799,11 +810,11 @@ const serveParamSlots = (maxParams: i32): i32 => {
   return 2 * maxParams + 2
 }
 
-/** `a + b` on a clock reading, wrapping as the `u64` sum does rather than trapping. */
-const serveLater = (a: i64, b: i64): i64 => toI64(toU64(a) + toU64(b))
-
-/** How long from `from` to `to` on a clock reading: 0 when `to` is not after it. */
-const serveSince = (from: i64, to: i64): i64 => (to > from ? toI64(toU64(to) - toU64(from)) : toI64(0))
+/** `x`, or 2^63 - 1 where `x` is larger: the most an `i64` holds. */
+const serveBelow2p63 = (x: u64): u64 => {
+  const most: u64 = (toU64(1) << toU64(63)) - toU64(1)
+  return x > most ? most : x
+}
 
 /** A zeroed array of `n` bytes, empty when `n` is not positive. */
 const serveU8s = (n: i32): u8[] => {
@@ -1577,7 +1588,7 @@ class ServeConns {
     }
     r.route = route
     e.route = route
-    r.paramCount = route >= 0 ? router.paramCount(route) : 0
+    r.paramCount = route >= 0 ? router.tryParamCount(route) : 0
     // The router found where the path ends, before any query, as it matched.
     r.pathEnd = router.pathEnd
   }
@@ -2093,4 +2104,58 @@ export const serve = async (
   const done: i32 = await serveOn(listener, router, limits, handle, new ServeStats())
   netClose(listener)
   return done
+}
+
+/**
+ * `a + b` on a clock reading or a count, held at the `i64` range's ends where
+ * the sum would leave it, which a clock centuries short of 2^63 never makes
+ * it do. Two values of opposite signs add in `i64`, as they cannot leave the
+ * range. Two of one sign add as magnitudes in `u64`, where they are below
+ * 2^64 and so exact: a sum of values at least 0 is the `u64` sum, and a sum
+ * of values below 0 is `-1 - ((-1 - a) + (-1 - b) + 1)`. Each magnitude is
+ * held below 2^63 before it is read back as an `i64`, so the read is exact
+ * too, and the bounds prover sees no sum that can overflow.
+ */
+const serveLater = (a: i64, b: i64): i64 => {
+  if (a >= 0) {
+    if (b < 0) {
+      return a + b
+    }
+    const sum: u64 = toU64(a) + toU64(b)
+    return toI64(serveBelow2p63(sum))
+  }
+  if (b >= 0) {
+    return a + b
+  }
+  const past: u64 = toU64(-1 - a) + toU64(-1 - b) + toU64(1)
+  const k: i64 = toI64(serveBelow2p63(past))
+  if (k < 0) {
+    // Not taken: `k` is below 2^63. The test is what proves `-1 - k` fits.
+    return -1
+  }
+  return -1 - k
+}
+
+/**
+ * How long from `from` to `to` on a clock reading: 0 when `to` is not after
+ * it. Where the two have one sign the difference fits an `i64`; where `from`
+ * is below 0 and `to` is not, it is the magnitudes' sum, taken in `u64` and
+ * held below 2^63 as `serveLater` holds one.
+ */
+const serveSince = (from: i64, to: i64): i64 => {
+  if (to <= from) {
+    return 0
+  }
+  if (from >= 0) {
+    if (to >= 0) {
+      return to - from
+    }
+    // Not taken: `to` is after `from`, which is at least 0.
+    return 0
+  }
+  if (to < 0) {
+    return to - from
+  }
+  const sum: u64 = toU64(to) + toU64(-1 - from) + toU64(1)
+  return toI64(serveBelow2p63(sum))
 }

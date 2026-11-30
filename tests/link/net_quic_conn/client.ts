@@ -468,15 +468,30 @@ export const qcFinish = (c: QcClient, serverHello: u8[]): void => {
   const none: u8[] = [];
   const early: Secret<u8[]> = tlsEarlySecret(h);
   const ecdhe: Secret<u8[]> = secret(copyOf(shared === null ? none : shared));
-  const handshakeSecret: Secret<u8[]> = tlsHandshakeSecret(h, early, ecdhe);
+  const handshakeSecret: Secret<u8[]> | null = tlsHandshakeSecret(h, early, ecdhe);
   wipe(early);
   wipe(ecdhe);
-  const master: Secret<u8[]> = tlsMasterSecret(h, handshakeSecret);
+  // A refused derivation leaves the 1-RTT keys unset, which the next check reads.
+  if (handshakeSecret === null) {
+    return;
+  }
+  const master: Secret<u8[]> | null = tlsMasterSecret(h, handshakeSecret);
   wipe(handshakeSecret);
+  if (master === null) {
+    return;
+  }
   const th: u8[] = transcriptHash(h, cat([c.before, serverHello, c.cryptoHandshake]));
-  const appWrite: Secret<u8[]> = tlsDeriveSecret(h, master, "c ap traffic", th);
-  const appRead: Secret<u8[]> = tlsDeriveSecret(h, master, "s ap traffic", th);
+  const appWrite: Secret<u8[]> | null = tlsDeriveSecret(h, master, "c ap traffic", th);
+  if (appWrite === null) {
+    wipe(master);
+    return;
+  }
+  const appRead: Secret<u8[]> | null = tlsDeriveSecret(h, master, "s ap traffic", th);
   wipe(master);
+  if (appRead === null) {
+    wipe(appWrite);
+    return;
+  }
   c.appWriteSecret = secretCopy(appWrite);
   c.appReadSecret = secretCopy(appRead);
   wipe(appWrite);

@@ -1,15 +1,13 @@
-// `Router.use` with a step the table never handed out is a programming
-// error: the bit it names would bind nothing a program can run, so it
-// panics while the table is built, before any request.
+// `Router.use` takes the `RouteHandle` `Router.addRoute` answered, not a bare
+// index, so binding a step to a route the program never named is refused at
+// build time rather than answering false at run time. This fails if `use`
+// takes an `i32` route again.
 import { Router, RouterLimits } from "nish/net/router"
 
 export const main = (): i32 => {
   const router = new Router(new RouterLimits())
-  const home: i32 = router.add("GET", "/")
+  router.add("GET", "/")
   const id: i32 = router.step()
-  router.use(home, id)
-  console.log(`step ${id} bound`)
-  router.use(home, id + 1)
-  console.log("unreachable")
+  console.log(`step ${id} bound: ${router.use(1, id)}`)
   return 0
 }

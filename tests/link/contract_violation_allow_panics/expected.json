@@ -1,0 +1,2 @@
+{"file":"tests/link/contract_violation_allow_panics/main.ts","line":25,"column":3,"endLine":25,"endColumn":16,"severity":"error","code":"NL2829","message":"`checkSlots` refuses this argument: Pool: the slot count is not positive"}
+{"file":"tests/link/contract_violation_allow_panics/main.ts","line":26,"column":10,"endLine":26,"endColumn":21,"severity":"error","code":"NL2828","message":"this call breaks `deflate`'s contract: `level > 9` holds for `level = 12`"}

@@ -9,9 +9,12 @@
 import { HpackDecoder } from "nish/net/hpack";
 
 export const main = (): i32 => {
+  // Read from an array, so the call has no constant argument the compiler
+  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  const hidden: i32[] = [-1];
   const none = new HpackDecoder(4096, 0);
   console.log(`a header-list limit of ${none.maxHeaderListSize}`);
-  const refused = new HpackDecoder(4096, -1);
+  const refused = new HpackDecoder(4096, hidden[0]);
   console.log(`unreachable: a limit of ${refused.maxHeaderListSize}`);
   return 0;
 };

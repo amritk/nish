@@ -1,0 +1,3 @@
+no handle
+cli-args: flag("limit <n>"): bad flag spec 'limit <n>': a flag is written '--name'
+parse error, exit 2: api: cli-args: flag("limit <n>"): bad flag spec 'limit <n>': a flag is written '--name'

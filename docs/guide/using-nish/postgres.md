@@ -20,7 +20,7 @@ and every request gets its rows, or word that there were none. The connection
 asks for nothing a round trip does not need: the statement is prepared, bound
 and executed in one write.
 
-The examples on this page build with
+The examples on this page that connect build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do).
 `nish/net/postgres` keeps panic sites no proof removes yet, so a call to it is
 refused by default until the standard library is made panic-free;
@@ -30,7 +30,7 @@ builds under the default: `flush` and `fill` test the window the connection
 names, and bound the sum that makes its end, before they hand it to `netWrite`
 or `netRead`.
 
-<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away; calls `std/net/postgres.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away; calls `std/net/postgres.ts` code that keeps panic sites, and reaches those of `std/bytes.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
@@ -432,8 +432,7 @@ nothing. When `failure` is `PG_TARGET_OK`, a `unix` target is
 `netAddress(addr, target.host, target.port)` and `tcpConnect(addr)`. Either
 way the connection is the same `PgConnection`.
 
-<!-- allow-panics: calls `std/net/url.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { PG_TARGET_OK, pgTargetUrl } from "nish/net/postgres";
 import { netAddress, tcpConnect, unixConnect } from "nish:net";
@@ -895,14 +894,15 @@ const answered: boolean[] = new Array<boolean>(256)
 
 while (running) {
   handler.wait(50)
-  while (handler.ready()) {
-    const req: HttpRequest = handler.take()
+  let req: HttpRequest | null = handler.take()
+  while (req !== null) {
     const q: i32 = req.route === USER
       ? carrier.runInt(req, users, toI64(req.paramDecimal(0)), USER)
       : carrier.run(req, ARTICLE)
     if (q === PG_CARRIER_FULL) {
       handler.send(req, 503, text, none, 0, 0)
     }
+    req = handler.take()
   }
   let event: i32 = carrier.next()
   while (event !== PG_CARRIER_NONE) {

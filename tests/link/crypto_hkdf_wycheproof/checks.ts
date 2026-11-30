@@ -10,6 +10,7 @@ import { Suite } from "nish/testing";
 import { Secret, exposeWith, secret, wipe } from "nish:secret";
 import { timingSafeEqual } from "nish/crypto/ct";
 import {
+  HkdfHash,
   HkdfScratch,
   hkdfExpandInto,
   hkdfExpandSha256,
@@ -31,6 +32,9 @@ const SHA384_LEN: i32 = 48;
 const AT: i32 = 0;
 const NONE: i32 = 0;
 
+/** The `HkdfHash` whose HashLen is `hashLength`: 48 is SHA-384, else SHA-256. */
+const hashOf = (hashLength: i32): HkdfHash => (hashLength === 48 ? HkdfHash.Sha384 : HkdfHash.Sha256);
+
 /** `extract` then `expand`, or `null` where `expand` refuses. */
 const twoSteps = (hashLength: i32, salt: u8[], ikm: u8[], info: u8[], size: i32): u8[] | null => {
   if (hashLength === SHA256_LEN) {
@@ -42,9 +46,9 @@ const twoSteps = (hashLength: i32, salt: u8[], ikm: u8[], info: u8[], size: i32)
 /** The same through the scratch, or `null` where `hkdfExpandInto` refuses. */
 const scratched = (s: HkdfScratch, hashLength: i32, salt: u8[], ikm: u8[], info: u8[], size: i32): u8[] | null => {
   const prk: u8[] = new Array<u8>(hashLength);
-  hkdfExtractInto(s, hashLength, salt, ikm, prk, AT);
+  hkdfExtractInto(s, hashOf(hashLength), salt, ikm, prk, AT);
   const out: u8[] = new Array<u8>(size < 0 ? NONE : size);
-  if (!hkdfExpandInto(s, hashLength, prk, info, out, AT, size)) {
+  if (!hkdfExpandInto(s, hashOf(hashLength), prk, info, out, AT, size)) {
     return null;
   }
   return out;

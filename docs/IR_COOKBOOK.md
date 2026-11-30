@@ -11810,6 +11810,7 @@ declare noundef i32 @nish.JsonDocument.lengthAt(%struct.JsonDocument* noundef no
 declare noundef i32 @nish.JsonDocument.slotAt(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #3
 declare noundef i32 @nish.JsonDocument.at(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #3
 declare noundef nonnull align 8 i8* @nish.JsonDocument.keyAt(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDocument.keys(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
 declare noundef i32 @nish.JsonDocument.get(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8) #2
 declare noundef i32 @nish.JsonDocument.findKey(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8) #2
 declare noundef nonnull align 8 i8* @nish.JsonDocument.string(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef) #0
@@ -11850,8 +11851,8 @@ declare noundef i32 @nish.JsonDocument.newObject(%struct.JsonDocument* noundef n
 declare noundef i32 @nish.JsonDocument.push(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.JsonDocument.set(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
 declare noundef i32 @nish.JsonDocument.adoptable(%struct.JsonDocument* noundef nonnull readonly align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.JsonDocument.append(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonDocument.reserve(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #0
+declare noundef i32 @nish.JsonDocument.append(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
+declare void @nish.JsonDocument.reserve(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.JsonDocument.storeSpan(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.JsonDocument.copySpan(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.JsonDocument.newStoredString(%struct.JsonDocument* noundef nonnull align 8 dereferenceable(248) nocapture, i32 noundef, i32 noundef) #1
@@ -22560,9 +22561,7 @@ const countCode = (s: string, code: i32): i32 => {
 ```
 
 ```llvm
-declare extern_weak void @nish_panic_overflow(i32 noundef) #1
-declare i32 @llvm.fptosi.sat.i32.f64(double) #2
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #2
+declare i32 @llvm.fptosi.sat.i32.f64(double) #1
 
 define internal noundef i32 @countCode(i8* noundef nonnull noalias readonly align 8 nocapture %s, i32 noundef %code) #0 {
 entry:
@@ -22597,33 +22596,23 @@ while.body:
 
 if.then:
   %15 = load i32, i32* %count.addr, align 4
-  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %15, i32 1)
-  %17 = extractvalue { i32, i1 } %16, 0
-  %18 = extractvalue { i32, i1 } %16, 1
-  br i1 %18, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %17, i32* %count.addr, align 4
+  %16 = add nsw i32 %15, 1
+  store i32 %16, i32* %count.addr, align 4
   br label %if.end
 
 if.end:
-  %19 = load i32, i32* %i.addr, align 4
-  %20 = add nsw i32 %19, 1
-  store i32 %20, i32* %i.addr, align 4
+  %17 = load i32, i32* %i.addr, align 4
+  %18 = add nsw i32 %17, 1
+  store i32 %18, i32* %i.addr, align 4
   br label %while.cond
 
 while.end:
-  %21 = load i32, i32* %count.addr, align 4
-  ret i32 %21
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  %19 = load i32, i32* %count.addr, align 4
+  ret i32 %19
 }
 
-attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #0 = { nounwind readonly "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -23330,6 +23319,77 @@ attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 !18 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
 <!-- cookbook:end unsafe-unchecked-get -->
+
+### `misuse` from `nish:panic`
+
+`panic(...)` and `misuse(...)` side by side: the same message constant, the
+same write to fd 2 and the same `nish_exit(1)`, so both functions keep the same
+attributes. The difference is not in the IR at all: `--emit-panics` lists the
+`misuse` call as an allowed `misuse` site, which the no-panic scope accepts
+until `--deny-misuse`
+([LANGUAGE.md](LANGUAGE.md#nishpanic-a-panic-for-misuse)).
+
+<!-- cookbook:begin panic-misuse -->
+```ts
+import { misuse } from "nish:panic"
+
+export const viaPanic = (mode: i32): i32 => {
+  if (mode === 0) {
+    return 10
+  }
+  panic("mode is 0")
+}
+
+export const viaMisuse = (mode: i32): i32 => {
+  if (mode === 0) {
+    return 10
+  }
+  misuse("mode is 0")
+}
+```
+
+```llvm
+@.str.0 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"mode is 0\00" }, align 8
+
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #1
+
+define noundef i32 @viaPanic(i32 noundef %mode) #0 {
+entry:
+  %0 = icmp eq i32 %mode, 0
+  br i1 %0, label %if.then, label %if.end
+
+if.then:
+  ret i32 10
+
+if.end:
+  call void @nish_panic(i8* bitcast ({ i64, [10 x i8] }* @.str.0 to i8*))
+  unreachable
+}
+
+define noundef i32 @viaMisuse(i32 noundef %mode) #0 {
+entry:
+  %0 = icmp eq i32 %mode, 0
+  br i1 %0, label %if.then, label %if.end
+
+if.then:
+  ret i32 10
+
+if.end:
+  call void @nish_panic(i8* bitcast ({ i64, [10 x i8] }* @.str.0 to i8*))
+  unreachable
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end panic-misuse -->
 
 ### Literals and `push`
 
@@ -30601,6 +30661,115 @@ attributes #1 = { nounwind "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-host-facts -->
 
+### `crypto.tryGetRandomValues`
+
+The answering twin of `crypto.getRandomValues`: the same fill, through
+`nish_random_try_fill`, declared `zeroext i1` and answered rather than ended in
+`nish_entropy_fail`. The call is a value, not a statement, and no panic site:
+the branch on its answer is the caller's own, so a module built with
+`--deny-panics` keeps it
+([LANGUAGE.md](LANGUAGE.md#the-host-the-wall-clock-entropy-file-times-and-signals)).
+
+<!-- cookbook:begin builtin-host-entropy-try -->
+```ts
+// examples-strict S7e: the answering twin. The same fill as `getRandomValues`,
+// answered as an `i1` rather than ended in an exit, so a caller held to no
+// panic turns a failing source into its own `Err`.
+export const nonce = (bytes: u8[]): Result<i32, string> => {
+  if (!crypto.tryGetRandomValues(bytes)) {
+    return Err("no entropy")
+  }
+  return Ok(bytes.length)
+}
+```
+
+```llvm
+%struct.nish_result.i32.str = type { i1, i32, i8* }
+%struct.nish_array = type { i64, i64, i8* }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"no entropy\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare zeroext i1 @nish_random_try_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #0
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #2 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @nonce(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %bytes) #0 {
+entry:
+  %0 = call zeroext i1 @nish_random_try_fill(%struct.nish_array* %bytes)
+  %1 = xor i1 %0, true
+  br i1 %1, label %if.then, label %if.end
+
+if.then:
+  %2 = call i8* @nish_alloc_struct(i64 16)
+  %3 = bitcast i8* %2 to %struct.nish_result.i32.str*
+  %4 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %3, i32 0, i32 0
+  store i1 false, i1* %4, align 1
+  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %3, i32 0, i32 2
+  store i8* bitcast ({ i64, [11 x i8] }* @.str.0 to i8*), i8** %5, align 8
+  ret %struct.nish_result.i32.str* %3
+
+if.end:
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
+  %7 = load i64, i64* %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %8 = trunc i64 %7 to i32
+  %9 = call i8* @nish_alloc_struct(i64 16)
+  %10 = bitcast i8* %9 to %struct.nish_result.i32.str*
+  %11 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 0
+  store i1 true, i1* %11, align 1
+  %12 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 1
+  store i32 %8, i32* %12, align 4
+  ret %struct.nish_result.i32.str* %10
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!11, !12, !13, !14, !15}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{i32 8, !"cf-protection-branch", i32 1}
+!12 = !{i32 8, !"cf-protection-return", i32 1}
+!13 = !{i32 8, !"branch-target-enforcement", i32 1}
+!14 = !{i32 8, !"sign-return-address", i32 1}
+!15 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end builtin-host-entropy-try -->
+
 ### `nish:net`: `tcpListen`, `netRead` and `netWrite`
 
 Sockets (WP34 N5). Each function is one call into `runtime/runtime-net.c`
@@ -33274,7 +33443,7 @@ through the same calls — the sites `--emit-panics` writes:
                 { "kind": "call", "at": "builtin-capabilities.ts:4:16", "callee": "load", "via": "io-exit" },
                 { "kind": "overflow", "at": "builtin-capabilities.ts:6:36", "proven": true },
                 { "kind": "index", "at": "builtin-capabilities.ts:7:9", "proven": true },
-                { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": false }
+                { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": true }
               ]
             },
             {
@@ -33338,8 +33507,6 @@ declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef no
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_read_file(i8* noundef nonnull readonly align 8 nocapture) #0
-declare extern_weak void @nish_panic_overflow(i32 noundef) #2
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 
 define internal noundef nonnull align 8 i8* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
@@ -33383,32 +33550,23 @@ for.body:
 
 if.then:
   %17 = load i32, i32* %lines.addr, align 4
-  %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %17, i32 1)
-  %19 = extractvalue { i32, i1 } %18, 0
-  %20 = extractvalue { i32, i1 } %18, 1
-  br i1 %20, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %19, i32* %lines.addr, align 4
+  %18 = add nsw i32 %17, 1
+  store i32 %18, i32* %lines.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc
 
 for.inc:
-  %21 = load i32, i32* %i.addr, align 4
-  %22 = add nsw i32 %21, 1
-  store i32 %22, i32* %i.addr, align 4
+  %19 = load i32, i32* %i.addr, align 4
+  %20 = add nsw i32 %19, 1
+  store i32 %20, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %23 = load i32, i32* %lines.addr, align 4
+  %21 = load i32, i32* %lines.addr, align 4
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %23
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  ret i32 %21
 }
 
 define noundef i32 @nish_main() #0 {
@@ -33430,8 +33588,6 @@ entry:
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -34778,6 +34934,7 @@ declare noundef i64 @nish_file_size(i32 noundef) #3
 declare noundef i32 @nish_file_close(i32 noundef) #3
 declare double @nish_date_now() #2
 declare void @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3
+declare zeroext i1 @nish_random_try_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3
 declare void @nish_wipe(%struct.nish_array* noundef nonnull align 8 nocapture) #2
 declare double @nish_stat_mtime(i8* noundef nonnull readonly align 8 nocapture) #2
 declare i64 @nish_lstat_owner_mode(i8* noundef nonnull readonly align 8 nocapture) #2

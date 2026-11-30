@@ -445,6 +445,33 @@ KeyUpdate's next secret over both hashes match Python's `cryptography` and
   signature when none is due, a P-256 key that is not one, and a `TlsServer`
   that already refused its configuration or randomness. A handshake that
   fails before its ServerHello wipes the ephemeral key it never used.
+- *A spent pool or an HKDF refusal is `internal_error`, not a panic*
+  (examples-strict S7b). A `TlsRecordReader` that borrows from a shared pool
+  whose buffers are all lent answers `-TLS_ALERT_INTERNAL_ERROR` from `push`
+  and takes nothing, through `BufferPool.tryTake`; once a buffer comes back
+  the same push is taken (`tests/link/net_tls_record_pool_spent`, "exits with
+  0 and stdout matches expected.out"; without the test in `push` the pool
+  panics and the program exits 1). The schedule's held forms
+  (`tlsDeriveSecretHeld`, `tlsHandshakeSecretHeld`, `tlsMasterSecretHeld`,
+  `tlsFinishedVerifyDataHeld`) answer `false` or `null` for an argument out of
+  range instead of panicking, and `TlsClient` turns that into
+  `internal_error`. **Untested:** the client passes them only the pool's own
+  secrets and its own transcript hash, so no check reaches that arm through a
+  handshake; the held forms' own refusals are pinned by
+  `crypto_hkdf_held_into_hash`, `_into_output` and `crypto_hkdf_held_label`.
+  Every early return of `handleFinished`, the new `internal_error` arms
+  among them, goes back through `drain` to `fail`, whose `wipe` zeroes both
+  pools, the handshake secret with them. **Untested:** no check reaches
+  those arms, for the reason above.
+- *A refused key derivation leaves no partly written key* (examples-strict
+  S7b). `TlsRecordProtection`'s `derive`, `installHeld`, `advance` and
+  `advanceHeld` run the direction's `clear`, which zeroes its key, IV and AES
+  schedule, before they answer `false` for a secret `tlsTrafficKeysInto`,
+  `tlsTrafficKeysFromHeld` or the "traffic upd" step refuses. The wipe is
+  counted by the `tls` wipe groups (`TlsRecordServer.advance`,
+  `TlsRecordClient.updateReadKeys`, `tlsClientInstallHeld`), which drop if
+  the `clear` goes. **Untested:** the record layer passes them only secrets
+  of its own suite's hash length, so no check reaches a `false` from them.
 
 **The handshake goes on records the way RFC 8446 puts it there.** The flight
 waits for the signature and goes out as one record; everything after the
@@ -1996,3 +2023,69 @@ as row 13's `decode_error`; RFC
 byte for byte) and by `net_tls_resume` and `net_tls_resume_f64` (every row,
 over `TlsRecordServer`, each with a negative case, and the same malformed
 modes with no `pre_shared_key`, end to end).
+
+## Addendum: a refused transcript window fails closed (S5, #2471)
+
+`Sha256.update` now answers `false` for a window outside its array, where
+it panicked. `TlsTranscript.update` reads that answer under SHA-256 and
+marks the transcript refused until the next `reset`
+(`net_tls_transcript_refused`; with the mark removed a bad window reads
+`refused: false`). A HelloRetryRequest restart (`restartWithMessageHash`,
+`tryRestartWithMessageHash`) keeps the mark: the same test prints `refused
+after restartWithMessageHash: true`, which reads `false` when the restart
+drops the saved flag. The server's `handleFinished` answers
+`TLS_ALERT_INTERNAL_ERROR` on a refused transcript instead of connecting.
+`tlsFinishedVerifyDataInto` answers `false` when its transcript-hash window
+is refused; the server marks its transcript refused on that answer, and
+`tlsBinderVerify` reads it as an unverified binder. Untested: every server
+transcript window is a message the server parsed or wrote whole, and the
+three `tlsFinishedVerifyDataInto` callers pass a 48-byte array at offset 0
+with a hash length of 32 or 48, so no handshake reaches the alert. Under
+SHA-384 a refused window still panicked until KDF S1 (below). Details:
+[crypto-k1.md](crypto-k1.md#addendum-hmac-sha-256-answers-its-refusals-s5-2471).
+
+## Addendum: SHA-384 transcripts and HMAC-SHA-384 refuse too (KDF S1, #2517)
+
+`Sha384.update` and `HmacSha384Scratch`'s `begin`, `update` and
+`finishInto` now answer `false` for a window outside its array, where they
+panicked. `TlsTranscript.update` reads `Sha384.update`'s answer as it reads
+`Sha256.update`'s, and marks the transcript refused
+(`crypto_sha512_tls_refusals`: a 48-byte transcript fed a window past its
+array prints `sha384 bad window refused: true`, and `false` with the mark
+removed). `tlsFinishedVerifyDataInto` answers `false` for a transcript-hash
+or output window outside its array under either hash: the same test prints
+`hash window past its array: false` and `out window past its array: false`
+for hash lengths 32 and 48, where before this stage both panicked under 48;
+with the `update` or the `finishInto` step dropped from the SHA-384 side's
+`&&` chain, its line reads `true`. The callers are unchanged: no handshake reaches these refusals, for
+the reason in the addendum above.
+
+## Addendum: HKDF answers its refusals, and the schedule passes them on (KDF S2, #2517)
+
+`std/crypto/hkdf.ts` no longer panics on its input: its windowed forms take
+the hash as `HkdfHash` rather than a length (a plain number is a compile
+error, `tests/cases/reject_hkdf_hash_i32`), the Expand-Label forms answer
+`null` and the `Into` and `Held` forms answer `false` for a label, context or
+length out of range, a short key or a window outside the output
+([crypto-k1.md](crypto-k1.md#addendum-hkdf-takes-an-enum-hash-and-answers-its-refusals-kdf-s2-2517)
+lists the check that pins each). `std/net/tls/schedule.ts` passes the
+answers on: the one-shot derivations (`tlsBinderKey`, `tlsHandshakeSalt`,
+`tlsMasterSecret`, `tlsTrafficKey`, `tlsTrafficIv` and their kin) answer
+`Secret<u8[]> | null`, `tlsFinishedVerifyData` answers `u8[] | null`, and
+the `Into` forms (`tlsPskEarlySecretInto`, `tlsBinderKeyInto`, …) answer
+`boolean`. `TlsServer`, `TlsClient` and `TlsRecordProtection` read each
+answer and take the `internal_error` (or `false`) arm the held forms already
+took, with the wipes that arm runs. That alert is deferred on the server's
+side, as S7b's transcript refusals are: a refused `deriveInto`,
+`saltFromEarly` or `masterSecretStep` calls `transcript.refuse()` and the
+handshake carries on, so the server's flight still goes out, and
+`handleFinished` answers `internal_error` when the client's Finished arrives
+(`std/net/tls.ts`, "A transcript window refused on the way here"), before
+any connection is made. **Untested:** the schedule passes the
+expand only its own fixed labels, a transcript hash of the suite's length and
+secrets it derived itself, so no handshake reaches the new arms; the
+refusals themselves are pinned in `std/crypto/hkdf.ts`'s cases.
+The new arms' wipes raise `tests/wipes/tls.js`'s pins for `TlsServer.writeTicket`
+(10 to 11) and `TlsServer.issue` (11 to 12), measured on this stage's head and
+moved with it: the one added is `secureZero(issuing.psk)` on the arm where
+`resumptionPsk` answers that its derive refused.

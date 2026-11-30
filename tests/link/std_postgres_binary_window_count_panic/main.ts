@@ -39,10 +39,13 @@ const bound = (): PgConnection => {
 };
 
 export const main = (): i32 => {
+  // Read from an array, so the call has no constant argument the compiler
+  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  const hidden: i32[] = [-1];
   const conn = bound();
   console.log(`a parameter ${conn.paramText("x")}`);
   const values: i64[] = [toI64(1), toI64(2)];
-  conn.paramInt8Array(values, toI32(0), toI32(-1));
+  conn.paramInt8Array(values, toI32(0), hidden[0]);
   console.log("not reached");
   return 0;
 };

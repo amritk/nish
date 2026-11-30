@@ -11,13 +11,14 @@
  *     const h = new HttpHandler(new HandlerLimits(), tcpListen("0.0.0.0", 8080, 1024), router)
  *     while (true) {
  *       h.wait(1000)
- *       while (h.ready()) {
- *         const req = h.take()
+ *       let req = h.take()
+ *       while (req !== null) {
  *         switch (req.route) {
  *           case HOME: h.send(req, 200, TEXT, hello, 0, hello.length); break
  *           case USER: { const w = h.json(); ...; h.sendJson(req, 200); break }
  *           default: h.refuse(req)   // 404, or 405 with its Allow
  *         }
+ *         req = h.take()
  *       }
  *     }
  *
@@ -76,12 +77,13 @@
  *
  * Misuse — a status outside 200 to 599, a reserved field (`Content-Length`,
  * `Transfer-Encoding`, `Connection`, `Upgrade`, `Keep-Alive`), more body than
- * the length said, a second `start` — panics: it is a bug in the program,
- * never something a peer can cause. Each answering method has a `try` twin
- * (`tryWrite`, `tryEnd`, `trySend`, ...) that answers the same misuse as an
- * `Err` instead, for a program built without panics; the class doc says
- * what each refusal leaves of the request. What a peer can cause answers a
- * code the program may ignore, so no answer needs its result bound.
+ * the length said, a second `start` — is a bug in the program, never
+ * something a peer can cause. Each answering method answers it
+ * `HANDLER_REFUSED`, with the reason in `whyRefused()`, and its `try` twin
+ * (`tryWrite`, `tryEnd`, `trySend`, ...) answers the same misuse as an `Err`;
+ * the class doc says what each refusal leaves of the request, so a caller
+ * that can misuse one checks for `HANDLER_REFUSED`. What a peer can cause
+ * answers `HANDLER_DROPPED`, which the program may ignore.
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
@@ -89,7 +91,7 @@
  * Written from RFC 9110, RFC 9112 and RFC 9457, not ported from another
  * implementation.
  */
-import { copyBytes } from "nish/bytes"
+import { tryCopyBytes } from "nish/bytes"
 import { JsonWriter } from "nish/json"
 import { httpFieldBytes } from "nish/net/http-fields"
 import { HTTP1_CHUNKED, HTTP1_NO_BODY, http1HexValue } from "nish/net/http1-codec"
@@ -133,14 +135,22 @@ import {
   HTTP_CODING_IDENTITY,
   HTTP_CODING_NONE,
   HTTP_DECODE_TOO_LARGE,
+  HTTP_CODING_BAD_WINDOW,
   HttpBodyDecoder,
-  httpContentEncoding,
+  httpBodyDecoderFault,
+  httpTryContentEncoding,
 } from "nish/net/http-compress"
 
 /** `HandlerLimits.maxWaitMs`' most: a second, the interval `bodyTimeout` is checked at. */
 const HANDLER_MAX_WAIT_MS: i32 = 1000
-/** A core's answer when the call broke its contract: `refusal` says how, and the public method panics with it. */
-const HANDLER_REFUSED: i32 = -24
+/**
+ * An answer method's code when the call broke its contract — a request not
+ * taken or already answered, a status out of range, a window outside its
+ * buffer — and the program's mistake, not the peer's: `whyRefused()` says
+ * which. `write` past a started head closes the connection; every other
+ * refusal leaves `r` as it was.
+ */
+export const HANDLER_REFUSED: i32 = -24
 /** An answer sent, or queued to be sent. */
 export const HANDLER_SENT: i32 = 0
 /** An answer for a request whose connection closed first: nothing was sent. */
@@ -153,6 +163,12 @@ export const HANDLER_NEXT: i32 = -22
 export const HANDLER_ANSWERED: i32 = -23
 /** The most fields `field` adds to one answer. */
 export const HANDLER_MAX_ADDED: i32 = 16
+/**
+ * `wait`: the handler has no readiness loop, because its constructor was
+ * given a failed `pollCreate`, so no socket can ever be ready. Stop calling
+ * `wait`; a loop that keeps calling it only spins.
+ */
+export const HANDLER_NO_LOOP: i32 = -25
 
 /** The most descriptors `watch` takes beside the handler's own. */
 export const HANDLER_MAX_WATCHED: i32 = 16
@@ -295,12 +311,12 @@ export class HttpRequest {
   head: u8[]
   /**
    * Four per field, into `head`: name start and end, value start and end.
-   * @internal Filled by `HttpHandler` in this module when it copies the head, and read by `header`, `valueStart` and `valueEnd`.
+   * @internal Filled by `HttpHandler` in this module when it copies the head, and read by `header`, `tryValueStart` and `tryValueEnd`.
    */
   spans: i32[]
   /**
    * The route parameters as `[start, end)` pairs into `head`, in the pattern's order.
-   * @internal Filled by `HttpHandler` in this module from `Router.match`; programs read them through `paramStart`, `param` and the rest.
+   * @internal Filled by `HttpHandler` in this module from `Router.match`; programs read them through `tryParamStart`, `param` and the rest.
    */
   params: i32[]
   /** The body, `body[0 .. bodyLength)`. */
@@ -449,53 +465,51 @@ export class HttpRequest {
   }
 
   /**
-   * Where parameter `k` starts in `head`. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
-   * @param k the parameter's position in the route pattern, from 0
-   * @returns the byte offset in `head` of the parameter's first raw byte
-   */
-  paramStart(k: i32): i32 {
-    return this.paramBound(k, HANDLER_ZERO)
-  }
-
-  /**
-   * Where parameter `k` ends in `head`. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
-   * @param k the parameter's position in the route pattern, from 0
-   * @returns the byte offset in `head` just past the parameter's last raw byte
-   */
-  paramEnd(k: i32): i32 {
-    return this.paramBound(k, toI32(1))
-  }
-
-  /**
-   * Whether parameter `k`, raw, is exactly `text`. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
+   * Whether parameter `k`, raw, is exactly `text`: false when the route has
+   * no parameter `k`.
    * @param k the parameter's position in the route pattern, from 0
    * @param text the value to compare with, as it would appear still percent-encoded
-   * @returns true when the raw parameter bytes are exactly `text`
+   * @returns true when the route has parameter `k` and its raw bytes are exactly `text`
    */
   paramIs(k: i32, text: string): boolean {
-    return handlerSpanIs(this.head, this.paramBound(k, HANDLER_ZERO), this.paramBound(k, toI32(1)), text)
+    const start: i32 = this.paramAt(k, HANDLER_ZERO)
+    const end: i32 = this.paramAt(k, toI32(1))
+    return start >= 0 && end >= 0 && handlerSpanIs(this.head, start, end, text)
   }
 
   /**
    * Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its
-   * length, `ROUTER_BAD_ESCAPE` for a malformed escape, or `ROUTER_NO_ROOM`
-   * when `out` is too short. Nothing is written on a code. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
+   * length, `ROUTER_BAD_ESCAPE` for a malformed escape, `ROUTER_NO_ROOM`
+   * when `out` is too short, or `HANDLER_ABSENT` when the route has no
+   * parameter `k`. Nothing is written on a code.
    * @param k the parameter's position in the route pattern, from 0
    * @param out where the decoded bytes go, from index 0; the caller's buffer
-   * @returns how many decoded bytes were written, or a negative `ROUTER_*` code
+   * @returns how many decoded bytes were written, `HANDLER_ABSENT`, or a negative `ROUTER_*` code
    */
   param(k: i32, out: u8[]): i32 {
-    return routerDecode(this.head, this.paramBound(k, HANDLER_ZERO), this.paramBound(k, toI32(1)), out)
+    const start: i32 = this.paramAt(k, HANDLER_ZERO)
+    const end: i32 = this.paramAt(k, toI32(1))
+    const head: u8[] = this.head
+    if (start < 0 || end < 0 || end < start || end > toI32(head.length)) {
+      return HANDLER_ABSENT
+    }
+    return routerDecode(head, start, end, out)
   }
 
   /**
    * Parameter `k` read as a decimal number that is not negative and fits an
-   * `i32`, or -1. Panics on a parameter the route does not have, a caller contract; `tryParam...` answers `Err` instead.
+   * `i32`, or -1, which is also the answer when the route has no parameter
+   * `k`; `tryParamDecimal` tells the two apart.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the number the parameter's digits spell, or -1 when it is empty, holds a non-digit or overflows
+   * @returns the number the parameter's digits spell, or -1 when the route has no parameter `k` or it is empty, holds a non-digit or overflows
    */
   paramDecimal(k: i32): i32 {
-    return handlerDecimal(this.head, this.paramBound(k, HANDLER_ZERO), this.paramBound(k, toI32(1)))
+    const start: i32 = this.paramAt(k, HANDLER_ZERO)
+    const end: i32 = this.paramAt(k, toI32(1))
+    if (start < 0 || end < 0) {
+      return -1
+    }
+    return handlerDecimal(this.head, start, end)
   }
 
   /**
@@ -532,19 +546,6 @@ export class HttpRequest {
       return Err(end.error)
     }
     return Ok(handlerDecimal(this.head, start.value, end.value))
-  }
-
-  /**
-   * Parameter `k`'s start (`side` 0) or end (`side` 1) in `head`: the one
-   * place the parameter contract panics.
-   */
-  private paramBound(k: i32, side: i32): i32 {
-    const bound: i32 = this.paramAt(k, side)
-    if (bound < 0) {
-      // A parameter the route does not have: the program's own mistake.
-      panic(this.paramFault(k))
-    }
-    return bound
   }
 
   /**
@@ -685,7 +686,7 @@ export class HttpRequest {
   /**
    * The index of the first field named `name`, which is lowercase, or `HANDLER_ABSENT`.
    * @param name the field name in lowercase, since the parser lowercased every name it kept
-   * @returns the field's index for `valueStart` and `valueEnd`, or `HANDLER_ABSENT` when no field has the name
+   * @returns the field's index for `tryValueStart` and `tryValueEnd`, or `HANDLER_ABSENT` when no field has the name
    */
   header(name: string): i32 {
     // `at` steps four slots a field, so it is `4 * i` without the product;
@@ -698,28 +699,6 @@ export class HttpRequest {
       at += 4
     }
     return HANDLER_ABSENT
-  }
-
-  /**
-   * Where field `i`'s value starts in `head`. Panics on an `i` that is not a
-   * field index, a caller contract: pass only what `header` answered, after
-   * checking it is not `HANDLER_ABSENT`.
-   * @param i a field index, as `header` answered it
-   * @returns the byte offset in `head` of the value's first byte
-   */
-  valueStart(i: i32): i32 {
-    return this.valueBound(i, toI32(2))
-  }
-
-  /**
-   * Where field `i`'s value ends in `head`. Panics on an `i` that is not a
-   * field index, a caller contract: pass only what `header` answered, after
-   * checking it is not `HANDLER_ABSENT`.
-   * @param i a field index, as `header` answered it
-   * @returns the byte offset in `head` just past the value's last byte
-   */
-  valueEnd(i: i32): i32 {
-    return this.valueBound(i, toI32(3))
   }
 
   /**
@@ -740,16 +719,6 @@ export class HttpRequest {
    */
   tryValueEnd(i: i32): Result<i32, string> {
     return this.tryValueBound(i, toI32(3))
-  }
-
-  /** Field `i`'s value start (`part` 2) or end (`part` 3): the one place the field contract panics. */
-  private valueBound(i: i32, part: i32): i32 {
-    const bound: i32 = this.valueAt(i, part)
-    if (bound < 0) {
-      // A field index `header` did not answer: the program's own mistake.
-      panic(this.valueFault(i))
-    }
-    return bound
   }
 
   /** Field `i`'s value start (`part` 2) or end (`part` 3) in `head`, or why `i` is no field index. */
@@ -816,7 +785,8 @@ export class HttpRequest {
  *   closed and `r` is the handler's again. Nothing more is owed for `r`; a
  *   further answer for it is refused too.
  *
- * The plain methods panic with the same message where their twins refuse.
+ * The plain methods answer `HANDLER_REFUSED` where their twins answer an
+ * `Err`, and keep the same message for `whyRefused()`.
  */
 export class HttpHandler {
   /**
@@ -865,8 +835,8 @@ export class HttpHandler {
   private allowBytes: u8[][]
   private jsonType: u8[]
   private problemType: u8[]
-  /** Decodes `gzip` and `deflate` bodies under `HandlerLimits.maxDecoded`. */
-  private decoder: HttpBodyDecoder
+  /** Decodes `gzip` and `deflate` bodies under `HandlerLimits.maxDecoded`; null while that is 0. */
+  private decoder: HttpBodyDecoder | null
   private noFields: u8[][]
   /** Per length: the array `start` gathers an answer's fields and the fields `field` added into, kept for the answers after. */
   private namesBy: u8[][][]
@@ -906,7 +876,7 @@ export class HttpHandler {
   private deferring: boolean = false
   /** Whether `json` gave out the writer for a value `sendJson` has not yet sent. */
   private jsonBegun: boolean = false
-  /** Why the last core answered `HANDLER_REFUSED`. */
+  /** Why the last answer method answered `HANDLER_REFUSED`. */
   private refusal: string = ""
 
   /**
@@ -924,14 +894,16 @@ export class HttpHandler {
    * @param router the routes, which the handler keeps and consults at each request head
    * @param loop a readiness loop from `pollCreate` for the handler to own, or
    *   -1 (the default) to make one here; any other negative is a failed
-   *   `pollCreate` passed through. Panics on limits below their least and on
-   *   a failed loop, each a contract of this constructor: use
-   *   `openHttpHandler` for a `Result`.
+   *   `pollCreate` passed through. A failed loop, passed in or made here,
+   *   leaves the handler dead: it watches nothing and each `wait` answers
+   *   `HANDLER_NO_LOOP` at once. Panics on limits below their least, a
+   *   contract of this constructor: use `openHttpHandler` for a `Result`,
+   *   which also answers a failed `pollCreate` as an `Err`.
    */
   constructor(limits: HandlerLimits, listener: i32, router: Router, loop: i32 = -1) {
     handlerCheckLimits(limits)
     this.maxDecoded = limits.maxDecoded
-    this.decoder = new HttpBodyDecoder(limits.maxDecoded > 0 ? limits.maxDecoded : 1)
+    this.decoder = handlerDecoder(limits.maxDecoded)
     this.bodyTimeout = toI64(limits.bodyTimeout) * HANDLER_NANOS_PER_MS
     this.minEvents = limits.minEvents
     this.maxWaitMs = limits.maxWaitMs
@@ -966,10 +938,10 @@ export class HttpHandler {
     this.namesBy = []
     this.valuesBy = []
     this.loop = loop === -1 ? pollCreate() : loop
-    if (this.loop < 0) {
-      panic(`HttpHandler: pollCreate failed: ${this.loop}`)
+    // A failed loop leaves the handler dead, and `wait` says so.
+    if (this.loop >= 0) {
+      pollAdd(this.loop, listener, H1_WANT_READ, HANDLER_LISTENER)
     }
-    pollAdd(this.loop, listener, H1_WANT_READ, HANDLER_LISTENER)
   }
 
   // ---- The loop -------------------------------------------------------------------
@@ -990,14 +962,17 @@ export class HttpHandler {
   }
 
   /**
-   * `watch`, with an id outside the range answered as an `Err` instead of a panic.
+   * `watch`, with an id outside the range answered as an `Err` where `watch` panics.
    * @param fd the program's descriptor to watch for reading; it stays the program's to read and close
    * @param id the name `fired` asks about it by, from 0 to `HANDLER_MAX_WATCHED - 1`
-   * @returns `Ok(true)` once `fd` is watched, or `Err` naming the id outside the range
+   * @returns `Ok(true)` once `fd` is watched, or `Err` naming the id outside the range or the handler's lack of a readiness loop
    */
   tryWatch(fd: i32, id: i32): Result<boolean, string> {
     if (id < 0 || id >= HANDLER_MAX_WATCHED) {
       return Err(`HttpHandler.watch: id ${id} is outside 0 to ${HANDLER_MAX_WATCHED - 1}`)
+    }
+    if (this.loop < 0) {
+      return Err("HttpHandler.watch: the handler has no readiness loop")
     }
     pollAdd(this.loop, fd, H1_WANT_READ, -2 - id)
     return Ok(true)
@@ -1020,9 +995,14 @@ export class HttpHandler {
    * connections past their timeouts, and answers how many whole requests
    * are waiting for `take`.
    * @param timeoutMs the longest to block, in milliseconds, or -1 to block until something is ready
-   * @returns how many whole requests are queued for `take` after this turn
+   * @returns how many whole requests are queued for `take` after this turn,
+   *   or `HANDLER_NO_LOOP` at once, without blocking, from a handler whose
+   *   constructor was given a failed `pollCreate`
    */
   wait(timeoutMs: i32): i32 {
+    if (this.loop < 0) {
+      return HANDLER_NO_LOOP
+    }
     this.flush()
     const fired: boolean[] = this.watchedFired
     for (let id: i32 = 0; id < HANDLER_MAX_WATCHED && id < toI32(fired.length); id++) {
@@ -1309,9 +1289,9 @@ export class HttpHandler {
   /** Sends what `slot` holds and re-arms it, or closes it once it is over; enqueues a parked request once there is room. */
   private settle(slot: i32, conn: Http1Connection): void {
     if (conn.wantsWrite()) {
-      // Worked in `u64`, whose wrapping sum has the bits of the signed one: a
-      // count of sends is centuries short of 2^63.
-      this.sent = toI64(toU64(this.sent) + toU64(1))
+      // Saturates at the last `i64` as an instant does, which a count of
+      // sends is centuries short of; it starts at 0, so it is never negative.
+      this.sent = handlerLater(this.sent, toI64(1))
     }
     // `flush` arms a held write for writing even once its send emptied the output.
     const wants: i32 = this.server.flush(slot)
@@ -1357,7 +1337,14 @@ export class HttpHandler {
     if (toI32(r.head.length) < length) {
       r.head = handlerBytes(handlerGrown(toI32(r.head.length), length))
     }
-    copyBytes(r.head, HANDLER_ZERO, p.head, HANDLER_ZERO, length)
+    // `r.head` was grown to `length` above and the parser's head holds it,
+    // so the copy fits; were it refused, the request goes back unread and
+    // the connection closes, since its head cannot be answered.
+    if (!tryCopyBytes(r.head, HANDLER_ZERO, p.head, HANDLER_ZERO, length)) {
+      this.free.push(r.index)
+      this.closeSlot(slot)
+      return
+    }
     // Only the first `4 * headerCount` spans are this head's, and only those
     // are ever read, so only those are copied.
     const spanCount: i32 = handlerSpanSlot(p.headerCount, 0)
@@ -1449,10 +1436,18 @@ export class HttpHandler {
     }
     if (toI32(r.body.length) < need) {
       const grown: u8[] = handlerBytes(handlerGrown(toI32(r.body.length), need))
-      copyBytes(grown, HANDLER_ZERO, r.body, HANDLER_ZERO, r.bodyLength)
+      // `grown` holds `need`, past `bodyLength`, so the copy fits; were it
+      // refused, the body is lost, so the connection closes.
+      if (!tryCopyBytes(grown, HANDLER_ZERO, r.body, HANDLER_ZERO, r.bodyLength)) {
+        this.closeSlot(slot)
+        return
+      }
       r.body = grown
     }
-    copyBytes(r.body, r.bodyLength, conn.data, conn.dataStart, n)
+    if (!tryCopyBytes(r.body, r.bodyLength, conn.data, conn.dataStart, n)) {
+      this.closeSlot(slot)
+      return
+    }
     r.bodyLength = need
   }
 
@@ -1490,7 +1485,12 @@ export class HttpHandler {
       const valueStart: i32 = spans[at + 2]
       const valueEnd: i32 = spans[at + 3]
       if (handlerSpanIs(r.head, spans[at], spans[at + 1], "content-encoding")) {
-        const named: i32 = httpContentEncoding(r.head, valueStart, valueEnd)
+        const named: i32 = httpTryContentEncoding(r.head, valueStart, valueEnd)
+        if (named === HTTP_CODING_BAD_WINDOW) {
+          // The spans are the parser's own, so this is a head the handler cannot read.
+          r.refusal = toI32(400)
+          return
+        }
         // A second field stacks its codings on the first's (RFC 9110 §5.3).
         coding = coding === HTTP_CODING_IDENTITY ? named : HTTP_CODING_NONE
       }
@@ -1498,14 +1498,19 @@ export class HttpHandler {
     if (coding !== HTTP_CODING_GZIP && coding !== HTTP_CODING_DEFLATE) {
       return
     }
-    const got: i32 = this.decoder.decode(coding, r.body, HANDLER_ZERO, r.bodyLength)
+    const decoder = this.decoder
+    if (decoder === null) {
+      return
+    }
+    // The window is the body's own, so `tryDecode`'s bad-call answer, a 400 below, cannot come.
+    const got: i32 = decoder.tryDecode(coding, r.body, HANDLER_ZERO, r.bodyLength)
     if (got < 0) {
       r.refusal = got === HTTP_DECODE_TOO_LARGE ? toI32(413) : toI32(400)
       return
     }
     // The buffers change hands, so neither is copied or grown twice.
-    const decoded: u8[] = this.decoder.output
-    this.decoder.output = r.body
+    const decoded: u8[] = decoder.output
+    decoder.output = r.body
     r.body = decoded
     r.bodyLength = got
     r.decodedFrom = coding
@@ -1750,15 +1755,11 @@ export class HttpHandler {
   }
 
   /**
-   * The next whole request, which the program now owes an answer. Panics when none is `ready`.
-   * @returns the oldest queued request, the program's until it answers it
+   * The next whole request, which the program now owes an answer, or null when none is `ready`.
+   * @returns the oldest queued request, the program's until it answers it, or null
    */
-  take(): HttpRequest {
-    const r: HttpRequest | null = this.next()
-    if (r === null) {
-      panic("HttpHandler.take: no request is ready")
-    }
-    return r
+  take(): HttpRequest | null {
+    return this.next()
   }
 
   /**
@@ -1805,8 +1806,11 @@ export class HttpHandler {
     if (left === 0) {
       return HANDLER_NEXT
     }
-    // The lowest bit set, `left & -left`, negated in wrapping unsigned arithmetic.
-    const low: i32 = toI32(toU32(left) & (toU32(0) - toU32(left)))
+    // The lowest bit set, `left & -left`, kept in `u32`, where the negation
+    // wraps by its type and has the bits of the two's complement one.
+    const bits: u32 = toU32(left)
+    const lowest: u32 = bits & (toU32(0) - bits)
+    const low: i32 = toI32(lowest)
     r.stepsLeft = left ^ low
     r.stepsRan = r.stepsRan | low
     return toI32(31) - toI32(Math.clz32(toU32(low)))
@@ -1837,20 +1841,22 @@ export class HttpHandler {
   /**
    * Adds the field `name: value` to `r`'s answer, after the fields the answer
    * names itself, whichever answer it is. Both are kept by reference, so they
-   * stay the caller's bytes, unchanged, until the answer starts. Panics past
-   * `HANDLER_MAX_ADDED` fields, or on a request not held; a name or value the
-   * carrier refuses panics as the answer's own would.
+   * stay the caller's bytes, unchanged, until the answer starts. Past
+   * `HANDLER_MAX_ADDED` fields, or on a request not held, it adds nothing and
+   * answers false; a name or value the carrier refuses makes the answer
+   * `HANDLER_REFUSED`, as the answer's own would.
    * @param r a request `take` handed over, not yet answered
    * @param name the field name, a lowercase token
    * @param value the field value, field text
+   * @returns true once the field is added, false when `r` is not held or already has `HANDLER_MAX_ADDED`
    */
-  field(r: HttpRequest, name: u8[], value: u8[]): void {
+  field(r: HttpRequest, name: u8[], value: u8[]): boolean {
     if (r.state !== HANDLER_HELD) {
-      panic(`HttpHandler.field: the request is not one taken and unanswered (state ${r.state})`)
+      return false
     }
     const at: i32 = r.added
     if (at >= HANDLER_MAX_ADDED) {
-      panic(`HttpHandler.field: more than ${HANDLER_MAX_ADDED} fields added to one answer`)
+      return false
     }
     if (at >= 0 && at < toI32(r.addedNames.length) && at < toI32(r.addedValues.length)) {
       r.addedNames[at] = name
@@ -1860,6 +1866,7 @@ export class HttpHandler {
       r.addedValues.push(value)
     }
     r.added = at + 1
+    return true
   }
 
   /**
@@ -1926,16 +1933,17 @@ export class HttpHandler {
    * @param names the field names, as bytes, beside `values`
    * @param values each field's value, `values[k]` for `names[k]`
    * @param bodyLength how many body bytes will follow, or `HTTP1_CHUNKED` for a body of unknown length
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   start(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32 {
-    return this.kept(this.startCore(r, status, names, values, bodyLength))
+    return this.startCore(r, status, names, values, bodyLength)
   }
 
   /**
-   * `start`, with a broken contract answered as an `Err` instead of a panic:
+   * `start`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`:
    * a request not taken or already answered, a status outside 200 to 599 or
    * a body length below `HTTP1_CHUNKED` leave `r` as it was; a field the
    * carrier refuses closes the connection and hands `r` back.
@@ -1950,7 +1958,7 @@ export class HttpHandler {
     return this.checked(this.startCore(r, status, names, values, bodyLength))
   }
 
-  /** `start`'s work, answering `HANDLER_REFUSED` where `start` panics. */
+  /** `start`'s work, which `start` answers and `tryStart` wraps. */
   private startCore(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32 {
     if (r.state !== HANDLER_HELD) {
       return this.refused(`HttpHandler.start: the request is not one taken and unanswered (state ${r.state})`)
@@ -1996,19 +2004,20 @@ export class HttpHandler {
    * for is copied and sent as room comes, so `buf` is the caller's again on
    * return. Answers `HANDLER_SENT` or `HANDLER_DROPPED`. A response not
    * started, a window outside `buf`, or more bytes than the declared length
-   * leaves panics; `tryWrite` answers those instead, closing the connection.
+   * leaves answers `HANDLER_REFUSED`, closing the connection once the head is out.
    * @param r a request whose response `start` began
    * @param buf the bytes to send from; the caller's again on return
    * @param off where in `buf` the body bytes start
    * @param len how many bytes to send
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed first
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed first
    */
   write(r: HttpRequest, buf: u8[], off: i32, len: i32): i32 {
-    return this.kept(this.writeCore(r, buf, off, len))
+    return this.writeCore(r, buf, off, len)
   }
 
   /**
-   * `write`, with a broken contract answered as an `Err` instead of a panic.
+   * `write`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`.
    * A response not started leaves `r` as it was. A window outside `buf`, or
    * more bytes than the declared length leaves (whether this check or the
    * carrier finds it), abandons the response: the head is out and the body
@@ -2024,7 +2033,7 @@ export class HttpHandler {
     return this.checked(this.writeCore(r, buf, off, len))
   }
 
-  /** `write`'s work, answering `HANDLER_REFUSED` where `write` panics. */
+  /** `write`'s work, which `write` answers and `tryWrite` wraps. */
   private writeCore(r: HttpRequest, buf: u8[], off: i32, len: i32): i32 {
     const put: i32 = this.put(r, buf, off, len)
     if (put === HANDLER_SENT) {
@@ -2086,14 +2095,21 @@ export class HttpHandler {
         )
       }
     }
-    if (taken < len) {
-      this.keep(r, buf, handlerAdd(off, taken), handlerSub(len, taken))
+    if (taken < len && !this.keep(r, buf, handlerAdd(off, taken), handlerSub(len, taken))) {
+      // `put` checked the window, so `keep` copies inside it; were it
+      // refused, the body cannot follow the head as declared.
+      this.abandon(r)
+      return this.refused(`HttpHandler.write: the ${len} byte(s) could not be kept to send`)
     }
     return HANDLER_SENT
   }
 
-  /** Appends bytes to `r`'s pending buffer, growing it once to the largest response it has held. */
-  private keep(r: HttpRequest, buf: u8[], off: i32, len: i32): void {
+  /**
+   * Appends bytes to `r`'s pending buffer, growing it once to the largest
+   * response it has held. Answers `false`, with the pending bytes as they
+   * were, where a copy is refused.
+   */
+  private keep(r: HttpRequest, buf: u8[], off: i32, len: i32): boolean {
     const live: i32 = handlerSub(r.pendingEnd, r.pendingStart)
     const want: i32 = handlerAdd(live, len)
     if (handlerSub(toI32(r.pending.length), r.pendingEnd) < len) {
@@ -2102,14 +2118,19 @@ export class HttpHandler {
           toI32(r.pending.length) < want
             ? handlerBytes(handlerGrown(toI32(r.pending.length), want))
             : r.pending
-        copyBytes(target, HANDLER_ZERO, r.pending, r.pendingStart, live)
+        if (!tryCopyBytes(target, HANDLER_ZERO, r.pending, r.pendingStart, live)) {
+          return false
+        }
         r.pending = target
         r.pendingStart = 0
         r.pendingEnd = live
       }
     }
-    copyBytes(r.pending, r.pendingEnd, buf, off, len)
+    if (!tryCopyBytes(r.pending, r.pendingEnd, buf, off, len)) {
+      return false
+    }
     r.pendingEnd = handlerAdd(r.pendingEnd, len)
+    return true
   }
 
   /**
@@ -2119,14 +2140,15 @@ export class HttpHandler {
    * may be put off so a pipelined burst goes out in one write: call `wait` or
    * `flush` after answering, or it waits for the next of them.
    * @param r a request whose response `start` began; the handler's again after this call
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed first
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed first
    */
   end(r: HttpRequest): i32 {
-    return this.kept(this.endCore(r))
+    return this.endCore(r)
   }
 
   /**
-   * `end`, with a broken contract answered as an `Err` instead of a panic: a
+   * `end`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a
    * response not started leaves `r` as it was; a body short of the declared
    * length closes the connection, since the response cannot be completed,
    * and hands `r` back.
@@ -2137,7 +2159,7 @@ export class HttpHandler {
     return this.checked(this.endCore(r))
   }
 
-  /** `end`'s work, answering `HANDLER_REFUSED` where `end` panics. */
+  /** `end`'s work, which `end` answers and `tryEnd` wraps. */
   private endCore(r: HttpRequest): i32 {
     if (r.state !== HANDLER_STREAMING) {
       return this.refused(`HttpHandler.end: the response is not started (state ${r.state})`)
@@ -2168,16 +2190,17 @@ export class HttpHandler {
    * @param body the buffer holding the body; the caller's again on return
    * @param off where in `body` the body bytes start
    * @param len how many body bytes to send
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   send(r: HttpRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32 {
-    return this.kept(this.sendCore(r, status, contentType, body, off, len))
+    return this.sendCore(r, status, contentType, body, off, len)
   }
 
   /**
-   * `send`, with a broken contract answered as an `Err` instead of a panic,
+   * `send`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`,
    * as `trySendFields` answers it.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status, from 200 to 599
@@ -2198,7 +2221,7 @@ export class HttpHandler {
     return this.checked(this.sendCore(r, status, contentType, body, off, len))
   }
 
-  /** `send`'s work, answering `HANDLER_REFUSED` where `send` panics. */
+  /** `send`'s work, which `send` answers and `trySend` wraps. */
   private sendCore(r: HttpRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32 {
     if (this.typeValue.length > 0) {
       this.typeValue[0] = contentType
@@ -2217,7 +2240,8 @@ export class HttpHandler {
    * @param body the buffer holding the body; the caller's again on return
    * @param off where in `body` the body bytes start
    * @param len how many body bytes to send
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
@@ -2230,12 +2254,12 @@ export class HttpHandler {
     off: i32,
     len: i32
   ): i32 {
-    return this.kept(this.sendFieldsCore(r, status, names, values, body, off, len))
+    return this.sendFieldsCore(r, status, names, values, body, off, len)
   }
 
   /**
-   * `sendFields`, with a broken contract answered as an `Err` instead of a
-   * panic: a request not taken or already answered, a status outside 200 to
+   * `sendFields`, with a broken contract answered as an `Err` instead of
+   * `HANDLER_REFUSED`: a request not taken or already answered, a status outside 200 to
    * 599 or, when a body is sent (`len` above 0, a status other than 204 and
    * 304), a window outside `body` leave `r` as it was; a field the carrier
    * refuses closes the connection and hands `r` back.
@@ -2260,7 +2284,7 @@ export class HttpHandler {
     return this.checked(this.sendFieldsCore(r, status, names, values, body, off, len))
   }
 
-  /** `sendFields`'s work, answering `HANDLER_REFUSED` where `sendFields` panics. */
+  /** `sendFields`'s work, which `sendFields` answers and `trySendFields` wraps. */
   private sendFieldsCore(
     r: HttpRequest,
     status: i32,
@@ -2300,16 +2324,17 @@ export class HttpHandler {
    * Answers `r` with `status` and no body: a 204, or a status whose meaning is all there is to say.
    * @param r a request taken and not yet answered; the handler's again after this call
    * @param status the response status, from 200 to 599
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   empty(r: HttpRequest, status: i32): i32 {
-    return this.kept(this.emptyCore(r, status))
+    return this.emptyCore(r, status)
   }
 
   /**
-   * `empty`, with a broken contract answered as an `Err` instead of a panic:
+   * `empty`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`:
    * a request not taken or already answered, or a status outside 200 to 599,
    * leaves `r` as it was.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
@@ -2350,17 +2375,18 @@ export class HttpHandler {
    * outgrew `jsonBytes`, say — is answered as a 500 problem instead.
    * @param r a request taken and not yet answered; the handler's again after this call
    * @param status the response status for a value that fit, from 200 to 599
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   sendJson(r: HttpRequest, status: i32): i32 {
-    return this.kept(this.sendJsonCore(r, status))
+    return this.sendJsonCore(r, status)
   }
 
   /**
-   * `sendJson`, with a broken contract answered as an `Err` instead of a
-   * panic: no value begun with `json`, a request not taken or already
+   * `sendJson`, with a broken contract answered as an `Err` instead of
+   * `HANDLER_REFUSED`: no value begun with `json`, a request not taken or already
    * answered, or a status outside 200 to 599, leaves `r` as it was.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status for a value that fit, from 200 to 599
@@ -2391,17 +2417,18 @@ export class HttpHandler {
    * @param status the response status, from 200 to 599, also written into the object
    * @param title the status's reason phrase, or empty to leave it out
    * @param detail a sentence for a person about this occurrence, or empty to leave it out
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   problem(r: HttpRequest, status: i32, title: string, detail: string): i32 {
-    return this.kept(this.problemCore(r, status, title, detail))
+    return this.problemCore(r, status, title, detail)
   }
 
   /**
-   * `problem`, with a broken contract answered as an `Err` instead of a
-   * panic: a request not taken or already answered, or a status outside 200
+   * `problem`, with a broken contract answered as an `Err` instead of
+   * `HANDLER_REFUSED`: a request not taken or already answered, or a status outside 200
    * to 599, leaves `r` as it was.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status, from 200 to 599, also written into the object
@@ -2461,17 +2488,18 @@ export class HttpHandler {
    * anything else. A parameter's malformed escape is the program's to refuse,
    * when it decodes the parameter.
    * @param r a request whose `route` is negative, taken and not yet answered; the handler's again after this call
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   refuse(r: HttpRequest): i32 {
-    return this.kept(this.refuseCore(r))
+    return this.refuseCore(r)
   }
 
   /**
-   * `refuse`, with a broken contract answered as an `Err` instead of a
-   * panic: a request not taken or already answered leaves `r` as it was.
+   * `refuse`, with a broken contract answered as an `Err` instead of
+   * `HANDLER_REFUSED`: a request not taken or already answered leaves `r` as it was.
    * @param r a request whose `route` is negative, taken and not yet answered; the handler's again after an `Ok`
    * @returns `Ok` with what `refuse` answers, or `Err` saying which contract the call broke
    */
@@ -2511,12 +2539,13 @@ export class HttpHandler {
     return HANDLER_REFUSED
   }
 
-  /** A core's answer for a public method: the panic it keeps for a broken contract, or the answer. */
-  private kept(code: i32): i32 {
-    if (code === HANDLER_REFUSED) {
-      panic(this.refusal)
-    }
-    return code
+  /**
+   * Why the last answer method answered `HANDLER_REFUSED`: which contract
+   * the call broke, as its `try` twin's `Err` says it.
+   * @returns the reason, or "" before any refusal
+   */
+  whyRefused(): string {
+    return this.refusal
   }
 
   /** A core's answer for a `try` twin. */
@@ -2605,45 +2634,34 @@ const handlerAllowAppend = (value: u8[], bytes: u8[], start: i32, end: i32): voi
 }
 
 /**
- * The first `n` elements' length as a `u16`, at most 65535, and 0 when `n` is
- * not positive: an allocation of a `u16` length is not an `array-length`
- * site, so the helpers below allocate once up to it and push only past it.
+ * `n` copies of `fill`, none when `n` is not positive: one allocation, its
+ * length proven non-negative by the guard.
  */
-const handlerHead = (n: i32): u16 => {
-  if (n <= 0) {
-    return 0
-  }
-  return toU16(n < 65535 ? n : toI32(65535))
-}
-
-/** `n` copies of `fill`, none when `n` is not positive: one allocation up to 65535, pushed past it. */
 const handlerInts = (n: i32, fill: i32): i32[] => {
-  const out: i32[] = new Array<i32>(handlerHead(n))
+  if (n <= 0) {
+    return []
+  }
+  const out: i32[] = new Array<i32>(n)
   if (fill !== 0) {
     out.fill(fill)
-  }
-  for (let k: i32 = 65535; k < n; k++) {
-    out.push(fill)
   }
   return out
 }
 
 /** `n` flags, each false, made as `handlerInts` makes its numbers. */
 const handlerFlags = (n: i32): boolean[] => {
-  const out: boolean[] = new Array<boolean>(handlerHead(n))
-  for (let k: i32 = 65535; k < n; k++) {
-    out.push(false)
+  if (n <= 0) {
+    return []
   }
-  return out
+  return new Array<boolean>(n)
 }
 
 /** `n` zero bytes, made as `handlerInts` makes its numbers. */
 const handlerBytes = (n: i32): u8[] => {
-  const out: u8[] = new Array<u8>(handlerHead(n))
-  for (let k: i32 = 65535; k < n; k++) {
-    out.push(0)
+  if (n <= 0) {
+    return []
   }
-  return out
+  return new Array<u8>(n)
 }
 
 /** The length of `Router.match`'s scratch for routes of up to `maxParams` parameters: two a parameter and two more. */
@@ -2651,17 +2669,28 @@ const handlerProbeLength = (maxParams: i32): i32 => toI32(toI64(maxParams) * toI
 
 /**
  * The nanoseconds from the `monotonicNanos` instant `from` to `to`, or 0 when
- * `to` is not after it. Worked in `u64`, which has the bits of the signed
- * difference once `to` is the later.
+ * `to` is not after it. An instant is never negative, so the difference of
+ * the later and a `from` of at least 0 fits an `i64`; a negative `from`
+ * answers 0 too.
  */
-const handlerSince = (from: i64, to: i64): i64 => (to > from ? toI64(toU64(to) - toU64(from)) : toI64(0))
+const handlerSince = (from: i64, to: i64): i64 => (to > from && from >= 0 ? to - from : toI64(0))
 
 /**
- * The `monotonicNanos` instant `span` nanoseconds after `now`. Worked in
- * `u64`, whose wrapping sum has the bits of the signed one: an instant is
- * centuries short of 2^63 and the span a constant of a second or less.
+ * The `monotonicNanos` instant `span` nanoseconds after `now`, or the last
+ * `i64` when the sum would pass it, which no clock reading does: an instant
+ * is centuries short of 2^63 and the span a constant of a second or less.
+ * Both are at least 0, so they are summed in `u64`, where two values below
+ * 2^63 cannot wrap, and the sum is turned back only once it is known to fit.
+ * A negative `now` or `span`, which no caller passes, answers `now`.
  */
-const handlerLater = (now: i64, span: i64): i64 => toI64(toU64(now) + toU64(span))
+const handlerLater = (now: i64, span: i64): i64 => {
+  if (now < 0 || span < 0) {
+    return now
+  }
+  const sum: u64 = toU64(now) + toU64(span)
+  const top: u64 = (toU64(1) << toU64(63)) - toU64(1)
+  return sum > top ? toI64(top) : toI64(sum)
+}
 
 /** Place `start + k` of a ring of `size` places, in `[0, size)`; -1 for an empty ring or a negative place. */
 const handlerRing = (start: i32, k: i32, size: i32): i32 => {
@@ -2676,8 +2705,9 @@ const handlerRing = (start: i32, k: i32, size: i32): i32 => {
 
 /**
  * A handler as `new HttpHandler(limits, listener, router)` makes one, with
- * what that constructor panics on answered as an `Err`: limits below their
- * least, or a readiness loop `pollCreate` could not make.
+ * limits below their least, which that constructor panics on, answered as an
+ * `Err`, and a readiness loop `pollCreate` could not make, which would leave
+ * that constructor's handler dead, answered as an `Err` too.
  * @param limits the caps and timeouts, as the constructor reads them
  * @param listener the listening socket's descriptor, still the program's to close
  * @param router the routes, which the handler keeps and consults at each request head
@@ -2697,6 +2727,18 @@ export const openHttpHandler = (
     return Err(`HttpHandler: pollCreate failed: ${loop}`)
   }
   return Ok(new HttpHandler(limits, listener, router, loop))
+}
+
+/**
+ * The body decoder for a `maxDecoded` of `limit`, or null for 0, which
+ * decodes nothing (`handlerCheckLimits` has refused a negative one).
+ */
+const handlerDecoder = (limit: i32): HttpBodyDecoder | null => {
+  const fault: string = httpBodyDecoderFault(limit)
+  if (fault.length > 0) {
+    return null
+  }
+  return new HttpBodyDecoder(limit)
 }
 
 /** Panics unless `limits` can make a handler: a limit below its least is the program's mistake. */

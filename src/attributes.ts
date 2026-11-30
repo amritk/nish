@@ -200,12 +200,15 @@ import {
   PANIC_REGION,
   PANIC_SLICE,
   PANIC_SPAWN_SLOT,
+  PANIC_CONTRACT,
   PANIC_FAULT,
   PANIC_WINDOW,
   PanicSite,
 } from "./panics"
-import { faultProven, isFaultGuard } from "./fault-contract"
+import { isCallerContract } from "./caller-contract"
+import { faultLiteralProven, faultProven, isFaultGuard } from "./fault-contract"
 import { isWindowGuard } from "./window-contract"
+import { ContractBreak, contractViolation } from "./contract-violation"
 
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
 const ARRAY_HEADER_BYTES: i32 = 24
@@ -944,6 +947,14 @@ export class FunctionFacts {
    * the build asks for them (`Options.recordsPanics`).
    */
   panicSites: PanicSite[]
+  /**
+   * WP96 S4: the calls of this body whose constant arguments break their
+   * callee's contract, window or fault guard (`contractViolation`), each once,
+   * in walk order. Collected whatever `Options.recordsPanics` says, because the
+   * error holds under `--allow-panics` too; `Compilation.reportContractBreaks`
+   * reports them.
+   */
+  contractBreaks: ContractBreak[]
   /** `clearRecursiveWillReturn`'s visit number, from 1; 0 until the walk reaches this function. */
   cycleOrder: i32
   /** The lowest visit number this function reaches back to, in the same walk. */
@@ -1043,6 +1054,7 @@ export class FunctionFacts {
     this.hoistedHeaders = []
     this.hoistedScopeStarts = []
     this.panicSites = []
+    this.contractBreaks = []
     this.callerProven = false
     this.forwardGuard = ""
     this.cycleOrder = 0
@@ -1623,7 +1635,8 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
     if (isResultConstructorCall(program, table, owner) || isSpawnCall(program, owner)) {
       return use(USE_ESCAPE)
     }
-    // WP34 N3 and N5: `crypto.getRandomValues(p)` writes every element of
+    // WP34 N3 and N5: `crypto.getRandomValues(p)` (and its twin
+    // `crypto.tryGetRandomValues(p)`) writes every element of
     // `p`, and `netRead(fd, p, off, len)` the range it reads into, and each
     // keeps nothing, as `p.fill(v)` would; without this `p` would be `readonly`.
     if (isWrittenArgument(builtinArgumentLetters(program, owner), index)) {
@@ -2244,7 +2257,8 @@ class FactCollector {
    * dst.length` (`PANIC_PARALLEL_LENGTH`), and an atomic array's element
    * method's index, proven by the guard or loop test around the call
    * (`PANIC_INDEX`, #2206). A window contract's check is one more
-   * (`PANIC_WINDOW`, #2296), and a fault contract's (`PANIC_FAULT`).
+   * (`PANIC_WINDOW`, #2296), a fault contract's (`PANIC_FAULT`), and a
+   * caller contract's leading tests (`PANIC_CONTRACT`).
    */
   noteCall(node: Node, callee: FunctionSig): void {
     const proven = this.unit.program.nodeProvenIndex[node.id]
@@ -2264,24 +2278,68 @@ class FactCollector {
     }
     // A window contract's check (#2296), proven where the window is, and at a
     // forwarding method's own call into its guard, whose callers hold it.
+    let windowHeld = proven
     if (callee.window.length > 0) {
       const guard = this.sig.windowGuard
       const forward = this.sig.windowForward
       const forwards =
         guard !== null && forward !== null && guard === callee && forward === node && isWindowGuard(callee)
-      this.noteSite(node, PANIC_WINDOW, proven || forwards, "")
+      windowHeld = proven || forwards
+      this.noteSite(node, PANIC_WINDOW, windowHeld, "")
     }
     // A fault contract's check (#2296), proven where the caller has run the
     // same fault function on the same value and left, and at a forwarder's own
     // call into its guard, whose callers hold it.
+    let faultHeld = false
     if (callee.fault !== null) {
       const guard = this.sig.faultGuard
       const forward = this.sig.faultForward
       const forwards =
         guard !== null && forward !== null && guard === callee && forward === node && isFaultGuard(callee)
-      this.noteSite(node, PANIC_FAULT, forwards || faultProven(this.unit.program, this.sig, node, callee), "")
+      const checked = this.unit.program
+      const settled =
+        forwards ||
+        faultProven(checked, this.sig, node, callee) ||
+        faultLiteralProven(checked, this.sig, node, callee)
+      faultHeld = settled
+      this.noteSite(node, PANIC_FAULT, settled, "")
     }
+    // A caller contract's leading tests (#2296), proven where `src/bounds.ts`
+    // proves each comparison false from the arguments.
+    if (isCallerContract(callee)) {
+      this.noteSite(node, PANIC_CONTRACT, proven, "")
+    }
+    this.noteContractBreak(node, callee, proven, windowHeld, faultHeld)
     this.noteSite(node, PANIC_CALL, false, callee.name)
+  }
+
+  /**
+   * WP96 S4: `node`'s call into `callee` when its constant arguments make the
+   * callee's contract, window or fault guard fire (`contractViolation`). A
+   * proven call cannot, nor can a guard the caller settles here (`windowHeld`,
+   * `faultHeld`: the fault check it ran and left on, as `noteSite` reads it).
+   * A node the walk meets again (a fused lookup's pieces) is kept once, and
+   * one that is no call or `new` (a `for...of` or a map read `walkMethodsOf`
+   * hands in) has no arguments to read.
+   */
+  noteContractBreak(
+    node: Node,
+    callee: FunctionSig,
+    proven: boolean,
+    windowHeld: boolean,
+    faultHeld: boolean
+  ): void {
+    if (proven || (callee.window.length === 0 && callee.fault === null && !isCallerContract(callee))) {
+      return
+    }
+    const breaks = this.facts.contractBreaks
+    if (breaks.length > 0 && breaks[breaks.length - 1].node === node) {
+      return
+    }
+    const message = contractViolation(this.unit.program, this.sig, node, callee, windowHeld, faultHeld)
+    if (message !== null) {
+      breaks.push(new ContractBreak(node, message))
+    }
   }
 
   /**
@@ -3729,6 +3787,13 @@ class FactCollector {
       const ctor = made.ctor
       if (ctor !== null) {
         this.addComposedCallee(ctor.name, site)
+        // A caller contract a field's `new` reaches (#2296): no proof reads an
+        // initializer's arguments, so its tests are an unproven `contract`
+        // site there, and the constructor is not held.
+        if (isCallerContract(ctor)) {
+          this.noteSite(init, PANIC_CONTRACT, false, "")
+          this.noteSite(init, PANIC_CALL, false, ctor.name)
+        }
       } else {
         this.noteInitializers(made, site)
       }
@@ -3915,7 +3980,7 @@ class FactCollector {
     }
     const args = node.children[1].children
     const constant = args.length === 1 && (args[0].kind === NodeKind.String || isNumericLiteral(args[0]))
-    if (constant && (name === "panic" || name === "process.exit")) {
+    if (constant && (name === "panic" || name === "misuse" || name === "process.exit")) {
       return
     }
     for (const symbol of symbols) {

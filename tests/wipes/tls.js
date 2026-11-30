@@ -73,8 +73,12 @@ export const wipeChecks = [
   // the NewSessionTicket's `sealQueue` in `pump`, 65, and `wipeResumption`, 1,
   // and 63 through callees growing, `TlsServer.wipe` from 19 to 25 at seven
   // sites and `wipeSecret` from 9 to 12 at seven), and
-  // `updateReadKeys` 30 (the plain copy `tlsAdvanceHeld` moves on, once for
-  // each hash length, and the keys it installs). Deleting any one of these
+  // `updateReadKeys` 58 (the plain copy `tlsAdvanceHeld` moves on, once for
+  // each hash length, and the keys it installs). `advance` 760,
+  // `updateReadKeys` 58 and `TlsTcpServer.close` 701 (from 690, 30 and 652)
+  // count the direction's `clear` that `installHeld` and `advanceHeld` run
+  // before answering `false`, so a failed derivation leaves no partly written
+  // key. Deleting any one of these
   // wipes lowers its root's count by its own share; `tlsZeroHeld`'s one
   // `wipe` lowers every root that zeroes a pool's secret.
   //
@@ -93,9 +97,11 @@ export const wipeChecks = [
   // `bindTicket`, and `answerHello`'s 23: `exchangeKeys`, the resumed
   // flight's 14 and `writeServerFlight`), and on the way out
   // `resumptionPsk` 1 (the plain copy of the resumption master secret),
-  // `writeTicket` 10 (the issued ticket's PSK, the inlined
-  // `resumptionPsk`, and `tlsTicketSeal`'s 8) and `issue` 11 (the
-  // resumption master secret's arm of `zero`, and `writeTicket`). One wipe
+  // `writeTicket` 11 (the issued ticket's PSK, the inlined
+  // `resumptionPsk`, `tlsTicketSeal`'s 8, and the PSK's wipe on the arm where
+  // `resumptionPsk` answers that its derive refused) and `issue` 12 (the
+  // resumption master secret's arm of `zero`, and `writeTicket`). They were
+  // 10 and 11 while `resumptionPsk`'s derive panicked instead. One wipe
   // is the exception to deleting: without `resume`'s early secret arm, `opt`
   // turns a `zero` it inlined elsewhere into a `nish_wipe` call and `resume`
   // still reads 72, so `net_tls_resume` reads that secret back as zero instead.
@@ -125,15 +131,15 @@ export const wipeChecks = [
       ["nish.TlsServer.wipeResumption", 1],
       ["nish.TlsServer.wipe", 25],
       ["nish.TlsServer.restart", 29],
-      ["nish.TlsTcpServer.close", 652],
+      ["nish.TlsTcpServer.close", 701],
       ["nish.TlsTcpServer.linger", 43],
       ["nish.TlsRecordProtection.open", 16],
       ["nish.TlsServer.writeServerFlight", 3],
       ["nish.TlsServer.sign", 17],
       ["nish.TlsServer.handleFinished", 1],
       ["nish.TlsRecordServer.start", 75],
-      ["nish.TlsRecordServer.advance", 690],
-      ["nish.TlsRecordServer.updateReadKeys", 30],
+      ["nish.TlsRecordServer.advance", 760],
+      ["nish.TlsRecordServer.updateReadKeys", 58],
       ["nish.TlsServer.masterSecretStep", 9],
       ["nish.TlsServer.selectTicket", 20],
       ["nish.TlsServer.bindTicket", 8],
@@ -141,8 +147,8 @@ export const wipeChecks = [
       ["nish.TlsServer.writeResumedHello", 3],
       ["nish.TlsServer.resume", 72],
       ["nish.TlsServer.resumptionPsk", 1],
-      ["nish.TlsServer.writeTicket", 10],
-      ["nish.TlsServer.issue", 11],
+      ["nish.TlsServer.writeTicket", 11],
+      ["nish.TlsServer.issue", 12],
     ],
   },
   // `nish/net/tls/client` and `nish/net/tls/record-client` wipe what the
@@ -154,8 +160,10 @@ export const wipeChecks = [
   // the constructor 28 (the caller's two key arrays once they are copied in,
   // 1 each, and the `fail` of a bad argument, inlined), `wipeKeys` 2 and
   // `wipeUnpicked` 1 (`nish/net/tls`'s `tlsZeroHeld` on each private key, and on the one
-  // the server did not pick), `exchangeKeys` 8 (`wipeKeys`, 2, the ECDHE
-  // secret and the early secret, and the derivations under them; 9 until
+  // the server did not pick), `exchangeKeys` 9 (`wipeKeys`, 2, the ECDHE
+  // secret on its all-zero path and again with the early secret at the end,
+  // and the derivations under them; 8 while the two `wipe(shared)` returned
+  // the same value and `opt` merged them; 9 until
   // P-256's ECDH, when a secp256r1 share took an `internal_error` path that
   // called `wipeKeys` again) and `handleFinished` 19 (the server's expected verify data and the client's
   // own, 1 each, and the derivations and pool arms under them). Deleting
@@ -172,10 +180,13 @@ export const wipeChecks = [
   // 47, `handleAlert` 56 (`wipeRead` and `wipe`), `sealClose` 23 (the
   // `close_notify`'s seal and `wipeWrite`), `close` 58 (`sealClose`, 23, and on a
   // close before the client's Finished is sealed `wipeRead`, 9, and
-  // `TlsClient.wipe`, 26), `tlsClientInstallHeld` 14
-  // (the plain copy it installs from, 1, and the keys it installs),
-  // `updateReadKeys` 30 (the plain copy `tlsClientAdvanceHeld` moves on, once
-  // for each hash length, and the keys it installs) and `advance` 716 (every
+  // `TlsClient.wipe`, 26), `tlsClientInstallHeld` 21
+  // (the plain copy it installs from, 1, the keys it installs, and the
+  // direction's `clear`, 7, on the arm where a derivation fails),
+  // `updateReadKeys` 58 (the plain copy `tlsClientAdvanceHeld` moves on, once
+  // for each hash length, the keys it installs, and the `clear`s
+  // `advanceHeld` and `installHeld` run when a step or a derivation fails;
+  // 30 before those arms wiped the partly written key) and `advance` 786 (every
   // install, the client's pool arms and the `fail`s it can reach). Deleting
   // `tlsZeroHeld`'s `wipe` takes 2 from each direction's wipe and
   // every root above it; any of the three buffers' `secureZero`s 1 from
@@ -192,9 +203,9 @@ export const wipeChecks = [
       ["nish.TlsClient.constructor", 28],
       ["nish.TlsClient.wipeKeys", 2],
       ["nish.TlsClient.wipeUnpicked", 1],
-      ["nish.TlsClient.exchangeKeys", 8],
+      ["nish.TlsClient.exchangeKeys", 9],
       ["nish.TlsClient.handleFinished", 19],
-      ["nish.tlsClientInstallHeld", 14],
+      ["nish.tlsClientInstallHeld", 21],
       ["nish.TlsRecordClient.wipeRead", 9],
       ["nish.TlsRecordClient.wipeWrite", 9],
       ["nish.TlsRecordClient.wipe", 47],
@@ -203,8 +214,8 @@ export const wipeChecks = [
       ["nish.TlsRecordClient.handleAlert", 56],
       ["nish.TlsRecordClient.sealClose", 23],
       ["nish.TlsRecordClient.close", 58],
-      ["nish.TlsRecordClient.updateReadKeys", 30],
-      ["nish.TlsRecordClient.advance", 716],
+      ["nish.TlsRecordClient.updateReadKeys", 58],
+      ["nish.TlsRecordClient.advance", 786],
     ],
   },
   // `nish/net/tls/schedule`'s one-shot derivations take and answer `Secret`s

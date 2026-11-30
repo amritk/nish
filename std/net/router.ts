@@ -14,7 +14,9 @@
  *
  * Nish has no function values, so a route is the index `add` answered, 0 for
  * the first and one more for each after, and the program dispatches on it
- * with `switch`, whose labels are module constants. A parameter is answered as a
+ * with `switch`, whose labels are module constants. `addRoute` answers the
+ * same index inside a `RouteHandle`, which `use`, `paramCount` and
+ * `HttpServer.streamBody` take, so a bare number is no route to them. A parameter is answered as a
  * `[start, end)` pair of offsets into the target, never as a copy, and
  * `routerDecode` percent-decodes one of them into a buffer the caller owns.
  *
@@ -63,8 +65,8 @@
  * Every other read is checked.
  *
  * **Steps run before and after route bodies.** `step` names a step, 0 for the
- * first, and `use` binds it to a route — or to the requests no route answers,
- * `ROUTER_NOT_FOUND` and `ROUTER_METHOD_NOT_ALLOWED` — while the table is
+ * first, and `use` binds it to a route `addRoute` named — or to the requests
+ * no route answers, `notFound()` and `methodNotAllowed()` — while the table is
  * built; `steps` answers a route's set as one bit per step, which
  * `nish/net/handler` and `nish/net/http-server` read to hand the program each
  * step's id (`docs/wp43-http-app-layer.md` §4, stage 5). A route bound to no
@@ -132,6 +134,32 @@ export class RouterLimits {
   maxRoutes: i32 = 4096
   /** The most distinct methods (1 to 64). */
   maxMethods: i32 = 16
+}
+
+/**
+ * A route `Router.addRoute` named, which `Router.use`, `Router.paramCount`
+ * and `HttpServer.streamBody` take: a bare index is no handle, so a route the
+ * program never named is refused at build time. `id` is what `match` answers
+ * for the route, or the negative `ROUTER_*` code `addRoute` answered instead.
+ * A handle answers only for the router that made it; any other router binds
+ * nothing to it and counts no parameters for it.
+ */
+export class RouteHandle {
+  /** The router whose table holds the route. */
+  readonly router: Router
+  /** The route's index, which `match` answers, or a negative `ROUTER_*` code. */
+  readonly id: i32
+
+  /**
+   * Names `id` in `router`; a program takes its handles from `Router.addRoute`,
+   * and a handle made here for an index the table does not hold binds nothing.
+   * @param router the router whose table holds the route
+   * @param id the route's index, or a negative `ROUTER_*` code
+   */
+  constructor(router: Router, id: i32) {
+    this.router = router
+    this.id = id
+  }
 }
 
 /**
@@ -314,22 +342,20 @@ export class Router {
 
   /**
    * How many `[start, end)` pairs `route` answers: its parameters, and one more for a final `*`.
-   * @param route a route index `add` answered; panics on one the table does not hold
-   * @returns how many pairs `match` writes to `params` for that route, so half the slots it needs
+   * @param route a handle `addRoute` answered
+   * @returns how many pairs `match` writes to `params` for that route, so half the slots it needs, or -1 for a code, another router's handle or a route the table does not hold
    */
-  paramCount(route: i32): i32 {
-    if (route >= 0 && route < this.routes() && route < toI32(this.routeParams.length)) {
-      return this.routeParams[route]
+  paramCount(route: RouteHandle): i32 {
+    if (route.router !== this) {
+      return -1
     }
-    routerNoRoute(route, this.routes())
-    // Not reached: the helper panics.
-    return 0
+    return this.tryParamCount(route.id)
   }
 
   /**
-   * `paramCount` without its panic: a route the table does not hold answers
-   * -1, for a caller whose route came from somewhere it does not trust.
-   * @param route a route index `add` answered
+   * `paramCount` for an index rather than a handle, such as what `match`
+   * answered: a route the table does not hold answers -1.
+   * @param route a route index `add` or `match` answered
    * @returns how many pairs `match` writes to `params` for that route, or -1 for a route the table does not hold
    */
   tryParamCount(route: i32): i32 {
@@ -374,28 +400,58 @@ export class Router {
 
   /**
    * Binds step `step` to `route`: every request `match` answers that route
-   * runs it. `ROUTER_NOT_FOUND` binds it to the requests no route matches, and
-   * `ROUTER_METHOD_NOT_ALLOWED` to those whose path only other methods'
-   * routes match. Binding a step twice binds it once. Panics on a route or a
-   * step the table does not hold.
-   * @param route a route index `add` answered, `ROUTER_NOT_FOUND` or `ROUTER_METHOD_NOT_ALLOWED`
+   * runs it. `notFound()` binds it to the requests no route matches, and
+   * `methodNotAllowed()` to those whose path only other methods' routes
+   * match. Binding a step twice binds it once. A step outside 0 to
+   * `ROUTER_MAX_STEPS - 1` is refused at build time where the caller cannot
+   * prove it is not; a step the table has not handed out, a code, another
+   * router's handle or a route the table does not hold binds nothing and
+   * answers false.
+   * @param route a handle `addRoute`, `notFound` or `methodNotAllowed` answered
    * @param step a step id `step` answered
+   * @returns true once the step is bound, false for a step or a route the table does not hold
    */
-  use(route: i32, step: i32): void {
-    if (step < 0 || step >= this.stepCount) {
-      panic(`Router.use: step ${step} is not one of the ${this.stepCount} the table names`)
+  use(route: RouteHandle, step: i32): boolean {
+    // A caller contract (`src/caller-contract.ts`): no step id `step`
+    // answers reaches `ROUTER_MAX_STEPS`.
+    if (step < 0 || step >= ROUTER_MAX_STEPS) {
+      panic(`Router.use: step ${step} is outside 0 to ${ROUTER_MAX_STEPS - 1}`)
     }
+    if (step >= this.stepCount || route.router !== this) {
+      return false
+    }
+    const id: i32 = route.id
     const bit: i32 = 1 << step
-    if (route === ROUTER_NOT_FOUND) {
+    if (id === ROUTER_NOT_FOUND) {
       this.missSteps = this.missSteps | bit
-    } else if (route === ROUTER_METHOD_NOT_ALLOWED) {
-      this.refusedSteps = this.refusedSteps | bit
-    } else {
-      if (route < 0 || route >= this.routes() || route >= toI32(this.routeSteps.length)) {
-        panic(`Router.use: route ${route} is not in a table of ${this.routes()}`)
-      }
-      this.routeSteps[route] = this.routeSteps[route] | bit
+      return true
     }
+    if (id === ROUTER_METHOD_NOT_ALLOWED) {
+      this.refusedSteps = this.refusedSteps | bit
+      return true
+    }
+    if (id < 0 || id >= this.routes() || id >= toI32(this.routeSteps.length)) {
+      return false
+    }
+    this.routeSteps[id] = this.routeSteps[id] | bit
+    return true
+  }
+
+  /**
+   * The handle for the requests no route matches, `ROUTER_NOT_FOUND`, for `use`.
+   * @returns a handle whose `id` is `ROUTER_NOT_FOUND`
+   */
+  notFound(): RouteHandle {
+    return new RouteHandle(this, ROUTER_NOT_FOUND)
+  }
+
+  /**
+   * The handle for the requests whose path only other methods' routes match,
+   * `ROUTER_METHOD_NOT_ALLOWED`, for `use`.
+   * @returns a handle whose `id` is `ROUTER_METHOD_NOT_ALLOWED`
+   */
+  methodNotAllowed(): RouteHandle {
+    return new RouteHandle(this, ROUTER_METHOD_NOT_ALLOWED)
   }
 
   /**
@@ -408,6 +464,18 @@ export class Router {
       return route < toI32(this.routeSteps.length) ? this.routeSteps[route] : 0
     }
     return route === ROUTER_METHOD_NOT_ALLOWED ? this.refusedSteps : this.missSteps
+  }
+
+  /**
+   * `add`, answering a handle that `use`, `paramCount` and
+   * `HttpServer.streamBody` take: its `id` is the index `add` answers, which
+   * `match` answers for the route, or the negative `ROUTER_*` code.
+   * @param method the method the route answers, an HTTP token of 1 to 32 bytes such as `"GET"`
+   * @param pattern the path pattern, starting with `/`, with `:name` parameters and an optional final `*`
+   * @returns the route's handle, whose `id` is negative when the pattern was refused
+   */
+  addRoute(method: string, pattern: string): RouteHandle {
+    return new RouteHandle(this, this.add(method, pattern))
   }
 
   /**
@@ -961,18 +1029,10 @@ export class Router {
       }
       if (c === 47) {
         this.span(segments, keep, start, end)
-        // Never true, a path holding fewer slashes than bytes; the count
-        // needs the bound, and a proof does not follow a loop.
-        if (segments < 0 || segments > 1073741821) {
-          return ROUTER_NOT_FOUND
-        }
         segments = segments + 1
         start = end + 1
       }
       end += 1
-    }
-    if (segments < 0 || segments > 1073741822) {
-      return ROUTER_NOT_FOUND
     }
     this.span(segments, keep, start, end)
     this.segments = segments + 1
@@ -1058,27 +1118,15 @@ export class Router {
       }
       if (c === 47) {
         this.span(segments, keep, start, end)
-        // Never true, a path holding fewer slashes than bytes; the count
-        // needs the bound, and a proof does not follow a loop.
-        if (segments < 0 || segments > 1073741821) {
-          return ROUTER_NONE
-        }
         segments = segments + 1
         start = end + 1
       }
       hash = routerHashWith(hash, c)
       end += 1
     }
-    if (segments < 0 || segments > 1073741822) {
-      return ROUTER_NONE
-    }
     this.span(segments, keep, start, end)
     this.segments = segments + 1
     this.pathEnd = end
-    // `end` only grows from `tStart + 1`; a proof does not follow a loop.
-    if (end < 0) {
-      return ROUTER_NONE
-    }
     const length: i32 = end - tStart
     const mask: i32 = toI32(this.staticSlots.length) - 1
     let slot: i32 = routerSlot(hash, mask)
@@ -1266,10 +1314,6 @@ export const routerDecode = (target: u8[], start: i32, end: i32, out: u8[]): i32
     } else {
       i += 1
     }
-    // One decoded byte per raw byte at most, so this never holds.
-    if (length >= n) {
-      return ROUTER_NO_ROOM
-    }
     length = length + 1
   }
   if (length > toI32(out.length)) {
@@ -1361,14 +1405,6 @@ const routerCheckRanges = (
   if (tStart < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
     panic(`Router.match: the target range ${tStart} to ${tEnd} is outside its ${toI32(target.length)} bytes`)
   }
-}
-
-/**
- * Panics for a `route` that is not one of the table's `routes`. Apart from
- * `paramCount`, which a server calls per request, for the reason `routerCheckRanges` is.
- */
-const routerNoRoute = (route: i32, routes: i32): void => {
-  panic(`Router.paramCount: route ${route} is not in a table of ${routes}`)
 }
 
 /** Why `value` is no `RouterLimits.<field>`, naming it, or "" when it is in `low .. high`. */

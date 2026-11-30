@@ -26,7 +26,7 @@ is refused by default until the standard library is made panic-free. The
 service's own code needs no such flag: it builds its route table with
 `routerChecked` and adds in `i64`, where two `int32`s always fit.
 
-<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts` and `std/net/http3-server.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts`, `std/net/http3-server.ts` and `std/net/buffer-pool.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { GRPC_CALL, GRPC_INVALID_ARGUMENT, GRPC_OUT_OF_RANGE, GrpcLimits, GrpcServer } from "nish/net/grpc";
@@ -186,7 +186,8 @@ your program reads and answers it.
   `call`, as a unary one, then send each reply with `grpc.send(r, buf, off,
   len)` and end the call with `grpc.finish(r, GRPC_OK, "")`.
 - **Client streaming** (many requests, one reply) and **bidirectional**:
-  mark the route with `server.streamBody(route)`, so `take` hands the call
+  mark the route with `server.streamBody(route)`, passing the handle
+  `router.addRoute` answered for it, so `take` hands the call
   over at its head and again each time more of its body arrives. Check it
   once with `grpc.open(r)`, which refuses what `call` refuses, then read
   each message with `grpc.next(r)`.
@@ -224,7 +225,7 @@ every `SumRequest` it is sent (`OUT_OF_RANGE` once it leaves an `int32`), and a 
 `count` replies from `start` up, from `message CountRequest { int32 count =
 1; int32 start = 2; }`:
 
-<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts` and `std/net/http3-server.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (in `std/net/router.ts`, `std/net/http3-server.ts` and `std/net/buffer-pool.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
@@ -379,7 +380,7 @@ export const main = (): i32 => {
     return 1;
   }
   const router = table.value;
-  router.add("POST", "/calc.Calculator/SumAll");
+  const sumAll = router.addRoute("POST", "/calc.Calculator/SumAll");
   router.add("POST", "/calc.Calculator/Count");
   const listener: i32 = tcpListen("127.0.0.1", 50051, 1024);
   if (listener < 0) {
@@ -388,7 +389,7 @@ export const main = (): i32 => {
   }
   const server = new HttpServer(new HttpServerLimits(), router);
   server.listenH2c(listener, new Http2Config(), 256);
-  server.streamBody(SUM_ALL);
+  server.streamBody(sumAll);
   const grpc = new GrpcServer(server, new GrpcLimits());
   const out = new ProtoWriter([]);
   const sums: SumCall[] = [];

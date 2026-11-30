@@ -1,27 +1,24 @@
-// A secret shorter than HashLen panics in the `Secret` form of
-// HKDF-Expand-Label as in the plain one (`crypto_hkdf_expand_label_short_secret`).
-//
-// It panics, on stderr, with
-//
-//     hkdfExpandLabelSha256Secret: a secret shorter than 32 bytes
-//
-// and exits 1; stdout stops at the line printed for the largest accepted
-// value. The link harness compares stdout and the exit code only, so the
-// message is named here rather than pinned.
+// A held secret shorter than HashLen (31 of 32 bytes) answers `null`, as
+// `hkdfExpandSha256Secret` does (RFC 5869 §2.3).
+// Exit 0.
 import { Secret, secret, wipe } from "nish:secret";
 import { hkdfExpandLabelSha256Secret } from "nish/crypto/hkdf";
 
 export const main = (): i32 => {
   const len: i32 = 16;
   const full: Secret<u8[]> = secret(new Array<u8>(32));
-  const okm: Secret<u8[]> = hkdfExpandLabelSha256Secret(full, "key", [], len);
+  const okm: Secret<u8[]> | null = hkdfExpandLabelSha256Secret(full, "key", [], len);
   wipe(full);
-  wipe(okm);
-  console.log("32-byte secret: accepted");
+  console.log(`32-byte secret: accepted: ${okm !== null}`);
+  if (okm !== null) {
+    wipe(okm);
+  }
   const short: Secret<u8[]> = secret(new Array<u8>(31));
-  const refused: Secret<u8[]> = hkdfExpandLabelSha256Secret(short, "key", [], len);
+  const refused: Secret<u8[]> | null = hkdfExpandLabelSha256Secret(short, "key", [], len);
   wipe(short);
-  wipe(refused);
-  console.log("unreachable: answered");
+  console.log(`refused: ${refused === null}`);
+  if (refused !== null) {
+    wipe(refused);
+  }
   return 0;
 };

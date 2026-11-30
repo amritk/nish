@@ -2109,11 +2109,12 @@ export class TlsServer {
     using _scope = arena()
     const psk: u8[] = expose(pool.psk, tlsHeldClone)
     const early: u8[] = tlsZeros(h)
-    tlsPskEarlySecretInto(this.kdf, h, psk, early)
+    const extracted: boolean = tlsPskEarlySecretInto(this.kdf, h, psk, early)
     secureZero(psk)
     exposeWith(pool.early, early, tlsHeldCopyIn)
     const binderKey: u8[] = tlsZeros(h)
-    tlsBinderKeyInto(this.kdf, h, early, binderKey)
+    // A derivation that answers `false` fails the binder, so the hello is `decrypt_error` (row 9).
+    const keyed: boolean = extracted && tlsBinderKeyInto(this.kdf, h, early, binderKey)
     secureZero(early)
     exposeWith(pool.binderKey, binderKey, tlsHeldCopyIn)
     const verified: boolean = tlsBinderVerify(
@@ -2129,7 +2130,7 @@ export class TlsServer {
     secureZero(binderKey)
     pool.zero(TLS_SECRET_PSK)
     pool.zero(TLS_SECRET_BINDER_KEY)
-    return verified
+    return keyed && verified
   }
 
   /** The salt a resumed handshake secret is extracted under, `Derive-Secret(early, "derived", "")`, into `salt`. */
@@ -2137,7 +2138,9 @@ export class TlsServer {
     const pool: TlsSecretPool = this.secrets()
     using _scope = arena()
     const early: u8[] = expose(pool.early, tlsHeldClone)
-    tlsHandshakeSaltInto(this.kdf, this.hashLength, early, this.salt)
+    if (!tlsHandshakeSaltInto(this.kdf, this.hashLength, early, this.salt)) {
+      this.transcript.refuse()
+    }
     secureZero(early)
   }
 
@@ -2425,7 +2428,9 @@ export class TlsServer {
    */
   private deriveInto(prk: u8[], label: string, dst: Secret<u8[]>): void {
     const out: u8[] = tlsZeros(this.hashLength)
-    tlsDeriveSecretInto(this.kdf, this.hashLength, prk, label, this.hashes, TLS_FROM, out)
+    if (!tlsDeriveSecretInto(this.kdf, this.hashLength, prk, label, this.hashes, TLS_FROM, out)) {
+      this.transcript.refuse()
+    }
     exposeWith(dst, out, tlsHeldCopyIn)
     secureZero(out)
   }
@@ -2505,7 +2510,19 @@ export class TlsServer {
     const body: i32 = tlsSum(at, 4)
     this.transcript.hashInto(this.hashes, TLS_FROM)
     const serverHandshake: u8[] = expose(pool.serverHandshake, tlsHeldClone)
-    tlsFinishedVerifyDataInto(this.kdf, h, serverHandshake, this.hashes, TLS_FROM, this.outputHandshake, body)
+    if (
+      !tlsFinishedVerifyDataInto(
+        this.kdf,
+        h,
+        serverHandshake,
+        this.hashes,
+        TLS_FROM,
+        this.outputHandshake,
+        body
+      )
+    ) {
+      this.transcript.refuse()
+    }
     secureZero(serverHandshake)
     const finishedEnd: i32 = tlsWriteFinished(this.outputHandshake, at, this.outputHandshake, body, h)
     this.sent(TLS_LEVEL_HANDSHAKE, at, finishedEnd)
@@ -2523,14 +2540,18 @@ export class TlsServer {
     this.transcript.hashInto(this.hashes, TLS_FROM)
     const handshake: u8[] = expose(pool.handshake, tlsHeldClone)
     const master: u8[] = tlsZeros(h)
-    tlsMasterSecretInto(this.kdf, h, handshake, master)
+    if (!tlsMasterSecretInto(this.kdf, h, handshake, master)) {
+      this.transcript.refuse()
+    }
     secureZero(handshake)
     this.deriveInto(master, "c ap traffic", pool.clientApplication)
     this.deriveInto(master, "s ap traffic", pool.serverApplication)
     this.deriveInto(master, "exp master", pool.exporter)
     const clientHandshake: u8[] = expose(pool.clientHandshake, tlsHeldClone)
     const finished: u8[] = pool.clientFinished
-    tlsFinishedVerifyDataInto(this.kdf, h, clientHandshake, this.hashes, TLS_FROM, finished, TLS_FROM)
+    if (!tlsFinishedVerifyDataInto(this.kdf, h, clientHandshake, this.hashes, TLS_FROM, finished, TLS_FROM)) {
+      this.transcript.refuse()
+    }
     secureZero(clientHandshake)
     // The only client Finished `handleFinished` accepts is the one just
     // computed, so the transcript through it is known now (RFC 8446 §4.6.1),
@@ -2580,12 +2601,12 @@ export class TlsServer {
     return written
   }
 
-  /** The resumption PSK for nonce `ticketNonce`, into `issuing.psk` (§4.6.1). */
-  private resumptionPsk(): void {
+  /** The resumption PSK for nonce `ticketNonce`, into `issuing.psk` (§4.6.1), and whether it was derived. */
+  private resumptionPsk(): boolean {
     const pool: TlsSecretPool = this.secrets()
     using _scope = arena()
     const resumption: u8[] = expose(pool.resumption, tlsHeldClone)
-    tlsResumptionPskInto(
+    const derived: boolean = tlsResumptionPskInto(
       this.kdf,
       this.hashLength,
       resumption,
@@ -2595,6 +2616,7 @@ export class TlsServer {
       this.issuing.psk
     )
     secureZero(resumption)
+    return derived
   }
 
   /** `issue`'s ticket: sealed into `ticketScratch`, its PSK zeroed, and the NewSessionTicket written. */
@@ -2606,7 +2628,10 @@ export class TlsServer {
     if (!this.resumed) {
       issuing.chainStart = now
     }
-    this.resumptionPsk()
+    if (!this.resumptionPsk()) {
+      secureZero(issuing.psk)
+      return false
+    }
     const length: i32 = tlsTicketSeal(key, info, issuing, now, this.ticketScratch)
     secureZero(issuing.psk)
     if (length === 0) {
@@ -2648,6 +2673,11 @@ export class TlsServer {
   private handleFinished(length: i32): i32 {
     if (length !== this.hashLength) {
       return TLS_ALERT_DECODE_ERROR
+    }
+    // A transcript window refused on the way here left a hash that covers
+    // less than the handshake: no connection is made on it.
+    if (this.transcript.refused()) {
+      return TLS_ALERT_INTERNAL_ERROR
     }
     const pool: TlsSecretPool = this.secrets()
     if (!timingSafeEqualAt(this.input, 4, pool.clientFinished, TLS_FROM, this.hashLength)) {

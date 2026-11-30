@@ -11,7 +11,9 @@ and the test that pins each property. It is written against `main` at
 **Result.** Given an array of at most 2^31-1 bytes, no window the attacker
 chooses makes a run read outside the array or answer outside its clamped
 window. No range makes `copyBytes` touch memory outside either array. An
-out-of-range copy panics, and that is the program's own mistake. Overlapping
+out-of-range copy panics, and that is the program's own mistake: the range test
+is a caller contract, which a `--deny-panics` caller proves at each call, and
+`tryCopyBytes` answers `false` in its place. Overlapping
 copies are correct in both directions. Every run is linear and allocates
 nothing. Two Low findings are recorded, both fixed:
 
@@ -27,7 +29,7 @@ nothing. Two Low findings are recorded, both fixed:
 | File | Functions |
 | --- | --- |
 | `runtime/runtime-bytes.c` | `nish_bytes_skip_blank`, `nish_bytes_skip_digits`, `nish_bytes_skip_json_text`, `nish_bytes_skip_json_plain`; the helpers `nish_run_in`, `nish_run_utf8`, `nish_run_wide`, `nish_run_scalar`, `nish_run_resume`, `nish_run_bad_sse2`, `nish_run_cut`, `nish_run_sse2`, `nish_run_avx2_utf8`, `nish_plain_scalar`, `nish_plain_base`, the SSE2/AVX2/NEON/wasm block walkers, `nish_cpu_has_avx2`, `nish_run_choose`, `nish_run_settle` and the resolver |
-| `std/bytes.ts` | `bytesRunEnd`, `bytesRunStart`, `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes`, and the walkers they lower from |
+| `std/bytes.ts` | `bytesRunEnd`, `bytesRunStart`, `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes`, `tryCopyBytes`, and the walkers they lower from |
 | `std/bytes.ts` | `getU64BE` and `getU64BEByByte`: the single range check of an eight-byte big-endian read, which `getI64BE` and `getF64BE` call |
 | `src/kernels.ts`, `src/emit-arrays.ts`, `src/std-modules.ts` | `bytesWalkOf`, `bytesKernelOf`, `emitBytesKernel`, `bytePointer`, `isBytesModule` |
 | `src/runtime.ts`, `runtime/nish.h` | the kernel declarations and their contract |
@@ -106,13 +108,46 @@ kernel is called. The audit tried windows with bounds at `INT32_MIN`, `-1`,
 fixture covers only in-range windows; the extreme ones are not yet pinned.
 
 **`copyBytes` checks the whole range before it copies**
-(`link/std_bytes_copy_outside: exits with 1 and stdout matches expected.out`).
-The guard refuses a negative `count`, `at` or `from`, and refuses
-`at > dst.length - count` and `from > src.length - count`. With lengths of at
-most 2^31-1 and `count >= 0`, neither subtraction overflows, so the copy is
-inside both arrays. Overlap is a `memmove`. The fixture pins only a source
-range past the end; the other edges and the overlap order were checked in the
-audit and are not yet pinned.
+(`link/std_bytes_copy_outside`, `link/std_bytes_copy_negative_count`,
+`link/std_bytes_copy_negative_at`, `link/std_bytes_copy_negative_from` and
+`link/std_bytes_copy_past_dst`: each exits with 1 and its stdout matches
+`expected.out`). The guard refuses a negative `count`, `at` or `from`, then
+`count > dst.length - at` and `count > src.length - from`. The sign tests run
+first, so with lengths of at most 2^31-1 neither subtraction overflows, and the
+copy is inside both arrays. Each run-time case breaks one clause, and each fails
+when that clause is dropped from the guard. Overlap is a `memmove`; its order was
+checked in the audit and is not yet pinned.
+
+**The guard is a caller contract, so a proven call has no panic site**
+(`link/std_bytes_copy_proved`, `link/std_bytes_copy_unproven`,
+`link/std_bytes_copy_unproven_clause`, `link/std_bytes_copy_unproven_dst`).
+`copyBytes` opens with its range test and then calls the walker
+(`src/caller-contract.ts`), so each call is checked against its own arguments.
+Under `--deny-panics`, a call with a constant `count` whose caller first tests
+`at` and `from` against both lengths is listed as proven and compiles
+(`std_bytes_copy_proved`). A call that leaves any clause untested is refused at
+`std/bytes.ts`'s `panic`: no test at all (`std_bytes_copy_unproven`), no test of
+the source window (`std_bytes_copy_unproven_clause`, which compiles when that
+clause is dropped), or no test of the destination window
+(`std_bytes_copy_unproven_dst`, which compiles when that clause is dropped). The
+run-time guard is the same in both cases, so a proof only removes a panic site
+and never a check. `tryCopyBytes` is the checked form. It tests the same ranges,
+answers `false` and writes nothing where `copyBytes` would panic, and has no
+panic site (`link/std_bytes_runs`).
+
+**An unproven call leaves every proven call proven**
+(`link/std_bytes_copy_held_mixed`, `link/std_bytes_copy_held_gzip`).
+`holdCallerContracts` in `src/panics.ts` decides the held set per call: where
+one call in the program, `std/` included, leaves the contract unproven, each
+call its caller proves still holds the check at that call, and only the
+unproven one reaches the callee's `panic`. Under `--deny-panics`,
+`std_bytes_copy_held_mixed` refuses the program at the unproven call alone
+(its `expected.json` lists that one error and no other), and
+`std_bytes_copy_held_gzip` compiles a proven call in a program that imports
+`nish/compress/gzip`, whose own calls nothing tests. Before #2471's stage s1b,
+one unproven call dropped `copyBytes` from the held set for every caller, and
+both cases were refused at the proven call. The guard runs either way, so this
+was a refusal, never a missed check.
 
 **An eight-byte big-endian read checks its range once and panics as before**
 (`link/std_bytes_read_be_end`, `link/std_bytes_read_be_short`,

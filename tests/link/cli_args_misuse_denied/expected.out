@@ -1,0 +1,1 @@
+cli-args: flag("limit <n>"): bad flag spec 'limit <n>': a flag is written '--name'

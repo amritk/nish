@@ -10,10 +10,13 @@
 import { hpackEncodeInteger } from "nish/net/hpack";
 
 export const main = (): i32 => {
+  // Read from an array, so the call has no constant argument the compiler
+  // refuses (docs/LANGUAGE.md, "Contracts a call must meet"): it panics when run.
+  const hidden: i32[] = [9];
   const out: u8[] = [];
   hpackEncodeInteger(out, 0, 8, 5);
   console.log(`an 8-bit prefix: ${toI32(out.length)} byte`);
-  hpackEncodeInteger(out, 0, 9, 5);
+  hpackEncodeInteger(out, 0, hidden[0], 5);
   console.log(`unreachable: ${toI32(out.length)} bytes`);
   return 0;
 };

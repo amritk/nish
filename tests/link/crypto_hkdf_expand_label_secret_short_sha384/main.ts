@@ -1,28 +1,24 @@
-// `crypto_hkdf_expand_label_secret_short` with HMAC-SHA-384: a secret shorter
-// than its 48-byte HashLen panics in the `Secret` form of HKDF-Expand-Label, as
-// in the plain one (`crypto_hkdf_expand_label_short_secret_sha384`).
-//
-// It panics, on stderr, with
-//
-//     hkdfExpandLabelSha384Secret: a secret shorter than 48 bytes
-//
-// and exits 1; stdout stops at the line printed for the largest accepted
-// value. The link harness compares stdout and the exit code only, so the
-// message is named here rather than pinned.
+// A held secret shorter than SHA-384's HashLen (47 of 48 bytes) answers `null`,
+// as `hkdfExpandSha384Secret` does (RFC 5869 §2.3).
+// Exit 0.
 import { Secret, secret, wipe } from "nish:secret";
 import { hkdfExpandLabelSha384Secret } from "nish/crypto/hkdf";
 
 export const main = (): i32 => {
   const len: i32 = 16;
   const full: Secret<u8[]> = secret(new Array<u8>(48));
-  const okm: Secret<u8[]> = hkdfExpandLabelSha384Secret(full, "key", [], len);
+  const okm: Secret<u8[]> | null = hkdfExpandLabelSha384Secret(full, "key", [], len);
   wipe(full);
-  wipe(okm);
-  console.log("48-byte secret: accepted");
+  console.log(`48-byte secret: accepted: ${okm !== null}`);
+  if (okm !== null) {
+    wipe(okm);
+  }
   const short: Secret<u8[]> = secret(new Array<u8>(47));
-  const refused: Secret<u8[]> = hkdfExpandLabelSha384Secret(short, "key", [], len);
+  const refused: Secret<u8[]> | null = hkdfExpandLabelSha384Secret(short, "key", [], len);
   wipe(short);
-  wipe(refused);
-  console.log("unreachable: answered");
+  console.log(`refused: ${refused === null}`);
+  if (refused !== null) {
+    wipe(refused);
+  }
   return 0;
 };

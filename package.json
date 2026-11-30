@@ -1,6 +1,6 @@
 {
   "name": "nish",
-  "version": "0.49.1",
+  "version": "0.51.0",
   "description": "Nish: an ahead-of-time compiler from a static subset of TypeScript to LLVM IR",
   "license": "MIT",
   "type": "module",
@@ -107,10 +107,10 @@
   ],
   "devDependencies": {
     "@amritk/generate-markdown": "0.12.0",
-    "@biomejs/biome": "2.5.12",
-    "@types/node": "^22.0.0",
-    "knip": "6.38.0",
+    "@biomejs/biome": "2.6.8",
+    "@types/node": "^26.6.11",
+    "knip": "6.48.0",
     "typedoc": "0.28.20",
-    "typescript": "^5.6.0"
+    "typescript": "^6.0.3"
   }
 }

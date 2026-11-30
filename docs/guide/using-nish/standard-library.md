@@ -326,8 +326,7 @@ exact value the `f64` holds. That is why `toFixed(1.005, 2)` is `"1.00"`:
 1.005 is stored a little below itself. A tie rounds away from zero, so
 `toFixed(2.5, 0)` is `"3"` and `toFixed(-2.5, 0)` is `"-3"`.
 
-<!-- allow-panics: calls `std/text.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { toFixed } from "nish/text";
 
@@ -346,9 +345,11 @@ total: 60.00
 ```
 
 `digits` is 0 to 100, and any other count panics
-(`toFixed: digits must be 0 to 100`). `NaN`, the infinities and a number of
-magnitude `1e21` or more print as a template hole prints them, as JavaScript
-does. The answers are the same compiled and under Node.
+(`toFixed: digits must be 0 to 100`). The range is a contract the caller
+proves: under `--deny-panics`, a call with a constant count from 0 to 100
+compiles, and any other call is refused at the call. `NaN`, the infinities and
+a number of magnitude `1e21` or more print as a template hole prints them, as
+JavaScript does. The answers are the same compiled and under Node.
 
 `asciiUpper(text)` and `asciiLower(text)` change the letters `a` to `z` and
 `A` to `Z` and nothing else, so every other byte, the bytes of `é` and `ß`
@@ -375,8 +376,7 @@ Together with `nish/regex` they turn a snake_case or kebab-case name into a
 camelCase identifier. A regex template cannot change case, so the regex only
 makes every separator an underscore, and the case helpers do the rest:
 
-<!-- allow-panics: calls `std/text.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { asciiLower, asciiUpper, split } from "nish/text";
 import { Regex, regexCompile } from "nish/regex";
@@ -669,8 +669,7 @@ number, `true`, `false` or `null`. It reads a window of a `u8[]` and
 allocates nothing per token, so one tokenizer, `reset` for each new body,
 serves a whole connection.
 
-<!-- allow-panics: calls `std/json-tokenizer.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { JSON_TOK_END, JSON_TOK_KEY, JSON_TOK_NUMBER, JsonLimits, JsonTokenizer } from "nish/json-tokenizer";
 
@@ -1144,8 +1143,7 @@ do not know — a configuration file, a body you pass on after changing one
 field, a tool that prints whatever it is given — parse the document into a
 `JsonDocument` and walk it.
 
-<!-- allow-panics: calls `std/json-value.ts` code that keeps panic sites no proof removes yet; calls `std/json-value.ts` code that reaches `std/json-tokenizer.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { JsonLimits } from "nish/json-tokenizer";
 import { JSON_VALUE_NUMBER, JsonDocument } from "nish/json-value";
@@ -1173,7 +1171,8 @@ export const main = (): i32 => {
 A value is a `JsonValue`, a handle into the document that made it, and every
 reader is a method of the document: `kind`, then `boolean`, `string`,
 `numberText`, `length`, `at` (an element, or an object's member by position),
-`keyAt` and `get` (a member by key). A handle that names nothing answers an
+`keyAt`, `keys` (every key of an object, in order) and `get` (a member by
+key). A handle that names nothing answers an
 empty value rather than panicking: `get` of a missing key is `-1`, and `kind(-1)`
 is `JSON_VALUE_NONE`.
 
@@ -1278,7 +1277,7 @@ that does not calls `parse`; it should not mix the two to save the ranges'
 cost on the documents that turn out valid.
 
 Objects keep their members in order, and `get` looks a key up by scanning
-them, so walk a large object once with `keyAt` and `at` rather than calling
+them, so walk a large object once with `keys` (or `keyAt`) and `at` rather than calling
 `get` for each of many keys. Under Node, where a string is UTF-16,
 `parseText` and the builders take one byte per character, so non-ASCII text
 differs from the native build there; `parse` over bytes reads the same both
@@ -1342,8 +1341,7 @@ are equal, and its rule is not JavaScript's: numbers are equal by value, so
 `1` and `1.0` are, objects are equal whatever the order of their members, and
 `true` is not `1`.
 
-<!-- allow-panics: calls `std/json-equal.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { jsonEqual, jsonEqualCanonical, jsonEqualFirstDuplicate } from "nish/json-equal";
 import { JsonLimits } from "nish/json-tokenizer";
@@ -1479,8 +1477,7 @@ is about. A parse never fails and never panics on its input; a stream that is
 not valid YAML still answers its nodes, as the parser's best reading of it,
 beside the errors that say why.
 
-<!-- allow-panics: calls `std/yaml.ts` and `std/yaml-lines.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { YAML_INT, YAML_MAP, keyText, parseYaml, pathNode, yamlErrorName } from "nish/yaml";
 import { YamlLineIndex } from "nish/yaml-lines";
@@ -1560,8 +1557,7 @@ line that set it. A recursive alias ends the search. A `<<` whose value names
 no map is an error, `BAD_MERGE`. The nodes themselves are not changed: a map
 still holds the pairs it was written with.
 
-<!-- allow-panics: calls `std/yaml.ts` and `std/yaml-lines.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { parseYaml, pathNode, pathPair } from "nish/yaml";
 import { YamlLineIndex } from "nish/yaml-lines";
@@ -1599,7 +1595,8 @@ repeats a key is an error, `DUPLICATE_KEY`.
 **Options.** `parseYamlWith(text, options)` takes a `YamlOptions`:
 `maxDepth` (how deeply collections nest before `DEPTH_LIMIT`, 1000 by
 default; a value outside 1 to 1000 is a mistake in the program, so
-`parseYamlWith` panics on it), `uniqueKeys`, `merge` (whether a plain `<<`
+`parseYamlWith` panics on it; `parseYaml` has no such site, so it builds
+under `--deny-panics`), `uniqueKeys`, `merge` (whether a plain `<<`
 key is a merge key: exempt from the duplicate check, checked for `BAD_MERGE`
 and followed by paths; on by default), `keepComments` (keep every comment's
 range, for `commentCount` and `comment`) and `firstDocumentOnly` (warn
@@ -1624,8 +1621,7 @@ Because the ranges are byte offsets into the text either way, one
 `YamlLineIndex` turns them into `line:column` whether the document came from
 JSON or from YAML:
 
-<!-- allow-panics: calls `std/yaml-json.ts`, `std/yaml-lines.ts` and `std/yaml.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
@@ -1673,8 +1669,7 @@ and `false` plain, a number as its JSON text, and a trailing newline. It
 answers `""` for a handle that names no value and for a tree deeper than
 `JSON_WRITER_MAX_DEPTH`, the limit `stringify` keeps.
 
-<!-- allow-panics: calls `std/yaml-write.ts` and `std/yaml.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { JsonLimits } from "nish/json-tokenizer";
 import { JsonDocument } from "nish/json-value";
@@ -1850,6 +1845,45 @@ A generator is an ordinary object you step, so a task or a parallel body that
 makes its own may use it freely; one shared between tasks would be a write
 they all see, and is refused. See [Random numbers](../../reference/language/declarations.md#random-numbers-rng-in-nishrandom)
 in the reference.
+
+<a id="random-bytes-for-keys-cryptotrygetrandomvalues"></a>
+
+## Random bytes for keys: `crypto.tryGetRandomValues`
+
+Keys, salts and nonces come from the system's random source, not from
+`nish/random`. `crypto.getRandomValues(bytes)` fills a `u8[]` of at most
+65,536 bytes and stops the program when the source fails, so a program that
+calls it builds only with `--allow-panics`. Its twin
+`crypto.tryGetRandomValues(bytes)` does the same fill and answers `true`, or
+`false` when the source fails or more than 65,536 bytes are asked for, and
+never stops the program: a program built under the default calls it and
+hands the failure on as its own error.
+
+<!-- nish:ok -->
+```ts
+const salt = (): Result<u8[], string> => {
+  const bytes = new Array<u8>(16);
+  if (!crypto.tryGetRandomValues(bytes)) {
+    return Err("the system has no random bytes to give");
+  }
+  return Ok(bytes);
+};
+
+export const main = (): i32 => {
+  const s = salt();
+  if (!s.ok) {
+    console.log(s.error);
+    return 1;
+  }
+  console.log(`${s.value.length} random bytes`); // 16 random bytes
+  return 0;
+};
+```
+
+On `false` some of the bytes may already be written: they are not a key, and
+nothing weaker is tried in their place. Neither builtin exists on a wasm32
+build. See [the host](../../reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals)
+in the language reference.
 
 ## `nish/cli`
 
@@ -2093,8 +2127,7 @@ walks the arguments, and the answer is the id of the command they reached
 and every flag's value with where it came from. `finish` then prints the
 help, the version or an error, the way [`nish/cli`](#nishcli) lays help out.
 
-<!-- allow-panics: calls `std/cli-args.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Cli, ROOT, finish } from "nish/cli-args";
 import { agentDriven, styleFor } from "nish/cli";
@@ -2131,13 +2164,18 @@ by a name a typo could miss. Each command gets an id you choose, which a
 A mistake in the declarations — a flag declared twice in one scope, a bad spec,
 a required argument after an optional one, a command id used twice or negative,
 a required flag on a command that holds commands or with a default, a flag a
-`--no-` negation would shadow — panics at the call that made it, naming it.
+`--no-` negation would shadow — never panics. The call that made it answers
+`NO_HANDLE` (-1) where it answers a handle, the first mistake is kept, and
+`declarationError()` reads it (`""` when there is none). `parse` then answers
+`PARSE_ERROR` with exit code 2 and the mistake as its message, so `finish`
+prints it and exits 2 rather than running a half-declared tree. A read
+(`flag`, `value`, `positional`, ...) of a handle this `Cli` never answered
+answers as for an unset flag or argument: `null`, `false`, an empty array.
 Each declaring method has a `try` twin (`tryGroup`, `tryCommand`, `tryFlag`,
-`tryArgument`, ...) that answers the same mistake as an `Err` instead, and
-`tryFlag` and `tryArgument` give a `CliFlag` or `CliArgument` that the
-result's `readFlag`, `readValue`, `readPositional` and their siblings read
-without a check that can panic, so a tool built without `--allow-panics`
-declares its tree through them. A
+`tryArgument`, ...) that answers the same mistake as an `Err` at the call,
+and `tryFlag` and `tryArgument` give a `CliFlag` or `CliArgument` that the
+result's `readFlag`, `readValue`, `readPositional` and their siblings read,
+for a tool that wants each mistake where it was made. A
 module constant can only be a number, a boolean or a string, so build the tree
 in `main` or in a class's constructor.
 
@@ -2725,24 +2763,27 @@ export const main = (): i32 => {
 group filled out with `=`. It is what kitty's graphics protocol carries an
 image in.
 
-`base64Encode(bytes)` answers a string; `base64EncodeInto(src, off, len, dst,
+`base64Encode(bytes)` answers a string, or `null` for an array past
+1,610,612,733 bytes, whose encoding is longer than any string can be;
+`base64EncodeInto(src, off, len, dst,
 at)` writes the encoding of `src[off..off+len)` into `dst` from `at`,
 allocating nothing, and answers the index after the last character, for a
 program that builds its output in one buffer. `base64EncodedLength(n)` is how
-many characters `n` bytes take, so the buffer can be sized first. A range
-outside its array panics before anything is written;
-`base64EncodeIfFits(src, off, len, dst, at)` writes the same bytes, or answers
--1 with nothing written, for a program with an answer to a buffer too small. The module only encodes;
+many characters `n` bytes take, so the buffer can be sized first; it answers
+-1 for a negative count or one whose encoding is past 2^31 - 1 characters.
+`base64EncodeInto` answers -1 with nothing written for a range outside its
+array or a `dst` too small, so check its answer;
+`base64EncodeIfFits(src, off, len, dst, at)` gives the same answer under its
+older name. The module only encodes;
 the URL-safe, unpadded decoder for tokens and keys is `nish/crypto/base64url`.
 
-<!-- allow-panics: calls `std/base64.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { base64Encode, base64EncodeInto, base64EncodedLength } from "nish/base64";
 
 export const main = (): i32 => {
   const bytes: u8[] = [toU8(110), toU8(105), toU8(115), toU8(104)]; // "nish"
-  console.log(base64Encode(bytes)); // bmlzaA==
+  console.log(base64Encode(bytes) ?? "too long"); // bmlzaA==
   const size = base64EncodedLength(3);
   if (size < 4) {
     return 1;
@@ -2776,27 +2817,37 @@ significant.
 A signed width is the same bytes read as two's complement, and an `f64` is
 its IEEE 754 bits. There is no `f32`.
 
-<!-- allow-panics: calls `std/bytes.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { getU16LE, getU32BE, setU32LE } from "nish/bytes";
 
 export const main = (): i32 => {
   const b: u8[] = [0, 0, 1, 0, 0, 0, 0, 0];
   console.log(`${getU32BE(b, 0)}`); // 256
-  setU32LE(b, 4, toU32(513));
+  const word: u32 = toU32(513);
+  if (b.length < 8) {
+    return 1;
+  }
+  setU32LE(b, 4, word);
   console.log(`${b[4]} ${b[5]}`); // 1 2
+  if (b.length < 6) {
+    return 1;
+  }
   console.log(`${getU16LE(b, 4)}`); // 513
   return 0;
 };
 ```
 
-Every access is an ordinary index, checked inside the module, so a call
-builds only with `--allow-panics` for now. There, an offset whose bytes do
-not all lie in the array panics with `index out of range`, naming the first
-byte that is not there. A guard in your own loop, such as
-`off + 3 < b.length`, does not yet remove these checks, so a hot loop that
-needs them gone indexes the bytes itself.
+Each function first checks that all its bytes lie in the array, and an
+offset whose bytes do not panics there, naming the function and the width
+(`getU32LE: the 4 bytes at the offset do not all lie in the array`). The compiler carries that check to each call, so a call your own
+code has tested builds without `--allow-panics`: test the offset after the
+last call before it, as the `b.length` tests above do, or, for an offset in a
+variable, `if (off < 0 || off > toI32(b.length) - 4)` before a 4-byte read. A
+call whose offset nothing tests keeps its check, and its build needs
+`--allow-panics`. Compute the value to write into a local before the test,
+since any call between the test and the read makes the compiler forget the
+array's length.
 
 Natively every function answers for every value. Under Node the `u16` and
 `u32` functions are expected to answer the same, but the 64-bit ones, the
@@ -2844,7 +2895,15 @@ export const main = (): i32 => {
 The runs never panic: `to` is clamped to the array and `from` to `to`, so a
 range past the end answers the end. `copyBytes` panics with
 `copyBytes: the range lies outside an array` if either window does not fit,
-before it writes anything; `tryCopyBytes` answers `false` there instead.
+before it writes anything. The ranges are a contract the caller proves: under
+`--deny-panics`, a call with a constant `count` whose caller first tests that
+`at` and `from` are not negative and that both windows fit compiles, and any
+other call is refused at the call. The proof is held call by call: a
+`copyBytes` call nothing proves elsewhere in the program, including those inside
+`nish/compress/gzip`, `nish/net/serve`, `nish/net/postgres` and
+`nish/net/http-server`, does not take it from a call you proved.
+`tryCopyBytes` is the checked form: it answers `false` there instead, so
+it needs no proof.
 `skipJsonText` stops at a quote, a backslash, a
 control byte or the first byte of a malformed UTF-8 sequence — the byte your
 decoder has to look at next. `skipJsonPlain` stops at a quote, a backslash or a
@@ -2891,8 +2950,7 @@ compiler refuses every road out of it but one: `expose(s, f)` or
 `exposeWith(s, arg, f)` hands the value to a function. `wipe(s)` zeroes it
 with a store the optimiser may not remove.
 
-<!-- allow-panics: calls `std/crypto/hmac.ts` code that reaches `std/crypto/sha256.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Secret, exposeWith, secret, wipe } from "nish:secret";
 import { hmacSha256 } from "nish/crypto/hmac";
@@ -3068,10 +3126,10 @@ test vectors. A byte string is a `u8[]`.
 
 | Module | Main exports |
 | --- | --- |
-| `nish/crypto/sha256` | `sha256(data)`, and `Sha256`, a streaming hasher (`update`, `updateAll(data)` for a whole array, `copy`, `digest`, and `digestInto(out, at)`, which writes the digest into your array and answers `false` when the window does not fit). A second `digest` or `digestInto` writes the same digest again rather than panicking, and a `copy` of a finished hasher is finished too; an `update` after the digest still panics |
-| `nish/crypto/sha512` | `sha512`, `sha384`, and the streaming `Sha512` and `Sha384` |
-| `nish/crypto/hmac` | `hmacSha256`, `hmacSha384`, `hmacSha512`, their streaming classes (`HmacSha256.digestInto(out, at)` writes the tag into your array and allocates nothing), and `hmacSha256Verify` and its siblings, which compare in constant time; and `pbkdf2HmacSha256(password, salt, iterations, dkLen)`, PBKDF2 (RFC 8018), which takes the password as a `Secret<u8[]>`, answers the key as one, and answers `null` for fewer than one iteration or a `dkLen` below one |
-| `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet |
+| `nish/crypto/sha256` | `sha256(data)`, and `Sha256`, a streaming hasher (`update`, `updateAll(data)` for a whole array, `copy`, `digest`, and `digestInto(out, at)`, which writes the digest into your array and answers `false` when the window does not fit). A second `digest` or `digestInto` writes the same digest again rather than panicking, and a `copy` of a finished hasher is finished too; `update` and `updateAll` answer `false`, absorbing nothing, after the digest or for a window outside the array, so check the answer (`tryUpdate` is the same answer under its older name) |
+| `nish/crypto/sha512` | `sha512`, `sha384`, and the streaming `Sha512` and `Sha384` (`update` answers `false`, absorbing nothing, for a window outside the array or after the digest, so check the answer; `tryUpdate` is the same answer under its older name; a second `digest` answers the same digest) |
+| `nish/crypto/hmac` | `hmacSha256`, `hmacSha384`, `hmacSha512`, their streaming classes (`HmacSha256.digestInto(out, at)` writes the tag into your array, allocates nothing, and answers `false` when the window does not fit; `HmacSha256.update` answers `false` for a bad window or after the tag, a second `digest` answers an empty array and a second `digestInto` answers `false`; `HmacSha384` and `HmacSha512` answer the same way), `HmacSha256Scratch` and `HmacSha384Scratch`, which compute in caller-owned memory and whose `begin`, `update` and `finishInto` answer `false` for a window outside its array (`tryBegin` and `tryFinishInto` are the same answers under their older names), `HmacKey`, a key held keyed, built as `new HmacKey(HmacHash.Sha256, secret)` (or `HmacHash.Sha384`, `HmacHash.Sha512`), whose `hmacKeyedInto` answers `false` for a wiped key or a window outside its array, and `hmacSha256Verify` and its siblings, which compare in constant time; and `pbkdf2HmacSha256(password, salt, iterations, dkLen)`, PBKDF2 (RFC 8018), which takes the password as a `Secret<u8[]>`, answers the key as one, and answers `null` for fewer than one iteration or a `dkLen` below one |
+| `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet. The windowed forms (`hkdfExtractInto`, `hkdfExpandInto`, `hkdfExpandLabelInto`) take the hash as `HkdfHash.Sha256` or `HkdfHash.Sha384` (`hkdfHashLength` gives its digest length; a plain number is refused at compile time). Nothing here panics on its input: `hkdfExpandLabelSha256`, its SHA-384 form and the `Secret` forms answer `null` for a label, context or length out of range or a key shorter than the hash, and the `Into` and `Held` forms answer `false` for that or for a window outside the output, writing nothing; the `try*` names are kept and give the same answers |
 | `nish/crypto/scram` | the SCRAM-SHA-256 client's arithmetic (RFC 5802, RFC 7677): `scramSha256SaltedPassword(password, salt, iterations)`, which takes and answers a `Secret<u8[]>` and answers `null` below one iteration, and `scramSha256ClientProof` and `scramSha256ServerSignature`, which take that and the AuthMessage you built and answer 32 plain bytes; the keys between are wiped. Compare the server's signature with `timingSafeEqual`, and cap a server's iteration count before you call. `nish/net/postgres` logs in with it |
 | `nish/crypto/ct` | `timingSafeEqual(a, b)`, a comparison that reads every byte |
 | `nish/crypto/bcrypt` | `bcryptHash(password, salt, cost)` and `bcryptVerify(password, hash)`, `bcryptHashN`/`bcryptVerifyN` for up to six at once at a width `bcryptCalibrate` picks, and `bcryptHash4`/`bcryptVerify4` for up to four: bcrypt password hashes that other implementations read, with the password a `Secret<u8[]>`; see [Password hashing](password-hashing.md) |
@@ -3091,7 +3149,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/pki` | `pkiVerifyServer(chain, hostname, nowMs, store)`, whether a TLS server's chain leads to a root of `pkiTrustStore(roots)` and names the host, as a `PkiResult` of a `code` (`PKI_OK` or a `PKI_ERR_` reason, `pkiReason(code)` its sentence) and the `path`. Checks signatures, validity, CA and path-length rules, key usages, name constraints and the hostname, never the common name; revocation is not checked. [Verifying TLS certificates](./tls-certificates.md) |
 | `nish/crypto/sha1` | `sha1(data)`, **not for security**: it is here only because the WebSocket handshake is defined on it |
 
-<!-- allow-panics: calls `std/crypto/base64url.ts` and `std/crypto/sha256.ts` code that keeps panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/crypto/base64url.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { base64urlEncode } from "nish/crypto/base64url";
@@ -3134,8 +3192,7 @@ WebAssembly build always takes the portable code.
 A password-derived key is a `Secret` on both sides of `pbkdf2HmacSha256`, and
 the program wipes both:
 
-<!-- allow-panics: calls `std/crypto/hmac.ts` code that reaches `std/crypto/sha256.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { pbkdf2HmacSha256 } from "nish/crypto/hmac";
 import { Secret, secret, wipe } from "nish:secret";
@@ -3437,8 +3494,7 @@ if ((wants & TLS_RECORD_TICKET) !== 0) {
 }
 ```
 
-<!-- allow-panics: calls `std/net/http1-codec.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { HTTP1_END, HTTP1_ERROR, HTTP1_HEAD, HTTP1_NEED_MORE, Http1Parser } from "nish/net/http1-codec";
 
@@ -3634,8 +3690,7 @@ written, so `http://a.com./` (a trailing dot) and `http://[0::1]/` are
 different origins from `http://a.com/` and `http://[::1]/`: an equal string is
 the same origin, and a split errs toward "different".
 
-<!-- allow-panics: calls `std/net/url.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Url, urlOrigin, urlParse, urlResolve, urlSerialize } from "nish/net/url";
 
@@ -3900,7 +3955,7 @@ until it is not `DNS_RESOLVE_PENDING`. Each query goes out on a fresh socket
 with a random ID, and one `ready` reads at most `DNS_CLIENT_MAX_DATAGRAMS` (32)
 datagrams, so a flood on the port cannot keep your loop inside the client.
 
-<!-- allow-panics: calls `std/net/dns-config.ts`, `std/net/dns-resolver.ts` and `std/net/dns.ts` code that keeps panic sites no proof removes yet; calls `std/net/dns.ts` code that reaches `std/bytes.ts` panic sites no proof removes yet -->
+<!-- allow-panics: calls `std/net/dns-config.ts`, `std/net/dns-resolver.ts` and `std/net/dns.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { DnsClient } from "nish/net/dns";

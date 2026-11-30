@@ -44,7 +44,7 @@ import {
 import { Secret, secret, wipe } from "nish:secret";
 import { copyOf, x25519BasePlain, x25519Plain } from "../crypto_x25519/plain";
 import { sameBytes } from "../crypto_x509/hex";
-import { secretCopy } from "../net_tls_common/secrets";
+import { plainOrEmpty, secretCopy } from "../net_tls_common/secrets";
 import {
   GROUP_SECP256R1,
   cat,
@@ -188,9 +188,13 @@ export const bindHello = (hello: u8[], before: u8[], k: i32, psk: u8[]): u8[] =>
   const key: Secret<u8[]> = secret(copyOf(psk));
   const early: Secret<u8[]> = tlsPskEarlySecret(H, key);
   wipe(key);
-  const binderKey: Secret<u8[]> = tlsBinderKey(H, early);
+  const binderKey: Secret<u8[]> | null = tlsBinderKey(H, early);
   wipe(early);
-  const binder: u8[] = tlsFinishedVerifyData(H, binderKey, hash);
+  // A refused derivation leaves the hello's binder as it was.
+  if (binderKey === null) {
+    return hello;
+  }
+  const binder: u8[] = plainOrEmpty(tlsFinishedVerifyData(H, binderKey, hash));
   wipe(binderKey);
   const out: u8[] = copyOf(hello);
   for (let j: i32 = 0; j < toI32(binder.length) && j < view.pskBinderLength; j++) {
@@ -279,29 +283,50 @@ export class Session {
     const last: u8[] = messages[this.messages - 1];
     const beforeFinished: u8[] = range(flight, ZERO, toI32(flight.length) - toI32(last.length));
     const serverKey: Secret<u8[]> = secret(copyOf(this.serverHandshake));
-    const expected: u8[] = tlsFinishedVerifyData(H, serverKey, transcriptHash(H, cat([this.transcript, beforeFinished])));
+    const expected: u8[] = plainOrEmpty(
+      tlsFinishedVerifyData(H, serverKey, transcriptHash(H, cat([this.transcript, beforeFinished])))
+    );
     wipe(serverKey);
     this.serverFinished = toI32(last[0]) === 20 && sameBytes(range(last, 4, toI32(last.length)), expected);
     const flightHash: u8[] = transcriptHash(H, cat([this.transcript, flight]));
     const handshakeSecret: Secret<u8[]> = secret(copyOf(this.handshakeSecret));
-    const master: Secret<u8[]> = tlsMasterSecret(H, handshakeSecret);
+    const master: Secret<u8[]> | null = tlsMasterSecret(H, handshakeSecret);
     wipe(handshakeSecret);
-    const clientApplication: Secret<u8[]> = tlsDeriveSecret(H, master, "c ap traffic", flightHash);
-    const serverApplication: Secret<u8[]> = tlsDeriveSecret(H, master, "s ap traffic", flightHash);
+    // A refused derivation leaves the application secrets, Finished and resumption secret empty.
+    if (master === null) {
+      return;
+    }
+    const clientApplication: Secret<u8[]> | null = tlsDeriveSecret(H, master, "c ap traffic", flightHash);
+    if (clientApplication === null) {
+      wipe(master);
+      return;
+    }
+    const serverApplication: Secret<u8[]> | null = tlsDeriveSecret(H, master, "s ap traffic", flightHash);
+    if (serverApplication === null) {
+      wipe(master);
+      wipe(clientApplication);
+      return;
+    }
     this.clientApplication = secretCopy(clientApplication);
     this.serverApplication = secretCopy(serverApplication);
     wipe(clientApplication);
     wipe(serverApplication);
     const clientKey: Secret<u8[]> = secret(copyOf(this.clientHandshake));
-    this.finished = cat([[toU8(20), toU8(0), toU8(0), toU8(H)], tlsFinishedVerifyData(H, clientKey, flightHash)]);
+    this.finished = cat([
+      [toU8(20), toU8(0), toU8(0), toU8(H)],
+      plainOrEmpty(tlsFinishedVerifyData(H, clientKey, flightHash)),
+    ]);
     wipe(clientKey);
-    const resumption: Secret<u8[]> = tlsDeriveSecret(
+    const resumption: Secret<u8[]> | null = tlsDeriveSecret(
       H,
       master,
       "res master",
       transcriptHash(H, cat([this.transcript, flight, this.finished]))
     );
     wipe(master);
+    if (resumption === null) {
+      return;
+    }
     this.resumption = secretCopy(resumption);
     wipe(resumption);
   }
@@ -323,13 +348,26 @@ export const sessionFor = (psk: u8[], before: u8[], sh: u8[]): Session => {
     wipe(key);
   }
   const ecdhe: Secret<u8[]> = secret(copyOf(shared === null ? none : shared));
-  const handshakeSecret: Secret<u8[]> = tlsHandshakeSecret(H, early, ecdhe);
+  const handshakeSecret: Secret<u8[]> | null = tlsHandshakeSecret(H, early, ecdhe);
   wipe(early);
   wipe(ecdhe);
   session.transcript = cat([before, sh]);
+  // A refused derivation answers a session with every secret empty.
+  if (handshakeSecret === null) {
+    return session;
+  }
   const helloHash: u8[] = transcriptHash(H, session.transcript);
-  const clientHandshake: Secret<u8[]> = tlsDeriveSecret(H, handshakeSecret, "c hs traffic", helloHash);
-  const serverHandshake: Secret<u8[]> = tlsDeriveSecret(H, handshakeSecret, "s hs traffic", helloHash);
+  const clientHandshake: Secret<u8[]> | null = tlsDeriveSecret(H, handshakeSecret, "c hs traffic", helloHash);
+  if (clientHandshake === null) {
+    wipe(handshakeSecret);
+    return session;
+  }
+  const serverHandshake: Secret<u8[]> | null = tlsDeriveSecret(H, handshakeSecret, "s hs traffic", helloHash);
+  if (serverHandshake === null) {
+    wipe(handshakeSecret);
+    wipe(clientHandshake);
+    return session;
+  }
   session.handshakeSecret = secretCopy(handshakeSecret);
   session.clientHandshake = secretCopy(clientHandshake);
   session.serverHandshake = secretCopy(serverHandshake);
@@ -372,8 +410,11 @@ export const ticketFrom = (nst: u8[], rms: u8[]): Ticket => {
   const length: i32 = (toI32(nst[at]) << 8) | toI32(nst[at + 1]);
   out.ticket = range(nst, at + 2, at + 2 + length);
   const master: Secret<u8[]> = secret(copyOf(rms));
-  const psk: Secret<u8[]> = tlsResumptionPsk(H, master, out.nonce);
+  const psk: Secret<u8[]> | null = tlsResumptionPsk(H, master, out.nonce);
   wipe(master);
+  if (psk === null) {
+    return out;
+  }
   out.psk = secretCopy(psk);
   wipe(psk);
   out.ok = toI32(out.ticket.length) === length && length > 0;

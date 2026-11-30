@@ -4663,3 +4663,66 @@ Read by each side's least count:
 - For scale, head's 2,000 requests more cost 12,418,000 instructions on `/plaintext` and 15,139,993 on `/id`, 6,209 and 7,570 a request, so the pair adds about 0.4% on `/plaintext` and 0.3% on `/id`.
 - head against main in this run: 3,795 more at 2,000 requests on both routes, 3,795 (`/plaintext`) and 5,788 (`/id`) at 4,000; the copies 5,392 (`/plaintext`) and 3,767 (`/id`) at 2,000 and 3,767 and 3,464 at 4,000. That is the first table's once-a-process cost plus one round's move, none of it a request's.
 <!-- http-steps:end -->
+
+<!-- brotli-measure:begin -->
+## gzip's levels against Brotli's qualities on json-comp's bodies (WP73 S1)
+
+`bench/run.mjs` does not measure this section; it carries it over unchanged.
+The section asks whether a Brotli quality beats gzip on the three bodies
+HttpArena's `json-comp` profile asks for, under `json-comp`'s own score:
+rate × (smallest bytes per response ÷ the row's)². Here the rate is
+1 ÷ (a Nish `Http1Server`'s CPU time to answer the body uncompressed + the
+row's compression time). [bench/brotli/README.md](https://github.com/amritk/nish/blob/main/bench/brotli/README.md)
+gives the method.
+
+| | |
+| --- | --- |
+| Date | 2026-11-30 |
+| Bench code | `bench/brotli/` as the squash commit of the pull request that adds it lands on `main` |
+| nish | `build/nish` (0.51.0), built from the bench commit's `src/`, `--allow-panics` |
+| Brotli | the system `libbrotlienc` 1.1.0, `BrotliEncoderCompress`, `BROTLI_MODE_TEXT`, 22-bit window, `clang -O3`. `BrotliEncoderCompress` builds and frees its encoder state inside every call, while the gzip side reuses one `HttpCompressor` per row, so the timing favours gzip, not Brotli |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores, Linux 6.18; every side pinned to core 3 |
+| Bodies | HttpArena 3388e458's dataset at `/json/25?m=4`, `/json/40?m=8` and `/json/50?m=6`: 4,190, 6,707 and 8,397 bytes; a 110-byte response head |
+| Runs | 5 interleaved rounds. Each round makes 2,000 timed calls per row and body, and answers 30,000 uncompressed requests per body. Every stream is decoded by Node's `zlib` and checked against its body |
+| Command | `node bench/brotli/run.mjs --rounds 5` |
+
+The uncompressed per-request cost (the server's CPU ns per response, median of
+the 5 rounds) was 16,391, 16,194 and 16,341 for the three bodies. Each column
+except the coded bytes is the mean over the three bodies of one response each.
+Score is the median of the 5 rounds, and band is their max − min.
+
+| row | coded bytes (3 bodies) | bytes/response | compress µs/response | score | band |
+| --- | --- | --- | --- | --- | --- |
+| identity | 4190, 6707, 8397 | 6541.3 | 0.00 | 2381 | 256 |
+| gzip 1 | 1008, 1420, 1703 | 1534.0 | 21.48 | 18442 | 2341 |
+| gzip 6 | 943, 1288, 1505 | 1402.0 | 48.12 | 13102 | 1572 |
+| gzip 9 | 938, 1271, 1481 | 1386.7 | 60.82 | 11161 | 935 |
+| gzip 1-auto | 1272, 1832, 2214 | 1929.7 | 9.12 | 16960 | 1483 |
+| brotli q0 | 1169, 1639, 1944 | 1739.0 | 14.68 | 17610 | 1958 |
+| brotli q1 | 1084, 1554, 1876 | 1659.7 | 18.85 | 16928 | 1257 |
+| brotli q2 | 961, 1315, 1553 | 1431.0 | 31.50 | 16746 | 1470 |
+| brotli q3 | 917, 1272, 1499 | 1384.0 | 37.67 | 15673 | 553 |
+| brotli q4 | 917, 1269, 1489 | 1379.7 | 61.72 | 11053 | 1041 |
+| brotli q5 | 846, 1170, 1375 | 1285.0 | 75.46 | 10828 | 969 |
+
+What the rows mean:
+
+- gzip 1, 6 and 9 are `HttpCompressor.compressAnyway` under
+  `HTTP_ENCODER_LEVEL` at `DEFLATE_FAST`, `DEFLATE_DEFAULT` and
+  `DEFLATE_BEST`.
+- gzip 1-auto is the entry's own setting: `DEFLATE_FAST` under
+  `HTTP_ENCODER_AUTO`, which takes the fixed-Huffman encoder below 16 KB.
+
+The bench has no row without Brotli's static dictionary, because
+`libbrotlienc` 1.1.0 has no parameter that turns the dictionary off.
+
+The verdict is **no-go**:
+
+- gzip 1 scores best, 18,442.
+- The best Brotli quality, q0, scores 17,610, which is 832 lower (the bench
+  prints 833, from the unrounded scores). The larger band of the two is 2,341.
+- q5 sends the fewest bytes, 249 a response fewer than gzip 1. Its
+  compression time, 75.46 µs against 21.48, costs more than the size gives
+  back.
+- gzip 1-auto scores 1,482 under gzip 1, inside the 2,341 band.
+<!-- brotli-measure:end -->

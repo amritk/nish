@@ -25,10 +25,10 @@ give `Err` for limits they refuse, as [an API server](api-server.md) shows.
 An `Upstream` is a pool of kept-alive connections to one origin, registered on
 the handler's loop. Make it once at start-up, beside the handler:
 
-<!-- allow-panics: calls `std/net/handler.ts` and `std/net/upstream.ts` code that keeps panic sites, and reaches those of `std/net/http-compress.ts` and `std/bytes.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/upstream.ts` code that keeps panic sites, and `std/net/handler.ts` code that reaches the one in `std/compress/gzip.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
-import { HandlerLimits, openHttpHandler } from "nish/net/handler";
+import { HandlerLimits, HttpRequest, openHttpHandler } from "nish/net/handler";
 import { RouterLimits, routerChecked } from "nish/net/router";
 import { UPSTREAM_E_NONE, UPSTREAM_E_TIMEOUT, Upstream, UpstreamLimits } from "nish/net/upstream";
 import { tcpListen } from "nish:net";
@@ -70,8 +70,8 @@ export const main = (): i32 => {
   const json = bytesOf("application/json");
   while (true) {
     h.wait(100); // one turn, for clients and the upstream alike
-    while (h.ready()) {
-      const req = h.take();
+    let req: HttpRequest | null = h.take();
+    while (req !== null) {
       switch (req.route) {
         case USER:
           if (users.get(req, "/v1/users/7") !== UPSTREAM_E_NONE) {
@@ -81,6 +81,7 @@ export const main = (): i32 => {
         default:
           h.refuse(req);
       }
+      req = h.take();
     }
     while (users.ready()) {
       const r = users.take(); // r.req is the request that asked

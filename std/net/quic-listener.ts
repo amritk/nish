@@ -526,6 +526,8 @@ export class QuicListener {
     const mac: HmacSha256Scratch = this.kdf.sha256
     {
       using _scope = arena()
+      // The seed and the block are their sizes long and the pool is 32
+      // bytes, so none of the three answers `false`.
       mac.begin(this.seed, QUIC_LISTENER_FROM, QUIC_LISTENER_ENTROPY_SIZE)
       mac.update(this.block, QUIC_LISTENER_FROM, QUIC_LISTENER_BLOCK)
       mac.finishInto(this.pool, QUIC_LISTENER_FROM)
@@ -542,7 +544,7 @@ export class QuicListener {
    * whose arrays are refilled in their own room. Answers `answer.kind`. See
    * the module header for the rules; nothing a peer sends makes it panic,
    * and nothing it does keeps arena memory. A window outside `datagram` is
-   * the caller's mistake, and panics.
+   * dropped unread, with no reply.
    *
    * @param datagram The array the datagram lies in; read, not kept.
    * @param at The index in `datagram` of its first byte.
@@ -555,17 +557,16 @@ export class QuicListener {
    *   `QUIC_LISTEN_RETRY`, `QUIC_LISTEN_INVALID_TOKEN` or `QUIC_LISTEN_STATELESS_RESET`.
    */
   handleWindow(datagram: u8[], at: i32, len: i32, address: u8[], now: i64, answer: QuicListenerAnswer): i32 {
-    // `[at, at + len)` inside `datagram`: `p256WindowFits`' test.
-    if (at < 0 || len < 0 || at > toI32(datagram.length) - len) {
-      panic(
-        `QuicListener.handleWindow: the window [${at}, ${at} + ${len}) is outside a datagram of ${toI32(datagram.length)} bytes`
-      )
-    }
     answer.kind = QUIC_LISTEN_DROP
     answer.retried = false
     quicListenerResize(answer.reply, 0)
     quicListenerResize(answer.originalDcid, 0)
     quicListenerResize(answer.retryScid, 0)
+    // `[at, at + len)` inside `datagram`: `p256WindowFits`' test. Outside it,
+    // nothing is read and nothing is answered.
+    if (at < 0 || len < 0 || at > toI32(datagram.length) - len) {
+      return QUIC_LISTEN_DROP
+    }
     if (now > this.now) {
       this.now = now
     }
@@ -707,7 +708,8 @@ export class QuicListener {
    * (`scid[scidAt .. scidAt + scidLength)`) and its address, into `tag`:
    * what makes a token good for one address and one connection only. Its
    * first `QUIC_LISTENER_TOKEN_MAC_SIZE` bytes are the token's MAC; the
-   * caller wipes `tag` once it has used them.
+   * caller wipes `tag` once it has used them. Answers `false`, writing
+   * nothing to `tag`, when a window lies outside its array.
    */
   private tokenMac(
     head: u8[],
@@ -717,24 +719,27 @@ export class QuicListener {
     scidAt: i32,
     scidLength: i32,
     address: u8[]
-  ): void {
+  ): boolean {
     const mac: HmacSha256Scratch = this.kdf.sha256
     const lengths: u8[] = this.lengths
     const one: i32 = 1
     const four: i32 = 4
     quicListenerPutNumber(lengths, QUIC_LISTENER_FROM, toI64(scidLength), one)
     quicListenerPutNumber(lengths, one, toI64(toI32(address.length)), four)
+    let fed: boolean = false
     {
       using _scope = arena()
-      mac.begin(this.config.retryTokenKey, QUIC_LISTENER_FROM, toI32(this.config.retryTokenKey.length))
-      mac.update(head, headAt, headLength)
-      mac.update(lengths, QUIC_LISTENER_FROM, one)
-      mac.update(scid, scidAt, scidLength)
-      mac.update(lengths, one, four)
-      mac.update(address, QUIC_LISTENER_FROM, toI32(address.length))
-      mac.finishInto(this.tag, QUIC_LISTENER_FROM)
+      fed =
+        mac.begin(this.config.retryTokenKey, QUIC_LISTENER_FROM, toI32(this.config.retryTokenKey.length)) &&
+        mac.update(head, headAt, headLength) &&
+        mac.update(lengths, QUIC_LISTENER_FROM, one) &&
+        mac.update(scid, scidAt, scidLength) &&
+        mac.update(lengths, one, four) &&
+        mac.update(address, QUIC_LISTENER_FROM, toI32(address.length))
+      fed = fed && mac.finishInto(this.tag, QUIC_LISTENER_FROM)
     }
     mac.wipe()
+    return fed
   }
 
   /**
@@ -766,7 +771,9 @@ export class QuicListener {
     if (head + QUIC_LISTENER_TOKEN_MAC_SIZE !== length) {
       return -1
     }
-    this.tokenMac(datagram, tokenAt, head, datagram, header.dcidStart, header.dcidLength, address)
+    if (!this.tokenMac(datagram, tokenAt, head, datagram, header.dcidStart, header.dcidLength, address)) {
+      return -1
+    }
     const same: boolean = timingSafeEqualAt(
       this.tag,
       0,
@@ -823,7 +830,10 @@ export class QuicListener {
     quicListenerPutNumber(reply, tokenAt + 1, this.now, 8)
     quicListenerPutNumber(reply, tokenAt + QUIC_LISTENER_TOKEN_HEAD - 1, toI64(odcidLength), 1)
     quicPacketCopy(reply, tokenAt + QUIC_LISTENER_TOKEN_HEAD, datagram, header.dcidStart, odcidLength)
-    this.tokenMac(reply, tokenAt, macAt - tokenAt, reply, retryScidAt, QUIC_CONN_CID_LENGTH, address)
+    if (!this.tokenMac(reply, tokenAt, macAt - tokenAt, reply, retryScidAt, QUIC_CONN_CID_LENGTH, address)) {
+      quicListenerResize(reply, 0)
+      return
+    }
     quicPacketCopy(reply, macAt, this.tag, 0, QUIC_LISTENER_TOKEN_MAC_SIZE)
     secureZero(this.tag)
     quicListenerPutNumber(reply, 0, toI64((this.randomByte() & 15) | 0xf0), 1)
@@ -1040,15 +1050,20 @@ export class QuicListener {
     if (reply.length > 0) {
       reply[0] = toU8((toI32(reply[0]) & 0x3f) | 0x40)
     }
-    quicConnResetTokenInto(
-      this.kdf.sha256,
-      this.config.statelessResetKey,
-      datagram,
-      dcidAt,
-      dcidLength,
-      reply,
-      tokenAt
-    )
+    if (
+      !quicConnResetTokenInto(
+        this.kdf.sha256,
+        this.config.statelessResetKey,
+        datagram,
+        dcidAt,
+        dcidLength,
+        reply,
+        tokenAt
+      )
+    ) {
+      quicListenerResize(reply, 0)
+      return
+    }
     answer.kind = QUIC_LISTEN_STATELESS_RESET
   }
 }

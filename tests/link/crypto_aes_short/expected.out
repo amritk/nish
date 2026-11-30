@@ -1,0 +1,4 @@
+PASS  aesBitslicedRound on a four-word state leaves it as it was
+PASS  on an eight-word state over a four-word key it adds no round key and reads none
+PASS  ghashMultiply on a one-word value leaves it as it was
+aes short: 3 passed, 0 failed, 0 skipped

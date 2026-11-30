@@ -16,6 +16,135 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-11-29
+
+### Breaking changes
+
+- std: DeflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array; deflateCompress answers DEFLATE_ERR_LEVEL and DEFLATE_ERR_WINDOW instead of panicking; adler32 and crc32 answer -1 for a window outside their array ([#2473](https://github.com/amritk/nish/pull/2473))
+- runtime: Sha256.update and base64Encode stop panicking ([#2498](https://github.com/amritk/nish/pull/2498))
+- runtime: Cli-args and deflate answer a Result where they panicked ([#2511](https://github.com/amritk/nish/pull/2511))
+- runtime: SHA-512/384 and HMAC answer false where they panicked, and the HMAC hash is an enum ([#2518](https://github.com/amritk/nish/pull/2518))
+- runtime: HKDF takes an enum hash and answers false or null where it panicked ([#2519](https://github.com/amritk/nish/pull/2519))
+
+### Added
+
+- runtime: Add crypto.tryGetRandomValues, an entropy builtin that answers instead of exiting ([#2463](https://github.com/amritk/nish/pull/2463))
+- runtime: Prove relay's HTTP/3 and WebTransport panic sites or return a Result, and draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues ([#2464](https://github.com/amritk/nish/pull/2464))
+- checker: Std panics downstream S0 — an intentional panic the default rule allows ([#2475](https://github.com/amritk/nish/pull/2475))
+- runtime: Relay's QUIC, HTTP/3 and P-256 std sites stop panicking ([#2490](https://github.com/amritk/nish/pull/2490))
+- runtime: Http-get-json's crypto and TLS sites are proved or return a Result ([#2489](https://github.com/amritk/nish/pull/2489))
+- checker: Caller contracts compare against a constant ([#2508](https://github.com/amritk/nish/pull/2508))
+- checker: Run a fault guard's check at compile time on a literal ([#2509](https://github.com/amritk/nish/pull/2509))
+- checker: Std-panics lists a contract's own panic as the caller's obligation, not as kept ([#2507](https://github.com/amritk/nish/pull/2507))
+- checker: Refuse a call whose constants break its contract ([#2521](https://github.com/amritk/nish/pull/2521))
+
+### Fixed
+
+- runtime: Pin the WebTransport H3_INVALID guard and fix http3 record counts ([#2457](https://github.com/amritk/nish/pull/2457))
+- runtime: Break-web builds without --allow-panics ([#2424](https://github.com/amritk/nish/pull/2424))
+- interop: Http-app builds without --allow-panics ([#2460](https://github.com/amritk/nish/pull/2460))
+- checker: CopyBytes and toFixed are caller contracts (std panics downstream S1) ([#2474](https://github.com/amritk/nish/pull/2474))
+- cli: Std panics downstream S2 — cli-args declarations and reads ([#2491](https://github.com/amritk/nish/pull/2491))
+- checker: List an array slice's range check as its callers' and hold a caller contract at each proven call ([#2492](https://github.com/amritk/nish/pull/2492))
+- runtime: Gzip answers GZIP_ERR_WINDOW for a window outside its array ([#2451](https://github.com/amritk/nish/pull/2451))
+
+### Performance
+
+- runtime: Json-value bulk regrowth with one new Array, and the std/ audit for push-loop copies ([#2449](https://github.com/amritk/nish/pull/2449))
+
+### Documentation
+
+- plan: Add WP94, the move from LLVM 18 to LLVM 21 ([#2470](https://github.com/amritk/nish/pull/2470))
+- plan: Add WP95, rewriting old code in the newer constructs, never slower ([#2487](https://github.com/amritk/nish/pull/2487))
+- plan: Take WP95's feature set when work starts, not when it was planned ([#2488](https://github.com/amritk/nish/pull/2488))
+- plans: Add WP96 and move the std panic plans to compile error first, then Result ([#2504](https://github.com/amritk/nish/pull/2504))
+- self: Say that only a rise fails the instructions check ([#2506](https://github.com/amritk/nish/pull/2506))
+- self: Name expected.panics and tests/run.js pins among std line moves ([#2516](https://github.com/amritk/nish/pull/2516))
+
+### Tests
+
+- runtime: Declare the nish-cmp moves of the WebTransport H3_INVALID guard ([#2461](https://github.com/amritk/nish/pull/2461))
+- checker: Pin caller-proof exclusions for function values ([#2459](https://github.com/amritk/nish/pull/2459))
+- self: Counted std rows that grow from empty after one new Array, and a check that every std module is counted ([#2462](https://github.com/amritk/nish/pull/2462))
+- checker: Std panics downstream S3 — json, json-tokenizer and json-value ([#2472](https://github.com/amritk/nish/pull/2472))
+- self: A downstream program's --emit-panics report holds no unproven std site ([#2510](https://github.com/amritk/nish/pull/2510))
+- checker: Compare every compile-time fault answer with the compiled F ([#2523](https://github.com/amritk/nish/pull/2523))
+
+
+## [0.50.0] - 2026-11-28
+
+### Added
+
+- checker: A module exports its C bindings ([#2355](https://github.com/amritk/nish/pull/2355))
+- interop: Std/gpu/sys.ts binds the nish-gfx shim, with a clear-screen example ([#2333](https://github.com/amritk/nish/pull/2333))
+- std: Check Http1Server caps once, with checked router and prefork twins ([#2370](https://github.com/amritk/nish/pull/2370))
+- net: Read multipart/form-data bodies in nish/net/multipart ([#2353](https://github.com/amritk/nish/pull/2353))
+- runtime: RSA-PSS CertificateVerify under an RSA certificate on the TLS and QUIC servers ([#2335](https://github.com/amritk/nish/pull/2335))
+- runtime: Add tryFramebuffer and Framebuffer.tryResize beside the panicking API ([#2400](https://github.com/amritk/nish/pull/2400))
+- checker: A std class owns its native handles, is exported, and closes with using ([#2397](https://github.com/amritk/nish/pull/2397))
+- runtime: WP86 S1 — make the JSON helpers and the YAML loader and writer panic-free ([#2388](https://github.com/amritk/nish/pull/2388))
+- checker: Window contracts forward from free functions, arrow consts and literal lengths ([#2403](https://github.com/amritk/nish/pull/2403))
+- runtime: WP86 S2 — make std/yaml.ts panic-free ([#2441](https://github.com/amritk/nish/pull/2441))
+- runtime: WebSocket on the nish/net/http-server façade's HTTP/1.1 listener ([#2381](https://github.com/amritk/nish/pull/2381))
+
+### Fixed
+
+- runtime: Let bench/http1-parse run again and time /json interleaved against another tree ([#2382](https://github.com/amritk/nish/pull/2382))
+- runtime: Prove the slice in term's termBytesText ([#2390](https://github.com/amritk/nish/pull/2390))
+- checker: WP91 S3 — json, text, temporal, sqlite and sync ([#2387](https://github.com/amritk/nish/pull/2387))
+- interop: Add, multi and arrays build without --allow-panics ([#2393](https://github.com/amritk/nish/pull/2393))
+- checker: Prove index sites into module storage ([#2391](https://github.com/amritk/nish/pull/2391))
+- interop: Wasm-arena builds without --allow-panics ([#2404](https://github.com/amritk/nish/pull/2404))
+- runtime: Std/net TLS, QUIC, PostgreSQL and DNS without cast wraps ([#2389](https://github.com/amritk/nish/pull/2389))
+- runtime: WP91 S4 — std/net HTTP, HPACK, URL and the server stack ([#2377](https://github.com/amritk/nish/pull/2377))
+- runtime: WP91 S6 — std/crypto ([#2392](https://github.com/amritk/nish/pull/2392))
+- runtime: HttpHandler builds its body decoder through a checked limit and copies through tryCopyBytes ([#2402](https://github.com/amritk/nish/pull/2402))
+- std: The byte getters check their window through one guard callers can prove ([#2443](https://github.com/amritk/nish/pull/2443))
+- checker: A caller's proof discharges a std callee's contract panic ([#2407](https://github.com/amritk/nish/pull/2407))
+- net: Prove or remove the std panic sites relay reaches ([#2396](https://github.com/amritk/nish/pull/2396))
+
+### Changed
+
+- checker: WP91 S2 — std/regex.ts ([#2375](https://github.com/amritk/nish/pull/2375))
+- self: WP91 S1 — compress, src/ and examples, and one check for every file ([#2374](https://github.com/amritk/nish/pull/2374))
+
+### Documentation
+
+- plans: Split WP80 S6's remainder into S7 (std/bytes windows) and S8 (checked HTTP/1 config) ([#2358](https://github.com/amritk/nish/pull/2358))
+- guide: Write examples strict, keeping --allow-panics only for std code and shown panics ([#2383](https://github.com/amritk/nish/pull/2383))
+- runtime: Finish the http-lean-get record with component ns and serving bytes against RSS ([#2376](https://github.com/amritk/nish/pull/2376))
+- runtime: Record a parked flag in Http1Connection's hot block as no gain, and a slot-indexed block as not built ([#2394](https://github.com/amritk/nish/pull/2394))
+- plan: Add WP93, stored callbacks for signals ([#2416](https://github.com/amritk/nish/pull/2416))
+- plans: Plan WP92 std/ui state management and the WP89 idle mode ([#2423](https://github.com/amritk/nish/pull/2423))
+- plans: Add the WP92 widget library stages S6 to S16 ([#2439](https://github.com/amritk/nish/pull/2439))
+- A std resource owns its native handle and closes with using ([#2425](https://github.com/amritk/nish/pull/2425))
+- guide: Name the std files each example's panic opt-out reaches, and check them ([#2447](https://github.com/amritk/nish/pull/2447))
+- guide: Name the std files each panic opt-out now reaches ([#2456](https://github.com/amritk/nish/pull/2456))
+- self: Require a provoking check for each new std error path ([#2455](https://github.com/amritk/nish/pull/2455))
+
+### Tests
+
+- spec: Add the RSASSA-PSS SHA-256 vector spec for nish/crypto/rsa-sign ([#2371](https://github.com/amritk/nish/pull/2371))
+- runtime: Split syscall-cost's kernel time in one run and measure the QUICKACK alternatives ([#2378](https://github.com/amritk/nish/pull/2378))
+- runtime: Count the pipeline's no-spin waits from once its seats have parked ([#2442](https://github.com/amritk/nish/pull/2442))
+- self: Explicit baseline raises in bench/instructions.json ([#2444](https://github.com/amritk/nish/pull/2444))
+
+### Build
+
+- deps-dev: Bump biome, knip and @types/node, and TypeScript to 6.0 ([#2446](https://github.com/amritk/nish/pull/2446))
+
+### CI
+
+- Refuse a new u32-cast wrap and spell intended wraps with nish:unsafe ([#2367](https://github.com/amritk/nish/pull/2367))
+- Give a runner that boots with no Ubuntu apt source one ([#2384](https://github.com/amritk/nish/pull/2384))
+- Scan the workflows with CodeQL, and keep pinned actions current with Dependabot ([#2395](https://github.com/amritk/nish/pull/2395))
+- Replay unchanged tests/link programs, and defer other platforms' jobs and interop, on pull requests ([#2408](https://github.com/amritk/nish/pull/2408))
+- Decide the plans-only skip inside each test shard instead of waiting on scope ([#2427](https://github.com/amritk/nish/pull/2427))
+- Bump the actions group across 1 directory with 11 updates ([#2426](https://github.com/amritk/nish/pull/2426))
+- WP91 S7 — refuse every cast wrap, with no baseline ([#2445](https://github.com/amritk/nish/pull/2445))
+- self: Compare instruction baselines against the merge-base ([#2448](https://github.com/amritk/nish/pull/2448))
+
+
 ## [0.49.1] - 2026-11-27
 
 ### Fixed
@@ -2428,3 +2557,5 @@ file per release, and each release's notes and downloads are on the
 [0.48.0]: https://github.com/amritk/nish/releases/tag/v0.48.0
 [0.49.0]: https://github.com/amritk/nish/releases/tag/v0.49.0
 [0.49.1]: https://github.com/amritk/nish/releases/tag/v0.49.1
+[0.50.0]: https://github.com/amritk/nish/releases/tag/v0.50.0
+[0.51.0]: https://github.com/amritk/nish/releases/tag/v0.51.0

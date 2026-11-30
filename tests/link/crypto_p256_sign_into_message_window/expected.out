@@ -1,1 +1,4 @@
 signing 8 bytes at msg[4] of 10 bytes
+refused: yes, sig[0] still 0xaa: yes
+the same message within its array, 8 bytes at msg[2]
+signed: yes

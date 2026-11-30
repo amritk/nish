@@ -157,7 +157,7 @@
  * (`docs/wp26-stdlib.md` §3e).
  */
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
-import { SHA256_SIZE, Sha256, sha256 } from "nish/crypto/sha256"
+import { SHA256_SIZE, Sha256, sha256, sha256Absorbed } from "nish/crypto/sha256"
 import { timingSafeEqual } from "nish/crypto/ct"
 
 /** The length in bytes of a private key: one scalar, big-endian. */
@@ -3733,9 +3733,12 @@ const p256BaseSelect = (
   const u: u32 = (digit ^ ctEq(top, 0)) & low
   p256SetZero(out.x)
   p256SetZero(out.y)
+  // `c` is a comb below P256_COMBS (11) and `j` an entry below
+  // P256_COMB_ENTRIES (32), which the masks keep: they let src/bounds.ts prove
+  // the offset, P256_BASE_ENTRY (16) words an entry, in range.
+  const first: i32 = (c & 15) * (P256_COMB_ENTRIES * P256_BASE_ENTRY)
   for (let j: i32 = 0; j < entries; j++) {
-    // In u32: `c` is a comb below P256_COMBS, so the offset is inside the table.
-    const at: i32 = toI32((toU32(c) * toU32(entries) + toU32(j)) * toU32(P256_BASE_ENTRY))
+    const at: i32 = first + (j & 31) * P256_BASE_ENTRY
     p256BaseMove(out, table, at, ctEq(toU32(j), u))
   }
   p256SetZero(s.t1)
@@ -4001,16 +4004,10 @@ const p256WipeHash = (h: Sha256): void => {
 const p256Mac = (k: u8[], a: u8[], b: u8[], c: u8[], d: u8[]): u8[] => {
   const ipad: u8[] = p256PadBlock(k, 0x36)
   const opad: u8[] = p256PadBlock(k, 0x5c)
-  const inner = new Sha256()
-  inner.update(ipad, P256_FROM, toI32(ipad.length))
-  inner.update(a, P256_FROM, toI32(a.length))
-  inner.update(b, P256_FROM, toI32(b.length))
-  inner.update(c, P256_FROM, toI32(c.length))
-  inner.update(d, P256_FROM, toI32(d.length))
+  const inner: Sha256 = sha256Absorbed(ipad, a, b, c, d)
   const innerDigest: u8[] = inner.digest()
-  const outer = new Sha256()
-  outer.update(opad, P256_FROM, toI32(opad.length))
-  outer.update(innerDigest, P256_FROM, toI32(innerDigest.length))
+  const empty: u8[] = new Array<u8>(0)
+  const outer: Sha256 = sha256Absorbed(opad, innerDigest, empty, empty, empty)
   const tag: u8[] = outer.digest()
   wipe(ipad)
   wipe(opad)
@@ -5107,8 +5104,9 @@ const p256WipeSignScratch = (sc: P256SignScratch): void => {
  * `p256SignSha256` of `msg[off .. off + len)` in `scratch`, written as `r || s`
  * at `out[at .. at + 64)`: the same 64 bytes `p256SignSha256` answers for the
  * same key and message. Answers `false`, writing nothing, for a private key
- * `p256PublicKey` would refuse. A message or signature window outside its
- * array panics before anything is read.
+ * `p256PublicKey` would refuse, for a signature window outside `out` before
+ * anything is read, and for a message window outside `msg` before any nonce
+ * is derived (`p256ShaInto`'s test).
  *
  * It runs inside an arena block of its own and stores nothing, so a signature
  * leaves the arena where it was; every secret the scratch held — RFC 6979's
@@ -5122,7 +5120,7 @@ const p256WipeSignScratch = (sc: P256SignScratch): void => {
  * @param len The message's length in bytes.
  * @param out The array the signature is written into.
  * @param at Where the 64 bytes start in `out`.
- * @returns `true` once the signature is written, `false` for a refused key,
+ * @returns `true` once the signature is written, `false` for a refused key or window,
  *   for a scratch whose arrays a hashing step refuses (which
  *   `new P256SignScratch()` never builds), or when RFC 6979 finds no usable
  *   nonce within 64 rounds.
@@ -5136,11 +5134,8 @@ export const p256SignSha256Into = (
   out: u8[],
   at: i32
 ): boolean => {
-  if (!p256WindowFits(toI32(msg.length), off, len)) {
-    panic("p256SignSha256Into: the message window is outside its array")
-  }
   if (!p256WindowFits(toI32(out.length), at, P256_SIGNATURE_SIZE)) {
-    panic("p256SignSha256Into: the signature window is outside its array")
+    return false
   }
   // Whether the table is built yet is public: it is the first signature or not. It
   // is built before the arena opens, so it outlives this call.
