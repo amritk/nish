@@ -11,13 +11,14 @@
  *     const h = new HttpHandler(new HandlerLimits(), tcpListen("0.0.0.0", 8080, 1024), router)
  *     while (true) {
  *       h.wait(1000)
- *       while (h.ready()) {
- *         const req = h.take()
+ *       let req = h.take()
+ *       while (req !== null) {
  *         switch (req.route) {
  *           case HOME: h.send(req, 200, TEXT, hello, 0, hello.length); break
  *           case USER: { const w = h.json(); ...; h.sendJson(req, 200); break }
  *           default: h.refuse(req)   // 404, or 405 with its Allow
  *         }
+ *         req = h.take()
  *       }
  *     }
  *
@@ -1754,15 +1755,11 @@ export class HttpHandler {
   }
 
   /**
-   * The next whole request, which the program now owes an answer. Panics when none is `ready`.
-   * @returns the oldest queued request, the program's until it answers it
+   * The next whole request, which the program now owes an answer, or null when none is `ready`.
+   * @returns the oldest queued request, the program's until it answers it, or null
    */
-  take(): HttpRequest {
-    const r: HttpRequest | null = this.next()
-    if (r === null) {
-      panic("HttpHandler.take: no request is ready")
-    }
-    return r
+  take(): HttpRequest | null {
+    return this.next()
   }
 
   /**

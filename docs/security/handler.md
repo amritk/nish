@@ -110,17 +110,17 @@ none is open. HANDLER-16 holds; HANDLER-17 is accepted.
 
 **The constructor's limit check is proven where `openHttpHandler` makes the
 handler** (#2296). `new HttpHandler` hands its `limits` to
-`handlerCheckLimits` (`std/net/handler.ts:903:5`), a fault guard over
+`handlerCheckLimits` (`std/net/handler.ts:904:5`), a fault guard over
 `handlerLimitsFault` ([`fault`](../reference/language/semantics-decisions.md#panic-sites)),
-so the guard's `panic` (`std/net/handler.ts:2751:5`) is proven and each
+so the guard's `panic` (`std/net/handler.ts:2748:5`) is proven and each
 construction is a `fault` site of its own. `openHttpHandler` runs
-`handlerLimitsFault(limits)` (`std/net/handler.ts:2749:25`) and returns its
-`Err` before `new HttpHandler` (`2732:13`); the failed-`pollCreate` return
+`handlerLimitsFault(limits)` (`std/net/handler.ts:2746:25`) and returns its
+`Err` before `new HttpHandler` (`2729:13`); the failed-`pollCreate` return
 between them is an `if` that only leaves, so that site is proven.
 `tests/link/fault_contract_proven` and `fault_contract_early_exit` are the
 same shapes on a two-module program, each pinned by its `expected.panics`,
 and each `fault_contract_*` negative stays unproven under `--deny-panics`;
-`tests/std-panics.json` counts 1 `panic` site in `std/net/handler.ts`. A
+`tests/std-panics.json` counts no `panic` site in `std/net/handler.ts`, only that `fault`. A
 program that calls `new HttpHandler` itself (`bench/http1-server.ts`,
 `bench/handler-ring/server.ts`) still holds an unproven `fault` site. The
 constructor no longer panics on a failed `pollCreate`: it makes a dead

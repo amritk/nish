@@ -331,8 +331,8 @@ class App {
   turn(): void {
     const h: HttpHandler = this.h
     h.wait(toI32(1))
-    while (h.ready()) {
-      const req: HttpRequest = h.take()
+    let req: HttpRequest | null = h.take()
+    while (req !== null) {
       if (req.route === HOME) {
         h.send(req, 200, this.text, this.hello, ZERO, toI32(this.hello.length))
       } else if (req.route === SLOW) {
@@ -342,6 +342,7 @@ class App {
       } else {
         h.refuse(req)
       }
+      req = h.take()
     }
     this.answer(this.slow)
     this.answer(this.fast)

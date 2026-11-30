@@ -442,8 +442,8 @@ class AppBench {
   run(): void {
     while (this.limit === 0 || this.requests < this.limit) {
       this.h.wait(TURN_MS)
-      while (this.h.ready()) {
-        const r: HttpRequest = this.h.take()
+      let r: HttpRequest | null = this.h.take()
+      while (r !== null) {
         if (this.quickack === QUICKACK_ONCE0) {
           this.ackOnce(r)
         }
@@ -453,6 +453,7 @@ class AppBench {
           // request the handler gives is one it has not yet forgotten.
           netSetOption(this.h.server.fd(r.slot), NET_TCP_QUICKACK, this.quickack === QUICKACK_RESET1 ? 1 : 0)
         }
+        r = this.h.take()
       }
     }
   }

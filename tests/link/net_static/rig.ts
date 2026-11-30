@@ -85,8 +85,10 @@ export class StaticRig {
     }
     const handler: HttpHandler = this.handler
     handler.wait(0)
-    while (handler.ready()) {
-      this.answerHandler(handler.take())
+    let req: HttpRequest | null = handler.take()
+    while (req !== null) {
+      this.answerHandler(req)
+      req = handler.take()
     }
   }
 

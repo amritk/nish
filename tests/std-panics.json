@@ -5,9 +5,9 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 460,
+  "total": 459,
   "explicit": {
-    "kept": 207,
+    "kept": 206,
     "toFix": 7
   },
   "modules": {
@@ -54,8 +54,7 @@
       "panic": 5
     },
     "std/net/handler.ts": {
-      "fault": 1,
-      "panic": 1
+      "fault": 1
     },
     "std/net/hpack.ts": {
       "window": 7
@@ -356,11 +355,6 @@
       "module": "std/net/grpc.ts",
       "function": "GrpcServer.held",
       "reason": "the request must be one open or call read; next, begin, send and finish each document the panic on a request neither read"
-    },
-    {
-      "module": "std/net/handler.ts",
-      "function": "HttpHandler.take",
-      "reason": "take is documented to be called only when ready() is true; calling it otherwise is a caller ordering error"
     },
     {
       "module": "std/net/serve.ts",

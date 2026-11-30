@@ -110,8 +110,10 @@ class App {
   /** One turn of the handler, then every whole request answered. */
   turn(): void {
     this.h.wait(toI32(1))
-    while (this.h.ready()) {
-      this.answer(this.h.take())
+    let req: HttpRequest | null = this.h.take()
+    while (req !== null) {
+      this.answer(req)
+      req = this.h.take()
     }
   }
 
