@@ -1,0 +1,1 @@
+main.ts:20:47: error: Argument 1 of `new RouteHandle`: expected RouteSeal, got Seal

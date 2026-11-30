@@ -1,9 +1,9 @@
-// A class of the program's own with the seal's name and members does not
-// stand in for it: classes are nominal, so this `RouteSeal` is not the one
-// std/net/router.ts keeps to itself and `new RouteHandle(...)` is refused at
-// build time. This fails if the checker ever compares the seal by shape
-// (`net_router_handle_sealed` refuses an object literal, and
-// `net_router_handle_forged` the two-argument form).
+// A class of the program's own with the seal's name and method cannot be
+// declared at all: a class name is program-wide, so this `RouteSeal` clashes
+// with the one std/net/router.ts keeps to itself and the build is refused.
+// `net_router_handle_shaped` declares the same class under another name, which
+// the checker refuses nominally; `net_router_handle_sealed` refuses an object
+// literal and `net_router_handle_forged` the two-argument form.
 import { RouteHandle, Router, RouterLimits, routerChecked } from "nish/net/router"
 
 class RouteSeal {
