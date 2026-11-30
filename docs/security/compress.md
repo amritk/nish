@@ -94,6 +94,16 @@ answers `DEFLATE_ERR_WINDOW` from `Deflater.compress`, `FixedDeflater.compress`
 and `Inflater.inflate` (COMP-22) and from the range decoders (COMP-18); the
 public `decompress` of each decoder and `GzipReader` keep a panic for it, and a
 negative `limit` or a level outside 0 to 9 panics, as caller misuse.
+In `std/net/http-compress.ts` each such check is a caller contract
+(`src/caller-contract.ts`, #2399): `httpAcceptEncoding`, `httpContentEncoding`,
+`HttpCompressor.compress`, `compressAnyway` and `HttpBodyDecoder.decode` (a
+coding other than gzip or deflate included) are proven at each call or
+refused at build time, and the `HttpCompressor` constructor's level and
+`minLength`; a `maxLength` below `minLength` is no longer refused and
+compresses nothing. `link/net_http_direct_strict: exits with 0 and stdout
+matches expected.out` calls the four functions with the no-panic default.
+Untested: the constructor's chain still reaches panic sites in
+`std/compress/gzip.ts` and `checksum.ts`, read from `--emit-panics`.
 
 ## Findings
 

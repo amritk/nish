@@ -18,16 +18,15 @@ of its own, in a task that may await, uses [an async server](async-server.md).
 
 The examples on this page answer through the handler's `try` calls
 (`trySend`, `trySendJson`, `tryProblem`, ...), which give `Err` for a bug in
-your program where their twins (`send`, `sendJson`, `problem`, ...) panic.
-They build the table with `routerChecked(limits)`, which gives `Err` for a
+your program where their twins (`send`, `sendJson`, `problem`, ...) answer
+`HANDLER_REFUSED`. They build the table with `routerChecked(limits)`, which gives `Err` for a
 limit outside its range where `new Router` panics, and open the handler with
 `openHttpHandler`, which does the same for `new HttpHandler`. A program that
 matches by hand calls `router.tryMatch`, which answers `ROUTER_NOT_FOUND` for
-a range outside its buffer, and `router.tryParamCount`, which answers -1 for a
-route the table does not hold, where `match` and `paramCount` panic. The first
-example builds with no panic site; the router example further down still
-builds with [`--allow-panics`](cli.md#asking-what-a-program-can-do), because
-the router and handler code it calls keeps panic sites no proof removes yet.
+a range outside its buffer where `match` panics; `paramCount` answers -1 for
+a route the table does not hold, and a negative one is a build error where
+`tryParamCount` answers -1 for it too. Both examples build with no panic
+site.
 
 <!-- nish:ok -->
 ```ts
@@ -148,12 +147,14 @@ Every request you take is answered exactly once:
 The handler writes `Content-Length`, `Transfer-Encoding`, `Connection` and
 `Date` itself; naming one of the first four yourself, a status outside 200 to
 599, more or less body than the length said, or `sendJson` with no `json()`
-before it, panics, as a bug in your program.
+before it, is a bug in your program: the answer sends nothing more and
+returns `HANDLER_REFUSED` (-24), `h.whyRefused()` says which bug it was, and
+a write past a head already sent closes the connection.
 
 Each answer has a twin that returns that bug as a `Result` instead:
 `trySend`, `trySendFields`, `tryEmpty`, `trySendJson`, `tryProblem`,
 `tryRefuse`, `tryStart`, `tryWrite` and `tryEnd` give `Err` with the message
-the panic would carry, and `Ok` with what the answer returns. A program held
+`whyRefused()` would give, and `Ok` with what the answer returns. A program held
 to no panics answers through them, opens its handler with
 `openHttpHandler(limits, listener, router)`, which gives `Err` for limits it
 cannot use or a failed `pollCreate`, watches with `h.tryWatch(fd, id)`, and
@@ -183,11 +184,10 @@ to `req.route`, lowest id first, then `HANDLER_NEXT` once all have run, or
 on `HANDLER_NEXT`. Once the body has chosen its answer, `h.after(req)` hands
 out the steps that ran, highest id first, before you send it:
 
-<!-- allow-panics: calls `std/net/router.ts` and `std/net/handler.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { HANDLER_ABSENT, HANDLER_NEXT, HandlerLimits, openHttpHandler } from "nish/net/handler";
-import { RouterLimits, routerChecked } from "nish/net/router";
+import { ROUTER_MAX_STEPS, RouterLimits, routerChecked } from "nish/net/router";
 import { tcpListen } from "nish:net";
 
 const HELLO: i32 = 0;
@@ -217,6 +217,9 @@ export const main = (): i32 => {
   router.add("GET", "/admin");
   const AUTH: i32 = router.step();
   const SERVED: i32 = router.step();
+  if (AUTH < 0 || SERVED < 0 || AUTH >= ROUTER_MAX_STEPS || SERVED >= ROUTER_MAX_STEPS) {
+    return 1;
+  }
   router.use(ADMIN, AUTH);
   router.use(HELLO, SERVED);
   router.use(ADMIN, SERVED);
@@ -276,7 +279,8 @@ A step reads the request and does one of two things. It answers it, with
 `refuse`, `problem`, `empty` or any other answer, and the route body does not
 run. Or it adds a field to the answer with `h.field(req, name, value)`, sent
 after the answer's own fields, whichever answer the body sends; at most
-`HANDLER_MAX_ADDED` (16) to one answer, and a 17th panics. The handler keeps
+`HANDLER_MAX_ADDED` (16) to one answer: a 17th adds nothing, and `field`
+answers `false` for it, as for a request already answered. The handler keeps
 `name` and `value` by reference until the answer starts, so give it arrays
 you do not change before then. An after-step may also answer in
 the body's place; `after` then answers `HANDLER_ANSWERED`, so send the body's

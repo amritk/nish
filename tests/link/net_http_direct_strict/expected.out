@@ -1,0 +1,19 @@
+copied: 103
+accept: 1
+content: 1
+segments: 10
+decode: -2
+write chunk: 9
+chunk: 9
+use: true false
+params: 0
+start 99: -24 HttpHandler.start: status 99 is outside 200 to 599
+sendJson: -24 HttpHandler.sendJson: no value was begun with json()
+field: true
+send: 0
+empty after: -24 HttpHandler.start: the request is not one taken and unanswered (state 0)
+problem after: -24
+refuse after: -24
+write after: -24
+end after: -24
+sendFields after: -24

@@ -141,8 +141,14 @@ import {
 
 /** `HandlerLimits.maxWaitMs`' most: a second, the interval `bodyTimeout` is checked at. */
 const HANDLER_MAX_WAIT_MS: i32 = 1000
-/** A core's answer when the call broke its contract: `refusal` says how, and the public method panics with it. */
-const HANDLER_REFUSED: i32 = -24
+/**
+ * An answer method's code when the call broke its contract — a request not
+ * taken or already answered, a status out of range, a window outside its
+ * buffer — and the program's mistake, not the peer's: `whyRefused()` says
+ * which. `write` past a started head closes the connection; every other
+ * refusal leaves `r` as it was.
+ */
+export const HANDLER_REFUSED: i32 = -24
 /** An answer sent, or queued to be sent. */
 export const HANDLER_SENT: i32 = 0
 /** An answer for a request whose connection closed first: nothing was sent. */
@@ -914,7 +920,7 @@ export class HttpHandler {
   private deferring: boolean = false
   /** Whether `json` gave out the writer for a value `sendJson` has not yet sent. */
   private jsonBegun: boolean = false
-  /** Why the last core answered `HANDLER_REFUSED`. */
+  /** Why the last answer method answered `HANDLER_REFUSED`. */
   private refusal: string = ""
 
   /**
@@ -1000,7 +1006,7 @@ export class HttpHandler {
   }
 
   /**
-   * `watch`, with an id outside the range answered as an `Err` instead of a panic.
+   * `watch`, with an id outside the range answered as an `Err` instead of `HANDLER_REFUSED`.
    * @param fd the program's descriptor to watch for reading; it stays the program's to read and close
    * @param id the name `fired` asks about it by, from 0 to `HANDLER_MAX_WATCHED - 1`
    * @returns `Ok(true)` once `fd` is watched, or `Err` naming the id outside the range or the handler's lack of a readiness loop
@@ -1883,20 +1889,22 @@ export class HttpHandler {
   /**
    * Adds the field `name: value` to `r`'s answer, after the fields the answer
    * names itself, whichever answer it is. Both are kept by reference, so they
-   * stay the caller's bytes, unchanged, until the answer starts. Panics past
-   * `HANDLER_MAX_ADDED` fields, or on a request not held; a name or value the
-   * carrier refuses panics as the answer's own would.
+   * stay the caller's bytes, unchanged, until the answer starts. Past
+   * `HANDLER_MAX_ADDED` fields, or on a request not held, it adds nothing and
+   * answers false; a name or value the carrier refuses makes the answer
+   * `HANDLER_REFUSED`, as the answer's own would.
    * @param r a request `take` handed over, not yet answered
    * @param name the field name, a lowercase token
    * @param value the field value, field text
+   * @returns true once the field is added, false when `r` is not held or already has `HANDLER_MAX_ADDED`
    */
-  field(r: HttpRequest, name: u8[], value: u8[]): void {
+  field(r: HttpRequest, name: u8[], value: u8[]): boolean {
     if (r.state !== HANDLER_HELD) {
-      panic(`HttpHandler.field: the request is not one taken and unanswered (state ${r.state})`)
+      return false
     }
     const at: i32 = r.added
     if (at >= HANDLER_MAX_ADDED) {
-      panic(`HttpHandler.field: more than ${HANDLER_MAX_ADDED} fields added to one answer`)
+      return false
     }
     if (at >= 0 && at < toI32(r.addedNames.length) && at < toI32(r.addedValues.length)) {
       r.addedNames[at] = name
@@ -1906,6 +1914,7 @@ export class HttpHandler {
       r.addedValues.push(value)
     }
     r.added = at + 1
+    return true
   }
 
   /**
@@ -1972,16 +1981,17 @@ export class HttpHandler {
    * @param names the field names, as bytes, beside `values`
    * @param values each field's value, `values[k]` for `names[k]`
    * @param bodyLength how many body bytes will follow, or `HTTP1_CHUNKED` for a body of unknown length
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   start(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32 {
-    return this.kept(this.startCore(r, status, names, values, bodyLength))
+    return this.startCore(r, status, names, values, bodyLength)
   }
 
   /**
-   * `start`, with a broken contract answered as an `Err` instead of a panic:
+   * `start`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`:
    * a request not taken or already answered, a status outside 200 to 599 or
    * a body length below `HTTP1_CHUNKED` leave `r` as it was; a field the
    * carrier refuses closes the connection and hands `r` back.
@@ -1996,7 +2006,7 @@ export class HttpHandler {
     return this.checked(this.startCore(r, status, names, values, bodyLength))
   }
 
-  /** `start`'s work, answering `HANDLER_REFUSED` where `start` panics. */
+  /** `start`'s work, which `start` answers and `tryStart` wraps. */
   private startCore(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32 {
     if (r.state !== HANDLER_HELD) {
       return this.refused(`HttpHandler.start: the request is not one taken and unanswered (state ${r.state})`)
@@ -2042,19 +2052,20 @@ export class HttpHandler {
    * for is copied and sent as room comes, so `buf` is the caller's again on
    * return. Answers `HANDLER_SENT` or `HANDLER_DROPPED`. A response not
    * started, a window outside `buf`, or more bytes than the declared length
-   * leaves panics; `tryWrite` answers those instead, closing the connection.
+   * leaves answers `HANDLER_REFUSED`, closing the connection once the head is out.
    * @param r a request whose response `start` began
    * @param buf the bytes to send from; the caller's again on return
    * @param off where in `buf` the body bytes start
    * @param len how many bytes to send
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed first
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed first
    */
   write(r: HttpRequest, buf: u8[], off: i32, len: i32): i32 {
-    return this.kept(this.writeCore(r, buf, off, len))
+    return this.writeCore(r, buf, off, len)
   }
 
   /**
-   * `write`, with a broken contract answered as an `Err` instead of a panic.
+   * `write`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`.
    * A response not started leaves `r` as it was. A window outside `buf`, or
    * more bytes than the declared length leaves (whether this check or the
    * carrier finds it), abandons the response: the head is out and the body
@@ -2070,7 +2081,7 @@ export class HttpHandler {
     return this.checked(this.writeCore(r, buf, off, len))
   }
 
-  /** `write`'s work, answering `HANDLER_REFUSED` where `write` panics. */
+  /** `write`'s work, which `write` answers and `tryWrite` wraps. */
   private writeCore(r: HttpRequest, buf: u8[], off: i32, len: i32): i32 {
     const put: i32 = this.put(r, buf, off, len)
     if (put === HANDLER_SENT) {
@@ -2177,14 +2188,15 @@ export class HttpHandler {
    * may be put off so a pipelined burst goes out in one write: call `wait` or
    * `flush` after answering, or it waits for the next of them.
    * @param r a request whose response `start` began; the handler's again after this call
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed first
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed first
    */
   end(r: HttpRequest): i32 {
-    return this.kept(this.endCore(r))
+    return this.endCore(r)
   }
 
   /**
-   * `end`, with a broken contract answered as an `Err` instead of a panic: a
+   * `end`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a
    * response not started leaves `r` as it was; a body short of the declared
    * length closes the connection, since the response cannot be completed,
    * and hands `r` back.
@@ -2195,7 +2207,7 @@ export class HttpHandler {
     return this.checked(this.endCore(r))
   }
 
-  /** `end`'s work, answering `HANDLER_REFUSED` where `end` panics. */
+  /** `end`'s work, which `end` answers and `tryEnd` wraps. */
   private endCore(r: HttpRequest): i32 {
     if (r.state !== HANDLER_STREAMING) {
       return this.refused(`HttpHandler.end: the response is not started (state ${r.state})`)
@@ -2226,16 +2238,17 @@ export class HttpHandler {
    * @param body the buffer holding the body; the caller's again on return
    * @param off where in `body` the body bytes start
    * @param len how many body bytes to send
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   send(r: HttpRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32 {
-    return this.kept(this.sendCore(r, status, contentType, body, off, len))
+    return this.sendCore(r, status, contentType, body, off, len)
   }
 
   /**
-   * `send`, with a broken contract answered as an `Err` instead of a panic,
+   * `send`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`,
    * as `trySendFields` answers it.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status, from 200 to 599
@@ -2256,7 +2269,7 @@ export class HttpHandler {
     return this.checked(this.sendCore(r, status, contentType, body, off, len))
   }
 
-  /** `send`'s work, answering `HANDLER_REFUSED` where `send` panics. */
+  /** `send`'s work, which `send` answers and `trySend` wraps. */
   private sendCore(r: HttpRequest, status: i32, contentType: u8[], body: u8[], off: i32, len: i32): i32 {
     if (this.typeValue.length > 0) {
       this.typeValue[0] = contentType
@@ -2275,7 +2288,8 @@ export class HttpHandler {
    * @param body the buffer holding the body; the caller's again on return
    * @param off where in `body` the body bytes start
    * @param len how many body bytes to send
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
@@ -2288,12 +2302,12 @@ export class HttpHandler {
     off: i32,
     len: i32
   ): i32 {
-    return this.kept(this.sendFieldsCore(r, status, names, values, body, off, len))
+    return this.sendFieldsCore(r, status, names, values, body, off, len)
   }
 
   /**
-   * `sendFields`, with a broken contract answered as an `Err` instead of a
-   * panic: a request not taken or already answered, a status outside 200 to
+   * `sendFields`, with a broken contract answered as an `Err` instead of
+   * `HANDLER_REFUSED`: a request not taken or already answered, a status outside 200 to
    * 599 or, when a body is sent (`len` above 0, a status other than 204 and
    * 304), a window outside `body` leave `r` as it was; a field the carrier
    * refuses closes the connection and hands `r` back.
@@ -2318,7 +2332,7 @@ export class HttpHandler {
     return this.checked(this.sendFieldsCore(r, status, names, values, body, off, len))
   }
 
-  /** `sendFields`'s work, answering `HANDLER_REFUSED` where `sendFields` panics. */
+  /** `sendFields`'s work, which `sendFields` answers and `trySendFields` wraps. */
   private sendFieldsCore(
     r: HttpRequest,
     status: i32,
@@ -2358,16 +2372,17 @@ export class HttpHandler {
    * Answers `r` with `status` and no body: a 204, or a status whose meaning is all there is to say.
    * @param r a request taken and not yet answered; the handler's again after this call
    * @param status the response status, from 200 to 599
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   empty(r: HttpRequest, status: i32): i32 {
-    return this.kept(this.emptyCore(r, status))
+    return this.emptyCore(r, status)
   }
 
   /**
-   * `empty`, with a broken contract answered as an `Err` instead of a panic:
+   * `empty`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`:
    * a request not taken or already answered, or a status outside 200 to 599,
    * leaves `r` as it was.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
@@ -2408,17 +2423,18 @@ export class HttpHandler {
    * outgrew `jsonBytes`, say — is answered as a 500 problem instead.
    * @param r a request taken and not yet answered; the handler's again after this call
    * @param status the response status for a value that fit, from 200 to 599
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   sendJson(r: HttpRequest, status: i32): i32 {
-    return this.kept(this.sendJsonCore(r, status))
+    return this.sendJsonCore(r, status)
   }
 
   /**
-   * `sendJson`, with a broken contract answered as an `Err` instead of a
-   * panic: no value begun with `json`, a request not taken or already
+   * `sendJson`, with a broken contract answered as an `Err` instead of
+   * `HANDLER_REFUSED`: no value begun with `json`, a request not taken or already
    * answered, or a status outside 200 to 599, leaves `r` as it was.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status for a value that fit, from 200 to 599
@@ -2449,17 +2465,18 @@ export class HttpHandler {
    * @param status the response status, from 200 to 599, also written into the object
    * @param title the status's reason phrase, or empty to leave it out
    * @param detail a sentence for a person about this occurrence, or empty to leave it out
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   problem(r: HttpRequest, status: i32, title: string, detail: string): i32 {
-    return this.kept(this.problemCore(r, status, title, detail))
+    return this.problemCore(r, status, title, detail)
   }
 
   /**
-   * `problem`, with a broken contract answered as an `Err` instead of a
-   * panic: a request not taken or already answered, or a status outside 200
+   * `problem`, with a broken contract answered as an `Err` instead of
+   * `HANDLER_REFUSED`: a request not taken or already answered, or a status outside 200
    * to 599, leaves `r` as it was.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status, from 200 to 599, also written into the object
@@ -2519,17 +2536,18 @@ export class HttpHandler {
    * anything else. A parameter's malformed escape is the program's to refuse,
    * when it decodes the parameter.
    * @param r a request whose `route` is negative, taken and not yet answered; the handler's again after this call
-   * @returns `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
+   * @returns `HANDLER_REFUSED` when the call broke its contract (`whyRefused`
+   *   says how), else `HANDLER_SENT`, or `HANDLER_DROPPED` when the connection closed
    *   first, or when the carrier's output was too full to take the head and
    *   the connection was closed for it
    */
   refuse(r: HttpRequest): i32 {
-    return this.kept(this.refuseCore(r))
+    return this.refuseCore(r)
   }
 
   /**
-   * `refuse`, with a broken contract answered as an `Err` instead of a
-   * panic: a request not taken or already answered leaves `r` as it was.
+   * `refuse`, with a broken contract answered as an `Err` instead of
+   * `HANDLER_REFUSED`: a request not taken or already answered leaves `r` as it was.
    * @param r a request whose `route` is negative, taken and not yet answered; the handler's again after an `Ok`
    * @returns `Ok` with what `refuse` answers, or `Err` saying which contract the call broke
    */
@@ -2569,12 +2587,13 @@ export class HttpHandler {
     return HANDLER_REFUSED
   }
 
-  /** A core's answer for a public method: the panic it keeps for a broken contract, or the answer. */
-  private kept(code: i32): i32 {
-    if (code === HANDLER_REFUSED) {
-      panic(this.refusal)
-    }
-    return code
+  /**
+   * Why the last answer method answered `HANDLER_REFUSED`: which contract
+   * the call broke, as its `try` twin's `Err` says it.
+   * @returns the reason, or "" before any refusal
+   */
+  whyRefused(): string {
+    return this.refusal
   }
 
   /** A core's answer for a `try` twin. */

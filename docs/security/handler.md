@@ -74,8 +74,10 @@ answer meant for another, an answer sent out of request order on one
 connection, or a request routed differently from what its bytes spell. The
 program and its `HandlerLimits` are trusted; misuse of the answer API (a
 status outside 200 to 599, a reserved field, more body than the length said,
-a second `start`, `sendJson` with no `json()`) panics, since a peer cannot
-cause it.
+a second `start`, `sendJson` with no `json()`) answers `HANDLER_REFUSED` (-24)
+with the reason in `whyRefused()`, and sends nothing (#2399;
+`link/net_handler_overlong`, `_short`, `_unbegun`, `_steps_split` and
+`net_http_direct_strict`, each `exits with 0 and stdout matches expected.out`).
 
 ## Findings
 
