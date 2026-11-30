@@ -1630,6 +1630,51 @@ const runUnderPrelude = (entry, args, exported = "main", options = {}) =>
 /** A spawned run's status and both streams, for a failed check's message. */
 const shown = (r) => `exit ${r.status}\nstdout: ${r.stdout}\nstderr: ${r.stderr}`
 
+/**
+ * A failing entropy source, on Linux: a helper built into `dir` that installs
+ * a seccomp filter answering EPERM to `getrandom`, then execs its arguments.
+ * With `allowSeed`, a 16-byte `getrandom` still passes, so a program that
+ * draws the Map hash seed before `main` reaches its own draws, which all ask
+ * for other sizes. Answers the helper's path; null once its failed build is a
+ * counted check, or once a kernel that takes no filter is a skip. `label`
+ * names the checks. The program's exit status and its own stdout decide what
+ * the caller checks, never a tool's words (docs/security/runtime.md,
+ * "Properties verified").
+ */
+const noGetrandomHelper = (dir, label, allowSeed) => {
+  const src = path.join(dir, "no-getrandom.c")
+  const helper = path.join(dir, "no-getrandom")
+  const match = allowSeed
+    ? "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 3),\n" +
+      "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1])),\n" +
+      "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 16, 1, 0),\n"
+    : "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 1),\n"
+  fs.writeFileSync(
+    src,
+    "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+      "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
+      "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
+      "  struct sock_filter f[] = {\n" +
+      "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
+      match +
+      "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
+      "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
+      `  struct sock_fprog prog = {${allowSeed ? 6 : 4}, f};\n` +
+      "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
+      "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+      "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
+  )
+  const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
+  if (!check(`${label}: the getrandom-refusing helper builds`, cc.status === 0, String(cc.stderr))) {
+    return null
+  }
+  if (spawnSync(helper, ["/bin/true"], { encoding: "utf8" }).status === 3) {
+    skip(`${label}: this kernel takes no seccomp filter, so the failing source is not checked`)
+    return null
+  }
+  return helper
+}
+
 // A socket program of the `net_` blocks, run with `args`: `onChunk(out, child)` is
 // called with everything it has printed so far each time it prints, and the answer
 // comes once it exits, or once it has been killed after 10 s.
@@ -2051,48 +2096,27 @@ if (dealtHere("osHost")) {
     check("os_random_try: the twin fills up to 65,536 bytes and answers false past them", r.status === 0 && r.stdout === tryWant, shown(r))
   }
 
-  // A source that fails: a helper this check builds installs a seccomp filter
+  // A source that fails: a helper `noGetrandomHelper` builds installs a seccomp filter
   // that answers EPERM to `getrandom`, then execs the program. The twin's
   // first draw answers false and the program reports it, exiting 0; the
   // exiting builtin stops with status 1. Exit statuses and the program's own
   // stdout decide, never a tool's words (docs/security/runtime.md, "Properties verified").
-  if (process.platform === "linux" && (tryExe !== null || randomExe !== null)) {
-    const src = path.join(osDir, "no-getrandom.c")
-    const helper = path.join(osDir, "no-getrandom")
-    fs.writeFileSync(
-      src,
-      "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
-        "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
-        "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
-        "  struct sock_filter f[] = {\n" +
-        "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
-        "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 1),\n" +
-        "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
-        "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
-        "  struct sock_fprog prog = {4, f};\n" +
-        "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
-        "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
-        "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
-    )
-    const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
-    if (check("os_random_try: the getrandom-refusing helper builds", cc.status === 0, String(cc.stderr))) {
-      const probe = spawnSync(helper, ["/bin/true"], { encoding: "utf8" })
-      if (probe.status === 3) {
-        skip("os_random_try: this kernel takes no seccomp filter, so the failing source is not checked")
-      } else {
-        if (tryExe !== null) {
-          const r = spawnSync(helper, [tryExe], { cwd: root, encoding: "utf8" })
-          check(
-            "os_random_try: with getrandom refused, every non-empty draw answers false and the program exits 0",
-            r.status === 0 && r.stdout === "no entropy\nfalse\nfilled 0\nno entropy\nno entropy\n",
-            shown(r)
-          )
-        }
-        if (randomExe !== null) {
-          const r = spawnSync(helper, [randomExe, "print"], { cwd: root, encoding: "utf8" })
-          check("os_random: with getrandom refused, crypto.getRandomValues exits 1", r.status === 1, shown(r))
-        }
-      }
+  const osHelper =
+    process.platform === "linux" && (tryExe !== null || randomExe !== null)
+      ? noGetrandomHelper(osDir, "os_random_try", false)
+      : null
+  if (osHelper !== null) {
+    if (tryExe !== null) {
+      const r = spawnSync(osHelper, [tryExe], { cwd: root, encoding: "utf8" })
+      check(
+        "os_random_try: with getrandom refused, every non-empty draw answers false and the program exits 0",
+        r.status === 0 && r.stdout === "no entropy\nfalse\nfilled 0\nno entropy\nno entropy\n",
+        shown(r)
+      )
+    }
+    if (randomExe !== null) {
+      const r = spawnSync(osHelper, [randomExe, "print"], { cwd: root, encoding: "utf8" })
+      check("os_random: with getrandom refused, crypto.getRandomValues exits 1", r.status === 1, shown(r))
     }
   }
 
@@ -15609,43 +15633,19 @@ if (dealtHere("netStartup")) {
         run.status === 0 && run.stdout === "1 0 1 true 1 false\n",
         shown(run)
       )
-      const src = path.join(dir, "no-getrandom.c")
-      const helper = path.join(dir, "no-getrandom")
-      fs.writeFileSync(
-        src,
-        "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
-          "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
-          "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
-          "  struct sock_filter f[] = {\n" +
-          "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
-          "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 3),\n" +
-          "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1])),\n" +
-          "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 16, 1, 0),\n" +
-          "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
-          "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
-          "  struct sock_fprog prog = {6, f};\n" +
-          "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
-          "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
-          "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
-      )
-      const cc = spawnSync("clang", ["-O2", src, "-o", helper], { encoding: "utf8" })
-      if (check("net_http3_server: the getrandom-refusing helper builds", cc.status === 0, String(cc.stderr))) {
-        const probe = spawnSync(helper, ["/bin/true"], { encoding: "utf8" })
-        if (probe.status === 3) {
-          skip("net_http3_server: this kernel takes no seccomp filter, so the failing source is not checked")
-        } else {
-          const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
-          check(
-            "net_http3_server: with getrandom refused, the Initial is counted as starved with no slot taken and the room refuses the stream",
-            r.status === 0 && r.stdout === "0 1 0 false 0 true\n",
-            shown(r)
-          )
-          check(
-            "net_http3_server: with getrandom refused, a stream the room cannot file is stopped with WT_BUFFERED_STREAM_REJECTED",
-            r.status === 0 && r.stdout.trim().split(" ")[5] === "true",
-            shown(r)
-          )
-        }
+      const helper = noGetrandomHelper(dir, "net_http3_server", true)
+      if (helper !== null) {
+        const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+        check(
+          "net_http3_server: with getrandom refused, the Initial is counted as starved with no slot taken and the room refuses the stream",
+          r.status === 0 && r.stdout === "0 1 0 false 0 true\n",
+          shown(r)
+        )
+        check(
+          "net_http3_server: with getrandom refused, a stream the room cannot file is stopped with WT_BUFFERED_STREAM_REJECTED",
+          r.status === 0 && r.stdout.trim().split(" ")[5] === "true",
+          shown(r)
+        )
       }
     }
   }
