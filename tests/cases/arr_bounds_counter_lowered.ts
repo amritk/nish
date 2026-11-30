@@ -2,7 +2,7 @@
 // some passes, so `i < 4` no longer bounds the passes by 4, and `seen`,
 // raised once a pass, can pass any bound read from the literal. Both `+ 1`s
 // keep their overflow checks. Without the rule that a counter the loop lowers
-// gives no pass bound, the one after the loop is wrongly proven.
+// gives no pass bound, both (16:12 and 18:10) are wrongly proven.
 export const lowered = (n: i32): i32 => {
   let seen: i32 = 0;
   let back = n;
