@@ -63,6 +63,15 @@
 // each body — which was the one under its settled entry, since a changed
 // entry marks its body for another — is what gets recorded.
 //
+// A closed-world build proves at least what the open-world build of the same
+// program does. An exported function no call reaches would otherwise stay
+// unreached, and so would everything only it calls, walked at the end with no
+// entry facts, where the open build enters it knowing nothing and hands its
+// callees what its sites prove. So once the rounds settle, each such function
+// is entered knowing nothing and the rounds run again from it, with every
+// entry already reached frozen, since a site in code that never runs may not
+// weaken it (`enterUnreachedRoots`).
+//
 // What keeps the cost to what can pay, none of it at the price of a proof
 // (docs/ARCHITECTURE.md, the call-site ranges row, has the argument):
 //
@@ -148,7 +157,7 @@ import { CheckedProgram, FunctionSig, Instantiation, ROLE_CONSTRUCTOR, ROLE_FUNC
 import { isShmWindowIntrinsic } from "./shm-window"
 import { Local } from "./symbols"
 import { T_I32, T_I64 } from "./types"
-import { BuildMode, hostVisible } from "./visibility"
+import { BuildMode, hostVisible, openWorldVisible } from "./visibility"
 
 /**
  * How many rounds the entry fixpoint may take before it gives up and proves
@@ -185,6 +194,13 @@ class RangeBody {
   stale: boolean
   /** Called from a place with no state to judge the call in, so entered knowing nothing. */
   forced: boolean
+  /**
+   * A candidate only because the build is closed-world: the same program built
+   * open-world would let a host call it (`openWorldVisible`).
+   */
+  openRoot: boolean
+  /** Its entry settled while the program's own calls reached it, and no later round moves it. */
+  frozen: boolean
   /**
    * Whether its walks gather a summary of what it returns (`markSummaries`),
    * and how often that summary has changed: past `RETURN_MOVES` it is given
@@ -236,6 +252,8 @@ class RangeBody {
     this.candidate = false
     this.stale = true
     this.forced = false
+    this.openRoot = false
+    this.frozen = false
     this.summarising = false
     this.returnMoves = 0
     this.callers = []
@@ -405,6 +423,7 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
         const walked = new RangeBody(ctx, sig, body, null, tables, callees)
         const entryMain = program.entryMain
         walked.candidate = takesEntryFacts(sig, mode, entryMain !== null && entryMain === sig)
+        walked.openRoot = mode.closedWorld && openWorldVisible(mode, sig.exported)
         tables.add(sig, walked.candidate)
         bodies.push(walked)
       }
@@ -428,7 +447,10 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
     }
   }
 
-  const settled = settleEntries(tables, bodies, reference)
+  let settled = settleEntries(tables, bodies, reference)
+  if (settled && enterUnreachedRoots(bodies)) {
+    settled = settleEntries(tables, bodies, reference)
+  }
   if (!settled) {
     // A summary from rounds that never settled is not known to hold.
     tables.clearReturns()
@@ -466,6 +488,33 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
     )
     retractWarnings(body.ctx, walk.proved)
   }
+}
+
+/**
+ * After the entries settle under the calls the program makes, enter knowing
+ * nothing every exported function no call reached, as an open-world build of
+ * the same program enters it, and answer whether there was one, for the
+ * fixpoint to run again from them. A closed-world build would otherwise walk
+ * such a function, and every function only it calls, with no entry facts at
+ * all, and leave open a site its open-world build proves (#2525). Each entry
+ * the program's own calls reached is frozen first: the code under a function
+ * nothing calls never runs in this build, so its sites may not weaken an
+ * entry that the code that does run settled.
+ */
+const enterUnreachedRoots = (bodies: RangeBody[]): boolean => {
+  let found = false
+  for (const body of bodies) {
+    if (body.candidate && body.entering === null && body.openRoot) {
+      body.forced = true
+      found = true
+    }
+  }
+  if (found) {
+    for (const body of bodies) {
+      body.frozen = body.candidate && body.entering !== null
+    }
+  }
+  return found
 }
 
 /**
@@ -635,7 +684,7 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
         moved = true
       }
       at = at + 1
-      if (!body.candidate || !moved) {
+      if (!body.candidate || !moved || body.frozen) {
         continue
       }
       // A forced function is reached, and entered knowing nothing.

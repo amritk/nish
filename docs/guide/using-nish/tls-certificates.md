@@ -19,11 +19,6 @@ the time to check validity at, in milliseconds since the epoch. It answers a
 `PkiResult`: `code` is `PKI_OK` or the reason it was refused, and `path` is
 the chain it accepted, the server's certificate first and the root last.
 
-The last example on this page builds with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/crypto/x509`
-reaches panic sites no proof removes yet, and it will build under the
-default once the standard library is made panic-free.
-
 <!-- nish:ok -->
 ```ts
 import { PkiRoots, pkiLoadSystemRoots } from "nish/crypto/pki-roots";
@@ -208,8 +203,7 @@ refused with the `handshake_failure` alert, though TLS 1.3 requires every
 client to support it (RFC 8446 §9.1). The same configuration serves HTTP/1.1, HTTP/2
 and, with `signatureScheme` set on the `QuicServerConfig`, HTTP/3.
 
-<!-- allow-panics: calls `std/crypto/x509.ts` code that reaches `std/crypto/base64url.ts` and `std/crypto/rsa-sign.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { Secret } from "nish:secret";
 import { pemToDer, x509ParseRsaPrivateKey } from "nish/crypto/x509";
