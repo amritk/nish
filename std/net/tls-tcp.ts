@@ -53,7 +53,7 @@
  * **Randomness is the caller's.** `accept` takes the 32-byte server random and
  * the 32-byte x25519 private key the handshake uses, as `TlsServer` does, so a
  * test replays RFC 8448's trace and a server draws them with
- * `crypto.getRandomValues`. `accept` copies both into the slot and wipes the
+ * `crypto.tryGetRandomValues`. `accept` copies both into the slot and wipes the
  * caller's key array, so one buffer of each refilled for every `accept` is
  * safe, and refuses either when it is not 32 bytes before taking a connection;
  * the slot's copy of the key is wiped once the ServerHello is written, when the
@@ -170,6 +170,13 @@ const TLS_TCP_SHUT_WRITE: i32 = 1
 
 /** The address form's length, from `nish:net`. */
 const TLS_TCP_ADDRESS_SIZE: i32 = 18
+
+/**
+ * A client's `failure()` when the operating system gave no randomness for its client random or
+ * ephemeral keys: nothing was dialled and no ClientHello was written. Linux's ENODATA, an errno
+ * connect(2) does not list, so it is not read as one of `tcpConnect`'s failures.
+ */
+export const TLS_TCP_NO_ENTROPY: i32 = -61
 
 /** What `tlsConnect` answers when the connection did not open within its timeout. Linux's ETIMEDOUT. */
 export const TLS_TCP_TIMED_OUT: i32 = -110
@@ -1054,8 +1061,10 @@ export class TlsTcpServer {
  *
  * **Randomness is the CSPRNG's.** The client random and both ephemeral keys
  * (x25519, and P-256 for a server that asks for that group) are drawn from
- * `crypto.getRandomValues` in the constructor; `TlsClient` copies the keys
- * into its own `Secret`s and the arrays they were drawn into are zeroed.
+ * `crypto.tryGetRandomValues` in the constructor; `TlsClient` copies the keys
+ * into its own `Secret`s and the arrays they were drawn into are zeroed. A
+ * draw the operating system refuses leaves the client failed before any
+ * socket is made, `failure()` `TLS_TCP_NO_ENTROPY`.
  *
  * The socket is still connecting when the constructor returns, so the first
  * interest is writable alone; the first event on it, writable or a hang-up,
@@ -1073,7 +1082,8 @@ export class TlsTcpClient {
   /**
    * Why the connection failed below TLS, or 0: `tcpConnect`'s or
    * `connectResult`'s failure, or what ended `tlsConnect`'s wait — its
-   * timeout (`TLS_TCP_TIMED_OUT`) or its loop's failure.
+   * timeout (`TLS_TCP_TIMED_OUT`) or its loop's failure — or `TLS_TCP_NO_ENTROPY` when
+   * the constructor drew no randomness.
    *
    * @internal Read by the free functions of this module.
    */
@@ -1088,7 +1098,8 @@ export class TlsTcpClient {
    * from `addr`. The ClientHello is sealed here and waits for the socket.
    *
    * @param addr The server's address and port in `nish:net`'s 18-byte form; a shorter array fails the
-   *   client with `failure()` -22 and nothing dialled.
+   *   client with `failure()` -22 and nothing dialled. A failed draw of the client's randomness fails it
+   *   the same way, with `TLS_TCP_NO_ENTROPY`.
    * @param config The server name, ALPN protocols and the rest of the ClientHello; a config `TlsClient`
    *   refuses leaves the client failed before any socket is made.
    * @param trust The roots and policy the server's certificate chain is checked against.
@@ -1097,13 +1108,21 @@ export class TlsTcpClient {
     const random: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const x25519: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const p256: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
-    crypto.getRandomValues(random)
-    crypto.getRandomValues(x25519)
-    crypto.getRandomValues(p256)
-    // `TlsClient` copies both keys and zeroes these arrays.
+    const drawn: boolean =
+      crypto.tryGetRandomValues(random) &&
+      crypto.tryGetRandomValues(x25519) &&
+      crypto.tryGetRandomValues(p256)
+    // `TlsClient` copies both keys and zeroes these arrays, drawn or not.
     this.conn = new TlsRecordClient(new TlsClient(config, random, x25519, p256))
     this.trust = trust
     this.scratch = new Array<u8>(TLS_MAX_RECORD)
+    // Keys the source did not give are never used: the client fails undialled.
+    if (!drawn) {
+      this.connecting = false
+      this.connectError = TLS_TCP_NO_ENTROPY
+      this.conn.abort()
+      return
+    }
     // A config `TlsClient` refused (a bad name or protocol) is never dialled:
     // the client is failed already, its alert in `failure()`.
     if (this.conn.state === TLS_RECORD_STATE_FAILED) {
@@ -1142,7 +1161,7 @@ export class TlsTcpClient {
    * Why a failed connection failed: the TCP failure when TCP did not connect, else the alert
    * (`TlsRecordClient.failure`).
    *
-   * @returns A negative `nish:net` failure or `TLS_TCP_TIMED_OUT` when the trouble was below TLS,
+   * @returns A negative `nish:net` failure, `TLS_TCP_TIMED_OUT` or `TLS_TCP_NO_ENTROPY` when the trouble was below TLS,
    *   otherwise what `TlsRecordClient.failure` answers.
    */
   failure(): i32 {
@@ -1565,7 +1584,7 @@ const tlsTcpPending = (start: i32, end: i32): i32 =>
  * client's last flight sent, or it fails, or `timeoutMs` milliseconds pass,
  * reading the roots included. Answers the client either way: `open()` says
  * whether it opened; otherwise `failure()` says why — the TCP failure, the
- * alert, or `TLS_TCP_TIMED_OUT`, the client closed.
+ * alert, `TLS_TCP_TIMED_OUT` or `TLS_TCP_NO_ENTROPY`, the client closed.
  *
  * Nothing is looked up: to reach a name, resolve it first with `nish/net/dns`'s
  * `resolveHost`; the name the certificate must carry is always `serverName`,
