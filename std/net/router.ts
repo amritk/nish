@@ -311,8 +311,8 @@ export class Router {
     const root: RouterNode = {
       firstChild: ROUTER_NONE,
       nextSibling: ROUTER_NONE,
-      labelStart: 0,
-      labelEnd: 0,
+      labelStart: toI32(0),
+      labelEnd: toI32(0),
       paramChild: ROUTER_NONE,
       wildChild: ROUTER_NONE,
       firstEndpoint: ROUTER_NONE,
@@ -341,12 +341,12 @@ export class Router {
     // A span per segment and one past them, and a pair per parameter.
     this.segs = []
     for (let k: i32 = 0; k <= maxSegments; k++) {
-      const span: RouterSpan = { start: 0, end: 0 }
+      const span: RouterSpan = { start: toI32(0), end: toI32(0) }
       this.segs.push(span)
     }
     this.found = []
     for (let k: i32 = 0; k < maxParams; k++) {
-      const pair: RouterSpan = { start: 0, end: 0 }
+      const pair: RouterSpan = { start: toI32(0), end: toI32(0) }
       this.found.push(pair)
     }
     this.patKind = new Array<i32>(segments)
