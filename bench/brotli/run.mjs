@@ -54,12 +54,20 @@ const flag = (name, fallback) => {
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : fallback
 }
 const rounds = Number(flag("--rounds", "5"))
+if (!Number.isInteger(rounds) || rounds < 1) {
+  process.stderr.write("bench/brotli: --rounds takes a whole number of at least 1\n")
+  process.exit(2)
+}
 const calls = flag("--calls", "2000")
 const requests = Number(flag("--requests", "30000"))
 const fallbackCompiler = fs.existsSync(path.join(root, "build", "nish"))
   ? path.join(root, "build", "nish")
   : path.join(root, "build", "seed", "bin", "nish")
 const compiler = path.resolve(flag("--compiler", fallbackCompiler))
+
+/** The server the bench is measuring, if one is running; killed on any exit. */
+let live = null
+process.on("exit", () => live?.kill())
 
 /** Runs a command, failing the bench with its output when it fails. */
 const run = (cmd, args) => {
@@ -129,6 +137,14 @@ run(
   ])
 )
 run("clang", ["-O3", path.join(here, "brotli.c"), "-o", path.join(out, "brotli-c"), "-lbrotlienc"])
+// The libbrotlienc brotli-c loads, read before measuring so a layout the
+// version cannot be read from fails before the run, not after it.
+const linked = run("ldd", [path.join(out, "brotli-c")]).match(/libbrotlienc\.so\S*\s+=>\s+(\S+)/)
+const brotliVersion = linked === null ? null : fs.realpathSync(linked[1]).match(/\.so\.(\d+\.\d+\.\d+)$/)
+if (brotliVersion === null) {
+  process.stderr.write("bench/brotli: cannot read libbrotlienc's version from the library brotli-c links\n")
+  process.exit(1)
+}
 
 /** Decodes `stream` as `coding` and fails the run unless it is `body`. */
 const verify = (coding, stream, body, what) => {
@@ -179,12 +195,14 @@ const servers = async (r) => {
   for (let k = 0; k < files.length; k++) {
     nextPort += 1
     const server = await startServer(nextPort, files[k])
+    live = server
     client(nextPort, Math.ceil(requests / 10), 2, files[k])
     const before = cpuNanos(server.pid)
     const counts = client(nextPort, requests, 1, files[k])
     const ns = (cpuNanos(server.pid) - before) / counts.requests
     server.removeAllListeners("exit")
     server.kill()
+    live = null
     if (counts.gzipped !== 0 || counts.requests !== requests) {
       process.stderr.write(`bench/brotli: the uncompressed server answered ${JSON.stringify(counts)}\n`)
       process.exit(1)
@@ -240,7 +258,12 @@ for (const row of table) {
 }
 const smallest = Math.min(...table.map((row) => row.bytes))
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
-const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
+/** The middle value, or the mean of the two middle values for an even count. */
+const median = (xs) => {
+  const sorted = [...xs].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
 for (const row of table) {
   row.scores = []
   row.compressNs = []
@@ -259,7 +282,7 @@ console.log(
   `commit ${commit}; ${cpu}, ${os.availableParallelism()} cores, compressors pinned to core ${core}`
 )
 console.log(
-  `libbrotlienc ${fs.realpathSync("/usr/lib/x86_64-linux-gnu/libbrotlienc.so").replace(/.*\.so\./, "")}; node ${process.version}; compiler ${path.relative(root, compiler)}`
+  `libbrotlienc ${brotliVersion[1]}; node ${process.version}; compiler ${path.relative(root, compiler)}`
 )
 console.log(
   `bodies: HttpArena ${HTTPARENA_COMMIT.slice(0, 12)}'s /json/{count}?m= at ${PAIRS.map(([c, m]) => `${c},${m}`).join(" ")}: ` +

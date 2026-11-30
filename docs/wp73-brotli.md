@@ -1,7 +1,7 @@
 # WP73: Brotli, measured first, then an encoder and `br` responses
 
-**Status: S1 measured, no-go (§1); S2 and S3 are not built, and nothing in `std/` is built for it.** The
-anchors are at `f2b8933f`.
+**Status: S1 measured, no-go (§1); S2 and S3 are not built, and nothing in
+`std/` is built for it.** The anchors are at `f2b8933f`.
 
 `nish/compress` has DEFLATE, gzip and zlib (`std/compress/deflate.ts`,
 `gzip.ts`, `zlib.ts`), and `nish/net/http-compress` sends a response gzipped

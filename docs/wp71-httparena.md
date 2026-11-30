@@ -179,8 +179,8 @@ measures the entry (S4).
   dependency, each joined as its package lands: S2a the TLS pair after WP39
   G7's TLS and RSA, S2b the echo trio after WP39 G7's WebSocket, S2c gRPC
   after WP39 G7's h2c by preface and RSA, S2d the static pair after RSA, S2e
-  br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go), S2f `baseline-h2` and `baseline-h3` after
-  RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
+  br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
+  S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
   and a measurement rather than a route), and S2h `connections-1m-tls` after
   S2a.
 - **S3, io_uring under the façade.** WP63 S4 measured 29.5% less CPU a

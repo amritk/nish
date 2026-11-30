@@ -4680,7 +4680,7 @@ gives the method.
 | Date | 2026-11-30 |
 | Bench code | `bench/brotli/` as the squash commit of the pull request that adds it lands on `main` |
 | nish | the 0.44.0 seed, `build/seed/bin/nish`, `--allow-panics` |
-| Brotli | the system `libbrotlienc` 1.1.0, `BrotliEncoderCompress`, `BROTLI_MODE_TEXT`, 22-bit window, `clang -O3` |
+| Brotli | the system `libbrotlienc` 1.1.0, `BrotliEncoderCompress`, `BROTLI_MODE_TEXT`, 22-bit window, `clang -O3`. `BrotliEncoderCompress` builds and frees its encoder state inside every call, while the gzip side reuses one `HttpCompressor` per row, so the timing favours gzip, not Brotli |
 | CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores, Linux 6.18; every side pinned to core 3 |
 | Bodies | HttpArena 3388e458's dataset at `/json/25?m=4`, `/json/40?m=8` and `/json/50?m=6`: 4,190, 6,707 and 8,397 bytes; a 110-byte response head |
 | Runs | 5 interleaved rounds. Each round makes 2,000 timed calls per row and body, and answers 30,000 uncompressed requests per body. Every stream is decoded by Node's `zlib` and checked against its body |

@@ -9,9 +9,14 @@ decides whether `nish/compress/brotli` is built.
 node bench/brotli/run.mjs --rounds 5
 ```
 
-Linux only. It needs `clang`, `libbrotlienc` (`libbrotli-dev`), `python3`,
-`taskset`, and network access the first time it fetches HttpArena's dataset.
-Flags: `--calls` (default 2000) sets the timed calls per row and body.
+Linux only. It needs `clang`, `ldd`, `libbrotlienc` (`libbrotli-dev`),
+`python3`, `taskset`, and network access the first time it fetches HttpArena's
+dataset. It reads libbrotlienc's version from the versioned file name
+(`libbrotlienc.so.1.1.0`) that the library `ldd` shows the Brotli side loading
+resolves to, and exits 1 before measuring when it cannot.
+Flags: `--rounds` (default 5, at least 1) sets the rounds; with an even count a
+median is the mean of the two middle rounds. `--calls` (default 2000) sets the
+timed calls per row and body.
 `--requests` (default 30000) sets the requests per uncompressed server run.
 `--compiler` sets the Nish compiler; the default is `build/nish`, or the seed
 when that is missing.
@@ -20,7 +25,7 @@ when that is missing.
 | --- | --- |
 | `bodies.mjs` | json-comp's three bodies: `/json/25?m=4`, `/json/40?m=8` and `/json/50?m=6`. They are built from HttpArena's `data/dataset.json` at 3388e458 (checked against its SHA-256), in the entry's `JsonWriter` field order. |
 | `main.ts` | the gzip side: the shipped `HttpCompressor.compressAnyway`, which the entry (`bench/httparena/server.ts`) calls. It has rows for `HTTP_ENCODER_LEVEL` at `DEFLATE_FAST`, `DEFLATE_DEFAULT` and `DEFLATE_BEST`. A fourth row, `1-auto`, is the entry's own setting: `DEFLATE_FAST` under `HTTP_ENCODER_AUTO`, which sends a body under 16 KB through the fixed-Huffman encoder. |
-| `brotli.c` | the Brotli side: the system's reference `libbrotlienc` 1.1.0, linked and not copied. It calls `BrotliEncoderCompress` at qualities 0 to 5, in `BROTLI_MODE_TEXT` with a 22-bit window. |
+| `brotli.c` | the Brotli side: the system's reference `libbrotlienc` 1.1.0, linked and not copied. It calls `BrotliEncoderCompress` at qualities 0 to 5, in `BROTLI_MODE_TEXT` with a 22-bit window. `BrotliEncoderCompress` builds and frees its encoder state inside every call, while `main.ts` reuses one `HttpCompressor` per row, so the timing favours gzip, not Brotli; 1.1.0 has no call that resets an encoder for reuse. |
 | `run.mjs` | builds both sides and `bench/http-compress/server.ts` (a Nish `Http1Server`), runs the rounds, checks the streams and scores every row |
 
 ## What it measures
