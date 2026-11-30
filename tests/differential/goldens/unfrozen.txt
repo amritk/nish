@@ -33,6 +33,8 @@ cases/arr_bounds_continue_for added after R6: no rewriter to freeze it with
 cases/arr_bounds_continue_nested added after R6: no rewriter to freeze it with
 cases/arr_bounds_continue_proven added after R6: no rewriter to freeze it with
 cases/arr_bounds_continue_switch added after R6: no rewriter to freeze it with
+cases/arr_bounds_counter_per_pass added after R6: no rewriter to freeze it with
+cases/arr_bounds_counter_twice added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances_iface added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances_method added after R6: no rewriter to freeze it with
@@ -69,6 +71,7 @@ cases/arr_bounds_returned_through_store added after R6: no rewriter to freeze it
 cases/arr_bounds_store_rhs added after R6: no rewriter to freeze it with
 cases/arr_bounds_unsigned_guard added after R6: no rewriter to freeze it with
 cases/arr_bounds_unsigned_guard_f64 added after R6: no rewriter to freeze it with
+cases/arr_bounds_while_conj added after R6: no rewriter to freeze it with
 cases/arr_filter added after R6: no rewriter to freeze it with
 cases/arr_find_index added after R6: no rewriter to freeze it with
 cases/arr_foreach added after R6: no rewriter to freeze it with

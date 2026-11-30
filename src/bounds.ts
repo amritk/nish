@@ -6765,7 +6765,10 @@ const passBound = (walk: BoundsWalk, state: State, loop: Node, effects: Effects)
     if (i === null || ctx.table.baseOf(i.type) !== T_I32) {
       continue
     }
-    const steps = loop.kind === NodeKind.For ? stepsByOne(ctx, loop.children[2], i) : stepsEveryPass(ctx, loop.children[1], i)
+    const steps =
+      loop.kind === NodeKind.For
+        ? stepsByOne(ctx, loop.children[2], i)
+        : stepsEveryPass(ctx, loop.children[1], i)
     if (!steps || contains(effects.clobbered, i) || contains(effects.decremented, i)) {
       continue
     }

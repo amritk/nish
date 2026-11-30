@@ -6548,6 +6548,42 @@ if (dealtHere("performance")) {
     offsets.stderr
   )
 
+  // Router perf S2: a `while` loop takes its pass bound from any conjunct of its
+  // condition, and a counter raised at most once a pass is bounded by its entry
+  // value plus the passes. Each function's overflow sites are read from
+  // `--emit-panics`: the proven cases keep none, and a counter raised twice a
+  // pass keeps all three of its checks.
+  /** The `kind line:col` of each unproven site of `fn` in the case's `--emit-panics` report. */
+  const unproven = (name, fn) => {
+    const json = path.join(buildDir, `${name}_panics.json`)
+    const run = compile(name, `${name}_panics.ll`, ["--allow-panics", "--emit-panics", json])
+    if (run.status !== 0 || !fs.existsSync(json)) {
+      return `exit ${run.status}: ${run.stderr}`
+    }
+    const found = JSON.parse(fs.readFileSync(json, "utf8")).functions.find((f) => f.name === fn)
+    return found === undefined
+      ? `no function ${fn}`
+      : found.panics
+          .filter((p) => !p.proven)
+          .map((p) => `${p.kind} ${p.line}:${p.column}`)
+          .join(",")
+  }
+  for (const [name, fn] of [
+    ["arr_bounds_while_conj", "countPositive"],
+    ["arr_bounds_while_conj", "firstHundred"],
+    ["arr_bounds_counter_per_pass", "slashes"],
+    ["arr_bounds_counter_per_pass", "decoded"],
+  ]) {
+    const sites = unproven(name, fn)
+    check(`perf_bounds_loop_carried: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
+  }
+  const twice = unproven("arr_bounds_counter_twice", "twice")
+  check(
+    "perf_bounds_loop_carried: a counter raised twice a pass keeps its three overflow checks",
+    twice === "overflow 13:15,overflow 14:15,overflow 18:10",
+    twice
+  )
+
   // WP15 §4/§8: a `substring` bound the proof could not place in [0, s.length]
   // keeps JavaScript's clamp, and is reported once per bound -- so the one call
   // here, with neither end proven, warns twice and names each bound.
