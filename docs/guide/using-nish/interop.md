@@ -204,7 +204,7 @@ The generated module calls the loader's `loadSync`, which a compiler older
 than 0.36.0 does not write. With one, the build stops with an error
 naming it:
 
-```console
+```log
 Error: nish/vite: the compiler /usr/local/bin/nish (nish 0.34.1) wrote a loader with no `loadSync` export: it predates `loadSync` (nish 0.36.0), which the generated module calls. Use a newer one: update the nish package, or pass its path as `nish({ compiler })`.
 ```
 
@@ -1042,7 +1042,7 @@ that is neither a literal nor a local the code searched for a NUL, as `word`
 is above, is a compile error under the default, and under `--allow-panics`
 one that holds a NUL stops the program before the call instead:
 
-```console
+```log
 `strlen`: argument 1 (s) holds a NUL byte, which C would read as the end of the string
 ```
 
@@ -1080,7 +1080,7 @@ call, since no proof removes the test), and `--emit-panics` lists the call as
 an `ffi-null`
 site:
 
-```console
+```log
 `getenv` returned NULL for a `string` result; declare it `string | null`
 ```
 
@@ -1271,7 +1271,7 @@ export const main = (): i32 => {
 };
 ```
 
-```console
+```log
 Argument 1 of `free` is a `CPtr | null` the program holds: a nullable foreign parameter takes the literal `null` or a pointer narrowed with `!== null`, so C is never handed a null by a path nobody tested
 ```
 

@@ -8,7 +8,7 @@ The 21 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promis
 
 The message of an error contains:
 
-```text
+```log
 … functions (identical to --emit-header). */
 ```
 
@@ -18,7 +18,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … modules listed below. Link the .ll module(s) and
 ```
 
@@ -28,7 +28,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …: cannot create the result
 ```
 
@@ -38,7 +38,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 `, which needs the …
 ```
 
@@ -48,7 +48,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …could not be converted
 ```
 
@@ -58,7 +58,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …must be a string
 ```
 
@@ -68,7 +68,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 … only where it is instantiated, and this program instantiates none
 ```
 
@@ -80,7 +80,7 @@ The message of an error contains:
 export const identity = <T>(x: T): T => x;
 ```
 
-```text
+```log
 `identity` is generic, so it has no single C signature: a generic function becomes a symbol only where it is instantiated, and this program instantiates none
 ```
 
@@ -88,7 +88,7 @@ export const identity = <T>(x: T): T => x;
 
 The message of an error contains:
 
-```text
+```log
 …` in C, so a header that declared both would not compile: rename one of them
 ```
 
@@ -108,7 +108,7 @@ export class Point {
 export const Point_shifted = (p: Point): i32 => p.x;
 ```
 
-```text
+```log
 `Point.shifted` and `Point_shifted` are both `Point_shifted` in C, so a header that declared both would not compile: rename one of them
 ```
 
@@ -116,7 +116,7 @@ export const Point_shifted = (p: Point): i32 => p.x;
 
 The message of an error contains:
 
-```text
+```log
 …`, which holds a union no sidecar can describe: a union has no C spelling in this version
 ```
 
@@ -142,7 +142,7 @@ interface Box {
 export const tagOf = (m: Dot | Box): Kind => m.kind;
 ```
 
-```text
+```log
 `tagOf`'s parameter `m` is `Dot | Box`, which holds a union no sidecar can describe: a union has no C spelling in this version
 ```
 
@@ -150,7 +150,7 @@ export const tagOf = (m: Dot | Box): Kind => m.kind;
 
 The message of an error contains:
 
-```text
+```log
 …--emit-ts cannot write a module that declares C functions; keep it native and import it through --emit-napi
 ```
 
@@ -158,7 +158,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …--emit-ts cannot yet write signalFd, readSignal or nish:net, whose translation is not local to its statement
 ```
 
@@ -166,7 +166,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …--emit-ts cannot write this compound assignment, whose target it would read twice and which holds a call, a step or an element read: hoist the index into a const
 ```
 
@@ -174,7 +174,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type
 ```
 
@@ -182,7 +182,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 --emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type
 ```
 
@@ -200,7 +200,7 @@ const make = <T>(like: T[], n: i32): T[] => {
 export const main = (): number => 0
 ```
 
-```text
+```log
 --emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type
 ```
 
@@ -208,7 +208,7 @@ export const main = (): number => 0
 
 The message of an error contains:
 
-```text
+```log
 …--emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native
 ```
 
@@ -216,7 +216,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 …--emit-ts cannot yet write an async function, whose resume order the TypeScript runtime does not answer yet; keep it native
 ```
 
@@ -226,7 +226,7 @@ The message of an error contains:
 
 The message of an error contains:
 
-```text
+```log
 --emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native
 ```
 
@@ -243,7 +243,7 @@ export async function main(): Promise<i32> {
 }
 ```
 
-```text
+```log
 --emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native
 ```
 
@@ -251,7 +251,7 @@ export async function main(): Promise<i32> {
 
 The message of an error contains:
 
-```text
+```log
 --emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
@@ -268,7 +268,7 @@ export async function main(): Promise<i32> {
 }
 ```
 
-```text
+```log
 --emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
@@ -276,7 +276,7 @@ export async function main(): Promise<i32> {
 
 The message of an error contains:
 
-```text
+```log
 …which holds a string enum: a string enum has no C, N-API or wasm spelling…
 ```
 
@@ -292,7 +292,7 @@ enum Role {
 export const fallback = (): Role => Role.Guest
 ```
 
-```text
+```log
 `fallback` returns `Role`, which holds a string enum: a string enum has no C, N-API or wasm spelling in this version, so take or return a `string` and convert with `String(r)` and a `switch`
 ```
 
@@ -300,7 +300,7 @@ export const fallback = (): Role => Role.Guest
 
 The message of an error contains:
 
-```text
+```log
 …`, which implements `Compact`: an N-API addon runs in Node's process, which Nish does not own, so nothing keeps free the range its links count from; an export to Node takes and returns no compact object
 ```
 
@@ -324,7 +324,7 @@ export const push = (value: i32, head: Cell | null): Cell => new Cell(value, hea
 export const main = (): number => push(3, null).value
 ```
 
-```text
+```log
 `Cell.constructor` is exported to Node and its signature holds `Cell`, which implements `Compact`: an N-API addon runs in Node's process, which Nish does not own, so nothing keeps free the range its links count from; an export to Node takes and returns no compact object
 ```
 
@@ -332,7 +332,7 @@ export const main = (): number => push(3, null).value
 
 The message of an error contains:
 
-```text
+```log
 …` builds an addon Node loads into its own process, which Nish does not own, so nothing keeps free the range its 32-bit links count from; build a C host with `--emit-header`, or drop the marker
 ```
 
@@ -372,6 +372,6 @@ export const total = (n: i32): i32 => {
 export const main = (): number => total(4)
 ```
 
-```text
+```log
 `Cell` implements `Compact`, and `--emit-napi` builds an addon Node loads into its own process, which Nish does not own, so nothing keeps free the range its 32-bit links count from; build a C host with `--emit-header`, or drop the marker
 ```

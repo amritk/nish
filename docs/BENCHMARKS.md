@@ -3956,13 +3956,13 @@ Every round served within 1.2% of the offered rate but the five's first at 45,00
 
 **What the tail is: a queue on one core, not a stall.** The trace is in the tree: `bench/handler-ring/trace.patch` adds per-second counters to `runtime/runtime-net.c`'s `nr_pump`, `nr_collect` and `nr_poll_wait` (its header says how each field is computed), and `bash bench/handler-ring/trace.sh 90000 2` applies it for one build, runs the ring server on CPU 0 at 90,000 connections and a 2-second think, and reverts it. Every counter line starts with its `CLOCK_MONOTONIC` second, and loadgen's line ends with its window's bounds on the same clock, so `trace.sh` copies the seconds wholly inside the window to `build/bench/handler-ring/trace-window.err`; the full trace, connect phase and warm-up included, is `trace.err`. One run, with `runtime/` as at `0c6cdaa7` and `bench/` (`trace.patch`, `trace.sh`, loadgen) as at `1b3a92ee`, on the 2.30GHz box above, read the line below. That loadgen predates the window-close fix above; it prints every counter quoted here.
 
-```
+```log
 label=trace conns=90000 up=90000 failed=0 clients=5 connect_s=6.3 rps=44975 srv_us=16.76 srv_user_us=4.54 srv_sys_us=12.23 box_us=23.75 softirq_us=7.65 srv_rss_mb=136.8 srv_pss_mb=135.3 srv_fds=21 mem_used_mb=1356 tcp_mem_mb=0 starved=0 sent=1034304 think_s=2.00 p50_ms=0.552 p99_ms=15.744 p999_ms=25.344 max_ms=28.416 lat_n=674621 lat_lost=0 send_failed=0 closed=0 win_lo=188.861 win_hi=203.862
 ```
 
 This run's p99, 15.7 ms, lies between the ring's two 2-second rows in the 90,000 table, 11.65 and 76.80 ms, but that is a cross-host comparison: those ran on the 2.10GHz box, this on a 2.30GHz one, and the p99 band is wide even on one box. The window held 14 whole seconds. The second with the longest pass and the oldest ready slot, and the second with the next longest pass, verbatim from `trace-window.err`:
 
-```
+```log
 tr2 t=191.556 ages=43247 max_age=19.37 ah(>1,2,5,10,20,50,100)=13506,11430,7272,4248,0,0,0 max_list=1456 taskrun=2956 overflow=0 nobufs=0 requeues=0 live=90000
 trace t=191.556 cycles=1826 pumps=2263 ev=43252 waits=4881 sleeps=435 sleep_full=0 max_cycle=4.63 max_out=2.34 n_at_max=43 max_in=5.08 max_pump=2.28 max_pump_ev=208 max_rounds=10 max_wait=2.201 max_sleep=4.97 max_npend=0 max_cycle_pumps=1 max_cycle_ev=208 h(>1,2,5,10,20,50,100)=302,2,0,0,0,0,0
 tr2 t=194.557 ages=46767 max_age=26.17 ah(>1,2,5,10,20,50,100)=9322,4798,4109,3478,1662,0,0 max_list=1910 taskrun=31745 overflow=0 nobufs=0 requeues=0 live=90000

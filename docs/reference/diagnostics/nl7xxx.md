@@ -8,7 +8,7 @@ The 2 codes of band 7. [Diagnostics](../diagnostics.md) says what a code promise
 
 The message of a warning contains:
 
-```text
+```log
 …is undefined behaviour the compiler does not check. Bracket the work with `using a = arena()`, which releases on every exit of its block and refuses whatever would outlive it
 ```
 
@@ -18,7 +18,7 @@ The message of a warning contains:
 
 The message of a warning contains:
 
-```text
+```log
 … is unchecked only because of --unchecked-indexing, which is deprecated: …
 ```
 
