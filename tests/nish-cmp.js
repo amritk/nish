@@ -1699,6 +1699,23 @@ const lentHandles = () =>
     why: "the program declares a handle class whose constructor opens a native object from the pointer of a handle lent to it, which the candidate compiles and the reference refuses, because its handle walk reads a native field only as `this.f` in a method, not in a constructor or through a lent handle",
   }))
 
+/** The changelog words of WP89 S5, std/gpu's handle classes over the gfx shim. */
+const GPU_CORE = "std/gpu draws through handle classes"
+const gpuCore = () => [
+  ...["examples/gfx/triangle.ts", "tests/gfx/errors.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: GPU_CORE,
+    why: "the program imports nish/gpu/context and the other std/gpu modules this stage adds, so the reference's standard library has no such module and refuses it",
+  })),
+  {
+    program: "examples/gfx/clear.ts",
+    file: "sys.ll",
+    changelog: GPU_CORE,
+    why: "std/gpu/sys.ts gains the shim's texture, sampler, bind group, index buffer and device-lost bindings, so the module's declared structs and functions move",
+  },
+]
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -12078,6 +12095,29 @@ const S12_ROUTE_HANDLES = "route handles"
 /** The changelog words of WP80 S13 (#2551), which seals RouteHandle's constructor and takes the strict case's request. */
 const S13_SEALED_ROUTES = "an unforgeable RouteHandle"
 
+/** WP80 S14's release-note words: an object literal no longer builds a RouteHandle. The change's commit subject carries these words verbatim. */
+const S14_HANDLE_LITERAL = "object literal standing in for a RouteHandle"
+
+/**
+ * WP80 S14's moves. They are spread first into `DECLARED`, because the first
+ * matching entry names a difference and the WP49 stage 6 entries also match
+ * the two router tests' exit.
+ */
+const S14_DECLARED = [
+  {
+    program: "tests/link/net_router_handle_literal/main.ts",
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "a negative test new with this change: RouteHandle gains a method, added, so an object literal shaped like a handle is refused at build time in every position, where the reference's RouteHandle has no methods and the literal builds a handle the router answers for",
+  },
+  ...["tests/link/net_router/main.ts", "tests/link/net_router_f64/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S14_HANDLE_LITERAL,
+    why: "the router tests call RouteHandle.added, which the reference's RouteHandle does not have, so the reference refuses what the candidate compiles",
+  })),
+]
+
 /** WP80 S13's release-note words, from its squash subject, which 0.52.0 shipped before it and so left in the pending notes. */
 const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
 
@@ -13568,6 +13608,7 @@ const EXIT_FACTS_DECLARED = Object.entries({
   }))
 )
 const DECLARED = [
+  ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
   ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
@@ -16580,6 +16621,7 @@ const DECLARED = [
   ...s7PanicReview(),
   ...ownedHandles(),
   ...lentHandles(),
+  ...gpuCore(),
   ...storageIndex(),
   ...arenaStrict(),
   {

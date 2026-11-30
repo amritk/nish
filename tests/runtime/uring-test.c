@@ -934,6 +934,81 @@ static int move(void) {
   return 0;
 }
 
+/* A close cancels what the slot still has in the kernel by each request's own
+ * tag, the armed recv's and the head send's, never by the slot's descriptor,
+ * whose match walks every request the ring holds. The send must still be
+ * cancelled, or it would keep the socket open after the close: client A does
+ * not read while the server queues 64 MiB, far more than the two sockets'
+ * buffers hold, so the send stays in the kernel; the server closes the slot,
+ * and A then reads to the end of the stream having received far less than
+ * the 64 MiB. */
+static int closesend(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {1, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  int fa, ra, sa;
+  if (move_accept(s, 0, &a, &fa, &ra, &sa) != 0) return 1;
+  enum { TOTAL = 64 << 20, CHUNK = 1 << 16 };
+  static uint8_t chunk[CHUNK];
+  memset(chunk, 'z', sizeof chunk);
+  long long deadline = now_ms() + 10000;
+  for (int sent = 0; sent < TOTAL;) {
+    int32_t n = nish_uring_send(s, ra, sa, chunk, CHUNK);
+    if (n < 0 && n != -EAGAIN) return fail("the send was refused");
+    if (n > 0) sent += n;
+    if (now_ms() > deadline) return fail("the sends were not queued");
+  }
+  /* Until the head send is in the kernel and the rest waits behind it. */
+  struct ur_send *q;
+  while ((q = s->rings[ra]->sl[sa].first) == NULL || !q->in_flight) {
+    if (now_ms() > deadline) return fail("the head send did not go in flight");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  while ((rc = nish_uring_close(s, ra, sa)) == -EAGAIN) {
+    if (now_ms() > deadline) return fail("the close was refused");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  if (rc != 0) return fail("the close answered an error");
+  for (int i = 0; i < 20; i++) {
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  long total = 0;
+  static uint8_t got[CHUNK];
+  for (;;) {
+    struct pollfd pq = {fa, POLLIN, 0};
+    if (poll(&pq, 1, 5000) <= 0) return fail("the client saw neither data nor the end of the stream: the close left the socket open");
+    ssize_t n = read(fa, got, sizeof got);
+    if (n == 0) break;
+    if (n < 0) {
+      if (errno == ECONNRESET) break;
+      return fail("client read");
+    }
+    total += n;
+    if (total >= TOTAL) return fail("the client read all 64 MiB: the close did not cancel the send in flight");
+  }
+  nish_uring_destroy(s);
+  close(fa);
+  close(l);
+  return 0;
+}
+
 /* A SHUTDOWN runs on io-wq, which looks the slot's file up only when it runs,
  * so a close must not free the slot while one is in flight (NURING-39). A
  * one-slot set accepts client A while client B waits in the backlog, queues
@@ -2005,6 +2080,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "hupheld") == 0) return hupheld();
   if (strcmp(argv[1], "nomem") == 0) return nomem();
   if (strcmp(argv[1], "shutclose") == 0) return shutclose();
+  if (strcmp(argv[1], "closesend") == 0) return closesend();
   if (strcmp(argv[1], "direct") == 0) return direct();
   if (strcmp(argv[1], "direct_rings") == 0) return direct_rings();
   if (strcmp(argv[1], "coalesce") == 0) return coalesce();

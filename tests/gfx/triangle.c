@@ -173,6 +173,26 @@ int main(void) {
     printf("triangle: a size-0 binding reached the device and the process lived\n");
   }
 
+  /* nishgfx_buffer_new builds the descriptor nishgfx_buffer_create takes: a
+   * CopyDst | Vertex buffer takes a write with no report, and MapRead | Vertex
+   * is the one validation report, never an abort. */
+  {
+    drain(dev);
+    NishGfxBuffer *good = nishgfx_buffer_new(dev, 16, 0x8 /* CopyDst */ | 0x20 /* Vertex */, 0, "scalars");
+    if (good == NULL) return fail("nishgfx_buffer_new made no buffer");
+    const float four[4] = {1, 2, 3, 4};
+    nishgfx_queue_write(dev, good, 0, four, sizeof four);
+    nishgfx_buffer_release(good);
+    char what[NISHGFX_ERROR_MESSAGE_MAX + 1];
+    if (nishgfx_error_next(dev, what, sizeof what) != NISHGFX_ERROR_NONE)
+      return fail("a good nishgfx_buffer_new buffer was reported");
+    nishgfx_buffer_release(nishgfx_buffer_new(dev, 16, 0x1 /* MapRead */ | 0x20 /* Vertex */, 0, NULL));
+    if (nishgfx_error_next(dev, what, sizeof what) != NISHGFX_ERROR_VALIDATION ||
+        nishgfx_error_next(dev, what, sizeof what) != NISHGFX_ERROR_NONE)
+      return fail("a bad nishgfx_buffer_new usage was not one validation report");
+    printf("triangle: buffer_new from scalars takes a write, and a bad usage is one validation report\n");
+  }
+
   /* The shim refuses 0 and anything past 16384 a side before wgpu-native sees
    * it. 16384 itself reaches the device, which may hold a lower limit
    * (Metal's default is 8192): that is a reported error, never an abort. */
@@ -185,6 +205,50 @@ int main(void) {
     nishgfx_offscreen_release(edge);
     drain(dev);
     printf("triangle: offscreen refuses 0 and 16385, hands 16384 to the device\n");
+  }
+
+  /* Textures, samplers and the bind group std/gpu fills one entry at a time
+   * (WP89 S5). The shim refuses a texture side of 0 or past 16384, a write of
+   * any length but width * height * 4, a filter it does not name, a blend it
+   * does not name, and a 17th binding; a binding set again replaces its entry
+   * and is not a 17th. None of these reaches wgpu-native. */
+  {
+    drain(dev);
+    if (nishgfx_texture_create(dev, 0, 1) != NULL || nishgfx_texture_create(dev, 1, 0) != NULL ||
+        nishgfx_texture_create(dev, 16385, 1) != NULL || nishgfx_texture_create(dev, 1, 16385) != NULL)
+      return fail("a texture side of 0 or past 16384 was not refused");
+    NishGfxTexture *tex = nishgfx_texture_create(dev, 2, 2);
+    if (tex == NULL) return fail("no 2x2 texture");
+    uint8_t texels[17] = {0};
+    if (nishgfx_texture_write(dev, tex, texels, 15) != -1 || nishgfx_texture_write(dev, tex, texels, 17) != -1)
+      return fail("a texture write of 15 or 17 bytes to a 2x2 texture was not refused");
+    if (nishgfx_texture_write(dev, tex, texels, 16) != 0) return fail("a 16-byte write to a 2x2 texture was refused");
+    if (nishgfx_sampler_create(dev, 2) != NULL) return fail("a sampler filter of 2 was not refused");
+    NishGfxSampler *sampler = nishgfx_sampler_create(dev, NISHGFX_FILTER_LINEAR);
+    if (sampler == NULL) return fail("no linear sampler");
+    NishGfxPipelineDesc *blended = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
+    if (blended == NULL) return fail("no pipeline builder");
+    int blends = (nishgfx_pipeline_desc_blend(blended, 2) == -1) + (nishgfx_pipeline_desc_blend(blended, 1) == 0);
+    nishgfx_pipeline_release(nishgfx_pipeline_create(dev, blended));
+    NishGfxBindGroup *group = nishgfx_bind_group_new(dev, pipeline, 0);
+    if (group == NULL) return fail("no bind group");
+    int bound = 0;
+    for (uint32_t i = 0; i < 16; i++)
+      if (nishgfx_bind_group_sampler(group, i, sampler) == 0) bound++;
+    int again = nishgfx_bind_group_texture(group, 3, tex) == 0;
+    int past = (nishgfx_bind_group_sampler(group, 16, sampler) == -1) +
+               (nishgfx_bind_group_texture(group, 16, tex) == -1) + (nishgfx_bind_group_buffer(group, 16, vb, 0, 0) == -1);
+    nishgfx_bind_group_release(group);
+    nishgfx_sampler_release(sampler);
+    nishgfx_texture_release(tex);
+    char skip[NISHGFX_ERROR_MESSAGE_MAX + 1];
+    while (nishgfx_error_next(dev, skip, sizeof skip) != NISHGFX_ERROR_NONE) {
+    }
+    if (blends != 2 || bound != 16 || !again || past != 3) {
+      fprintf(stderr, "triangle: blends %d, bound %d, again %d, past %d: not 2, 16, 1, 3\n", blends, bound, again, past);
+      return 1;
+    }
+    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2 and blend 2 are refused, a group takes 16 bindings and refuses the 17th\n");
   }
 
   /* MapRead may only pair with CopyDst: each of these is a validation error. */

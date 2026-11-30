@@ -1800,7 +1800,10 @@ int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot) {
     ur_send_head(r, (uint32_t)slot, s);
     return -EAGAIN;
   }
-  uint32_t need = h && !h->in_flight ? 3 : 2;
+  uint32_t st = r->sl[slot].st;
+  /* The entries: the head send if it is not submitted yet, a cancel for the
+     armed recv and one for the head send, and the close. */
+  uint32_t need = 1 + (h && !h->in_flight ? 1 : 0) + ((st & ST_ARMED) ? 1 : 0) + (h ? 1 : 0);
   uint32_t head = __atomic_load_n(r->sq_head, __ATOMIC_ACQUIRE);
   if (r->sq_local_tail - head + need > r->sq_entries) {
     (void)ur_flush(r);
@@ -1808,13 +1811,31 @@ int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot) {
     if (r->sq_local_tail - head + need > r->sq_entries) return -EAGAIN;
   }
   ur_send_head(r, (uint32_t)slot, s);
-  uint32_t st = r->sl[slot].st;
-  struct ur_sqe *e = ur_sqe(r);
-  e->opcode = UR_OP_ASYNC_CANCEL;
-  e->fd = slot;
-  e->op_flags = UR_CANCEL_FD | UR_CANCEL_FD_FIXED | UR_CANCEL_ALL;
-  e->flags = UR_SQE_CQE_SKIP_SUCCESS;
-  e->user_data = ur_tag(UR_CANCEL, st, (uint32_t)slot);
+  /* Each request the slot still has in the kernel is cancelled by its own
+     tag, never by the slot's descriptor: a cancel by descriptor matches by
+     walking every request the ring holds (io_cancel_req_match), one armed
+     recv for each of up to 65,535 connections, so a burst of closes, as when
+     a load test's clients leave together, cost a walk each and stalled the
+     loop for seconds. A cancel by tag is a hash lookup. The recv is
+     cancelled only while armed: one that ended (the peer's end, an error,
+     every buffer lent out) has nothing to cancel. The head send, submitted
+     above if it was not, is cancelled too, so what the socket did not take
+     at once is dropped as before rather than holding the socket open. */
+  struct ur_sqe *e;
+  if (st & ST_ARMED) {
+    e = ur_sqe(r);
+    e->opcode = UR_OP_ASYNC_CANCEL;
+    e->addr = ur_tag(UR_RECV, st, (uint32_t)slot);
+    e->flags = UR_SQE_CQE_SKIP_SUCCESS;
+    e->user_data = ur_tag(UR_CANCEL, st, (uint32_t)slot);
+  }
+  if (h) {
+    e = ur_sqe(r);
+    e->opcode = UR_OP_ASYNC_CANCEL;
+    e->addr = (uint64_t)(uintptr_t)h | UR_SEND;
+    e->flags = UR_SQE_CQE_SKIP_SUCCESS;
+    e->user_data = ur_tag(UR_CANCEL, st, (uint32_t)slot);
+  }
   e = ur_sqe(r);
   e->opcode = UR_OP_CLOSE;
   e->file_index = (uint32_t)slot + 1;

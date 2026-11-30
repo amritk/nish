@@ -381,6 +381,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/sqlite" }]
                 }
               },
+              "/gpu": {
+                "type": "page",
+                "title": "Drawing with the GPU",
+                "filepath": "docs/guide/using-nish/gpu.md",
+                "head": {
+                  "title": "Drawing with the GPU · Nish",
+                  "meta": [{ "property": "og:title", "content": "Drawing with the GPU" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gpu" }]
+                }
+              },
               "/networking": {
                 "type": "page",
                 "title": "Networking",
@@ -1482,6 +1492,66 @@
                         "type": "group",
                         "title": "gpu",
                         "children": {
+                          "/buffer": {
+                            "type": "page",
+                            "title": "buffer",
+                            "filepath": "docs/reference/gpu/buffer.md",
+                            "head": {
+                              "title": "buffer · Nish",
+                              "meta": [{ "property": "og:title", "content": "buffer" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/buffer"
+                                }
+                              ]
+                            }
+                          },
+                          "/context": {
+                            "type": "page",
+                            "title": "context",
+                            "filepath": "docs/reference/gpu/context.md",
+                            "head": {
+                              "title": "context · Nish",
+                              "meta": [{ "property": "og:title", "content": "context" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/context"
+                                }
+                              ]
+                            }
+                          },
+                          "/frame": {
+                            "type": "page",
+                            "title": "frame",
+                            "filepath": "docs/reference/gpu/frame.md",
+                            "head": {
+                              "title": "frame · Nish",
+                              "meta": [{ "property": "og:title", "content": "frame" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/frame"
+                                }
+                              ]
+                            }
+                          },
+                          "/pipeline": {
+                            "type": "page",
+                            "title": "pipeline",
+                            "filepath": "docs/reference/gpu/pipeline.md",
+                            "head": {
+                              "title": "pipeline · Nish",
+                              "meta": [{ "property": "og:title", "content": "pipeline" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/pipeline"
+                                }
+                              ]
+                            }
+                          },
                           "/sys": {
                             "type": "page",
                             "title": "sys",
@@ -1493,6 +1563,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gpu/sys"
+                                }
+                              ]
+                            }
+                          },
+                          "/texture": {
+                            "type": "page",
+                            "title": "texture",
+                            "filepath": "docs/reference/gpu/texture.md",
+                            "head": {
+                              "title": "texture · Nish",
+                              "meta": [{ "property": "og:title", "content": "texture" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/texture"
                                 }
                               ]
                             }

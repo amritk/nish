@@ -4,6 +4,8 @@
 
 ```ts
 import {
+  NISHGFX_BLEND_ALPHA,
+  NISHGFX_BLEND_NONE,
   NISHGFX_ERROR_DEVICE_LOST,
   NISHGFX_ERROR_INTERNAL,
   NISHGFX_ERROR_MESSAGE_MAX,
@@ -21,6 +23,9 @@ import {
   NISHGFX_EVENT_RESIZED,
   NISHGFX_EVENT_RING,
   NISHGFX_EVENT_WHEEL,
+  NISHGFX_FILTER_LINEAR,
+  NISHGFX_FILTER_NEAREST,
+  NISHGFX_TEXTURE_MAX,
   NishGfxAdapter,
   NishGfxBindGroup,
   NishGfxBindGroupDesc,
@@ -32,20 +37,29 @@ import {
   NishGfxPass,
   NishGfxPipeline,
   NishGfxPipelineDesc,
+  NishGfxSampler,
   NishGfxShader,
   NishGfxSurface,
+  NishGfxTexture,
   NishGfxView,
   NishGfxWindow,
   nishgfx_adapter_release,
   nishgfx_adapter_request,
+  nishgfx_bind_group_buffer,
   nishgfx_bind_group_create,
   nishgfx_bind_group_desc_buffer,
   nishgfx_bind_group_desc_new,
+  nishgfx_bind_group_new,
   nishgfx_bind_group_release,
+  nishgfx_bind_group_sampler,
+  nishgfx_bind_group_texture,
+  nishgfx_buffer_new,
   nishgfx_buffer_release,
+  nishgfx_device_lost,
   nishgfx_device_release,
   nishgfx_device_request,
   nishgfx_encoder_create,
+  nishgfx_encoder_finish,
   nishgfx_encoder_submit,
   nishgfx_error_next,
   nishgfx_errors_dropped,
@@ -60,15 +74,24 @@ import {
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
   nishgfx_pass_draw,
+  nishgfx_pass_draw_indexed,
   nishgfx_pass_end,
   nishgfx_pass_set_bind_group,
+  nishgfx_pass_set_index_buffer,
   nishgfx_pass_set_pipeline,
   nishgfx_pass_set_vertex_buffer,
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
+  nishgfx_pipeline_desc_blend,
   nishgfx_pipeline_desc_new,
+  nishgfx_pipeline_desc_topology,
   nishgfx_pipeline_release,
   nishgfx_queue_write,
+  nishgfx_queue_write_f32,
+  nishgfx_queue_write_u16,
+  nishgfx_queue_write_u32,
+  nishgfx_sampler_create,
+  nishgfx_sampler_release,
   nishgfx_shader_create,
   nishgfx_shader_release,
   nishgfx_surface_acquire,
@@ -77,6 +100,9 @@ import {
   nishgfx_surface_format,
   nishgfx_surface_present,
   nishgfx_surface_release,
+  nishgfx_texture_create,
+  nishgfx_texture_release,
+  nishgfx_texture_write,
   nishgfx_window_create,
   nishgfx_window_release,
 } from "nish/gpu/sys";
@@ -93,6 +119,12 @@ Release an adapter.
 <scalar-card title="nishgfx_​adapter_​request" icon="phosphor/regular/function" href="#nishgfx_adapter_request">
 
 Request an adapter.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​bind_​group_​buffer" icon="phosphor/regular/function" href="#nishgfx_bind_group_buffer">
+
+Bind size bytes of buffer at offset to `binding` of a group from nishgfx_bind_group_new(), replacing what it bound; size 0 binds the rest of the buffer from offset.
 
 </scalar-card>
 
@@ -114,15 +146,45 @@ A bind group builder for group `index` of the pipeline's layout.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​bind_​group_​new" icon="phosphor/regular/function" href="#nishgfx_bind_group_new">
+
+An empty bind group for group `index` of the pipeline's layout, filled by nishgfx_bind_group_buffer(), _texture() and _sampler().
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​bind_​group_​release" icon="phosphor/regular/function" href="#nishgfx_bind_group_release">
 
 Release a bind group.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​bind_​group_​sampler" icon="phosphor/regular/function" href="#nishgfx_bind_group_sampler">
+
+Bind a sampler to `binding` of a group from nishgfx_bind_group_new(), replacing what it bound.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​bind_​group_​texture" icon="phosphor/regular/function" href="#nishgfx_bind_group_texture">
+
+Bind a texture's view to `binding` of a group from nishgfx_bind_group_new(), replacing what it bound.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​buffer_​new" icon="phosphor/regular/function" href="#nishgfx_buffer_new">
+
+Create a buffer from scalars: nishgfx_buffer_create with the descriptor built here, for a caller that cannot build a NishGfxBufferDesc.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​buffer_​release" icon="phosphor/regular/function" href="#nishgfx_buffer_release">
 
 Release a buffer.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​device_​lost" icon="phosphor/regular/function" href="#nishgfx_device_lost">
+
+Whether the device was lost: set by the first device-lost report that is not the device's own release, and never cleared.
 
 </scalar-card>
 
@@ -141,6 +203,12 @@ Request a device with default limits.
 <scalar-card title="nishgfx_​encoder_​create" icon="phosphor/regular/function" href="#nishgfx_encoder_create">
 
 A command encoder on the device.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​encoder_​finish" icon="phosphor/regular/function" href="#nishgfx_encoder_finish">
+
+Finish the encoder, submit it on the queue of the device it was created on, and free it: nishgfx_encoder_submit() with that device.
 
 </scalar-card>
 
@@ -228,6 +296,12 @@ Draw vertices with the pass's pipeline.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​pass_​draw_​indexed" icon="phosphor/regular/function" href="#nishgfx_pass_draw_indexed">
+
+Draw indexed vertices with the pass's pipeline and index buffer.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​pass_​end" icon="phosphor/regular/function" href="#nishgfx_pass_end">
 
 End the pass and free it.
@@ -237,6 +311,12 @@ End the pass and free it.
 <scalar-card title="nishgfx_​pass_​set_​bind_​group" icon="phosphor/regular/function" href="#nishgfx_pass_set_bind_group">
 
 Set a bind group of the pass.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pass_​set_​index_​buffer" icon="phosphor/regular/function" href="#nishgfx_pass_set_index_buffer">
+
+Set the pass's index buffer. size 0 binds the rest of the buffer from offset.
 
 </scalar-card>
 
@@ -264,9 +344,21 @@ Add a vertex attribute to a pipeline builder.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​pipeline_​desc_​blend" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_blend">
+
+Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​pipeline_​desc_​new" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_new">
 
 A render pipeline builder: one vertex buffer of `stride` bytes (0 for no vertex buffer), one color target of `color_format`, triangle list.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pipeline_​desc_​topology" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_topology">
+
+Set a pipeline builder's primitive topology; it starts as a triangle list.
 
 </scalar-card>
 
@@ -279,6 +371,36 @@ Release a pipeline.
 <scalar-card title="nishgfx_​queue_​write" icon="phosphor/regular/function" href="#nishgfx_queue_write">
 
 Copy len bytes of data into buffer at offset, on the device's queue.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​queue_​write_​f32" icon="phosphor/regular/function" href="#nishgfx_queue_write_f32">
+
+Copy count floats of data into buffer at offset, on the device's queue.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​queue_​write_​u16" icon="phosphor/regular/function" href="#nishgfx_queue_write_u16">
+
+Copy count 16-bit integers of data into buffer at offset, on the device's queue.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​queue_​write_​u32" icon="phosphor/regular/function" href="#nishgfx_queue_write_u32">
+
+Copy count 32-bit integers of data into buffer at offset, on the device's queue.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​sampler_​create" icon="phosphor/regular/function" href="#nishgfx_sampler_create">
+
+A sampler that clamps to the texture's edge.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​sampler_​release" icon="phosphor/regular/function" href="#nishgfx_sampler_release">
+
+Release a sampler.
 
 </scalar-card>
 
@@ -327,6 +449,24 @@ Present the frame nishgfx_surface_acquire() answered.
 <scalar-card title="nishgfx_​surface_​release" icon="phosphor/regular/function" href="#nishgfx_surface_release">
 
 Release a surface.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​texture_​create" icon="phosphor/regular/function" href="#nishgfx_texture_create">
+
+A width x height RGBA8Unorm texture a shader samples, written with nishgfx_texture_write(); its contents start as zero.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​texture_​release" icon="phosphor/regular/function" href="#nishgfx_texture_release">
+
+Release a texture.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​texture_​write" icon="phosphor/regular/function" href="#nishgfx_texture_write">
+
+Copy a texture's every pixel from data, width * 4 bytes per row, top row first, on the device's queue.
 
 </scalar-card>
 
@@ -408,6 +548,12 @@ A render pipeline builder, freed by nishgfx_pipeline_create().
 
 </scalar-card>
 
+<scalar-card title="Nish​Gfx​Sampler" icon="phosphor/regular/cube" href="#nishgfxsampler">
+
+A texture sampler: its filter, clamped to the texture's edge.
+
+</scalar-card>
+
 <scalar-card title="Nish​Gfx​Shader" icon="phosphor/regular/cube" href="#nishgfxshader">
 
 A WebGPU shader module compiled from WGSL.
@@ -417,6 +563,12 @@ A WebGPU shader module compiled from WGSL.
 <scalar-card title="Nish​Gfx​Surface" icon="phosphor/regular/cube" href="#nishgfxsurface">
 
 A WebGPU surface that presents frames into a window.
+
+</scalar-card>
+
+<scalar-card title="Nish​Gfx​Texture" icon="phosphor/regular/cube" href="#nishgfxtexture">
+
+A sampled RGBA8Unorm texture and its view, written from bytes.
 
 </scalar-card>
 
@@ -489,6 +641,61 @@ a WGPUPowerPreference
 <scalar-field name="returns" type="NishGfxAdapter | null">
 
 the adapter, or null (and an instance error is queued) on failure
+
+</scalar-field>
+
+<a id="nishgfx_bind_group_buffer" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_buffer
+
+Bind size bytes of buffer at offset to `binding` of a group from
+nishgfx_bind_group_new(), replacing what it bound; size 0 binds the rest of
+the buffer from offset.
+
+```ts
+const nishgfx_bind_group_buffer: (
+  group: NishGfxBindGroup,
+  binding: u32,
+  buffer: NishGfxBuffer,
+  offset: u64,
+  size: u64,
+) => i32
+```
+
+<scalar-field name="group" type="NishGfxBindGroup" required>
+
+the group
+
+</scalar-field>
+
+<scalar-field name="binding" type="u32" required>
+
+the binding number
+
+</scalar-field>
+
+<scalar-field name="buffer" type="NishGfxBuffer" required>
+
+the buffer bound
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+the byte offset into buffer
+
+</scalar-field>
+
+<scalar-field name="size" type="u64" required>
+
+the bytes bound, or 0 for the rest of the buffer
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a group nishgfx_bind_group_create()
+built, or a 17th binding
 
 </scalar-field>
 
@@ -607,6 +814,48 @@ the builder, or null when memory runs out
 
 </scalar-field>
 
+<a id="nishgfx_bind_group_new" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_new
+
+An empty bind group for group `index` of the pipeline's layout, filled by
+nishgfx_bind_group_buffer(), _texture() and _sampler(). The WebGPU group is
+built when a pass first sets it after a change, and an entry keeps what it
+binds alive until it is replaced or the group is released.
+
+```ts
+const nishgfx_bind_group_new: (
+  device: NishGfxDevice,
+  pipeline: NishGfxPipeline,
+  index: u32,
+) => NishGfxBindGroup | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="pipeline" type="NishGfxPipeline" required>
+
+the pipeline whose layout the group follows
+
+</scalar-field>
+
+<scalar-field name="index" type="u32" required>
+
+the group's index in that layout
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxBindGroup | null">
+
+the group, or null for a null device or pipeline or when memory
+runs out
+
+</scalar-field>
+
 <a id="nishgfx_bind_group_release" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_bind_group_release
@@ -625,6 +874,139 @@ the bind group to release
 
 </scalar-field>
 
+<a id="nishgfx_bind_group_sampler" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_sampler
+
+Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
+replacing what it bound.
+
+```ts
+const nishgfx_bind_group_sampler: (
+  group: NishGfxBindGroup,
+  binding: u32,
+  sampler: NishGfxSampler,
+) => i32
+```
+
+<scalar-field name="group" type="NishGfxBindGroup" required>
+
+the group
+
+</scalar-field>
+
+<scalar-field name="binding" type="u32" required>
+
+the binding number
+
+</scalar-field>
+
+<scalar-field name="sampler" type="NishGfxSampler" required>
+
+the sampler bound
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a group nishgfx_bind_group_create()
+built, or a 17th binding
+
+</scalar-field>
+
+<a id="nishgfx_bind_group_texture" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_texture
+
+Bind a texture's view to `binding` of a group from nishgfx_bind_group_new(),
+replacing what it bound.
+
+```ts
+const nishgfx_bind_group_texture: (
+  group: NishGfxBindGroup,
+  binding: u32,
+  texture: NishGfxTexture,
+) => i32
+```
+
+<scalar-field name="group" type="NishGfxBindGroup" required>
+
+the group
+
+</scalar-field>
+
+<scalar-field name="binding" type="u32" required>
+
+the binding number
+
+</scalar-field>
+
+<scalar-field name="texture" type="NishGfxTexture" required>
+
+the texture bound
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a group nishgfx_bind_group_create()
+built, or a 17th binding
+
+</scalar-field>
+
+<a id="nishgfx_buffer_new" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_buffer_new
+
+Create a buffer from scalars: nishgfx_buffer_create with the descriptor
+built here, for a caller that cannot build a NishGfxBufferDesc.
+
+```ts
+const nishgfx_buffer_new: (
+  device: NishGfxDevice,
+  size: u64,
+  usage: u32,
+  mapped_at_creation: u32,
+  label: string | null,
+) => NishGfxBuffer | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="size" type="u64" required>
+
+its size in bytes
+
+</scalar-field>
+
+<scalar-field name="usage" type="u32" required>
+
+WGPUBufferUsage bits
+
+</scalar-field>
+
+<scalar-field name="mapped_at_creation" type="u32" required>
+
+nonzero to start it mapped
+
+</scalar-field>
+
+<scalar-field name="label" type="string | null" required>
+
+a debug label, or null
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxBuffer | null">
+
+the buffer, or null when wgpu-native answers none
+
+</scalar-field>
+
 <a id="nishgfx_buffer_release" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_buffer_release
@@ -640,6 +1022,30 @@ const nishgfx_buffer_release: (
 <scalar-field name="buffer" type="NishGfxBuffer" required>
 
 the buffer to release
+
+</scalar-field>
+
+<a id="nishgfx_device_lost" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_device_lost
+
+Whether the device was lost: set by the first device-lost report that is
+not the device's own release, and never cleared. A lost device's objects
+stay safe to call and release; nothing they record runs.
+
+```ts
+const nishgfx_device_lost: (device: NishGfxDevice) => u32
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+1 once the device is lost, else 0 (0 for a null device)
 
 </scalar-field>
 
@@ -716,6 +1122,25 @@ the device whose commands it records
 <scalar-field name="returns" type="NishGfxEncoder | null">
 
 the encoder, or null when wgpu-native or memory answers none
+
+</scalar-field>
+
+<a id="nishgfx_encoder_finish" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_encoder_finish
+
+Finish the encoder, submit it on the queue of the device it was created
+on, and free it: nishgfx_encoder_submit() with that device.
+
+```ts
+const nishgfx_encoder_finish: (
+  encoder: NishGfxEncoder,
+) => void
+```
+
+<scalar-field name="encoder" type="NishGfxEncoder" required>
+
+the encoder, freed by this call
 
 </scalar-field>
 
@@ -1158,6 +1583,59 @@ the first instance's index
 
 </scalar-field>
 
+<a id="nishgfx_pass_draw_indexed" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pass_draw_indexed
+
+Draw indexed vertices with the pass's pipeline and index buffer.
+
+```ts
+const nishgfx_pass_draw_indexed: (
+  pass: NishGfxPass,
+  indices: u32,
+  instances: u32,
+  first_index: u32,
+  base_vertex: i32,
+  first_instance: u32,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxPass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="indices" type="u32" required>
+
+how many indices to draw
+
+</scalar-field>
+
+<scalar-field name="instances" type="u32" required>
+
+how many instances to draw
+
+</scalar-field>
+
+<scalar-field name="first_index" type="u32" required>
+
+the first index's position in the index buffer
+
+</scalar-field>
+
+<scalar-field name="base_vertex" type="i32" required>
+
+the number added to each index before the vertex is read
+
+</scalar-field>
+
+<scalar-field name="first_instance" type="u32" required>
+
+the first instance's index
+
+</scalar-field>
+
 <a id="nishgfx_pass_end" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_pass_end
@@ -1203,6 +1681,53 @@ the group's index in the pipeline's layout
 <scalar-field name="group" type="NishGfxBindGroup | null" required>
 
 the bind group, or null
+
+</scalar-field>
+
+<a id="nishgfx_pass_set_index_buffer" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pass_set_index_buffer
+
+Set the pass's index buffer. size 0 binds the rest of the buffer from
+offset.
+
+```ts
+const nishgfx_pass_set_index_buffer: (
+  pass: NishGfxPass,
+  buffer: NishGfxBuffer | null,
+  format: u32,
+  offset: u64,
+  size: u64,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxPass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="buffer" type="NishGfxBuffer | null" required>
+
+the buffer, or null
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+the WGPUIndexFormat: 1 for 16-bit indices, 2 for 32-bit
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+the byte offset into buffer
+
+</scalar-field>
+
+<scalar-field name="size" type="u64" required>
+
+the bytes bound, or 0 for the rest of the buffer
 
 </scalar-field>
 
@@ -1354,6 +1879,37 @@ its shader location
 
 </scalar-field>
 
+<a id="nishgfx_pipeline_desc_blend" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_blend
+
+Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
+
+```ts
+const nishgfx_pipeline_desc_blend: (
+  desc: NishGfxPipelineDesc,
+  mode: u32,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="mode" type="u32" required>
+
+NISHGFX_BLEND_NONE or NISHGFX_BLEND_ALPHA
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for another mode or a null builder (the mode is unchanged)
+
+</scalar-field>
+
 <a id="nishgfx_pipeline_desc_new" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_pipeline_desc_new
@@ -1404,6 +1960,31 @@ the vertex buffer's stride in bytes, or 0 for none
 <scalar-field name="returns" type="NishGfxPipelineDesc | null">
 
 the builder, or null when memory runs out
+
+</scalar-field>
+
+<a id="nishgfx_pipeline_desc_topology" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_topology
+
+Set a pipeline builder's primitive topology; it starts as a triangle list.
+
+```ts
+const nishgfx_pipeline_desc_topology: (
+  desc: NishGfxPipelineDesc,
+  topology: u32,
+) => void
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="topology" type="u32" required>
+
+the WGPUPrimitiveTopology
 
 </scalar-field>
 
@@ -1468,6 +2049,198 @@ the bytes to copy
 <scalar-field name="len" type="u64" required>
 
 how many bytes of data to copy
+
+</scalar-field>
+
+<a id="nishgfx_queue_write_f32" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_queue_write_f32
+
+Copy count floats of data into buffer at offset, on the device's queue.
+
+```ts
+const nishgfx_queue_write_f32: (
+  device: NishGfxDevice,
+  buffer: NishGfxBuffer,
+  offset: u64,
+  data: readonly f32[],
+  count: u64,
+) => void
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device whose queue writes
+
+</scalar-field>
+
+<scalar-field name="buffer" type="NishGfxBuffer" required>
+
+the buffer written
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+the byte offset into buffer, a multiple of 4
+
+</scalar-field>
+
+<scalar-field name="data" type="readonly f32[]" required>
+
+the floats to copy
+
+</scalar-field>
+
+<scalar-field name="count" type="u64" required>
+
+how many floats of data to copy
+
+</scalar-field>
+
+<a id="nishgfx_queue_write_u16" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_queue_write_u16
+
+Copy count 16-bit integers of data into buffer at offset, on the device's
+queue. WebGPU writes whole 4-byte words, so an odd count also writes two
+zero bytes after the last integer: the buffer must hold them.
+
+```ts
+const nishgfx_queue_write_u16: (
+  device: NishGfxDevice,
+  buffer: NishGfxBuffer,
+  offset: u64,
+  data: readonly u16[],
+  count: u64,
+) => void
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device whose queue writes
+
+</scalar-field>
+
+<scalar-field name="buffer" type="NishGfxBuffer" required>
+
+the buffer written
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+the byte offset into buffer, a multiple of 4
+
+</scalar-field>
+
+<scalar-field name="data" type="readonly u16[]" required>
+
+the integers to copy
+
+</scalar-field>
+
+<scalar-field name="count" type="u64" required>
+
+how many integers of data to copy
+
+</scalar-field>
+
+<a id="nishgfx_queue_write_u32" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_queue_write_u32
+
+Copy count 32-bit integers of data into buffer at offset, on the device's
+queue.
+
+```ts
+const nishgfx_queue_write_u32: (
+  device: NishGfxDevice,
+  buffer: NishGfxBuffer,
+  offset: u64,
+  data: readonly u32[],
+  count: u64,
+) => void
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device whose queue writes
+
+</scalar-field>
+
+<scalar-field name="buffer" type="NishGfxBuffer" required>
+
+the buffer written
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+the byte offset into buffer, a multiple of 4
+
+</scalar-field>
+
+<scalar-field name="data" type="readonly u32[]" required>
+
+the integers to copy
+
+</scalar-field>
+
+<scalar-field name="count" type="u64" required>
+
+how many integers of data to copy
+
+</scalar-field>
+
+<a id="nishgfx_sampler_create" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_sampler_create
+
+A sampler that clamps to the texture's edge.
+
+```ts
+const nishgfx_sampler_create: (
+  device: NishGfxDevice,
+  filter: u32,
+) => NishGfxSampler | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="filter" type="u32" required>
+
+NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
+magnifying and minifying both
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxSampler | null">
+
+the sampler, or null for another filter or when the device answers
+none
+
+</scalar-field>
+
+<a id="nishgfx_sampler_release" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_sampler_release
+
+Release a sampler.
+
+```ts
+const nishgfx_sampler_release: (
+  sampler: NishGfxSampler,
+) => void
+```
+
+<scalar-field name="sampler" type="NishGfxSampler" required>
+
+the sampler to release
 
 </scalar-field>
 
@@ -1702,6 +2475,110 @@ the surface to release
 
 </scalar-field>
 
+<a id="nishgfx_texture_create" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_texture_create
+
+A width x height RGBA8Unorm texture a shader samples, written with
+nishgfx_texture_write(); its contents start as zero.
+
+```ts
+const nishgfx_texture_create: (
+  device: NishGfxDevice,
+  width: u32,
+  height: u32,
+) => NishGfxTexture | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxTexture | null">
+
+the texture, or null for a side outside 1 to NISHGFX_TEXTURE_MAX or
+when the device answers none
+
+</scalar-field>
+
+<a id="nishgfx_texture_release" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_texture_release
+
+Release a texture.
+
+```ts
+const nishgfx_texture_release: (
+  texture: NishGfxTexture,
+) => void
+```
+
+<scalar-field name="texture" type="NishGfxTexture" required>
+
+the texture to release
+
+</scalar-field>
+
+<a id="nishgfx_texture_write" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_texture_write
+
+Copy a texture's every pixel from data, width * 4 bytes per row, top row
+first, on the device's queue.
+
+```ts
+const nishgfx_texture_write: (
+  device: NishGfxDevice,
+  texture: NishGfxTexture,
+  data: readonly u8[],
+  len: u64,
+) => i32
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device whose queue writes
+
+</scalar-field>
+
+<scalar-field name="texture" type="NishGfxTexture" required>
+
+the texture written
+
+</scalar-field>
+
+<scalar-field name="data" type="readonly u8[]" required>
+
+the pixels, RGBA, one byte a channel
+
+</scalar-field>
+
+<scalar-field name="len" type="u64" required>
+
+the bytes data holds, exactly width * height * 4
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument or another len (nothing is written)
+
+</scalar-field>
+
 <a id="nishgfx_window_create" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_window_create
@@ -1895,6 +2772,18 @@ class NishGfxPipelineDesc
 | --- | --- |
 | `new NishGfxPipelineDesc()` |  |
 
+### NishGfxSampler
+
+A texture sampler: its filter, clamped to the texture's edge.
+
+```ts
+class NishGfxSampler
+```
+
+| Member | |
+| --- | --- |
+| `new NishGfxSampler()` |  |
+
 ### NishGfxShader
 
 A WebGPU shader module compiled from WGSL.
@@ -1918,6 +2807,18 @@ class NishGfxSurface
 | Member | |
 | --- | --- |
 | `new NishGfxSurface()` |  |
+
+### NishGfxTexture
+
+A sampled RGBA8Unorm texture and its view, written from bytes.
+
+```ts
+class NishGfxTexture
+```
+
+| Member | |
+| --- | --- |
+| `new NishGfxTexture()` |  |
 
 ### NishGfxView
 
@@ -1956,6 +2857,22 @@ The longest message an entry keeps, without its NUL.
 ## Constants
 
 <scalar-grid cols="2">
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`NISHGFX_BLEND_ALPHA: i32`
+
+Straight alpha: src * srcAlpha + dst * (1 - srcAlpha).
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`NISHGFX_BLEND_NONE: i32`
+
+The fragment's color replaces the target's.
+
+</scalar-card>
 
 <scalar-card title="4" icon="phosphor/regular/hash">
 
@@ -2082,6 +2999,30 @@ The event ring's size, per window.
 `NISHGFX_EVENT_WHEEL: i32`
 
 The wheel turned.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`NISHGFX_FILTER_LINEAR: i32`
+
+The four nearest texels, weighted.
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`NISHGFX_FILTER_NEAREST: i32`
+
+The nearest texel.
+
+</scalar-card>
+
+<scalar-card title="16,384" icon="phosphor/regular/hash">
+
+`NISHGFX_TEXTURE_MAX: i32`
+
+The widest or tallest texture, offscreen target or sampled, in pixels.
 
 </scalar-card>
 

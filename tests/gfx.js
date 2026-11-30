@@ -24,6 +24,63 @@ const PREFIX_FILES = [
   "lib/libwgpu_native.a",
 ]
 
+// The lines tests/gfx/errors.ts prints, one check each.
+const GPU_ERROR_LINES = [
+  "openGpu width 0: 5 a window's sides are above 0",
+  "openGpu NUL title: 5 a window's title holds no NUL byte",
+  "openOffscreenGpu height 0: 5 a target's sides are above 0",
+  "resize width 0: 5 a frame's sides are above 0",
+  "resize 8x8: ok",
+  "createBuffer size 0: 5 a buffer's size is 1 to GPU_BUFFER_MAX bytes",
+  "createBuffer size GPU_BUFFER_MAX + 1: 5 a buffer's size is 1 to GPU_BUFFER_MAX bytes",
+  "createBuffer usage 0: 5 a buffer's use is GPU_BUFFER_VERTEX, _INDEX or _UNIFORM",
+  "createBuffer usage 0x80: 5 a buffer's use is GPU_BUFFER_VERTEX, _INDEX or _UNIFORM",
+  "writeF32 offset -4: 5 a write's offset is a multiple of 4 from 0",
+  "writeF32 offset 2: 5 a write's offset is a multiple of 4 from 0",
+  "writeF32 16 bytes at 0: ok",
+  "writeF32 16 bytes at 4: 5 the write runs past the buffer's end",
+  "writeF32 at 20: 5 the write runs past the buffer's end",
+  "writeU32 12 bytes at 8: 5 the write runs past the buffer's end",
+  "writeU16 3 at 8: ok",
+  "writeU16 3 at 12: 5 the write runs past the buffer's end",
+  "createShaderModule NUL: 5 a shader's WGSL holds no NUL byte",
+  "pipeline empty entry: 5 an entry point is a name with no NUL byte",
+  "pipeline stride 6: 5 a stride is a multiple of 4 from 0 to 2048",
+  "pipeline stride 2052: 5 a stride is a multiple of 4 from 0 to 2048",
+  "pipeline topology 3: 5 a topology is a GPU_TOPOLOGY_* value",
+  "pipeline blend 2: 5 a blend is a GPU_BLEND_* value",
+  "pipeline 17 attributes: 5 a pipeline takes at most GPU_MAX_ATTRIBUTES attributes",
+  "pipeline format 0: 5 an attribute's format is a GPU_VERTEX_* value",
+  "pipeline f32x2 at 4 of 8: 5 an attribute lies inside its vertex, at a multiple of 4",
+  "pipeline location 16: 5 an attribute's location is 0 to 15",
+  "createTexture width 0: 5 a texture's sides are 1 to GPU_TEXTURE_MAX",
+  "createTexture height GPU_TEXTURE_MAX + 1: 5 a texture's sides are 1 to GPU_TEXTURE_MAX",
+  "texture write 4 bytes of 16: 5 a texture's write is width * height * 4 bytes",
+  "createSampler filter 2: 5 a sampler's filter is GPU_FILTER_NEAREST or GPU_FILTER_LINEAR",
+  "createBindGroup index -1: 5 a bind group's index is 0 to 3",
+  "createBindGroup index 4: 5 a bind group's index is 0 to 3",
+  "bindBuffer -1: 5 a binding is 0 or above, and a group takes at most 16",
+  "bindTexture -1: 5 a binding is 0 or above, and a group takes at most 16",
+  "bindSampler -1: 5 a binding is 0 or above, and a group takes at most 16",
+  "16 bindings refused: 0",
+  "bindSampler 15 again: ok",
+  "bindBuffer 17th: 5 a binding is 0 or above, and a group takes at most 16",
+  "bindTexture 17th: 5 a binding is 0 or above, and a group takes at most 16",
+  "bindSampler 17th: 5 a binding is 0 or above, and a group takes at most 16",
+  "setIndexBuffer format 3: 5 an index format is GPU_INDEX_U16 or GPU_INDEX_U32",
+  "setBindGroup 4: 5 a bind group's index is 0 to 3",
+  "setBindGroup -1: 5 a bind group's index is 0 to 3",
+  "draw -1 vertices: 5 a draw's counts are 0 or above",
+  "drawIndexed -1 instances: 5 a draw's counts are 0 or above",
+  "endFrame of a clean frame: ok",
+  "read 16 bytes of an 8x8 target: 5 a read takes width * height * 4 bytes",
+  "read 256 bytes of an 8x8 target: ok",
+  "createShaderModule of bad WGSL: ok",
+  "endFrame after bad WGSL: 1",
+  "endFrame once drained: ok",
+  "read of a windowed target: 5 only an offscreen target is read back",
+]
+
 // The platform directory scripts/fetch-gfx.sh installs into, or null where it
 // pins nothing.
 const fetchPlatform = () => {
@@ -390,8 +447,16 @@ export const runGfxChecks = ({ only, has, check, skip, shown, nish, root, buildD
         "a size-0 binding reached the device and the process lived",
       ],
       [
+        "gfx: nishgfx_buffer_new builds a buffer from scalars that takes a write, and a bad usage is one validation report",
+        "buffer_new from scalars takes a write, and a bad usage is one validation report",
+      ],
+      [
         "gfx: offscreen_create refuses 0 and 16385 a side and hands 16384 to the device",
         "offscreen refuses 0 and 16385, hands 16384 to the device",
+      ],
+      [
+        "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter or blend, and a 17th binding",
+        "textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2 and blend 2 are refused, a group takes 16 bindings and refuses the 17th",
       ],
       ["gfx: a resize SDL reports below zero reaches the program as 0", "a resize to -5 x 7 reads 0 x 7"],
       [
@@ -487,5 +552,56 @@ export const runGfxChecks = ({ only, has, check, skip, shown, nish, root, buildD
       cleared.status === 0 && cleared.stdout === expected,
       `${shown(cleared)}\nexpected:\n${expected}`
     )
+  }
+
+  // examples/gfx/triangle.ts, through std/gpu's handle classes: an indexed
+  // triangle drawn offscreen with a uniform buffer, a texture, a sampler and
+  // a bind group, read back and checked against reference pixels (black
+  // corners, each corner's colour leading near it, an even mix at the
+  // centroid) by the program itself.
+  const nishLinked = (file, out) =>
+    spawnSync(nish, [file, "--link", out, "--profile", "debug"], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, NISH_GFX_PREFIX: prefix },
+    })
+  const triangleExe = path.join(dir, "triangle-nish")
+  const triangleLinked = nishLinked(path.join(root, "examples", "gfx", "triangle.ts"), triangleExe)
+  const drawnNish =
+    triangleLinked.status === 0
+      ? spawnSync(triangleExe, ["--offscreen"], { encoding: "utf8", timeout: 120000 })
+      : triangleLinked
+  if (triangleLinked.status === 0 && drawnNish.status === 77) {
+    skip(
+      `gfx: no GPU adapter answered (${drawnNish.stdout.trim()}), so examples/gfx/triangle.ts is not drawn`
+    )
+  } else {
+    check(
+      "gfx: examples/gfx/triangle.ts draws an indexed coloured triangle offscreen that matches its reference pixels",
+      drawnNish.status === 0 &&
+        drawnNish.stdout.endsWith("matches the reference pixels\n") &&
+        !drawnNish.stdout.includes("does not match"),
+      shown(drawnNish)
+    )
+  }
+
+  // tests/gfx/errors.ts: every Err std/gpu answers before the device sees a
+  // call, each printed as "<case>: <kind> <message>" (kind 5 is
+  // GPU_ERROR_USAGE), with the Ok beside it that shows the guard is no wider
+  // than its rule, then a WGSL error the device queues (kind 1,
+  // GPU_ERROR_VALIDATION). A guard removed from std/gpu changes its line, and
+  // the check that names it fails. docs/security/gfx.md cites them by name.
+  const errorsExe = path.join(dir, "gpu-errors")
+  const errorsLinked = nishLinked(path.join(root, "tests", "gfx", "errors.ts"), errorsExe)
+  const errors =
+    errorsLinked.status === 0 ? spawnSync(errorsExe, [], { encoding: "utf8", timeout: 120000 }) : errorsLinked
+  if (errorsLinked.status === 0 && errors.status === 77) {
+    skip(`gfx: no GPU adapter answered (${errors.stdout.trim()}), so tests/gfx/errors.ts does not run`)
+  } else {
+    check("gfx: tests/gfx/errors.ts links and runs to its end", errors.status === 0, shown(errors))
+    const said = new Set(errors.stdout.split("\n"))
+    for (const line of GPU_ERROR_LINES) {
+      check(`gfx: std/gpu answers "${line}"`, said.has(line), shown(errors))
+    }
   }
 }

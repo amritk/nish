@@ -42,7 +42,11 @@ export const stepChecks = (t: Suite): void => {
   const elsewhere: RouteHandle = other.addRoute("GET", "/");
   t.eqBool("another router's handle binds nothing", r.use(elsewhere, auth), false);
   t.eqI32("so the route with its index keeps its steps", r.steps(elsewhere.id), toI32(1));
-  t.eqBool("nor does one holding a refusal code", r.use(r.addRoute("GET", "/"), id), false);
+  const refused: RouteHandle = r.addRoute("GET", "/");
+  t.eqBool("nor does one holding a refusal code", r.use(refused, id), false);
+  t.eqBool("a route the router added answers added()", home.added() && elsewhere.added(), true);
+  t.eqBool("a refused pattern's handle does not", refused.added(), false);
+  t.eqBool("nor do the 404 and 405 handles", r.notFound().added() || r.methodNotAllowed().added(), false);
   const later: i32 = r.add("GET", "/later");
   t.eqI32("a route added after the steps starts bound to none", r.steps(later), toI32(0));
 

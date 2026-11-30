@@ -16,6 +16,30 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-11-30
+
+### Added
+
+- checker: A handle class opens a child from its parent's pointer ([#2555](https://github.com/amritk/nish/pull/2555))
+
+### Fixed
+
+- runtime: WP80 S13 — take in the strict case, serveHandler without a panic, an unforgeable RouteHandle ([#2551](https://github.com/amritk/nish/pull/2551))
+- runtime: A ring close cancels its slot's requests by their tags, not by its descriptor, so a burst of closes no longer walks the ring for each ([#2563](https://github.com/amritk/nish/pull/2563))
+- runtime: WP80 S14 — refuse an object literal standing in for a RouteHandle ([#2562](https://github.com/amritk/nish/pull/2562))
+- cli: Install.sh retries a download that fails with anything but a 404 ([#2575](https://github.com/amritk/nish/pull/2575))
+
+### Documentation
+
+- security: Name the AEADs' build mode in the index and list AEAD-6 as open ([#2556](https://github.com/amritk/nish/pull/2556))
+- Fence shown errors and logs as log ([#2557](https://github.com/amritk/nish/pull/2557))
+- plan: Add WP89 S11–S20, compute and the tech demos ([#2574](https://github.com/amritk/nish/pull/2574))
+
+### Tests
+
+- self: Declare #2551's nish-cmp moves against the 0.52.0 seed ([#2561](https://github.com/amritk/nish/pull/2561))
+
+
 ## [0.52.0] - 2026-11-30
 
 ### Breaking changes
@@ -2590,3 +2614,4 @@ file per release, and each release's notes and downloads are on the
 [0.50.0]: https://github.com/amritk/nish/releases/tag/v0.50.0
 [0.51.0]: https://github.com/amritk/nish/releases/tag/v0.51.0
 [0.52.0]: https://github.com/amritk/nish/releases/tag/v0.52.0
+[0.53.0]: https://github.com/amritk/nish/releases/tag/v0.53.0
