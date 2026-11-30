@@ -1400,14 +1400,13 @@ function HttpHandler.ready(this: HttpHandler): boolean -> @nish.HttpHandler.read
   callee +10:18 HttpHandler.problemCore -> @nish.HttpHandler.problemCore
   callee +20:11 HttpHandler.release -> @nish.HttpHandler.release
   callee +23:9 HttpHandler.release -> @nish.HttpHandler.release
-function HttpHandler.take(this: HttpHandler): HttpRequest -> @nish.HttpHandler.take [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=160
+function HttpHandler.take(this: HttpHandler): HttpRequest | null -> @nish.HttpHandler.take [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.next
-  calls: nish.HttpHandler.next nish_panic
+  calls: nish.HttpHandler.next
   pointer this: size=304 writesThrough=true captured=false passedTo=nish.HttpHandler.next#0
   stackSites=0 stackLocals=0
-  local +0:11 r: HttpRequest | null (const)
-  callee +0:35 HttpHandler.next -> @nish.HttpHandler.next
+  callee +0:12 HttpHandler.next -> @nish.HttpHandler.next
 function HttpHandler.next(this: HttpHandler): HttpRequest | null -> @nish.HttpHandler.next [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

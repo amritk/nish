@@ -33,13 +33,14 @@ router.add("GET", "/users/:id") // answers USER
 const h = new HttpHandler(new HandlerLimits(), tcpListen("0.0.0.0", 8080, 1024), router)
 while (true) {
   h.wait(1000)
-  while (h.ready()) {
-    const req = h.take()
+  let req = h.take()
+  while (req !== null) {
     switch (req.route) {
       case HOME: h.send(req, 200, TEXT, hello, 0, hello.length); break
       case USER: { const w = h.json(); ...; h.sendJson(req, 200); break }
       default: h.refuse(req)   // 404, or 405 with its Allow
     }
+    req = h.take()
   }
 }
 ```
@@ -293,7 +294,7 @@ class HttpHandler
 | `sendJson(r: HttpRequest, status: i32): i32` | Answers `r` with `status` and the value `json`'s writer holds, as `application/json`. A value the writer refused or did not finish — it outgrew `jsonBytes`, say — is answered as a 500 problem instead. |
 | `sends(): i64` | How many times the handler handed a connection's waiting output to its socket: one per connection per pass, however many answers it holds. |
 | `start(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32` | Starts `r`'s response: `status` (200 to 599), the fields `names[k]`: `values[k]`, and a body of `bodyLength` bytes or `HTTP1_CHUNKED`; then `write` the body and `end`. Answers `HANDLER_SENT`, or `HANDLER_DROPPED` when `r`'s connection has closed — every later `write` and `end` for it then does nothing, and `end` hands it back. |
-| `take(): HttpRequest` | The next whole request, which the program now owes an answer. Panics when none is `ready`. |
+| `take(): HttpRequest \| null` | The next whole request, which the program now owes an answer, or null when none is `ready`. |
 | `tryEmpty(r: HttpRequest, status: i32): Result<i32, string>` | `empty`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, or a status outside 200 to 599, leaves `r` as it was. |
 | `tryEnd(r: HttpRequest): Result<i32, string>` | `end`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a response not started leaves `r` as it was; a body short of the declared length closes the connection, since the response cannot be completed, and hands `r` back. |
 | `tryProblem(r: HttpRequest, status: i32, title: string, detail: string): Result<i32, string>` | `problem`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, or a status outside 200 to 599, leaves `r` as it was. |
