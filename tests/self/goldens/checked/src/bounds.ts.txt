@@ -1292,53 +1292,53 @@ function orderFacts(walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   callee +50:53 knownBelow -> @knownBelow
   local +58:9 hiRest: Node (const)
   callee +58:18 unwrapBoundsParens -> @unwrapBoundsParens
-  callee +59:83 checksOverflow -> @checksOverflow
-  local +60:11 off: Local | null (const)
-  callee +60:17 indexLocal -> @indexLocal
-  local +62:13 length: Local | null (const)
-  callee +62:22 lengthOf -> @bounds$.lengthOf
-  callee +64:18 windowFact -> @windowFact
-  local +66:13 n: Local | null (const)
-  callee +66:17 indexLocal -> @indexLocal
-  local +68:20 above: Local (const)
-  callee +68:29 holdersAbove -> @holdersAbove
-  callee +69:20 windowFact -> @windowFact
-  local +76:9 unsignedVar: Local | null (const)
-  callee +76:23 unsignedIndexOf -> @unsignedIndexOf
-  local +77:9 unsignedLength: Local | null (const)
-  callee +77:26 unsignedLengthOf -> @unsignedLengthOf
-  callee +79:14 new Fact -> @Fact.constructor
-  callee +83:62 sameBase -> @sameBase
+  callee +63:5 checksOverflow -> @checksOverflow
+  local +65:11 off: Local | null (const)
+  callee +65:17 indexLocal -> @indexLocal
+  local +67:13 length: Local | null (const)
+  callee +67:22 lengthOf -> @bounds$.lengthOf
+  callee +69:18 windowFact -> @windowFact
+  local +71:13 n: Local | null (const)
+  callee +71:17 indexLocal -> @indexLocal
+  local +73:20 above: Local (const)
+  callee +73:29 holdersAbove -> @holdersAbove
+  callee +74:20 windowFact -> @windowFact
+  local +81:9 unsignedVar: Local | null (const)
+  callee +81:23 unsignedIndexOf -> @unsignedIndexOf
+  local +82:9 unsignedLength: Local | null (const)
+  callee +82:26 unsignedLengthOf -> @unsignedLengthOf
   callee +84:14 new Fact -> @Fact.constructor
-  local +87:9 factors: Local[] | null (const)
-  callee +87:19 productFactors -> @productFactors
-  local +88:9 cap: i32 (const)
-  callee +88:15 productCapOf -> @productCapOf
-  callee +90:14 new Fact -> @Fact.constructor
-  callee +94:14 new Fact -> @Fact.constructor
-  callee +102:50 TypeTable.baseOf -> @TypeTable.baseOf
-  callee +103:14 new Fact -> @Fact.constructor
+  callee +88:62 sameBase -> @sameBase
+  callee +89:14 new Fact -> @Fact.constructor
+  local +92:9 factors: Local[] | null (const)
+  callee +92:19 productFactors -> @productFactors
+  local +93:9 cap: i32 (const)
+  callee +93:15 productCapOf -> @productCapOf
+  callee +95:14 new Fact -> @Fact.constructor
+  callee +99:14 new Fact -> @Fact.constructor
+  callee +107:50 TypeTable.baseOf -> @TypeTable.baseOf
   callee +108:14 new Fact -> @Fact.constructor
-  callee +109:14 new Fact -> @Fact.constructor
   callee +113:14 new Fact -> @Fact.constructor
+  callee +114:14 new Fact -> @Fact.constructor
   callee +118:14 new Fact -> @Fact.constructor
-  local +123:9 loArray: Local | null (const)
-  callee +123:19 exactArrayLengthOf -> @exactArrayLengthOf
-  callee +124:48 TypeTable.isArray -> @TypeTable.isArray
-  callee +125:14 new Fact -> @Fact.constructor
-  local +131:9 root: Local | null (const)
-  callee +131:16 squaredLocal -> @squaredLocal
-  local +133:9 ceiling: i32 (let)
-  callee +135:17 maxIndexOf -> @maxIndexOf
-  callee +139:16 new Fact -> @Fact.constructor
-  callee +139:53 squareRootFloor -> @squareRootFloor
-  local +146:11 bound: i32 (const)
-  callee +146:19 maxIndexOf -> @maxIndexOf
-  local +147:11 below: i32 (const)
-  callee +149:16 new Fact -> @Fact.constructor
-  local +157:16 above: Local (const)
-  callee +157:25 holdersAbove -> @holdersAbove
-  callee +158:16 new Fact -> @Fact.constructor
+  callee +123:14 new Fact -> @Fact.constructor
+  local +128:9 loArray: Local | null (const)
+  callee +128:19 exactArrayLengthOf -> @exactArrayLengthOf
+  callee +129:48 TypeTable.isArray -> @TypeTable.isArray
+  callee +130:14 new Fact -> @Fact.constructor
+  local +136:9 root: Local | null (const)
+  callee +136:16 squaredLocal -> @squaredLocal
+  local +138:9 ceiling: i32 (let)
+  callee +140:17 maxIndexOf -> @maxIndexOf
+  callee +144:16 new Fact -> @Fact.constructor
+  callee +144:53 squareRootFloor -> @squareRootFloor
+  local +151:11 bound: i32 (const)
+  callee +151:19 maxIndexOf -> @maxIndexOf
+  local +152:11 below: i32 (const)
+  callee +154:16 new Fact -> @Fact.constructor
+  local +162:16 above: Local (const)
+  callee +162:25 holdersAbove -> @holdersAbove
+  callee +163:16 new Fact -> @Fact.constructor
 function equalityFacts(walk: BoundsWalk, left: Node, right: Node): Fact[] -> @equalityFacts
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addEqualityFacts
