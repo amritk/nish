@@ -1063,9 +1063,13 @@ export const SQLITE_BUILD_DEFINES = [
  * its callers at -Oz as at -O2; out of line it would be a call per field read.
  * Measured **10,873 bytes** on 2026-11-26 (565,112 for the unit), 10,631 on 0.48.0
  * before it, with the page cache's wrapped fetch, rekey, truncate and destroy and the
- * constructor that installs them (`nishsqlite_pcache_*`, 242).
+ * constructor that installs them (`nishsqlite_pcache_*`, 242). Measured **11,144 bytes**
+ * on 2026-11-30 (565,383 for the unit), 10,873 on `main` before it, once the page cache
+ * is the default one behind a handle of the adapter's own, called through the methods
+ * `SQLITE_CONFIG_GETPCACHE2` hands out, rather than pcache1's functions with `iMaxKey`
+ * written back: the nine pass-through methods and the handle's create and destroy (271).
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 11008
+const RUNTIME_SQLITE_TEXT_BUDGET = 11264
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
