@@ -126,7 +126,7 @@ TLS server, #481, which every TLS row waits on (§2).
 | | `latency-1m`, `latency-10k` | `/baseline11` at a fixed rate, scored on CPU and latency | the same listener; io_uring is measured under `HttpHandler` only, and S3 measures it under the façade | — |
 | | `connections-1m` | `/baseline11` across a million held connections at 250,000 req/s, scored on CPU, memory, p50 and p99 | the same listener, on `0.0.0.0`, its slots sized for the fleet | — |
 | | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | `Http1TlsServer`, outside the façade | [WP39](wp39-http-server.md) G7 (#2010); RSA |
-| | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` | [WP73](wp73-brotli.md) and #2006 for br |
+| | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` at `DEFLATE_FAST`, the level [WP73](wp73-brotli.md#1-measured-first-s1) S1 measured best | br (#2006): WP73 S1 measured no gain over gzip (no-go) |
 | | `json-tls` | the same JSON over HTTP/1.1 on TLS, port 8081 | `Http1TlsServer`, outside the façade | WP39 G7 (#2010); RSA |
 | | `8gbit` | `POST /echo`, 10 KB over HTTP/1.1 on TLS at 50,000 req/s, scored on cost | the same | WP39 G7 (#2010); RSA |
 | HTTP/2 | `baseline-h2` | `GET /baseline2` over TLS, port 8443, 100 streams | `listenHttp2Tls` | RSA |
@@ -179,8 +179,8 @@ measures the entry (S4).
   dependency, each joined as its package lands: S2a the TLS pair after WP39
   G7's TLS and RSA, S2b the echo trio after WP39 G7's WebSocket, S2c gRPC
   after WP39 G7's h2c by preface and RSA, S2d the static pair after RSA, S2e
-  br for `json-comp` after WP73, S2f `baseline-h2` and `baseline-h3` after
-  RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
+  br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
+  S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
   and a measurement rather than a route), and S2h `connections-1m-tls` after
   S2a.
 - **S3, io_uring under the façade.** WP63 S4 measured 29.5% less CPU a
