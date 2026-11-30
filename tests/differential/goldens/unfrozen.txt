@@ -33,6 +33,7 @@ cases/arr_bounds_continue_for added after R6: no rewriter to freeze it with
 cases/arr_bounds_continue_nested added after R6: no rewriter to freeze it with
 cases/arr_bounds_continue_proven added after R6: no rewriter to freeze it with
 cases/arr_bounds_continue_switch added after R6: no rewriter to freeze it with
+cases/arr_bounds_counter_lowered added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_per_pass added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_reset added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_twice added after R6: no rewriter to freeze it with

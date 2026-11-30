@@ -6588,12 +6588,13 @@ if (dealtHere("performance")) {
   )
   // Each guard that keeps the pass bound sound has a case that fails without
   // it: a `continue` that skips the step, an `if` that steps in one arm only, a
-  // counter set back, and a bound the body raises. Every `+ 1` the proof must
-  // not reach keeps its check.
+  // counter set back, a counter lowered, and a bound the body raises. Every
+  // `+ 1` the proof must not reach keeps its check.
   for (const [name, fn, sites] of [
     ["arr_bounds_while_continue", "skipped", "overflow 13:14,overflow 18:10"],
     ["arr_bounds_while_then_step", "halfStepped", "overflow 15:12,overflow 17:10"],
     ["arr_bounds_counter_reset", "restarted", "overflow 16:12,overflow 18:10"],
+    ["arr_bounds_counter_lowered", "lowered", "overflow 16:12,overflow 18:10"],
     ["arr_bounds_while_bound_moves", "widened", "overflow 17:10"],
   ]) {
     const found = unproven(name, fn)
