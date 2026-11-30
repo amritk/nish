@@ -289,8 +289,11 @@ answers its id, 0 for the first, or `ROUTER_FULL` once the table names
 by the handle `router.addRoute` answered, or to `router.notFound()` or
 `router.methodNotAllowed()`, the requests no route answers, and answers
 `true`. A route is a handle, never a bare index, and only the router makes
-one: `new RouteHandle(...)` in your program does not compile, so binding a
-step to a route the program never added does not either. Binding a step
+one: neither `new RouteHandle(...)` nor an object literal such as
+`{ router: router, id: 0 }` compiles in your program, so binding a step to a
+route the program never added does not either. `route.added()` answers
+whether the router added the route: `false` for a pattern `addRoute`
+refused, and for `notFound()` and `methodNotAllowed()`. Binding a step
 twice binds it once; a step the table does not hold, the handle of a route
 `addRoute` refused, or another router's handle binds nothing and answers
 `false`. A step outside 0 to 30 is a build error: a constant one is refused

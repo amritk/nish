@@ -202,8 +202,11 @@ PASS  an index past the table answers no step
 PASS  another router's handle binds nothing
 PASS  so the route with its index keeps its steps
 PASS  nor does one holding a refusal code
+PASS  a route the router added answers added()
+PASS  a refused pattern's handle does not
+PASS  nor do the 404 and 405 handles
 PASS  a route added after the steps starts bound to none
 PASS  31 steps fit, the last named 30
 PASS  one more is refused with ROUTER_FULL
 PASS  the highest step's bit keeps the set positive
-router: 208 passed, 0 failed, 0 skipped
+router: 211 passed, 0 failed, 0 skipped

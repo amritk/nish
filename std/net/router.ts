@@ -198,10 +198,12 @@ class RouteSeal {
  * and `HttpServer.streamBody` take: a bare index is no handle, so a route the
  * program never named is refused at build time. Only `Router` makes one —
  * `addRoute`, `notFound` and `methodNotAllowed` — since its constructor takes
- * a seal no other module can build. `id` is what `match` answers for the
- * route, or the negative `ROUTER_*` code `addRoute` answered instead. A
- * handle answers only for the router that made it; any other router binds
- * nothing to it and counts no parameters for it.
+ * a seal no other module can build; and since it has a method, `added`, an
+ * object literal shaped like one is refused at build time wherever a handle
+ * is expected (`tests/link/net_router_handle_literal`). `id` is what `match`
+ * answers for the route, or the negative `ROUTER_*` code `addRoute` answered
+ * instead. A handle answers only for the router that made it; any other
+ * router binds nothing to it and counts no parameters for it.
  */
 export class RouteHandle {
   /** The router whose table holds the route. */
@@ -219,6 +221,16 @@ export class RouteHandle {
   constructor(_seal: RouteSeal, router: Router, id: i32) {
     this.router = router
     this.id = id
+  }
+
+  /**
+   * Whether the router added the route: false for the handle of a pattern
+   * `addRoute` refused and for `notFound` and `methodNotAllowed`, whose `id`
+   * is a negative `ROUTER_*` code.
+   * @returns true when `id` is a route's index
+   */
+  added(): boolean {
+    return this.id >= 0
   }
 }
 
