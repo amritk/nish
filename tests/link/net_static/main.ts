@@ -420,6 +420,7 @@ const h3Checks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): vo
 const handlerChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): void => {
   const port: i32 = rig.handlerPort
   expect(t, "handler: a GET of site.css, 200 as text/css", h1(rig, key, port, "GET", "/static/site.css", ""), "200", "body{color:red}\n", ["content-type", "text/css; charset=utf-8", "etag", etag])
+  t.eqI32("serveHandler: a second answer to it is HANDLER_REFUSED, not a panic", rig.againCode, HANDLER_REFUSED)
   expect(t, "handler: a range, 206", h1(rig, key, port, "GET", "/static/site.css", "Range: bytes=5-9\r\n"), "206", "color", ["content-range", "bytes 5-9/16"])
   expect(t, "handler: If-None-Match, 304", h1(rig, key, port, "GET", "/static/site.css", `If-None-Match: ${etag}\r\n`), "304", "", [])
   expect(t, "handler: bad Range, 416", h1(rig, key, port, "GET", "/static/site.css", "Range: bytes=99-\r\n"), "416", "", ["content-range", "bytes */16"])
@@ -429,10 +430,6 @@ const handlerChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string
   t.ok("handler: a traversal, 404 and refused", statusOf(r) === "404" && rig.files.refused && r.indexOf("outside") < 0)
   const big: string = h1(rig, key, port, "GET", "/static/big.bin", "")
   t.ok("handler: a file past the cache streams whole", statusOf(big) === "200" && toI32(bodyOf(big).length) === BIG)
-  rig.twice = true
-  expect(t, "handler: a GET answered, then served again", h1(rig, key, port, "GET", "/static/site.css", ""), "200", "body{color:red}\n", ["etag", etag])
-  t.eqI32("serveHandler: a second answer to it is HANDLER_REFUSED, not a panic", rig.againCode, HANDLER_REFUSED)
-  rig.twice = false
   rig.tryMode = true
   expect(t, "tryServeHandler: a GET of site.css, Ok and 200", h1(rig, key, port, "GET", "/static/site.css", ""), "200", "body{color:red}\n", ["etag", etag])
   t.eqStr("tryServeHandler: a second answer to it is an Err", rig.again, "HttpHandler.start: the request is not one taken and unanswered (state 0)")

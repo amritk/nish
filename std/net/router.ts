@@ -140,7 +140,8 @@ export class RouterLimits {
  * What only this module can make, so only `Router` builds a `RouteHandle`:
  * the class is not exported, and its method keeps an object literal from
  * standing in for one, so `new RouteHandle(...)` in another module is
- * refused at build time (`tests/link/net_router_handle_forged`).
+ * refused at build time (`tests/link/net_router_handle_forged`). It stands in
+ * for a private constructor, which Nish accepts and ignores.
  */
 class RouteSeal {
   /**

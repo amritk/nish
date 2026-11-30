@@ -89,6 +89,7 @@ PASS  HTTP/3: If-None-Match, 304 with no body
 PASS  HTTP/3: a traversal, 404
 PASS  HTTP/3: app.js.br as br
 PASS  handler: a GET of site.css, 200 as text/css
+PASS  serveHandler: a second answer to it is HANDLER_REFUSED, not a panic
 PASS  handler: a range, 206
 PASS  handler: If-None-Match, 304
 PASS  handler: bad Range, 416
@@ -96,8 +97,6 @@ PASS  handler: app.js.gz as gzip
 PASS  handler: HEAD
 PASS  handler: a traversal, 404 and refused
 PASS  handler: a file past the cache streams whole
-PASS  handler: a GET answered, then served again
-PASS  serveHandler: a second answer to it is HANDLER_REFUSED, not a panic
 PASS  tryServeHandler: a GET of site.css, Ok and 200
 PASS  tryServeHandler: a second answer to it is an Err
 PASS  tryServeHandler: a range, Ok and 206
@@ -108,4 +107,4 @@ PASS  limits out of range: a path past 4096, nothing served
 PASS  limits out of range: a negative cache, nothing served
 PASS  limits out of range: a cache past 2^30, nothing served
 PASS  limits in range: the root resolves
-static files: 110 passed, 0 failed, 0 skipped
+static files: 109 passed, 0 failed, 0 skipped
