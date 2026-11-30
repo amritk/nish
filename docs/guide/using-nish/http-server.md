@@ -206,7 +206,7 @@ QUIC: false on cleartext HTTP/1.1 and h2c.
 | You want | Call |
 | --- | --- |
 | the method or path, compared | `r.methodIs("POST")`, `r.pathIs("/health")` |
-| route parameter `k` | `r.paramStart(k)`, `r.paramEnd(k)` into `r.head`; `r.paramIs(k, "me")`; `r.param(k, out)` percent-decodes into `out`; `r.paramDecimal(k)` is the number, or -1 |
+| route parameter `k` | `r.tryParamStart(k)`, `r.tryParamEnd(k)` into `r.head`, `Err` when the route has no parameter `k`; `r.paramIs(k, "me")`; `r.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `r.paramDecimal(k)` is the number, or -1 |
 | a query value | `r.query("name", out)` form-decodes into `out`; `r.hasQuery("name")`; `r.queryIndex("name")` sets `r.queryValueStart` and `r.queryValueEnd` |
 | a field | `r.header("content-type")` answers its index, or `HANDLER_ABSENT`; `r.valueStart(i)`, `r.valueEnd(i)`; `r.headerIs("accept", "application/json")` |
 

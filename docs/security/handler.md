@@ -52,7 +52,7 @@ is no bomb risk but leaves the decoding to the program.
 
 | File | Functions |
 | --- | --- |
-| `std/net/handler.ts` | `HandlerLimits` (`listen`); `HttpRequest` (`methodIs`, `pathIs`, `paramStart`, `paramEnd`, `paramIs`, `param`, `paramDecimal`, `checkParam`, `query`, `hasQuery`, `queryIndex`, `header`, `valueStart`, `valueEnd`, `headerIs`); `HttpHandler` (`watch`, `fired`, `wait`, `deferSends`, `flush`, `sends`, `owable`, `settle`, `expireBodies`, `drain`, `acceptAll`, `endAcceptRest`, `drive`, `roomy`, `begin`, `route`, `gather`, `whole`, `decode`, `enqueue`, `resume`, `pushPending`, `finish`, `obtain`, `release`, `releaseReading`, `closeSlot`, `forget`, `sweep`, `ready`, `take`, `before`, `after`, `field`, `live`, `pooled`, `connections`, `resting`, `start`, `write`, `put`, `keep`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `writeProblem`, `writeProblemObject`, `refuse`, `allowFor`); the helpers `handlerAllowAppend`, `handlerWithAdded`, `handlerGrown`, `handlerSpanIs`, `handlerDecimal`, `handlerFormByte`, `handlerFormIs`, `handlerFormDecode` |
+| `std/net/handler.ts` | `HandlerLimits` (`listen`); `HttpRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `tryValueStart`, `tryValueEnd`, `headerIs`); `HttpHandler` (`watch`, `fired`, `wait`, `deferSends`, `flush`, `sends`, `owable`, `settle`, `expireBodies`, `drain`, `acceptAll`, `endAcceptRest`, `drive`, `roomy`, `begin`, `route`, `gather`, `whole`, `decode`, `enqueue`, `resume`, `pushPending`, `finish`, `obtain`, `release`, `releaseReading`, `closeSlot`, `forget`, `sweep`, `ready`, `take`, `before`, `after`, `field`, `live`, `pooled`, `connections`, `resting`, `start`, `write`, `put`, `keep`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `writeProblem`, `writeProblemObject`, `refuse`, `allowFor`); the helpers `handlerAllowAppend`, `handlerWithAdded`, `handlerGrown`, `handlerSpanIs`, `handlerDecimal`, `handlerFormByte`, `handlerFormIs`, `handlerFormDecode` |
 
 Out of scope: the carrier (`std/net/http1-server.ts`, `std/net/http1-codec.ts`;
 `docs/security/http1-codec.md`), which has refused a malformed or oversized head,
@@ -110,12 +110,12 @@ none is open. HANDLER-16 holds; HANDLER-17 is accepted.
 
 **The constructor's limit check is proven where `openHttpHandler` makes the
 handler** (#2296). `new HttpHandler` hands its `limits` to
-`handlerCheckLimits` (`std/net/handler.ts:950:5`), a fault guard over
+`handlerCheckLimits` (`std/net/handler.ts:903:5`), a fault guard over
 `handlerLimitsFault` ([`fault`](../reference/language/semantics-decisions.md#panic-sites)),
-so the guard's `panic` (`std/net/handler.ts:2798:5`) is proven and each
+so the guard's `panic` (`std/net/handler.ts:2751:5`) is proven and each
 construction is a `fault` site of its own. `openHttpHandler` runs
-`handlerLimitsFault(limits)` (`std/net/handler.ts:2771:25`) and returns its
-`Err` before `new HttpHandler` (`2777:13`); the failed-`pollCreate` return
+`handlerLimitsFault(limits)` (`std/net/handler.ts:2749:25`) and returns its
+`Err` before `new HttpHandler` (`2732:13`); the failed-`pollCreate` return
 between them is an `if` that only leaves, so that site is proven.
 `tests/link/fault_contract_proven` and `fault_contract_early_exit` are the
 same shapes on a two-module program, each pinned by its `expected.panics`,

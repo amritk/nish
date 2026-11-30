@@ -119,9 +119,9 @@ stays valid until you answer it. Nothing is copied unless you ask.
 | You want | Call |
 | --- | --- |
 | the method or path, compared | `req.methodIs("POST")`, `req.pathIs("/health")` |
-| route parameter `k` | `req.paramStart(k)`, `req.paramEnd(k)` into `req.head`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`; `req.paramDecimal(k)` is the number, or -1 |
+| route parameter `k` | `req.tryParamStart(k)`, `req.tryParamEnd(k)` into `req.head`, `Err` when the route has no parameter `k`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `req.paramDecimal(k)` is the number, or -1; `req.tryParamDecimal(k)` tells a missing parameter apart |
 | a query value | `req.query("name", out)` form-decodes into `out`; `req.hasQuery("name")`; `req.queryIndex("name")` sets `req.queryValueStart` and `req.queryValueEnd` |
-| a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.valueStart(i)`, `req.valueEnd(i)`; `req.headerIs("accept", "application/json")` |
+| a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.tryValueStart(i)`, `req.tryValueEnd(i)`, `Err` for an index `header` did not answer; `req.headerIs("accept", "application/json")` |
 
 A decoded parameter or query value can hold any byte, `/`, `..` and NUL
 among them; check it before you use it as a file name.

@@ -11,6 +11,8 @@
 // answered with no field added) answers false, and
 // `Router.paramCount` and `Router.use` on a route the table does not hold, or
 // on another router's handle, answer -1 and false; dropping any of those guards changes the output.
+// `HttpRequest`'s parameter reads answer an absent parameter (S12), and its
+// `tryParamStart` and `tryValueEnd` an `Err`, for an index the request lacks.
 // `HttpCompressor` is called from `net_http_compressor_direct` instead: its
 // constructor and `compress` still reach `std/compress` panic sites.
 import { copyBytes } from "nish/bytes"
@@ -171,6 +173,11 @@ export const main = (): i32 => {
     console.log("no request")
     return 1
   }
+  // The request reads WP80 S12 took off the panic list: the route has no
+  // parameter 0, and `Host` is the one field the client sent.
+  const out: u8[] = new Array<u8>(8)
+  console.log(`param 0: ${r.paramIs(0, "")} ${r.param(0, out)} ${r.paramDecimal(0)} ${shown(r.tryParamStart(0))}`)
+  console.log(`host: ${shown(r.tryValueStart(r.header("host")))} ${shown(r.tryValueEnd(99))}`)
   answer(h, r)
   // A second request, answered with no field added: its `added` is 0, so
   // only the not-held guard makes the field after its answer false.

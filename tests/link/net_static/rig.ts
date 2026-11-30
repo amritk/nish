@@ -96,7 +96,13 @@ export class StaticRig {
       this.h.refuse(r)
       return
     }
-    this.last = this.files.serve(this.h, r, r.paramStart(0), r.paramEnd(0))
+    const start: Result<i32, string> = r.tryParamStart(0)
+    const end: Result<i32, string> = r.tryParamEnd(0)
+    if (start.isErr() || end.isErr()) {
+      this.h.refuse(r)
+      return
+    }
+    this.last = this.files.serve(this.h, r, start.value, end.value)
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1
       this.h.refuse(r)
@@ -109,16 +115,22 @@ export class StaticRig {
       this.handler.refuse(r)
       return
     }
+    const start: Result<i32, string> = r.tryParamStart(0)
+    const end: Result<i32, string> = r.tryParamEnd(0)
+    if (start.isErr() || end.isErr()) {
+      this.handler.refuse(r)
+      return
+    }
     if (this.tryMode) {
-      const served: Result<i32, string> = this.files.tryServeHandler(this.handler, r, r.paramStart(0), r.paramEnd(0))
+      const served: Result<i32, string> = this.files.tryServeHandler(this.handler, r, start.value, end.value)
       this.last = served.isOk() ? served.value : -1
       if (this.last !== STATIC_NOT_FOUND) {
         // Answered (or not): a second answer is a broken contract, an `Err`.
-        const twice: Result<i32, string> = this.files.tryServeHandler(this.handler, r, r.paramStart(0), r.paramEnd(0))
+        const twice: Result<i32, string> = this.files.tryServeHandler(this.handler, r, start.value, end.value)
         this.again = twice.isErr() ? twice.error : ""
       }
     } else {
-      this.last = this.files.serveHandler(this.handler, r, r.paramStart(0), r.paramEnd(0))
+      this.last = this.files.serveHandler(this.handler, r, start.value, end.value)
     }
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1

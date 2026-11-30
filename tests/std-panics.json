@@ -385,7 +385,7 @@
     {
       "module": "std/net/static.ts",
       "function": "StaticFiles.serveHandler",
-      "reason": "a request whose field spans disagree with its own header() answers, the handler's invariant; it was HttpRequest.valueStart's panic before; tryServeHandler answers Err instead"
+      "reason": "a request whose field spans disagree with its own header() answers, the handler's invariant (HttpRequest.tryValueStart answering Err for an index header() gave); tryServeHandler answers Err instead"
     },
     {
       "module": "std/net/http-server.ts",

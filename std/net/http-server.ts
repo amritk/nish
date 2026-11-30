@@ -164,9 +164,9 @@ const HTTP_SERVER_FLUSHING: i32 = 6
 const HTTP_SERVER_SOCKET: i32 = 7
 /** The close code a WebSocket gets when its connection ends with no close frame: 1006, which `nish/net/websocket` reserves as report-only. */
 const HTTP_SERVER_WS_ABNORMAL: i32 = 1006
-/** `checkParam`'s `end` for a parameter's start offset (an i32 under `--number-mode f64`). */
+/** `paramAt`'s `end` for a parameter's start offset (an i32 under `--number-mode f64`). */
 const HTTP_SERVER_PARAM_START: i32 = 0
-/** `checkParam`'s `end` for a parameter's end offset. */
+/** `paramAt`'s `end` for a parameter's end offset. */
 const HTTP_SERVER_PARAM_END: i32 = 1
 /** `spanAt`'s `part` for a field value's start offset. */
 const HTTP_SERVER_VALUE_START: i32 = 2
@@ -498,80 +498,90 @@ export class HttpServerRequest {
   }
 
   /**
-   * Where parameter `k` starts in `head`. Panics on a parameter the route does not have.
+   * Where parameter `k` starts in `head`, or an error naming the parameter the route does not have.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the byte offset in `head` of the parameter's first raw byte
+   * @returns `Ok` with the byte offset in `head` of the parameter's first raw byte, or `Err` when the route has no parameter `k`
    */
-  paramStart(k: i32): i32 {
-    return this.checkParam(k, HTTP_SERVER_PARAM_START)
+  tryParamStart(k: i32): Result<i32, string> {
+    return this.tryParamBound(k, HTTP_SERVER_PARAM_START)
   }
 
   /**
-   * Where parameter `k` ends in `head`.
+   * Where parameter `k` ends in `head`, or an error naming the parameter the route does not have.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the byte offset in `head` just past the parameter's last raw byte
+   * @returns `Ok` with the byte offset in `head` just past the parameter's last raw byte, or `Err` when the route has no parameter `k`
    */
-  paramEnd(k: i32): i32 {
-    return this.checkParam(k, HTTP_SERVER_PARAM_END)
+  tryParamEnd(k: i32): Result<i32, string> {
+    return this.tryParamBound(k, HTTP_SERVER_PARAM_END)
   }
 
   /**
-   * Whether parameter `k`, raw, is exactly `text`.
+   * Whether parameter `k`, raw, is exactly `text`: false when the route has
+   * no parameter `k`.
    * @param k the parameter's position in the route pattern, from 0
    * @param text the value to compare with, as it would appear still percent-encoded
-   * @returns true when the raw parameter bytes are exactly `text`
+   * @returns true when the route has parameter `k` and its raw bytes are exactly `text`
    */
   paramIs(k: i32, text: string): boolean {
-    return httpServerSpanIs(
-      this.head,
-      this.checkParam(k, HTTP_SERVER_PARAM_START),
-      this.checkParam(k, HTTP_SERVER_PARAM_END),
-      text
-    )
+    const start: i32 = this.paramAt(k, HTTP_SERVER_PARAM_START)
+    const end: i32 = this.paramAt(k, HTTP_SERVER_PARAM_END)
+    return start >= 0 && end >= 0 && httpServerSpanIs(this.head, start, end, text)
   }
 
   /**
    * Parameter `k` percent-decoded into `out` from 0 (`routerDecode`): its
-   * length, `ROUTER_BAD_ESCAPE` for a malformed escape, or `ROUTER_NO_ROOM`
-   * when `out` is too short. Nothing is written on a code.
+   * length, `ROUTER_BAD_ESCAPE` for a malformed escape, `ROUTER_NO_ROOM`
+   * when `out` is too short, or `HANDLER_ABSENT` when the route has no
+   * parameter `k`. Nothing is written on a code.
    * @param k the parameter's position in the route pattern, from 0
    * @param out where the decoded bytes go, from index 0; the caller's buffer
-   * @returns how many decoded bytes were written, or a negative `ROUTER_*` code
+   * @returns how many decoded bytes were written, `HANDLER_ABSENT`, or a negative `ROUTER_*` code
    */
   param(k: i32, out: u8[]): i32 {
-    return routerDecode(
-      this.head,
-      this.checkParam(k, HTTP_SERVER_PARAM_START),
-      this.checkParam(k, HTTP_SERVER_PARAM_END),
-      out
-    )
+    const start: i32 = this.paramAt(k, HTTP_SERVER_PARAM_START)
+    const end: i32 = this.paramAt(k, HTTP_SERVER_PARAM_END)
+    const head: u8[] = this.head
+    if (start < 0 || end < 0 || end < start || end > toI32(head.length)) {
+      return HANDLER_ABSENT
+    }
+    return routerDecode(head, start, end, out)
   }
 
   /**
-   * Parameter `k` read as a decimal number that is not negative and fits an `i32`, or -1.
+   * Parameter `k` read as a decimal number that is not negative and fits an
+   * `i32`, or -1, which is also the answer when the route has no parameter `k`.
    * @param k the parameter's position in the route pattern, from 0
-   * @returns the number the parameter's digits spell, or -1 when it is empty, holds a non-digit or overflows
+   * @returns the number the parameter's digits spell, or -1 when the route has no parameter `k` or it is empty, holds a non-digit or overflows
    */
   paramDecimal(k: i32): i32 {
-    return httpServerDecimal(
-      this.head,
-      this.checkParam(k, HTTP_SERVER_PARAM_START),
-      this.checkParam(k, HTTP_SERVER_PARAM_END)
-    )
+    const start: i32 = this.paramAt(k, HTTP_SERVER_PARAM_START)
+    const end: i32 = this.paramAt(k, HTTP_SERVER_PARAM_END)
+    if (start < 0 || end < 0) {
+      return -1
+    }
+    return httpServerDecimal(this.head, start, end)
+  }
+
+  /** Parameter `k`'s start (`end` 0) or end (`end` 1), or why the route has no parameter `k`. */
+  private tryParamBound(k: i32, end: i32): Result<i32, string> {
+    const bound: i32 = this.paramAt(k, end)
+    if (bound < 0) {
+      return Err(`HttpServerRequest.param: the route has ${this.paramCount} parameter(s), not one at ${k}`)
+    }
+    return Ok(bound)
   }
 
   /**
-   * Parameter `k`'s start (`end` 0) or end (`end` 1) offset in `head`.
-   * Panics on a parameter the route does not have. `params` holds two
-   * entries for each of the router's parameters, so the bound on its length
-   * never refuses a `k` below `paramCount`.
+   * Parameter `k`'s start (`end` 0) or end (`end` 1) offset in `head`, or -1
+   * when the route has no parameter `k`: an offset is never negative, so -1
+   * is no answer a span gives, and the hot path builds no `Result`.
    */
-  private checkParam(k: i32, end: i32): i32 {
+  private paramAt(k: i32, end: i32): i32 {
     const params: i32[] = this.params
     const wide: i64 = toI64(k) * toI64(2) + toI64(end)
     const at: i32 = wide < toI64(0) || wide >= toI64(params.length) ? -1 : toI32(wide)
     if (k < 0 || k >= this.paramCount || at < 0 || at >= toI32(params.length)) {
-      panic(`HttpServerRequest.param: the route has ${this.paramCount} parameter(s), not one at ${k}`)
+      return -1
     }
     return params[at]
   }
