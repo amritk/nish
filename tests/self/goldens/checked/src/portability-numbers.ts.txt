@@ -130,8 +130,8 @@ function holdsDivision(node: Node): boolean -> @holdsDivision
   local +0:7 i: i32 (let)
   callee +2:9 holdsDivision -> @holdsDivision
 function onlyOperatorBetween(walk: PortabilityWalk, left: Node, right: Node): boolean -> @onlyOperatorBetween
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_str_index_of nish_str_index_of_from nish_str_new
   pointer walk: size=56 writesThrough=false captured=false
   pointer left: size=40 writesThrough=false captured=false
   pointer right: size=40 writesThrough=false captured=false
