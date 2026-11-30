@@ -1009,7 +1009,9 @@ const checkDerivedUse = (walk: HandleWalk, ident: Node, at: i32): void => {
       return
     }
   }
-  walk.out.push(new HandleFinding(ident, handlePointerMessage(walk.derivedOwners[at], walk.derivedFields[at])))
+  walk.out.push(
+    new HandleFinding(ident, handlePointerMessage(walk.derivedOwners[at], walk.derivedFields[at]))
+  )
 }
 
 /** Whether the argument at `index` of a `new` of `type` is a parameter its class takes ownership of. */
