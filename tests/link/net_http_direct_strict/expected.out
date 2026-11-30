@@ -7,13 +7,21 @@ write chunk: 9
 chunk: 9
 use: true false
 params: 0
+past the table: -1 false
 start 99: -24 HttpHandler.start: status 99 is outside 200 to 599
+tryStart 99: err HttpHandler.start: status 99 is outside 200 to 599
 sendJson: -24 HttpHandler.sendJson: no value was begun with json()
-field: true
-send: 0
+trySendJson: err HttpHandler.sendJson: no value was begun with json()
+fields: 16 then false
+trySend: ok 0
+field after: false
 empty after: -24 HttpHandler.start: the request is not one taken and unanswered (state 0)
-problem after: -24
-refuse after: -24
-write after: -24
-end after: -24
+tryEmpty after: err HttpHandler.start: the request is not one taken and unanswered (state 0)
+problem after: -24 err HttpHandler.start: the request is not one taken and unanswered (state 0)
+refuse after: -24 err HttpHandler.start: the request is not one taken and unanswered (state 0)
+tryStart after: err HttpHandler.start: the request is not one taken and unanswered (state 0)
+write after: -24 err HttpHandler.write: the response is not started (state 0)
+end after: -24 err HttpHandler.end: the response is not started (state 0)
 sendFields after: -24
+trySendFields after: err HttpHandler.start: the request is not one taken and unanswered (state 0)
+send after: -24

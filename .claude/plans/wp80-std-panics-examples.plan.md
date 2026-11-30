@@ -180,13 +180,13 @@ stages:
     issue: 2399
     todos:
       - id: s9-copy
-        content: Route the try paths of std/net/handler.ts (HttpHandler.wait) and std/net/static.ts (StaticFiles.tryServeHandler) through tryCopyBytes instead of copyBytes, so copyBytes's range panic (std/bytes.ts:526:5) is not reached; std/bytes.ts itself is not changed - see WP80 S9
+        content: Route the try paths of std/net/handler.ts (HttpHandler.wait) and std/net/static.ts (StaticFiles.tryServeHandler) through tryCopyBytes instead of copyBytes, so copyBytes's range panic (std/bytes.ts:526:5) is not reached; std/bytes.ts itself is not changed - see WP80 S9; already met at base c09eec5d, before the residual PR (#2526) began
         status: done
       - id: s9-decoder
-        content: Answer the http-compress windows and the HttpBodyDecoder limit with a Result (std/net/http-compress.ts, the 9 sites), and make openHttpHandler refuse a bad limit with its Result before it builds the decoder, so none of those panics is reached from the Result form; a std/compress site still reached after that is reported, not fixed - see WP80 S9
+        content: Answer the http-compress windows and the HttpBodyDecoder limit with a Result (std/net/http-compress.ts, the 9 sites), and make openHttpHandler refuse a bad limit with its Result before it builds the decoder, so none of those panics is reached from the Result form; a std/compress site still reached after that is reported, not fixed - see WP80 S9; already met at base c09eec5d, before the residual PR (#2526) began
         status: done
       - id: s9-chunk
-        content: Prove the chunk-size digit index of std/net/http1-codec.ts (:2536:5) with the prover, or answer it with a Result the server already maps to a 400, never a made-up value and never misuse - see WP80 S9
+        content: Prove the chunk-size digit index of std/net/http1-codec.ts (:2536:5) with the prover, or answer it with a Result the server already maps to a 400, never a made-up value and never misuse - see WP80 S9; already met at base c09eec5d, before the residual PR (#2526) began
         status: done
       - id: s9-router
         content: Answer the router window guards (routerOutside and the other window checks in std/net/router.ts, 7 sites) with a Result or a try twin, where Router.match and paramCount already have a checked form, instead of misuse - see WP80 S9

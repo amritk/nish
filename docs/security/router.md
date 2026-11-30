@@ -94,7 +94,9 @@ program that calls `match` builds with `--allow-panics`. A window contract
 read on a `start`/`end` pair rather than `off`/`len` would prove it; no stage
 adds it yet. Untested: this route was read from `--emit-panics` on
 `examples/http-app/main.ts` and is pinned by no check. `routerNoRoute` is gone
-(#2399): `paramCount` answers -1 for an unknown route, and a constant negative
+(#2399): `paramCount` answers -1 for an unknown route (`link/net_http_direct_strict:
+exits with 0 and stdout matches expected.out`, its `past the table: -1 false`
+line, which also pins `use` on a route past the table), and a constant negative
 route breaks its caller contract at build time
 (`link/net_router_param_count_refused: rejected with "..."`);
 `use` answers `false` for an unknown route or step, and a constant step

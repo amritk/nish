@@ -157,12 +157,13 @@ program as it arrived, with `decodedFrom` `HTTP_CODING_IDENTITY`.
 
 Misuse — a status outside 200 to 599, a reserved field (`Content-Length`,
 `Transfer-Encoding`, `Connection`, `Upgrade`, `Keep-Alive`), more body than
-the length said, a second `start` — panics: it is a bug in the program,
-never something a peer can cause. Each answering method has a `try` twin
-(`tryWrite`, `tryEnd`, `trySend`, ...) that answers the same misuse as an
-`Err` instead, for a program built without panics; the class doc says
-what each refusal leaves of the request. What a peer can cause answers a
-code the program may ignore, so no answer needs its result bound.
+the length said, a second `start` — is a bug in the program, never
+something a peer can cause. Each answering method answers it
+`HANDLER_REFUSED`, with the reason in `whyRefused()`, and its `try` twin
+(`tryWrite`, `tryEnd`, `trySend`, ...) answers the same misuse as an `Err`;
+the class doc says what each refusal leaves of the request, so a caller
+that can misuse one checks for `HANDLER_REFUSED`. What a peer can cause
+answers `HANDLER_DROPPED`, which the program may ignore.
 
 Private helpers share the importing program's flat symbol namespace
 (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
@@ -258,7 +259,8 @@ depends on whether the response's head went out:
   closed and `r` is the handler's again. Nothing more is owed for `r`; a
   further answer for it is refused too.
 
-The plain methods panic with the same message where their twins refuse.
+The plain methods answer `HANDLER_REFUSED` where their twins answer an
+`Err`, and keep the same message for `whyRefused()`.
 
 ```ts
 class HttpHandler
@@ -300,7 +302,7 @@ class HttpHandler
 | `trySendFields(r: HttpRequest, status: i32, names: u8[][], values: u8[][], body: u8[], off: i32, len: i32): Result<i32, string>` | `sendFields`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, a status outside 200 to 599 or, when a body is sent (`len` above 0, a status other than 204 and 304), a window outside `body` leave `r` as it was; a field the carrier refuses closes the connection and hands `r` back. |
 | `trySendJson(r: HttpRequest, status: i32): Result<i32, string>` | `sendJson`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: no value begun with `json`, a request not taken or already answered, or a status outside 200 to 599, leaves `r` as it was. |
 | `tryStart(r: HttpRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): Result<i32, string>` | `start`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`: a request not taken or already answered, a status outside 200 to 599 or a body length below `HTTP1_CHUNKED` leave `r` as it was; a field the carrier refuses closes the connection and hands `r` back. |
-| `tryWatch(fd: i32, id: i32): Result<boolean, string>` | `watch`, with an id outside the range answered as an `Err` instead of `HANDLER_REFUSED`. |
+| `tryWatch(fd: i32, id: i32): Result<boolean, string>` | `watch`, with an id outside the range answered as an `Err` where `watch` panics. |
 | `tryWrite(r: HttpRequest, buf: u8[], off: i32, len: i32): Result<i32, string>` | `write`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`. A response not started leaves `r` as it was. A window outside `buf`, or more bytes than the declared length leaves (whether this check or the carrier finds it), abandons the response: the head is out and the body cannot follow it as declared, so the connection is closed and `r` is the handler's again. The caller answers nothing more for `r`. |
 | `wait(timeoutMs: i32): i32` | One turn of the loop: waits up to `timeoutMs` (-1 for no limit) for a socket to be ready, accepts, reads and writes what is, closes the connections past their timeouts, and answers how many whole requests are waiting for `take`. |
 | `watch(fd: i32, id: i32): void` | Watches `fd` for reading beside the handler's sockets, as `id` (0 to `HANDLER_MAX_WATCHED - 1`): `fired(id)` says whether it was ready in the last `wait`. For a program's own descriptors — `signalFd()` for a graceful stop, a pipe from another thread. |

@@ -1,11 +1,17 @@
 // The HTTP APIs WP80 S9 took off the panic list, called directly from a
-// strict module: `copyBytes`, `Router`, `HttpHandler`'s answer methods,
-// `HttpBodyDecoder`, `httpAcceptEncoding`, `httpContentEncoding`,
-// `httpSegments`, `Http1Parser.feed`, `http1WriteChunk` and `http1Chunk`.
-// Each window is proved by a guard at its call, a constant meets its
-// contract, and a broken answer call is `HANDLER_REFUSED` with its reason,
-// so the default rule builds this with no flag (the `strict` marker). This
-// fails if any of them is a panic site again.
+// strict module: `copyBytes`, `Router`, `HttpHandler`'s answer methods and
+// their `try*` twins, `HttpBodyDecoder`, `httpAcceptEncoding`,
+// `httpContentEncoding`, `httpSegments`, `Http1Parser.feed`,
+// `http1WriteChunk` and `http1Chunk`. Each window is proved by a guard at its
+// call, a constant meets its contract, and a broken answer call is
+// `HANDLER_REFUSED` with its reason, so the default rule builds this with no
+// flag (the `strict` marker). This fails if any of them is a panic site
+// again. It also pins the answers that replaced panics: `field` past
+// `HANDLER_MAX_ADDED` and on a request no longer held answers false, and
+// `Router.paramCount` and `Router.use` on a route the table does not hold
+// answer -1 and false; dropping any of those guards changes the output.
+// `HttpCompressor` is called from `net_http_compressor_direct` instead: its
+// constructor and `compress` still reach `std/compress` panic sites.
 import { copyBytes } from "nish/bytes"
 import { netAddress, netLocalPort, netWrite, tcpConnect, tcpListen } from "nish:net"
 import { HandlerLimits, HttpHandler, HttpRequest, openHttpHandler } from "nish/net/handler"
@@ -66,25 +72,46 @@ const codec = (): void => {
   }
 }
 
+/** A `try*` answer as one word: its value, or its error. */
+const shown = (r: Result<i32, string>): string => {
+  if (r.ok) {
+    return `ok ${r.value}`
+  }
+  return `err ${r.error}`
+}
+
 /** The answer methods, broken calls first, on a request a loopback client sent. */
 const answer = (h: HttpHandler, r: HttpRequest): void => {
   const none: u8[][] = []
   console.log(`start 99: ${h.start(r, 99, none, none, 0)} ${h.whyRefused()}`)
+  console.log(`tryStart 99: ${shown(h.tryStart(r, 99, none, none, 0))}`)
   console.log(`sendJson: ${h.sendJson(r, 200)} ${h.whyRefused()}`)
-  console.log(`field: ${h.field(r, ascii("x-a"), ascii("1"))}`)
+  console.log(`trySendJson: ${shown(h.trySendJson(r, 200))}`)
+  let added: i32 = 0
+  for (let i: i32 = 0; i < 16; i++) {
+    if (h.field(r, ascii("x-a"), ascii("1"))) {
+      added++
+    }
+  }
+  console.log(`fields: ${added} then ${h.field(r, ascii("x-b"), ascii("2"))}`)
   const body: u8[] = ascii("ok")
   if (toI32(body.length) >= 2) {
-    console.log(`send: ${h.send(r, 200, ascii("text/plain"), body, 0, 2)}`)
+    console.log(`trySend: ${shown(h.trySend(r, 200, ascii("text/plain"), body, 0, 2))}`)
   }
+  console.log(`field after: ${h.field(r, ascii("x-c"), ascii("3"))}`)
   console.log(`empty after: ${h.empty(r, 204)} ${h.whyRefused()}`)
-  console.log(`problem after: ${h.problem(r, 400, "t", "d")}`)
-  console.log(`refuse after: ${h.refuse(r)}`)
+  console.log(`tryEmpty after: ${shown(h.tryEmpty(r, 204))}`)
+  console.log(`problem after: ${h.problem(r, 400, "t", "d")} ${shown(h.tryProblem(r, 400, "t", "d"))}`)
+  console.log(`refuse after: ${h.refuse(r)} ${shown(h.tryRefuse(r))}`)
+  console.log(`tryStart after: ${shown(h.tryStart(r, 200, none, none, 0))}`)
   const more: u8[] = ascii("x")
   if (toI32(more.length) >= 1) {
-    console.log(`write after: ${h.write(r, more, 0, 1)}`)
+    console.log(`write after: ${h.write(r, more, 0, 1)} ${shown(h.tryWrite(r, more, 0, 1))}`)
   }
-  console.log(`end after: ${h.end(r)}`)
+  console.log(`end after: ${h.end(r)} ${shown(h.tryEnd(r))}`)
   console.log(`sendFields after: ${h.sendFields(r, 200, none, none, body, 0, 0)}`)
+  console.log(`trySendFields after: ${shown(h.trySendFields(r, 200, none, none, body, 0, 0))}`)
+  console.log(`send after: ${h.send(r, 200, ascii("text/plain"), body, 0, 0)}`)
 }
 
 export const main = (): i32 => {
@@ -103,6 +130,10 @@ export const main = (): i32 => {
   }
   console.log(`use: ${router.use(home, step)} ${router.use(home, 30)}`)
   console.log(`params: ${router.paramCount(home)}`)
+  const held: i32 = router.routes()
+  if (held >= 0 && held < 1000) {
+    console.log(`past the table: ${router.paramCount(held)} ${router.use(held + 5, step)}`)
+  }
   const listener: i32 = tcpListen("127.0.0.1", 0, 16)
   const opened: Result<HttpHandler, string> = openHttpHandler(new HandlerLimits(), listener, router)
   if (!opened.ok) {
