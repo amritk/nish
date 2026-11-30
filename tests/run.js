@@ -6641,14 +6641,17 @@ if (dealtHere("performance")) {
     ["arr_bounds_exit_fact", "Window.third"],
     ["arr_bounds_exit_fact", "pick"],
     ["arr_bounds_exit_fact_exported", "Window.at"],
+    ["arr_bounds_exit_fact_recursive", "pick"],
   ]) {
     const sites = unproven(name, fn)
     check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
   }
   // Each guard has its case: a return path that leaves no fact (an unguarded
   // `true`, an early return, a `||` that answers true untested, an
-  // `orReturn()` as a statement or inside a `return`), and a callee that is
-  // public or exported. Every access keeps its check.
+  // `orReturn()` as a statement or inside a `return`, a recursive return that
+  // alone carries the bound), a callee that is public or exported or has
+  // `private` only in a comment, and a call through a function reference.
+  // Every access keeps its check.
   for (const [name, fn, sites] of [
     ["arr_bounds_exit_fact_broken", "Window.at", "index 36:14"],
     ["arr_bounds_exit_fact_broken", "Window.third", "index 46:12"],
@@ -6657,6 +6660,9 @@ if (dealtHere("performance")) {
     ["arr_bounds_exit_fact_orreturn", "pick", "overflow 31:10,index 31:10"],
     ["arr_bounds_exit_fact_public", "Window.at", "index 23:14"],
     ["arr_bounds_exit_fact_public", "pick", "index 33:12"],
+    ["arr_bounds_exit_fact_recursive", "reach", "index 34:12"],
+    ["arr_bounds_exit_fact_refs", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_refs", "pick<inRange>", "index 33:12"],
   ]) {
     const found = unproven(name, fn)
     check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps its bounds check`, found === sites, found)

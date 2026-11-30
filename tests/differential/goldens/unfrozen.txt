@@ -40,7 +40,10 @@ cases/arr_bounds_counter_twice added after R6: no rewriter to freeze it with
 cases/arr_bounds_exit_fact added after R6: no rewriter to freeze it with
 cases/arr_bounds_exit_fact_broken added after R6: no rewriter to freeze it with
 cases/arr_bounds_exit_fact_exported added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_orreturn added after R6: no rewriter to freeze it with
 cases/arr_bounds_exit_fact_public added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_recursive added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_refs added after R6: no rewriter to freeze it with
 cases/arr_bounds_exit_fact_via added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances_iface added after R6: no rewriter to freeze it with
