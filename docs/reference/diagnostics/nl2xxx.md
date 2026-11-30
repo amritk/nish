@@ -7540,7 +7540,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```text
-… holds its lock: a receive waits, and nothing waits while a lock is held, so there is no receive inside a guard's block, directly or through any function it calls (a `send` never waits, and may stay)
+….value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock…
 ```
 
 [`nl2466_mutex_guard_passed.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2466_mutex_guard_passed.ts):
@@ -8451,7 +8451,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```text
-` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close
+… holds its lock: a receive waits, and nothing waits while a lock is held, so there is no receive inside a guard's block, directly or through any function it calls (a `send` never waits, and may stay)
 ```
 
 [`nl2482_channel_loop_held.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2482_channel_loop_held.ts):
@@ -9332,7 +9332,7 @@ The arrow reads `k`, a `let` of the function it is written in: a task's arrow ma
 The message of an error contains:
 
 ```text
-… = g(...)` or a conditional whose arms are such calls or `null`, as a statement at the top of the constructor, where `g` is a `declare function` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns
+The arrow reads `this`: a task's arrow may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the task needs of it, to a `const` before the `spawn` (`const self = this`, `const k = this.k`)
 ```
 
 [`nl2507_task_capture_this.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2507_task_capture_this.ts):
@@ -11157,7 +11157,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```text
-….value` only as the base of a field or element read or store: passed, bound, stored, returned or walked, what it reaches would outlive the block that holds the lock
+` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close
 ```
 
 ## NL2563
@@ -11165,7 +11165,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```text
-` does not declare: Node copies every own field of an instance and none of its methods, so a class instance is spread only into a type that declares each of its fields; otherwise set the fields by name
+… = g(...)` or a conditional whose arms are such calls or `null`, as a statement at the top of the constructor, where `g` is a `declare function` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns
 ```
 
 ## NL2564
@@ -13131,7 +13131,7 @@ Spread of `i32` into `Point`: only a value of a class or interface the program d
 The message of an error contains:
 
 ```text
-The arrow reads `this`: a task's arrow may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the task needs of it, to a `const` before the `spawn` (`const self = this`, `const k = this.k`)
+…` does not declare: Node copies every own field of an instance and none of its methods, so a class instance is spread only into a type that declares each of its fields; otherwise set the fields by name
 ```
 
 [`nl2706_object_spread_class_extra.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2706_object_spread_class_extra.ts):
