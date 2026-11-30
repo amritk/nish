@@ -419,6 +419,15 @@ export const main = (): i32 => {
 };
 ```
 
+A handler that serves takes each request with `h.take()`, which answers
+`null` when none is ready, and reads its route as the handle
+`router.addRoute` answered, a value only the router makes. Its answer
+methods answer `HANDLER_REFUSED` for a call they cannot make, such as a
+second answer to one request, and their `try` twins an `Err` with the reason;
+for an index the route lacks, the request's `param` answers
+`HANDLER_ABSENT`, `paramDecimal` -1 and `paramIs` `false`. [Your first API server](api-server.md)
+walks through a whole one.
+
 ### Taking events in batches: `pollWaitBatch`
 
 A busy ring server wakes once per event if its loop waits with `pollWait`:
