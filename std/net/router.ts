@@ -323,9 +323,12 @@ export class Router {
     // A caller contract (`src/caller-contract.ts`): a code `add` or `match`
     // answers is no route.
     if (route < 0) {
-      panic(`Router.paramCount: route ${route} is a code, not a route`)
+      panic("Router.paramCount: a negative route is a code, not a route")
     }
-    return this.tryParamCount(route)
+    if (route < this.routes() && route < toI32(this.routeParams.length)) {
+      return this.routeParams[route]
+    }
+    return -1
   }
 
   /**
