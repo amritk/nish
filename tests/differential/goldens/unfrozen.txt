@@ -37,6 +37,9 @@ cases/arr_bounds_counter_lowered added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_per_pass added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_reset added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_twice added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_broken added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_public added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances_iface added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances_method added after R6: no rewriter to freeze it with

@@ -130,6 +130,7 @@ import {
   BoundsWalk,
   CallSummary,
   EntryFacts,
+  ExitFacts,
   NOT_HERE,
   NO_RECORD,
   RangeSite,
@@ -137,14 +138,17 @@ import {
   callsNothing,
   checksOverflow,
   commitProofs,
+  gatheredExit,
   gatheredReturn,
   isBoundsAssignment,
   isInertBuiltin,
   isOpenAccess,
   joinEntryFacts,
   parameterLocals,
+  plainBody,
   recordStoreType,
   sameEntryFacts,
+  sameExit,
   sameReturn,
   unwrapBoundsParens,
   widenEntryFacts,
@@ -153,7 +157,14 @@ import {
 import { CheckContext } from "./context"
 import { Diagnostic } from "./diagnostics"
 import { Node, NodeKind } from "./nodes"
-import { CheckedProgram, FunctionSig, Instantiation, ROLE_CONSTRUCTOR, ROLE_FUNCTION } from "./program"
+import {
+  CheckedProgram,
+  FunctionSig,
+  Instantiation,
+  ROLE_CONSTRUCTOR,
+  ROLE_FUNCTION,
+  ROLE_METHOD,
+} from "./program"
 import { isShmWindowIntrinsic } from "./shm-window"
 import { Local } from "./symbols"
 import { T_I32, T_I64 } from "./types"
@@ -208,6 +219,13 @@ class RangeBody {
    */
   summarising: boolean
   returnMoves: i32
+  /**
+   * Whether its walks gather the facts every return leaves (`markExits`), and
+   * how often they have changed: past `RETURN_MOVES` they are given up, as a
+   * return summary is.
+   */
+  exits: boolean
+  exitMoves: i32
   /** Its program's callee table (`RangeTables.calleesOf`). */
   callees: i32[]
   /** Its parameters' locals (`parameterLocals`), found the first time an entry is seeded. */
@@ -256,6 +274,8 @@ class RangeBody {
     this.frozen = false
     this.summarising = false
     this.returnMoves = 0
+    this.exits = false
+    this.exitMoves = 0
     this.callers = []
     this.returnParams = null
   }
@@ -367,6 +387,111 @@ const keepReturn = (tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bou
 }
 
 /**
+ * Whether a method is written `private`: the word among those before its
+ * name. No class inherits, so such a method's calls are all in its class, and
+ * each runs the one body.
+ */
+const isPrivateMethod = (sig: FunctionSig): boolean => {
+  const origin = sig.origin
+  const decl = sig.decl
+  if (origin === null || decl.kind !== NodeKind.Method || decl.children.length === 0) {
+    return false
+  }
+  const text = origin.text
+  const end = decl.children[0].start < text.length ? decl.children[0].start : text.length
+  let from = -1
+  for (let i = decl.start < 0 ? 0 : decl.start; i <= end; i++) {
+    const code = i < end && i < text.length ? text.charCodeAt(i) : 32
+    const blank = code === 32 || code === 9 || code === 10 || code === 13
+    if (!blank) {
+      if (from < 0) {
+        from = i
+      }
+    } else if (from >= 0) {
+      if (i - from === 7 && text.indexOf("private", from) === from) {
+        return true
+      }
+      from = -1
+    }
+  }
+  return false
+}
+
+/**
+ * Whether a caller may take the facts `body`'s returns leave (#2223): a
+ * module-local function or a private method, called from this module, whose
+ * every return a walk sees. Nothing exported, hidden or lifted qualifies, so
+ * the facts never cross a module or reach code the pass does not walk; a
+ * body that may suspend, or one with a nested function or a `try`, gathers
+ * none.
+ */
+const takesExitFacts = (body: RangeBody): boolean => {
+  const sig = body.sig
+  const role = sig.role === ROLE_FUNCTION || (sig.role === ROLE_METHOD && isPrivateMethod(sig))
+  return (
+    role &&
+    body.callers.length > 0 &&
+    body.instance === null &&
+    !sig.exported &&
+    !sig.hidden &&
+    !sig.lifted &&
+    !sig.isAsync() &&
+    sig.compileTime.length === 0 &&
+    !sig.foreign() &&
+    sig.definedIn(body.ctx.program.source) &&
+    plainBody(body.body)
+  )
+}
+
+/** Mark the bodies whose walks gather exit facts (`takesExitFacts`); `markSummaries` found their callers. */
+const markExits = (bodies: RangeBody[]): void => {
+  for (const body of bodies) {
+    body.exits = takesExitFacts(body)
+  }
+}
+
+/** Whether `body` calls one that gathers exit facts, for the walk after the rounds to use them. */
+const callsExits = (bodies: RangeBody[], body: RangeBody): boolean => {
+  for (const callee of body.scan.callees) {
+    if (callee >= 0 && callee < bodies.length && bodies[callee].exits) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Keep the exit facts the walk of the body at `at` gathered, as `keepReturn`
+ * keeps a return summary: a change sends every caller back to be walked, and
+ * facts that have changed `RETURN_MOVES` times are dropped for good.
+ */
+const keepExit = (tables: RangeTables, bodies: RangeBody[], at: i32, walk: BoundsWalk): boolean => {
+  if (at < 0 || at >= bodies.length) {
+    return false
+  }
+  const body = bodies[at]
+  if (!body.exits) {
+    return false
+  }
+  let next: ExitFacts | null = gatheredExit(walk)
+  if (sameExit(tables.exitOf(at), next)) {
+    return false
+  }
+  body.exitMoves = body.exitMoves + 1
+  if (body.exitMoves > RETURN_MOVES) {
+    next = null
+    body.exits = false
+  }
+  tables.setExit(at, next)
+  for (const caller of body.callers) {
+    if (caller >= 0 && caller < bodies.length) {
+      bodies[caller].stale = true
+    }
+  }
+  return true
+}
+
+/**
  * Whether every call to `sig` is one the pass can see: the rules in the
  * header, less the last, which is found by scanning.
  */
@@ -383,7 +508,7 @@ const paramsOf = (body: RangeBody, entering: EntryFacts | null): (Local | null)[
   if (known !== null) {
     return known
   }
-  if (entering === null || entering.isEmpty()) {
+  if (!body.exits && (entering === null || entering.isEmpty())) {
     return []
   }
   const params = parameterLocals(body.ctx.program, body.sig, body.body)
@@ -437,6 +562,7 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
   }
   const order = summarise(tables, bodies)
   markSummaries(bodies, reference)
+  markExits(bodies)
   narrowCandidates(tables, bodies, order, reference)
 
   // A call from a body with no state to judge it in gives its callee nothing.
@@ -454,6 +580,7 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
   if (!settled) {
     // A summary from rounds that never settled is not known to hold.
     tables.clearReturns()
+    tables.clearExits()
   }
 
   // The entries are settled, and a body's last walk was the one under its
@@ -471,7 +598,7 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
     }
     const entering: EntryFacts | null = settled && body.candidate ? body.entering : null
     const known = entering !== null && !entering.isEmpty()
-    if (!isOpen(body.scan, reference) || (!body.scan.calls && !known)) {
+    if (!isOpen(body.scan, reference) || (!body.scan.calls && !known && !callsExits(bodies, body))) {
       continue
     }
     const walk = walkWithRanges(
@@ -484,7 +611,8 @@ export const proveCallSiteRanges = (contexts: CheckContext[], mode: BuildMode, r
       true,
       -1,
       -1,
-      []
+      [],
+      false
     )
     retractWarnings(body.ctx, walk.proved)
   }
@@ -608,12 +736,13 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
       // gathers no return summary has none to give, so the fixpoint never
       // needs to walk a body that does neither.
       const reached = !body.candidate || body.entering !== null
-      const walks = body.scan.callsCandidate || body.summarising
+      const walks = body.scan.callsCandidate || body.summarising || body.exits
       if (
         reached &&
         body.stale &&
         body.scan.callsCandidate &&
         !body.summarising &&
+        !body.exits &&
         !reference &&
         !feedsEntry(bodies, body)
       ) {
@@ -634,7 +763,8 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
           false,
           reference || body.scan.open ? -1 : candidateCalls(bodies, body),
           summaryType(body),
-          returnParamsOf(body)
+          returnParamsOf(body),
+          body.exits
         )
         touchCallees(touched, body.sites)
         touchCallees(touched, walk.sites)
@@ -643,6 +773,9 @@ const settleEntries = (tables: RangeTables, bodies: RangeBody[], reference: bool
         forceUnseen(bodies, body, walk.sites, touched)
         body.stale = false
         if (keepReturn(tables, bodies, walkedAt, walk)) {
+          changed = true
+        }
+        if (keepExit(tables, bodies, walkedAt, walk)) {
           changed = true
         }
       }

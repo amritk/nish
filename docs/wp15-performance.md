@@ -185,13 +185,18 @@ check them again.
   other is a method written `private`. The parser keeps no `private` flag, so
   it is read from the words before the name, as `src/module-twins.ts` does.
   The callee must also meet every one of these conditions:
-  - It is declared in the caller's own source file.
+  - It is declared in the caller's own source file, and it has a caller.
   - It is not a constructor, a generic instantiation, a foreign function,
-    `async`, or a generator.
+    a lifted arrow or `async`. A generator is refused before this (NL1044).
   - It takes no compile-time parameter.
-  - It is on no call cycle: a callee that can reach itself gets none.
-  - Its body holds no `try`, whose `finally` runs after a `return`. It holds
-    no arrow, nested function or class, which could outlive the call.
+  - Its body holds no arrow, nested function or class, which could outlive
+    the call (`plainBody` in `src/bounds.ts`). It holds no `try` either, which
+    the language refuses (NL1033).
+
+  Recursion qualifies. Exits start at nothing known and each round walks the
+  body with the last round's exits at its own calls. Every round's exits hold
+  of any call that returns, by induction on how deeply its recursive calls
+  nest, and so does the settled one.
 - **Which facts.** The facts are what `EntryFacts` can state, now at the exit
   instead of the entry:
   - the floor and `maxIndex` of an integer parameter;
@@ -206,10 +211,12 @@ check them again.
   when it can be reached. A return is walked as far as its expression, so a
   field it writes is in its state.
   - A `throw`, a `panic` or a `process.exit` ends the path without returning,
-    so it adds nothing. A `catch` in the caller resumes from the state before
-    the `try`, and an exit fact never reaches it.
-  - For a `boolean` callee, the returns of the literals `true` and `false` are
-    joined apart, and a return of any other expression joins both. A condition
+    so it adds nothing. With `try` refused, no caller resumes after one.
+  - For a `boolean` callee, the `true` and `false` answers are joined apart.
+    A return of the literal `true` adds to the `true` side only, and `false`
+    to the `false` side. A return of any other `boolean` expression adds the
+    facts its test leaves on each side (`conditionFacts`), so `return i >= 0
+    && i < xs.length` leaves the bound on the `true` side. A condition
     that is the call itself, or the call with `!` in front, takes the arm that
     its branch implies, as a passed check does (§2.2). A call anywhere else
     takes the meet of both arms.
