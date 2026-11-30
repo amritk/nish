@@ -38643,16 +38643,16 @@ import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 78:10 uncheckedGet from "nish:unsafe"
 unsafe import 78:24 wrappingAdd from "nish:unsafe"
-unsafe call 1197:20 wrappingAdd (node 4585)
-unsafe call 1245:22 wrappingAdd (node 4883)
-unsafe call 1367:21 wrappingAdd (node 5493)
-unsafe call 1369:24 uncheckedGet (node 5532)
-unsafe call 1368:39 wrappingAdd (node 5512)
-unsafe call 1573:21 wrappingAdd (node 6624)
-unsafe call 1577:9 uncheckedGet (node 6650)
-unsafe call 1577:32 uncheckedGet (node 6656)
-unsafe call 1580:9 wrappingAdd (node 6670)
-unsafe call 1581:9 wrappingAdd (node 6683)
+unsafe call 1197:20 wrappingAdd (node 4609)
+unsafe call 1245:22 wrappingAdd (node 4907)
+unsafe call 1367:21 wrappingAdd (node 5517)
+unsafe call 1369:24 uncheckedGet (node 5556)
+unsafe call 1368:39 wrappingAdd (node 5536)
+unsafe call 1573:21 wrappingAdd (node 6648)
+unsafe call 1577:9 uncheckedGet (node 6674)
+unsafe call 1577:32 uncheckedGet (node 6680)
+unsafe call 1580:9 wrappingAdd (node 6694)
+unsafe call 1581:9 wrappingAdd (node 6707)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
