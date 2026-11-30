@@ -76,19 +76,19 @@ stages:
     todos:
       - id: s5-context
         content: Add std/gpu/context.ts — instance, adapter, device, surface, resize, device lost — see WP89 S5
-        status: pending
+        status: done
       - id: s5-buffer
         content: Add std/gpu/buffer.ts — typed vertex, index and uniform buffers and writeBuffer — see WP89 S5
-        status: pending
+        status: done
       - id: s5-pipeline
         content: Add std/gpu/pipeline.ts — WGSL modules and a render pipeline builder — see WP89 S5
-        status: pending
+        status: done
       - id: s5-texture
         content: Add std/gpu/texture.ts — textures, uploads, samplers and bind groups — see WP89 S5
-        status: pending
+        status: done
       - id: s5-triangle
         content: Add examples/gfx/triangle.ts, its readback check and docs/guide/using-nish/gpu.md — see WP89 S5
-        status: pending
+        status: done
   - id: s6-target-files
     title: WP89 S6 — a module file chosen by target
     goal: A std module and a package export can offer one file for wasm32 and another for native, so std/gpu keeps one API over two backends

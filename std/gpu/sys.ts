@@ -48,6 +48,12 @@ export declare class NishGfxView {}
 /** A render target with no window, whose pixels can be read back. */
 export declare class NishGfxOffscreen {}
 
+/** A sampled RGBA8Unorm texture and its view, written from bytes. */
+export declare class NishGfxTexture {}
+
+/** A texture sampler: its filter, clamped to the texture's edge. */
+export declare class NishGfxSampler {}
+
 /** One input or window event. Fields a kind does not use are zero. */
 declare class NishGfxEvent {
   kind: u32
@@ -103,6 +109,16 @@ export const NISHGFX_EVENT_WHEEL: i32 = 7
 export const NISHGFX_EVENT_RESIZED: i32 = 8
 /** The event ring's size, per window. */
 export const NISHGFX_EVENT_RING: i32 = 64
+/** The fragment's color replaces the target's. */
+export const NISHGFX_BLEND_NONE: i32 = 0
+/** Straight alpha: src * srcAlpha + dst * (1 - srcAlpha). */
+export const NISHGFX_BLEND_ALPHA: i32 = 1
+/** The nearest texel. */
+export const NISHGFX_FILTER_NEAREST: i32 = 0
+/** The four nearest texels, weighted. */
+export const NISHGFX_FILTER_LINEAR: i32 = 1
+/** The widest or tallest texture, offscreen target or sampled, in pixels. */
+export const NISHGFX_TEXTURE_MAX: i32 = 16384
 
 /**
  * A WebGPU instance.
@@ -271,6 +287,15 @@ export declare function nishgfx_error_next(device: NishGfxDevice, msg: u8[], cap
  */
 export declare function nishgfx_errors_dropped(device: NishGfxDevice): u32
 /**
+ * Whether the device was lost: set by the first device-lost report that is
+ * not the device's own release, and never cleared. A lost device's objects
+ * stay safe to call and release; nothing they record runs.
+ *
+ * @param device the device
+ * @returns 1 once the device is lost, else 0 (0 for a null device)
+ */
+export declare function nishgfx_device_lost(device: NishGfxDevice): u32
+/**
  * Create a buffer.
  *
  * @param device the device it lives on
@@ -279,6 +304,18 @@ export declare function nishgfx_errors_dropped(device: NishGfxDevice): u32
  * @returns the buffer, or null when wgpu-native answers none
  */
 declare function nishgfx_buffer_create(device: NishGfxDevice, desc: NishGfxBufferDesc, label: string | null): NishGfxBuffer | null
+/**
+ * Create a buffer from scalars: nishgfx_buffer_create with the descriptor
+ * built here, for a caller that cannot build a NishGfxBufferDesc.
+ *
+ * @param device the device it lives on
+ * @param size its size in bytes
+ * @param usage WGPUBufferUsage bits
+ * @param mapped_at_creation nonzero to start it mapped
+ * @param label a debug label, or null
+ * @returns the buffer, or null when wgpu-native answers none
+ */
+export declare function nishgfx_buffer_new(device: NishGfxDevice, size: u64, usage: u32, mapped_at_creation: u32, label: string | null): NishGfxBuffer | null
 /**
  * Release a buffer.
  *
@@ -295,6 +332,39 @@ export declare function nishgfx_buffer_release(buffer: NishGfxBuffer): void
  * @param len how many bytes of data to copy
  */
 export declare function nishgfx_queue_write(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, data: readonly u8[], len: u64): void
+/**
+ * Copy count floats of data into buffer at offset, on the device's queue.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the floats to copy
+ * @param count how many floats of data to copy
+ */
+export declare function nishgfx_queue_write_f32(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, data: readonly f32[], count: u64): void
+/**
+ * Copy count 32-bit integers of data into buffer at offset, on the device's
+ * queue.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the integers to copy
+ * @param count how many integers of data to copy
+ */
+export declare function nishgfx_queue_write_u32(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, data: readonly u32[], count: u64): void
+/**
+ * Copy count 16-bit integers of data into buffer at offset, on the device's
+ * queue. WebGPU writes whole 4-byte words, so an odd count also writes two
+ * zero bytes after the last integer: the buffer must hold them.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the integers to copy
+ * @param count how many integers of data to copy
+ */
+export declare function nishgfx_queue_write_u16(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, data: readonly u16[], count: u64): void
 /**
  * A shader module from WGSL. A compile error is queued on the device; the
  * module answered is then invalid but safe to pass on.
@@ -332,6 +402,21 @@ export declare function nishgfx_pipeline_desc_new(shader: NishGfxShader, vs_entr
  * @returns 0, or -1 once the builder holds 16
  */
 export declare function nishgfx_pipeline_desc_attribute(desc: NishGfxPipelineDesc, format: u32, offset: u64, location: u32): i32
+/**
+ * Set a pipeline builder's primitive topology; it starts as a triangle list.
+ *
+ * @param desc the builder
+ * @param topology the WGPUPrimitiveTopology
+ */
+export declare function nishgfx_pipeline_desc_topology(desc: NishGfxPipelineDesc, topology: u32): void
+/**
+ * Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_BLEND_NONE or NISHGFX_BLEND_ALPHA
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_blend(desc: NishGfxPipelineDesc, mode: u32): i32
 /**
  * Build the pipeline and free the builder, either way.
  *
@@ -381,6 +466,99 @@ export declare function nishgfx_bind_group_create(device: NishGfxDevice, desc: N
  */
 export declare function nishgfx_bind_group_release(group: NishGfxBindGroup): void
 /**
+ * An empty bind group for group `index` of the pipeline's layout, filled by
+ * nishgfx_bind_group_buffer(), _texture() and _sampler(). The WebGPU group is
+ * built when a pass first sets it after a change, and an entry keeps what it
+ * binds alive until it is replaced or the group is released.
+ *
+ * @param device the device it lives on
+ * @param pipeline the pipeline whose layout the group follows
+ * @param index the group's index in that layout
+ * @returns the group, or null for a null device or pipeline or when memory
+ * runs out
+ */
+export declare function nishgfx_bind_group_new(device: NishGfxDevice, pipeline: NishGfxPipeline, index: u32): NishGfxBindGroup | null
+/**
+ * Bind size bytes of buffer at offset to `binding` of a group from
+ * nishgfx_bind_group_new(), replacing what it bound; size 0 binds the rest of
+ * the buffer from offset.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param buffer the buffer bound
+ * @param offset the byte offset into buffer
+ * @param size the bytes bound, or 0 for the rest of the buffer
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ * built, or a 17th binding
+ */
+export declare function nishgfx_bind_group_buffer(group: NishGfxBindGroup, binding: u32, buffer: NishGfxBuffer, offset: u64, size: u64): i32
+/**
+ * Bind a texture's view to `binding` of a group from nishgfx_bind_group_new(),
+ * replacing what it bound.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param texture the texture bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ * built, or a 17th binding
+ */
+export declare function nishgfx_bind_group_texture(group: NishGfxBindGroup, binding: u32, texture: NishGfxTexture): i32
+/**
+ * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
+ * replacing what it bound.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param sampler the sampler bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ * built, or a 17th binding
+ */
+export declare function nishgfx_bind_group_sampler(group: NishGfxBindGroup, binding: u32, sampler: NishGfxSampler): i32
+/**
+ * A width x height RGBA8Unorm texture a shader samples, written with
+ * nishgfx_texture_write(); its contents start as zero.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param height the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @returns the texture, or null for a side outside 1 to NISHGFX_TEXTURE_MAX or
+ * when the device answers none
+ */
+export declare function nishgfx_texture_create(device: NishGfxDevice, width: u32, height: u32): NishGfxTexture | null
+/**
+ * Copy a texture's every pixel from data, width * 4 bytes per row, top row
+ * first, on the device's queue.
+ *
+ * @param device the device whose queue writes
+ * @param texture the texture written
+ * @param data the pixels, RGBA, one byte a channel
+ * @param len the bytes data holds, exactly width * height * 4
+ * @returns 0, or -1 for a null argument or another len (nothing is written)
+ */
+export declare function nishgfx_texture_write(device: NishGfxDevice, texture: NishGfxTexture, data: readonly u8[], len: u64): i32
+/**
+ * Release a texture.
+ *
+ * @param texture the texture to release
+ */
+export declare function nishgfx_texture_release(texture: NishGfxTexture): void
+/**
+ * A sampler that clamps to the texture's edge.
+ *
+ * @param device the device it lives on
+ * @param filter NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
+ * magnifying and minifying both
+ * @returns the sampler, or null for another filter or when the device answers
+ * none
+ */
+export declare function nishgfx_sampler_create(device: NishGfxDevice, filter: u32): NishGfxSampler | null
+/**
+ * Release a sampler.
+ *
+ * @param sampler the sampler to release
+ */
+export declare function nishgfx_sampler_release(sampler: NishGfxSampler): void
+/**
  * A command encoder on the device.
  *
  * @param device the device whose commands it records
@@ -394,6 +572,13 @@ export declare function nishgfx_encoder_create(device: NishGfxDevice): NishGfxEn
  * @param encoder the encoder, freed by this call
  */
 export declare function nishgfx_encoder_submit(device: NishGfxDevice, encoder: NishGfxEncoder): void
+/**
+ * Finish the encoder, submit it on the queue of the device it was created
+ * on, and free it: nishgfx_encoder_submit() with that device.
+ *
+ * @param encoder the encoder, freed by this call
+ */
+export declare function nishgfx_encoder_finish(encoder: NishGfxEncoder): void
 /**
  * A render pass on one color view. load != 0 keeps the view's contents;
  * otherwise it is cleared to (r, g, b, a).
@@ -444,6 +629,28 @@ export declare function nishgfx_pass_set_vertex_buffer(pass: NishGfxPass, slot: 
  * @param first_instance the first instance's index
  */
 export declare function nishgfx_pass_draw(pass: NishGfxPass, vertices: u32, instances: u32, first_vertex: u32, first_instance: u32): void
+/**
+ * Set the pass's index buffer. size 0 binds the rest of the buffer from
+ * offset.
+ *
+ * @param pass the pass
+ * @param buffer the buffer, or null
+ * @param format the WGPUIndexFormat: 1 for 16-bit indices, 2 for 32-bit
+ * @param offset the byte offset into buffer
+ * @param size the bytes bound, or 0 for the rest of the buffer
+ */
+export declare function nishgfx_pass_set_index_buffer(pass: NishGfxPass, buffer: NishGfxBuffer | null, format: u32, offset: u64, size: u64): void
+/**
+ * Draw indexed vertices with the pass's pipeline and index buffer.
+ *
+ * @param pass the pass
+ * @param indices how many indices to draw
+ * @param instances how many instances to draw
+ * @param first_index the first index's position in the index buffer
+ * @param base_vertex the number added to each index before the vertex is read
+ * @param first_instance the first instance's index
+ */
+export declare function nishgfx_pass_draw_indexed(pass: NishGfxPass, indices: u32, instances: u32, first_index: u32, base_vertex: i32, first_instance: u32): void
 /**
  * End the pass and free it.
  *

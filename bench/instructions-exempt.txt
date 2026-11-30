@@ -13,7 +13,12 @@ std/cli-flags.ts: pure flag parsing a program does once at start; no counted pro
 std/crypto/bcrypt-batch.ts: runs its batches on std/threads tasks, one per core, so its count depends on the scheduler
 std/crypto/bcrypt.ts: pure password hashing, but no counted crypto family in bench/crypto runs a bcrypt kernel
 std/crypto/x509-random.ts: draws its key and serial from the operating system's CSPRNG, so no two runs count the same
+std/gpu/buffer.ts: uploads its bytes to a GPU buffer through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/context.ts: opens a window, adapter and device through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/frame.ts: records and submits a frame through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/pipeline.ts: compiles shaders and render pipelines through the runtime/gfx binding, which needs a GPU device to run
 std/gpu/sys.ts: generated declarations of the runtime/gfx GPU binding, which needs a GPU device to run
+std/gpu/texture.ts: creates textures, samplers and bind groups through the runtime/gfx binding, which needs a GPU device to run
 std/json-format.ts: pure JSON Schema format predicates; no counted program validates a schema's formats
 std/json-pointer.ts: pure RFC 6901 pointer resolution; no counted program resolves a pointer against a JsonDocument
 std/net/dns-config.ts: pure resolv.conf and hosts parsing; no counted program reads either file's bytes
