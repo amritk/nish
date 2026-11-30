@@ -1699,6 +1699,23 @@ const lentHandles = () =>
     why: "the program declares a handle class whose constructor opens a native object from the pointer of a handle lent to it, which the candidate compiles and the reference refuses, because its handle walk reads a native field only as `this.f` in a method, not in a constructor or through a lent handle",
   }))
 
+/** The changelog words of WP89 S5, std/gpu's handle classes over the gfx shim. */
+const GPU_CORE = "std/gpu draws through handle classes"
+const gpuCore = () => [
+  ...["examples/gfx/triangle.ts", "tests/gfx/errors.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: GPU_CORE,
+    why: "the program imports nish/gpu/context and the other std/gpu modules this stage adds, so the reference's standard library has no such module and refuses it",
+  })),
+  {
+    program: "examples/gfx/clear.ts",
+    file: "sys.ll",
+    changelog: GPU_CORE,
+    why: "std/gpu/sys.ts gains the shim's texture, sampler, bind group, index buffer and device-lost bindings, so the module's declared structs and functions move",
+  },
+]
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -16534,6 +16551,7 @@ const DECLARED = [
   ...s7PanicReview(),
   ...ownedHandles(),
   ...lentHandles(),
+  ...gpuCore(),
   ...storageIndex(),
   ...arenaStrict(),
   {

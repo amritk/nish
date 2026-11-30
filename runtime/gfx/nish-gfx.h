@@ -59,6 +59,10 @@ typedef struct NishGfxPass NishGfxPass;
 typedef struct NishGfxView NishGfxView;
 /** A render target with no window, whose pixels can be read back. */
 typedef struct NishGfxOffscreen NishGfxOffscreen;
+/** A sampled RGBA8Unorm texture and its view, written from bytes. */
+typedef struct NishGfxTexture NishGfxTexture;
+/** A texture sampler: its filter, clamped to the texture's edge. */
+typedef struct NishGfxSampler NishGfxSampler;
 
 /* Error kinds nishgfx_error_next() answers. */
 /** No error was queued. */
@@ -99,6 +103,21 @@ typedef struct NishGfxOffscreen NishGfxOffscreen;
 
 /** The event ring's size, per window. */
 #define NISHGFX_EVENT_RING 64
+
+/* Blend modes nishgfx_pipeline_desc_blend() takes. */
+/** The fragment's color replaces the target's. */
+#define NISHGFX_BLEND_NONE 0
+/** Straight alpha: src * srcAlpha + dst * (1 - srcAlpha). */
+#define NISHGFX_BLEND_ALPHA 1
+
+/* Filters nishgfx_sampler_create() takes. */
+/** The nearest texel. */
+#define NISHGFX_FILTER_NEAREST 0
+/** The four nearest texels, weighted. */
+#define NISHGFX_FILTER_LINEAR 1
+
+/** The widest or tallest texture, offscreen target or sampled, in pixels. */
+#define NISHGFX_TEXTURE_MAX 16384
 
 /** One input or window event. Fields a kind does not use are zero. */
 typedef struct NishGfxEvent {
@@ -292,6 +311,15 @@ int32_t nishgfx_error_next(NishGfxDevice *device, void *msg, size_t cap);
  * @returns the count since the device was made
  */
 uint32_t nishgfx_errors_dropped(NishGfxDevice *device);
+/**
+ * Whether the device was lost: set by the first device-lost report that is
+ * not the device's own release, and never cleared. A lost device's objects
+ * stay safe to call and release; nothing they record runs.
+ *
+ * @param device the device
+ * @returns 1 once the device is lost, else 0 (0 for a null device)
+ */
+uint32_t nishgfx_device_lost(NishGfxDevice *device);
 
 /* ---- resources --------------------------------------------------------- */
 
@@ -335,6 +363,42 @@ void nishgfx_buffer_release(NishGfxBuffer *buffer);
 void nishgfx_queue_write(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
                          const void *data, size_t len);
 /**
+ * Copy count floats of data into buffer at offset, on the device's queue.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the floats to copy
+ * @param count how many floats of data to copy
+ */
+void nishgfx_queue_write_f32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, const float *data,
+                             size_t count);
+/**
+ * Copy count 32-bit integers of data into buffer at offset, on the device's
+ * queue.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the integers to copy
+ * @param count how many integers of data to copy
+ */
+void nishgfx_queue_write_u32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, const uint32_t *data,
+                             size_t count);
+/**
+ * Copy count 16-bit integers of data into buffer at offset, on the device's
+ * queue. WebGPU writes whole 4-byte words, so an odd count also writes two
+ * zero bytes after the last integer: the buffer must hold them.
+ *
+ * @param device the device whose queue writes
+ * @param buffer the buffer written
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param data the integers to copy
+ * @param count how many integers of data to copy
+ */
+void nishgfx_queue_write_u16(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, const uint16_t *data,
+                             size_t count);
+/**
  * A shader module from WGSL. A compile error is queued on the device; the
  * module answered is then invalid but safe to pass on.
  *
@@ -374,6 +438,21 @@ NishGfxPipelineDesc *nishgfx_pipeline_desc_new(NishGfxShader *shader, const char
  */
 int32_t nishgfx_pipeline_desc_attribute(NishGfxPipelineDesc *desc, uint32_t format, uint64_t offset,
                                         uint32_t location);
+/**
+ * Set a pipeline builder's primitive topology; it starts as a triangle list.
+ *
+ * @param desc the builder
+ * @param topology the WGPUPrimitiveTopology
+ */
+void nishgfx_pipeline_desc_topology(NishGfxPipelineDesc *desc, uint32_t topology);
+/**
+ * Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_BLEND_NONE or NISHGFX_BLEND_ALPHA
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *desc, uint32_t mode);
 /**
  * Build the pipeline and free the builder, either way.
  *
@@ -424,6 +503,103 @@ NishGfxBindGroup *nishgfx_bind_group_create(NishGfxDevice *device, NishGfxBindGr
  * @param group the bind group to release
  */
 void nishgfx_bind_group_release(NishGfxBindGroup *group);
+/**
+ * An empty bind group for group `index` of the pipeline's layout, filled by
+ * nishgfx_bind_group_buffer(), _texture() and _sampler(). The WebGPU group is
+ * built when a pass first sets it after a change, and an entry keeps what it
+ * binds alive until it is replaced or the group is released.
+ *
+ * @param device the device it lives on
+ * @param pipeline the pipeline whose layout the group follows
+ * @param index the group's index in that layout
+ * @returns the group, or null for a null device or pipeline or when memory
+ *   runs out
+ */
+NishGfxBindGroup *nishgfx_bind_group_new(NishGfxDevice *device, NishGfxPipeline *pipeline, uint32_t index);
+/**
+ * Bind size bytes of buffer at offset to `binding` of a group from
+ * nishgfx_bind_group_new(), replacing what it bound; size 0 binds the rest of
+ * the buffer from offset.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param buffer the buffer bound
+ * @param offset the byte offset into buffer
+ * @param size the bytes bound, or 0 for the rest of the buffer
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ *   built, or a 17th binding
+ */
+int32_t nishgfx_bind_group_buffer(NishGfxBindGroup *group, uint32_t binding, NishGfxBuffer *buffer,
+                                  uint64_t offset, uint64_t size);
+/**
+ * Bind a texture's view to `binding` of a group from nishgfx_bind_group_new(),
+ * replacing what it bound.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param texture the texture bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ *   built, or a 17th binding
+ */
+int32_t nishgfx_bind_group_texture(NishGfxBindGroup *group, uint32_t binding, NishGfxTexture *texture);
+/**
+ * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
+ * replacing what it bound.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param sampler the sampler bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ *   built, or a 17th binding
+ */
+int32_t nishgfx_bind_group_sampler(NishGfxBindGroup *group, uint32_t binding, NishGfxSampler *sampler);
+
+/* ---- textures and samplers --------------------------------------------- */
+
+/**
+ * A width x height RGBA8Unorm texture a shader samples, written with
+ * nishgfx_texture_write(); its contents start as zero.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param height the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @returns the texture, or null for a side outside 1 to NISHGFX_TEXTURE_MAX or
+ *   when the device answers none
+ */
+NishGfxTexture *nishgfx_texture_create(NishGfxDevice *device, uint32_t width, uint32_t height);
+/**
+ * Copy a texture's every pixel from data, width * 4 bytes per row, top row
+ * first, on the device's queue.
+ *
+ * @param device the device whose queue writes
+ * @param texture the texture written
+ * @param data the pixels, RGBA, one byte a channel
+ * @param len the bytes data holds, exactly width * height * 4
+ * @returns 0, or -1 for a null argument or another len (nothing is written)
+ */
+int32_t nishgfx_texture_write(NishGfxDevice *device, NishGfxTexture *texture, const void *data, size_t len);
+/**
+ * Release a texture.
+ *
+ * @param texture the texture to release
+ */
+void nishgfx_texture_release(NishGfxTexture *texture);
+/**
+ * A sampler that clamps to the texture's edge.
+ *
+ * @param device the device it lives on
+ * @param filter NISHGFX_FILTER_NEAREST or NISHGFX_FILTER_LINEAR, for
+ *   magnifying and minifying both
+ * @returns the sampler, or null for another filter or when the device answers
+ *   none
+ */
+NishGfxSampler *nishgfx_sampler_create(NishGfxDevice *device, uint32_t filter);
+/**
+ * Release a sampler.
+ *
+ * @param sampler the sampler to release
+ */
+void nishgfx_sampler_release(NishGfxSampler *sampler);
 
 /* ---- encoding ---------------------------------------------------------- */
 
@@ -441,6 +617,13 @@ NishGfxEncoder *nishgfx_encoder_create(NishGfxDevice *device);
  * @param encoder the encoder, freed by this call
  */
 void nishgfx_encoder_submit(NishGfxDevice *device, NishGfxEncoder *encoder);
+/**
+ * Finish the encoder, submit it on the queue of the device it was created
+ * on, and free it: nishgfx_encoder_submit() with that device.
+ *
+ * @param encoder the encoder, freed by this call
+ */
+void nishgfx_encoder_finish(NishGfxEncoder *encoder);
 
 /**
  * A render pass on one color view. load != 0 keeps the view's contents;
@@ -495,6 +678,30 @@ void nishgfx_pass_set_vertex_buffer(NishGfxPass *pass, uint32_t slot, NishGfxBuf
  */
 void nishgfx_pass_draw(NishGfxPass *pass, uint32_t vertices, uint32_t instances, uint32_t first_vertex,
                        uint32_t first_instance);
+/**
+ * Set the pass's index buffer. size 0 binds the rest of the buffer from
+ * offset.
+ *
+ * @param pass the pass
+ * @param buffer the buffer, or null
+ * @param format the WGPUIndexFormat: 1 for 16-bit indices, 2 for 32-bit
+ * @param offset the byte offset into buffer
+ * @param size the bytes bound, or 0 for the rest of the buffer
+ */
+void nishgfx_pass_set_index_buffer(NishGfxPass *pass, NishGfxBuffer *buffer, uint32_t format, uint64_t offset,
+                                   uint64_t size);
+/**
+ * Draw indexed vertices with the pass's pipeline and index buffer.
+ *
+ * @param pass the pass
+ * @param indices how many indices to draw
+ * @param instances how many instances to draw
+ * @param first_index the first index's position in the index buffer
+ * @param base_vertex the number added to each index before the vertex is read
+ * @param first_instance the first instance's index
+ */
+void nishgfx_pass_draw_indexed(NishGfxPass *pass, uint32_t indices, uint32_t instances, uint32_t first_index,
+                               int32_t base_vertex, uint32_t first_instance);
 /**
  * End the pass and free it.
  *

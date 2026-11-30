@@ -8,12 +8,14 @@ outside the process, the bounds the shim keeps on each, and what it leaves
 to wgpu-native and SDL. It is written when the C lands, not after an audit,
 so that an audit starts from evidence.
 
-`file:line` anchors are at `abb27ff4`.
+`file:line` anchors are at `abb27ff4`. The rows WP89 S5 added (the texture,
+sampler, blend and bind group bounds, and [std/gpu over the shim](#stdgpu-over-the-shim))
+name functions instead, because S5 moved the lines after them.
 
 **Result.** No byte of SDL 3.4.20 or wgpu-native v29.0.1.1 is in the tree:
 `scripts/fetch-gfx.sh` downloads them and refuses any download whose sha256
-is not the one it pins. The review of the shim found five Low findings. One
-is fixed, and four are open ([Findings](#findings)).
+is not the one it pins. The review of the shim found six Low findings. One
+is fixed, and five are open ([Findings](#findings)).
 
 ## Scope
 
@@ -45,7 +47,7 @@ handle, a buffer and its length.
 
 ## Bounds
 
-Each bound is pinned by a check in `tests/gfx.js`: the first eight by a line
+Each bound is pinned by a check in `tests/gfx.js`: the first nine by a line
 `tests/gfx/triangle.c` prints, the last by a link of a module. Removing the
 bound fails the check whose string is in the third column.
 
@@ -58,6 +60,7 @@ bound fails the check whose string is in the third column.
 | A pipeline builder takes 16 vertex attributes and a bind group builder 16 entries; the 17th answers -1 | `nishgfx_pipeline_desc_attribute` (`:763`), `nishgfx_bind_group_desc_buffer` (`:836`) | "gfx: the pipeline and bind group builders take 16 entries each and refuse the 17th" |
 | An offscreen target of 0, or more than 16384, on a side is refused before wgpu-native sees it. That keeps `width * 4 * height` within 2^30 | `nishgfx_offscreen_create` (`:966`) | "gfx: offscreen_create refuses 0 and 16385 a side and hands 16384 to the device" |
 | `offscreen_read` into fewer than `width * 4 * height` bytes answers -1 and writes nothing | `nishgfx_offscreen_read` (`:1021`) | "gfx: offscreen_read refuses a buffer one byte short and leaves it untouched" |
+| A texture of 0, or more than 16384 (`NISHGFX_TEXTURE_MAX`), on a side is refused before wgpu-native sees it, and a texture write of any length but `width * height * 4` answers -1. A sampler filter other than nearest or linear and a blend other than none or alpha are refused. A group from `nishgfx_bind_group_new` takes 16 distinct bindings; setting a binding again replaces its entry, and a 17th distinct one, at any of the three kinds, answers -1 | `nishgfx_texture_create`, `nishgfx_texture_write`, `nishgfx_sampler_create`, `nishgfx_pipeline_desc_blend`, `group_entry` | "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter or blend, and a 17th binding" |
 | `nishgfx_buffer_new` builds its descriptor from three scalars and hands it to `nishgfx_buffer_create`, so it adds no route past that function's. A usage wgpu-native refuses is one validation report on the device's error ring, not an abort | `nishgfx_buffer_new` (`:699-703`) | "gfx: nishgfx_buffer_new builds a buffer from scalars that takes a write, and a bad usage is one validation report" |
 | A program that declares no `@nishgfx_` function links none of `runtime/gfx/`, SDL or wgpu-native. A string that names one is not a declaration | `callsGfx` (`src/run-cache.ts:181`), the `nishgfx_` read in `scripts/build.sh` | "gfx: a module that does not declare an @nishgfx_ function (plain\|defined\|after) links without runtime/gfx/ or its libraries" |
 
@@ -68,6 +71,32 @@ without it apart from the short-buffer refusal, and none fails without the
 saturation of the two dropped counters (`:68`, `:278`), which takes 2^32
 overruns to reach. Both are bounds read only from the code.
 
+## std/gpu over the shim
+
+`std/gpu` (WP89 S5) is the Nish library over these functions. It is not in
+this record's scope; this section says what it adds in front of the shim.
+Every argument it refuses answers an `Err` of kind `GPU_ERROR_USAGE` (5)
+before the shim sees it: a side, title or entry name, a buffer's size, use,
+offset or write past its end, a stride, topology, blend or attribute, a
+texture's sides or write length, a filter, a group's index or binding, an
+index format, a draw's counts and a read's length. `tests/gfx/errors.ts`
+provokes each one and prints its answer, and each line is its own check,
+`gfx: std/gpu answers "<line>"` (53 lines, in `GPU_ERROR_LINES` in
+`tests/gfx.js`); removing a guard changes its line and fails that check.
+`nishgfx_pipeline_desc_topology` keeps no guard of its own, so std/gpu's
+("pipeline topology 3: 5 a topology is a GPU_TOPOLOGY_* value") is the
+only one.
+
+Two properties are read from the code and no check fails without them:
+
+- Each of `Buffer.writeF32`, `writeU32` and `writeU16` passes its array's own
+  length as the shim's `count` (`std/gpu/buffer.ts`), so a std/gpu caller
+  cannot reach the read past an array that the trust model's `len` contract
+  allows a direct caller of `nishgfx_queue_write`.
+- A lost device answers `Err` of kind `GPU_ERROR_DEVICE_LOST` from
+  `GpuContext.endFrame` and from every factory. No test loses a device, so
+  this path is untested (GFX-6).
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |
@@ -76,7 +105,8 @@ overruns to reach. Both are bounds read only from the code.
 | GFX-2 | Low | `nishgfx_adapter_request` (`:548-554`), `nishgfx_device_request` (`:640-643`), `nishgfx_offscreen_read` (`:1046-1049`) | A request wgpu-native has not answered after 1000 rounds of `wgpuInstanceProcessEvents` aborts the process. The pending callback still points at a stack frame, so returning would let a late answer write into freed stack. The abort is the safe exit, but it is a stop no caller can catch. | **Open.** Untested: no driver here leaves a request unanswered, and no test provokes one. |
 | GFX-3 | Low | every call into wgpu-native | wgpu-native validates through its error callback, but some malformed input panics instead (`nm` shows `handle_error_fatal` in `libwgpu_native.a`), and a panic aborts the process. The shim screens the inputs it knows reach a panic (GFX-1, the offscreen sizes, the builder caps, and a null bind group or vertex buffer, which `nishgfx_pass_set_bind_group` and `nishgfx_pass_set_vertex_buffer` (`:936-947`) ignore instead of passing on); it cannot list the ones it does not know. | **Open.** Each one found is screened in the shim and gets a triangle line, as GFX-1 did. |
 | GFX-4 | Low | `gfxFingerprint` (`src/run-cache.ts:575`) | The run cache keys a graphics build by the shim's sources, the prefix path and its `.fetched` stamp, not by the archives' bytes. A prefix whose `libSDL3.a` or `libwgpu_native.a` is replaced without a new stamp keeps the cached binary linked against the old ones. | **Open.** Hashing the archives costs tens of megabytes a run. `scripts/fetch-gfx.sh` always writes a new install and stamp, so this needs a prefix edited by hand. |
-| GFX-5 | Low | `nishgfx_device_release` (`:658-665`), the callbacks' userdata (`:628-632`) | The device-lost and uncaptured-error callbacks hold the device struct, and `nishgfx_device_release` frees it after one round of events. wgpu-native keeps the device alive while any object made from it lives, so a buffer, pipeline or pass used after its device is released can fire a callback into freed memory. `nish-gfx.h` tells the program to release a device's objects first, a surface before its window and the instance last (`nish-gfx.h:141-143`, `:105`, `:92-93`); nothing enforces any of it. | **Open.** Untested: no check uses an object after its device. Counting a device's live objects, or giving the callbacks a block that release only disconnects, would close it. |
+| GFX-5 | Low | `nishgfx_device_release` (`:658-665`), the callbacks' userdata (`:628-632`) | The device-lost and uncaptured-error callbacks hold the device struct, and `nishgfx_device_release` frees it after one round of events. wgpu-native keeps the device alive while any object made from it lives, so a buffer, pipeline or pass used after its device is released can fire a callback into freed memory. `nish-gfx.h` tells the program to release a device's objects first, a surface before its window and the instance last (`nish-gfx.h:141-143`, `:105`, `:92-93`); nothing enforces any of it. In std/gpu, `GpuContext` closes its surface, device, adapter, instance and window in that order, and a handle opened with `using` after its context in one scope closes before it. But the compiler does not tie a handle to the context it was opened on: a function that opens a `GpuContext` with `using` and returns `createBuffer(gpu, …)` compiles, and its caller holds a `Buffer` whose device is released. | **Open.** Untested: no check uses an object after its device. Counting a device's live objects, or giving the callbacks a block that release only disconnects, would close it at the shim; a compiler rule that a handle opened from another's field may not outlive it would close it for std/gpu. |
+| GFX-6 | Low | `GpuContext.endFrame`, `GpuContext.lost` and the factories (`std/gpu/*.ts`), `nishgfx_device_lost` | A lost device is meant to reach a std/gpu program as an `Err` of kind `GPU_ERROR_DEVICE_LOST`, and every factory refuses to open on it. Nothing here loses a device, so neither path has run. | **Open.** Untested: lavapipe does not lose a device on request, and wgpu-native v29 has no call that forces a loss. |
 
 ## Trust model
 
@@ -149,6 +179,10 @@ answers.
 - "gfx: surface_create refuses a window on a video driver other than wayland, x11 or cocoa and reports why"
 - "gfx: nish c-import binds every function runtime/gfx/nish-gfx.h declares"
 - "gfx: a Nish program that calls nishgfx_instance_create links runtime/gfx/ with --link and gets an instance"
+- "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter or blend, and a 17th binding"
+- "gfx: examples/gfx/triangle.ts draws an indexed coloured triangle offscreen that matches its reference pixels"
+- "gfx: tests/gfx/errors.ts links and runs to its end"
+- `gfx: std/gpu answers "<line>"`, one check for each of the 53 lines of `GPU_ERROR_LINES"
 
 In section `security-scope`, "security-scope: refuses a file in no record's
 scope (std/net, runtime/gfx) and a listed file a record now covers" checks
