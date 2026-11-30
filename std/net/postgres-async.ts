@@ -2920,6 +2920,10 @@ const pgAsyncRead = async (
         want = 1
       }
     }
+    // Always false, since `want` is at most `room`; it proves the read's window below.
+    if (want < 0 || want > toI32(buf.length) - end) {
+      return pgAsyncLost(result, PG_ERR_FRAME, 0)
+    }
     const got: i32 = netRead(fd, buf, end, want)
     if (got === PG_ASYNC_AGAIN) {
       const waited: boolean = await readable(fd)
