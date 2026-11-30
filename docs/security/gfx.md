@@ -14,7 +14,7 @@ name functions instead, because S5 moved the lines after them.
 
 **Result.** No byte of SDL 3.4.20 or wgpu-native v29.0.1.1 is in the tree:
 `scripts/fetch-gfx.sh` downloads them and refuses any download whose sha256
-is not the one it pins. The review of the shim found six Low findings. One
+is not the one it pins. The review of the shim and of `nish/page/gpu` found six Low findings. One
 is fixed, and five are open ([Findings](#findings)).
 
 ## Scope
@@ -23,9 +23,12 @@ is fixed, and five are open ([Findings](#findings)).
 | --- | --- |
 | `runtime/gfx/nish-gfx.c` | The `nishgfx_*` functions: handles over wgpu-native's objects, the device's error ring, a window's event ring, the pipeline and bind group builders, the offscreen target and its readback |
 | `runtime/gfx/nish-gfx.h` | Their declarations, which `nish c-import` binds |
+| `runtime/page-gpu.mjs` | `nish/page/gpu` (WP89 S7): the host functions `std/gpu/web.ts` declares for a `--target wasm32` build, over the browser's WebGPU objects in `HostTable`s, the device's error queue, and `runGpu`, which opens the adapter and device before the program runs |
 
-Out of scope: SDL3 and wgpu-native themselves, the program's WGSL, and the
-GPU driver.
+Out of scope: SDL3 and wgpu-native themselves, the browser's WebGPU, the
+program's WGSL, and the GPU driver. `HostTable` and the loader are
+`runtime/page.mjs` and `src/interop-wasm.ts`, in
+[wasm-host.md](wasm-host.md).
 
 ## What reaches the shim from outside
 
@@ -96,6 +99,65 @@ Two properties are read from the code and no check fails without them:
 - A lost device answers `Err` of kind `GPU_ERROR_DEVICE_LOST` from
   `GpuContext.endFrame` and from every factory. No test loses a device, so
   this path is untested (GFX-6).
+
+## nish/page/gpu in the browser
+
+On wasm32 the shim's place is taken by `runtime/page-gpu.mjs`: a program
+built with `--target wasm32 --host std/gpu/web.ts` calls one host import per
+std/gpu call, and every WebGPU object stays on the page in a `HostTable`, so
+the module holds only small integers. What reaches these functions from
+outside the page's own code is the module: every handle, count, offset and
+window `[at, at + n)` into its memory is a number the module chose. A handle
+no table holds throws a `RangeError` (`HostTable#check`, WH-6), which inside
+an import stops the module. A window or size the page refuses queues a
+validation error, `nish/page/gpu: <why>`, that the program reads as std/gpu
+reads the shim's, and hands the browser nothing. The device's own errors are
+queued the same way, from the moment the host is made.
+
+Each bound below is pinned by a check in `tests/gfx/checks/web.js`, which
+drives the host functions over a stand-in device that records every call.
+Removing the bound fails the check whose string is in the third column; each
+was mutated out and its check failed.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| A buffer, texture or pipeline-attribute window `[at, at + n)` reads only inside the module's memory: an `at` or `n` that is negative, fractional or past its end is refused | `windowOf`, used by `writeBuffer`, `gpuTextureWrite`, `gpuPipelineCreate` | "gfx: nish/page/gpu refuses a buffer write whose window runs past the module's memory"; "gfx: nish/page/gpu refuses a pipeline whose attribute window runs past the module's memory, and makes one in range"; "gfx: nish/page/gpu writes a texture only with exactly its width x height x 4 bytes, inside module memory" |
+| A buffer write lands inside its buffer, at an offset that is a multiple of 4 | `writeBuffer` | "gfx: nish/page/gpu refuses a buffer write that reaches past the buffer's end or starts off a 4-byte boundary" |
+| An odd run of u16 is copied with one zero element after it, into a fresh array, and is refused when that padding reaches past the buffer | `writeBuffer` | "gfx: nish/page/gpu pads an odd run of u16 with a zero element and refuses one whose padding reaches past the buffer" |
+| The error queue keeps 16 errors, oldest first; one that finds it full is counted in `dropped` and stores nothing | `errorQueue` | "gfx: nish/page/gpu keeps 16 queued errors, oldest first, and counts the rest as dropped" |
+| A message is written as at most 255 UTF-8 bytes and a NUL, inside the window the program named | `gpuErrorNext` | "gfx: nish/page/gpu writes at most 255 bytes of a message and a NUL, inside its window" |
+| A device's uncaptured errors are queued by kind (validation, out of memory, internal) | `createGpuHost` | "gfx: nish/page/gpu queues a device's uncaptured errors by kind" |
+| A bind group takes 16 distinct bindings; binding one again replaces it, and a 17th answers -1 | `bind` | "gfx: nish/page/gpu refuses binding 17 in a bind group and rebinds a bound one" |
+| No bind group is opened, or set on a pass, past index 3 | `gpuBindGroupCreate`, `gpuPassSetBindGroup` | "gfx: nish/page/gpu opens no bind group past index 3"; "gfx: nish/page/gpu refuses a vertex or index range past its buffer, an unknown index format and a bind group index past 3" |
+| The page's one canvas is opened by one window at a time, and a width of 0 opens nothing (std/gpu refuses a height of 0 before the call) | `gpuWindowOpen`, `gpuWindowClose` | "gfx: nish/page/gpu opens its one canvas once at a time, for sides above 0" |
+| A canvas is configured only in a format std/gpu names | `gpuSurfaceConfigure` | "gfx: nish/page/gpu configures no canvas in a format std/gpu does not name" |
+| A buffer has a size above 0 and a multiple of 4, and its use is only vertex, index, uniform and copy-dst | `gpuBufferCreate` | "gfx: nish/page/gpu creates no buffer of size 0 or off a multiple of 4, and grants only vertex, index, uniform and copy-dst use" |
+| A pipeline takes at most 16 attributes, a known target format, topology and vertex format, a blend of 0 or 1, a stride a multiple of 4 and at most 2048, non-empty entry points, attributes inside their stride and locations up to 15 | `gpuPipelineCreate` | `gfx: nish/page/gpu refuses a pipeline with <why>`, one check for each of "more than 16 attributes", "an unknown target format", "an unknown topology", "a blend other than 0 or 1", "a stride off a multiple of 4", "a stride past 2048", "an empty entry point", "an unknown vertex format", "an attribute read past its stride" and "a location past 15" |
+| A texture write is exactly `width * height * 4` bytes; a texture has no side of 0; a sampler filter is nearest or linear | `gpuTextureWrite`, `gpuTextureCreate`, `gpuSamplerCreate` | "gfx: nish/page/gpu writes a texture only with exactly its width x height x 4 bytes, inside module memory"; "gfx: nish/page/gpu creates no texture with a side of 0"; "gfx: nish/page/gpu creates no sampler with a filter std/gpu does not name" |
+| A vertex or index range lies inside its buffer, and an index format is u16 or u32 | `gpuPassSetVertexBuffer`, `gpuPassSetIndexBuffer` | "gfx: nish/page/gpu refuses a vertex or index range past its buffer, an unknown index format and a bind group index past 3" |
+| A handle no table holds throws a `RangeError` instead of reaching the browser as `undefined` | `opt`, over `HostTable#get` | "gfx: nish/page/gpu throws a RangeError for a handle no table holds" |
+| Releasing a buffer destroys it; the device belongs to the page, so `gpuDeviceRelease` takes the handle and leaves the device to `runGpu`'s `close` | `gpuBufferDestroy`, `gpuDeviceRelease` | "gfx: nish/page/gpu destroys a buffer on release and leaves the device to the page" |
+| A 0 handle, std/gpu's "none", answers 0 and calls nothing | `opt` and each host function | "gfx: nish/page/gpu answers 0 for a 0 handle" |
+
+Two guards are read from the code, because a later guard refuses the same
+input and no check fails without them alone. `gpuErrorNext` writes a
+message only when its window holds at least one byte (`n > 0`); without it,
+the write into a zero-length subarray is a no-op. `gpuPipelineCreate`
+refuses an attribute word count off a multiple of 3; without it, the word
+left over is `undefined` and the vertex-format check refuses it ("gfx:
+nish/page/gpu refuses a pipeline with a word count off a multiple of 3"
+passes either way).
+
+The page draws in headless Chromium: "gfx: the browser triangle runs to 0
+over nish/page/gpu with no device error" and the pixel checks after it build
+`tests/gfx/web-triangle.ts` for wasm32 and compare its frame with
+`examples/gfx/triangle.ts`'s reference pixels (`tests/gfx/chromium.js`). In
+a container, Chromium's SwiftShader adapter loses the device as soon as a real
+canvas or `OffscreenCanvas` context is configured ("A valid external
+Instance reference no longer exists"), so the harness hands `runGpu` a
+stand-in canvas whose context presents into a texture the page owns. Every
+host function runs as it does on a page; `GPUCanvasContext` itself is not
+reached by any check.
 
 ## Findings
 
@@ -183,6 +245,11 @@ answers.
 - "gfx: examples/gfx/triangle.ts draws an indexed coloured triangle offscreen that matches its reference pixels"
 - "gfx: tests/gfx/errors.ts links and runs to its end"
 - `gfx: std/gpu answers "<line>"`, one check for each of the 53 lines of `GPU_ERROR_LINES"
+
+`tests/gfx/checks/web.js` adds the checks the [nish/page/gpu
+section](#nishpagegpu-in-the-browser) names, and "gfx: an i64 host import (a
+BigInt per call) costs less than a ring command, scaled by the i32 import
+measured beside it".
 
 In section `security-scope`, "security-scope: refuses a file in no record's
 scope (std/net, runtime/gfx) and a listed file a record now covers" checks

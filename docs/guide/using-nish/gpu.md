@@ -34,7 +34,8 @@ bash scripts/fetch-gfx.sh
 NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish examples/gfx/triangle.ts --link build/triangle
 ```
 
-Only native builds draw: a `wasm`, `wasm-host` or `wasi` build of a program
+A `--target wasm32` build draws too, in a web page, over the browser's own
+WebGPU: see [In the browser](#in-the-browser). A `wasi` build of a program
 that imports `nish/gpu` is refused.
 
 ## Opening a GPU
@@ -216,3 +217,56 @@ new one.
 `nish/gpu` does not stop a handle from outliving the context it was opened on
 — a function can return a buffer opened on a context it then closes — so open
 each one with `using` in the context's block, as the examples do.
+
+## In the browser
+
+A program built for `--target wasm32` with `--host std/gpu/web.ts` draws in a
+web page. The same `nish/gpu` calls reach the browser's WebGPU through one
+host import each; every GPU object stays on the page, and the module holds
+only a number that names it. Pass the flag by hand: without it, the wasm32
+build of `nish/gpu` is refused.
+
+```bash
+nish main.ts --target wasm32 --host std/gpu/web.ts --emit-dts out/main.d.ts -o out/
+bash scripts/build.sh out/*.ll runtime/runtime-wasm.c -o out/main.wasm --profile wasm-host
+```
+
+The page runs it with `runGpu` from `nish/page/gpu`, which requests the
+adapter and the device first (a program cannot wait for them), loads the
+module with its host functions, calls the export you name, and waits for the
+device to finish what the call submitted:
+
+```js
+import { runGpu } from "nish/page/gpu";
+import { load } from "./out/main.mjs";
+
+const bytes = await (await fetch("./out/main.wasm")).arrayBuffer();
+const run = await runGpu(load, bytes, { canvas: document.querySelector("canvas"), entry: "run" });
+console.log(run.result, run.host.errors.entries);
+run.close(); // destroys the device, once the page is done with the canvas
+```
+
+`openGpu` opens the page's one canvas, sized to the width and height it is
+given, and `endFrame` presents into it. A page has differences from a native
+build:
+
+- The entry is an exported `(): i32` function the page calls, not `main`: a
+  page module has no `argv` and no console.
+- `openGpu` opens the canvas `runGpu` was given, one at a time; with no
+  canvas it answers a context that is not `ready()`. `openOffscreenGpu`
+  draws offscreen, but a target's `read` answers a `GPU_ERROR_USAGE` `Err`:
+  the browser answers a readback after the call has returned, so the page
+  reads its canvas back itself.
+- With no adapter (a browser without WebGPU, or one that refused), the
+  context is `lost()`, and every factory refuses.
+- `nish/page/gpu` checks what the module hands it as the shim does natively:
+  a buffer write past its buffer or the module's memory, a pipeline with an
+  unknown format, a binding past the 16th. Each is refused before the
+  browser sees it, and `endFrame` answers it as a `GPU_ERROR_VALIDATION`
+  whose message starts `nish/page/gpu:`. At most 16 errors are queued; the
+  rest are counted in `run.host.errors.dropped`.
+- WebGPU needs a secure context: serve the page from `https://` or
+  `http://localhost`.
+
+`tests/gfx/web-triangle.ts` is `examples/gfx/triangle.ts`'s draw written as
+such a page program.

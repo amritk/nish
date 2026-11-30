@@ -1,0 +1,309 @@
+// Runs a wasm module built with `--target wasm32 --host std/gpu/web.ts` in
+// headless Chromium over runtime/page-gpu.mjs and reads back the frame it
+// presented (WP89 S7). WebGPU comes from SwiftShader, Chromium's CPU adapter, so a
+// runner with no GPU draws too. The browser is driven over the DevTools
+// protocol with Node's own WebSocket, so the check needs no package: CI's
+// ubuntu and macOS images ship Google Chrome, and NISH_CHROMIUM names
+// another binary. The page is served from http://127.0.0.1, a secure
+// context, which WebGPU requires.
+//
+// `readCanvas` is the export later stages import. Run as a script,
+// `node tests/gfx/chromium.js <dir> [entry]` prints its answer as JSON, so a
+// synchronous check in tests/gfx/checks/ can spawn it.
+import fs from "node:fs"
+import http from "node:http"
+import os from "node:os"
+import path from "node:path"
+import { spawn, spawnSync } from "node:child_process"
+import { pathToFileURL } from "node:url"
+
+const ROOT = path.resolve(import.meta.dirname, "..", "..")
+
+/** The flags that give a headless Chromium a WebGPU adapter with no GPU. */
+export const WEBGPU_FLAGS = [
+  "--enable-unsafe-webgpu",
+  "--enable-features=Vulkan",
+  "--use-webgpu-adapter=swiftshader",
+]
+
+/** Where a Chromium may be, in the order they are tried after NISH_CHROMIUM. */
+const CANDIDATES = [
+  "google-chrome",
+  "google-chrome-stable",
+  "chromium",
+  "chromium-browser",
+  "/opt/pw-browsers/chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+]
+
+/** The Chromium binary to run, or null when none is installed. */
+export const findChromium = () => {
+  const named = process.env.NISH_CHROMIUM
+  if (named) {
+    return fs.existsSync(named) ? named : null
+  }
+  for (const c of CANDIDATES) {
+    if (path.isAbsolute(c)) {
+      if (fs.existsSync(c)) {
+        return c
+      }
+      continue
+    }
+    const found = spawnSync("sh", ["-c", `command -v ${c}`], { encoding: "utf8" })
+    if (found.status === 0 && found.stdout.trim() !== "") {
+      return found.stdout.trim()
+    }
+  }
+  return null
+}
+
+const TYPES = {
+  ".html": "text/html",
+  ".mjs": "text/javascript",
+  ".js": "text/javascript",
+  ".wasm": "application/wasm",
+  ".json": "application/json",
+}
+
+/**
+ * The page: loads `/app/main.wasm` over `/app/main.mjs`, runs `entry`, and
+ * reads the frame back into `window.__done`. The program draws into a
+ * stand-in canvas whose `webgpu` context presents into a texture the page
+ * owns: in a container, Chromium's SwiftShader loses the device as soon as a
+ * real canvas context is configured ("A valid external Instance reference no
+ * longer exists"), while offscreen textures draw and map. The stand-in takes
+ * the calls runtime/page-gpu.mjs makes on a canvas (`width`, `height`,
+ * `setAttribute`, `getContext("webgpu")`, `configure`, `getCurrentTexture`),
+ * so every host function runs as it does on a page.
+ */
+const pageOf = (entry, side) => `<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+import { runGpu } from "/runtime/page-gpu.mjs";
+import { load } from "/app/main.mjs";
+const standIn = () => {
+  const frame = { texture: null, format: null };
+  const context = {
+    configure({ device, format }) {
+      if (frame.texture !== null) frame.texture.destroy();
+      frame.format = format;
+      frame.texture = device.createTexture({
+        size: [canvas.width, canvas.height],
+        format,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      });
+      frame.device = device;
+    },
+    getCurrentTexture: () => frame.texture,
+  };
+  const canvas = {
+    width: ${side},
+    height: ${side},
+    label: "",
+    setAttribute(name, value) { if (name === "aria-label") canvas.label = value; },
+    getContext: (kind) => (kind === "webgpu" ? context : null),
+  };
+  return { canvas, frame };
+};
+const readFrame = async ({ texture, format, device }) => {
+  const width = texture.width;
+  const height = texture.height;
+  const row = Math.ceil((width * 4) / 256) * 256;
+  const buffer = device.createBuffer({ size: row * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  const encoder = device.createCommandEncoder();
+  encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: row }, [width, height]);
+  device.queue.submit([encoder.finish()]);
+  await buffer.mapAsync(GPUMapMode.READ);
+  const bytes = new Uint8Array(buffer.getMappedRange());
+  const pixels = [];
+  const swap = format === "bgra8unorm";
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = y * row + x * 4;
+      pixels.push(swap ? bytes[at + 2] : bytes[at], bytes[at + 1], swap ? bytes[at] : bytes[at + 2], bytes[at + 3]);
+    }
+  }
+  buffer.unmap();
+  return { width, height, pixels };
+};
+window.__done = (async () => {
+  const { canvas, frame } = standIn();
+  const bytes = await (await fetch("/app/main.wasm")).arrayBuffer();
+  const run = await runGpu(load, bytes, { canvas, entry: ${JSON.stringify(entry)} });
+  const errors = run.host.errors.entries.map((e) => ({ kind: e.kind, message: e.message }));
+  const adapter = run.device !== null;
+  const read = frame.texture === null ? { width: 0, height: 0, pixels: [] } : await readFrame(frame);
+  run.close();
+  return { result: run.result, adapter, label: canvas.label, format: frame.format, ...read, errors };
+})().catch((error) => ({ error: String((error && error.stack) || error) }));
+</script>
+`
+
+/** Serves the page, `runtime/` and the files of `dir` on 127.0.0.1; answers the server and its origin. */
+const serve = async (dir, entry, side) => {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://127.0.0.1")
+    let file = null
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      res.writeHead(200, { "content-type": "text/html" })
+      res.end(pageOf(entry, side))
+      return
+    }
+    const name = path.basename(url.pathname)
+    if (url.pathname === `/runtime/${name}`) {
+      file = path.join(ROOT, "runtime", name)
+    }
+    if (url.pathname === `/app/${name}`) {
+      file = path.join(dir, name)
+    }
+    if (file === null || !fs.existsSync(file)) {
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" })
+    res.end(fs.readFileSync(file))
+  })
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+  return { server, origin: `http://127.0.0.1:${server.address().port}` }
+}
+
+/** A DevTools connection: `send(method, params, sessionId)` answers the result, `once(event)` the next event of that name. */
+const connect = async (url) => {
+  const socket = new WebSocket(url)
+  await new Promise((resolve, reject) => {
+    socket.addEventListener("open", resolve, { once: true })
+    socket.addEventListener("error", () => reject(new Error(`DevTools did not answer at ${url}`)), {
+      once: true,
+    })
+  })
+  let next = 1
+  const pending = new Map()
+  const waiting = new Map()
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data)
+    if (message.id !== undefined && pending.has(message.id)) {
+      const { resolve, reject } = pending.get(message.id)
+      pending.delete(message.id)
+      if (message.error) {
+        reject(new Error(`${message.error.message}`))
+      } else {
+        resolve(message.result)
+      }
+    } else if (message.method !== undefined && waiting.has(message.method)) {
+      const resolve = waiting.get(message.method)
+      waiting.delete(message.method)
+      resolve(message.params)
+    }
+  })
+  return {
+    send: (method, params = {}, sessionId = undefined) =>
+      new Promise((resolve, reject) => {
+        const id = next++
+        pending.set(id, { resolve, reject })
+        socket.send(
+          JSON.stringify(sessionId === undefined ? { id, method, params } : { id, method, params, sessionId })
+        )
+      }),
+    once: (method) => new Promise((resolve) => waiting.set(method, resolve)),
+    close: () => socket.close(),
+  }
+}
+
+/**
+ * Runs `dir/main.wasm` (over the loader `dir/main.mjs` that `nish
+ * --emit-dts` wrote) on a `side` x `side` canvas in headless Chromium, calls
+ * `entry` through runtime/page-gpu.mjs's `runGpu`, and reads the frame
+ * back. Answers `{ result, adapter, label, format, width, height, pixels, errors }`
+ * (pixels as RGBA bytes, row by row), `{ skip }` when no Chromium is
+ * installed, or `{ error }`.
+ */
+export const readCanvas = async ({
+  dir,
+  entry = "run",
+  side = 32,
+  timeoutMs = 60000,
+  chromium = findChromium(),
+}) => {
+  if (chromium === null) {
+    return { skip: "no Chromium found (NISH_CHROMIUM, google-chrome or chromium)" }
+  }
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "nish-chromium-"))
+  const { server, origin } = await serve(dir, entry, side)
+  const browser = spawn(
+    chromium,
+    [
+      "--headless=new",
+      "--no-sandbox",
+      "--no-first-run",
+      "--no-default-browser-check",
+      `--user-data-dir=${profile}`,
+      "--remote-debugging-port=0",
+      ...WEBGPU_FLAGS,
+      "about:blank",
+    ],
+    { stdio: ["ignore", "ignore", "pipe"] }
+  )
+  let timer = null
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Chromium did not finish in ${timeoutMs} ms`)), timeoutMs)
+    })
+    const work = (async () => {
+      const ws = await new Promise((resolve, reject) => {
+        let seen = ""
+        browser.stderr.on("data", (chunk) => {
+          seen += chunk
+          const m = /DevTools listening on (ws:\/\/\S+)/.exec(seen)
+          if (m) {
+            resolve(m[1])
+          }
+        })
+        browser.on("exit", (code) =>
+          reject(new Error(`Chromium exited (${code}) before DevTools listened: ${seen}`))
+        )
+      })
+      const cdp = await connect(ws)
+      try {
+        const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" })
+        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true })
+        await cdp.send("Page.enable", {}, sessionId)
+        const loaded = cdp.once("Page.loadEventFired")
+        await cdp.send("Page.navigate", { url: `${origin}/` }, sessionId)
+        await loaded
+        const answer = await cdp.send(
+          "Runtime.evaluate",
+          { expression: "window.__done", awaitPromise: true, returnByValue: true },
+          sessionId
+        )
+        if (answer.exceptionDetails) {
+          return { error: JSON.stringify(answer.exceptionDetails) }
+        }
+        return answer.result.value ?? { error: "the page set no answer" }
+      } finally {
+        cdp.close()
+      }
+    })()
+    return await Promise.race([work, timeout])
+  } catch (error) {
+    return { error: String(error?.message ?? error) }
+  } finally {
+    clearTimeout(timer)
+    const exited =
+      browser.exitCode !== null || browser.signalCode !== null
+        ? Promise.resolve()
+        : new Promise((resolve) => browser.once("exit", resolve))
+    browser.kill("SIGKILL")
+    await exited
+    server.close()
+    // Chromium's helper processes can still be writing the profile.
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  }
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [dir, entry = "run"] = process.argv.slice(2)
+  const answer = await readCanvas({ dir: path.resolve(dir), entry })
+  process.stdout.write(`${JSON.stringify(answer)}\n`)
+  process.exit(0)
+}

@@ -46868,6 +46868,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/gfx/nish-gfx.h",
         "runtime/gfx/nish-gfx.overrides.json",
         "tests/gfx/triangle.c",
+        // tests/gfx.js imports tests/gfx/checks/*.js by reading the directory.
+        "tests/gfx/checks/web.js",
+        "tests/gfx/chromium.js",
+        "tests/gfx/web-triangle.ts",
+        "runtime/page-gpu.mjs",
+        "runtime/page.mjs",
+        "runtime/runtime-wasm.c",
+        "std/gpu/web.ts",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -46882,6 +46890,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/gfx/nish-gfx.h",
         "runtime/gfx/nish-gfx.overrides.json",
         "tests/gfx/triangle.c",
+        // tests/gfx.js imports tests/gfx/checks/*.js by reading the directory.
+        "tests/gfx/checks/web.js",
+        "tests/gfx/chromium.js",
+        "tests/gfx/web-triangle.ts",
+        "runtime/page-gpu.mjs",
+        "runtime/page.mjs",
+        "runtime/runtime-wasm.c",
+        "std/gpu/web.ts",
       ],
     },
   }

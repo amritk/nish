@@ -23,6 +23,7 @@
  * The bodies below are TypeScript's, never compiled: a `--host` file is read
  * for its exported signatures only.
  */
+// biome-ignore-all lint/plugin: a host module's functions are read from `export function` declarations (docs/LANGUAGE.md, "Host modules")
 
 /** The page's `navigator.gpu`. */
 export type GpuHostInstance = HostHandle<"GPU">
@@ -86,7 +87,8 @@ export function gpuDevice(adapter: GpuHostAdapter): GpuHostDevice {
 }
 
 /**
- * Drops the page's hold on a device and destroys it.
+ * Drops the program's hold on a device. The page requested it and destroys it
+ * once it has read the canvas back.
  *
  * @param device the device
  */
@@ -197,7 +199,8 @@ export function gpuSurfaceFormat(surface: GpuHostSurface): u32 {
 }
 
 /**
- * Unconfigures the context and drops the page's hold on it.
+ * Drops the program's hold on a context. The canvas keeps the last frame it
+ * showed.
  *
  * @param surface the context
  */

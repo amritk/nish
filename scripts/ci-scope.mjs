@@ -266,11 +266,13 @@ export const LANES = [
     // Run 45857452100's row, 4.5 minutes.
     minutes: 4.5,
     // The one job that links SDL's Cocoa driver and wgpu-native's Metal
-    // backend, so a pull request that changes the gfx runtime or the link
-    // recipe still runs it.
+    // backend, and draws in macOS's Chrome, so a pull request that changes
+    // the gfx runtime, std/gpu, nish/page/gpu or the link recipe still runs it.
     pullRequests: false,
     pullRequestPaths: [
       "runtime/gfx/**",
+      "runtime/page-gpu.mjs",
+      "std/gpu/**",
       "scripts/build.sh",
       "scripts/fetch-gfx.sh",
       "tests/gfx/**",
