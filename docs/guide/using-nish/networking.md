@@ -419,6 +419,58 @@ export const main = (): i32 => {
 };
 ```
 
+A handler that serves names its routes with `router.addRoute(method,
+pattern)`, which answers a `RouteHandle`, a value only the router makes, and
+takes each request with `h.take()`, which answers `null` when none is ready.
+A request's `route` is an `i32`, the route's index: it equals the `id` of the
+handle `addRoute` answered for the route it matched, so the program compares
+the two:
+
+<!-- nish:ok -->
+```ts
+import { HandlerLimits, openHttpHandler } from "nish/net/handler";
+import { RouterLimits, routerChecked } from "nish/net/router";
+import { netClose, tcpListen } from "nish:net";
+
+export const main = (): i32 => {
+  const made = routerChecked(new RouterLimits());
+  if (made.isErr()) {
+    return 1;
+  }
+  const router = made.value;
+  const hello = router.addRoute("GET", "/hello");
+  const listener = tcpListen("127.0.0.1", 0, 16);
+  if (listener < 0) {
+    return 1;
+  }
+  const opened = openHttpHandler(new HandlerLimits(), listener, router);
+  if (opened.isErr()) {
+    netClose(listener);
+    return 1;
+  }
+  const h = opened.value;
+  h.wait(0);
+  let r = h.take();
+  while (r !== null) {
+    if (r.route === hello.id) {
+      h.empty(r, 204);
+    } else {
+      h.refuse(r);
+    }
+    r = h.take();
+  }
+  h.drain();
+  netClose(listener);
+  return 0;
+};
+```
+
+The handler's answer methods answer `HANDLER_REFUSED` for a call they
+cannot make, such as a second answer to one request, and their `try` twins
+an `Err` with the reason; for an index the route lacks, the request's
+`param` answers `HANDLER_ABSENT`, `paramDecimal` -1 and `paramIs` `false`.
+[Your first API server](api-server.md) walks through a whole one.
+
 ### Taking events in batches: `pollWaitBatch`
 
 A busy ring server wakes once per event if its loop waits with `pollWait`:

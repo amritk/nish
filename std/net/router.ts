@@ -119,6 +119,46 @@ const ROUTER_PARAM: i32 = 1
 const ROUTER_WILD: i32 = 2
 
 /**
+ * One node of a `Router`'s tree. A record, so the tree is one array and a
+ * node index is checked against one length, whichever field it reads.
+ */
+interface RouterNode {
+  /** Its first literal child, or -1; siblings chain through `nextSibling`. */
+  firstChild: i32
+  /** The next literal child of its parent, or -1. */
+  nextSibling: i32
+  /** Its literal label, `labels[labelStart .. labelEnd)`; empty for a parameter or `*` node. */
+  labelStart: i32
+  labelEnd: i32
+  /** Its parameter child, or -1; one per node, since names take no part in matching. */
+  paramChild: i32
+  /** Its `*` child, or -1. */
+  wildChild: i32
+  /** The first route ending here, or -1; routes chain through `RouterRoute.next`. */
+  firstEndpoint: i32
+}
+
+/** One route of a `Router`, a record for the same reason as `RouterNode`. */
+interface RouterRoute {
+  /** Its method's index into `methodStart`. */
+  method: i32
+  /** The next route ending at its node, or -1. */
+  next: i32
+  /** Its parameter pairs. */
+  params: i32
+  /** Its path, `staticPaths[pathStart .. pathEnd)`, and the hash of its method and path; zeros unless it is static. */
+  pathStart: i32
+  pathEnd: i32
+  hash: u32
+}
+
+/** A `[start, end)` range of the target: one segment's span, or one pair `match` found. */
+interface RouterSpan {
+  start: i32
+  end: i32
+}
+
+/**
  * What a `Router` holds and refuses past. Each field has a default a server
  * can use as it is; the constructor panics on a value no table could work with, and
  * `routerChecked` refuses one.
@@ -137,11 +177,30 @@ export class RouterLimits {
 }
 
 /**
+ * What only this module can make, so only `Router` builds a `RouteHandle`:
+ * it is not exported, and its method keeps an object literal from standing
+ * in for one, so `new RouteHandle(...)` elsewhere is refused at build time
+ * (`tests/link/net_router_handle_` `forged`, `sealed`, `shaped`, `lookalike`).
+ * It stands in for a private constructor, which Nish accepts and ignores.
+ */
+class RouteSeal {
+  /**
+   * Nothing: the method is what makes `new` the one way to build a seal.
+   * @returns 0
+   */
+  sealed(): i32 {
+    return 0
+  }
+}
+
+/**
  * A route `Router.addRoute` named, which `Router.use`, `Router.paramCount`
  * and `HttpServer.streamBody` take: a bare index is no handle, so a route the
- * program never named is refused at build time. `id` is what `match` answers
- * for the route, or the negative `ROUTER_*` code `addRoute` answered instead.
- * A handle answers only for the router that made it; any other router binds
+ * program never named is refused at build time. Only `Router` makes one —
+ * `addRoute`, `notFound` and `methodNotAllowed` — since its constructor takes
+ * a seal no other module can build. `id` is what `match` answers for the
+ * route, or the negative `ROUTER_*` code `addRoute` answered instead. A
+ * handle answers only for the router that made it; any other router binds
  * nothing to it and counts no parameters for it.
  */
 export class RouteHandle {
@@ -151,12 +210,13 @@ export class RouteHandle {
   readonly id: i32
 
   /**
-   * Names `id` in `router`; a program takes its handles from `Router.addRoute`,
-   * and a handle made here for an index the table does not hold binds nothing.
+   * Names `id` in `router`; only `Router` calls it, since no other module can
+   * make `_seal`, so a program takes its handles from `Router.addRoute`.
+   * @param _seal the seal only this module makes
    * @param router the router whose table holds the route
    * @param id the route's index, or a negative `ROUTER_*` code
    */
-  constructor(router: Router, id: i32) {
+  constructor(_seal: RouteSeal, router: Router, id: i32) {
     this.router = router
     this.id = id
   }
@@ -169,25 +229,12 @@ export class RouteHandle {
  */
 export class Router {
   // References, then 32-bit fields: the order the layout packs without padding.
-  /** Per node: its first literal child, or -1; siblings chain through `nextSibling`. */
-  private firstChild: i32[]
-  /** Per node: the next literal child of its parent, or -1. */
-  private nextSibling: i32[]
-  /** Per node: its literal label, `labels[labelStart .. labelEnd)`; empty for a parameter or `*` node. */
-  private labelStart: i32[]
-  private labelEnd: i32[]
-  /** Per node: its parameter child, or -1; one per node, since names take no part in matching. */
-  private paramChild: i32[]
-  /** Per node: its `*` child, or -1. */
-  private wildChild: i32[]
-  /** Per node: the first route ending there, or -1; routes chain through `endpointNext`. */
-  private firstEndpoint: i32[]
+  /** The tree, the root at 0. */
+  private nodes: RouterNode[]
   /** Every literal label, back to back. */
   private labels: u8[]
-  /** Per route: its method's index into `methodStart`, the next route ending at its node, and its parameter pairs. */
-  private routeMethod: i32[]
-  private endpointNext: i32[]
-  private routeParams: i32[]
+  /** The routes, in the order `add` took them. */
+  private routeList: RouterRoute[]
   /** Per route: the steps `use` bound to it, bit `s` for step `s`. */
   private routeSteps: i32[]
   /**
@@ -196,10 +243,6 @@ export class Router {
    * within `ROUTER_PROBES` slots of the one its hash names.
    */
   private staticSlots: i32[]
-  /** Per route: the hash of its method and path, and its path `staticPaths[routePathStart .. routePathEnd)`; zeros unless it is static. */
-  private routeHash: u32[]
-  private routePathStart: i32[]
-  private routePathEnd: i32[]
   /** Every static route's path, back to back. */
   private staticPaths: u8[]
   /**
@@ -224,9 +267,8 @@ export class Router {
    */
   private methodKey: u64[]
   /** `match`'s scratch, sized by the constructor: each segment's span, then the pairs found so far. */
-  private segStart: i32[]
-  private segEnd: i32[]
-  private found: i32[]
+  private segs: RouterSpan[]
+  private found: RouterSpan[]
   /** `add`'s scratch: each pattern segment's kind and span in the pattern. */
   private patKind: i32[]
   private patStart: i32[]
@@ -286,22 +328,20 @@ export class Router {
     this.maxParams = limits.maxParams
     this.maxRoutes = limits.maxRoutes
     this.maxMethods = limits.maxMethods
-    this.firstChild = [-1]
-    this.nextSibling = [-1]
-    this.labelStart = [0]
-    this.labelEnd = [0]
-    this.paramChild = [-1]
-    this.wildChild = [-1]
-    this.firstEndpoint = [-1]
+    const root: RouterNode = {
+      firstChild: ROUTER_NONE,
+      nextSibling: ROUTER_NONE,
+      labelStart: toI32(0),
+      labelEnd: toI32(0),
+      paramChild: ROUTER_NONE,
+      wildChild: ROUTER_NONE,
+      firstEndpoint: ROUTER_NONE,
+    }
+    this.nodes = [root]
     this.labels = []
-    this.routeMethod = []
-    this.endpointNext = []
-    this.routeParams = []
+    this.routeList = []
     this.routeSteps = []
     this.staticSlots = [-1, -1, -1, -1, -1, -1, -1, -1]
-    this.routeHash = []
-    this.routePathStart = []
-    this.routePathEnd = []
     this.staticPaths = []
     this.methodBytes = []
     this.methodStart = []
@@ -317,11 +357,18 @@ export class Router {
     if (maxParams < 0 || maxParams > 256) {
       maxParams = 0
     }
-    const keep: u16 = toU16(maxSegments + 1)
     const segments: u16 = toU16(maxSegments)
-    this.segStart = new Array<i32>(keep)
-    this.segEnd = new Array<i32>(keep)
-    this.found = new Array<i32>(toU16(maxParams + maxParams))
+    // A span per segment and one past them, and a pair per parameter.
+    this.segs = []
+    for (let k: i32 = 0; k <= maxSegments; k++) {
+      const span: RouterSpan = { start: toI32(0), end: toI32(0) }
+      this.segs.push(span)
+    }
+    this.found = []
+    for (let k: i32 = 0; k < maxParams; k++) {
+      const pair: RouterSpan = { start: toI32(0), end: toI32(0) }
+      this.found.push(pair)
+    }
     this.patKind = new Array<i32>(segments)
     this.patStart = new Array<i32>(segments)
     this.patEnd = new Array<i32>(segments)
@@ -329,7 +376,7 @@ export class Router {
 
   /** How many routes the table holds; the next `add` answers this index. */
   private routes(): i32 {
-    return toI32(this.routeMethod.length)
+    return toI32(this.routeList.length)
   }
 
   /**
@@ -337,7 +384,7 @@ export class Router {
    * @returns the node count, which grows only as `add` makes new segments
    */
   nodeCount(): i32 {
-    return toI32(this.firstChild.length)
+    return toI32(this.nodes.length)
   }
 
   /**
@@ -359,8 +406,8 @@ export class Router {
    * @returns how many pairs `match` writes to `params` for that route, or -1 for a route the table does not hold
    */
   tryParamCount(route: i32): i32 {
-    if (route >= 0 && route < this.routes() && route < toI32(this.routeParams.length)) {
-      return this.routeParams[route]
+    if (route >= 0 && route < toI32(this.routeList.length)) {
+      return this.routeList[route].params
     }
     return -1
   }
@@ -442,7 +489,7 @@ export class Router {
    * @returns a handle whose `id` is `ROUTER_NOT_FOUND`
    */
   notFound(): RouteHandle {
-    return new RouteHandle(this, ROUTER_NOT_FOUND)
+    return new RouteHandle(new RouteSeal(), this, ROUTER_NOT_FOUND)
   }
 
   /**
@@ -451,7 +498,7 @@ export class Router {
    * @returns a handle whose `id` is `ROUTER_METHOD_NOT_ALLOWED`
    */
   methodNotAllowed(): RouteHandle {
-    return new RouteHandle(this, ROUTER_METHOD_NOT_ALLOWED)
+    return new RouteHandle(new RouteSeal(), this, ROUTER_METHOD_NOT_ALLOWED)
   }
 
   /**
@@ -475,7 +522,7 @@ export class Router {
    * @returns the route's handle, whose `id` is negative when the pattern was refused
    */
   addRoute(method: string, pattern: string): RouteHandle {
-    return new RouteHandle(this, this.add(method, pattern))
+    return new RouteHandle(new RouteSeal(), this, this.add(method, pattern))
   }
 
   /**
@@ -530,13 +577,13 @@ export class Router {
       depth += 1
     }
     const known: i32 = this.methodIndex(method)
-    if (node >= 0 && node < toI32(this.firstEndpoint.length) && known >= 0) {
-      let e: i32 = this.firstEndpoint[node]
-      while (e >= 0 && e < toI32(this.endpointNext.length) && e < toI32(this.routeMethod.length)) {
-        if (this.routeMethod[e] === known) {
+    if (node >= 0 && node < toI32(this.nodes.length) && known >= 0) {
+      let e: i32 = this.nodes[node].firstEndpoint
+      while (e >= 0 && e < toI32(this.routeList.length)) {
+        if (this.routeList[e].method === known) {
           return ROUTER_DUPLICATE
         }
-        e = this.endpointNext[e]
+        e = this.routeList[e].next
       }
     }
     if (this.routes() >= this.maxRoutes || (known < 0 && toI32(this.methodStart.length) >= this.maxMethods)) {
@@ -567,21 +614,18 @@ export class Router {
     }
     // Never true: `childFor` and `addChild` answer a node the tree holds. The
     // test is what proves the endpoint reads below.
-    if (node < 0 || node >= toI32(this.firstEndpoint.length)) {
+    if (node < 0 || node >= toI32(this.nodes.length)) {
       return ROUTER_FULL
     }
     const route: i32 = this.routes()
     // The new route heads its node's endpoints; its next is the old head.
-    const head: i32 = this.firstEndpoint[node]
-    this.firstEndpoint[node] = route
-    this.routeMethod.push(methodId)
-    this.routeParams.push(params)
+    const head: i32 = this.nodes[node].firstEndpoint
+    this.nodes[node].firstEndpoint = route
     this.routeSteps.push(toI32(0))
-    this.endpointNext.push(head)
     if (count > this.deepest) {
       this.deepest = count
     }
-    this.routePathStart.push(toI32(this.staticPaths.length))
+    const pathStart: i32 = toI32(this.staticPaths.length)
     let hash: u32 = routerHashOf(methodId)
     if (params === 0) {
       for (let k: i32 = 0; k < length; k++) {
@@ -590,8 +634,15 @@ export class Router {
         hash = routerHashWith(hash, c)
       }
     }
-    this.routePathEnd.push(toI32(this.staticPaths.length))
-    this.routeHash.push(hash)
+    const entry: RouterRoute = {
+      method: methodId,
+      next: head,
+      params: params,
+      pathStart: pathStart,
+      pathEnd: toI32(this.staticPaths.length),
+      hash: hash,
+    }
+    this.routeList.push(entry)
     if (params === 0) {
       const held: i32 = statics + 1
       this.statics = held
@@ -623,8 +674,8 @@ export class Router {
     }
     this.staticSlots = table
     this.staticHeld = 0
-    for (let r: i32 = 0; r < this.routes() && r < toI32(this.routeParams.length); r++) {
-      if (this.routeParams[r] === 0) {
+    for (let r: i32 = 0; r < toI32(this.routeList.length); r++) {
+      if (this.routeList[r].params === 0) {
         this.fileStatic(r)
       }
     }
@@ -636,11 +687,11 @@ export class Router {
    * holds every route, so one the table lacks is still answered.
    */
   private fileStatic(route: i32): void {
-    if (route < 0 || route >= toI32(this.routeHash.length)) {
+    if (route < 0 || route >= toI32(this.routeList.length)) {
       return
     }
     const mask: i32 = toI32(this.staticSlots.length) - 1
-    let slot: i32 = routerSlot(this.routeHash[route], mask)
+    let slot: i32 = routerSlot(this.routeList[route].hash, mask)
     for (let probe: i32 = 0; probe < ROUTER_PROBES; probe++) {
       // Never true, the mask keeping the slot inside the table; the test is the
       // proof the reads need.
@@ -733,18 +784,16 @@ export class Router {
       k >= toI32(this.patStart.length) ||
       k >= toI32(this.patEnd.length) ||
       node < 0 ||
-      node >= toI32(this.firstChild.length) ||
-      node >= toI32(this.paramChild.length) ||
-      node >= toI32(this.wildChild.length)
+      node >= toI32(this.nodes.length)
     ) {
       return -1
     }
     const kind: i32 = this.patKind[k]
     if (kind === ROUTER_PARAM) {
-      return this.paramChild[node]
+      return this.nodes[node].paramChild
     }
     if (kind === ROUTER_WILD) {
-      return this.wildChild[node]
+      return this.nodes[node].wildChild
     }
     const start: i32 = this.patStart[k]
     const end: i32 = this.patEnd[k]
@@ -753,15 +802,10 @@ export class Router {
       return -1
     }
     const length: i32 = end - start
-    let c: i32 = this.firstChild[node]
-    while (
-      c >= 0 &&
-      c < toI32(this.nextSibling.length) &&
-      c < toI32(this.labelStart.length) &&
-      c < toI32(this.labelEnd.length)
-    ) {
-      const at: i32 = this.labelStart[c]
-      const last: i32 = this.labelEnd[c]
+    let c: i32 = this.nodes[node].firstChild
+    while (c >= 0 && c < toI32(this.nodes.length)) {
+      const at: i32 = this.nodes[c].labelStart
+      const last: i32 = this.nodes[c].labelEnd
       if (
         at >= 0 &&
         last >= 0 &&
@@ -770,7 +814,7 @@ export class Router {
       ) {
         return c
       }
-      c = this.nextSibling[c]
+      c = this.nodes[c].nextSibling
     }
     return -1
   }
@@ -784,9 +828,7 @@ export class Router {
       k >= toI32(this.patStart.length) ||
       k >= toI32(this.patEnd.length) ||
       node < 0 ||
-      node >= toI32(this.firstChild.length) ||
-      node >= toI32(this.paramChild.length) ||
-      node >= toI32(this.wildChild.length)
+      node >= toI32(this.nodes.length)
     ) {
       return -1
     }
@@ -796,30 +838,33 @@ export class Router {
     const end: i32 = this.patEnd[k]
     const at: i32 = toI32(this.labels.length)
     // The parent's link is written first, while `node` is known to be inside
-    // its arrays; a literal child goes first among its siblings, its next the
+    // the tree; a literal child goes first among its siblings, its next the
     // old first.
     let sibling: i32 = ROUTER_NONE
     if (kind === ROUTER_LITERAL) {
-      sibling = this.firstChild[node]
-      this.firstChild[node] = child
+      sibling = this.nodes[node].firstChild
+      this.nodes[node].firstChild = child
     } else if (kind === ROUTER_PARAM) {
-      this.paramChild[node] = child
+      this.nodes[node].paramChild = child
     } else {
-      this.wildChild[node] = child
+      this.nodes[node].wildChild = child
     }
-    this.firstChild.push(ROUTER_NONE)
-    this.nextSibling.push(sibling)
-    this.paramChild.push(ROUTER_NONE)
-    this.wildChild.push(ROUTER_NONE)
-    this.firstEndpoint.push(ROUTER_NONE)
-    this.labelStart.push(at)
     if (kind === ROUTER_LITERAL) {
       const n: i32 = toI32(pattern.length)
       for (let i: i32 = from; i >= 0 && i < end && i < n; i++) {
         this.labels.push(toU8(toI32(pattern.charCodeAt(i))))
       }
     }
-    this.labelEnd.push(toI32(this.labels.length))
+    const made: RouterNode = {
+      firstChild: ROUTER_NONE,
+      nextSibling: sibling,
+      labelStart: at,
+      labelEnd: toI32(this.labels.length),
+      paramChild: ROUTER_NONE,
+      wildChild: ROUTER_NONE,
+      firstEndpoint: ROUTER_NONE,
+    }
+    this.nodes.push(made)
     return child
   }
 
@@ -1045,16 +1090,16 @@ export class Router {
    * past the deepest route: no edge reads a span deeper than that.
    */
   private span(k: i32, keep: i32, start: i32, end: i32): void {
-    // `keep` is at most `maxSegments + 1`, the arrays' length, so the last
-    // two tests never decide; they are what proves the writes.
-    if (k < 0 || k >= keep || k >= toI32(this.segStart.length) || k >= toI32(this.segEnd.length)) {
+    // `keep` is at most `maxSegments + 1`, the spans' count, so the last test
+    // never decides; it is what proves the writes.
+    if (k < 0 || k >= keep || k >= toI32(this.segs.length)) {
       return
     }
-    this.segStart[k] = start
-    this.segEnd[k] = end
+    this.segs[k].start = start
+    this.segs[k].end = end
   }
 
-  /** The tree's answer for a path already split into `segStart`/`segEnd`: the walk and the pairs. */
+  /** The tree's answer for a path already split into `segs`: the walk and the pairs. */
   private answer(target: u8[], params: i32[]): i32 {
     this.foundCount = 0
     this.otherMethod = false
@@ -1071,8 +1116,14 @@ export class Router {
     if (slots > toI32(params.length)) {
       return ROUTER_TOO_MANY_PARAMS
     }
-    for (let k: i32 = 0; k < slots && k < toI32(params.length) && k < toI32(this.found.length); k++) {
-      params[k] = this.found[k]
+    for (let k: i32 = 0; k < count && k < toI32(this.found.length); k++) {
+      const at: i32 = k + k
+      // Never true, `slots` fitting `params`; the test is the proof the writes need.
+      if (at + 1 >= toI32(params.length)) {
+        return ROUTER_TOO_MANY_PARAMS
+      }
+      params[at] = this.found[k].start
+      params[at + 1] = this.found[k].end
     }
     return route
   }
@@ -1136,18 +1187,13 @@ export class Router {
         return ROUTER_NONE
       }
       const route: i32 = this.staticSlots[slot]
-      if (
-        route < 0 ||
-        route >= toI32(this.routePathStart.length) ||
-        route >= toI32(this.routePathEnd.length) ||
-        route >= toI32(this.routeMethod.length)
-      ) {
+      if (route < 0 || route >= toI32(this.routeList.length)) {
         return ROUTER_NONE
       }
-      const at: i32 = this.routePathStart[route]
-      const last: i32 = this.routePathEnd[route]
+      const at: i32 = this.routeList[route].pathStart
+      const last: i32 = this.routeList[route].pathEnd
       if (
-        this.routeMethod[route] === this.wanted &&
+        this.routeList[route].method === this.wanted &&
         at >= 0 &&
         last >= 0 &&
         last - at === length &&
@@ -1174,33 +1220,20 @@ export class Router {
     }
     // Never true: the split keeps a span for every depth up to the deepest
     // route, and every node is the tree's. The tests are the proof the reads need.
-    if (
-      depth < 0 ||
-      depth >= toI32(this.segStart.length) ||
-      depth >= toI32(this.segEnd.length) ||
-      node < 0 ||
-      node >= toI32(this.firstChild.length) ||
-      node >= toI32(this.paramChild.length) ||
-      node >= toI32(this.wildChild.length)
-    ) {
+    if (depth < 0 || depth >= toI32(this.segs.length) || node < 0 || node >= toI32(this.nodes.length)) {
       return -1
     }
-    const start: i32 = this.segStart[depth]
-    const end: i32 = this.segEnd[depth]
+    const start: i32 = this.segs[depth].start
+    const end: i32 = this.segs[depth].end
     // The split writes spans inside the target, so this never holds.
     if (start < 0 || end < 0) {
       return -1
     }
     const length: i32 = end - start
-    let c: i32 = this.firstChild[node]
-    while (
-      c >= 0 &&
-      c < toI32(this.nextSibling.length) &&
-      c < toI32(this.labelStart.length) &&
-      c < toI32(this.labelEnd.length)
-    ) {
-      const at: i32 = this.labelStart[c]
-      const last: i32 = this.labelEnd[c]
+    let c: i32 = this.nodes[node].firstChild
+    while (c >= 0 && c < toI32(this.nodes.length)) {
+      const at: i32 = this.nodes[c].labelStart
+      const last: i32 = this.nodes[c].labelEnd
       if (
         at >= 0 &&
         last >= 0 &&
@@ -1214,9 +1247,9 @@ export class Router {
         // Labels under one node are distinct, so no other literal child can match.
         break
       }
-      c = this.nextSibling[c]
+      c = this.nodes[c].nextSibling
     }
-    const param: i32 = this.paramChild[node]
+    const param: i32 = this.nodes[node].paramChild
     if (param >= 0 && length > 0) {
       const top: i32 = this.foundCount
       if (this.pushPair(start, end)) {
@@ -1227,7 +1260,7 @@ export class Router {
         this.foundCount = top
       }
     }
-    const wild: i32 = this.wildChild[node]
+    const wild: i32 = this.nodes[node].wildChild
     if (wild >= 0) {
       this.visited = wrappingAdd(this.visited, toI32(1))
       const route: i32 = this.endpointFor(wild)
@@ -1241,37 +1274,31 @@ export class Router {
   /**
    * Pushes the pair `[start, end)` onto `found`, or answers false when it has
    * no room. A route's pattern holds at most `maxParams` parameters and `*`s,
-   * and `found` has two slots for each, so a walk always has room.
+   * and `found` has a pair for each, so a walk always has room.
    */
   private pushPair(start: i32, end: i32): boolean {
     const top: i32 = this.foundCount
-    // `found` holds fewer than 1025 slots, so this is no room by a wider margin.
-    if (top < 0 || top > 1073741822) {
+    if (top < 0 || top >= toI32(this.found.length)) {
       return false
     }
-    const first: i32 = top + top
-    const second: i32 = first + 1
-    if (first < 0 || first >= toI32(this.found.length) || second < 0 || second >= toI32(this.found.length)) {
-      return false
-    }
-    this.found[first] = start
-    this.found[second] = end
+    this.found[top].start = start
+    this.found[top].end = end
     this.foundCount = top + 1
     return true
   }
 
   /** The route of the wanted method ending at `node`, or -1, noting a route of another method there. */
   private endpointFor(node: i32): i32 {
-    if (node < 0 || node >= toI32(this.firstEndpoint.length)) {
+    if (node < 0 || node >= toI32(this.nodes.length)) {
       return -1
     }
-    let e: i32 = this.firstEndpoint[node]
-    while (e >= 0 && e < toI32(this.endpointNext.length) && e < toI32(this.routeMethod.length)) {
-      if (this.routeMethod[e] === this.wanted) {
+    let e: i32 = this.nodes[node].firstEndpoint
+    while (e >= 0 && e < toI32(this.routeList.length)) {
+      if (this.routeList[e].method === this.wanted) {
         return e
       }
       this.otherMethod = true
-      e = this.endpointNext[e]
+      e = this.routeList[e].next
     }
     return -1
   }

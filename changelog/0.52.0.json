@@ -1,0 +1,217 @@
+{
+  "version": "0.52.0",
+  "date": "2026-11-30",
+  "tag": "v0.52.0",
+  "range": {
+    "from": "v0.51.0",
+    "to": "cd4a5550f"
+  },
+  "entries": [
+    {
+      "id": "http-panics-become-results-typed-route-handles-and",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "http panics become Results, typed route handles and build-time refusals",
+      "body": "The HTTP application layer (`std/net/handler.ts`, `router.ts`, `http-compress.ts` and `http1-codec.ts`) no longer misuse-panics. Each site is now a build-time refusal or a runtime answer.\n\nBuild-time refusals: a constant argument that breaks a leading caller contract now fails the build. These are `Router.use`'s step, a negative `Router.paramCount` route, `HttpHandler.watch`'s id range, the windows of `httpAcceptEncoding`, `httpContentEncoding`, `compress`, `compressAnyway` and `HttpBodyDecoder.decode`, the `HttpCompressor` level (0 to 9) and `minLength`, and `http1WriteChunk`'s window. A `maxLength` below `minLength` is no longer refused, because it only means nothing is compressed.\n\nRuntime answers: `HttpHandler`'s answer methods (`start`, `write`, `end`, `send`, `sendFields`, `empty`, `sendJson`, `problem`) return `HANDLER_REFUSED` on misuse. `whyRefused()` gives the reason, the `try*` twins return a `Result`, and `kept()` is gone. `Router.use` returns `false` for a step the table never handed out, `paramCount` returns -1 for a route past the table, and `tryWatch` returns a `Result`. `field` returns `false` on a request that is not held, or once 16 fields are added. `paramCount` and `http1WriteChunk` check their window once, through a shared helper, so std-http1 and std-router fall in the instructions bench.\n\nKnown gaps:\n- `HttpCompressor` still reaches `Deflater`'s level panic and a `std/compress/checksum.ts` site, both outside this stage.\n- `HttpServer.streamBody` now holds the out-of-table route panic.\n- `std/net/static.ts`'s `serveHandler` docs still say it panics.\n\nTests: tests/link/net_http_direct_strict, tests/link/net_http_compressor_direct, tests/link/net_router_use_step_refused, tests/link/net_router_param_count_refused, tests/link/net_http1_write_chunk_refused, tests/link/net_http_compress_window_refused\nRefs: docs/security/handler.md, docs/security/router.md, docs/security/compress.md, docs/security/http1-codec.md\nVerified: pr-adversary 3 rounds, CI green\n\nFixes #2399",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e3e62ce"
+      ],
+      "pr": 2526,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "add-std-panics-closed-world-proving-under-link",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "add std-panics-closed-world, proving under --link what the open-world build proves",
+      "body": "A closed-world --link build leaves std panic sites open that the same program's open-world build proves: the 15 unowned json sites in tests/downstream-report/known.json, and three std/bytes.ts sites from a one-line jsonField program. The plan fixes the prover gap (#2525), adds a closed-world pass to std-panics and corrects AEAD-5 (#2529), and closes the std-panics-downstream acceptance follow-up with the owner's rulings on criteria 3, 5 and 6 (#2513). Filed as #2528, ready, first on the Roadmap.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4060de4"
+      ],
+      "pr": 2530,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "measure-gzip-levels-against-brotli-qualities-on-json",
+      "type": "perf",
+      "scope": "bench",
+      "breaking": false,
+      "title": "measure gzip levels against Brotli qualities on json-comp bodies, a no-go for WP73",
+      "body": "bench/brotli measures json-comp's response bodies under gzip levels 1, 6\nand 9 and Brotli qualities 0 to 5, with and without a dictionary, and\nscores each with json-comp's formula: the rate from the measured\nuncompressed per-request cost plus compression time, times the squared\nsize ratio. Every body round-trips or the run fails. The bench pins\nlibbrotlienc's version before measuring and kills its server on exit.\n\nThe best Brotli setting, quality 0, scores 17,610 against gzip level 1's\n18,442. The 832 margin sits inside gzip 1's 2,341 noise band, so Brotli\ndoes not beat gzip on this workload. WP73 records a no-go, and wp71\nkeeps gzip level 1. The table, the machine and the commit are in\ndocs/BENCHMARKS.md (the brotli-measure section) and bench/brotli/README.md.\n\nNothing in std/ or src/ changes. bench/brotli/main.ts joins the existing\nnish-cmp declaration for http-compress.ll.\n\nRefs: docs/wp73-brotli.md, docs/BENCHMARKS.md\nVerified: adversarial review 2 rounds, CI green\n\nFixes #2035",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d133962"
+      ],
+      "pr": 2531,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "add-wp80-s12-typed-route-handles-and-result",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "add WP80 S12, typed route handles and Result reads for the HTTP handler",
+      "body": "S9's acceptance (#2524) left four kept entries in tests/std-panics.json\n(HttpHandler.take, HttpRequest.paramBound, HttpRequest.valueBound,\nHttpServer.streamBody), an unnamed route that compiles again, and a\n400-then-200 check for http-app only. The owner decided on #2535 to take\nthem as a new WP80 stage. S10 and S11 were taken, so it is S12, filed\non #2535.",
+      "metrics": [],
+      "refs": [
+        "#2128",
+        "#2535"
+      ],
+      "tests": [],
+      "commits": [
+        "0b152d8"
+      ],
+      "pr": 2536,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "attribute-the-router-s-6-7m-instructions-to",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "attribute the router's +6.7M instructions to functions and guards",
+      "body": "Router perf S1. Callgrind per-function counts for std-router at 04495bf8^ and\nmain, taken from a noinline build because the speed build inlines the router\ninto nish_main. They reconcile to the +6.7M rise once the inlining residual is\nadded. Each guard line's cost is given at both commits, matched by code, and\ntagged with its family and with the stage that removes it.\n\nParallel-array guards are 83% of the +18.2M guard delta in the noinline build,\nso S5 holds most of the cost. Loop-carried guards are next at +2.3M. S4's\nadded guard lines are +2.2M gross, and S3 nets +0.4M.\n\nFixes #2221\n\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "c2cf571"
+      ],
+      "pr": 2541,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "prove-under-link-what-the-open-world-build",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "prove under --link what the open-world build proves",
+      "body": "A closed-world --link build left open some std panic sites that the\nopen-world build of the same program proves. Under --link an exported\nfunction takes its entry facts from its call sites, so an export no call\nreaches stayed unreached. So did every private function only it calls\n(bytesUtf8End, skipJsonTextWalk, jsonHex4, jsonTokDigitsExceed), and\ntheir sites were walked with no entry facts at all.\n\nOnce the entry fixpoint settles, the prover now enters every unreached\nfunction the open-world build would expose as a root that knows nothing,\nand settles again. Entries the program's own calls reached are frozen\nfirst, so code that never runs in this build cannot weaken them.\nOpen-world builds are unchanged.\n\nAs a result, examples/merge-patch.ts and two TLS guide examples build\nunder --deny-panics without --allow-panics, and the downstream report's\n15 unowned json entries are gone. std-json-typed rises +0.422% from\nregister allocation alone; the cause is recorded in\nbench/instructions.json's raises. Four rows fall.\n\nFixes #2525\nTests: tests/link/std_json_field_closed_world\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6d7d3bb"
+      ],
+      "pr": 2539,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "typed-route-handles-and-result-reads-for-the",
+      "type": "feat",
+      "scope": "std",
+      "breaking": true,
+      "title": "typed route handles and Result reads for the HTTP handler (WP80 S12)",
+      "body": "Router.addRoute answers a RouteHandle that names its route and its router, and Router.use, Router.paramCount and HttpServer.streamBody take one. A step bound to a route the program never added is now a build error, and a handle from another router binds nothing: use answers false and paramCount answers -1. Router.notFound() and Router.methodNotAllowed() name the requests no route answers. Router.match, tryMatch and add keep answering the route number.\n\nHttpRequest and HttpServerRequest drop the panicking paramStart, paramEnd, valueStart and valueEnd. tryParamStart, tryParamEnd, tryValueStart and tryValueEnd answer Err for an index the request lacks. param answers HANDLER_ABSENT, paramIs answers false, and paramDecimal answers -1, which tryParamDecimal tells apart from a bad value. HttpHandler.take() answers HttpRequest | null in place of panicking when nothing is ready, so its callers loop until it answers null.\n\nexamples/file-server and examples/prefork-server answer a malformed request line with 400 and then serve the next request with 200, and prefork-server links with no --allow-panics. tests/std-panics.json drops the four kept entries S9 left (HttpHandler.take, HttpRequest.paramBound, HttpRequest.valueBound, HttpServer.streamBody) plus Router.paramCount's: its total falls from 464 to 459 and its kept entries from 211 to 206.\n\nBREAKING CHANGE: Router.use, Router.paramCount and HttpServer.streamBody take a RouteHandle in place of an i32 route; HttpHandler.take answers HttpRequest | null; HttpRequest and HttpServerRequest no longer have paramStart, paramEnd, valueStart or valueEnd.\n\nFixes #2535\nTests: tests/link/net_router_use_unknown, tests/link/net_router_param_count_refused, tests/link/net_http_direct_strict\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ded6c20"
+      ],
+      "pr": 2543,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "measure-std-panics-under-a-closed-world-link",
+      "type": "test",
+      "scope": "checker",
+      "breaking": false,
+      "title": "measure std panics under a closed-world link",
+      "body": "* test(checker): measure std panics under a closed-world link\n\nThe std-panics section counted each std/ module's panic sites only in an\nopen-world build of the module as a root, but a downstream program links,\nand a --link build is closed-world. Each module is now also imported by a\ngenerated program that names every value it exports, built with --link and\nwithout it: the linked build's sites are held to their own ceiling,\nclosedWorld in tests/std-panics.json, with the same rise, first-site and\nfall checks, and it may leave open no site the open-world build of the same\nprogram proves (#2539's comparison, now one helper both sections use).\n\nTests: tests/run.js std-panics\n\n* docs(checker): name the build mode of the AEAD panic counts\n\nAEAD-5's \"0 sites\" was counted open-world, each module built as its own\nroot. It now says so, and records the closed-world count the std-panics\npass takes under --link (0 in aes.ts and chacha20poly1305.ts), with the\nchecks that hold it. The five chacha20poly1305.ts sites vector reports\n(#2525) do not reproduce in any build tried here, and are recorded as\nAEAD-6, open and unreproduced. The chacha20Poly1305TagMatch doc comment\nand CHACHAHW-3 name both modes.\n\nRefs: docs/security/crypto-aead.md\n\n* docs(checker): say what the closed-world program imports",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8b2f25b"
+      ],
+      "pr": 2544,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "loop-carried-bounds-in-while-loops-and-conjunctive",
+      "type": "perf",
+      "scope": "checker",
+      "breaking": false,
+      "title": "loop-carried bounds in while loops and conjunctive conditions",
+      "body": "The bounds prover now carries a counter's bound across while loops: a counter stepped by one on every pass, never clobbered or lowered and never skipped by `continue`, is bounded by the loop's condition, including a conjunctive condition (`i < n && ...`). Its overflow checks, and the checks on arithmetic over two such counters, are proven and dropped. std/net/router.ts's matching loops lose their checks.\n\nThe fuzz oracle declares the resulting IR moves with a predicate that accepts only dropped ±1 steps inside a loop and keeps every remaining check's failure path, with a pinned pair for each guard.\n\nFixes #2222\n\nTests: tests/cases/arr_bounds_while_*, tests/cases/arr_bounds_counter_*\nVerified: CI green at 6480a9a7 (9/9 test shards, nish-cmp x86_64 and aarch64); review converged in round 4",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0def0d8"
+      ],
+      "pr": 2542,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "the-page-cache-reaches-pcache1-only-through-the",
+      "type": "fix",
+      "scope": "sqlite",
+      "breaking": false,
+      "title": "the page cache reaches pcache1 only through the public PCACHE2 methods, writing none of SQLite's state",
+      "body": "",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a1aa698"
+      ],
+      "pr": 2533,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "pack-the-router-s-parallel-arrays-so-one",
+      "type": "perf",
+      "scope": "std",
+      "breaking": false,
+      "title": "pack the router's parallel arrays so one index checks one length",
+      "body": "std/net/router.ts kept each node's fields, each route's fields, each segment's span and each found pair in parallel arrays, so every stored index was checked against every array it read. Each group is now one array of records (RouterNode, RouterRoute, RouterSpan), so a node, route, depth or pair index is checked once, against one length, and the guards that restated the other lengths are gone. There is no new prover fact and no src/ change; routeSteps stays its own array (docs/security/router.md, ROUTE-14). Records beat a strided i32 array for the node group, whose node * 8 needs its own overflow bound and offset guard.\n\nThe closed-world panic ratchet falls from 395 to 390 sites (std/net/handler.ts 3 to 0, std/net/http-server.ts 46 to 44). Record literals are typed i32 so the router still compiles under --number-mode f64.\n\nMeasured: std-router 157,642,450 -> 148,631,405 instructions (-5.7%, valgrind 3.26, CI test shard 8/9)\nRefs: docs/wp15-performance.md#24\nTests: tests/link/net_router_f64, tests/std-panics.json\nFixes #2225",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d250b59"
+      ],
+      "pr": 2550,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "lower-std-panics-closedworld-ceilings-to-the-counts",
+      "type": "test",
+      "scope": "checker",
+      "breaking": false,
+      "title": "lower std-panics closedWorld ceilings to the counts on main",
+      "body": "#2543's net-site removals in std/net/handler.ts and std/net/http-server.ts crossed #2544's closedWorld ceilings, which were measured before them. Regenerated with node tests/run.js std-panics --update-std-panics; only counts fall.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "cd4a555"
+      ],
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    }
+  ]
+}

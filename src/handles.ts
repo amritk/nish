@@ -52,7 +52,7 @@ export class HandleFinding {
 // ---- The sentences ---------------------------------------------------------
 
 const handlePointerMessage = (cls: string, field: string): string =>
-  `The pointer \`${field}\` of handle class \`${cls}\` cannot be used here: a handle's pointer may be read only as \`this.${field}\` in a method of its class, passed straight to a \`declare function\` or bound once to a \`const\`, so that no name for it outlives the object or reaches a second close`
+  `The pointer \`${field}\` of handle class \`${cls}\` cannot be used here: a handle's pointer may be read only as \`this.${field}\` in a method of its class or in its constructor once written, or as \`h.${field}\` of a handle \`h\` lent to a parameter or bound by \`using\`, passed straight to a \`declare function\` or bound once to a \`const\`, so that no name for it outlives the object or reaches a second close`
 
 const handleValueMessage = (cls: string): string =>
   `A \`${cls}\` cannot be used here: a handle may only be opened by \`using\`, returned by a function that opens it, moved into an owning field of a handle class, called, or lent to a parameter of its type, so that the close its owner emits is the last thing that names it`
@@ -67,7 +67,7 @@ const handleTypeMessage = (cls: string): string =>
   `\`${cls}\` is a handle class, and its name may be written only as the type of a parameter that borrows one, of a field of a handle class that owns one, or of the result of a top-level function that opens one: a value of this type anywhere else could outlive the close`
 
 const handleWriteMessage = (cls: string, field: string): string =>
-  `The pointer \`${field}\` of handle class \`${cls}\` is written only once, by \`this.${field} = g(...)\` as a statement at the top of the constructor, where \`g\` is a \`declare function\` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns`
+  `The pointer \`${field}\` of handle class \`${cls}\` is written only once, by \`this.${field} = g(...)\` or a conditional whose arms are such calls or \`null\`, as a statement at the top of the constructor, where \`g\` is a \`declare function\` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns`
 
 const childWriteMessage = (cls: string, field: string): string =>
   `The field \`${field}\` of handle class \`${cls}\` owns a handle and is written only once, by \`this.${field} = p\` as a statement at the top of the constructor, where \`p\` is a parameter of its type or a handle opened right there: any other write would drop a handle the object owns or own one twice`
@@ -714,9 +714,10 @@ class HandleWalk {
   cls: StructInfo | null
   /** The constructor's block, where each owned field's one write stands. */
   ctorBody: Node | null
-  /** The `const`s bound to `this.<field>` (§4c R2), and the field each names. */
+  /** The `const`s bound to a pointer field (§4c R2), the field each names, and the class that owns it. */
   derived: Local[]
   derivedFields: string[]
+  derivedOwners: string[]
   /** The owned fields the constructor has written so far. */
   wrote: StringSet
   /** The values a sound write moves into an owned field. */
@@ -724,6 +725,8 @@ class HandleWalk {
   parents: Node[]
   out: HandleFinding[]
   ctor: boolean
+  /** Whether this is a constructor or method of a class, where a lent handle's pointer may be read. */
+  member: boolean
 
   constructor(
     program: CheckedProgram,
@@ -738,9 +741,11 @@ class HandleWalk {
     this.closeOwners = closeOwners
     this.cls = null
     this.ctor = false
+    this.member = false
     this.ctorBody = null
     this.derived = []
     this.derivedFields = []
+    this.derivedOwners = []
     this.wrote = new StringSet()
     this.admitted = []
     this.parents = []
@@ -772,17 +777,17 @@ class HandleWalk {
     return false
   }
 
-  /** The field a pointer `const` names, or `""` when `local` is not one. */
-  derivedField(local: Local | null): string {
+  /** The index of a pointer `const` in `derived`, or -1 when `local` is not one. */
+  derivedAt(local: Local | null): i32 {
     if (local === null) {
-      return ""
+      return -1
     }
     for (let i = 0; i < this.derived.length; i++) {
       if (this.derived[i] === local) {
-        return this.derivedFields[i]
+        return i
       }
     }
-    return ""
+    return -1
   }
 }
 
@@ -855,6 +860,42 @@ const topWrite = (walk: HandleWalk, member: Node, name: string): boolean => {
   )
 }
 
+/** Whether `node` is a call of a `declare function`. */
+const foreignOpen = (walk: HandleWalk, node: Node): boolean => {
+  const sig = walk.program.nodeCallees[node.id]
+  return node.kind === NodeKind.Call && sig !== null && sig.foreign()
+}
+
+/** Whether an arm of a native field's conditional write is a call of a `declare function` or `null`. */
+const foreignOpenOrNull = (walk: HandleWalk, arm: Node): boolean => {
+  const bare = unwrapParens(arm)
+  return bare.kind === NodeKind.Null || foreignOpen(walk, bare)
+}
+
+/**
+ * Whether the constructor has written the native field `name` in a statement
+ * before the one being visited: not by the write the read stands in, which
+ * the walk counts before it visits the value.
+ */
+const fieldWrittenBefore = (walk: HandleWalk, name: string): boolean => {
+  if (!walk.wrote.has(name)) {
+    return false
+  }
+  for (const at of walk.parents) {
+    if (at.kind === NodeKind.Binary && isAssignmentOperator(at.text)) {
+      const target = unwrapParens(at.children[0])
+      if (
+        target.kind === NodeKind.Member &&
+        target.text === name &&
+        unwrapParens(target.children[0]).kind === NodeKind.This
+      ) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
 /**
  * §4c F: a native field is written by a call (`CPtr` is returned by no
  * function but a `declare`d one), and a handle-class field by the parameter it
@@ -874,8 +915,12 @@ const checkOwnedWrite = (
   if (sound && field.child === null) {
     // Only a foreign call hands out a pointer no other object owns: a Nish
     // function could return one value to two owners, as a `HostHandle`'s `i32`.
-    const sig = walk.program.nodeCallees[bare.id]
-    sound = sig !== null && sig.foreign()
+    // A conditional whose arms are such calls or `null` opens a child only
+    // when the parent pointer it was given is there.
+    sound =
+      bare.kind === NodeKind.Conditional
+        ? foreignOpenOrNull(walk, bare.children[1]) && foreignOpenOrNull(walk, bare.children[2])
+        : foreignOpen(walk, bare)
   } else if (sound) {
     // A `null` the checker let into the field leaves it owning nothing.
     const fresh =
@@ -902,14 +947,19 @@ const checkOwnedWrite = (
 }
 
 /**
- * A read of a native `this.<field>` (§4c R1, R2); the member's parent is on
- * the stack. Never inside an arrow: the checker refuses an arrow that reads
- * `this`. A `this` whose pointer field this is belongs to a method of that
- * handle class.
+ * A read of a native field (§4c R1, R2); the member's parent is on the stack.
+ * Its receiver is `this` in a method of the handle class, `this` in its
+ * constructor once an earlier statement wrote the field, or, in a
+ * constructor or method of any class, a name for a handle, which is a
+ * parameter it is lent to or a `using` binding: each is open until the body
+ * ends, and the walk refuses a name moved into a `new`.
+ * Never inside an arrow: the checker refuses an arrow that reads `this` or a
+ * local of the body it is written in.
  */
 const checkFieldRead = (walk: HandleWalk, member: Node, info: StructInfo): void => {
   const receiver = unwrapParens(member.children[0])
-  if (receiver.kind === NodeKind.This && !walk.ctor) {
+  const own = receiver.kind === NodeKind.This && (!walk.ctor || fieldWrittenBefore(walk, member.text))
+  if (own || (walk.member && receiver.kind === NodeKind.Ident)) {
     const up = climbParens(walk)
     const call = foreignCallOf(walk, up)
     if (call !== null) {
@@ -932,6 +982,7 @@ const checkFieldRead = (walk: HandleWalk, member: Node, info: StructInfo): void 
       if (local !== null) {
         walk.derived.push(local)
         walk.derivedFields.push(member.text)
+        walk.derivedOwners.push(info.name)
         return
       }
     }
@@ -943,7 +994,7 @@ const checkFieldRead = (walk: HandleWalk, member: Node, info: StructInfo): void 
  * A use of a `const` bound to a pointer (§4c L1, L2). Never inside an arrow,
  * which the checker refuses to let read a local of the body it is written in.
  */
-const checkDerivedUse = (walk: HandleWalk, ident: Node, field: string): void => {
+const checkDerivedUse = (walk: HandleWalk, ident: Node, at: i32): void => {
   const up = climbParens(walk)
   const call = foreignCallOf(walk, up)
   if (call !== null) {
@@ -958,8 +1009,9 @@ const checkDerivedUse = (walk: HandleWalk, ident: Node, field: string): void => 
       return
     }
   }
-  const cls = walk.cls
-  walk.out.push(new HandleFinding(ident, handlePointerMessage(cls === null ? "" : cls.name, field)))
+  walk.out.push(
+    new HandleFinding(ident, handlePointerMessage(walk.derivedOwners[at], walk.derivedFields[at]))
+  )
 }
 
 /** Whether the argument at `index` of a `new` of `type` is a parameter its class takes ownership of. */
@@ -1251,9 +1303,9 @@ const walkValues = (walk: HandleWalk, node: Node, depth: i32): void => {
   }
   // A binding's own name is walked before its initialiser binds it, and has no type.
   if (node.kind === NodeKind.Ident) {
-    const field = walk.derivedField(sourceLocal(program.nodeLocals[node.id]))
-    if (field !== "") {
-      checkDerivedUse(walk, node, field)
+    const at = walk.derivedAt(sourceLocal(program.nodeLocals[node.id]))
+    if (at >= 0) {
+      checkDerivedUse(walk, node, at)
       return
     }
   }
@@ -1414,6 +1466,7 @@ export const handleFindings = (program: CheckedProgram, table: TypeTable): Handl
     const owner = sig.owner
     walk.cls = owner !== null && owner.handle ? owner : null
     walk.ctor = sig.role === ROLE_CONSTRUCTOR
+    walk.member = owner !== null
     walk.ctorBody = walk.ctor ? body : null
     walkValues(walk, body, 0)
     if (instance !== null) {
