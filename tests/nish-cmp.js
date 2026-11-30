@@ -13485,6 +13485,7 @@ const LOOP_CARRIED_DECLARED = Object.entries({
       "docs/cookbook/str-bounds-toi32.ts": ["str-bounds-toi32.ll"],
       "bench/jwt-verify/main.ts": ["old.ll"],
       "bench/scan.ts": ["scan.ll"],
+      "bench/sqlite/main.ts": ["main.ll"],
       "tests/link/async_recycle_fresh/main.ts": ["lib.ll"],
       "tests/link/fault_contract_route_arity/main.ts": ["pool.ll"],
       "tests/link/module_target_std_twin/main.ts": ["attributes.ll", "compact-rule.ll", "fnref-places.ll", "loop-flow.ll", "parallel.ll", "portability-numbers.ll"],
