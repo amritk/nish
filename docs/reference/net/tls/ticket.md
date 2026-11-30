@@ -40,7 +40,7 @@ import { wipe } from "nish:secret";
 // secureZero is a builtin and needs no import
 
 const info = new TlsTicketKeyInfo()
-const key = tlsTicketKeyDraw(info, monotonicNanos())
+const key = tlsTicketKeyDraw(info, monotonicNanos())  // null: the source failed, start no server
 const strikes = new TlsTicketStrikes(TLS_TICKET_STRIKES_DEFAULT)
 
 // Issuing: `state` is a TlsTicketState the server filled from a finished handshake.
@@ -81,7 +81,7 @@ Opens `ticket` under `key`, the key `info` describes, into `out`, and answers wh
 
 <scalar-card title="tls​Ticket​Seal" icon="phosphor/regular/function" href="#tlsticketseal">
 
-Seals `state` under `key`, the key `info` describes, into `out` from index 0, and answers the ticket's length; 0 when it seals nothing: a key past its issue window or at its seal cap, a state `tlsTicketSize` refuses, or an `out` too short.
+Seals `state` under `key`, the key `info` describes, into `out` from index 0, and answers the ticket's length; 0 when it seals nothing: a key past its issue window or at its seal cap, a state `tlsTicketSize` refuses, or an `out` too short, or a nonce the operating system could not draw.
 
 </scalar-card>
 
@@ -189,13 +189,16 @@ namespace (`docs/wp26-stdlib.md` §3e).
 
 Draws a fresh key: 32 random bytes moved into the `Secret` it answers, a
 fresh random id in `info`, `now` as its creation time and a count of 0.
-The seal cap is left as the program set it.
+The seal cap is left as the program set it. A source that fails answers
+`null` and leaves `info` as it was, so a program that keeps its old key
+keeps its record too. The id is drawn first, so a failed draw leaves at
+most a prefix of bytes that never become a key, and nothing is wiped.
 
 ```ts
 const tlsTicketKeyDraw: (
   info: TlsTicketKeyInfo,
   now: i64,
-) => Secret<u8[]>
+) => Secret<u8[]> | null
 ```
 
 <scalar-field name="info" type="TlsTicketKeyInfo" required>
@@ -210,9 +213,10 @@ The draw time, in `monotonicNanos()`.
 
 </scalar-field>
 
-<scalar-field name="returns" type="Secret&lt;u8[]&gt;">
+<scalar-field name="returns" type="Secret&lt;u8[]&gt; | null">
 
-The new key, owned by the caller, who keeps it in a local and wipes it when it is replaced.
+The new key, owned by the caller, who keeps it in a local and wipes it when it is replaced,
+  or `null` when the operating system gave no randomness.
 
 </scalar-field>
 
@@ -309,7 +313,7 @@ True when the ticket opened and is within its bounds; it is not yet checked agai
 Seals `state` under `key`, the key `info` describes, into `out` from index
 0, and answers the ticket's length; 0 when it seals nothing: a key past its
 issue window or at its seal cap, a state `tlsTicketSize` refuses, or an
-`out` too short. The issue time sealed is `now`, which is also written to
+`out` too short, or a nonce the operating system could not draw. The issue time sealed is `now`, which is also written to
 `state.issuedAt`; the nonce is drawn fresh, and `info` counts the ticket.
 The plaintext is built after the key id and nonce in one array, the one
 `exposeWith` hands its function, and wiped once, after the seal and its

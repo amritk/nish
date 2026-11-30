@@ -13676,7 +13676,7 @@ function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTick
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
-  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_random_fill nish_wipe
+  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_random_try_fill nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.resumptionPsk#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.tlsTicketSeal#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketSeal#1
@@ -13686,8 +13686,8 @@ function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTick
   local +10:11 length: i32 (const)
   callee +10:25 tlsTicketSeal -> @nish.tlsTicketSeal
   local +15:11 b: u8[] (const)
-  local +21:11 ageAdd: u32 (const)
-  callee +24:36 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
+  local +23:11 ageAdd: u32 (const)
+  callee +26:36 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
 function TlsServer.handleFinished(this: TlsServer, length: i32): i32 -> @nish.TlsServer.handleFinished [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -23956,14 +23956,15 @@ function TlsTicketState.expiresAt(this: TlsTicketState): i64 -> @nish.TlsTicketS
   pointer this: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 tlsTicketAdd -> @nish.tlsTicketAdd
-function tlsTicketKeyDraw(info: TlsTicketKeyInfo, now: i64): Secret<u8[]> -> @nish.tlsTicketKeyDraw [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+function tlsTicketKeyDraw(info: TlsTicketKeyInfo, now: i64): Secret<u8[]> | null -> @nish.tlsTicketKeyDraw [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: now
-  calls: nish.secret$arr.u8 nish_random_fill
+  calls: nish.secret$arr.u8 nish_random_try_fill
   pointer info: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -2:9 key: u8[] (const)
+  local -5:9 id: u8[] (const)
+  local -4:9 key: u8[] (const)
   callee +3:10 secret<u8[]> -> @nish.secret$arr.u8
 function tlsTicketKeyDue(info: TlsTicketKeyInfo, now: i64): boolean -> @nish.tlsTicketKeyDue [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -24056,24 +24057,24 @@ function tlsTicketSeal(key: Secret<u8[]>, info: TlsTicketKeyInfo, state: TlsTick
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
-  calls: nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed nish.tlsTicketAdd nish.tlsTicketCopy nish.tlsTicketKeySeals nish.tlsTicketPlainLength nish.tlsTicketPut nish.tlsTicketSize nish_arena_mark nish_arena_release nish_random_fill nish_wipe
+  calls: nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed nish.tlsTicketAdd nish.tlsTicketCopy nish.tlsTicketKeySeals nish.tlsTicketPlainLength nish.tlsTicketPut nish.tlsTicketSize nish_arena_mark nish_arena_release nish_random_try_fill nish_wipe
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketKeySeals#0
   pointer state: size=56 writesThrough=true captured=false passedTo=nish.tlsTicketPlainLength#0 nish.tlsTicketSize#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsTicketCopy#0 nish.tlsTicketCopy#0
   stackSites=0 stackLocals=0
-  local -52:9 plainLength: i32 (const)
-  callee -52:28 tlsTicketPlainLength -> @nish.tlsTicketPlainLength
-  local -51:9 size: i32 (const)
-  callee -51:21 tlsTicketSize -> @nish.tlsTicketSize
-  local -50:9 nameLength: i32 (const)
-  local -49:9 pskLength: i32 (const)
-  local -48:9 id: u8[] (const)
-  callee -44:6 tlsTicketKeySeals -> @nish.tlsTicketKeySeals
-  local -32:9 _scope: i64 (const)
-  local -31:9 head: i32 (const)
-  local -30:9 input: u8[] (const)
-  local -29:9 nonce: u8[] (const)
+  local -54:9 plainLength: i32 (const)
+  callee -54:28 tlsTicketPlainLength -> @nish.tlsTicketPlainLength
+  local -53:9 size: i32 (const)
+  callee -53:21 tlsTicketSize -> @nish.tlsTicketSize
+  local -52:9 nameLength: i32 (const)
+  local -51:9 pskLength: i32 (const)
+  local -50:9 id: u8[] (const)
+  callee -46:6 tlsTicketKeySeals -> @nish.tlsTicketKeySeals
+  local -34:9 _scope: i64 (const)
+  local -33:9 head: i32 (const)
+  local -32:9 input: u8[] (const)
+  local -31:9 nonce: u8[] (const)
   local -27:9 nameAt: i32 (const)
   local -26:9 pskAt: i32 (const)
   local -23:9 filled: boolean (const)
@@ -26761,6 +26762,7 @@ const TLS_TCP_LIVE: i32 = -1
 const TLS_TCP_LINGERED: i32 = -2
 const TLS_TCP_SHUT_WRITE: i32 = 1
 const TLS_TCP_ADDRESS_SIZE: i32 = 18
+const TLS_TCP_NO_ENTROPY: i32 = -5 [exported]
 const TLS_TCP_TIMED_OUT: i32 = -110 [exported]
 const TLS_TCP_READ_EVENTS: i32 = 5
 const TLS_TCP_POLL_EVENTS: i32 = 3
@@ -27258,9 +27260,9 @@ function TlsTcpServer.idle(this: TlsTcpServer, slot: i32, now: i64, limit: i64):
   local +5:11 last: i64 (const)
 function TlsTcpClient.constructor(this: TlsTcpClient, addr: u8[], config: TlsClientConfig, trust: TlsClientTrust): void -> @nish.TlsTcpClient.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish_random_fill
+  sharedWrite: via nish_random_try_fill
   escaping: trust
-  calls: nish.TlsClient.constructor nish.TlsRecordClient.abort nish.TlsRecordClient.constructor nish_alloc_struct nish_random_fill nish_tcp_connect
+  calls: nish.TlsClient.constructor nish.TlsRecordClient.abort nish.TlsRecordClient.constructor nish_alloc_struct nish_random_try_fill nish_tcp_connect
   pointer this: size=40 writesThrough=true captured=false
   pointer addr: size=0 writesThrough=false captured=false
   pointer config: size=40 writesThrough=true captured=true passedTo=nish.TlsClient.constructor#1
@@ -27269,10 +27271,12 @@ function TlsTcpClient.constructor(this: TlsTcpClient, addr: u8[], config: TlsCli
   local +0:11 random: u8[] (const)
   local +1:11 x25519: u8[] (const)
   local +2:11 p256: u8[] (const)
-  callee +7:17 new TlsRecordClient -> @nish.TlsRecordClient.constructor
-  callee +7:37 new TlsClient -> @nish.TlsClient.constructor
-  local +16:11 fd: i32 (const)
-  callee +20:7 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  local +3:11 drawn: boolean (const)
+  callee +6:17 new TlsRecordClient -> @nish.TlsRecordClient.constructor
+  callee +6:37 new TlsClient -> @nish.TlsClient.constructor
+  callee +13:7 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  local +22:11 fd: i32 (const)
+  callee +26:7 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
 function TlsTcpClient.fd(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.fd [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=40 writesThrough=false captured=false

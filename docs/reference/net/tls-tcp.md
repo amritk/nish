@@ -6,6 +6,7 @@ TLS 1.3 over TCP (WP34 T2): a pool of server connections on `nish:net`, each a `
 
 ```ts
 import {
+  TLS_TCP_NO_ENTROPY,
   TLS_TCP_POOL_FULL,
   TLS_TCP_TIMED_OUT,
   TlsTcpClient,
@@ -106,7 +107,7 @@ that outlives a call: a thousand connections through one slot leave
 `accept` takes the 32-byte server random and
 the 32-byte x25519 private key the handshake uses, as `TlsServer` does, so a
 test replays RFC 8448's trace and a server draws them with
-`crypto.getRandomValues`. `accept` copies both into the slot and wipes the
+`crypto.tryGetRandomValues`. `accept` copies both into the slot and wipes the
 caller's key array, so one buffer of each refilled for every `accept` is
 safe, and refuses either when it is not 32 bytes before taking a connection;
 the slot's copy of the key is wiped once the ServerHello is written, when the
@@ -299,8 +300,10 @@ connection with its alert sent: `failure()` names it.
 
 **Randomness is the CSPRNG's.** The client random and both ephemeral keys
 (x25519, and P-256 for a server that asks for that group) are drawn from
-`crypto.getRandomValues` in the constructor; `TlsClient` copies the keys
-into its own `Secret`s and the arrays they were drawn into are zeroed.
+`crypto.tryGetRandomValues` in the constructor; `TlsClient` copies the keys
+into its own `Secret`s and the arrays they were drawn into are zeroed. A
+draw the operating system refuses leaves the client failed before any
+socket is made, `failure()` `TLS_TCP_NO_ENTROPY`.
 
 The socket is still connecting when the constructor returns, so the first
 interest is writable alone; the first event on it, writable or a hang-up,
@@ -380,6 +383,15 @@ class TlsTcpServer
 ## Constants
 
 <scalar-grid cols="2">
+
+<scalar-card title="-5" icon="phosphor/regular/hash">
+
+`TLS_TCP_NO_ENTROPY: i32`
+
+A client's `failure()` when the operating system gave no randomness for its client random or
+ephemeral keys: nothing was dialled and no ClientHello was written. Linux's EIO.
+
+</scalar-card>
 
 <scalar-card title="-105" icon="phosphor/regular/hash">
 

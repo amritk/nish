@@ -1678,20 +1678,21 @@ function FetchSyncClient.secure(this: FetchSyncClient, host: string, early: u8[]
   sharedWrite: +0:5
   escaping: host
   calls: nish.FetchSyncClient.fail nish.FetchSyncClient.flushTls nish.FetchSyncClient.receiveTls nish.httpClientTlsOpening nish.httpClientTlsStart nish.httpClientTlsVerify
-  pointer this: size=168 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0
+  pointer this: size=168 writesThrough=true captured=false passedTo=nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.fail#0 nish.FetchSyncClient.flushTls#0 nish.FetchSyncClient.receiveTls#0
   pointer early: size=0 writesThrough=false captured=false passedTo=nish.httpClientTlsStart#1
   stackSites=1 stackLocals=1
-  local -6:11 trust: TlsClientTrust | null (const)
-  callee -4:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
-  local -1:11 conn: TlsRecordClient (const)
-  callee -1:35 httpClientTlsStart -> @nish.httpClientTlsStart
-  local +4:11 fault: HttpClientFault (const)
-  callee +7:12 httpClientTlsOpening -> @nish.httpClientTlsOpening
-  callee +8:12 httpClientTlsVerify -> @nish.httpClientTlsVerify
-  callee +9:9 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
-  local +12:13 moved: boolean (const)
-  callee +12:66 FetchSyncClient.flushTls -> @nish.FetchSyncClient.flushTls
-  callee +12:88 FetchSyncClient.receiveTls -> @nish.FetchSyncClient.receiveTls
+  local -11:11 trust: TlsClientTrust | null (const)
+  callee -9:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
+  local -6:11 fault: HttpClientFault (const)
+  local -5:11 conn: TlsRecordClient | null (const)
+  callee -5:42 httpClientTlsStart -> @nish.httpClientTlsStart
+  callee -3:7 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
+  callee +6:12 httpClientTlsOpening -> @nish.httpClientTlsOpening
+  callee +7:12 httpClientTlsVerify -> @nish.httpClientTlsVerify
+  callee +8:9 FetchSyncClient.fail -> @nish.FetchSyncClient.fail
+  local +11:13 moved: boolean (const)
+  callee +11:66 FetchSyncClient.flushTls -> @nish.FetchSyncClient.flushTls
+  callee +11:88 FetchSyncClient.receiveTls -> @nish.FetchSyncClient.receiveTls
 function FetchSyncClient.tunnel(this: FetchSyncClient, host: string, port: i32, proxy: Url): boolean -> @nish.FetchSyncClient.tunnel [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2312,21 +2313,23 @@ function httpClientLoadTrust(options: HttpOptions, fault: HttpClientFault): TlsC
   local +9:14 hash: u8[] (const)
   callee +10:10 tlsClientDistrustSpki -> @nish.tlsClientDistrustSpki
   callee +11:7 HttpClientFault.fail -> @nish.HttpClientFault.fail
-function httpClientTlsStart(host: string, early: u8[]): TlsRecordClient -> @nish.httpClientTlsStart
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=192
-  sharedWrite: via nish_random_fill
+function httpClientTlsStart(host: string, early: u8[], fault: HttpClientFault): TlsRecordClient | null -> @nish.httpClientTlsStart
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_random_try_fill
   escaping: host
-  calls: nish.TlsClient.constructor nish.TlsClientConfig.constructor nish.TlsRecordClient.constructor nish.TlsRecordClient.receive nish_alloc_struct nish_random_fill
+  calls: nish.HttpClientFault.fail nish.TlsClient.constructor nish.TlsClientConfig.constructor nish.TlsRecordClient.constructor nish.TlsRecordClient.receive nish_alloc_struct nish_random_try_fill nish_wipe
   pointer early: size=0 writesThrough=false captured=false passedTo=nish.TlsRecordClient.receive#1
+  pointer fault: size=16 writesThrough=true captured=false passedTo=nish.HttpClientFault.fail#0
   stackSites=0 stackLocals=0
   local +0:9 random: u8[] (const)
   local +1:9 x25519: u8[] (const)
   local +2:9 p256: u8[] (const)
-  local +7:9 conn: TlsRecordClient (const)
-  callee +7:33 new TlsRecordClient -> @nish.TlsRecordClient.constructor
-  callee +8:5 new TlsClient -> @nish.TlsClient.constructor
-  callee +8:19 new TlsClientConfig -> @nish.TlsClientConfig.constructor
-  callee +11:5 TlsRecordClient.receive -> @nish.TlsRecordClient.receive
+  callee +6:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
+  local +10:9 conn: TlsRecordClient (const)
+  callee +10:33 new TlsRecordClient -> @nish.TlsRecordClient.constructor
+  callee +11:5 new TlsClient -> @nish.TlsClient.constructor
+  callee +11:19 new TlsClientConfig -> @nish.TlsClientConfig.constructor
+  callee +14:5 TlsRecordClient.receive -> @nish.TlsRecordClient.receive
 function httpClientTlsOpening(conn: TlsRecordClient): boolean -> @nish.httpClientTlsOpening
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer conn: size=192 writesThrough=false captured=false
@@ -2819,10 +2822,10 @@ function httpClientSecureAsync(conn: HttpClientConn, host: string, early: u8[]):
   pointer conn: size=104 writesThrough=true captured=false passedTo=nish.httpClientFlushTlsAsync#0 nish.httpClientReceiveTlsAsync#0
   pointer early: size=0 writesThrough=false captured=false passedTo=nish.httpClientTlsStart#1
   stackSites=0 stackLocals=0
-  local -6:9 trust: TlsClientTrust | null (const)
-  callee -4:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
-  local -1:9 tls: TlsRecordClient (const)
-  callee -1:32 httpClientTlsStart -> @nish.httpClientTlsStart
+  local -9:9 trust: TlsClientTrust | null (const)
+  callee -7:5 HttpClientFault.fail -> @nish.HttpClientFault.fail
+  local -4:9 tls: TlsRecordClient | null (const)
+  callee -4:39 httpClientTlsStart -> @nish.httpClientTlsStart
   callee +4:10 httpClientTlsOpening -> @nish.httpClientTlsOpening
   callee +5:10 httpClientTlsVerify -> @nish.httpClientTlsVerify
   local +8:9 moved: boolean (let)
@@ -6275,10 +6278,11 @@ struct DnsClient (class) size=128 align=8 exported
   field recvMeta: i32[] index=11 offset=88
   field idBytes: u8[] index=12 offset=96
   field idFresh: boolean index=13 offset=104 initialized
-  field loop: i32 index=14 offset=108 initialized
-  field tokenBase: i32 index=15 offset=112 initialized
-  field socketFailures: i32 index=16 offset=116 initialized
-  field socketsOpened: i32 index=17 offset=120 initialized
+  field idDrawn: boolean index=14 offset=105 initialized
+  field loop: i32 index=15 offset=108 initialized
+  field tokenBase: i32 index=16 offset=112 initialized
+  field socketFailures: i32 index=17 offset=116 initialized
+  field socketsOpened: i32 index=18 offset=120 initialized
   constructor -> @nish.DnsClient.constructor
   method tokens -> @nish.DnsClient.tokens
   method owns -> @nish.DnsClient.owns
@@ -6392,7 +6396,7 @@ function DnsClient.pump(this: DnsClient, nowNanos: i64): void -> @nish.DnsClient
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.DnsClient.nextOutgoing
   escaping: nowNanos
-  calls: nish.DnsClient.nextOutgoing nish.dnsClientClose nish.dnsClientOpenTcp nish.dnsClientSendUdp
+  calls: nish.DnsClient.nextOutgoing nish.DnsResolver.fail nish.dnsClientClose nish.dnsClientOpenTcp nish.dnsClientSendUdp
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.DnsClient.nextOutgoing#0 nish.dnsClientClose#0 nish.dnsClientOpenTcp#0 nish.dnsClientSendUdp#0 nish.DnsClient.nextOutgoing#0
   stackSites=0 stackLocals=0
   local +0:9 q: i32 (let)
@@ -6400,13 +6404,14 @@ function DnsClient.pump(this: DnsClient, nowNanos: i64): void -> @nish.DnsClient
   callee +2:7 dnsClientClose -> @nish.dnsClientClose
   local +5:13 meta: i32[] (const)
   local +7:15 kind: i32 (const)
-  callee +9:11 dnsClientOpenTcp -> @nish.dnsClientOpenTcp
-  callee +11:11 dnsClientSendUdp -> @nish.dnsClientSendUdp
-  callee +14:11 DnsClient.nextOutgoing -> @nish.DnsClient.nextOutgoing
+  callee +12:11 DnsResolver.fail -> @nish.DnsResolver.fail
+  callee +14:11 dnsClientOpenTcp -> @nish.dnsClientOpenTcp
+  callee +16:11 dnsClientSendUdp -> @nish.dnsClientSendUdp
+  callee +19:11 DnsClient.nextOutgoing -> @nish.DnsClient.nextOutgoing
 function DnsClient.nextOutgoing(this: DnsClient): i32 -> @nish.DnsClient.nextOutgoing [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.DnsResolver.nextOutgoing nish_random_fill
+  calls: nish.DnsResolver.nextOutgoing nish_random_try_fill
   pointer this: size=128 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +3:11 idBytes: u8[] (const)
@@ -23057,7 +23062,7 @@ function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTick
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
-  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_random_fill nish_wipe
+  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_random_try_fill nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.resumptionPsk#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.tlsTicketSeal#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketSeal#1
@@ -23067,8 +23072,8 @@ function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTick
   local +10:11 length: i32 (const)
   callee +10:25 tlsTicketSeal -> @nish.tlsTicketSeal
   local +15:11 b: u8[] (const)
-  local +21:11 ageAdd: u32 (const)
-  callee +24:36 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
+  local +23:11 ageAdd: u32 (const)
+  callee +26:36 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
 function TlsServer.handleFinished(this: TlsServer, length: i32): i32 -> @nish.TlsServer.handleFinished [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -23206,14 +23211,15 @@ function TlsTicketState.expiresAt(this: TlsTicketState): i64 -> @nish.TlsTicketS
   pointer this: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 tlsTicketAdd -> @nish.tlsTicketAdd
-function tlsTicketKeyDraw(info: TlsTicketKeyInfo, now: i64): Secret<u8[]> -> @nish.tlsTicketKeyDraw [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+function tlsTicketKeyDraw(info: TlsTicketKeyInfo, now: i64): Secret<u8[]> | null -> @nish.tlsTicketKeyDraw [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: now
-  calls: nish.secret$arr.u8 nish_random_fill
+  calls: nish.secret$arr.u8 nish_random_try_fill
   pointer info: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -2:9 key: u8[] (const)
+  local -5:9 id: u8[] (const)
+  local -4:9 key: u8[] (const)
   callee +3:10 secret<u8[]> -> @nish.secret$arr.u8
 function tlsTicketKeyDue(info: TlsTicketKeyInfo, now: i64): boolean -> @nish.tlsTicketKeyDue [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -23306,24 +23312,24 @@ function tlsTicketSeal(key: Secret<u8[]>, info: TlsTicketKeyInfo, state: TlsTick
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
-  calls: nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed nish.tlsTicketAdd nish.tlsTicketCopy nish.tlsTicketKeySeals nish.tlsTicketPlainLength nish.tlsTicketPut nish.tlsTicketSize nish_arena_mark nish_arena_release nish_random_fill nish_wipe
+  calls: nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed nish.tlsTicketAdd nish.tlsTicketCopy nish.tlsTicketKeySeals nish.tlsTicketPlainLength nish.tlsTicketPut nish.tlsTicketSize nish_arena_mark nish_arena_release nish_random_try_fill nish_wipe
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketKeySeals#0
   pointer state: size=56 writesThrough=true captured=false passedTo=nish.tlsTicketPlainLength#0 nish.tlsTicketSize#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsTicketCopy#0 nish.tlsTicketCopy#0
   stackSites=0 stackLocals=0
-  local -52:9 plainLength: i32 (const)
-  callee -52:28 tlsTicketPlainLength -> @nish.tlsTicketPlainLength
-  local -51:9 size: i32 (const)
-  callee -51:21 tlsTicketSize -> @nish.tlsTicketSize
-  local -50:9 nameLength: i32 (const)
-  local -49:9 pskLength: i32 (const)
-  local -48:9 id: u8[] (const)
-  callee -44:6 tlsTicketKeySeals -> @nish.tlsTicketKeySeals
-  local -32:9 _scope: i64 (const)
-  local -31:9 head: i32 (const)
-  local -30:9 input: u8[] (const)
-  local -29:9 nonce: u8[] (const)
+  local -54:9 plainLength: i32 (const)
+  callee -54:28 tlsTicketPlainLength -> @nish.tlsTicketPlainLength
+  local -53:9 size: i32 (const)
+  callee -53:21 tlsTicketSize -> @nish.tlsTicketSize
+  local -52:9 nameLength: i32 (const)
+  local -51:9 pskLength: i32 (const)
+  local -50:9 id: u8[] (const)
+  callee -46:6 tlsTicketKeySeals -> @nish.tlsTicketKeySeals
+  local -34:9 _scope: i64 (const)
+  local -33:9 head: i32 (const)
+  local -32:9 input: u8[] (const)
+  local -31:9 nonce: u8[] (const)
   local -27:9 nameAt: i32 (const)
   local -26:9 pskAt: i32 (const)
   local -23:9 filled: boolean (const)
