@@ -76,12 +76,13 @@
  *
  * Misuse — a status outside 200 to 599, a reserved field (`Content-Length`,
  * `Transfer-Encoding`, `Connection`, `Upgrade`, `Keep-Alive`), more body than
- * the length said, a second `start` — panics: it is a bug in the program,
- * never something a peer can cause. Each answering method has a `try` twin
- * (`tryWrite`, `tryEnd`, `trySend`, ...) that answers the same misuse as an
- * `Err` instead, for a program built without panics; the class doc says
- * what each refusal leaves of the request. What a peer can cause answers a
- * code the program may ignore, so no answer needs its result bound.
+ * the length said, a second `start` — is a bug in the program, never
+ * something a peer can cause. Each answering method answers it
+ * `HANDLER_REFUSED`, with the reason in `whyRefused()`, and its `try` twin
+ * (`tryWrite`, `tryEnd`, `trySend`, ...) answers the same misuse as an `Err`;
+ * the class doc says what each refusal leaves of the request, so a caller
+ * that can misuse one checks for `HANDLER_REFUSED`. What a peer can cause
+ * answers `HANDLER_DROPPED`, which the program may ignore.
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
@@ -830,7 +831,8 @@ export class HttpRequest {
  *   closed and `r` is the handler's again. Nothing more is owed for `r`; a
  *   further answer for it is refused too.
  *
- * The plain methods panic with the same message where their twins refuse.
+ * The plain methods answer `HANDLER_REFUSED` where their twins answer an
+ * `Err`, and keep the same message for `whyRefused()`.
  */
 export class HttpHandler {
   /**
@@ -1006,7 +1008,7 @@ export class HttpHandler {
   }
 
   /**
-   * `watch`, with an id outside the range answered as an `Err` instead of `HANDLER_REFUSED`.
+   * `watch`, with an id outside the range answered as an `Err` where `watch` panics.
    * @param fd the program's descriptor to watch for reading; it stays the program's to read and close
    * @param id the name `fired` asks about it by, from 0 to `HANDLER_MAX_WATCHED - 1`
    * @returns `Ok(true)` once `fd` is watched, or `Err` naming the id outside the range or the handler's lack of a readiness loop

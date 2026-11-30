@@ -609,7 +609,8 @@ export class HttpCompressor {
    * A compressor at `level` (`DEFLATE_FAST` suits a server) for bodies of
    * `minLength` to `maxLength` bytes. A level outside 0 to 9 or a negative
    * `minLength` is refused at build time where the caller cannot prove it; a
-   * `maxLength` below `minLength` compresses nothing `compress` is given.
+   * `maxLength` below `minLength` leaves `compress` nothing to compress, and
+   * `compressAnyway` takes bodies up to `maxLength` (none, when negative).
    *
    * @param level the deflate level, 0 to 9, for bodies past `fixedLimit`, and
    *   for every body when `encoder` is `HTTP_ENCODER_LEVEL`

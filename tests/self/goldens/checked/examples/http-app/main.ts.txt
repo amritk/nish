@@ -7529,8 +7529,8 @@ import GzipFixedCompressor from "nish/compress/gzip" -> struct GzipFixedCompress
 import ZlibDecompressor from "nish/compress/zlib" -> struct ZlibDecompressor
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 92:10 wrappingAdd from "nish:unsafe"
-unsafe call 722:26 wrappingAdd (node 2505)
-unsafe call 807:24 wrappingAdd (node 2844)
+unsafe call 723:26 wrappingAdd (node 2505)
+unsafe call 808:24 wrappingAdd (node 2844)
 const HTTP_CODING_IDENTITY: i32 = 0 [exported]
 const HTTP_CODING_GZIP: i32 = 1 [exported]
 const HTTP_CODING_DEFLATE: i32 = 2 [exported]
