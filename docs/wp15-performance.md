@@ -156,11 +156,13 @@ checked against each array it read, and the guards restating the other lengths
 cost 15.1M of the 18.2M instructions S1 measured on `std-router`. Packing each
 group into one array of records ([§2a](#2a-arrays-of-records-are-contiguous--done))
 checks an index once, against one length, with no new prover fact: `std-router`
-went from 157,655,697 to 148,644,840 instructions (-5.7%, valgrind 3.22), and
+went from its 157,642,450-instruction baseline (valgrind 3.26, `6434a43c`) to
+148,631,405 (-5.7%, valgrind 3.26 in CI's test shard 8/9 at `b25fb1ef`), and
 the closed-world ratchet fell by five sites in `std/net/handler.ts` and
-`std/net/http-server.ts`. A strided `i32[]` for the node group instead measured
-155,411,436: its `node * 8` needs its own overflow bound and its own offset
-guard, which the record's field access does not. So the equal-length fact stays
+`std/net/http-server.ts`. In one local valgrind 3.22 run, a strided `i32[]` for
+the node group measured 155,411,436 against the records' 148,644,840: its
+`node * 8` needs its own overflow bound and its own offset guard, which the
+record's field access does not. So the equal-length fact stays
 unbuilt, and the layout is the rewrite `NL9007` points to.
 
 **Call-site ranges** (`src/ranges.ts`, #222) carry facts across a call, and they
