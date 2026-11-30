@@ -1,6 +1,8 @@
 ---
 name: WP67 — TypeScript's Error as the base, Failure as the error everyone uses, and every error keeps its cause chain
 overview: Nish errors are Result values, and today a conversion drops the original, std flattens causes into text, expect prints only its own message, and TypeScript's Error is refused. WP67 makes Error the built-in base every error class implements (name, message, cause), adds Failure, a built-in class that implements Error with a typed code, visibility, location, context and a read-only cause chain, plus wrap, r.context, findCause, a log serializer and a masked client form; expect prints every link; and a conversion that drops the failure it converts is a compile error.
+priority: -20
+labels: [ready]
 stages:
   - id: s0-proposal
     title: S0 — the WP67 proposal (docs only)
@@ -128,7 +130,7 @@ stages:
         status: pending
   - id: s5-std
     title: S5 — std keeps every cause
-    goal: Every std conversion site in the S0 inventory keeps the original, as D12 settles it, instead of folding it into text.
+    goal: Every std conversion site in the S0 inventory keeps the original instead of folding it into text, and std's error classes implement Error (D12).
     verification: node tests/run.js std && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/nish-cmp.js
     todos:
       - id: std-fetch
@@ -138,7 +140,7 @@ stages:
         content: Replace the flattened strings at std/crypto/bcrypt.ts:2005 and std/regex.ts:4968 with errors that carry the original — see S5 — std keeps every cause
         status: pending
       - id: std-other-classes
-        content: Make FetchError, SqliteError, PgError and ShmError take the shape D12 settles, with a cause only where S0 found an underlying failure — see S5 — std keeps every cause
+        content: Make FetchError, SqliteError, PgError and ShmError implement Error with name, message and cause as their first fields (D12), with a cause only where S0 found an underlying failure — see S5 — std keeps every cause
         status: pending
       - id: std-records
         content: Update the docs/security records whose scope names fetch, bcrypt, regex, sqlite, postgres and shm, and their README rows — see S5 — std keeps every cause
@@ -388,12 +390,9 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 - **D9, decided.** The timestamp is opt-in. `e.withTime()` stamps a new `Failure` with `Date.now()`, so only a program that calls it holds `CAP_CLOCK`. `toLogJson` writes `time` only when it is set. A failure built without it has no time, and its log line can add one.
 - **D10, decided.** Context values are strings, added one pair at a time and kept in order. A repeated key is kept, not overwritten. A typed value union is out of scope. Context never reaches `toPublic`.
 - **D11, decided.** `toPublic` fails closed. Only a head made by `Failure.public` or `wrapPublic` shows its code and message. Everything else is `INTERNAL`, and no context, location or cause ever reaches it.
+- **D12, decided.** std's error classes (`FetchError`, `SqliteError`, `PgError`, `ShmError`) keep their typed classes and `implements Error`, gaining `name`, `message` and `cause` as their first fields. They keep their structured fields (a status, a SQL state) rather than folding them into string context. Libraries stay typed; applications use `Failure`. Moving std to `Failure<FetchCode>` and the like was weighed and rejected: it loses those fields and is a larger break.
 - **D13, decided.** The concrete type is named `Failure`, after Swift's `Result<Success, Failure>` and Scala's `Try` / `Failure`. `Error` is the base interface, not the concrete type (D14). The names weighed against it were `Report` (Rust's eyre and miette), `Problem` (RFC 9457), `NishError` (reads as an error from the compiler or runtime) and `BaseError` (implies subclassing; TypeScript's `Error` is already the base).
 - **D14, decided.** The base is TypeScript's own `Error`, reached by `implements`, not `extends`. `implements` is WP25's prefix check, so every error shares `name`, `message` and `cause` at the same offsets and widens to `Error` with no copy. The class tag (P3) recovers the class behind a link. `extends`, `super` and overriding stay removed; inheritance is revisited only after WP60 lands dynamic dispatch, in its own WP.
-
-### Decision needed
-
-- **D12, std's errors.** std's error classes (`FetchError`, `SqliteError`, `PgError`, `ShmError`) can keep their typed classes and `implements Error`, gaining `name`, `message` and `cause` as their first fields. Or they can become `Failure<FetchCode>` and the like, so that "the error everyone uses" is one class across std. This changes S5.
 
 ## S1 — the Error base and the Failure core
 
@@ -499,14 +498,14 @@ It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `s
 
 ## S5 — std keeps every cause
 
-D12 settles the shape: either typed classes that `implements Error`, or `Failure<ModuleCode>`.
+Per D12, std keeps its typed classes and each one `implements Error`.
 
 | Site | Today | After |
 | --- | --- | --- |
 | [`std/net/fetch.ts:3288`](../../std/net/fetch.ts) | `FetchError(fault.code, "${name}: ${fault.text}")`. The code is kept and the fault's text is flattened. | `HttpClientFault` (fetch.ts:1698, not exported today) implements `Error`, is exported with doc comments and becomes the cause. S5 decides whether the flattened text stays, and checks the `FetchSyncClient.errorText` path (fetch.ts:2201). |
 | [`std/crypto/bcrypt.ts:2005`](../../std/crypto/bcrypt.ts) | ``Err(`bcrypt: lane ${k}: ${why}`)`` | An error carrying the lane and the original |
 | [`std/regex.ts:4968`](../../std/regex.ts) | ``Err(`regex: ${p.error} at byte ${p.errorAt}`)`` | An error carrying the message and the byte offset |
-| `FetchError`, `SqliteError`, `PgError`, `ShmError` | Plain classes with no `name` or `cause` | The D12 shape. A `cause` is set only where S0 found an underlying failure |
+| `FetchError`, `SqliteError`, `PgError`, `ShmError` | Plain classes with no `name` or `cause` | `implements Error`: `name`, `message`, `cause` first, then the existing fields (D12). A `cause` is set only where S0 found an underlying failure |
 | Pass-through: bcrypt.ts:875, 896, 1861, 1923, 2076, bcrypt-batch.ts (per S0) and term-io.ts:1035 | `Err(x.error)` | Unchanged; they already keep the chain |
 
 Moving fields to make room for the `Error` prefix, or turning a string error into a class or a `Failure`, is a breaking API change on 0.x (`feat(...)!`). Its release-note words go into `DECLARED`, and the squash subject carries them. Each touched file's `docs/security/` record and its README row are updated, and any `std/*.ts:LINE:COL` pins that move are regenerated.
