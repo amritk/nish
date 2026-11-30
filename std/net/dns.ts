@@ -47,8 +47,9 @@
  * it when the try ends. It never waits, never reads the clock and never
  * reads a file: the caller's loop owns all three, so a lookup costs a server
  * nothing while it waits. Each send's query ID is drawn from
- * `crypto.getRandomValues`, and every buffer it uses is made in its
- * constructor.
+ * `crypto.tryGetRandomValues`, and a try whose ID the operating system will
+ * not give fails unsent, so a lookup that gets none answers
+ * `DNS_RESOLVE_NO_ANSWER`. Every buffer it uses is made in its constructor.
  *
  * **`resolveHost` and `dnsLookupWith` block the thread**, on a poll loop of
  * their own, so they are for a command-line tool or a program's start-up.
@@ -163,6 +164,8 @@ export class DnsClient {
   private idBytes: u8[]
   /** Whether `idBytes` holds an ID no send has used yet. */
   private idFresh: boolean = false
+  /** Whether the last `nextOutgoing` handed the core an ID the source gave; a send without one is never made. */
+  private idDrawn: boolean = false
   /** @internal Used by `dnsClientSendUdp`, `dnsClientOpenTcp` and `dnsClientWrite` in this module. */
   loop: i32 = 0
   /** The first of the client's tokens; its sockets use `tokenBase` to `tokenBase + tokens() - 1`. */
@@ -399,7 +402,12 @@ export class DnsClient {
       const meta: i32[] = this.meta
       if (meta.length > 0) {
         const kind: i32 = meta[0]
-        if (kind === DNS_SEND_TCP) {
+        if (kind !== DNS_CLOSE && !this.idDrawn) {
+          // No ID the source gave: the try fails unsent, as a socket that
+          // could not open does, and after its last round the lookup answers
+          // DNS_RESOLVE_NO_ANSWER.
+          this.resolver.fail(q, nowNanos)
+        } else if (kind === DNS_SEND_TCP) {
           dnsClientOpenTcp(this, q, nowNanos)
         } else if (kind !== DNS_CLOSE) {
           dnsClientSendUdp(this, q, nowNanos)
@@ -412,13 +420,14 @@ export class DnsClient {
   /**
    * The core's next piece of work, with a random ID no send has used: one is
    * drawn only after the last went out, so an empty call or a close costs no
-   * `getRandomValues`.
+   * draw. A draw the operating system refuses leaves `idDrawn` false, and
+   * `pump` fails that try rather than send it.
    */
   private nextOutgoing(): i32 {
     if (!this.idFresh) {
-      crypto.getRandomValues(this.idBytes)
-      this.idFresh = true
+      this.idFresh = crypto.tryGetRandomValues(this.idBytes)
     }
+    this.idDrawn = this.idFresh
     const idBytes: u8[] = this.idBytes
     if (idBytes.length < 2) {
       return -1 // never taken: the constructor makes `idBytes` two long and nothing replaces it

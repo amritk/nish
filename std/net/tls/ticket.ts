@@ -257,21 +257,20 @@ export class TlsTicketState {
 /**
  * Draws a fresh key: 32 random bytes moved into the `Secret` it answers, a
  * fresh random id in `info`, `now` as its creation time and a count of 0.
- * The seal cap is left as the program set it.
+ * The seal cap is left as the program set it. A source that fails answers
+ * `null` and leaves `info` as it was, so a program that keeps its old key
+ * keeps its record too. The id is drawn first, so a failed draw leaves at
+ * most a prefix of bytes that never become a key, and nothing is wiped.
  *
  * @param info The record to fill for the new key; its old id, time and count are overwritten.
  * @param now The draw time, in `monotonicNanos()`.
- * A source that fails answers `null`: the partial key is wiped and `info`
- * is left as it was, so a program that keeps its old key keeps its record too.
- *
  * @returns The new key, owned by the caller, who keeps it in a local and wipes it when it is replaced,
  *   or `null` when the operating system gave no randomness.
  */
 export const tlsTicketKeyDraw = (info: TlsTicketKeyInfo, now: i64): Secret<u8[]> | null => {
-  const key: u8[] = new Array<u8>(TLS_TICKET_KEY_SIZE)
   const id: u8[] = new Array<u8>(TLS_TICKET_KEY_ID_SIZE)
-  if (!crypto.tryGetRandomValues(key) || !crypto.tryGetRandomValues(id)) {
-    secureZero(key)
+  const key: u8[] = new Array<u8>(TLS_TICKET_KEY_SIZE)
+  if (!crypto.tryGetRandomValues(id) || !crypto.tryGetRandomValues(key)) {
     return null
   }
   info.id = id

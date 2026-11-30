@@ -38,17 +38,18 @@ import {
 } from "nish/net/tls/ticket";
 
 const SECOND: i64 = 1000000000;
+const MINUTE: i64 = SECOND * 60;
+const HOUR: i64 = MINUTE * 60;
 
 /** A drawn ticket key; these checks run where the source works, so a failure is a bug here. */
 const drawnKey = (info: TlsTicketKeyInfo, now: i64): Secret<u8[]> => {
-  const key: Secret<u8[]> | null = drawnKey(info, now);
+  const key: Secret<u8[]> | null = tlsTicketKeyDraw(info, now);
   if (key === null) {
     panic("tlsTicketKeyDraw: the source failed");
   }
   return key;
 };
-const MINUTE: i64 = SECOND * 60;
-const HOUR: i64 = MINUTE * 60;
+
 /** The record's bounds, written here as literals so a change to the module's own constants fails a check. */
 const SEAL_WINDOW: i64 = HOUR * 12;
 const OPEN_WINDOW: i64 = HOUR * 14;
