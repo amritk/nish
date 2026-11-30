@@ -396,19 +396,19 @@ function ArenaDb.connectAndFlush(this: ArenaDb, pool: PgPool, connect: boolean):
   local -2:15 sock: ArenaSocket (const)
   local +0:15 drawn: boolean (const)
   callee +1:9 PgPool.connect -> @nish.PgPool.connect
-  local +6:15 fd: i32 (const)
-  callee +9:11 ArenaDb.fail -> @ArenaDb.fail
-  callee +9:27 PgPool.connection -> @nish.PgPool.connection
-  callee +12:16 PgPool.wanted -> @nish.PgPool.wanted
-  local +15:14 s: i32 (let)
-  local +16:13 sock: ArenaSocket (const)
-  local +20:13 conn: PgConnection (const)
-  callee +20:34 PgPool.connection -> @nish.PgPool.connection
-  callee +24:12 ArenaDb.flush -> @ArenaDb.flush
-  callee +25:9 ArenaDb.fail -> @ArenaDb.fail
-  local +29:13 wants: i32 (const)
-  callee +29:26 PgConnection.outputEnd -> @nish.PgConnection.outputEnd
-  callee +29:45 PgConnection.outputStart -> @nish.PgConnection.outputStart
+  local +6:13 fd: i32 (let)
+  callee +12:11 ArenaDb.fail -> @ArenaDb.fail
+  callee +12:27 PgPool.connection -> @nish.PgPool.connection
+  callee +15:16 PgPool.wanted -> @nish.PgPool.wanted
+  local +18:14 s: i32 (let)
+  local +19:13 sock: ArenaSocket (const)
+  local +23:13 conn: PgConnection (const)
+  callee +23:34 PgPool.connection -> @nish.PgPool.connection
+  callee +27:12 ArenaDb.flush -> @ArenaDb.flush
+  callee +28:9 ArenaDb.fail -> @ArenaDb.fail
+  local +32:13 wants: i32 (const)
+  callee +32:26 PgConnection.outputEnd -> @nish.PgConnection.outputEnd
+  callee +32:45 PgConnection.outputStart -> @nish.PgConnection.outputStart
 function ArenaDb.flush(this: ArenaDb, conn: PgConnection, fd: i32): boolean -> @ArenaDb.flush [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_net_write
