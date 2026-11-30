@@ -861,15 +861,15 @@ const topWrite = (walk: HandleWalk, member: Node, name: string): boolean => {
 }
 
 /** Whether `node` is a call of a `declare function`. */
-const opens = (walk: HandleWalk, node: Node): boolean => {
+const foreignOpen = (walk: HandleWalk, node: Node): boolean => {
   const sig = walk.program.nodeCallees[node.id]
   return node.kind === NodeKind.Call && sig !== null && sig.foreign()
 }
 
 /** Whether an arm of a native field's conditional write is a call of a `declare function` or `null`. */
-const opensOrNull = (walk: HandleWalk, arm: Node): boolean => {
+const foreignOpenOrNull = (walk: HandleWalk, arm: Node): boolean => {
   const bare = unwrapParens(arm)
-  return bare.kind === NodeKind.Null || opens(walk, bare)
+  return bare.kind === NodeKind.Null || foreignOpen(walk, bare)
 }
 
 /**
@@ -877,7 +877,7 @@ const opensOrNull = (walk: HandleWalk, arm: Node): boolean => {
  * before the one being visited: not by the write the read stands in, which
  * the walk counts before it visits the value.
  */
-const writtenBefore = (walk: HandleWalk, name: string): boolean => {
+const fieldWrittenBefore = (walk: HandleWalk, name: string): boolean => {
   if (!walk.wrote.has(name)) {
     return false
   }
@@ -919,8 +919,8 @@ const checkOwnedWrite = (
     // when the parent pointer it was given is there.
     sound =
       bare.kind === NodeKind.Conditional
-        ? opensOrNull(walk, bare.children[1]) && opensOrNull(walk, bare.children[2])
-        : opens(walk, bare)
+        ? foreignOpenOrNull(walk, bare.children[1]) && foreignOpenOrNull(walk, bare.children[2])
+        : foreignOpen(walk, bare)
   } else if (sound) {
     // A `null` the checker let into the field leaves it owning nothing.
     const fresh =
@@ -958,7 +958,7 @@ const checkOwnedWrite = (
  */
 const checkFieldRead = (walk: HandleWalk, member: Node, info: StructInfo): void => {
   const receiver = unwrapParens(member.children[0])
-  const own = receiver.kind === NodeKind.This && (!walk.ctor || writtenBefore(walk, member.text))
+  const own = receiver.kind === NodeKind.This && (!walk.ctor || fieldWrittenBefore(walk, member.text))
   if (own || (walk.member && receiver.kind === NodeKind.Ident)) {
     const up = climbParens(walk)
     const call = foreignCallOf(walk, up)
