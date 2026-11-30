@@ -1,0 +1,170 @@
+{
+  "version": "0.53.0",
+  "date": "2026-11-30",
+  "tag": "v0.53.0",
+  "range": {
+    "from": "v0.52.0",
+    "to": "356b8c1f2"
+  },
+  "entries": [
+    {
+      "id": "wp80-s13-take-in-the-strict-case-servehandler",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP80 S13 — take in the strict case, serveHandler without a panic, an unforgeable RouteHandle",
+      "body": "StaticFiles.serveHandler answers HANDLER_REFUSED where tryServeHandler gives Err, instead of panicking. RouteHandle's constructor takes a RouteSeal that std/net/router.ts does not export, so only Router builds a handle; four tests/link negatives pin the refusal. The strict direct-handler case takes its request with HttpHandler.take. Router.add and the param reads keep their signatures.\n\nFixes #2546",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f59f2c1"
+      ],
+      "pr": 2551,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "name-the-aeads-build-mode-in-the-index",
+      "type": "docs",
+      "scope": "security",
+      "breaking": false,
+      "title": "name the AEADs' build mode in the index and list AEAD-6 as open",
+      "body": "The AEADs row now says its panic-site counts hold in both build modes, the\nopen-world and the --link pass of std-panics, and the Open findings table\nlists AEAD-6 beside AEAD-4, so the index's two open Lows match the record.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "12c2e93"
+      ],
+      "pr": 2556,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "a-handle-class-opens-a-child-from-its",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "a handle class opens a child from its parent's pointer",
+      "body": "A handle class's constructor may pass a native field it has already written straight to a declare function, a constructor or method may pass the native field of a handle lent to it (a parameter or a using binding) straight to a declare function call, and a handle-class parameter no longer counts as holding a declare class on an exported class's constructor and methods. A native field's write may also be a conditional whose arms are foreign calls or null. This lets a child object open from its parent's pointer without the parent giving up ownership.",
+      "metrics": [],
+      "refs": [
+        "docs/LANGUAGE.md"
+      ],
+      "tests": [
+        "tests/link/ffi_handle_lent",
+        "tests/cases/ffi_handle_lent"
+      ],
+      "commits": [
+        "6e3f813"
+      ],
+      "pr": 2555,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "declare-2551-s-nish-cmp-moves-against-the",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "declare #2551's nish-cmp moves against the 0.52.0 seed",
+      "body": "* test(self): declare #2551's nish-cmp moves against the 0.52.0 seed\n\nRelease 0.52.0 landed between #2551's green CI and its merge, so nish-cmp\nnow compares against a seed without RouteSeal: net_http_direct_strict's\nhandler.ll, main.h, main.ll and router.ll move, and the candidate refuses\nnet_router_handle_forged, which the seed builds. Both are declared under\n#2551's release-note words.\n\nRefs #2128\n\n* test(self): retire the fuzz declaration 0.52.0 shipped\n\nThe 0.52.0 seed carries the loop-carried bounds change, so no generated\nprogram differs at its DECLARED_CHECKS entry and nish-cmp's fuzz stage\nfails it as stale. The entry goes; onlyDropsStepChecks stays, held to\nfabricated pairs, as the earlier retired entries' helpers do.\n\nRefs #2128",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d9d53bb"
+      ],
+      "pr": 2561,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "fence-shown-errors-and-logs-as-log-2557",
+      "type": "docs",
+      "breaking": false,
+      "title": "fence shown errors and logs as log",
+      "body": "The docs site highlights log fences, so code blocks that show only what the compiler, a program or a tool prints as a diagnostic, panic, refusal, status line or log line are relabelled from text or a plain fence to log, across the guide, LANGUAGE.md, BENCHMARKS.md and the ct-verification record. Blocks that show a command with its output keep their own fence, and a program's ordinary output stays in a plain block. scripts/gen-reference.mjs fences each diagnostic's message fragment and example as log, the error examples in the package and capabilities-lock schemas are log too, and docs/README.md states the rule for guide pages.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6daf689"
+      ],
+      "pr": 2557,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "a-ring-close-cancels-its-slot-s-requests",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "a ring close cancels its slot's requests by their tags, not by its descriptor, so a burst of closes no longer walks the ring for each",
+      "body": "",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "1ad2c92"
+      ],
+      "pr": 2563,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "wp80-s14-refuse-an-object-literal-standing-in",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP80 S14 — refuse an object literal standing in for a RouteHandle",
+      "body": "* fix(runtime): WP80 S14 — refuse an object literal standing in for a RouteHandle\n\nRouteHandle gains a method, added(), which answers whether the router\nadded the route. A class with a method is made only by new, so an object\nliteral shaped like a handle is now refused at build time wherever one is\nexpected, and a program can no longer name a route it never added.\n\nTests: tests/link/net_router_handle_literal, tests/link/net_router\nFixes #2558\n\n* test(runtime): pin an object literal refused as a RouteHandle at every site\n\nRefs: #2558\n\n* test(self): regenerate the checked goldens for RouteHandle.added\n\nThe router module grew a method, so every checked golden that pins its\nline numbers moves by twelve lines.\n\n* test(runtime): declare the RouteHandle literal negative's exit for nish-cmp\n\nThe candidate refuses tests/link/net_router_handle_literal, which the\n0.52.0 seed builds because its RouteHandle has no methods.\n\n* test(runtime): declare the router tests' exit moves for an object literal standing in for a RouteHandle\n\nThe router tests now call RouteHandle.added, which the released compiler's\nRouteHandle lacks, so it refuses them. The WP80 S14 entries come first in\nDECLARED, so they win over the WP49 stage 6 entries that also match. The\nsecurity record now cites the seal's own negatives.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8f6e1db"
+      ],
+      "pr": 2562,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "add-wp89-s11-s20-compute-and-the-tech",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "add WP89 S11–S20, compute and the tech demos",
+      "body": "WP89 gains ten stages. S11 adds compute pipelines and storage buffers.\nS12 adds a demo harness with frame statistics and a HUD, and S13 a chain\nof switchable art styles (neon, ink and cel, pixel art, risograph, CRT).\nS14 to S18 are five original demos that mix 2D and 3D: a raymarched\nscene, a million GPU particles, a hundred thousand boids simulated in\nNish on every core, a CPU-rendered terrain at native size, and a\ndiorama of 2D cut-outs in a 3D set. S19 puts the demos in a browser\ngallery on the docs site, and S20 records their frame rates on a real\nmonitor.\n\nThe owner decided two questions: the CPU demos are measured against a\nC twin at -O3, and the gallery is committed under docs/site/demos/.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f2d983a"
+      ],
+      "pr": 2574,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    },
+    {
+      "id": "install-sh-retries-a-download-that-fails-with",
+      "type": "fix",
+      "scope": "cli",
+      "breaking": false,
+      "title": "install.sh retries a download that fails with anything but a 404",
+      "body": "A seed fetch in CI failed on one HTTP 618 from GitHub's release CDN, and\ninstall.sh, which ran each curl once, reported it as \"v0.52.0 publishes no\nSHA256SUMS\" and refused, turning a test shard red with no test run. Every\nrelease download (SHA256SUMS and the tarball) now goes through nish_fetch:\na 404 is the release's answer and is refused at once as before; any other\nfailure gets three tries, 1 and 2 seconds apart, and a SHA256SUMS that still\nfails is refused as a failed download, not as a missing one. Nothing is\ninstalled without a digest either way.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/fetch-seed.js (a stand-in curl that fails N fetches with 618)"
+      ],
+      "commits": [
+        "356b8c1"
+      ],
+      "pr": 2575,
+      "author": "Amrit Kahlon",
+      "date": "2026-11-30"
+    }
+  ]
+}
