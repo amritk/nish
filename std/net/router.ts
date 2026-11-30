@@ -1029,18 +1029,10 @@ export class Router {
       }
       if (c === 47) {
         this.span(segments, keep, start, end)
-        // Never true, a path holding fewer slashes than bytes; the count
-        // needs the bound, and a proof does not follow a loop.
-        if (segments < 0 || segments > 1073741821) {
-          return ROUTER_NOT_FOUND
-        }
         segments = segments + 1
         start = end + 1
       }
       end += 1
-    }
-    if (segments < 0 || segments > 1073741822) {
-      return ROUTER_NOT_FOUND
     }
     this.span(segments, keep, start, end)
     this.segments = segments + 1
@@ -1126,27 +1118,15 @@ export class Router {
       }
       if (c === 47) {
         this.span(segments, keep, start, end)
-        // Never true, a path holding fewer slashes than bytes; the count
-        // needs the bound, and a proof does not follow a loop.
-        if (segments < 0 || segments > 1073741821) {
-          return ROUTER_NONE
-        }
         segments = segments + 1
         start = end + 1
       }
       hash = routerHashWith(hash, c)
       end += 1
     }
-    if (segments < 0 || segments > 1073741822) {
-      return ROUTER_NONE
-    }
     this.span(segments, keep, start, end)
     this.segments = segments + 1
     this.pathEnd = end
-    // `end` only grows from `tStart + 1`; a proof does not follow a loop.
-    if (end < 0) {
-      return ROUTER_NONE
-    }
     const length: i32 = end - tStart
     const mask: i32 = toI32(this.staticSlots.length) - 1
     let slot: i32 = routerSlot(hash, mask)
@@ -1333,10 +1313,6 @@ export const routerDecode = (target: u8[], start: i32, end: i32, out: u8[]): i32
       i += 3
     } else {
       i += 1
-    }
-    // One decoded byte per raw byte at most, so this never holds.
-    if (length >= n) {
-      return ROUTER_NO_ROOM
     }
     length = length + 1
   }

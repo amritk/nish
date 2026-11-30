@@ -38643,16 +38643,16 @@ import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 78:10 uncheckedGet from "nish:unsafe"
 unsafe import 78:24 wrappingAdd from "nish:unsafe"
-unsafe call 1191:20 wrappingAdd (node 4756)
-unsafe call 1252:22 wrappingAdd (node 5096)
-unsafe call 1384:21 wrappingAdd (node 5763)
-unsafe call 1386:24 uncheckedGet (node 5802)
-unsafe call 1385:39 wrappingAdd (node 5782)
-unsafe call 1590:21 wrappingAdd (node 6894)
-unsafe call 1594:9 uncheckedGet (node 6920)
-unsafe call 1594:32 uncheckedGet (node 6926)
-unsafe call 1597:9 wrappingAdd (node 6940)
-unsafe call 1598:9 wrappingAdd (node 6953)
+unsafe call 1171:20 wrappingAdd (node 4700)
+unsafe call 1232:22 wrappingAdd (node 5040)
+unsafe call 1360:21 wrappingAdd (node 5699)
+unsafe call 1362:24 uncheckedGet (node 5738)
+unsafe call 1361:39 wrappingAdd (node 5718)
+unsafe call 1566:21 wrappingAdd (node 6830)
+unsafe call 1570:9 uncheckedGet (node 6856)
+unsafe call 1570:32 uncheckedGet (node 6862)
+unsafe call 1573:9 wrappingAdd (node 6876)
+unsafe call 1574:9 wrappingAdd (node 6889)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -39052,13 +39052,13 @@ function Router.descend(this: Router, target: u8[], tStart: i32, tEnd: i32, para
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.Router.answer#1
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.answer#2
   stackSites=0 stackLocals=0
-  local -29:11 deepest: i32 (const)
-  local -25:11 keep: i32 (const)
-  local -24:9 segments: i32 (let)
-  local -23:9 start: i32 (let)
-  local -22:9 end: i32 (let)
-  local -20:13 c: i32 (const)
-  callee -15:9 Router.span -> @nish.Router.span
+  local -21:11 deepest: i32 (const)
+  local -17:11 keep: i32 (const)
+  local -16:9 segments: i32 (let)
+  local -15:9 start: i32 (let)
+  local -14:9 end: i32 (let)
+  local -12:13 c: i32 (const)
+  callee -7:9 Router.span -> @nish.Router.span
   callee -1:5 Router.span -> @nish.Router.span
   callee +2:12 Router.answer -> @nish.Router.answer
 function Router.span(this: Router, k: i32, keep: i32, start: i32, end: i32): void -> @nish.Router.span [exported method]
@@ -39088,27 +39088,27 @@ function Router.staticRoute(this: Router, target: u8[], tStart: i32, tEnd: i32):
   pointer this: size=288 writesThrough=true captured=false passedTo=nish.Router.span#0 nish.Router.span#0
   pointer target: size=0 writesThrough=false captured=false passedTo=nish.routerSameBytes#2
   stackSites=0 stackLocals=0
-  local -33:9 hash: u32 (let)
-  callee -33:21 routerHashWith -> @nish.routerHashWith
-  callee -33:36 routerHashOf -> @nish.routerHashOf
-  local -30:11 deepest: i32 (const)
-  local -26:11 keep: i32 (const)
-  local -25:9 segments: i32 (let)
-  local -24:9 start: i32 (let)
-  local -23:9 end: i32 (let)
-  local -21:13 c: i32 (const)
-  callee -16:9 Router.span -> @nish.Router.span
-  callee -7:14 routerHashWith -> @nish.routerHashWith
+  local -25:9 hash: u32 (let)
+  callee -25:21 routerHashWith -> @nish.routerHashWith
+  callee -25:36 routerHashOf -> @nish.routerHashOf
+  local -22:11 deepest: i32 (const)
+  local -18:11 keep: i32 (const)
+  local -17:9 segments: i32 (let)
+  local -16:9 start: i32 (let)
+  local -15:9 end: i32 (let)
+  local -13:13 c: i32 (const)
+  callee -8:9 Router.span -> @nish.Router.span
+  callee -4:14 routerHashWith -> @nish.routerHashWith
   callee -1:5 Router.span -> @nish.Router.span
-  local +6:11 length: i32 (const)
-  local +7:11 mask: i32 (const)
-  local +8:9 slot: i32 (let)
-  callee +8:21 routerSlot -> @nish.routerSlot
-  local +9:14 probe: i32 (let)
-  local +14:13 route: i32 (const)
-  local +23:13 at: i32 (const)
-  local +24:13 last: i32 (const)
-  callee +30:9 routerSameBytes -> @nish.routerSameBytes
+  local +2:11 length: i32 (const)
+  local +3:11 mask: i32 (const)
+  local +4:9 slot: i32 (let)
+  callee +4:21 routerSlot -> @nish.routerSlot
+  local +5:14 probe: i32 (let)
+  local +10:13 route: i32 (const)
+  local +19:13 at: i32 (const)
+  local +20:13 last: i32 (const)
+  callee +26:9 routerSameBytes -> @nish.routerSameBytes
 function Router.walk(this: Router, target: u8[], node: i32, depth: i32): i32 -> @nish.Router.walk [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -39160,11 +39160,11 @@ function routerDecode(target: u8[], start: i32, end: i32, out: u8[]): i32 -> @ni
   pointer target: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -34:9 n: i32 (const)
-  local -33:7 length: i32 (let)
-  local -32:7 i: i32 (let)
-  callee -24:9 routerHex -> @nish.routerHex
-  callee -23:9 routerHex -> @nish.routerHex
+  local -30:9 n: i32 (const)
+  local -29:7 length: i32 (let)
+  local -28:7 i: i32 (let)
+  callee -20:9 routerHex -> @nish.routerHex
+  callee -19:9 routerHex -> @nish.routerHex
   local -6:7 at: i32 (let)
   local -4:9 room: i32 (const)
   local -2:11 c: i32 (const)

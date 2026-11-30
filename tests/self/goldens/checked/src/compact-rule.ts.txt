@@ -79,9 +79,9 @@ function CallGraph.constructor(this: CallGraph): void -> @CallGraph.constructor 
   stackSites=0 stackLocals=0
   callee +0:18 new StringMap -> @StringMap.constructor
 function writtenName(name: string): string -> @writtenName
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name
-  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_panic_overflow nish_str_index_of nish_str_index_of_from
+  calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_str_index_of nish_str_index_of_from
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
@@ -91,7 +91,7 @@ function writtenName(name: string): string -> @writtenName
   callee +10:7 StringBuilder.addChar -> @StringBuilder.addChar
   callee +14:10 StringBuilder.toText -> @StringBuilder.toText
 function functionKey(sig: FunctionSig): string -> @functionKey
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat writtenName
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0

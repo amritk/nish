@@ -177,7 +177,7 @@ The sites, at `0eefa5e9`:
 - **hex**:
   - std/crypto/jwt.ts:622, std/crypto/pki.ts:344, std/json.ts:353
   - std/math.ts:1221, std/net/dns-config.ts:224, std/net/http1-codec.ts:1615
-  - std/net/router.ts:1081, std/net/tls/codec.ts:1258, std/net/url.ts:127
+  - std/net/router.ts:1081 (`routerHex`), std/net/tls/codec.ts:1258, std/net/url.ts:127
   - std/regex.ts:378, std/term-pixels.ts:143, std/yaml-json.ts:1190
   - std/yaml.ts:1136, src/constants.ts:168 (inline), src/emit-ts-strings.ts:152
   - added after `0eefa5e9`: src/c-import-json.ts:33 (`jsonHexValue`, at `ce9bfd3a`)
@@ -213,7 +213,7 @@ The sites, at `0eefa5e9`:
   - std/net/quic-frame.ts:713, std/net/quic-packet.ts:479
   - std/net/serve.ts:811, std/net/websocket.ts:378
 - **fnv**:
-  - std/net/postgres.ts:4247 (inline), std/net/router.ts:937
+  - std/net/postgres.ts:4247 (inline), std/net/router.ts:937 (`routerHashWith`)
   - std/net/tls/ticket.ts:613 (inline), std/yaml.ts:4595 (the prime alone)
   - src/map.ts:34
 

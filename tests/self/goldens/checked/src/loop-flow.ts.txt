@@ -291,8 +291,7 @@ function flowToSpace(f: LoopFlow, k: i32, known: i32): i32 -> @flowToSpace
   local +1:7 i: i32 (let)
   callee +4:21 flowBitsValued -> @flowBitsValued
 function flowCount(bits: i32): i32 -> @flowCount
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
+  facts: effect=none willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:7 n: i32 (let)
   local +1:7 i: i32 (let)

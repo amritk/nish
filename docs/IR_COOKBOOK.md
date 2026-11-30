@@ -22561,9 +22561,7 @@ const countCode = (s: string, code: i32): i32 => {
 ```
 
 ```llvm
-declare extern_weak void @nish_panic_overflow(i32 noundef) #1
-declare i32 @llvm.fptosi.sat.i32.f64(double) #2
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #2
+declare i32 @llvm.fptosi.sat.i32.f64(double) #1
 
 define internal noundef i32 @countCode(i8* noundef nonnull noalias readonly align 8 nocapture %s, i32 noundef %code) #0 {
 entry:
@@ -22598,33 +22596,23 @@ while.body:
 
 if.then:
   %15 = load i32, i32* %count.addr, align 4
-  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %15, i32 1)
-  %17 = extractvalue { i32, i1 } %16, 0
-  %18 = extractvalue { i32, i1 } %16, 1
-  br i1 %18, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %17, i32* %count.addr, align 4
+  %16 = add nsw i32 %15, 1
+  store i32 %16, i32* %count.addr, align 4
   br label %if.end
 
 if.end:
-  %19 = load i32, i32* %i.addr, align 4
-  %20 = add nsw i32 %19, 1
-  store i32 %20, i32* %i.addr, align 4
+  %17 = load i32, i32* %i.addr, align 4
+  %18 = add nsw i32 %17, 1
+  store i32 %18, i32* %i.addr, align 4
   br label %while.cond
 
 while.end:
-  %21 = load i32, i32* %count.addr, align 4
-  ret i32 %21
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  %19 = load i32, i32* %count.addr, align 4
+  ret i32 %19
 }
 
-attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #0 = { nounwind readonly "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
@@ -33455,7 +33443,7 @@ through the same calls — the sites `--emit-panics` writes:
                 { "kind": "call", "at": "builtin-capabilities.ts:4:16", "callee": "load", "via": "io-exit" },
                 { "kind": "overflow", "at": "builtin-capabilities.ts:6:36", "proven": true },
                 { "kind": "index", "at": "builtin-capabilities.ts:7:9", "proven": true },
-                { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": false }
+                { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": true }
               ]
             },
             {
@@ -33519,8 +33507,6 @@ declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef no
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_read_file(i8* noundef nonnull readonly align 8 nocapture) #0
-declare extern_weak void @nish_panic_overflow(i32 noundef) #2
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 
 define internal noundef nonnull align 8 i8* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
@@ -33564,32 +33550,23 @@ for.body:
 
 if.then:
   %17 = load i32, i32* %lines.addr, align 4
-  %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %17, i32 1)
-  %19 = extractvalue { i32, i1 } %18, 0
-  %20 = extractvalue { i32, i1 } %18, 1
-  br i1 %20, label %ovf.fail, label %ovf.ok
-
-ovf.ok:
-  store i32 %19, i32* %lines.addr, align 4
+  %18 = add nsw i32 %17, 1
+  store i32 %18, i32* %lines.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc
 
 for.inc:
-  %21 = load i32, i32* %i.addr, align 4
-  %22 = add nsw i32 %21, 1
-  store i32 %22, i32* %i.addr, align 4
+  %19 = load i32, i32* %i.addr, align 4
+  %20 = add nsw i32 %19, 1
+  store i32 %20, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %23 = load i32, i32* %lines.addr, align 4
+  %21 = load i32, i32* %lines.addr, align 4
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %23
-
-ovf.fail:
-  call void @nish_panic_overflow(i32 0)
-  unreachable
+  ret i32 %21
 }
 
 define noundef i32 @nish_main() #0 {
@@ -33611,8 +33588,6 @@ entry:
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}

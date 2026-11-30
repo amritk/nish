@@ -13461,7 +13461,57 @@ const CONTRACT_BREAKS_DECLARED = [
   why: "a negative new with this change: its call breaks a contract with a constant, which the candidate refuses at compile time and the reference compiles",
 }))
 
+/** Router perf S2's release-note words: the bounds prover reads loop-carried bounds in while loops and conjunctive conditions. The change's commit subject carries them verbatim. */
+const LOOP_CARRIED = "loop-carried bounds in while loops and conjunctive conditions"
+/** Router perf S2: a counter raised at most once a pass of a bounded loop is proven, so the overflow check on it goes and each listed module's IR moves. */
+const LOOP_CARRIED_DECLARED = Object.entries({
+      "tests/cases/arr_bounds_counter_per_pass.ts": ["arr_bounds_counter_per_pass.ll"],
+      "tests/cases/arr_bounds_while_conj.ts": ["arr_bounds_while_conj.ll"],
+      "tests/cases/arr_bounds_while_bound_moves.ts": ["arr_bounds_while_bound_moves.ll"],
+      "tests/cases/arr_bounds_while_router.ts": ["arr_bounds_while_router.ll"],
+      "tests/cases/cls_inline_array.ts": ["cls_inline_array.ll"],
+      "tests/cases/cls_inline_array_call.ts": ["cls_inline_array_call.ll"],
+      "tests/cases/ovf_proven_below.ts": ["ovf_proven_below.ll"],
+      "tests/cases/perf_bounds_toi32.ts": ["perf_bounds_toi32.ll"],
+      "tests/cases/perf_bounds_toi32_f64.ts": ["perf_bounds_toi32_f64.ll"],
+      "tests/cases/port_str_offset_roundtrip_quiet.ts": ["port_str_offset_roundtrip_quiet.ll"],
+      "tests/cases/port_utf8_offset_loop_bound.ts": ["port_utf8_offset_loop_bound.ll"],
+      "tests/cases/simd_byte_runs.ts": ["simd_byte_runs.ll"],
+      "tests/cases/union_narrowing_index.ts": ["union_narrowing_index.ll"],
+      "src/caller-contract.ts": ["attributes.ll", "loop-flow.ll", "parallel.ll"],
+      "src/contract-violation.ts": ["attributes.ll", "emit-async.ll", "expressions.ll", "loop-flow.ll", "parallel.ll"],
+      "src/fault-contract.ts": ["attributes.ll", "loop-flow.ll", "parallel.ll"],
+      "src/fault-eval.ts": ["attributes.ll", "emit-async.ll", "expressions.ll", "loop-flow.ll", "parallel.ll"],
+      "src/proto-cli.ts": ["attributes.ll", "compact-rule.ll", "fnref-places.ll", "loop-flow.ll", "parallel.ll", "portability-numbers.ll"],
+      "src/window-contract.ts": ["attributes.ll", "loop-flow.ll", "parallel.ll"],
+      "docs/cookbook/builtin-capabilities.ts": ["builtin-capabilities.ll"],
+      "docs/cookbook/str-bounds-toi32.ts": ["str-bounds-toi32.ll"],
+      "bench/jwt-verify/main.ts": ["old.ll"],
+      "bench/scan.ts": ["scan.ll"],
+      "bench/sqlite/main.ts": ["main.ll"],
+      "tests/link/async_recycle_fresh/main.ts": ["lib.ll"],
+      "tests/link/fault_contract_route_arity/main.ts": ["pool.ll"],
+      "tests/link/module_target_std_twin/main.ts": ["attributes.ll", "compact-rule.ll", "fnref-places.ll", "loop-flow.ll", "parallel.ll", "portability-numbers.ll"],
+      "tests/link/net_quic_reset_token_window/main.ts": ["main.ll"],
+      "tests/link/port_utf8_offset_quiet/main.ts": ["main.ll"],
+      "tests/link/std_random/main.ts": ["main.ll"],
+      "tests/link/std_text_split_lines_simd/main.ts": ["main.ll"],
+      "tests/link/thread_mutex_string/main.ts": ["main.ll"],
+      "tests/link/thread_scope_basic/main.ts": ["main.ll"],
+      "tests/link/thread_scope_nested_arena/main.ts": ["main.ll"],
+      "tests/link/thread_task_private/main.ts": ["main.ll"],
+}).flatMap(([program, files]) =>
+  files.map((file) => ({
+    program,
+    file,
+    changelog: LOOP_CARRIED,
+    why: program.startsWith("tests/cases/arr_bounds_")
+      ? "a case new with this change, whose loop-carried proofs the reference cannot make"
+      : "a counter raised at most once a pass of a bounded loop is now proven, so its overflow check goes and the module's IR moves",
+  }))
+)
 const DECLARED = [
+  ...LOOP_CARRIED_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,

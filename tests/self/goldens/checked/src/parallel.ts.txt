@@ -3168,7 +3168,7 @@ function walkMutexes(program: CheckedProgram, table: TypeTable, node: Node, pare
   callee +116:5 walkMutexes -> @walkMutexes
 function guardArgumentWhy(program: CheckedProgram, table: TypeTable, call: Node, arg: Node, name: string): string -> @guardArgumentWhy
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: FunctionSig.isCompileTime TypeTable.typeName nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq unwrapParens
+  calls: FunctionSig.isCompileTime TypeTable.typeName nish_panic_index nish_str_concat nish_str_eq unwrapParens
   pointer program: size=928 writesThrough=false captured=false
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.typeName#0
   pointer call: size=40 writesThrough=false captured=false
