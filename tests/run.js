@@ -7224,6 +7224,63 @@ const residualMismatches = (sites, residual) => {
     .filter((k) => (got.get(k) ?? 0) !== (want.get(k) ?? 0))
     .map((k) => `${k}: ${got.get(k) ?? 0} counted, ${want.get(k) ?? 0} listed as residual`)
 }
+/**
+ * How each module's counted sites differ from the per-module, per-kind
+ * ceiling `want`: `rises` (a kind past its ceiling, naming the sites),
+ * `fresh` (a module with no ceiling that has a site) and `falls` (a kind
+ * below its ceiling), one line each. `sites` are `stdPanicSites` values.
+ */
+const panicCountDrift = (want, sites) => {
+  const counts = {}
+  for (const site of sites) {
+    counts[site.module] ??= {}
+    counts[site.module][site.kind] = (counts[site.module][site.kind] ?? 0) + 1
+  }
+  const rises = []
+  const fresh = []
+  const falls = []
+  for (const module of [...new Set([...Object.keys(want), ...Object.keys(counts)])].sort()) {
+    const ceiling = want[module]
+    const got = counts[module] ?? {}
+    if (ceiling === undefined) {
+      const named = sites.filter((site) => site.module === module).map((site) => `        ${site.key}`)
+      fresh.push(`${module}: ${named.length} site(s), and std/ admits no new module with one:\n${named.join("\n")}`)
+      continue
+    }
+    for (const kind of [...new Set([...Object.keys(ceiling), ...Object.keys(got)])].sort()) {
+      const allowed = ceiling[kind] ?? 0
+      const count = got[kind] ?? 0
+      if (count > allowed) {
+        const named = sites
+          .filter((site) => site.module === module && site.kind === kind)
+          .map((site) => `        ${site.key} (${site.function})`)
+        rises.push(`${module} ${kind}: ${count}, the baseline allows ${allowed}; one of these is new:\n${named.join("\n")}`)
+      } else if (count < allowed) {
+        falls.push(`${module} ${kind}: ${count}, the baseline says ${allowed}`)
+      }
+    }
+  }
+  return { counts, rises, fresh, falls }
+}
+/**
+ * The sites the `--emit-panics` report at `report` leaves open: not `oom`,
+ * not `unchecked` and not `proven`, a `call` included, each keyed by
+ * `module:line:col kind function` and its callee. Two builds of one program
+ * compare by these keys (#2539).
+ */
+const reportOpenSites = (report) => {
+  const keys = new Set()
+  for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
+    for (const site of fn.panics) {
+      if (site.kind !== "oom" && site.kind !== "unchecked" && site.proven !== true) {
+        keys.add(`${fn.module}:${site.line}:${site.column} ${site.kind} ${fn.name}${site.callee === undefined ? "" : ` -> ${site.callee}`}`)
+      }
+    }
+  }
+  return keys
+}
+/** The keys of `closed` not in `open`, sorted: sites a `--link` build leaves open that the open-world build of the same program proves or never reaches. */
+const weakerUnderLink = (open, closed) => [...closed].filter((key) => !open.has(key)).sort()
 if (dealtHere("stdPanics")) {
   // ---- std-panics: no cast wrap in std/, src/ or examples/ ----------------------
   //
@@ -7316,11 +7373,7 @@ if (dealtHere("stdPanics")) {
     modules.length > 0 && unreported.length === 0,
     unreported.join("\n")
   )
-  const counts = {}
-  for (const site of sites.values()) {
-    counts[site.module] ??= {}
-    counts[site.module][site.kind] = (counts[site.module][site.kind] ?? 0) + 1
-  }
+  const { counts } = panicCountDrift({}, [...sites.values()])
   const baseline = fs.existsSync(baselineFile)
     ? JSON.parse(fs.readFileSync(baselineFile, "utf8"))
     : { about: "", total: 0, explicit: { kept: 0, toFix: 0 }, modules: {}, obligations: {}, kept: [] }
@@ -7350,30 +7403,7 @@ if (dealtHere("stdPanics")) {
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([kind, n]) => `${kind} ${n}`)
     .join(", ")
-  const rises = []
-  const fresh = []
-  const falls = []
-  for (const module of [...new Set([...Object.keys(baseline.modules), ...Object.keys(counts)])].sort()) {
-    const want = baseline.modules[module]
-    const got = counts[module] ?? {}
-    if (want === undefined) {
-      const named = [...sites.values()].filter((site) => site.module === module).map((site) => `        ${site.key}`)
-      fresh.push(`${module}: ${named.length} site(s), and std/ admits no new module with one:\n${named.join("\n")}`)
-      continue
-    }
-    for (const kind of [...new Set([...Object.keys(want), ...Object.keys(got)])].sort()) {
-      const allowed = want[kind] ?? 0
-      const count = got[kind] ?? 0
-      if (count > allowed) {
-        const named = [...sites.values()]
-          .filter((site) => site.module === module && site.kind === kind)
-          .map((site) => `        ${site.key} (${site.function})`)
-        rises.push(`${module} ${kind}: ${count}, the baseline allows ${allowed}; one of these is new:\n${named.join("\n")}`)
-      } else if (count < allowed) {
-        falls.push(`${module} ${kind}: ${count}, the baseline says ${allowed}`)
-      }
-    }
-  }
+  const { rises, fresh, falls } = panicCountDrift(baseline.modules, [...sites.values()])
   check(
     `std-panics: no std/ module has more panic sites of a kind than ${baselineName} allows (${sites.size} today: ${perKind})`,
     unreported.length === 0 && rises.length === 0,
@@ -7576,6 +7606,144 @@ if (dealtHere("stdPanics")) {
       baseline.total === sites.size,
     `the baseline says ${baseline.explicit.kept} kept, ${baseline.explicit.toFix} to fix and ${baseline.total} in all; rewrite it with: ${rewrite}`
   )
+
+  // ---- std-panics: the same modules under a closed-world link -------------------
+  //
+  // A `--link` build is closed-world (src/visibility.ts): an export takes its
+  // entry facts from its call sites, and one no call reaches is entered as an
+  // open-world root (#2539). A downstream program links, so the counts above,
+  // taken from open-world builds, are not what it sees (amritk/vector reported
+  // std/crypto/chacha20poly1305.ts sites that the open-world counts had at 0).
+  // A std/ module cannot be the entry of a link, so each one is imported by a
+  // generated program that names every value it exports and whose `main` does
+  // nothing; that program is built with `--link` and without it. The linked
+  // build's counted sites (as above, std/ modules only, a module path the
+  // report gives absolute made relative) are held to their own ceiling,
+  // `closedWorld` in tests/std-panics.json, with the same rise, first-site and
+  // fall checks; `--update-std-panics` rewrites it. Each module's linked build
+  // must also leave open no site its open-world build proves, compared as
+  // #2539's closed-world check compares its two programs. A module no program
+  // can import and link (no value export, a builtin module, a foreign library
+  // the runner lacks) is listed in `closedWorld.unmeasured` with the reason,
+  // and that list must match what fails.
+  {
+    const closedWorld = baseline.closedWorld ?? { note: [], total: 0, modules: {}, unmeasured: [] }
+    const unmeasured = new Map(closedWorld.unmeasured.map((u) => [u.module, u.reason]))
+    const closedDir = path.join(sweepDir, "closed")
+    fs.mkdirSync(closedDir, { recursive: true })
+    const wrappers = modules.map((module, at) => {
+      const names = [...fs.readFileSync(path.join(root, module), "utf8").matchAll(/^export (?:const|function|class|let) ([A-Za-z_]\w*)/gm)].map(
+        (m) => m[1]
+      )
+      const main = path.join(closedDir, `${at}.ts`)
+      fs.writeFileSync(main, `import { ${names.join(", ")} } from "nish/${module.slice("std/".length, -".ts".length)}"\nexport const main = (): void => {}\n`)
+      return { module, at, main, names }
+    })
+    const builds = wrappers.flatMap((w) => ["open", "closed"].map((mode) => ({ ...w, mode })))
+    const built = await pool(builds, defaultJobs(), ({ at, main, mode, names }) => {
+      if (names.length === 0) {
+        return Promise.resolve({ status: "no value export", stdout: "", stderr: "" })
+      }
+      const out = path.join(closedDir, `${at}-${mode}`)
+      const link = mode === "closed" ? ["--link", path.join(out, "exe")] : []
+      // --allow-panics: the sweep counts sites, so it must build the module that has them
+      return spawnAsync(NISH, withAllowPanics(NISH, [main, "--emit-panics", `${out}.panics.json`, "-o", `${out}/`, ...link]), {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 600_000,
+      })
+    })
+    const reportOf = (w, mode) => path.join(closedDir, `${w.at}-${mode}.panics.json`)
+    const measured = (w) =>
+      ["open", "closed"].every((mode) => built[builds.findIndex((b) => b.at === w.at && b.mode === mode)].status === 0 && fs.existsSync(reportOf(w, mode)))
+    const failedUnlisted = wrappers
+      .filter((w) => !measured(w) && !unmeasured.has(w.module))
+      .map((w) => {
+        const runs = ["open", "closed"].map((mode) => built[builds.findIndex((b) => b.at === w.at && b.mode === mode)])
+        return `${w.module}: ${runs.map((r) => `exit ${r.status}`).join(", ")}\n${runs.map((r) => `${r.stderr}${r.stdout}`).join("")}`
+      })
+    const listedMeasured = wrappers.filter((w) => measured(w) && unmeasured.has(w.module)).map((w) => w.module)
+    const listedGone = [...unmeasured.keys()].filter((module) => !modules.includes(module))
+    const unreasoned = closedWorld.unmeasured.filter((u) => typeof u.reason !== "string" || u.reason.length === 0).map((u) => u.module)
+    check(
+      `std-panics: every std/ module builds under --link from a program that imports its exports, but the ${unmeasured.size} modules ${baselineName} lists as unmeasured, each with a reason`,
+      failedUnlisted.length === 0 && listedMeasured.length === 0 && listedGone.length === 0 && unreasoned.length === 0,
+      [
+        ...failedUnlisted,
+        ...listedMeasured.map((m) => `${m}: builds under --link now; take it off closedWorld.unmeasured`),
+        ...listedGone.map((m) => `${m}: not a git-tracked std/ module; take it off closedWorld.unmeasured`),
+        ...unreasoned.map((m) => `${m}: unmeasured with no reason`),
+      ].join("\n")
+    )
+    const relative = (report) => ({
+      functions: report.functions.map((fn) => ({ ...fn, module: path.relative(root, path.resolve(root, fn.module)) })),
+    })
+    const linked = wrappers.filter(measured)
+    const closedSites = [
+      ...stdPanicSites(linked.map((w) => relative(JSON.parse(fs.readFileSync(reportOf(w, "closed"), "utf8"))))).sites.values(),
+    ].filter((site) => site.module.startsWith("std/"))
+    const complete = failedUnlisted.length === 0
+    if (UPDATE_STD_PANICS && complete) {
+      const { counts: closedCounts } = panicCountDrift({}, closedSites)
+      const modulesOut = {}
+      for (const module of Object.keys(closedCounts).sort()) {
+        modulesOut[module] = sorted(closedCounts[module])
+      }
+      closedWorld.total = closedSites.length
+      closedWorld.modules = modulesOut
+      baseline.closedWorld = closedWorld
+      fs.writeFileSync(baselineFile, `${JSON.stringify(baseline, null, 2)}\n`)
+      console.log(`std-panics: rewrote ${baselineName}'s closedWorld (${closedSites.length} sites)`)
+    }
+    const drift = panicCountDrift(closedWorld.modules, closedSites)
+    check(
+      `std-panics: under --link, no std/ module has more panic sites of a kind than ${baselineName}'s closedWorld allows (${closedSites.length} today)`,
+      complete && drift.rises.length === 0,
+      `${drift.rises.join("\n")}\nA site open only in a linked build is one a downstream program sees; prove it away.`
+    )
+    check(`std-panics: under --link, no std/ module gains its first panic site`, complete && drift.fresh.length === 0, drift.fresh.join("\n"))
+    check(
+      `std-panics: ${baselineName}'s closedWorld is lowered wherever a count fell, and its total is the count`,
+      complete && drift.falls.length === 0 && closedWorld.total === closedSites.length,
+      `${drift.falls.join("\n")}\ntotal ${closedWorld.total}, counted ${closedSites.length}; rewrite it with: ${rewrite}`
+    )
+    // The drift fails each way on the measured counts: one fabricated site
+    // more in a module that has one, one in a module that has none, and a
+    // ceiling one higher than the code has.
+    const { counts: measuredCounts } = panicCountDrift({}, closedSites)
+    const first = closedSites[0]
+    const overCeiling = first === undefined ? null : { ...measuredCounts, [first.module]: { ...measuredCounts[first.module], [first.kind]: measuredCounts[first.module][first.kind] + 1 } }
+    const fabricated = (module) => ({ key: `${module}:1:1:index`, module, function: "fabricated", kind: first?.kind ?? "index" })
+    const exact = panicCountDrift(measuredCounts, closedSites)
+    const extra = first === undefined ? null : panicCountDrift(measuredCounts, [...closedSites, fabricated(first.module)])
+    const newModule = panicCountDrift(measuredCounts, [...closedSites, fabricated("std/fabricated.ts")])
+    const over = overCeiling === null ? null : panicCountDrift(overCeiling, closedSites)
+    check(
+      `std-panics: the closed-world count fails on one fabricated extra site, on a first site in a module, and on a ceiling one higher than the code has`,
+      exact.rises.length + exact.fresh.length + exact.falls.length === 0 &&
+        extra?.rises.length === 1 &&
+        newModule.fresh.length === 1 &&
+        over?.falls.length === 1,
+      "panicCountDrift did not report a fabricated rise, first site or over-listed ceiling"
+    )
+    const weaker = linked.flatMap((w) =>
+      weakerUnderLink(reportOpenSites(reportOf(w, "open")), reportOpenSites(reportOf(w, "closed"))).map((key) => `${w.module}: ${key}`)
+    )
+    check(
+      `std-panics: no std/ module's --link build leaves open a site the open-world build of the same program proves (${linked.length} modules)`,
+      complete && weaker.length === 0,
+      weaker.map((s) => `open under --link, proven open-world: ${s}`).join("\n")
+    )
+    // The comparison fails on one site open under --link alone: the first
+    // linked module's open-world sites, less one.
+    const sample = linked.map((w) => reportOpenSites(reportOf(w, "closed"))).find((keys) => keys.size > 0)
+    const dropped = sample === undefined ? null : new Set([...sample].slice(1))
+    check(
+      `std-panics: the closed-world comparison fails on a site open under --link that the open-world build proves`,
+      dropped !== null && weakerUnderLink(sample, sample).length === 0 && weakerUnderLink(dropped, sample).length === 1,
+      "weakerUnderLink did not report a site missing from the open-world build"
+    )
+  }
 }
 
 // ---- downstream-report: a downstream program's --emit-panics report -------------------
@@ -7688,18 +7856,6 @@ if (dealtHere("downstreamReport")) {
     ["json-field", path.join("tests", "link", "std_json_field_closed_world", "main.ts")],
     ["downstream-report", path.join("tests", "downstream-report", "main.ts")],
   ]
-  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.proven !== true
-  const openSites = (report) => {
-    const keys = new Set()
-    for (const fn of JSON.parse(fs.readFileSync(report, "utf8")).functions) {
-      for (const site of fn.panics) {
-        if (open(site)) {
-          keys.add(`${fn.module}:${site.line}:${site.column} ${site.kind} ${fn.name}${site.callee === undefined ? "" : ` -> ${site.callee}`}`)
-        }
-      }
-    }
-    return keys
-  }
   const builds = programs.flatMap(([name, main]) =>
     ["open", "closed"].map(async (mode) => {
       const out = path.join(dir, `${name}-${mode}`)
@@ -7718,8 +7874,7 @@ if (dealtHere("downstreamReport")) {
   for (const [name] of programs) {
     const [opened, closed] = ["open", "closed"].map((mode) => done.find((b) => b.name === name && b.mode === mode))
     const ok = [opened, closed].every((b) => b.built.status === 0 && fs.existsSync(b.report))
-    const openWorld = ok ? openSites(opened.report) : new Set()
-    const weaker = ok ? [...openSites(closed.report)].filter((s) => !openWorld.has(s)).sort() : []
+    const weaker = ok ? weakerUnderLink(reportOpenSites(opened.report), reportOpenSites(closed.report)) : []
     check(
       `closed-world: ${name}'s --link build leaves open no site its open-world build proves`,
       ok && weaker.length === 0,
