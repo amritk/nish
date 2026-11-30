@@ -1,5 +1,6 @@
-// WP53 H1.1, Row 16a: inside the class, the pointer is read only as
-// `this.file`, never through another instance.
+// WP53 H1.1, Row 16a, narrowed by WP89 S5b: another instance lent to a method
+// lends its pointer only straight to a `declare function` or to a `const`,
+// never as a value of its own.
 declare function fopen(path: string, mode: string): CPtr | null
 declare function fclose(p: CPtr): i32
 declare function fgetc(p: CPtr): i32
@@ -9,8 +10,7 @@ class File {
     this.file = fopen(path, "r")
   }
   same(other: File): boolean {
-    const p = other.file
-    return p === null
+    return other.file === null
   }
   [Symbol.dispose](): void {
     const p = this.file

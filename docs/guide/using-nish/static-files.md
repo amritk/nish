@@ -91,7 +91,11 @@ for a log line.
 
 `serveHandler` is the same call for a program on `nish/net/handler`:
 `files.serveHandler(h, req, start.value, end.value)`, with `start` and `end`
-from `req.tryParamStart(0)` and `req.tryParamEnd(0)`.
+from `req.tryParamStart(0)` and `req.tryParamEnd(0)`. A call the handler
+refuses, such as one for a request already answered, answers
+`HANDLER_REFUSED` and leaves the request as it was, as the handler's own
+answer methods do; `files.tryServeHandler` takes the same arguments and
+answers that case as an `Err` with the handler's reason.
 
 ## Which paths are served
 

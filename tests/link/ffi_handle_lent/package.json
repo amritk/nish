@@ -1,0 +1,7 @@
+{
+  "name": "ffi-handle-lent",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/gpu.c"] }
+  }
+}

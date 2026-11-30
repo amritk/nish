@@ -243,9 +243,11 @@ how many decoded bytes were written, or `ROUTER_BAD_ESCAPE` or `ROUTER_NO_ROOM`
 
 A route `Router.addRoute` named, which `Router.use`, `Router.paramCount`
 and `HttpServer.streamBody` take: a bare index is no handle, so a route the
-program never named is refused at build time. `id` is what `match` answers
-for the route, or the negative `ROUTER_*` code `addRoute` answered instead.
-A handle answers only for the router that made it; any other router binds
+program never named is refused at build time. Only `Router` makes one —
+`addRoute`, `notFound` and `methodNotAllowed` — since its constructor takes
+a seal no other module can build. `id` is what `match` answers for the
+route, or the negative `ROUTER_*` code `addRoute` answered instead. A
+handle answers only for the router that made it; any other router binds
 nothing to it and counts no parameters for it.
 
 ```ts
@@ -254,7 +256,7 @@ class RouteHandle
 
 | Member | |
 | --- | --- |
-| `new RouteHandle(router: Router, id: i32)` | Names `id` in `router`; a program takes its handles from `Router.addRoute`, and a handle made here for an index the table does not hold binds nothing. |
+| `new RouteHandle(seal: RouteSeal, router: Router, id: i32)` | Names `id` in `router`; only `Router` calls it, since no other module can make `_seal`, so a program takes its handles from `Router.addRoute`. |
 | `readonly id: i32` | The route's index, which `match` answers, or a negative `ROUTER_*` code. |
 | `readonly router: Router` | The router whose table holds the route. |
 

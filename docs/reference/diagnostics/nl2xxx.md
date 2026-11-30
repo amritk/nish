@@ -11157,7 +11157,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` in a method of its class, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close
+` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close
 ```
 
 ## NL2563
@@ -11165,7 +11165,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-… = g(...)` as a statement at the top of the constructor, where `g` is a `declare function` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns
+… = g(...)` or a conditional whose arms are such calls or `null`, as a statement at the top of the constructor, where `g` is a `declare function` and nothing before it leaves the constructor: any other write would replace or copy a pointer the object owns
 ```
 
 ## NL2564
