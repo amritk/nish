@@ -3946,41 +3946,43 @@ function conjunctsOf(expr: Node, out: Node[]): void -> @conjunctsOf
 function passBound(walk: BoundsWalk, state: State, loop: Node, effects: Effects): i64 -> @passBound
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via conjunctsOf
-  calls: TypeTable.baseOf bounds$.loopCondition conjunctsOf contains containsKind indexLocal literalValue maxIndexOf minValueOf nish_panic_index nish_panic_overflow nish_str_eq stepsByOne stepsEveryPass writesVariable
+  calls: TypeTable.baseOf bounds$.loopBody bounds$.loopCondition conjunctsOf contains containsKind indexLocal literalValue maxIndexOf minValueOf nish_panic_index nish_panic_overflow nish_str_eq stepsByOne stepsEveryPass writesVariable
   pointer walk: size=200 writesThrough=false captured=false
   pointer state: size=160 writesThrough=false captured=false passedTo=maxIndexOf#0 maxIndexOf#0 minValueOf#0
-  pointer loop: size=40 writesThrough=false captured=false passedTo=bounds$.loopCondition#0
+  pointer loop: size=40 writesThrough=false captured=false passedTo=bounds$.loopCondition#0 bounds$.loopBody#0 bounds$.loopBody#0
   pointer effects: size=72 writesThrough=false captured=false passedTo=writesVariable#0
   stackSites=1 stackLocals=1
   local +0:9 ctx: CheckContext (const)
-  callee +1:39 containsKind -> @containsKind
-  local +4:9 conjuncts: Node[] (const)
-  callee +5:3 conjunctsOf -> @conjunctsOf
-  callee +5:15 loopCondition -> @bounds$.loopCondition
-  local +6:7 best: i64 (let)
-  local +7:14 cond: Node (const)
-  local +11:11 i: Local | null (const)
-  callee +11:15 indexLocal -> @indexLocal
-  callee +12:23 TypeTable.baseOf -> @TypeTable.baseOf
-  local +15:11 steps: boolean (const)
-  callee +17:11 stepsByOne -> @stepsByOne
-  callee +18:11 stepsEveryPass -> @stepsEveryPass
-  callee +19:19 contains -> @contains
-  callee +19:53 contains -> @contains
-  local +22:11 strict: boolean (const)
-  local +24:9 top: i64 (let)
-  local +25:11 literal: i32 (const)
-  callee +25:21 literalValue -> @literalValue
-  local +26:11 bound: Local | null (const)
-  callee +26:19 indexLocal -> @indexLocal
-  callee +29:35 writesVariable -> @writesVariable
-  callee +29:69 maxIndexOf -> @maxIndexOf
-  callee +30:19 maxIndexOf -> @maxIndexOf
-  callee +31:16 TypeTable.baseOf -> @TypeTable.baseOf
-  local +34:11 ceiling: i64 (const)
-  local +35:11 floor: i32 (const)
-  callee +35:19 minValueOf -> @minValueOf
-  local +39:11 passes: i64 (const)
+  local +1:9 conjuncts: Node[] (const)
+  callee +2:3 conjunctsOf -> @conjunctsOf
+  callee +2:15 loopCondition -> @bounds$.loopCondition
+  local +3:7 best: i64 (let)
+  local +4:14 cond: Node (const)
+  local +8:11 i: Local | null (const)
+  callee +8:15 indexLocal -> @indexLocal
+  callee +9:23 TypeTable.baseOf -> @TypeTable.baseOf
+  local +12:11 steps: boolean (const)
+  callee +14:11 stepsByOne -> @stepsByOne
+  callee +15:11 stepsEveryPass -> @stepsEveryPass
+  callee +15:31 loopBody -> @bounds$.loopBody
+  callee +15:54 containsKind -> @containsKind
+  callee +15:67 loopBody -> @bounds$.loopBody
+  callee +16:19 contains -> @contains
+  callee +16:53 contains -> @contains
+  local +19:11 strict: boolean (const)
+  local +21:9 top: i64 (let)
+  local +22:11 literal: i32 (const)
+  callee +22:21 literalValue -> @literalValue
+  local +23:11 bound: Local | null (const)
+  callee +23:19 indexLocal -> @indexLocal
+  callee +26:35 writesVariable -> @writesVariable
+  callee +26:69 maxIndexOf -> @maxIndexOf
+  callee +27:19 maxIndexOf -> @maxIndexOf
+  callee +28:16 TypeTable.baseOf -> @TypeTable.baseOf
+  local +31:11 ceiling: i64 (const)
+  local +32:11 floor: i32 (const)
+  callee +32:19 minValueOf -> @minValueOf
+  local +36:11 passes: i64 (const)
 function stepsEveryPass(ctx: CheckContext, stmt: Node, i: Local): boolean -> @stepsEveryPass
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index stepsByOne stepsEveryPass
@@ -4129,7 +4131,7 @@ function accumulatedRange(state: State, a: Accumulator, passes: i64, out: Fact[]
   local -2:9 hi: i64 (const)
   callee -2:14 localHigh -> @localHigh
   callee +0:14 new Fact -> @Fact.constructor
-  callee +3:14 new Fact -> @Fact.constructor
+  callee +4:14 new Fact -> @Fact.constructor
 function widenedRange(walk: BoundsWalk, state: State, e: Node, type: i32): Interval | null -> @widenedRange
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via valueRange
