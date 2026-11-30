@@ -157,8 +157,8 @@ space (RFC 9001 §4.1.3). Neither needs anything else from here.
 <scalar-detail title="Sans-IO">
 
 Nothing here reads a socket or a clock, and the random device
-only for a session ticket's age obfuscation, where a failed draw sends no
-ticket. The
+only for a session ticket: its age obfuscation here and its seal nonce in
+`nish/net/tls/ticket`, where a failed draw seals and sends no ticket. The
 server random and the ephemeral private key (32 bytes, the x25519 key or,
 its top bit cleared, the secp256r1 scalar) are constructor arguments, so a test injects RFC 8448's and a server draws them with
 `crypto.tryGetRandomValues`. Signing is handed off the same way: once the

@@ -13649,7 +13649,7 @@ function TlsServer.masterSecretStep(this: TlsServer, pool: TlsSecretPool): void 
   callee +17:5 TlsTranscript.hashInto -> @nish.TlsTranscript.hashInto
   callee +18:5 TlsServer.deriveInto -> @nish.TlsServer.deriveInto
 function TlsServer.issue(this: TlsServer, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean -> @nish.TlsServer.issue [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
   calls: nish.TlsServer.wipeResumption nish.TlsServer.writeTicket
@@ -13674,19 +13674,19 @@ function TlsServer.resumptionPsk(this: TlsServer): boolean -> @nish.TlsServer.re
   local -9:11 derived: boolean (const)
   callee -9:30 tlsResumptionPskInto -> @nish.tlsResumptionPskInto
 function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean -> @nish.TlsServer.writeTicket [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:10
   escaping: now
-  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_random_try_fill nish_wipe
+  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_panic_index nish_random_try_fill nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.resumptionPsk#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.tlsTicketSeal#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketSeal#1
   stackSites=0 stackLocals=0
-  local -1:11 issuing: TlsTicketState (const)
-  callee +6:10 TlsServer.resumptionPsk -> @nish.TlsServer.resumptionPsk
-  local +10:11 length: i32 (const)
-  callee +10:25 tlsTicketSeal -> @nish.tlsTicketSeal
-  local +15:11 b: u8[] (const)
+  local -1:11 b: u8[] (const)
+  local +7:11 issuing: TlsTicketState (const)
+  callee +14:10 TlsServer.resumptionPsk -> @nish.TlsServer.resumptionPsk
+  local +18:11 length: i32 (const)
+  callee +18:25 tlsTicketSeal -> @nish.tlsTicketSeal
   local +23:11 ageAdd: u32 (const)
   callee +26:36 tlsWriteNewSessionTicket -> @nish.tlsWriteNewSessionTicket
 function TlsServer.handleFinished(this: TlsServer, length: i32): i32 -> @nish.TlsServer.handleFinished [exported method]
@@ -26763,7 +26763,7 @@ const TLS_TCP_LIVE: i32 = -1
 const TLS_TCP_LINGERED: i32 = -2
 const TLS_TCP_SHUT_WRITE: i32 = 1
 const TLS_TCP_ADDRESS_SIZE: i32 = 18
-const TLS_TCP_NO_ENTROPY: i32 = -5 [exported]
+const TLS_TCP_NO_ENTROPY: i32 = -61 [exported]
 const TLS_TCP_TIMED_OUT: i32 = -110 [exported]
 const TLS_TCP_READ_EVENTS: i32 = 5
 const TLS_TCP_POLL_EVENTS: i32 = 3
@@ -27273,11 +27273,11 @@ function TlsTcpClient.constructor(this: TlsTcpClient, addr: u8[], config: TlsCli
   local +1:11 x25519: u8[] (const)
   local +2:11 p256: u8[] (const)
   local +3:11 drawn: boolean (const)
-  callee +6:17 new TlsRecordClient -> @nish.TlsRecordClient.constructor
-  callee +6:37 new TlsClient -> @nish.TlsClient.constructor
-  callee +13:7 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
-  local +22:11 fd: i32 (const)
-  callee +26:7 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  callee +8:17 new TlsRecordClient -> @nish.TlsRecordClient.constructor
+  callee +8:37 new TlsClient -> @nish.TlsClient.constructor
+  callee +15:7 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  local +24:11 fd: i32 (const)
+  callee +28:7 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
 function TlsTcpClient.fd(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.fd [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=40 writesThrough=false captured=false

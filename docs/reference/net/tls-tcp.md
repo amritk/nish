@@ -180,7 +180,7 @@ roots, and waits in a loop of its own until the handshake is done and the
 client's last flight sent, or it fails, or `timeoutMs` milliseconds pass,
 reading the roots included. Answers the client either way: `open()` says
 whether it opened; otherwise `failure()` says why — the TCP failure, the
-alert, or `TLS_TCP_TIMED_OUT`, the client closed.
+alert, `TLS_TCP_TIMED_OUT` or `TLS_TCP_NO_ENTROPY`, the client closed.
 
 Nothing is looked up: to reach a name, resolve it first with `nish/net/dns`'s
 `resolveHost`; the name the certificate must carry is always `serverName`,
@@ -384,12 +384,13 @@ class TlsTcpServer
 
 <scalar-grid cols="2">
 
-<scalar-card title="-5" icon="phosphor/regular/hash">
+<scalar-card title="-61" icon="phosphor/regular/hash">
 
 `TLS_TCP_NO_ENTROPY: i32`
 
 A client's `failure()` when the operating system gave no randomness for its client random or
-ephemeral keys: nothing was dialled and no ClientHello was written. Linux's EIO.
+ephemeral keys: nothing was dialled and no ClientHello was written. Linux's ENODATA, an errno
+connect(2) does not list, so it is not read as one of `tcpConnect`'s failures.
 
 </scalar-card>
 

@@ -1109,7 +1109,9 @@ export class TlsTcpClient {
     const x25519: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const p256: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const drawn: boolean =
-      crypto.tryGetRandomValues(random) && crypto.tryGetRandomValues(x25519) && crypto.tryGetRandomValues(p256)
+      crypto.tryGetRandomValues(random) &&
+      crypto.tryGetRandomValues(x25519) &&
+      crypto.tryGetRandomValues(p256)
     // `TlsClient` copies both keys and zeroes these arrays, drawn or not.
     this.conn = new TlsRecordClient(new TlsClient(config, random, x25519, p256))
     this.trust = trust
