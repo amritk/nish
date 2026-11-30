@@ -708,9 +708,9 @@ const chacha20Poly1305Tag = (polyKey: u8[], aad: u8[], ct: u8[], len: i32): u8[]
  * `ctEq` turns that word into the answer, so nothing depends on where the
  * first difference is.
  *
- * Written out byte by byte and without a length check so that `tests/cases/ct_asm_chacha20poly1305` can hold a copy of it to the
- * disassembly check. Its one caller passes the received tag copied into a
- * 16-byte array, at 0, so the range prover discharges every index.
+ * Written out byte by byte and without a length check so that `tests/cases/ct_asm_chacha20poly1305` can hold a copy of it to the disassembly check.
+ * Its one caller passes the received tag copied into a 16-byte array, at 0, so
+ * the prover discharges every index open-world and under `--link` (std-panics).
  */
 const chacha20Poly1305TagMatch = (tag: u8[], sealed: u8[], at: i32): u32 => {
   const last: u32 = toU32(tag[15] ^ sealed[at + 15])
