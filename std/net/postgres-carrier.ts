@@ -938,7 +938,14 @@ export class PgCarrier {
       if (got <= 0) {
         this.fail(slot, got)
       } else if (answer.length > 0 && toI32(answer[0]) === PG_CARRIER_TLS_YES) {
-        slot.tls = pgCarrierTlsStart(this.tlsName)
+        const started: TlsRecordClient | null = pgCarrierTlsStart(this.tlsName)
+        if (started === null) {
+          // No randomness for the handshake: the connection fails having
+          // sent no ClientHello.
+          this.fail(slot, toI32(-1))
+          return
+        }
+        slot.tls = started
         slot.tlsPhase = PG_CARRIER_TLS_HANDSHAKE
       } else {
         this.failTls(slot, PG_CARRIER_ZERO)
@@ -1293,7 +1300,8 @@ export class PgCarrier {
 
   // Connects the slots the pool wants (when `connect`), then writes what
   // each connection queued and asks for writability while some stays.
-  // True when a socket failed and its events are owed.
+  // True when a socket failed and its events are owed. A failed draw of a
+  // connection's nonce stops the connects with nothing dialed.
   private connectAndFlush(connect: boolean): boolean {
     let failed: boolean = false
     const sockets: PgCarrierSlot[] = this.sockets
@@ -1302,7 +1310,11 @@ export class PgCarrier {
       const deadline: i64 = want >= 0 ? pgCarrierDeadline(this.timeoutNs) : toI64(0)
       while (want >= 0 && want < toI32(sockets.length)) {
         const slot: PgCarrierSlot = sockets[want]
-        crypto.getRandomValues(this.nonce)
+        if (!crypto.tryGetRandomValues(this.nonce)) {
+          // No randomness for the SCRAM nonce: nothing is dialed this pass,
+          // the slot stays wanted and the next pass draws again.
+          break
+        }
         this.pool.connect(want, this.nonce)
         slot.made = true
         slot.connected = false
@@ -1667,15 +1679,18 @@ const pgCarrierTrust = (path: string): TlsClientTrust => {
  * with fresh random and key shares; `TlsClient` copies the keys and zeroes
  * the arrays they came in. It offers secp256r1 beside x25519: a server
  * before PostgreSQL 18 accepts only `ssl_ecdh_curve`, prime256v1 unless
- * set, and asks for that share with a HelloRetryRequest.
+ * set, and asks for that share with a HelloRetryRequest. Null when the
+ * operating system gives no randomness, with the key arrays zeroed.
  */
-const pgCarrierTlsStart = (name: string): TlsRecordClient => {
+const pgCarrierTlsStart = (name: string): TlsRecordClient | null => {
   const random: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
   const x25519: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
   const p256: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
-  crypto.getRandomValues(random)
-  crypto.getRandomValues(x25519)
-  crypto.getRandomValues(p256)
+  if (!crypto.tryGetRandomValues(random) || !crypto.tryGetRandomValues(x25519) || !crypto.tryGetRandomValues(p256)) {
+    secureZero(x25519)
+    secureZero(p256)
+    return null
+  }
   const config = new TlsClientConfig(name, ["postgresql"])
   config.groups = [TLS_GROUP_X25519, TLS_GROUP_SECP256R1]
   return new TlsRecordClient(new TlsClient(config, random, x25519, p256))
