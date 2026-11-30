@@ -1415,7 +1415,12 @@ are not all in `[0, length)`; and the second check of a compound store
   type that the guard keeps at or above `off >= 0`, it also proves
   `end - off` does not overflow, since that lies in `[0, end]`; an `end` of
   `buf.length`, `off + c` or `toI32(buf.length)` leaves the subtraction its
-  overflow check. A bound held in a field is copied into a local the guard
+  overflow check. A `len` that is a local proves its window when a guard
+  that exits refuses `len > buf.length - off` (or `toI32(buf.length) - off`)
+  with `len >= 0` and `0 <= off <= buf.length` known, on the same buffer,
+  offset and length: `off + len <= buf.length` holds until a store to any
+  of the three, or a call or `await` while the buffer is an array
+  (`tests/cases/net_window_guarded_len`). A bound held in a field is copied into a local the guard
   tests (`const end = this.end`), and a write to that local after the guard
   drops what it proved. Every bound is a literal, a constant, a local, a `.length`, or a sum or difference of them, and no later
   argument assigns or calls anything but a builtin integer conversion, since

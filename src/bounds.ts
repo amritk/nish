@@ -2192,7 +2192,12 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   // buffer call checks (`provesWindow`). The difference is exact
   // (`checksOverflow`), so the sum is too once both are non-negative.
   const hiRest = unwrapBoundsParens(hi)
-  if (loVar !== null && hiRest.kind === NodeKind.Binary && hiRest.text === "-" && checksOverflow(ctx.program, ctx.table, hiRest)) {
+  if (
+    loVar !== null &&
+    hiRest.kind === NodeKind.Binary &&
+    hiRest.text === "-" &&
+    checksOverflow(ctx.program, ctx.table, hiRest)
+  ) {
     const off = indexLocal(ctx, hiRest.children[1])
     if (off !== null) {
       const length = lengthOf(walk, hiRest.children[0])

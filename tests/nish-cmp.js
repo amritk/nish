@@ -16568,6 +16568,12 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...tryRandom(),
+  {
+    program: "tests/cases/net_window_guarded_len.ts",
+    file: "exit",
+    changelog: "prove a net-call window whose length is a guarded local",
+    why: "the case reads and writes a window whose length is a local a guard bounds by `buf.length - off`, which the reference's prover does not read, so under `--deny-panics` only the candidate compiles it (WP88 S1)",
+  },
   ...deflateWindow(),
   ...s1Contracts(),
   ...s1bHeld(),
