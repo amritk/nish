@@ -288,12 +288,16 @@ for (const args of [
 
 const sha256 = (file) => createHash("sha256").update(fs.readFileSync(file)).digest("hex")
 
+// Like the real one under `-f`, a missing file exits 22 and, when `-w` asks for
+// `%{http_code}`, prints 404. A file with a `<name>.flaky` beside it holding a
+// count N fails its next N fetches as a broken CDN does (status 618), and then
+// serves.
 const fakeCurl = `#!/bin/sh
-out=""; url=""; head=""
+out=""; url=""; head=""; fmt=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
-    -w) shift 2 ;;
+    -w) fmt="$2"; shift 2 ;;
     -*I*) head=1; shift ;;
     -*) shift ;;
     *) url="$1"; shift ;;
@@ -302,7 +306,12 @@ done
 printf '%s\\n' "$url" >> "$CURL_LOG"
 if [ -n "$head" ]; then printf 'https://github.com/amritk/nish/releases/tag/v9.9.9'; exit 0; fi
 file="$FIXTURES/\${url#https://github.com/amritk/nish/releases/download/}"
-[ -f "$file" ] || exit 22
+code() { [ "$fmt" = '%{http_code}' ] && printf '%s' "$1"; exit 22; }
+if [ -f "$file.flaky" ] && n="$(cat "$file.flaky")" && [ "$n" -gt 0 ]; then
+  echo $((n - 1)) > "$file.flaky"
+  code 618
+fi
+[ -f "$file" ] || code 404
 cp "$file" "$out"
 `
 
@@ -421,6 +430,68 @@ check(`install.sh derives an asset for this machine (${hostAsset || "none"})`, h
   check(
     "install.sh refuses a release with no SHA256SUMS and no pinned digest, without running it",
     refused(box, r) && r.stderr.includes("publishes no SHA256SUMS"),
+    told(box, r)
+  )
+  // A 404 is the release's answer, not the network's: asked once, not retried.
+  check(
+    "install.sh asks for a SHA256SUMS that answers 404 once, without retrying",
+    curled(box)
+      .split("\n")
+      .filter((u) => u.endsWith("/SHA256SUMS")).length === 1,
+    told(box, r)
+  )
+}
+
+// A SHA256SUMS fetch that fails twice the way GitHub's release CDN sometimes
+// does (an HTTP 618 here; a 5xx or a dropped connection alike) and then serves.
+// With no retry this was refused as "publishes no SHA256SUMS" and turned a CI
+// shard's seed fetch red.
+{
+  const box = installSandbox("9.9.9")
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS"), `${sha256(box.tarball)}  ${box.name}.tar.gz\n`)
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS.flaky"), "2")
+  const r = install(box, ["9.9.9", "--dir", box.home])
+  const v = spawnSync(path.join(box.home, "bin", "nish"), ["--version"], { encoding: "utf8" })
+  check(
+    "install.sh retries a SHA256SUMS fetch that fails twice with a non-404 status, and installs",
+    r.status === 0 &&
+      v.stdout.trim() === "nish 9.9.9" &&
+      curled(box)
+        .split("\n")
+        .filter((u) => u.endsWith("/SHA256SUMS")).length === 3,
+    `${told(box, r)}\ninstalled --version: ${v.stdout}${v.stderr}`
+  )
+}
+
+// One that fails every try is refused, and as a failed download -- not as a
+// release with no SHA256SUMS, which it may well have.
+{
+  const box = installSandbox("9.9.9")
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS"), `${sha256(box.tarball)}  ${box.name}.tar.gz\n`)
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS.flaky"), "99")
+  const r = install(box, ["9.9.9", "--dir", box.home])
+  check(
+    "install.sh refuses a SHA256SUMS that fails 3 tries as a failed download, not as a missing one",
+    refused(box, r) &&
+      r.stderr.includes("after 3 tries") &&
+      !r.stderr.includes("publishes no SHA256SUMS") &&
+      !curled(box).includes(".tar.gz"),
+    told(box, r)
+  )
+}
+
+// The tarball is retried the same way.
+{
+  const box = installSandbox("9.9.9")
+  fs.writeFileSync(path.join(box.release, "SHA256SUMS"), `${sha256(box.tarball)}  ${box.name}.tar.gz\n`)
+  fs.writeFileSync(`${box.tarball}.flaky`, "1")
+  const r = install(box, ["9.9.9", "--dir", box.home])
+  check(
+    "install.sh retries a tarball download that fails once with a non-404 status, and installs",
+    r.status === 0 &&
+      curled(box)
+        .split("\n")
+        .filter((u) => u.endsWith(".tar.gz")).length === 2,
     told(box, r)
   )
 }
