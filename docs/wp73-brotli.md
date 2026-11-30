@@ -1,6 +1,6 @@
 # WP73: Brotli, measured first, then an encoder and `br` responses
 
-**Status: proposed, design only; nothing in `std/` is built for it.** The
+**Status: S1 measured, no-go (§1); S2 and S3 are not built, and nothing in `std/` is built for it.** The
 anchors are at `f2b8933f`.
 
 `nish/compress` has DEFLATE, gzip and zlib (`std/compress/deflate.ts`,
@@ -45,6 +45,26 @@ interleaved rounds; otherwise the stage records the figures and gzip's best
 level becomes `json-comp`'s, which is a change to the entry and not to
 `std/`. Either way the table goes into [BENCHMARKS.md](BENCHMARKS.md) with
 its machine and commit.
+
+**Verdict, 2026-11-30: no-go.** The table is
+[BENCHMARKS.md](BENCHMARKS.md#gzips-levels-against-brotlis-qualities-on-json-comps-bodies-wp73-s1),
+and `node bench/brotli/run.mjs --rounds 5` produces it. On this machine the
+uncompressed per-request cost was 17.0 to 18.6 µs.
+
+- gzip at `DEFLATE_FAST`, under `HTTP_ENCODER_LEVEL`, scores best, at 17,427.
+- The best Brotli quality, q0, scores 16,758, which is 669 lower. The noise
+  band is 2,524.
+- Every higher quality scores lower still. q5 sends the fewest bytes, 1,285.0
+  a response against gzip 1's 1,534.0, but it spends 80 µs compressing each
+  one.
+- Without its static dictionary, Brotli has no row, because libbrotlienc
+  1.1.0 cannot turn the dictionary off.
+
+So json-comp's gzip level is `DEFLATE_FAST`, the level the entry already sets.
+The entry's `HTTP_ENCODER_AUTO` (the fixed-Huffman encoder at this size)
+scores 16,231 against `HTTP_ENCODER_LEVEL`'s 17,427. That is 1,196, inside
+the band, so the bench gives no measured reason to change the entry's encoder.
+S2 and S3 are not built on this result.
 
 ## 2. The encoder: `nish/compress/brotli` (S2)
 
