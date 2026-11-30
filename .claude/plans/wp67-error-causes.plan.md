@@ -13,19 +13,19 @@ stages:
     todos:
       - id: inventory-sites
         content: Inventory all 54 std Err( lines (8 files) plus the null-fault sites, each as pass-through, conversion that keeps, flattens or drops — see WP67 S0 — the proposal (docs only)
-        status: pending
+        status: done
       - id: inventory-guard-hits
         content: Count where the S6 guard would fire in std/, examples/, tests/cases, tests/link and the docs/guide snippets — see WP67 S0 — the proposal (docs only)
-        status: pending
+        status: done
       - id: check-preconditions
         content: Answer preconditions P1 to P12, choose the class tag's form for P3, and name the stage that lifts any that fail — see WP67 S0 — the proposal (docs only)
-        status: pending
+        status: done
       - id: design-note
         content: Write docs/wp67-error-causes.md with the Error base, the error-type rule, the Failure surface, the TypeScript-sketch mapping table, the class tag, the chain rendering, the expect format, the guard, std adoption, the compiler stage and D1 to D14 — see WP67 S0 — the proposal (docs only)
-        status: pending
+        status: done
       - id: roadmap-page
         content: Add the design note's docs/MASTER_PLAN.md row (WP67) and docs/README.md row. No docs/roadmap/ page — main retired those in #1998, and the sub-issues of #2576 track the stages — see WP67 S0 — the proposal (docs only)
-        status: pending
+        status: done
   - id: s1-failure-core
     title: WP67 S1 — the Error base, the error-type rule and the Failure core
     goal: Error is a built-in interface (name, message, cause) that classes implement and new Error builds; the error-type rule is enforced with two new codes; Failure implements Error with readonly code, visibility and location; Failure.internal, Failure.public, Failure.from, wrap, wrapPublic and r.context build one and keep the original as the cause.
