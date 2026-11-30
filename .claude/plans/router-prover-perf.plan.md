@@ -7,15 +7,15 @@ stages:
   - id: rp-s1-attribute
     title: Router perf S1 — attribute the +6.7M instructions
     goal: Know which router guards cost what on the std-router hot path before any compiler work, so later stages target the expensive ones first.
-    verification: The attribution table (function, guard line, instructions at 04495bf8^ and at main) is in the S1 issue comment and in this plan's S1 section, and the per-function deltas sum to within 5% of 6,724,002.
+    verification: npm run lint && node docs/check-links.mjs && node -e 'const t=require("fs").readFileSync(".claude/plans/router-prover-perf.plan.md","utf8").split(/^## Router perf S1 /m)[1].split(/^## /m)[0];let s=0,n=0;for(const l of t.split("\n")){const c=l.split("|").map(x=>x.trim()).filter(Boolean);if(c.length<2||/^(function|-+|total)$/i.test(c[0]))continue;const v=Number(c[c.length-1].replace(/[,+]/g,""));if(Number.isFinite(v)){s+=v;n++}}console.log("sum",s,"rows",n);if(n<10||Math.abs(s-6724002)>336200)process.exit(1)'
     issue: 2221
     todos:
       - id: rp-s1-cachegrind
         content: Run cachegrind with --dump-instr=yes on bench/std-router.ts built at 04495bf8^ and at main, and table the per-function and per-line instruction deltas for match, enter, staticRoute, descend, span, answer, walk, pushPair, endpointFor and routerDecode — see Router perf S1
-        status: pending
+        status: completed
       - id: rp-s1-classify
         content: Tag each guard in the table with its family (loop-carried, cross-call, field invariant, parallel array, power-of-two mask) and record which stage removes it — see Router perf S1
-        status: pending
+        status: completed
   - id: rp-s2-loops
     title: Router perf S2 — loop-carried bounds in while loops and conjunctive conditions
     goal: The prover keeps a loop counter's bound across a while loop whose condition is a conjunction, and bounds a counter that rises at most once per pass by the loop variable's range, so the router's segments, end and length guards are proved.
@@ -66,21 +66,20 @@ stages:
         status: pending
   - id: rp-s5-parallel
     title: Router perf S5 — parallel arrays and stored indices
-    labels: [needs-decision]
-    goal: Settle and carry out what happens to the guards in walk, span, endpointFor and staticRoute that check one stored index against several arrays of the same length.
-    verification: std-router at or below 155,580,314 on CI's instructions table, tests/std-panics.json not raised, and the outcome recorded in docs/wp15-performance.md §2.4.
+    goal: Pack each parallel-array group the router indexes in walk, span, endpointFor and staticRoute into one array of records or one strided flat i32 array, so one stored index is checked against one length, and delete the guards that restated the other lengths.
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js
     issue: 2225
     todos:
       - id: rp-s5-decide
-        content: Settle the parallel-array question with the owner — see Router perf S5, Decision needed
-        status: pending
+        content: Settle the parallel-array question with the owner — decided 2026-11-25, option 1 (restructure the layout) — see Router perf S5, Decision
+        status: completed
       - id: rp-s5-do
-        content: Carry out the chosen option in std/net/router.ts (and src/bounds.ts if a prover fact is chosen), with its tests — see Router perf S5
+        content: Pack the parallel arrays in std/net/router.ts (records or one strided i32 array per group), delete the guards that restated the other lengths, record the outcome in docs/wp15-performance.md §2.4 (which stands), and lower the ratchet and std-router count — see Router perf S5
         status: pending
   - id: rp-s6-close
     title: Router perf S6 — gate and close out
     goal: std-router is back at or below its pre-sweep count, every guard the prover covers is gone, the exception recorded in WP80 is closed, and the docs describe the new facts.
-    verification: CI instructions row for std-router at or below 155,580,314 on the head that closes this; node tests/run.js std-panics; node scripts/gen-reference.mjs --check; node docs/check-links.mjs
+    verification: node bench/run.mjs --instructions --check && node -e 'const r=require("./bench/instructions.json");const x=JSON.stringify(r).match(/"std-router":\{[^}]*"instructions":(\d+)/);if(!x||Number(x[1])>155580314){console.error(x&&x[1]);process.exit(1)}' && node tests/run.js std-panics && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2226
     todos:
       - id: rp-s6-gate
@@ -118,9 +117,65 @@ The same loop and call comments appear in std/compress/zlib.ts, gzip.ts and chec
 
 ## Router perf S1 — attribute the +6.7M instructions
 
-Build `bench/std-router.ts` with the compiler at `04495bf8^` (std before the sweep) and at `main`, run each under `valgrind --tool=cachegrind --dump-instr=yes`, and use `cg_annotate` to get per-function and per-line counts. The deltas for the ten hot-path functions (`match`, `enter`, `staticRoute`, `descend`, `span`, `answer`, `walk`, `pushPair`, `endpointFor`, `routerDecode`) should sum to about 6,724,002. Put the table in this section and in the S1 issue, with each guard's family and the stage that removes it.
+Measured with `valgrind --tool=callgrind --dump-instr=yes` (callgrind, not cachegrind: `--dump-instr` is a callgrind option) on `bench/std-router.ts` (40 routes, 150,000 lookups), built at `04495bf8^` and at `main` (`0b152d82`). The speed build inlines the whole router into `nish_main` with line 0 locations, so it cannot be attributed. The per-function figures therefore come from a second build of the same `.ll` with `noinline` added to every router function; the last two rows reconcile that build to the speed build's real totals (154,149,747 and 160,810,800, within 1% of the plan's 155,580,314 and 162,304,316).
 
-No code changes. Done when the table accounts for the delta within 5%.
+| function | at 04495bf8^ | at main | delta |
+| --- | --- | --- | --- |
+| match | 4,487,500 | 2,875,000 | -1,612,500 |
+| enter | 12,737,500 | 12,712,500 | -25,000 |
+| staticRoute | 13,100,000 | 13,550,000 | +450,000 |
+| descend | 29,600,000 | 31,387,500 | +1,787,500 |
+| span | 0 | 8,050,000 | +8,050,000 |
+| answer | 6,512,500 | 8,337,500 | +1,825,000 |
+| walk | 67,900,000 | 66,075,000 | -1,825,000 |
+| pushPair | 0 | 3,800,000 | +3,800,000 |
+| endpointFor | 3,000,000 | 2,875,000 | -125,000 |
+| routerDecode | 16,237,500 | 17,587,500 | +1,350,000 |
+| lookup (new at main; match calls it) | 0 | 4,337,500 | +4,337,500 |
+| other router.ts functions (paramCount, childFor, splitPattern, ...) | 2,710,954 | 2,833,078 | +122,124 |
+| rest of the program (bench main, runtime, libc, loader) | 13,730,442 | 13,731,506 | +1,064 |
+| LTO inlining and call overhead (speed build total less noinline build total) | -15,866,649 | -27,341,284 | -11,474,635 |
+
+The rows sum to the speed build's delta, +6,661,053 (`bench/instructions.json` counts the same build); the plan's +6,724,002 is within 1%. The noinline build alone is +18,135,688, because each router function pays a call and the new `span`, `pushPair` and `lookup` calls cost more than the guards they hold; inlining recovers 11.5M of it. So the per-function deltas show where the new code sits, not what each guard costs, and the guard table below reads per-line costs instead.
+
+Per guard, from the `main` noinline profile: the cost is every instruction callgrind attributes to the guard's source line over the 150,000 lookups. It includes the line's other tests, so it is an upper bound on what the guard adds. Build-time guards (lines 497, 636-640, 700, 1459) cost under 700 and are left out.
+
+| function | guard line | Ir at main (noinline) | family | stage |
+| --- | --- | --- | --- | --- |
+| span | 1006 | 4,600,000 | parallel array (`k` against `segStart.length` and `segEnd.length`) | S5 |
+| walk | 1159 | 1,900,000 | field invariant (`segStart[depth]` and `segEnd[depth]` are never negative) | S4 |
+| endpointFor | 1237 | 1,250,000 | parallel array (`e` against `endpointNext.length` and `routeMethod.length`) | S5 |
+| routerDecode | 1286 | 1,075,000 | loop-carried (`length` stays below `n` across the while loop) | S2 |
+| answer | 1023, 1027 | 350,000 | field invariant (`foundCount` capped by `found`'s length) | S4 |
+| descend | 958 | 300,000 | cross-call (`enter` already refused the range) | S3 |
+| staticRoute | 1103 | 250,000 | power-of-two mask (`slot` against `staticSlots.length`) | none: out of scope, 0.25M |
+| descend | 966 | 200,000 | field invariant (`deepest` capped by the constructor) | S4 |
+| staticRoute | 1063 | 100,000 | field invariant (`deepest` capped by the constructor) | S4 |
+| match | 859 | 0 | cross-call (`enter` already refused the range) | S3 |
+| routerDecode | 1274, 1276 | 50,000 | loop-carried (`i` against `n - 2`) | S2 |
+
+Commands (`$S` is a scratch directory, `$OLD` a worktree of `04495bf8^` made with `git worktree add -f $OLD 04495bf8^`; each tree built with `npm run build`):
+
+```sh
+(cd $OLD && build/nish --link $S/old/r --profile speed -g --allow-panics bench/std-router.ts)
+build/nish --link $S/new/r --profile speed -g --allow-panics bench/std-router.ts
+for v in old new; do (cd $S/$v && valgrind --tool=callgrind --dump-instr=yes --callgrind-out-file=cg.out ./r); done   # speed totals: "refs" line
+# noinline copy of each build's modules (the .ll files `--link` leaves in r.modules/)
+for v in old new; do mkdir -p $S/$v/ni && cp $S/$v/r.modules/*.ll $S/$v/ni/
+  sed -i -E '/^define /{/@nish\.(Router\.|routerDecode)/s/\) (#[0-9]+)/) noinline \1/}' $S/$v/ni/router.ll; done
+(cd $OLD && bash scripts/build.sh $S/old/ni/std-router.ll $S/old/ni/router.ll $S/old/ni/http-fields.ll runtime/runtime.c -o $S/old/ni/r --profile speed -g)
+bash scripts/build.sh $S/new/ni/std-router.ll $S/new/ni/router.ll $S/new/ni/http-fields.ll runtime/runtime.c -o $S/new/ni/r --profile speed -g
+for v in old new; do (cd $S/$v/ni && valgrind --tool=callgrind --dump-instr=yes --callgrind-out-file=cg.out ./r
+  callgrind_annotate --inclusive=no --threshold=100 cg.out); done   # self cost per function and per source line
+```
+
+Table 1's function rows are `callgrind_annotate`'s self cost per `nish.Router.<name>` and `nish.routerDecode`, summed by name; "rest of the program" is every other symbol. Table 2 is the self cost of each guard's line in `std/net/router.ts` at `main`.
+
+The parallel-array family dominates the guard cost: 5.85M of the 10.1M on the guard lines (58%), two sites, `span` and `endpointFor`. Field invariants follow (2.55M), then loop-carried (1.1M) and cross-call (0.3M), so S5 and S4 are worth more than S3.
+
+- **Owns:** `.claude/plans/router-prover-perf.plan.md` (this S1 section only).
+- **Model:** sonnet.
+- **Depends on:** nothing; runs beside S2.
 
 ## Router perf S2 — loop-carried bounds in while loops and conjunctive conditions
 
@@ -137,6 +192,10 @@ Walk a `&&` chain and take the bound from any conjunct of the form `i < e` / `i 
 
 **Router.** Delete the `segments < 0 || segments > 1073741821` guards in `descend` and `staticRoute`, the `end` floor, and the `routerDecode` length re-check once the goldens show the checks gone.
 
+- **Owns:** `src/bounds.ts`, `std/net/router.ts`, `tests/cases/arr_bounds_while_*`, `tests/cases/arr_bounds_counter_*`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, `docs/wp15-performance.md`, the docs that pin router line numbers (`docs/wp48-layout-survey.txt`, `docs/wp51-function-references.md`, `docs/wp68-shared-libraries.md`), and the generated files (`tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`). Not this plan file.
+- **Model:** default.
+- **Depends on:** nothing; runs beside S1.
+
 ## Router perf S3 — facts that cross a call (callee exit facts)
 
 Write the rule into docs/wp15-performance.md §2 first. The draft:
@@ -148,27 +207,41 @@ Write the rule into docs/wp15-performance.md §2 first. The draft:
 
 Implement the meet in [src/ranges.ts](../../src/ranges.ts) next to the entry-fact join, and apply it in `src/bounds.ts` where a call's result is bound. The router's `enter()` writes the target start and end. After S3, `match`, `descend` and `staticRoute` drop their `tStart < 0 || tStart >= tEnd || tEnd > target.length` re-checks.
 
+- **Owns:** `src/ranges.ts`, `src/bounds.ts`, `std/net/router.ts`, `tests/cases/arr_bounds_exit_fact*`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, `docs/wp15-performance.md`, the router line-pin docs named in S2, and the generated files named in S2.
+- **Model:** default.
+- **Depends on:** S2 (both edit `src/bounds.ts` and `std/net/router.ts`).
+
 ## Router perf S4 — private field invariants through ranged integers
 
 The constructor caps `maxSegments` at 1..256 and `maxParams` at 0..256, and `deepest` and `foundCount` never exceed them. Type those private fields `integer<0, 257>` (or the exact cap) and read them into ranged locals (`const deepest: integer<0, 257> = this.deepest`) on the hot path. The range type gives the floor and `maxIndex` with no prover change (WP31, [docs/wp31-ranged-integers.md](../../docs/wp31-ranged-integers.md) §8). A write to a ranged field adds an entry check, so compare the cachegrind count before and after. Keep the change only where the hot path reads more than it writes. Delete the `deepest > 1073741822` and `pushPair` `top` guards the types prove.
+
+- **Owns:** `std/net/router.ts`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, the router line-pin docs named in S2, and the generated files named in S2. No `src/` change.
+- **Model:** default.
+- **Depends on:** S3 (both edit `std/net/router.ts`).
 
 ## Router perf S5 — parallel arrays and stored indices
 
 `walk`, `span`, `endpointFor` and `staticRoute` check one stored index against several arrays the router always grows together (`segStart`/`segEnd`; `firstChild`/`paramChild`/`wildChild`/`nextSibling`/`labelStart`/`labelEnd`; `endpointNext`/`routeMethod`). S1 says how much of the delta this is.
 
-### Decision needed
+### Decision
 
-docs/wp15-performance.md §2.4 rejected equal-length array facts as too wide a relation for the prover to track soundly. The options are:
+The owner decided on 2026-11-25 (on issue 2225): **restructure the layout.** Pack each parallel-array group in std/net/router.ts (walk, span, endpointFor, staticRoute) into one array of records or one strided flat `i32` array, so one stored index checks one length. This is a std-only change with no new prover fact, so docs/wp15-performance.md §2.4 stands; record the outcome there in one paragraph. Choose records or a stride per group by the cachegrind count, and keep the one that costs less. S6's gate stays at or below 155,580,314.
 
-1. **Restructure the layout (recommended if S1 shows this family matters).** Pack each parallel group into one array of records, or one flat `i32` array with a stride, so one index is checked against one length. This changes std only and needs no new prover fact.
-2. **Add a narrow equal-length fact.** Arrays that are private fields, created with the same length expression and only ever grown together in one method, are equal in length. This reverses §2.4 for a narrow case and needs its own design note.
-3. **Accept the cost.** Keep these guards, and set the std-router gate to whatever S2–S4 reach.
+The options not taken were a narrow equal-length prover fact (it reverses §2.4) and accepting the cost.
 
-Until this is settled, S6's gate is "the S2–S4 figure", not 155,580,314.
+- **Owns:** `std/net/router.ts`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, `docs/wp15-performance.md`, the router line-pin docs named in S2, and the generated files named in S2. No `src/` change.
+- **Model:** default.
+- **Depends on:** S4 (both edit `std/net/router.ts`).
 
 ## Router perf S6 — gate and close out
 
-Set std-router's baseline in [bench/instructions.json](../../bench/instructions.json) to CI's figure, which must be at or below 155,580,314 unless S5 chose option 3. Remove the +4.3% exception from [.claude/plans/wp80-std-panics-examples.plan.md](../../.claude/plans/wp80-std-panics-examples.plan.md). Update [docs/LANGUAGE.md](../../docs/LANGUAGE.md) "Panic sites" and the guide page on panic checks to say what is now proved across `while` loops, calls to private methods and ranged fields. Grep std/ for the remaining "does not follow a loop", "does not cross a call" and "never true" comments, and list which ones the new facts would cover as follow-up candidates (zlib, gzip, checksum, dns-resolver, ...). Do not edit them here.
+Set std-router's baseline in [bench/instructions.json](../../bench/instructions.json) to CI's figure, which must be at or below 155,580,314. Remove the +4.3% exception from [.claude/plans/wp80-std-panics-examples.plan.md](../../.claude/plans/wp80-std-panics-examples.plan.md). Update [docs/LANGUAGE.md](../../docs/LANGUAGE.md) "Panic sites" and the guide page on panic checks to say what is now proved across `while` loops, calls to private methods and ranged fields. Grep std/ for the remaining "does not follow a loop", "does not cross a call" and "never true" comments, and list which ones the new facts would cover as follow-up candidates (zlib, gzip, checksum, dns-resolver, ...). Do not edit them here; the list goes in the PR body.
+
+If CI's std-router figure after S5 is above 155,580,314, do not raise the gate: stop and say so in the PR body, so the lead escalates it.
+
+- **Owns:** `bench/instructions.json`, `.claude/plans/wp80-std-panics-examples.plan.md`, `docs/LANGUAGE.md`, `docs/guide/**`, `docs/reference/**` (generated), `scalar.config.json` (generated routes only), and the generated files named in S2.
+- **Model:** sonnet.
+- **Depends on:** S2–S5.
 
 ## Out of scope
 
@@ -185,6 +258,17 @@ Set std-router's baseline in [bench/instructions.json](../../bench/instructions.
 - `tests/link`: a cross-module case where an exported function's postcondition must not be taken, next to `tests/link/range_export*` and `tests/link/net_router_negative_range`.
 - `tests/run.js` `std-panics`: the ratchet in `tests/std-panics.json` drops by the guards each stage deletes and never rises.
 - `bench/instructions.json`: std-router falls in each stage that deletes a hot-path guard. Every count comes from CI's table, never a local run.
+
+## Acceptance criteria
+
+1. CI's instructions table shows std-router at or below 155,580,314 on main after S6, with no `raises` entry for it in `bench/instructions.json`.
+2. `tests/std-panics.json` never rises across the run, and `std/net/router.ts` still compiles under `--deny-panics` (`node tests/run.js std-panics`).
+3. The loop-carried, cross-call, field-invariant and parallel-array guards named in S2–S5 are gone from `std/net/router.ts`.
+4. Each new prover fact (S2's conjunct bound and per-pass counter, S3's exit facts) has a golden `tests/cases/` case with a `.ll`, and a negative that keeps its check.
+5. No exit fact crosses a public or exported function or a module boundary (a `tests/link` case pins it), and docs/wp15-performance.md §2.4 stands with S5's outcome recorded.
+6. The WP80 `s6-router` exception is removed, and docs/LANGUAGE.md "Panic sites" and the guide's panic-check page describe the new facts.
+7. No other row of `bench/instructions.json` rises, and `src/` gains no NL9007 warning (`node tests/run.js performance`).
+8. S1's per-function table sums to within 5% of 6,724,002.
 
 ## Verification
 
