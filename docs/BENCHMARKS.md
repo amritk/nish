@@ -2973,7 +2973,7 @@ On `/json` the top frames on `main` are `http1Next` 2,404, the handler arrow 566
 | | 1024 | 1,385,614 | 1,048,531 | 1,354,527 | | |
 | | 4096 | 1,105,762 | 942,071 | 1,093,749 | | |
 | | 16384 | 1,019,251 | 906,482 | 987,632 | | |
-| async | 256 | 1,196,719 | 987,121 | 1,255,235 | +21.2% | +27.2% |
+| async | 256 | 1,008,719 | 987,121 | 1,255,235 | +21.2% | +27.2% |
 | | 1024 | 1,046,013 | 876,087 | 995,418 | +19.4% | +13.6% |
 | | 4096 | 690,874 | 669,862 | 717,053 | +3.1% | +7.0% |
 | | 16384 | 357,445* | 343,861* | 364,486* | +4.0%* | +6.0%* |
@@ -4687,23 +4687,23 @@ gives the method.
 | Command | `node bench/brotli/run.mjs --rounds 5` |
 
 The uncompressed per-request cost (the server's CPU ns per response, median of
-the 5 rounds) was 16,996, 18,597 and 18,421 for the three bodies. Each column
+the 5 rounds) was 17,167, 17,180 and 18,198 for the three bodies. Each column
 except the coded bytes is the mean over the three bodies of one response each.
 Score is the median of the 5 rounds, and band is their max − min.
 
 | row | coded bytes (3 bodies) | bytes/response | compress µs/response | score | band |
 | --- | --- | --- | --- | --- | --- |
-| identity | 4190, 6707, 8397 | 6541.3 | 0.00 | 2145 | 159 |
-| gzip 1 | 1008, 1420, 1703 | 1534.0 | 22.31 | 17427 | 2524 |
-| gzip 6 | 943, 1288, 1505 | 1402.0 | 48.12 | 12687 | 2129 |
-| gzip 9 | 938, 1271, 1481 | 1386.7 | 62.66 | 10633 | 2201 |
-| gzip 1-auto | 1272, 1832, 2214 | 1929.7 | 9.26 | 16231 | 1615 |
-| brotli q0 | 1169, 1639, 1944 | 1739.0 | 15.16 | 16758 | 1117 |
-| brotli q1 | 1084, 1554, 1876 | 1659.7 | 19.30 | 16298 | 707 |
-| brotli q2 | 961, 1315, 1553 | 1431.0 | 31.60 | 16237 | 2533 |
-| brotli q3 | 917, 1272, 1499 | 1384.0 | 38.05 | 15584 | 1035 |
-| brotli q4 | 917, 1269, 1489 | 1379.7 | 63.81 | 10604 | 663 |
-| brotli q5 | 846, 1170, 1375 | 1285.0 | 80.43 | 10163 | 2088 |
+| identity | 4190, 6707, 8397 | 6541.3 | 0.00 | 2207 | 112 |
+| gzip 1 | 1008, 1420, 1703 | 1534.0 | 22.28 | 17411 | 2723 |
+| gzip 6 | 943, 1288, 1505 | 1402.0 | 46.92 | 13043 | 1662 |
+| gzip 9 | 938, 1271, 1481 | 1386.7 | 56.86 | 11540 | 1809 |
+| gzip 1-auto | 1272, 1832, 2214 | 1929.7 | 9.84 | 16403 | 750 |
+| brotli q0 | 1169, 1639, 1944 | 1739.0 | 14.45 | 17135 | 2085 |
+| brotli q1 | 1084, 1554, 1876 | 1659.7 | 19.20 | 16391 | 1606 |
+| brotli q2 | 961, 1315, 1553 | 1431.0 | 31.69 | 16378 | 1354 |
+| brotli q3 | 917, 1272, 1499 | 1384.0 | 40.41 | 14891 | 1628 |
+| brotli q4 | 917, 1269, 1489 | 1379.7 | 63.55 | 10697 | 1405 |
+| brotli q5 | 846, 1170, 1375 | 1285.0 | 82.48 | 10004 | 2398 |
 
 What the rows mean:
 
@@ -4718,11 +4718,11 @@ The bench has no row without Brotli's static dictionary, because
 
 The verdict is **no-go**:
 
-- gzip 1 scores best, 17,427.
-- The best Brotli quality, q0, scores 16,758, which is 669 lower. The larger
-  band of the two is 2,524.
+- gzip 1 scores best, 17,411.
+- The best Brotli quality, q0, scores 17,135, which is 276 lower. The larger
+  band of the two is 2,723.
 - q5 sends the fewest bytes, 249 a response fewer than gzip 1. Its
-  compression time, 80.43 µs against 22.31, costs more than the size gives
+  compression time, 82.48 µs against 22.28, costs more than the size gives
   back.
-- gzip 1-auto scores 1,196 under gzip 1, inside the 2,524 band.
+- gzip 1-auto scores 1,008 under gzip 1, inside the 2,723 band.
 <!-- brotli-s1:end -->

@@ -71,32 +71,32 @@ squash commit of the pull request that adds it lands on `main`. Machine: Intel(R
 2.10GHz, 4 logical cores, Linux 6.18. Software: `libbrotlienc` 1.1.0, Node
 v22.23.5, the Nish 0.44.0 seed (`build/seed/bin/nish`).
 
-The uncompressed per-request cost was 16,996, 18,597 and 18,421 ns for the
+The uncompressed per-request cost was 17,167, 17,180 and 18,198 ns for the
 three bodies (the median of 5 rounds of 30,000 requests). Each row and body
 had 2,000 timed calls. Every row's bytes per response is divided into
 1,285.0, Brotli q5's.
 
 | row | coded bytes (3 bodies) | bytes/response | compress µs/response | score | band |
 | --- | --- | --- | --- | --- | --- |
-| identity | 4190, 6707, 8397 | 6541.3 | 0.00 | 2145 | 159 |
-| gzip 1 | 1008, 1420, 1703 | 1534.0 | 22.31 | 17427 | 2524 |
-| gzip 6 | 943, 1288, 1505 | 1402.0 | 48.12 | 12687 | 2129 |
-| gzip 9 | 938, 1271, 1481 | 1386.7 | 62.66 | 10633 | 2201 |
-| gzip 1-auto | 1272, 1832, 2214 | 1929.7 | 9.26 | 16231 | 1615 |
-| brotli q0 | 1169, 1639, 1944 | 1739.0 | 15.16 | 16758 | 1117 |
-| brotli q1 | 1084, 1554, 1876 | 1659.7 | 19.30 | 16298 | 707 |
-| brotli q2 | 961, 1315, 1553 | 1431.0 | 31.60 | 16237 | 2533 |
-| brotli q3 | 917, 1272, 1499 | 1384.0 | 38.05 | 15584 | 1035 |
-| brotli q4 | 917, 1269, 1489 | 1379.7 | 63.81 | 10604 | 663 |
-| brotli q5 | 846, 1170, 1375 | 1285.0 | 80.43 | 10163 | 2088 |
+| identity | 4190, 6707, 8397 | 6541.3 | 0.00 | 2207 | 112 |
+| gzip 1 | 1008, 1420, 1703 | 1534.0 | 22.28 | 17411 | 2723 |
+| gzip 6 | 943, 1288, 1505 | 1402.0 | 46.92 | 13043 | 1662 |
+| gzip 9 | 938, 1271, 1481 | 1386.7 | 56.86 | 11540 | 1809 |
+| gzip 1-auto | 1272, 1832, 2214 | 1929.7 | 9.84 | 16403 | 750 |
+| brotli q0 | 1169, 1639, 1944 | 1739.0 | 14.45 | 17135 | 2085 |
+| brotli q1 | 1084, 1554, 1876 | 1659.7 | 19.20 | 16391 | 1606 |
+| brotli q2 | 961, 1315, 1553 | 1431.0 | 31.69 | 16378 | 1354 |
+| brotli q3 | 917, 1272, 1499 | 1384.0 | 40.41 | 14891 | 1628 |
+| brotli q4 | 917, 1269, 1489 | 1379.7 | 63.55 | 10697 | 1405 |
+| brotli q5 | 846, 1170, 1375 | 1285.0 | 82.48 | 10004 | 2398 |
 
 **The verdict is no-go.**
 
-- The best gzip row is level 1 (`HTTP_ENCODER_LEVEL`), with a score of 17,427.
-- The best Brotli row is q0, with 16,758, which is 669 lower. The band is
-  2,524, gzip 1's.
+- The best gzip row is level 1 (`HTTP_ENCODER_LEVEL`), with a score of 17,411.
+- The best Brotli row is q0, with 17,135, which is 276 lower. The band is
+  2,723, gzip 1's.
 - No Brotli quality scores above gzip 1. q5 sends the fewest bytes, 249 a
-  response fewer than gzip 1, but its 80 µs of compression costs more rate
+  response fewer than gzip 1, but its 82 µs of compression costs more rate
   than the size squared gives back.
-- The entry's own setting, `1-auto`, scores 16,231. That is 1,196 under gzip
+- The entry's own setting, `1-auto`, scores 16,403. That is 1,008 under gzip
   1, inside the band.
