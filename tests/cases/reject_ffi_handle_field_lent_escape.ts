@@ -1,6 +1,6 @@
 // WP89 S5b: a lent handle's pointer bound to a `const` is passed only to a
-// `declare function` or compared with `null`; a Nish function could keep it
-// past the lend.
+// `declare function` or compared with `null`; a second name for it could be
+// kept past the lend.
 declare function slot_open(): CPtr
 declare function slot_child(parent: CPtr): CPtr
 declare function slot_close(p: CPtr): i32
@@ -19,13 +19,12 @@ class Chain {
   }
 }
 
-const keep = (p: CPtr): i32 => 0
-
 class User {
   n: i32
   constructor(chain: Chain) {
     const p = chain.leaf
-    this.n = keep(p)
+    const q = p
+    this.n = slot_use(q, q)
   }
 }
 

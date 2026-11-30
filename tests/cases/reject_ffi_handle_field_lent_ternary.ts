@@ -1,5 +1,5 @@
-// WP89 S5b: a lent handle's pointer goes straight only to a `declare
-// function`; a `new` is a Nish call, whose object could keep it.
+// WP89 S5b: a lent handle's pointer goes straight to a `declare function`;
+// a conditional that yields it is a second name for it.
 declare function slot_open(): CPtr
 declare function slot_child(parent: CPtr): CPtr
 declare function slot_close(p: CPtr): i32
@@ -18,18 +18,10 @@ class Chain {
   }
 }
 
-class Holder {
-  readonly p: CPtr
-  constructor(p: CPtr) {
-    this.p = p
-  }
-}
-
 class User {
   n: i32
-  constructor(chain: Chain) {
-    const h = new Holder(chain.leaf)
-    this.n = 0
+  constructor(chain: Chain, leaf: boolean) {
+    this.n = slot_use(chain.root, leaf ? chain.leaf : chain.root)
   }
 }
 
