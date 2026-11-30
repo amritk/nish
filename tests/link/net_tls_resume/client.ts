@@ -377,9 +377,17 @@ export const sessionFor = (psk: u8[], before: u8[], sh: u8[]): Session => {
   return session;
 };
 
-/** A ticket as the client keeps it: what it sends back, and the PSK it binds with. */
-/** A ticket key drawn at `START`; this client runs where the source works, so a failure is a bug here. */
-const drawnKey = (info: TlsTicketKeyInfo): Secret<u8[]> => {
+/**
+ * A ticket key for `info` at `START`: drawn, or with `fixed`, `fixed` repeated
+ * under a fixed id, for a program that runs with no entropy. Drawn keys come
+ * from a source that works here, so a failure is a bug.
+ */
+const ringKey = (info: TlsTicketKeyInfo, fixed: i32): Secret<u8[]> => {
+  if (fixed !== 0) {
+    info.id = filled(16, fixed);
+    info.createdAt = START;
+    return secret(filled(32, fixed));
+  }
   const key: Secret<u8[]> | null = tlsTicketKeyDraw(info, START);
   if (key === null) {
     panic("tlsTicketKeyDraw: the source failed");
@@ -387,6 +395,7 @@ const drawnKey = (info: TlsTicketKeyInfo): Secret<u8[]> => {
   return key;
 };
 
+/** A ticket as the client keeps it: what it sends back, and the PSK it binds with. */
 export class Ticket {
   ok: boolean = false;
   ticket: u8[];
@@ -438,13 +447,14 @@ export class Ring {
   previousInfo: TlsTicketKeyInfo;
   strikes: TlsTicketStrikes;
 
-  constructor(capacity: i32) {
+  /** Draws both keys; with `fixed` non-zero, makes them from it instead (`ringKey`). */
+  constructor(capacity: i32, fixed: i32 = 0) {
     this.previousInfo = new TlsTicketKeyInfo();
-    const previous: Secret<u8[]> = drawnKey(this.previousInfo);
+    const previous: Secret<u8[]> = ringKey(this.previousInfo, fixed);
     this.previous = secret(secretCopy(previous));
     wipe(previous);
     this.info = new TlsTicketKeyInfo();
-    const key: Secret<u8[]> = drawnKey(this.info);
+    const key: Secret<u8[]> = ringKey(this.info, fixed === 0 ? 0 : fixed + 1);
     this.key = secret(secretCopy(key));
     wipe(key);
     this.strikes = new TlsTicketStrikes(capacity);
@@ -499,6 +509,8 @@ export class Run {
   /** Whether `TLS_RECORD_TICKET` was up once the connection opened, and once a ticket was issued. */
   ticketOwed: boolean = false;
   owedAfter: boolean = false;
+  /** Whether the first `issue` answered true. */
+  issued: boolean = false;
   /** Whether a second `issue` answered true, and the bytes it queued. */
   reissued: boolean = false;
   reissueBytes: i32 = 0;
@@ -600,7 +612,7 @@ export const runOn = (conn: TlsRecordServer, ring: Ring, offer: Offer, now: i64,
     return run;
   }
   started = monotonicNanos();
-  conn.issue(ring.key, ring.info, now);
+  run.issued = conn.issue(ring.key, ring.info, now);
   const sent: u8[] = drain(conn);
   run.serverNanos = run.serverNanos + (monotonicNanos() - started);
   run.wireBytes = run.wireBytes + toI32(sent.length);

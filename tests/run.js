@@ -1633,22 +1633,25 @@ const shown = (r) => `exit ${r.status}\nstdout: ${r.stdout}\nstderr: ${r.stderr}
 /**
  * A failing entropy source, on Linux: a helper built into `dir` that installs
  * a seccomp filter answering EPERM to `getrandom`, then execs its arguments.
- * With `allowSeed`, a 16-byte `getrandom` still passes, so a program that
- * draws the Map hash seed before `main` reaches its own draws, which all ask
- * for other sizes. Answers the helper's path; null once its failed build is a
+ * A `getrandom` asking for one of the byte counts in `allowed` still passes:
+ * 16 lets a program that draws the Map hash seed before `main` reach its own
+ * draws, which all ask for other sizes, and a further size lets one draw
+ * succeed so the program reaches a later one. Answers the helper's path; null once its failed build is a
  * counted check, or once a kernel that takes no filter is a skip. `label`
  * names the checks. The program's exit status and its own stdout decide what
  * the caller checks, never a tool's words (docs/security/runtime.md,
  * "Properties verified").
  */
-const noGetrandomHelper = (dir, label, allowSeed) => {
+const noGetrandomHelper = (dir, label, allowed) => {
   const src = path.join(dir, "no-getrandom.c")
   const helper = path.join(dir, "no-getrandom")
-  const match = allowSeed
-    ? "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 3),\n" +
-      "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1])),\n" +
-      "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 16, 1, 0),\n"
-    : "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 1),\n"
+  const n = allowed.length
+  const match =
+    n === 0
+      ? "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, 1),\n"
+      : `    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_getrandom, 0, ${n + 2}),\n` +
+        "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, args[1])),\n" +
+        allowed.map((size, i) => `    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, ${size}, ${n - i}, 0),\n`).join("")
   fs.writeFileSync(
     src,
     "#include <errno.h>\n#include <stddef.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
@@ -1659,7 +1662,7 @@ const noGetrandomHelper = (dir, label, allowSeed) => {
       match +
       "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),\n" +
       "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
-      `  struct sock_fprog prog = {${allowSeed ? 6 : 4}, f};\n` +
+      `  struct sock_fprog prog = {${n === 0 ? 4 : 5 + n}, f};\n` +
       "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
       "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
       "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
@@ -2103,7 +2106,7 @@ if (dealtHere("osHost")) {
   // stdout decide, never a tool's words (docs/security/runtime.md, "Properties verified").
   const osHelper =
     process.platform === "linux" && (tryExe !== null || randomExe !== null)
-      ? noGetrandomHelper(osDir, "os_random_try", false)
+      ? noGetrandomHelper(osDir, "os_random_try", [])
       : null
   if (osHelper !== null) {
     if (tryExe !== null) {
@@ -15633,7 +15636,7 @@ if (dealtHere("netStartup")) {
         run.status === 0 && run.stdout === "1 0 1 true 1 false\n",
         shown(run)
       )
-      const helper = noGetrandomHelper(dir, "net_http3_server", true)
+      const helper = noGetrandomHelper(dir, "net_http3_server", [16])
       if (helper !== null) {
         const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
         check(
@@ -15647,6 +15650,75 @@ if (dealtHere("netStartup")) {
           shown(r)
         )
       }
+    }
+  }
+
+  // A source that fails under a TLS, x509, DNS or fetch caller: each program
+  // below draws through its module's routes and prints, for each, whether it
+  // answered as a working source makes it answer. A helper this check builds
+  // installs a seccomp filter that answers EPERM to every `getrandom` but the
+  // sizes `allowed` names (16 is the Map hash seed every one draws before
+  // `main`), then execs it: each route must then answer through its own
+  // failure, and the program must exit 0, where a route that went back to
+  // `crypto.getRandomValues` exits 1. Exit status and the program's own stdout
+  // decide, never a tool's words. A route removed (put back to
+  // `getRandomValues`) fails the starved check; one that fails whatever the
+  // source does fails the first.
+  const starvedPrograms = [
+    {
+      name: "crypto_x509_random",
+      allowed: [16],
+      fed: "true true true\n",
+      starved: "false false false\n",
+      what: "x509DrawP256Key and x509DrawSerial answer null and x509MintSelfSignedDrawn answers null",
+    },
+    {
+      name: "net_tls_ticket",
+      allowed: [16],
+      fed: "true true true\n",
+      starved: "false false false\n",
+      what: "tlsTicketKeyDraw answers null with its info untouched and tlsTicketSeal answers 0",
+    },
+    {
+      name: "net_tls_resume",
+      allowed: [16, 12],
+      fed: "true false false false\n",
+      starved: "false true true true\n",
+      what: "TlsRecordServer.issue answers false, TlsTcpClient fails with TLS_TCP_NO_ENTROPY, and fetchSync and fetch fail with HTTP_E_TLS",
+    },
+    {
+      name: "std_dns_caps",
+      allowed: [16],
+      fed: "-42 true false\n",
+      starved: "-42 false true\n",
+      what: "dnsLookupWith sends no query and answers DNS_RESOLVE_NO_ANSWER at once",
+    },
+  ]
+  for (const p of starvedPrograms) {
+    if (process.platform !== "linux" || (only && !p.name.includes(only) && !"entropy".includes(only))) {
+      continue
+    }
+    const dir = path.join(buildDir, "link", `${p.name}.starved`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "app")
+    const built = spawnNish(
+      [path.join(root, "tests", "link", p.name, "starved.ts"), "-o", dir + path.sep, "--link", exe, "--allow-panics"],
+      { cwd: root, encoding: "utf8" }
+    )
+    if (!check(`${p.name}: starved.ts links`, built.status === 0, shown(built))) {
+      continue
+    }
+    const run = spawnSync(exe, [], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+    check(
+      `${p.name}: with entropy, starved.ts prints ${JSON.stringify(p.fed.trim())}`,
+      run.status === 0 && run.stdout === p.fed,
+      shown(run)
+    )
+    const helper = noGetrandomHelper(dir, p.name, p.allowed)
+    if (helper !== null) {
+      const r = spawnSync(helper, [exe], { cwd: root, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+      check(`${p.name}: with getrandom refused, ${p.what}, exit 0`, r.status === 0 && r.stdout === p.starved, shown(r))
     }
   }
 }
