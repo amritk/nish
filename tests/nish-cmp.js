@@ -13584,6 +13584,7 @@ const EXIT_FACTS_DECLARED = Object.entries({
   "tests/cases/arr_bounds_exit_fact.ts": ["arr_bounds_exit_fact.ll"],
   "tests/cases/arr_bounds_exit_fact_exported.ts": ["arr_bounds_exit_fact_exported.ll"],
   "tests/cases/arr_bounds_exit_fact_via.ts": ["arr_bounds_exit_fact_via.ll"],
+  "tests/cases/arr_bounds_exit_fact_recursive.ts": ["arr_bounds_exit_fact_recursive.ll"],
   "tests/cases/panics_overflow_via.ts": ["panics_overflow_via.ll"],
   "tests/cases/union_narrowing_index_const.ts": ["union_narrowing_index_const.ll"],
   "tests/link/net_http_direct_strict/main.ts": ["router.ll"],
