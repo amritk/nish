@@ -907,8 +907,10 @@ const entriesThatGrow = (bodies: RangeBody[]): boolean[] => {
       }
     }
   }
-  while (pending.length > 0) {
-    const at = pending.pop()
+  let next = 0
+  while (next < pending.length) {
+    const at = pending[next]
+    next++
     if (at < 0 || at >= bodies.length) {
       continue
     }

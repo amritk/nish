@@ -13547,6 +13547,7 @@ const EXIT_FACTS_DECLARED = Object.entries({
   "tests/cases/panics_overflow_via.ts": ["panics_overflow_via.ll"],
   "tests/cases/union_narrowing_index_const.ts": ["union_narrowing_index_const.ll"],
   "tests/link/net_http_direct_strict/main.ts": ["router.ll"],
+  "tests/link/thread_scope_region_own_handoff/main.ts": ["main.ll"],
   "src/caller-contract.ts": EXIT_FACTS_SRC,
   "src/contract-violation.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
   "src/fault-contract.ts": EXIT_FACTS_SRC,
