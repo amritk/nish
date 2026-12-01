@@ -1549,6 +1549,12 @@ const routesTlsClients = () =>
       changelog: ROUTES_TLS_CLIENTS,
       why: "TlsRecordServer.issue draws its ticket age-add with crypto.tryGetRandomValues before it seals and answers false when the draw fails, so tls.ll declares nish_random_try_fill in place of nish_random_fill and gains the branch",
     }))
+    .concat({
+      program: "tests/link/httparena_entry/main.ts",
+      file: "std_net_tls.ll",
+      changelog: ROUTES_TLS_CLIENTS,
+      why: "the HttpArena link test reaches std/net/tls through its TLS client, so its std_net_tls.ll takes the same TlsRecordServer.issue change: nish_random_try_fill in place of nish_random_fill, and the branch",
+    })
     .concat(
       ["tests/link/std_dns/main.ts", "tests/link/std_dns_caps/main.ts", "tests/link/std_dns_soak/main.ts"].map(
         (program) => ({
