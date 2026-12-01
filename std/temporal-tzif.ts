@@ -1079,3 +1079,88 @@ export const tzifParse = (bytes: u8[]): TzifZone | null => {
   }
   return tzifReadData(bytes, v2, 8, version, rule)
 }
+
+// Flat entry points: a reader of the bytes alone, one call per question, for
+// callers (and specs) that hold no `TzifZone`. Each parses the file again.
+
+/**
+ * What the flat entry points answer for a file `tzifParse` refuses, and
+ * `tzifCandidateAt` for a `k` outside the candidates: -10^15, which no offset
+ * and no clamped instant can be.
+ */
+export const TZIF_REFUSED: i64 = -1000000000000000
+
+/**
+ * Whether `bytes` is a TZif file `tzifParse` accepts.
+ * @param bytes The file's bytes.
+ * @returns `tzifParse(bytes) !== null`.
+ */
+export const tzifValid = (bytes: u8[]): boolean => tzifParse(bytes) !== null
+
+/**
+ * The offset from UTC at instant `t` in the zone `bytes` holds.
+ * @param bytes The TZif file's bytes.
+ * @param t POSIX seconds, clamped to Temporal's range.
+ * @returns `TzifZone.offsetAt(t)`, in seconds east of UTC, or `TZIF_REFUSED` when
+ * `tzifParse` refuses the file.
+ */
+export const tzifOffsetAt = (bytes: u8[], t: i64): i64 => {
+  const zone: TzifZone | null = tzifParse(bytes)
+  return zone === null ? TZIF_REFUSED : zone.offsetAt(t)
+}
+
+/**
+ * The first instant after `t` at which the zone's offset changes.
+ * @param bytes The TZif file's bytes.
+ * @param t POSIX seconds, clamped to Temporal's range.
+ * @returns `TzifZone.nextTransition(t)`, or `TZIF_REFUSED` when `tzifParse` refuses
+ * the file.
+ */
+export const tzifNextTransition = (bytes: u8[], t: i64): i64 => {
+  const zone: TzifZone | null = tzifParse(bytes)
+  return zone === null ? TZIF_REFUSED : zone.nextTransition(t)
+}
+
+/**
+ * The last instant at or before `t` at which the zone's offset changed.
+ * @param bytes The TZif file's bytes.
+ * @param t POSIX seconds, clamped to Temporal's range.
+ * @returns `TzifZone.previousTransition(t)`, or `TZIF_REFUSED` when `tzifParse`
+ * refuses the file.
+ */
+export const tzifPreviousTransition = (bytes: u8[], t: i64): i64 => {
+  const zone: TzifZone | null = tzifParse(bytes)
+  return zone === null ? TZIF_REFUSED : zone.previousTransition(t)
+}
+
+/**
+ * How many offsets a wall-clock time can stand for in the zone.
+ * @param bytes The TZif file's bytes.
+ * @param local The wall-clock time as seconds since 1970-01-01T00:00 local.
+ * @returns The length of `TzifZone.candidates(local)`, or -1 when
+ * `tzifParse` refuses the file.
+ */
+export const tzifCandidateCount = (bytes: u8[], local: i64): i32 => {
+  const zone: TzifZone | null = tzifParse(bytes)
+  return zone === null ? -1 : toI32(zone.candidates(local).length)
+}
+
+/**
+ * One offset a wall-clock time can stand for in the zone.
+ * @param bytes The TZif file's bytes.
+ * @param local The wall-clock time as seconds since 1970-01-01T00:00 local.
+ * @param k Which candidate, from 0, in the order of `TzifZone.candidates`.
+ * @returns `TzifZone.candidates(local)[k]`, or `TZIF_REFUSED` when `tzifParse`
+ * refuses the file or `k` is outside the candidates.
+ */
+export const tzifCandidateAt = (bytes: u8[], local: i64, k: i32): i64 => {
+  const zone: TzifZone | null = tzifParse(bytes)
+  if (zone === null) {
+    return TZIF_REFUSED
+  }
+  const all: i64[] = zone.candidates(local)
+  if (k < 0 || k >= toI32(all.length)) {
+    return TZIF_REFUSED
+  }
+  return tzifAt(all, k)
+}

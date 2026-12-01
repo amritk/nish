@@ -10,6 +10,7 @@ const TZIF_MIN_SECOND: i64 = -8640000000000
 const TZIF_MIN_TIME: i64 = -576460752303423488
 const TZIF_MAX_SECOND: i64 = 8640000000000
 const TZIF_WINDOW: i64 = 93600
+const TZIF_REFUSED: i64 = -1000000000000000 [exported]
 struct TzifRuleDate (class) size=24 align=8
   field kind: i32 index=0 offset=0
   field a: i32 index=1 offset=4
@@ -30,10 +31,10 @@ struct TzifCursor (class) size=16 align=8
   field version: i32 index=2 offset=12
   constructor -> @nish.TzifCursor.constructor
 struct TzifZone (class) size=40 align=8 exported
-  field version: i32 index=0 offset=0
-  field times: i64[] index=1 offset=8
-  field offsets: i64[] index=2 offset=16
-  field initial: i64 index=3 offset=24
+  field initial: i64 index=0 offset=0
+  field version: i32 index=1 offset=8
+  field times: i64[] index=2 offset=16
+  field offsets: i64[] index=3 offset=24
   field rule: TzifRule | null index=4 offset=32
   constructor -> @nish.TzifZone.constructor
   method countUpTo -> @nish.TzifZone.countUpTo
@@ -257,19 +258,21 @@ function tzifReadName(c: TzifCursor): boolean -> @nish.tzifReadName
   callee +4:7 tzifSkipName -> @nish.tzifSkipName
   callee +4:36 tzifPeek -> @nish.tzifPeek
   callee +7:3 tzifStep -> @nish.tzifStep
-function tzifReadNumber(c: TzifCursor, most: i32): i64 -> @nish.tzifReadNumber
+function tzifReadNumber(c: TzifCursor, least: i32, most: i32): i64 -> @nish.tzifReadNumber
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tzifStep
-  calls: nish.tzifIsDigit nish.tzifPeek nish.tzifStep
+  calls: nish.tzifPeek nish.tzifStep
   pointer c: size=16 writesThrough=true captured=false passedTo=nish.tzifPeek#0 nish.tzifStep#0
   stackSites=0 stackLocals=0
   local +0:7 n: i32 (let)
-  local +1:12 i: i32 (let)
-  local +2:11 b: i32 (const)
-  callee +2:20 tzifPeek -> @nish.tzifPeek
-  callee +3:10 tzifIsDigit -> @nish.tzifIsDigit
-  callee +6:5 tzifStep -> @nish.tzifStep
-  local +7:11 v: integer<0, 99> (const)
+  local +1:7 digits: i32 (let)
+  local +2:12 i: i32 (let)
+  local +3:11 b: i32 (const)
+  callee +3:20 tzifPeek -> @nish.tzifPeek
+  callee +7:5 tzifStep -> @nish.tzifStep
+  local +8:11 v: integer<0, 99> (const)
+  local +9:11 k: i32 (const)
+  local +10:11 d: integer<0, 9> (const)
 function tzifReadClock(c: TzifCursor, maxHours: i64): i64 -> @nish.tzifReadClock
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tzifReadNumber
@@ -680,11 +683,11 @@ function tzifParse(bytes: u8[]): TzifZone | null -> @nish.tzifParse [exported]
   calls: nish.tzifByte nish.tzifParseRule nish.tzifReadData nish.tzifReadHeader nish.tzifVersion nish_array_grow
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tzifReadHeader#0 nish.tzifVersion#0 nish.tzifReadData#0 nish.tzifReadHeader#0 nish.tzifVersion#0 nish.tzifByte#0 nish.tzifByte#0 nish.tzifByte#0 nish.tzifReadData#0
   stackSites=0 stackLocals=0
-  local -30:9 n: i32 (const)
-  local -26:9 v1: TzifHeader | null (const)
-  callee -26:33 tzifReadHeader -> @nish.tzifReadHeader
-  local -22:9 version: i32 (const)
-  callee -22:24 tzifVersion -> @nish.tzifVersion
+  local -34:9 n: i32 (const)
+  local -30:9 v1: TzifHeader | null (const)
+  callee -30:33 tzifReadHeader -> @nish.tzifReadHeader
+  local -26:9 version: i32 (const)
+  callee -26:24 tzifVersion -> @nish.tzifVersion
   callee -20:12 tzifReadData -> @nish.tzifReadData
   local -18:9 v2: TzifHeader | null (const)
   callee -18:33 tzifReadHeader -> @nish.tzifReadHeader
@@ -699,38 +702,65 @@ function tzifParse(bytes: u8[]): TzifZone | null -> @nish.tzifParse [exported]
   local +2:7 rule: TzifRule | null (let)
   callee +4:12 tzifParseRule -> @nish.tzifParseRule
   callee +9:10 tzifReadData -> @nish.tzifReadData
-function tzifCharAt(s: string, i: i32): i32 -> @nish.tzifCharAt
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
-function tzifPathFor(id: string): string | null -> @nish.tzifPathFor [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_getenv
-  escaping: id
-  calls: nish.tzifCharAt nish.tzifIsAlpha nish.tzifIsDigit nish_getenv nish_str_concat
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +4:7 start: integer<0, 256> (let)
-  local +5:12 i: i32 (let)
-  local +6:11 b: i32 (const)
-  callee +6:28 tzifCharAt -> @nish.tzifCharAt
-  local +8:13 len: i32 (const)
-  local +9:13 dots: boolean (const)
-  callee +11:23 tzifCharAt -> @nish.tzifCharAt
-  callee +12:21 tzifCharAt -> @nish.tzifCharAt
-  local +16:13 next: i32 (const)
-  callee +18:17 tzifIsAlpha -> @nish.tzifIsAlpha
-  callee +18:36 tzifIsDigit -> @nish.tzifIsDigit
-  local +22:9 dir: string | null (const)
-function tzifLoad(id: string): TzifZone | null -> @nish.tzifLoad [exported]
+function tzifValid(bytes: u8[]): boolean -> @nish.tzifValid [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.tzifPathFor
-  escaping: id
-  calls: nish.tzifParse nish.tzifPathFor nish_read_file_bytes
+  sharedWrite: via nish.tzifParse
+  calls: nish.tzifParse
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tzifParse#0
   stackSites=0 stackLocals=0
-  local +0:9 path: string | null (const)
-  callee +0:31 tzifPathFor -> @nish.tzifPathFor
-  local +4:9 bytes: u8[] | null (const)
-  callee +8:10 tzifParse -> @nish.tzifParse
+  callee +0:52 tzifParse -> @nish.tzifParse
+function tzifOffsetAt(bytes: u8[], t: i64): i64 -> @nish.tzifOffsetAt [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.tzifParse
+  escaping: t
+  calls: nish.TzifZone.offsetAt nish.tzifParse
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tzifParse#0
+  stackSites=0 stackLocals=0
+  local +0:9 zone: TzifZone | null (const)
+  callee +0:33 tzifParse -> @nish.tzifParse
+  callee +1:41 TzifZone.offsetAt -> @nish.TzifZone.offsetAt
+function tzifNextTransition(bytes: u8[], t: i64): i64 -> @nish.tzifNextTransition [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.tzifParse
+  escaping: t
+  calls: nish.TzifZone.nextTransition nish.tzifParse
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tzifParse#0
+  stackSites=0 stackLocals=0
+  local +0:9 zone: TzifZone | null (const)
+  callee +0:33 tzifParse -> @nish.tzifParse
+  callee +1:41 TzifZone.nextTransition -> @nish.TzifZone.nextTransition
+function tzifPreviousTransition(bytes: u8[], t: i64): i64 -> @nish.tzifPreviousTransition [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.tzifParse
+  escaping: t
+  calls: nish.TzifZone.previousTransition nish.tzifParse
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tzifParse#0
+  stackSites=0 stackLocals=0
+  local +0:9 zone: TzifZone | null (const)
+  callee +0:33 tzifParse -> @nish.tzifParse
+  callee +1:41 TzifZone.previousTransition -> @nish.TzifZone.previousTransition
+function tzifCandidateCount(bytes: u8[], local: i64): i32 -> @nish.tzifCandidateCount [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.tzifParse
+  escaping: local
+  calls: nish.TzifZone.candidates nish.tzifParse
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tzifParse#0
+  stackSites=0 stackLocals=0
+  local +0:9 zone: TzifZone | null (const)
+  callee +0:33 tzifParse -> @nish.tzifParse
+  callee +1:37 TzifZone.candidates -> @nish.TzifZone.candidates
+function tzifCandidateAt(bytes: u8[], local: i64, k: i32): i64 -> @nish.tzifCandidateAt [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.tzifParse
+  escaping: k local
+  calls: nish.TzifZone.candidates nish.tzifAt nish.tzifParse
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.tzifParse#0
+  stackSites=0 stackLocals=0
+  local +0:9 zone: TzifZone | null (const)
+  callee +0:33 tzifParse -> @nish.tzifParse
+  local +4:9 all: i64[] (const)
+  callee +4:22 TzifZone.candidates -> @nish.TzifZone.candidates
+  callee +8:10 tzifAt -> @nish.tzifAt
 import TzifZone from "nish/temporal-tzif" -> struct TzifZone
 import tzifParse from "nish/temporal-tzif" -> function @nish.tzifParse
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd

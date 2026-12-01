@@ -1,0 +1,3599 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc9636-tzif",
+  "source": {
+    "rfc": 9636,
+    "title": "The Time Zone Information Format (TZif), read",
+    "sha256": "12edb768c7c931915493d820398835b8e2a9c4681ca0c0de05da3686e10786ac"
+  },
+  "sources": [
+    {
+      "id": "rfc9636-tzif",
+      "path": "../specs/rfc9636-tzif.xml",
+      "sha256": "98bae6c9768cc0a32c4e0c7f3125c4e3c21275894ab8a28d9ba254e6a555effb"
+    },
+    {
+      "id": "rfc9636",
+      "rfc": 9636,
+      "file": "rfcs/rfc9636.txt",
+      "sha256": "12edb768c7c931915493d820398835b8e2a9c4681ca0c0de05da3686e10786ac"
+    }
+  ],
+  "target": {
+    "module": "nish/temporal-tzif"
+  },
+  "requirements": [
+    {
+      "id": "R-ENCODING",
+      "section": "3",
+      "level": "MUST",
+      "quote": "NOTE: All multi-octet integer values MUST be stored in network octet order format (high-order octet first, otherwise known as big-endian), with all bits significant."
+    },
+    {
+      "id": "R-TWOS",
+      "section": "3",
+      "level": "MUST",
+      "quote": "Signed integer values MUST be represented using two's complement."
+    },
+    {
+      "id": "R-MAGIC",
+      "section": "3.1",
+      "level": "DEFINITION",
+      "quote": "The four-octet ASCII [RFC20] sequence \"TZif\" (0x54 0x5A 0x69 0x66), which identifies the file as utilizing the Time Zone Information Format."
+    },
+    {
+      "id": "R-VERSION",
+      "section": "3.1",
+      "level": "MUST",
+      "quote": "The value MUST be one of the following:"
+    },
+    {
+      "id": "R-V1",
+      "section": "3.1",
+      "level": "MUST NOT",
+      "quote": "Version 1 files MUST NOT contain a version 2+ header, data block, or footer."
+    },
+    {
+      "id": "R-V2",
+      "section": "3.1",
+      "level": "MUST",
+      "quote": "'2' (0x32) Version 2 - The file MUST contain the version 1 header and data block, a version 2+ header and data block, and a footer."
+    },
+    {
+      "id": "R-V2-TZ",
+      "section": "3.1",
+      "level": "MUST",
+      "quote": "The TZ string in the footer (Section 3.3), if non- empty, MUST strictly adhere to the requirements for the TZ environment variable as defined in Section 8.3 of the \"Base Definitions\" volume of [POSIX] and MUST encode the POSIX portable character set as ASCII."
+    },
+    {
+      "id": "R-V2-LEAP",
+      "section": "3.1",
+      "level": "MUST NOT",
+      "quote": "The leap-second records MUST NOT be truncated at the start (Section 6.1) and MUST NOT contain an expiration time."
+    },
+    {
+      "id": "R-V3",
+      "section": "3.1",
+      "level": "MUST",
+      "quote": "The file MUST conform to all version 2 requirements, except that any TZ string in the footer (Section 3.3)"
+    },
+    {
+      "id": "R-V3-EXT",
+      "section": "3.1",
+      "level": "MAY",
+      "quote": "MAY use the TZ string extension described below (Section 3.3.2)."
+    },
+    {
+      "id": "R-V4",
+      "section": "3.1",
+      "level": "MUST",
+      "quote": "The file MUST conform to all version 3 requirements,"
+    },
+    {
+      "id": "R-V4-LEAP",
+      "section": "3.1",
+      "level": "MAY",
+      "quote": "except that the leap-second records MAY be truncated at the start and MAY contain an expiration time."
+    },
+    {
+      "id": "R-ISUTCNT",
+      "section": "3.1",
+      "level": "MUST",
+      "quote": "isutcnt: A four-octet unsigned integer specifying the number of UT/ local indicators contained in the data block -- MUST either be zero or equal to \"typecnt\"."
+    },
+    {
+      "id": "R-ISSTDCNT",
+      "section": "3.1",
+      "level": "MUST",
+      "quote": "isstdcnt: A four-octet unsigned integer specifying the number of standard/wall indicators contained in the data block -- MUST either be zero or equal to \"typecnt\"."
+    },
+    {
+      "id": "R-TYPECNT",
+      "section": "3.1",
+      "level": "MUST NOT",
+      "quote": "typecnt: A four-octet unsigned integer specifying the number of local time type records contained in the data block -- MUST NOT be zero."
+    },
+    {
+      "id": "R-CHARCNT",
+      "section": "3.1",
+      "level": "MUST NOT",
+      "quote": "charcnt: A four-octet unsigned integer specifying the total number of octets used by the set of time zone designations contained in the data block -- MUST NOT be zero."
+    },
+    {
+      "id": "R-HEADERS",
+      "section": "3.1",
+      "level": "DEFINITION",
+      "quote": "Although the version 1 and 2+ headers have the same format, magic number, and version fields, their count fields may differ, because the version 1 data can be a subset of the version 2+ data."
+    },
+    {
+      "id": "R-TIMES",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "A series of four- or eight-octet UNIX leap time values sorted in strictly ascending order."
+    },
+    {
+      "id": "R-TYPE-INDEX",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "Each type index MUST be in the range [0, \"typecnt\" - 1]."
+    },
+    {
+      "id": "R-UTOFF",
+      "section": "3.2",
+      "level": "MUST NOT",
+      "quote": "The value MUST NOT be -2^31"
+    },
+    {
+      "id": "R-UTOFF-RANGE",
+      "section": "3.2",
+      "level": "SHOULD",
+      "quote": "and SHOULD be in the range [-89999, 93599] (i.e., its value SHOULD be more than -25 hours and less than 26 hours)."
+    },
+    {
+      "id": "R-ISDST",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "The value MUST be 0 or 1. A value of one (1) indicates that this type of time is DST."
+    },
+    {
+      "id": "R-DESIGIDX",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "Each index MUST be in the range [0, \"charcnt\" - 1]; it designates the NUL-terminated string of octets starting at position \"idx\" in the time zone designations."
+    },
+    {
+      "id": "R-DESIG-EMPTY",
+      "section": "3.2",
+      "level": "MAY",
+      "quote": "(This string MAY be empty.)"
+    },
+    {
+      "id": "R-DESIG-NUL",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "A NUL octet MUST exist in the time zone designations at or after position \"idx\"."
+    },
+    {
+      "id": "R-LEAP-SORTED",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "The records are sorted by the occurrence time in strictly ascending order."
+    },
+    {
+      "id": "R-LEAP-FIRST",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "The first value, if present, MUST be non-negative,"
+    },
+    {
+      "id": "R-LEAP-CORR",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "Each correction after the first MUST differ from the previous correction by either one (1) for a positive leap second or minus one (-1) for a negative leap second,"
+    },
+    {
+      "id": "R-LEAP-EXPIRY",
+      "section": "3.2",
+      "level": "MAY",
+      "quote": "except that in version 4 files with two or more leap- second records, the correction value of the last two records MAY be the same, with the occurrence of last record indicating the expiration time of the leap-second table."
+    },
+    {
+      "id": "R-ISSTD",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "Each value MUST be 0 or 1. A value of one (1) indicates standard time."
+    },
+    {
+      "id": "R-ISSTD-UT",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "The value MUST be set to one (1) if the corresponding UT/local indicator is set to one (1)."
+    },
+    {
+      "id": "R-ISUT",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "Each value MUST be 0 or 1. A value of one (1) indicates UT, and the corresponding standard/wall indicator MUST also be set to one (1)."
+    },
+    {
+      "id": "R-INDICATOR-PAIR",
+      "section": "3.2",
+      "level": "MUST",
+      "quote": "There are only three combinations of the two indicators, given that the standard/wall value MUST be one (1) if the UT/local value is one (1)."
+    },
+    {
+      "id": "R-EVAL-RANGE",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "The type corresponding to a transition time specifies local time for timestamps starting at the given transition time and continuing up to, but not including, the next transition time."
+    },
+    {
+      "id": "R-EVAL-FIRST",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "Local time for timestamps before the first transition is specified by the first time type (time type 0)."
+    },
+    {
+      "id": "R-EVAL-LAST",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "Local time for timestamps on or after the last transition is specified by the TZ string in the footer (Section 3.3) if present and non-empty; otherwise, it is unspecified."
+    },
+    {
+      "id": "R-EVAL-NONE",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "If there are no transitions, local time for all timestamps is specified by the TZ string in the footer if present and non-empty; otherwise, it is specified by time type 0."
+    },
+    {
+      "id": "R-FOOTER-NUL",
+      "section": "3.3",
+      "level": "MUST NOT",
+      "quote": "The string MUST NOT contain NUL octets or be NUL-terminated,"
+    },
+    {
+      "id": "R-FOOTER-COLON",
+      "section": "3.3",
+      "level": "SHOULD NOT",
+      "quote": "and it SHOULD NOT begin with the \":\" (colon) character."
+    },
+    {
+      "id": "R-ALL-YEAR",
+      "section": "3.3.1",
+      "level": "DEFINITION",
+      "quote": "DST is considered to be in effect all year if its UT offset is less than (i.e., west of) that of standard time, and it starts January 1 at 00:00 and ends December 31 at 24:00 minus the difference between standard and daylight saving time, leaving no room for standard time in the calendar."
+    },
+    {
+      "id": "R-EXT-HOURS",
+      "section": "3.3.2",
+      "level": "DEFINITION",
+      "quote": "The hours part of the transition times may be signed and range from -167 through 167 (-167 <= hh <= 167) instead of the POSIX-required unsigned values from 0 through 24."
+    },
+    {
+      "id": "R-EXT-EXAMPLE",
+      "section": "3.3.2",
+      "level": "DEFINITION",
+      "quote": "This represents a time zone that observes daylight saving time from 22:00 on the day before March's last Sunday until 23:00 on the day before October's last Sunday."
+    },
+    {
+      "id": "R-EXT-VERSION",
+      "section": "3.3.2",
+      "level": "MUST",
+      "quote": "A TZif file that uses the above extension MUST be designated as version 3 (or higher), even if a future version of POSIX adopts this extension."
+    },
+    {
+      "id": "R-COUNTS",
+      "section": "7",
+      "level": "DEFINITION",
+      "quote": "All counts should be checked when processing TZif objects, to guard against references past the end of the object."
+    }
+  ],
+  "exclusions": [
+    {
+      "section": "3.1",
+      "quote": "'3' (0x33) Version 3 - The file MUST conform to all version 2 requirements, except that any TZ string in the footer (Section 3.3) MAY use the TZ string extension described below (Section 3.3.2).",
+      "reason": "quoted whole here only because it mixes BCP 14 levels, which one requirement may not; its MUST part is R-V3 and its MAY part R-V3-EXT, each tested there"
+    },
+    {
+      "section": "3.1",
+      "quote": "'4' (0x34) Version 4 - The file MUST conform to all version 3 requirements, except that the leap-second records MAY be truncated at the start and MAY contain an expiration time.",
+      "reason": "quoted whole here only because it mixes BCP 14 levels, which one requirement may not; its MUST part is R-V4 and its MAY part R-V4-LEAP, each tested there"
+    },
+    {
+      "section": "3.2",
+      "quote": "The value MUST NOT be -2^31 and SHOULD be in the range [-89999, 93599] (i.e., its value SHOULD be more than -25 hours and less than 26 hours).",
+      "reason": "quoted whole here only because it mixes BCP 14 levels, which one requirement may not; its MUST NOT part is R-UTOFF and its SHOULD part R-UTOFF-RANGE, each tested there"
+    },
+    {
+      "section": "3.2",
+      "quote": "(This string MAY be empty.) A NUL octet MUST exist in the time zone designations at or after position \"idx\".",
+      "reason": "quoted whole here only because the RFC's parenthesis does not end a sentence, so the two read as one and mix BCP 14 levels; its MAY part is R-DESIG-EMPTY and its MUST part R-DESIG-NUL, each tested there"
+    },
+    {
+      "section": "3.2",
+      "quote": "Each correction after the first MUST differ from the previous correction by either one (1) for a positive leap second or minus one (-1) for a negative leap second, except that in version 4 files with two or more leap- second records, the correction value of the last two records MAY be the same, with the occurrence of last record indicating the expiration time of the leap-second table.",
+      "reason": "quoted whole here only because it mixes BCP 14 levels, which one requirement may not; its MUST part is R-LEAP-CORR and its MAY part R-LEAP-EXPIRY, each tested there"
+    },
+    {
+      "section": "3.3",
+      "quote": "The string MUST NOT contain NUL octets or be NUL-terminated, and it SHOULD NOT begin with the \":\" (colon) character.",
+      "reason": "quoted whole here only because it mixes BCP 14 levels, which one requirement may not; its MUST NOT part is R-FOOTER-NUL and its SHOULD NOT part R-FOOTER-COLON, each tested there"
+    },
+    {
+      "section": "3.3",
+      "quote": "If the string is non-empty and one or more transitions appear in the version 2+ data, the string MUST be consistent with the last version 2+ transition.",
+      "reason": "a rule on the writer; nish/temporal-tzif trusts the footer from the last transition on and does not compare it with that transition's type, so a file that breaks the rule is read, not refused"
+    },
+    {
+      "section": "3.2",
+      "quote": "The first value, if present, MUST be non-negative, and each leap second MUST occur at the end of a UTC month.",
+      "reason": "the sentence is quoted whole; its first part is R-LEAP-FIRST, tested there. nish/temporal-tzif checks that leap occurrences rise strictly and that the first is not negative, then sets the records aside; it does not check that an occurrence falls at the end of a UTC month, so a file that breaks the rule is read, not refused"
+    },
+    {
+      "section": "4",
+      "quote": "Readers that understand only version 1 MUST ignore any data that extends beyond the calculated end of the version 1 data block.",
+      "reason": "a rule on a reader of version 1 alone; nish/temporal-tzif reads versions 2 to 4 too, and refuses a version 1 file with octets after its data block, as R-V1 holds"
+    },
+    {
+      "section": "4",
+      "quote": "If this is done, obsolescent version-1-only readers MUST interpret these files as lacking time changes and time zone abbreviations.",
+      "reason": "a rule on a reader of version 1 alone; nish/temporal-tzif reads the version 2+ block of such a file and skips its placeholder version 1 block"
+    },
+    {
+      "section": "4",
+      "quote": "Time zone designations MUST consist of at least three (3) and no more than six (6) ASCII characters from the set of alphanumerics, \"-\", and \"+\".",
+      "reason": "nish/temporal-tzif answers no designation and does not check a designation's length or characters, only that a NUL ends it (R-DESIG-NUL); DESIG-EMPTY's empty designation is read"
+    },
+    {
+      "section": "4",
+      "quote": "\"application/tzif\" (Section 9.1) to indicate that leap-second records are not included in the TZif data; \"leapcnt\" in the header(s) MUST be zero (0).",
+      "reason": "a rule on a media type label; nish/temporal-tzif takes bytes, with no media type"
+    },
+    {
+      "section": "6",
+      "quote": "Such a service MUST indicate that it supports this format by including the media type \"application/tzif\" (Section 9.1) in its \"capabilities\" response (Section 5.1 of [RFC7808]).",
+      "reason": "a rule on a TZDIST service; nish/temporal-tzif is not one"
+    },
+    {
+      "section": "6",
+      "quote": "A TZDIST service MUST NOT advertise the \"application/tzif-leap\" media type without also advertising \"application/tzif\".",
+      "reason": "a rule on a TZDIST service; nish/temporal-tzif is not one"
+    },
+    {
+      "section": "6",
+      "quote": "TZDIST clients MUST use the HTTP \"Accept\" header field ([RFC9110], Section 12.5.1) to indicate their preference to receive data in the \"application/tzif\" and/or \"application/tzif-leap\" formats.",
+      "reason": "a rule on a TZDIST client's HTTP request; nish/temporal-tzif makes no request"
+    },
+    {
+      "section": "6.1",
+      "quote": "When truncating the start of a TZif file, the service MUST supply in the version 2+ data a first transition time that is the start point of the truncation range.",
+      "reason": "a rule on a TZDIST service that truncates a file; nish/temporal-tzif writes no file"
+    },
+    {
+      "section": "6.1",
+      "quote": "Time type 0 MUST be a placeholder indicating that local time is unspecified, so that the reader is unambiguously informed of truncation at the start.",
+      "reason": "a rule on a TZDIST service that truncates a file; nish/temporal-tzif writes no file, and reads time type 0's offset before the first transition whatever its designation"
+    },
+    {
+      "section": "6.1",
+      "quote": "When truncating the start of a TZif file containing leap-second records, the service MUST keep all leap-second records governing timestamps within the truncation range, even if the first such record precedes the start point of the truncation range.",
+      "reason": "a rule on a TZDIST service that truncates a file; nish/temporal-tzif writes no file"
+    },
+    {
+      "section": "6.1",
+      "quote": "If the truncated leap-second table is non-empty, its first record MUST have a positive correction if and only if it represents a positive leap second.",
+      "reason": "a rule on a TZDIST service that truncates a file; whether a first record stands for a positive leap second is not in the file, so a reader cannot check it"
+    },
+    {
+      "section": "6.1",
+      "quote": "When truncating the end of a TZif file, the service MUST supply in the version 2+ data a last transition time that is the end point of the truncation range and MUST supply an empty TZ string.",
+      "reason": "a rule on a TZDIST service that truncates a file; nish/temporal-tzif writes no file"
+    },
+    {
+      "section": "6.1",
+      "quote": "To this end, the time type of the last transition MUST be a placeholder indicating that local time is unspecified.",
+      "reason": "a rule on a TZDIST service that truncates a file; nish/temporal-tzif writes no file"
+    },
+    {
+      "section": "6.1",
+      "quote": "All represented information that falls inside the truncation range MUST be the same as that represented by a corresponding untruncated TZif file.",
+      "reason": "a rule on a TZDIST service that truncates a file; nish/temporal-tzif writes no file"
+    },
+    {
+      "section": "7",
+      "quote": "As such, TZif data transmitted over a public communications channel MUST be protected with a security layer such as that provided by Transport Layer Security (TLS) [RFC8446].",
+      "reason": "a rule on the channel a file crosses; nish/temporal-tzif takes bytes and opens no channel"
+    },
+    {
+      "section": "8",
+      "quote": "As such, TZif data transmitted over a public communications channel MUST be protected with a confidentiality layer such as that provided by Transport Layer Security (TLS) [RFC8446].",
+      "reason": "a rule on the channel a file crosses; nish/temporal-tzif takes bytes and opens no channel"
+    }
+  ],
+  "functions": [
+    {
+      "name": "tzifValid",
+      "params": [
+        {
+          "name": "bytes",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "tzifOffsetAt",
+      "params": [
+        {
+          "name": "bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "t",
+          "type": "i64"
+        }
+      ],
+      "returns": "i64"
+    },
+    {
+      "name": "tzifNextTransition",
+      "params": [
+        {
+          "name": "bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "t",
+          "type": "i64"
+        }
+      ],
+      "returns": "i64"
+    },
+    {
+      "name": "tzifPreviousTransition",
+      "params": [
+        {
+          "name": "bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "t",
+          "type": "i64"
+        }
+      ],
+      "returns": "i64"
+    },
+    {
+      "name": "tzifCandidateCount",
+      "params": [
+        {
+          "name": "bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "local",
+          "type": "i64"
+        }
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "tzifCandidateAt",
+      "params": [
+        {
+          "name": "bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "local",
+          "type": "i64"
+        },
+        {
+          "name": "k",
+          "type": "i32"
+        }
+      ],
+      "returns": "i64"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "B1-VALID",
+      "title": "Appendix B.1, version 1 UTC with 27 leap seconds, is read",
+      "covers": ["R-V1", "R-LEAP-FIRST", "R-LEAP-CORR", "R-LEAP-SORTED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69660000000000000000000000000000000000000001000000010000001b0000000000000001000000040000000000005554430004b258000000000105a4ec010000000207861f820000000309675303000000040b488684000000050d2b0b85000000060f0c3f060000000710ed72870000000812cea60800000009159fca890000000a1780fe0a0000000b1962318b0000000c1d25ea0c0000000d21dae50d0000000e259e9d8e0000000f277fd10f000000102a50f590000000112c322911000000122e135c920000001330e724130000001433b8489400000015368c10150000001643b71b9600000017495c0797000000184fef93180000001955932d990000001a5868469a0000001b0000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69660000000000000000000000000000000000000001000000010000001b0000000000000001000000040000000000005554430004b258000000000105a4ec010000000207861f820000000309675303000000040b488684000000050d2b0b85000000060f0c3f060000000710ed72870000000812cea60800000009159fca890000000a1780fe0a0000000b1962318b0000000c1d25ea0c0000000d21dae50d0000000e259e9d8e0000000f277fd10f000000102a50f590000000112c322911000000122e135c920000001330e724130000001433b8489400000015368c10150000001643b71b9600000017495c0797000000184fef93180000001955932d990000001a5868469a0000001b0000"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B1-OFFSET",
+      "title": "Appendix B.1 is UTC: offset 0",
+      "covers": ["R-EVAL-NONE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69660000000000000000000000000000000000000001000000010000001b0000000000000001000000040000000000005554430004b258000000000105a4ec010000000207861f820000000309675303000000040b488684000000050d2b0b85000000060f0c3f060000000710ed72870000000812cea60800000009159fca890000000a1780fe0a0000000b1962318b0000000c1d25ea0c0000000d21dae50d0000000e259e9d8e0000000f277fd10f000000102a50f590000000112c322911000000122e135c920000001330e724130000001433b8489400000015368c10150000001643b71b9600000017495c0797000000184fef93180000001955932d990000001a5868469a0000001b0000 1700000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69660000000000000000000000000000000000000001000000010000001b0000000000000001000000040000000000005554430004b258000000000105a4ec010000000207861f820000000309675303000000040b488684000000050d2b0b85000000060f0c3f060000000710ed72870000000812cea60800000009159fca890000000a1780fe0a0000000b1962318b0000000c1d25ea0c0000000d21dae50d0000000e259e9d8e0000000f277fd10f000000102a50f590000000112c322911000000122e135c920000001330e724130000001433b8489400000015368c10150000001643b71b9600000017495c0797000000184fef93180000001955932d990000001a5868469a0000001b0000"
+        },
+        {
+          "int": 1700000000
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B2-VALID",
+      "title": "Appendix B.2, version 2 Pacific/Honolulu, is read",
+      "covers": ["R-V2", "R-MAGIC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B2-LMT",
+      "title": "Honolulu before its first transition is time type 0, LMT -10:31:26",
+      "covers": ["R-EVAL-FIRST", "R-ENCODING", "R-TWOS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a -2400000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+        },
+        {
+          "int": -2400000000
+        }
+      ],
+      "expect": {
+        "int": -37886
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B2-1900",
+      "title": "Honolulu in 1900 is HST -10:30",
+      "covers": ["R-EVAL-RANGE", "R-ENCODING", "R-TWOS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a -2000000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+        },
+        {
+          "int": -2000000000
+        }
+      ],
+      "expect": {
+        "int": -37800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B2-1947-BEFORE",
+      "title": "Honolulu the second before its last transition is -10:30",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a -712150201"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+        },
+        {
+          "int": -712150201
+        }
+      ],
+      "expect": {
+        "int": -37800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B2-1947",
+      "title": "Honolulu at its last transition is -10:00",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a -712150200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+        },
+        {
+          "int": -712150200
+        }
+      ],
+      "expect": {
+        "int": -36000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B2-FOOTER",
+      "title": "Honolulu after its last transition follows the footer HST10",
+      "covers": ["R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a 1700000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+        },
+        {
+          "int": 1700000000
+        }
+      ],
+      "expect": {
+        "int": -36000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B2-PREV",
+      "title": "Honolulu's last change at or before 1970 is its last transition",
+      "covers": ["R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py prev 545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifPreviousTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -712150200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B2-NEXT-NONE",
+      "title": "HST10 never changes, so the next change after 0 is 0 itself",
+      "covers": ["R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000006000000060000000000000007000000060000001480000000bb054348bb217158cb893dc8d223f470d2614938d58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d540048535400484454004857540048505400000000000100000000000100545a696632000000000000000000000000000000000000060000000600000000000000070000000600000014ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d734801020103040105ffff6c020000ffff6c580004ffff7a680108ffff7a68010cffff7a680110ffff736000044c4d5400485354004844540048575400485054000000000001000000000001000a48535431300a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B3-VALID",
+      "title": "Appendix B.3, version 2 truncated America/Sao_Paulo, is read",
+      "covers": ["R-V2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000080000000700000018ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d73480000000040cf8d800203020405020601ffff6c020004000000000000ffff6c580008ffff7a68010cffff7a680110ffff7a680114ffff736000082d3030004c4d5400485354004844540048575400485054000a0a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000080000000700000018ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d73480000000040cf8d800203020405020601ffff6c020004000000000000ffff6c580008ffff7a68010cffff7a680110ffff7a680114ffff736000082d3030004c4d5400485354004844540048575400485054000a0a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B3-NEXT",
+      "title": "B.3's next change after 1970",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000080000000700000018ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d73480000000040cf8d800203020405020601ffff6c020004000000000000ffff6c580008ffff7a68010cffff7a680110ffff7a680114ffff736000082d3030004c4d5400485354004844540048575400485054000a0a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000080000000700000018ffffffff74e070beffffffffbb054348ffffffffbb217158ffffffffcb893dc8ffffffffd223f470ffffffffd2614938ffffffffd58d73480000000040cf8d800203020405020601ffff6c020004000000000000ffff6c580008ffff7a68010cffff7a680110ffff7a680114ffff736000082d3030004c4d5400485354004844540048575400485054000a0a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": 1087344000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B4-VALID",
+      "title": "Appendix B.4, version 3 with an extended footer, is read",
+      "covers": ["R-V3-EXT", "R-EXT-VERSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B4-2037",
+      "title": "B.4 the second before its last transition",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a 2145916799"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+        },
+        {
+          "int": 2145916799
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B4-2038",
+      "title": "B.4 at its last transition",
+      "covers": ["R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a 2145916800"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+        },
+        {
+          "int": 2145916800
+        }
+      ],
+      "expect": {
+        "int": 7200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B4-NEXT",
+      "title": "B.4's footer IST-2IDT,M3.4.4/26,M10.5.0 starts daylight time at 26:00",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a 2145916800"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+        },
+        {
+          "int": 2145916800
+        }
+      ],
+      "expect": {
+        "int": 2153174400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B4-DST",
+      "title": "B.4 in daylight time under its footer",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a 2190000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000007fe817800100000000000000001c2000042d303000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+        },
+        {
+          "int": 2190000000
+        }
+      ],
+      "expect": {
+        "int": 10800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B5-VALID",
+      "title": "Appendix B.5, version 4 with a leap-second expiry, is read",
+      "covers": ["R-V4-LEAP", "R-LEAP-EXPIRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966340000000000000000000000000000000000000000000000000000020000000100000002000000080000000061cf999b010000000000000000000000042d303000474d5400000000005868469a0000001b00000000667dfd1b0000001b0a474d54304253542c4d332e352e302f312c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966340000000000000000000000000000000000000000000000000000020000000100000002000000080000000061cf999b010000000000000000000000042d303000474d5400000000005868469a0000001b00000000667dfd1b0000001b0a474d54304253542c4d332e352e302f312c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B5-NEXT",
+      "title": "the change after 2022-01-01, under B.5's footer",
+      "covers": ["R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966340000000000000000000000000000000000000000000000000000020000000100000002000000080000000061cf999b010000000000000000000000042d303000474d5400000000005868469a0000001b00000000667dfd1b0000001b0a474d54304253542c4d332e352e302f312c4d31302e352e300a 1640995200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966340000000000000000000000000000000000000000000000000000020000000100000002000000080000000061cf999b010000000000000000000000042d303000474d5400000000005868469a0000001b00000000667dfd1b0000001b0a474d54304253542c4d332e352e302f312c4d31302e352e300a"
+        },
+        {
+          "int": 1640995200
+        }
+      ],
+      "expect": {
+        "int": 1648342800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "B5-PREV",
+      "title": "a change at t is the last change at or before t",
+      "covers": ["R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py prev 545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966340000000000000000000000000000000000000000000000000000020000000100000002000000080000000061cf999b010000000000000000000000042d303000474d5400000000005868469a0000001b00000000667dfd1b0000001b0a474d54304253542c4d332e352e302f312c4d31302e352e300a 1640995200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifPreviousTransition",
+      "args": [
+        {
+          "hex": "545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966340000000000000000000000000000000000000000000000000000020000000100000002000000080000000061cf999b010000000000000000000000042d303000474d5400000000005868469a0000001b00000000667dfd1b0000001b0a474d54304253542c4d332e352e302f312c4d31302e352e300a"
+        },
+        {
+          "int": 1640995200
+        }
+      ],
+      "expect": {
+        "int": 1640995200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-EST",
+      "title": "EST5EDT,M3.2.0,M11.1.0 in January",
+      "covers": ["R-EVAL-NONE", "R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1736899200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1736899200
+        }
+      ],
+      "expect": {
+        "int": -18000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-EDT",
+      "title": "EST5EDT,M3.2.0,M11.1.0 in July",
+      "covers": ["R-EVAL-NONE", "R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1752537600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1752537600
+        }
+      ],
+      "expect": {
+        "int": -14400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-NEXT",
+      "title": "EST5EDT's next change after 2025-01-01, 2025-03-09T07:00Z",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1741503600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-PREV",
+      "title": "EST5EDT's last change at or before 2025-01-01",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py prev 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifPreviousTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1730613600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-GAP",
+      "title": "2024-03-10T02:30 local falls in EST5EDT's gap: no offset",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py count 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1710037800"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateCount",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1710037800
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-FOLD",
+      "title": "2024-11-03T01:30 local falls in EST5EDT's fold: two offsets",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py count 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1730597400"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateCount",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1730597400
+        }
+      ],
+      "expect": {
+        "int": 2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-FOLD-0",
+      "title": "the first offset of the fold",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py cand 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1730597400 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1730597400
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -14400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-FOLD-1",
+      "title": "the second offset of the fold",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py cand 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1730597400 1"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1730597400
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": -18000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-FOLD-2",
+      "title": "the fold has no third offset",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py cand 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1730597400 2"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1730597400
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "int": -1000000000000000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-ONE",
+      "title": "a wall-clock time in July has one offset",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py count 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1752537600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateCount",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1752537600
+        }
+      ],
+      "expect": {
+        "int": 1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-NORTH-ONE-0",
+      "title": "that offset",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py cand 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a 1752537600 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000040000000045f3a8f000ffffc7c00100454454000a455354354544542c4d332e322e302c4d31312e312e300a"
+        },
+        {
+          "int": 1752537600
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -14400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-SOUTH-NEXT",
+      "title": "AEST-10AEDT,M10.1.0,M4.1.0/3's next change after 2025-01-01",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000050000000047f7a2000000008ca0000041455354000a414553542d3130414544542c4d31302e312e302c4d342e312e302f330a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000050000000047f7a2000000008ca0000041455354000a414553542d3130414544542c4d31302e312e302c4d342e312e302f330a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1743868800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-SOUTH-JAN",
+      "title": "southern summer daylight time in January",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000050000000047f7a2000000008ca0000041455354000a414553542d3130414544542c4d31302e312e302c4d342e312e302f330a 1736899200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000050000000047f7a2000000008ca0000041455354000a414553542d3130414544542c4d31302e312e302c4d342e312e302f330a"
+        },
+        {
+          "int": 1736899200
+        }
+      ],
+      "expect": {
+        "int": 39600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-SOUTH-JUL",
+      "title": "southern standard time in July",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000050000000047f7a2000000008ca0000041455354000a414553542d3130414544542c4d31302e312e302c4d342e312e302f330a 1752537600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000100000001000000050000000047f7a2000000008ca0000041455354000a414553542d3130414544542c4d31302e312e302c4d342e312e302f330a"
+        },
+        {
+          "int": 1752537600
+        }
+      ],
+      "expect": {
+        "int": 36000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-FIXED",
+      "title": "the footer <+0530>-5:30 is 19800",
+      "covers": ["R-V2-TZ", "R-EVAL-NONE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000600004d5800002b30353330000a3c2b303533303e2d353a33300a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000600004d5800002b30353330000a3c2b303533303e2d353a33300a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 19800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-FIXED-NEXT",
+      "title": "a zone that never changes has no next change: 0 itself",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000600004d5800002b30353330000a3c2b303533303e2d353a33300a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000600004d5800002b30353330000a3c2b303533303e2d353a33300a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-STEP-BEFORE",
+      "title": "+01 the second before 2019-12-31T23:00Z",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000005e0bd2f00100000e10000000001c2000042b3031002b3032000a3c2b30323e2d320a 1577833199"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000005e0bd2f00100000e10000000001c2000042b3031002b3032000a3c2b30323e2d320a"
+        },
+        {
+          "int": 1577833199
+        }
+      ],
+      "expect": {
+        "int": 3600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-STEP-AFTER",
+      "title": "+02 from 2019-12-31T23:00Z, midnight local",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000005e0bd2f00100000e10000000001c2000042b3031002b3032000a3c2b30323e2d320a 1577833200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000005e0bd2f00100000e10000000001c2000042b3031002b3032000a3c2b30323e2d320a"
+        },
+        {
+          "int": 1577833200
+        }
+      ],
+      "expect": {
+        "int": 7200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-STEP-NEXT",
+      "title": "the step is the next change after 1970",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000005e0bd2f00100000e10000000001c2000042b3031002b3032000a3c2b30323e2d320a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000005e0bd2f00100000e10000000001c2000042b3031002b3032000a3c2b30323e2d320a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": 1577833200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-STEP-PREV",
+      "title": "the step is the last change at or before 2025",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py prev 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000005e0bd2f00100000e10000000001c2000042b3031002b3032000a3c2b30323e2d320a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifPreviousTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000005e0bd2f00100000e10000000001c2000042b3031002b3032000a3c2b30323e2d320a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1577833200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-EXT-VALID",
+      "title": "zic writes a /26 footer as version 3",
+      "covers": ["R-V3-EXT", "R-EXT-VERSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000100000004000000005154d9800000002a300100494454000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000100000004000000005154d9800000002a300100494454000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-EXT-NEXT",
+      "title": "IST-2IDT,M3.4.4/26 starts at Friday 02:00 after March's fourth Thursday",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000100000004000000005154d9800000002a300100494454000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000100000004000000005154d9800000002a300100494454000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1743120000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ZIC-ALWAYS",
+      "title": "a zone that is EDT4 all the time",
+      "covers": ["R-EVAL-NONE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00000454454000a454454340a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00000454454000a454454340a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": -14400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-VALID",
+      "title": "the base: version 2, two types, two transitions, footer AAA-1",
+      "covers": [
+        "R-V2",
+        "R-TYPE-INDEX",
+        "R-DESIGIDX",
+        "R-DESIG-NUL",
+        "R-ISDST"
+      ],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-BEFORE",
+      "title": "type 0 before the first transition",
+      "covers": ["R-EVAL-FIRST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 999999999"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 999999999
+        }
+      ],
+      "expect": {
+        "int": 3600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-FIRST",
+      "title": "type 1 from the first transition",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 1000000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 1000000000
+        }
+      ],
+      "expect": {
+        "int": 7200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-SECOND",
+      "title": "type 1 up to the second transition",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 1999999999"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 1999999999
+        }
+      ],
+      "expect": {
+        "int": 7200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-FOOTER",
+      "title": "the footer from the last transition",
+      "covers": ["R-EVAL-LAST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 2000000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 2000000000
+        }
+      ],
+      "expect": {
+        "int": 3600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-NEXT",
+      "title": "the first transition is the next change after 0",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": 1000000000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-PREV",
+      "title": "a change at t is the last change at or before t",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py prev 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 2000000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifPreviousTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 2000000000
+        }
+      ],
+      "expect": {
+        "int": 2000000000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-GAP",
+      "title": "the hour skipped at the first transition has no offset",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py count 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 1000005400"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateCount",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 1000005400
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BASE-FOLD",
+      "title": "the hour repeated at the second transition has two offsets",
+      "covers": ["R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py count 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 2000005400"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateCount",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 2000005400
+        }
+      ],
+      "expect": {
+        "int": 2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BAD-MAGIC",
+      "title": "magic TZiF is refused",
+      "covers": ["R-MAGIC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BAD-MAGIC-OFFSET",
+      "title": "a refused file answers -10^15",
+      "covers": ["R-MAGIC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -1000000000000000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BAD-MAGIC-COUNT",
+      "title": "a refused file has -1 candidates",
+      "covers": ["R-MAGIC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py count 545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateCount",
+      "args": [
+        {
+          "hex": "545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BAD-MAGIC-CAND",
+      "title": "a refused file's candidate is -10^15",
+      "covers": ["R-MAGIC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py cand 545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 0 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifCandidateAt",
+      "args": [
+        {
+          "hex": "545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -1000000000000000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BAD-MAGIC-NEXT",
+      "title": "a refused file's next change is -10^15",
+      "covers": ["R-MAGIC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -1000000000000000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "BAD-MAGIC-PREV",
+      "title": "a refused file's last change is -10^15",
+      "covers": ["R-MAGIC"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py prev 545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a 0"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifPreviousTransition",
+      "args": [
+        {
+          "hex": "545a69463200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c20010441414100424242000a4141412d310a"
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -1000000000000000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TOO-SHORT",
+      "title": "a header cut short is refused",
+      "covers": ["R-COUNTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a696632000000000000000000000000000000000000000000000000000000000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a696632000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TRUNCATED",
+      "title": "a file 12 octets short of its counts is refused",
+      "covers": ["R-COUNTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c200104414141"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c200104414141"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VER-1",
+      "title": "version '1' is refused",
+      "covers": ["R-VERSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663100000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696631000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663100000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696631000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VER-5",
+      "title": "version '5' is refused",
+      "covers": ["R-VERSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663500000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696635000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663500000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696635000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VER-MISMATCH",
+      "title": "a version 2+ header whose version differs from the first is refused",
+      "covers": ["R-HEADERS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V1",
+      "title": "a version 1 file is read",
+      "covers": ["R-V1"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a6966000000000000000000000000000000000000000000000000000000000000000200000002000000083b9aca0077359400010000000e10000000001c2001044141410042424200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a6966000000000000000000000000000000000000000000000000000000000000000200000002000000083b9aca0077359400010000000e10000000001c2001044141410042424200"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V1-OFFSET",
+      "title": "a version 1 file's 32-bit transitions",
+      "covers": ["R-V1", "R-EVAL-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a6966000000000000000000000000000000000000000000000000000000000000000200000002000000083b9aca0077359400010000000e10000000001c2001044141410042424200 1500000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a6966000000000000000000000000000000000000000000000000000000000000000200000002000000083b9aca0077359400010000000e10000000001c2001044141410042424200"
+        },
+        {
+          "int": 1500000000
+        }
+      ],
+      "expect": {
+        "int": 7200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "V1-TRAILING",
+      "title": "a version 1 file with an octet after its data block is refused",
+      "covers": ["R-V1"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a6966000000000000000000000000000000000000000000000000000000000000000200000002000000083b9aca0077359400010000000e10000000001c20010441414100424242000a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a6966000000000000000000000000000000000000000000000000000000000000000200000002000000083b9aca0077359400010000000e10000000001c20010441414100424242000a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NO-FOOTER",
+      "title": "a version 2 file without its footer is refused",
+      "covers": ["R-V2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "NO-V2",
+      "title": "a version 2 file without its version 2+ header is refused",
+      "covers": ["R-V2"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP",
+      "title": "two leap seconds, corrections 1 and 2",
+      "covers": ["R-LEAP-FIRST", "R-LEAP-CORR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000020a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000020a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-NEGATIVE",
+      "title": "a first leap occurrence of -1 is refused",
+      "covers": ["R-LEAP-FIRST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000100000000000000010000000400000e10000041414100ffffffffffffffff000000010a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000100000000000000010000000400000e10000041414100ffffffffffffffff000000010a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-FIRST-2-V2",
+      "title": "a version 2 table truncated at the start, first correction 2, is refused",
+      "covers": ["R-V2-LEAP"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000004b25800000000020a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000004b25800000000020a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-FIRST-2-V4",
+      "title": "a version 4 table truncated at the start is read",
+      "covers": ["R-V4-LEAP"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663400000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000004b25800000000020a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663400000000000000000000000000000000000000000000000000000100000000000000010000000400000e100000414141000000000004b25800000000020a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-STEP-2",
+      "title": "a correction that rises by 2 is refused",
+      "covers": ["R-LEAP-CORR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000030a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000030a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-STEP-DOWN",
+      "title": "a correction that falls by 1, a negative leap second, is read",
+      "covers": ["R-LEAP-CORR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-EXPIRY-V2",
+      "title": "an expiry in a version 2 file is refused",
+      "covers": ["R-V2-LEAP", "R-LEAP-EXPIRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000010a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000010a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-EXPIRY-V3",
+      "title": "an expiry in a version 3 file is refused",
+      "covers": ["R-V3"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000010a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663300000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000010a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-EXPIRY-V4",
+      "title": "an expiry in a version 4 file is read",
+      "covers": ["R-V4-LEAP", "R-LEAP-EXPIRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663400000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000010a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663400000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000010a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-EXPIRY-EARLY",
+      "title": "equal corrections before the last two records are refused in version 4",
+      "covers": ["R-LEAP-EXPIRY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663400000000000000000000000000000000000000000000000000000300000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000010000000007861f82000000020a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663400000000000000000000000000000000000000000000000000000300000000000000010000000400000e100000414141000000000004b25800000000010000000005a4ec01000000010000000007861f82000000020a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LEAP-NOT-RISING",
+      "title": "leap occurrences out of order are refused",
+      "covers": ["R-LEAP-SORTED"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000005a4ec01000000010000000004b25800000000020a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000200000000000000010000000400000e100000414141000000000005a4ec01000000010000000004b25800000000020a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TIMES-NOT-RISING",
+      "title": "transitions out of order are refused",
+      "covers": ["R-TIMES"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000200000002000000080000000077359400000000003b9aca00010000000e10000000001c20010441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a6966320000000000000000000000000000000000000000000000000000000000000200000002000000080000000077359400000000003b9aca00010000000e10000000001c20010441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISUTCNT-1",
+      "title": "isutcnt 1 with typecnt 2 is refused",
+      "covers": ["R-ISUTCNT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000010000000200000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000000000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000010000000200000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000000000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISSTDCNT-1",
+      "title": "isstdcnt 1 with typecnt 2 is refused",
+      "covers": ["R-ISSTDCNT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000100000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000100000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INDICATORS",
+      "title": "UT/local (1, 0) with standard/wall (1, 1) is read",
+      "covers": ["R-ISUTCNT", "R-ISSTDCNT", "R-ISSTD", "R-ISUT", "R-ISSTD-UT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000020000000200000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200010101000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000020000000200000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200010101000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISSTD-2",
+      "title": "a standard/wall indicator of 2 is refused",
+      "covers": ["R-ISSTD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000200000000000000010000000200000008000000003b9aca000100000e10000000001c200104414141004242420002000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000200000000000000010000000200000008000000003b9aca000100000e10000000001c200104414141004242420002000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISUT-2",
+      "title": "a UT/local indicator of 2 is refused",
+      "covers": ["R-ISUT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000020000000200000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200010102000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000020000000200000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200010102000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISUT-WITHOUT-ISSTD",
+      "title": "UT/local 1 over standard/wall 0 is refused",
+      "covers": ["R-ISUT", "R-ISSTD-UT", "R-INDICATOR-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000020000000200000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200000101000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000020000000200000000000000010000000200000008000000003b9aca000100000e10000000001c2001044141410042424200000101000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISUT-NO-ISSTD",
+      "title": "UT/local 1 with no standard/wall indicators, so wall time, is refused",
+      "covers": ["R-INDICATOR-PAIR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000020000000000000000000000010000000200000008000000003b9aca000100000e10000000001c200104414141004242420001000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000020000000000000000000000010000000200000008000000003b9aca000100000e10000000001c200104414141004242420001000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TYPECNT-0",
+      "title": "typecnt 0 is refused",
+      "covers": ["R-TYPECNT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000000000000000000001000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000000000000000000001000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CHARCNT-0",
+      "title": "charcnt 0 is refused",
+      "covers": ["R-CHARCNT"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000000000e1000000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000000000e1000000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TYPE-INDEX",
+      "title": "a transition type of 2 with typecnt 2 is refused",
+      "covers": ["R-TYPE-INDEX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000200000e10000000001c20010441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000200000e10000000001c20010441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UTOFF-MIN",
+      "title": "utoff -2^31 is refused",
+      "covers": ["R-UTOFF"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000080000000000441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000080000000000441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UTOFF-NEG",
+      "title": "a negative utoff, -36000, in two's complement",
+      "covers": ["R-TWOS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e100000ffff7360000441414100424242000a42424231300a 1500000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e100000ffff7360000441414100424242000a42424231300a"
+        },
+        {
+          "int": 1500000000
+        }
+      ],
+      "expect": {
+        "int": -36000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UTOFF-93599",
+      "title": "utoff 93599 is read",
+      "covers": ["R-UTOFF-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000016d9f000441414100424242000a0a 1500000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000016d9f000441414100424242000a0a"
+        },
+        {
+          "int": 1500000000
+        }
+      ],
+      "expect": {
+        "int": 93599
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UTOFF-93600",
+      "title": "utoff 93600 is refused",
+      "covers": ["R-UTOFF-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000016da0000441414100424242000a0a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000016da0000441414100424242000a0a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UTOFF-89999",
+      "title": "utoff -89999 is read",
+      "covers": ["R-UTOFF-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e100000fffea071000441414100424242000a0a 1500000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e100000fffea071000441414100424242000a0a"
+        },
+        {
+          "int": 1500000000
+        }
+      ],
+      "expect": {
+        "int": -89999
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "UTOFF-90000",
+      "title": "utoff -90000 is refused",
+      "covers": ["R-UTOFF-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e100000fffea070000441414100424242000a0a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e100000fffea070000441414100424242000a0a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ISDST-2",
+      "title": "isdst 2 is refused",
+      "covers": ["R-ISDST"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20020441414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20020441414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DESIGIDX",
+      "title": "a designation index of charcnt is refused",
+      "covers": ["R-DESIGIDX"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010841414100424242000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010841414100424242000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DESIG-NUL",
+      "title": "designations with no NUL after the index are refused",
+      "covers": ["R-DESIG-NUL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000300000e1000004141410a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000300000e1000004141410a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DESIG-EMPTY",
+      "title": "an empty designation, the index on the final NUL, is read",
+      "covers": ["R-DESIG-EMPTY"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100003414141000a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100003414141000a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-NUL",
+      "title": "a NUL inside the footer is refused",
+      "covers": ["R-FOOTER-NUL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d31000a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d31000a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-NUL-END",
+      "title": "a NUL after the footer's last newline is refused",
+      "covers": ["R-FOOTER-NUL"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d310a00"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d310a00"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-COLON",
+      "title": "a TZ string that begins with a colon is refused",
+      "covers": ["R-FOOTER-COLON"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a3a4141412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a3a4141412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-EMPTY",
+      "title": "an empty TZ string is read",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a0a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000010000000200000008000000003b9aca000100000e10000000001c20010441414100424242000a0a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-NO-OFFSET",
+      "title": "a TZ string with no offset is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141410a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141410a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-NON-ASCII",
+      "title": "a TZ string with an octet above 0x7f is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41c3a9412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41c3a9412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-SHORT-NAME",
+      "title": "a two-letter designation is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41412d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41412d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-QUOTED",
+      "title": "the quoted designation <+0130>-1:30 is 5400",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a3c2b303133303e2d313a33300a 1500000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a3c2b303133303e2d313a33300a"
+        },
+        {
+          "int": 1500000000
+        }
+      ],
+      "expect": {
+        "int": 5400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-HOUR-25",
+      "title": "an offset of 25 hours is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41414132350a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a41414132350a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-DST-NO-RULE",
+      "title": "a daylight name with no rule is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242420a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242420a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-J60",
+      "title": "J60 is 1 March even in a leap year",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302c4a3330300a 1704067200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a36302c4a3330300a"
+        },
+        {
+          "int": 1704067200
+        }
+      ],
+      "expect": {
+        "int": 1709254800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-N59",
+      "title": "the zero-based day 59 is 29 February in a leap year",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392c3330300a 1704067200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392c3330300a"
+        },
+        {
+          "int": 1704067200
+        }
+      ],
+      "expect": {
+        "int": 1709168400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-J0",
+      "title": "J0 is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a302c4a3330300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4a302c4a3330300a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-M13",
+      "title": "month 13 is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31332e312e302c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d31332e312e302c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-W6",
+      "title": "week 6 is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e362e302c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e362e302c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-D7",
+      "title": "weekday 7 is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e372c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e372c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-TIME",
+      "title": "a rule time of 1:30:15",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422d332c4d332e352e302f313a33303a31352c4d31302e352e302f330a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422d332c4d332e352e302f313a33303a31352c4d31302e352e302f330a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1743294615
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-TIME-DST",
+      "title": "an explicit daylight offset of -3 is 10800",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422d332c4d332e352e302f313a33303a31352c4d31302e352e302f330a 1751328000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422d332c4d332e352e302f313a33303a31352c4d31302e352e302f330a"
+        },
+        {
+          "int": 1751328000
+        }
+      ],
+      "expect": {
+        "int": 10800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-TRAILING",
+      "title": "an octet after the rule is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e30780a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31302e352e30780a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-MIN-60",
+      "title": "a rule time of 1:60 is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302f313a36302c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302f313a36302c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-SEC-60",
+      "title": "a rule time of 1:00:60 is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302f313a30303a36302c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302f313a30303a36302c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-LOWER-Z",
+      "title": "the lowercase designation zzz-1 is 3600",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a7a7a7a2d310a 1500000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a7a7a7a2d310a"
+        },
+        {
+          "int": 1500000000
+        }
+      ],
+      "expect": {
+        "int": 3600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-M12",
+      "title": "M12.1.0 is the first Sunday of December",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31322e312e300a 1748736000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e302c4d31322e312e300a"
+        },
+        {
+          "int": 1748736000
+        }
+      ],
+      "expect": {
+        "int": 1765065600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-M3-31",
+      "title": "M3.5.1 in 2025 is Monday 31 March",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e312c4d31302e352e300a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d332e352e312c4d31302e352e300a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1743382800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-M4-LAST",
+      "title": "M4.5.4 in 2025 is Thursday 24 April, April having 30 days",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d342e352e342c4d31302e352e300a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c4d342e352e342c4d31302e352e300a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1745456400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-N59-2100",
+      "title": "the zero-based day 59 is 1 March in 2100, which is not a leap year",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392c3330300a 4102444800"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392c3330300a"
+        },
+        {
+          "int": 4102444800
+        }
+      ],
+      "expect": {
+        "int": 4107546000
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-N365",
+      "title": "the zero-based day 365 is 31 December in a leap year",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392c3336350a 1717200000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392c3336350a"
+        },
+        {
+          "int": 1717200000
+        }
+      ],
+      "expect": {
+        "int": 1735603200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "FOOTER-N366",
+      "title": "the zero-based day 366 is refused",
+      "covers": ["R-V2-TZ"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392c3336360a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000e100000414141000a4141412d314242422c35392c3336360a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ALL-YEAR-JAN",
+      "title": "XXX3EDT4,0/0,J365/23 at 1 January 00:00 local",
+      "covers": ["R-ALL-YEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f32330a 1735704000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f32330a"
+        },
+        {
+          "int": 1735704000
+        }
+      ],
+      "expect": {
+        "int": -14400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ALL-YEAR-DEC",
+      "title": "XXX3EDT4,0/0,J365/23 at 31 December 23:59:59 local",
+      "covers": ["R-ALL-YEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f32330a 1767239999"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f32330a"
+        },
+        {
+          "int": 1767239999
+        }
+      ],
+      "expect": {
+        "int": -14400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "ALL-YEAR-NEXT",
+      "title": "XXX3EDT4,0/0,J365/23 never changes",
+      "covers": ["R-ALL-YEAR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f32330a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffc7c00100454454000a58585833454454342c302f302c4a3336352f32330a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1735689600
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-V3",
+      "title": "Section 3.3.2's example in a version 3 file is read",
+      "covers": ["R-V3-EXT", "R-EXT-VERSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-V4",
+      "title": "Section 3.3.2's example in a version 4 file is read",
+      "covers": ["R-V4"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696634000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663400000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696634000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-V2",
+      "title": "Section 3.3.2's example in a version 2 file is refused",
+      "covers": ["R-EXT-VERSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-V2-26",
+      "title": "an hour of 26 in a version 2 file is refused",
+      "covers": ["R-EXT-VERSION"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400001c200000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400001c200000495354000a4953542d324944542c4d332e342e342f32362c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-START",
+      "title": "daylight time from 22:00 the day before March's last Sunday",
+      "covers": ["R-EXT-HOURS", "R-EXT-EXAMPLE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1743296400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-END",
+      "title": "standard time from 23:00 the day before October's last Sunday",
+      "covers": ["R-EXT-HOURS", "R-EXT-EXAMPLE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a 1748736000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+        },
+        {
+          "int": 1748736000
+        }
+      ],
+      "expect": {
+        "int": 1761440400
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-DST",
+      "title": "daylight time is -02",
+      "covers": ["R-EXT-EXAMPLE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a 1748736000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+        },
+        {
+          "int": 1748736000
+        }
+      ],
+      "expect": {
+        "int": -7200
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-STD",
+      "title": "standard time is -03",
+      "covers": ["R-EXT-EXAMPLE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py offset 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a 1764547200"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifOffsetAt",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f2d322c4d31302e352e302f2d310a"
+        },
+        {
+          "int": 1764547200
+        }
+      ],
+      "expect": {
+        "int": -10800
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-167",
+      "title": "an hour of 167 is read",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f3136372c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f3136372c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-168",
+      "title": "an hour of 168 is refused",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f3136382c4d31302e352e300a"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f3136382c4d31302e352e300a"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "EXT-167-NEXT",
+      "title": "an hour of 167 starts daylight time a week less an hour after March's last Sunday",
+      "covers": ["R-EXT-HOURS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py next 545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f3136372c4d31302e352e300a 1735689600"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifNextTransition",
+      "args": [
+        {
+          "hex": "545a69663300000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696633000000000000000000000000000000000000000000000000000000000000000000000100000004ffffd5d000002d3033000a3c2d30333e333c2d30323e2c4d332e352e302f3136372c4d31302e352e300a"
+        },
+        {
+          "int": 1735689600
+        }
+      ],
+      "expect": {
+        "int": 1743904800
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "TZIF_MAX_BYTES",
+      "reason": "an i32 constant a vector cannot call; it caps a file at 1 MiB, far above any vector here"
+    },
+    {
+      "name": "TzifZone",
+      "reason": "the class tzifParse answers, which vector 0.6.0 refuses in a ts-interface block; the flat functions answer what its offsetAt, nextTransition, previousTransition and candidates answer"
+    },
+    {
+      "name": "tzifParse",
+      "reason": "which answers the class TzifZone; tzifValid is whether it answers non-null, and the other flat functions read through it"
+    },
+    {
+      "name": "TZIF_REFUSED",
+      "reason": "an i64 constant a vector cannot call; the BAD-MAGIC vectors pin its value"
+    }
+  ]
+}
