@@ -40635,16 +40635,16 @@ import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 78:10 uncheckedGet from "nish:unsafe"
 unsafe import 78:24 wrappingAdd from "nish:unsafe"
-unsafe call 1229:20 wrappingAdd (node 4655)
-unsafe call 1277:22 wrappingAdd (node 4953)
-unsafe call 1399:21 wrappingAdd (node 5563)
-unsafe call 1401:24 uncheckedGet (node 5602)
-unsafe call 1400:39 wrappingAdd (node 5582)
-unsafe call 1605:21 wrappingAdd (node 6694)
-unsafe call 1609:9 uncheckedGet (node 6720)
-unsafe call 1609:32 uncheckedGet (node 6726)
-unsafe call 1612:9 wrappingAdd (node 6740)
-unsafe call 1613:9 wrappingAdd (node 6753)
+unsafe call 1227:20 wrappingAdd (node 4647)
+unsafe call 1275:22 wrappingAdd (node 4945)
+unsafe call 1397:21 wrappingAdd (node 5555)
+unsafe call 1399:24 uncheckedGet (node 5594)
+unsafe call 1398:39 wrappingAdd (node 5574)
+unsafe call 1603:21 wrappingAdd (node 6686)
+unsafe call 1607:9 uncheckedGet (node 6712)
+unsafe call 1607:32 uncheckedGet (node 6718)
+unsafe call 1610:9 wrappingAdd (node 6732)
+unsafe call 1611:9 wrappingAdd (node 6745)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -41023,10 +41023,10 @@ function Router.lookup(this: Router, method: u8[], mStart: i32, mEnd: i32, targe
   pointer params: size=0 writesThrough=true captured=false passedTo=nish.Router.answer#2 nish.Router.descend#4
   stackSites=0 stackLocals=0
   callee +0:10 Router.enter -> @nish.Router.enter
-  local +11:13 route: i32 (const)
-  callee +11:26 Router.staticRoute -> @nish.Router.staticRoute
-  callee +16:14 Router.answer -> @nish.Router.answer
-  callee +18:12 Router.descend -> @nish.Router.descend
+  local +6:13 route: i32 (const)
+  callee +6:26 Router.staticRoute -> @nish.Router.staticRoute
+  callee +11:14 Router.answer -> @nish.Router.answer
+  callee +13:12 Router.descend -> @nish.Router.descend
 function Router.matchTree(this: Router, method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 -> @nish.Router.matchTree [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Router.enter

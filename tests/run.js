@@ -1814,6 +1814,7 @@ const LINK_READ_LATER = [
   "par_map_join_small",
   "par_map_reclaim",
   "par_map_release",
+  "range_exit_export",
   "range_export",
   "range_export_dts",
   "range_export_foreign",
@@ -6741,6 +6742,45 @@ if (dealtHere("performance")) {
       found === sites,
       found
     )
+  }
+
+  // Router perf S3 (WP15 §2.4, #2223): a private method or module-local
+  // function whose every return leaves a fact on a field or parameter it
+  // writes or tests hands that fact to its caller. `Window.at` takes `fits`'s
+  // `true` side, `Window.third` takes `grow`'s fact on every exit, and `pick`
+  // takes `inRange`'s `true` side; the seed keeps all three checks.
+  // arr_bounds_exit_fact_exported's `Window` is exported: a private method's
+  // sig is then marked exported, and its facts still reach `Window.at`.
+  for (const [name, fn] of [
+    ["arr_bounds_exit_fact", "Window.at"],
+    ["arr_bounds_exit_fact", "Window.third"],
+    ["arr_bounds_exit_fact", "pick"],
+    ["arr_bounds_exit_fact_exported", "Window.at"],
+    ["arr_bounds_exit_fact_recursive", "pick"],
+  ]) {
+    const sites = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
+  }
+  // Each guard has its case: a return path that leaves no fact (an unguarded
+  // `true`, an early return, a `||` that answers true untested, an
+  // `orReturn()` as a statement or inside a `return`, a recursive return that
+  // alone carries the bound), a callee that is public or exported or has
+  // `private` only in a comment, and a call through a function reference.
+  // Every access keeps its check.
+  for (const [name, fn, sites] of [
+    ["arr_bounds_exit_fact_broken", "Window.at", "index 36:14"],
+    ["arr_bounds_exit_fact_broken", "Window.third", "index 46:12"],
+    ["arr_bounds_exit_fact_broken", "pick", "index 54:12"],
+    ["arr_bounds_exit_fact_orreturn", "use", "call 21:13,overflow 22:10,index 22:10"],
+    ["arr_bounds_exit_fact_orreturn", "pick", "call 30:13,overflow 31:10,index 31:10"],
+    ["arr_bounds_exit_fact_public", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_public", "pick", "index 33:12"],
+    ["arr_bounds_exit_fact_recursive", "reach", "index 34:12"],
+    ["arr_bounds_exit_fact_refs", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_refs", "pick<inRange>", "index 33:12"],
+  ]) {
+    const found = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps its bounds check`, found === sites, found)
   }
 
   // WP15 §4/§8: a `substring` bound the proof could not place in [0, s.length]
@@ -52277,6 +52317,20 @@ if (!only || "range_export".includes(only) || only.startsWith("range_export") ||
     "range_export: `--target wasm32-unknown-unknown` leaves `Permute.swap` 2 bounds checks",
     target.checks === 2,
     `found ${target.checks}\n${target.stderr}`
+  )
+}
+// WP15 §2.4: an exit fact (#2223) never crosses a module. `inRange` in
+// `tests/link/range_exit_export/fits.ts` leaves `0 <= i < xs.length` on every
+// return that answers true, but it is exported and lives in another module, so
+// `pick` in `main.ts` takes nothing from it and keeps its check. Removing the
+// exported/own-module guards in `takesExitFacts` (src/ranges.ts) drops it to 0.
+if (!only || "range_exit_export".includes(only) || only.startsWith("range_exit_export")) {
+  const ir = path.join(buildDir, "link", "range_exit_export", "main.ll")
+  const got = fs.existsSync(ir) ? panicCount(fs.readFileSync(ir, "utf8"), "pick") : -1
+  check(
+    "link/range_exit_export: an exported callee in another module gives `pick` no exit fact, so it keeps 1 bounds check",
+    got === 1,
+    got === -1 ? `${ir} was not built` : `found ${got}`
   )
 }
 

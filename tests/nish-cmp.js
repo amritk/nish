@@ -13585,9 +13585,53 @@ const LOOP_CARRIED_DECLARED = Object.entries({
       : "a counter raised at most once a pass of a bounded loop is now proven, so its overflow check goes and the module's IR moves",
   }))
 )
+
+/** Router perf S3's release-note words: a caller assumes the facts every return of a private method or module-local function leaves. The change's commit subject carries them verbatim. */
+const EXIT_FACTS = "callee exit facts for private methods and module-local functions"
+/** The compiler modules whose module-local functions and private methods now leave exit facts their callers read, so an index or overflow check goes and the module's IR moves. */
+const EXIT_FACTS_SRC = [
+  "checker.ll",
+  "defaults.ll",
+  "emit-parallel.ll",
+  "generics.ll",
+  "handles.ll",
+  "overloads.ll",
+  "panics.ll",
+  "validator.ll",
+]
+/** Router perf S3: a fact every return of a private method or module-local function leaves is assumed after its call, so the listed modules drop checks the callee already made. */
+const EXIT_FACTS_DECLARED = Object.entries({
+  "tests/cases/arr_bounds_exit_fact.ts": ["arr_bounds_exit_fact.ll"],
+  "tests/cases/arr_bounds_exit_fact_exported.ts": ["arr_bounds_exit_fact_exported.ll"],
+  "tests/cases/arr_bounds_exit_fact_via.ts": ["arr_bounds_exit_fact_via.ll"],
+  "tests/cases/arr_bounds_exit_fact_recursive.ts": ["arr_bounds_exit_fact_recursive.ll"],
+  "tests/cases/panics_overflow_via.ts": ["panics_overflow_via.ll"],
+  "tests/cases/union_narrowing_index_const.ts": ["union_narrowing_index_const.ll"],
+  "tests/link/net_http_direct_strict/main.ts": ["router.ll"],
+  "tests/link/thread_scope_region_own_handoff/main.ts": ["main.ll"],
+  "src/caller-contract.ts": EXIT_FACTS_SRC,
+  "src/contract-violation.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
+  "src/fault-contract.ts": EXIT_FACTS_SRC,
+  "src/fault-eval.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
+  "src/proto-cli.ts": EXIT_FACTS_SRC,
+  "src/window-contract.ts": EXIT_FACTS_SRC,
+  "tests/link/module_target_std_twin/main.ts": EXIT_FACTS_SRC,
+}).flatMap(([program, files]) =>
+  files.map((file) => ({
+    program,
+    file,
+    changelog: EXIT_FACTS,
+    why: program.startsWith("tests/cases/arr_bounds_exit_fact")
+      ? "a case new with this change, whose callee exit facts the reference cannot use"
+      : program === "tests/link/net_http_direct_strict/main.ts"
+        ? "Router.lookup no longer repeats the target-range guard its private enter() leaves as an exit fact, so router.ll moves"
+        : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+  }))
+)
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
+  ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
