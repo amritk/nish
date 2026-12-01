@@ -140,14 +140,15 @@ and its §4 stage.
 | | `static-h3` | the 20 files over QUIC | `nish/net/static` | RSA |
 | gRPC | `unary-grpc` | `BenchmarkService/GetSum` over h2c on port 8080, beside HTTP/1.1 | `nish/net/grpc` ([WP72](wp72-grpc.md)) | WP39 G7's h2c by preface (#2012) |
 | | `unary-grpc-tls` | the same over TLS, port 8443 | `nish/net/grpc` | RSA |
-| WebSocket | `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited` | an upgrade on `/ws`, port 8080, text echoed | `Http1Server`'s WebSocket, not on the façade | WP39 G7 (#2011) |
+| WebSocket | `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited` | an upgrade on `/ws`, port 8080, text echoed | entered in S2b: the façade's `acceptWebSocket` on the HTTP/1.1 listener; each message echoed with its own opcode, in frames of at most 16 KiB, pipelined ones in order | — |
 
 So 9 of the 21 scored profiles could be entered on what was built at
 `c5265f9c`, `json-comp` with gzip alone, and S2a entered `json-tls` and
-`8gbit` once WP39 G7's TLS on the façade and RSA had landed. The other 10
-wait on their §4 stages: the six rows once marked RSA (`connections-1m-tls`,
-the HTTP/2 and HTTP/3 pairs, `unary-grpc-tls`), the WebSocket trio on WP39
-G7's WebSocket, and `unary-grpc` on WP39 G7's h2c by preface. WP73's Brotli would
+`8gbit` once WP39 G7's TLS on the façade and RSA had landed, and S2b the
+WebSocket trio once the façade's `acceptWebSocket` had. The other 7 wait on
+their §4 stages: the six rows once marked RSA (`connections-1m-tls`, the
+HTTP/2 and HTTP/3 pairs, `unary-grpc-tls`), and `unary-grpc` on WP39 G7's h2c
+by preface. WP73's Brotli would
 shrink `json-comp`'s body.
 
 The other boards:
@@ -183,7 +184,7 @@ measures the entry (S4).
 - **S2, the profiles that wait on other packages**, one stage per
   dependency, each joined as its package lands: S2a the TLS pair after WP39
   G7's TLS and RSA (entered, on port 8081; its `validate.sh` run is in
-  [the entry's README](../bench/httparena/README.md#validation)), S2b the echo trio after WP39 G7's WebSocket, S2c gRPC
+  [the entry's README](../bench/httparena/README.md#validation)), S2b the echo trio after WP39 G7's WebSocket (entered, on 8080's `/ws`), S2c gRPC
   after WP39 G7's h2c by preface and RSA, S2d the static pair after RSA, S2e
   br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
   S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity

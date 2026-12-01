@@ -20,7 +20,7 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | File | What it is |
 | --- | --- |
 | `main.ts` | The entry point: it reads the CMD's arguments and calls `arenaMain`. |
-| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082 and HTTP/1.1 over TLS 1.3 on 8081 (with the mounted `/certs` pair; off when they are missing), one prefork worker a core. |
+| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082 and HTTP/1.1 over TLS 1.3 on 8081 (with the mounted `/certs` pair; off when they are missing), and a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, one prefork worker a core. |
 | `db.ts` | The `/async-db` query, over `nish/net/postgres`, its pool sized from `DATABASE_MAX_CONN`. |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
 | `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18. |
@@ -40,6 +40,12 @@ that the server chose `http/1.1` and an AEAD suite, sent exactly that
 certificate and signed with `rsa_pss_rsae_sha256` under its key, and then
 `/json/:count` and byte-exact `POST /echo` answers for chunked 10 KB and
 100 KB bodies, a 1 KB `Content-Length` body and an empty one.
+On 8080's `/ws` it checks the upgrade's 101 and `Sec-WebSocket-Accept` for
+RFC 6455's sample key, a text echo, 256 bytes echoed as binary, 16 messages
+sent in one write and echoed in order, a 40,000-byte message echoed in frames
+of at most 16,384 bytes, a close answered with 1000, three connections at
+once echoing 10 messages each, and a `GET /ws` with no upgrade answered 400
+on a connection that then answers its next request.
 
 The server listens with `tcpListenFlags` flag 0 for nodelay only, on the poll
 loop, not io_uring (flag 8): WP71 S3's rings lost to it on CPU per request
@@ -95,19 +101,22 @@ and these figures are not a measurement of one.
 
 ## Validation
 
-`scripts/validate.sh nish` passed, 69 passed and 0 failed, at HttpArena
+`scripts/validate.sh nish` passed, 76 passed and 0 failed, at HttpArena
 commit `42feb9fe376932753cb5a24c90ac9831bad7af14`, with the entry installing
 Nish 0.53.0. Its subscribed profiles were `baseline`, `pipelined`,
 `limited-conn`, `async`, `latency-1m`, `latency-10k`, `json-comp`,
-`baseline-h2c`, `json-h2c`, `async-db`, `connections-1m`, `json-tls` and
-`8gbit`, and its checks included the exhaustive fragmentation check (9 request
+`baseline-h2c`, `json-h2c`, `async-db`, `connections-1m`, `json-tls`,
+`8gbit`, `echo-ws`, `echo-ws-pipeline` and `echo-ws-limited`, and its checks included the exhaustive fragmentation check (9 request
 shapes, 1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`,
 and the TLS posture probe on 8081: the mounted certificate served, TLS 1.3
 with `TLS_AES_256_GCM_SHA384`, ALPN `http/1.1`, and every obsolete protocol
 and weak cipher it probed refused (its openssl could not offer SSLv3, so that
 was not probed). The 8gbit checks echoed 1 B, 1 KB, 10 KB and 100 KB bodies
 with `Content-Length`, chunked 10 KB and 100 KB bodies, and an empty body,
-byte for byte. The opt-in certificate-rotation check (`tls_check`) was not
+byte for byte. The WebSocket checks on 8080's `/ws` passed the upgrade's 101
+and `Sec-WebSocket-Accept`, a text echo, 256 bytes echoed as binary, 5
+pipelined messages echoed in order, a `GET /ws` with no upgrade answered 400,
+and the server still answering afterwards. The opt-in certificate-rotation check (`tls_check`) was not
 subscribed.
 
 The run was in a sandbox that needed four local changes, none to this
