@@ -2132,8 +2132,8 @@ four windows the prover now holds inside their buffers, so
   `outputStart` and `outputEnd` into locals, ends the loop when `end <= start`,
   and refuses `start < 0 || end > output.length` by aborting the connection
   and ending the loop. The record layer keeps its output window inside
-  `output`, so that branch is never taken. The window was `tlsTcpPending`'s
-  clamped length before, a helper now gone; what is written is unchanged.
+  `output`, so that branch is never taken. The window was a clamped length
+  from a helper before; the helper is gone, and what is written is unchanged.
 
 The four buffers and windows are the carrier's or the record layer's own, so no
 program reaches the new branches: they are untested at run time. Each test is

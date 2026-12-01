@@ -452,8 +452,10 @@ The two read windows are proven since WP88 S4. Each read of `DNS_UDP_MAX_REPLY`
 bytes into the client's `buf` is preceded by a test of `buf.length` against
 `DNS_UDP_MAX_REPLY`, which the prover reads as the window `[0,
 DNS_UDP_MAX_REPLY)` inside `buf`. The test is never true: `buf` is allocated
-at `DNS_UDP_MAX_REPLY` bytes in the constructor and is `readonly`, so no
-caller replaces it; were it true, `dnsClientReadDatagrams` reads nothing more
+at `DNS_UDP_MAX_REPLY` bytes in the constructor and nothing in the module
+resizes it. `readonly` stops a caller assigning another array, not a caller
+that holds this one from resizing it with `push` or `pop`, the one route left
+to make the test true; were it true, `dnsClientReadDatagrams` reads nothing more
 this call and `dnsClientReadStream` fails the query, the path a read error
 takes. No program reaches the branch, so it is untested at run time. Taking
 either test out leaves that call's slice unproven, which
