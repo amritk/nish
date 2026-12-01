@@ -132,8 +132,10 @@ export const FAILURE_SPECIFIER: string = "nish/failure"
 
 /** The local `new Error(...)` is checked as a call to: `std/failure.ts`'s `newError`. */
 export const ERROR_NEW_LOCAL: string = "Error.new"
-/** `newErrorText`: `new Error(message, { cause })` with a string or enum cause. */
+/** `newErrorText`: `new Error(message, { cause })` with a string cause. */
 export const ERROR_TEXT_LOCAL: string = "Error.text"
+/** `newErrorEnum`: `new Error(message, { cause })` with an enum cause. */
+export const ERROR_ENUM_LOCAL: string = "Error.enum"
 /**
  * The local `std/failure.ts`'s `FailureCode` is bound by in a module that
  * declares or imports a `FailureCode` of its own: bare `Failure`'s default and
@@ -145,8 +147,10 @@ export const FAILURE_CODE_LOCAL: string = "FailureCode#library"
 export const FAILURE_NEW_LOCAL: string = "Failure.new"
 /** `failureWrap`: a `Failure` whose cause is an `Error`. */
 export const FAILURE_WRAP_LOCAL: string = "Failure.wrap"
-/** `failureWrapText`: a `Failure` whose cause is a string or string enum. */
+/** `failureWrapText`: a `Failure` whose cause is a string. */
 export const FAILURE_WRAP_TEXT_LOCAL: string = "Failure.wrapText"
+/** `failureWrapEnum`: a `Failure` whose cause is a string enum. */
+export const FAILURE_WRAP_ENUM_LOCAL: string = "Failure.wrapEnum"
 
 /** `resultContext`: `r.context(...)` on a `Result` whose error is an `Error`. */
 export const RESULT_CONTEXT_LOCAL: string = "Result.context"

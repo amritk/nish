@@ -11,14 +11,14 @@ class DbError implements Error {
   }
 }
 
-const chain = (e: Error): string => {
-  const parts: string[] = [`${e.name}: ${e.message}`];
-  let c = e.cause;
-  while (c !== null) {
-    parts.push(`${c.name}: ${c.message}`);
-    c = c.cause;
-  }
-  return parts.join(" <- ");
+// The prefix, read through `Error`: whatever class `e` is.
+const show = (e: Error): string => `${e.name}: ${e.message}`;
+
+// One step through `DbError`'s own typed `cause`: lib types an `Error`'s as
+// `unknown`, so a walk past it waits for S3's `errorChain`.
+const chain = (e: DbError): string => {
+  const c = e.cause;
+  return c === null ? show(e) : `${show(e)} <- ${show(c)}`;
 };
 
 export const main = (): i32 => {
@@ -26,6 +26,11 @@ export const main = (): i32 => {
   const db = new DbError("query failed", root);
   const top: Error = new Error("load failed", { cause: db });
   console.log(chain(db));
-  console.log(chain(top));
-  return 0;
+  console.log(`${show(top)} <- ${chain(db)}`);
+  const c = top.cause;
+  if (c === null) {
+    return 1;
+  }
+  const widened: Error = db;
+  return c === widened ? 0 : 2;
 };

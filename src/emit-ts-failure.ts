@@ -4,11 +4,34 @@
 // dotted local (`src/failure.ts`), with arguments no source text spells: the
 // default code, the visibility and the call site. This row writes each back
 // out: `new Error` as the platform's own, every other call as the template it
-// became, imported from the `nish/failure` module the output carries.
+// became, imported from the `nish/failure` module the output carries. That
+// module's error classes, `Failure` and the `PlainError` a text cause becomes,
+// extend the platform's `Error` with its native `cause` (`failureClassRow`).
+//
+// A generic body is one AST the checker re-pointed per instantiation
+// (`retargetFailure`), so its call names whichever template the last instance
+// picked, and TypeScript has one copy of the body for every instance. There
+// each call is written as its object template, and the emitted classes'
+// constructors turn a cause that is no object, a string or an enum member,
+// into the link its text template would have made (`failureClassRow`).
 
-import { Walk } from "./emit-ts-edits"
+import { Operands, splice, Walk } from "./emit-ts-edits"
 import { Node, NodeKind } from "./nodes"
-import { ERROR_NEW_LOCAL, ERROR_TEXT_LOCAL, FAILURE_SPECIFIER } from "./std-modules"
+import {
+  ERROR_ENUM_LOCAL,
+  ERROR_NEW_LOCAL,
+  ERROR_TEXT_LOCAL,
+  FAILURE_SPECIFIER,
+  FAILURE_WRAP_ENUM_LOCAL,
+  FAILURE_WRAP_LOCAL,
+  FAILURE_WRAP_TEXT_LOCAL,
+  RESULT_CONTEXT_ENUM_LOCAL,
+  RESULT_CONTEXT_ENUM_VOID_LOCAL,
+  RESULT_CONTEXT_LOCAL,
+  RESULT_CONTEXT_TEXT_LOCAL,
+  RESULT_CONTEXT_TEXT_VOID_LOCAL,
+  RESULT_CONTEXT_VOID_LOCAL,
+} from "./std-modules"
 import { jsonQuote } from "./strings"
 
 /**
@@ -47,13 +70,7 @@ const argument = (walk: Walk, list: Node, i: i32): string => {
     }
   }
   const last = walk.lastOperands
-  const text = last !== null && last.node === list ? last.at(i) : walk.spanOf(arg)
-  // An enum cause, which the checker wrapped in a `String(...)` whose callee
-  // spans nothing (`textOf`): the call spans only the cause.
-  if (arg.kind === NodeKind.Call && arg.children[0].start === arg.children[0].end) {
-    return `String(${text})`
-  }
-  return text
+  return last !== null && last.node === list ? last.at(i) : walk.spanOf(arg)
 }
 
 /**
@@ -71,11 +88,19 @@ export const failureCallRow = (walk: Walk, node: Node): string | null => {
     return null
   }
   const list = node.children[1]
-  if (callee.text === ERROR_NEW_LOCAL || callee.text === ERROR_TEXT_LOCAL) {
+  if (walk.inInstance) {
+    const uniform = instanceTemplate(callee.text)
+    if (uniform !== "") {
+      return instanceCall(walk, list, uniform)
+    }
+  }
+  const text = callee.text === ERROR_TEXT_LOCAL || callee.text === ERROR_ENUM_LOCAL
+  if (callee.text === ERROR_NEW_LOCAL || text) {
     const message = argument(walk, list, 0)
     let cause = argument(walk, list, 1)
-    if (callee.text === ERROR_TEXT_LOCAL) {
-      cause = `new globalThis.Error(${cause}, { cause: null })`
+    if (text) {
+      // A string or enum cause, handed as written (`newErrorText`, `newErrorEnum`).
+      cause = `new globalThis.Error(String(${cause}), { cause: null })`
     }
     // The platform's `Error`, whose `cause` is `unknown` to tsc, read as the
     // `Error` interface `nish/failure` declares, whose `cause` is an `Error`.
@@ -90,6 +115,97 @@ export const failureCallRow = (walk: Walk, node: Node): string | null => {
     texts.push(argument(walk, list, i))
   }
   return `${walk.failureName(template)}(${texts.join(", ")})`
+}
+
+/**
+ * The object template every instance of a generic body writes for `local`,
+ * one of the calls whose template the cause's type picks, or the empty string
+ * for any other local.
+ */
+const instanceTemplate = (local: string): string => {
+  if (local === ERROR_NEW_LOCAL || local === ERROR_TEXT_LOCAL || local === ERROR_ENUM_LOCAL) {
+    return "newError"
+  }
+  if (
+    local === FAILURE_WRAP_LOCAL ||
+    local === FAILURE_WRAP_TEXT_LOCAL ||
+    local === FAILURE_WRAP_ENUM_LOCAL
+  ) {
+    return "failureWrap"
+  }
+  if (
+    local === RESULT_CONTEXT_LOCAL ||
+    local === RESULT_CONTEXT_TEXT_LOCAL ||
+    local === RESULT_CONTEXT_ENUM_LOCAL
+  ) {
+    return "resultContext"
+  }
+  if (
+    local === RESULT_CONTEXT_VOID_LOCAL ||
+    local === RESULT_CONTEXT_TEXT_VOID_LOCAL ||
+    local === RESULT_CONTEXT_ENUM_VOID_LOCAL
+  ) {
+    return "resultContextVoid"
+  }
+  return ""
+}
+
+/**
+ * A call inside a generic instance, written as `template` whatever the
+ * instance's cause is. A `new Error` or a wrap hands its cause, whose type is
+ * a type parameter, as the `Error` the template takes; an `r.context`'s
+ * template is generic in the error already.
+ */
+const instanceCall = (walk: Walk, list: Node, template: string): string => {
+  const texts: string[] = []
+  for (let i = 0; i < list.children.length; i++) {
+    texts.push(argument(walk, list, i))
+  }
+  const cause = template === "newError" ? 1 : template === "failureWrap" ? 0 : -1
+  if (cause >= 0) {
+    texts[cause] = `(${texts[cause]}) as unknown as ${walk.failureType("Error")}`
+  }
+  return `${walk.failureName(template)}(${texts.join(", ")})`
+}
+
+/**
+ * A class of `std/failure.ts` that implements its `Error`, `Failure` and the
+ * `PlainError` behind `new Error`'s text links, written to extend the
+ * platform's `Error` with the native `cause`, so a tool that reads an
+ * `Error`'s chain reads a Nish one. Its constructor turns a cause that is no
+ * object, which only a generic instance hands it (`instanceCall`), into the
+ * `PlainError` link a text template makes. Any other class is `null`.
+ */
+export const failureClassRow = (walk: Walk, node: Node, operands: Operands): string | null => {
+  if (!walk.failureModule || node.children[2].children.length === 0) {
+    return null
+  }
+  const text = splice(walk, node, operands)
+  const implement = text.indexOf(" implements ")
+  const ctor = text.indexOf("constructor(")
+  const params = ctor < 0 ? -1 : text.indexOf(")", ctor)
+  const body = params < 0 ? -1 : text.indexOf("{", params)
+  if (implement < 0 || body < 0) {
+    walk.fail(
+      `--emit-ts: the error class at ${walk.source.path}:${walk.source.lineOf(node.start)} has no constructor to extend the platform's \`Error\` from`
+    )
+    return null
+  }
+  const cause = `(cause = typeof cause === "object" ? cause : new PlainError(String(cause), null))`
+  // `Failure`'s default code, as `runtime/nish.d.ts` declares it, which Nish
+  // spells by giving a bare `Failure` its argument (WP67 P8) and TypeScript by
+  // a default: a bare `Failure` in a signature `failureTypeRow` never reaches,
+  // as an uninstantiated generic's stub keeps, is `Failure<FailureCode>`.
+  const generic = "class Failure<C>"
+  const at = text.indexOf(generic)
+  const head =
+    at >= 0 && at < implement
+      ? `${text.substring(0, at)}class Failure<C = FailureCode>${text.substring(at + generic.length, implement)}`
+      : text.substring(0, implement)
+  return (
+    `${head} extends globalThis.Error${text.substring(implement, body + 1)}\n` +
+    `    super(message, { cause: ${cause} })${text.substring(body + 1)}`
+  )
 }
 
 /** Whether `callee` is one of the calls the checker rewrites, as written: `Failure.internal` and the rest. */
@@ -112,11 +228,17 @@ const unrewritten = (callee: Node): boolean => {
 /**
  * A bare `Failure`, which the checker gave `FailureCode` as its type argument
  * (WP67 P8) by a node spanning the name itself: `Failure<FailureCode>`, since
- * the class `nish/failure` writes is generic with no default. Any other type
- * is `null`.
+ * spelled out rather than left to the default `failureClassRow` gives the
+ * class. Any other type is `null`. A body the checker never typed has no such
+ * node, so it is a miss (`walk.missType`); a signature the stub keeps reads
+ * the default.
  */
 export const failureTypeRow = (walk: Walk, node: Node): string | null => {
-  if (node.text !== "Failure" || !walk.failureTypes.has("Failure") || node.children.length === 0) {
+  if (node.text !== "Failure" || !walk.failureTypes.has("Failure")) {
+    return null
+  }
+  if (node.children.length === 0) {
+    walk.missType()
     return null
   }
   const args = node.children[0]

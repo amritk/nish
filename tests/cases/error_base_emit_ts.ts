@@ -26,7 +26,8 @@ export const main = (): i32 => {
     return 1;
   }
   const e: Error = r.error;
-  const c = e.cause;
+  // `ParseError`'s own typed `cause`: lib types an `Error`'s as `unknown`.
+  const c = r.error.cause;
   console.log(`${e.name} at ${r.error.offset}: ${e.message}`);
   console.log(c === null ? "none" : `${c.name}: ${c.message}`);
   return 0;

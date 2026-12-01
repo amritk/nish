@@ -3,14 +3,11 @@ enum AppCode { Load = "LOAD" }
 
 const read = (): Result<i32, string> => Err("disk");
 
-const chain = (e: Error): string => {
-  const parts: string[] = [`${e.name}: ${e.message}`];
-  let c = e.cause;
-  while (c !== null) {
-    parts.push(`${c.name}: ${c.message}`);
-    c = c.cause;
-  }
-  return parts.join(" <- ");
+// One step through the head's own typed `cause`: lib types an `Error`'s
+// `cause` as `unknown`, so a walk past it waits for S3's `errorChain`.
+const chain = <C>(f: Failure<C>): string => {
+  const c = f.cause;
+  return c === null ? `${f.name}: ${f.message}` : `${f.name}: ${f.message} <- ${c.name}: ${c.message}`;
 };
 
 const load = (): Result<i32, Failure<AppCode>> => {

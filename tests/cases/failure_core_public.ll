@@ -7,7 +7,7 @@
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [20 x i8] } { i64 19, [20 x i8] c"User does not exist\00" }, align 8
-@.str.1 = private unnamed_addr constant { i64, [56 x i8] } { i64 55, [56 x i8] c"<root>/tests/cases/failure_core_public.ts:6:16\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"tests/cases/failure_core_public.ts:6:16\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
 @.str.3 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"USER_NOT_FOUND\00" }, align 8
 @.enumstr.UserCode = private unnamed_addr constant [1 x i8*] [i8* bitcast ({ i64, [15 x i8] }* @.str.3 to i8*)], align 8
@@ -57,7 +57,7 @@ entry:
   br i1 %3, label %if.then, label %if.end
 
 if.then:
-  %4 = call %struct.Failure$en$UserCode* @nish.failureNew$en$UserCode(i32 0, i8* bitcast ({ i64, [20 x i8] }* @.str.0 to i8*), i1 true, i8* bitcast ({ i64, [56 x i8] }* @.str.1 to i8*))
+  %4 = call %struct.Failure$en$UserCode* @nish.failureNew$en$UserCode(i32 0, i8* bitcast ({ i64, [20 x i8] }* @.str.0 to i8*), i1 true, i8* bitcast ({ i64, [40 x i8] }* @.str.1 to i8*))
   %5 = call i8* @nish_alloc_struct(i64 24)
   %6 = bitcast i8* %5 to %struct.nish_result.str.$Failure$en$UserCode*
   %7 = getelementptr inbounds %struct.nish_result.str.$Failure$en$UserCode, %struct.nish_result.str.$Failure$en$UserCode* %6, i32 0, i32 0

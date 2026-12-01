@@ -111,8 +111,7 @@ export const newError = (message: string, cause: Error | null): Error => new Pla
 
 /**
  * The `Error` link a string or enum error becomes when it is a cause: a
- * `new Error` whose message is its text. The checker passes an enum cause as
- * `String(cause)`.
+ * `new Error` whose message is its text, `String(cause)`.
  *
  * @param text - the string error, or an enum error's text
  * @returns a new `Error` named `"Error"` with that text as its message
@@ -120,15 +119,27 @@ export const newError = (message: string, cause: Error | null): Error => new Pla
 const textError = (text: string): Error => new PlainError(text, null)
 
 /**
- * `new Error(message, { cause })` with a string or enum cause, which becomes
- * a `new Error` link with its text as the message.
+ * `new Error(message, { cause })` with a string cause, which becomes a
+ * `new Error` link with its text as the message. The checker hands the cause
+ * as it is written, so a generic body's call has one shape at every `E`.
  *
  * @param message - the error's message
- * @param cause - the string error it wraps, or an enum error's text
+ * @param cause - the string error it wraps
  * @returns a new `Error` named `"Error"` whose cause is a link with the cause's text
  */
-export const newErrorText = (message: string, cause: string): Error =>
-  new PlainError(message, textError(cause))
+export const newErrorText = <E>(message: string, cause: E): Error =>
+  new PlainError(message, textError(`${cause}`))
+
+/**
+ * `newErrorText` for an enum cause, whose link's message is the member's
+ * text.
+ *
+ * @param message - the error's message
+ * @param cause - the enum error it wraps
+ * @returns a new `Error` named `"Error"` whose cause is a link with the member's text
+ */
+export const newErrorEnum = <E>(message: string, cause: E): Error =>
+  new PlainError(message, textError(String(cause)))
 
 /**
  * `Failure.internal(code, message)` and `Failure.public(code, message)`.
@@ -163,23 +174,41 @@ export const failureWrap = <C>(
 ): Failure<C> => new Failure<C>(code, message, cause, shown, location)
 
 /**
- * `failureWrap` for a string or enum cause, which becomes a `new Error` link
- * with its text as the message.
+ * `failureWrap` for a string cause, which becomes a `new Error` link with its
+ * text as the message.
  *
- * @param cause - the string error the new head wraps, or an enum error's text
+ * @param cause - the string error the new head wraps
  * @param code - the new head's code
  * @param message - the new head's message
  * @param shown - whether the message may be shown to a caller outside the program
  * @param location - the call site, `file:line:col`
  * @returns a new `Failure` whose cause is a `new Error` with the cause's text
  */
-export const failureWrapText = <C>(
-  cause: string,
+export const failureWrapText = <E, C>(
+  cause: E,
   code: C,
   message: string,
   shown: boolean,
   location: string
-): Failure<C> => new Failure<C>(code, message, textError(cause), shown, location)
+): Failure<C> => new Failure<C>(code, message, textError(`${cause}`), shown, location)
+
+/**
+ * `failureWrap` for an enum cause, whose link's message is the member's text.
+ *
+ * @param cause - the enum error the new head wraps
+ * @param code - the new head's code
+ * @param message - the new head's message
+ * @param shown - whether the message may be shown to a caller outside the program
+ * @param location - the call site, `file:line:col`
+ * @returns a new `Failure` whose cause is a `new Error` with the member's text
+ */
+export const failureWrapEnum = <E, C>(
+  cause: E,
+  code: C,
+  message: string,
+  shown: boolean,
+  location: string
+): Failure<C> => new Failure<C>(code, message, textError(String(cause)), shown, location)
 
 /**
  * `r.context(code, message)` on a `Result` whose error is an `Error`: the

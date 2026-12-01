@@ -288,8 +288,9 @@ the lowering calls `walk.missType()` because "An untyped body binds no call"
 (`src/emit-ts-control.ts:110-142`; other `missType()` calls at lines 82, 134,
 255 and `src/emit-ts-edits.ts:602`). `walk.typeAt(node)` answers -1 and misses
 when untyped (`src/emit-ts-edits.ts:440-447`). Every new member and builtin
-follows the same pattern; under `--emit-ts`, `Failure` is a class in
-`runtime/nish.mjs` that `extends Error` with the native `cause`.
+follows the same pattern; under `--emit-ts`, `Failure` is a class in the
+emitted `nish/failure` module that extends the native `Error` with the native
+`cause` (§S1, "As built").
 
 **P5, a chain print without allocating.** `nish_panic` writes a `nish_str`
 directly (`runtime/runtime.c:835`). A chain print writes each link's `name`
@@ -498,7 +499,7 @@ was checked against `main` (§3, §5):
 | Sketch | In Nish | Why |
 | --- | --- | --- |
 | A generic class `<TCode extends string>` that extends `Error` | `class Failure<C> implements Error`, built in. `C` is a string enum. Bare `Failure` is `Failure<FailureCode>` | `extends` is refused (WP25); `implements` gives the same prefix (D14). No string literal types (NL2674), so a string enum is the closed set. No default type arguments (NL2292), so the bare name is a special case (P8) |
-| Extends `Error`, for tooling | Under `--emit-ts`, `runtime/nish.mjs`'s `Failure` extends the native `Error` | Native tooling is `toLogJson` and `expect`'s chain |
+| Extends `Error`, for tooling | Under `--emit-ts`, the emitted `nish/failure` module's `Failure` extends the native `Error` | Native tooling is `toLogJson` and `expect`'s chain |
 | Readonly fields; builders return a new instance | Every field `readonly`; `new Failure(...)` refused in favour of the factories | A chain of `Failure` links cannot loop (D4) |
 | `name` | `readonly name: string`, `"Failure"` | Field 0 of the prefix, and the class tag (§6) |
 | `code: TCode` | `readonly code: C` | — |
@@ -566,7 +567,12 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `Result<void, E>`, not through `src/emit-result.ts`. Under `--emit-ts`,
   `new Error` is the platform's and every other call is the template it became,
   imported from the emitted `nish/failure` module, so `runtime/nish.mjs` gains
-  nothing. A `Failure`'s `location` uses the path a panic message names. A
+  nothing. That module's `Failure` and the `PlainError` a `new Error` builds
+  extend the platform's `Error` with the native `cause`
+  (`failureClassRow`, checked by "emit-ts: nish/failure's Error and Failure
+  extend the platform's Error with its native cause"), and `Failure`'s `C`
+  defaults to `FailureCode` there, so a bare `Failure` an uninstantiated
+  generic's signature keeps is `Failure<FailureCode>`. A `Failure`'s `location` uses the path a panic message names. A
   union of implementers is refused with NL2523 (`tests/link/error_union`).
 - **S2 — the class tag and enrichment.** Uses option (b) (§6), with tag
   constants emitted without `unnamed_addr`. **Added:** an implementer's

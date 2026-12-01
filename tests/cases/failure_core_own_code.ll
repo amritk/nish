@@ -10,7 +10,7 @@
 @.str.0 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"empty input\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"load failed\00" }, align 8
-@.str.3 = private unnamed_addr constant { i64, [59 x i8] } { i64 58, [59 x i8] c"<root>/tests/cases/failure_core_own_code.ts:13:54\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [43 x i8] } { i64 42, [43 x i8] c"tests/cases/failure_core_own_code.ts:13:54\00" }, align 8
 @.str.4 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c" (\00" }, align 8
 @.str.5 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"INTERNAL\00" }, align 8
 @.enumstr.FailureCode.2 = private unnamed_addr constant [1 x i8*] [i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*)], align 8
@@ -83,7 +83,7 @@ if.end:
 define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$FailureCode.2* @load(i8* noundef nonnull noalias readonly align 8 %text) #0 {
 entry:
   %0 = call %struct.nish_result.i32.str* @parse(i8* %text)
-  %1 = call %struct.nish_result.i32.$Failure$en$FailureCode.2* @nish.resultContextText$i32$en$FailureCode.2(%struct.nish_result.i32.str* %0, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.2 to i8*), i1 false, i8* bitcast ({ i64, [59 x i8] }* @.str.3 to i8*))
+  %1 = call %struct.nish_result.i32.$Failure$en$FailureCode.2* @nish.resultContextText$i32$en$FailureCode.2(%struct.nish_result.i32.str* %0, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.2 to i8*), i1 false, i8* bitcast ({ i64, [43 x i8] }* @.str.3 to i8*))
   ret %struct.nish_result.i32.$Failure$en$FailureCode.2* %1
 }
 

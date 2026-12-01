@@ -1,14 +1,11 @@
 // WP67: `Failure.from` over a string error makes it a `new Error` link.
 enum AppCode { Save = "SAVE" }
 
-const chain = (e: Error): string => {
-  const parts: string[] = [`${e.name}: ${e.message}`];
-  let c = e.cause;
-  while (c !== null) {
-    parts.push(`${c.name}: ${c.message}`);
-    c = c.cause;
-  }
-  return parts.join(" <- ");
+// One step through the head's own typed `cause`: lib types an `Error`'s
+// `cause` as `unknown`, so a walk past it waits for S3's `errorChain`.
+const chain = <C>(f: Failure<C>): string => {
+  const c = f.cause;
+  return c === null ? `${f.name}: ${f.message}` : `${f.name}: ${f.message} <- ${c.name}: ${c.message}`;
 };
 
 export const main = (): i32 => {

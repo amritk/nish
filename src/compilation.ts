@@ -549,6 +549,12 @@ export class Compilation {
    */
   rootPackageDir: string
   /**
+   * The directory a failure's `location` names a program module from: the
+   * root package's, the `package.json` nearest above the entry, or the
+   * entry's own when there is none (`CheckContext.sitePath`).
+   */
+  siteRoot: string
+  /**
    * Per module, in `modules` order: whether it is in the no-panic scope, by
    * default (every module of the root package, unless `--allow-panics`) or
    * by the root package's `"nish".noPanic` (`readNoPanic`).
@@ -620,6 +626,7 @@ export class Compilation {
     this.facts = null
     this.analysisUnits = []
     this.rootPackageDir = ""
+    this.siteRoot = ""
     this.panicScope = []
     this.panicListed = []
     this.manifestAllow = -1
@@ -941,6 +948,8 @@ export class Compilation {
     const isEntry = this.modules.length === 0
     if (isEntry) {
       this.rootPackageDir = packageDirOf(name)
+      const manifest = this.manifestDirAbove(path)
+      this.siteRoot = manifest === null ? dirname(normalizePath(path)) : manifest
     }
     // Whose file this is, settled before anything can report against it, so a
     // dependency's syntax error says it is the dependency's too (WP21 S3).
@@ -1011,6 +1020,7 @@ export class Compilation {
     checker.ctx.wasm = isWasmBuild(this.opts)
     checker.ctx.wasmFreestanding = isFreestandingWasmBuild(this.opts)
     checker.ctx.pageModule = buildsPageModule(this.opts)
+    checker.ctx.sitePath = isStdModule(this.libraryRoot(), name, path) ? name : relativePath(this.siteRoot, path)
     // WP48: a page module runs on the wasm runtime, whose root traces read
     // each link as a pointer and which reserves no range, so its links stay
     // full pointers, as on wasm32. `NISH_ASAN` is read from the environment,

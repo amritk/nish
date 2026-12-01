@@ -8,7 +8,7 @@
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"cannot load\00" }, align 8
-@.str.1 = private unnamed_addr constant { i64, [51 x i8] } { i64 50, [51 x i8] c"<root>/tests/cases/res_context_ok.ts:7:13\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"tests/cases/res_context_ok.ts:7:13\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"Error\00" }, align 8
 @.str.3 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Failure\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
@@ -60,7 +60,7 @@ entry:
   %r.addr = alloca %struct.nish_result.i32.$Failure$en$AppCode*, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call %struct.nish_result.i32.str* @read$()
-  %1 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextText$i32$en$AppCode(%struct.nish_result.i32.str* %0, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.0 to i8*), i1 false, i8* bitcast ({ i64, [51 x i8] }* @.str.1 to i8*))
+  %1 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextText$i32$en$AppCode(%struct.nish_result.i32.str* %0, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.0 to i8*), i1 false, i8* bitcast ({ i64, [35 x i8] }* @.str.1 to i8*))
   store %struct.nish_result.i32.$Failure$en$AppCode* %1, %struct.nish_result.i32.$Failure$en$AppCode** %r.addr, align 8
   %2 = load %struct.nish_result.i32.$Failure$en$AppCode*, %struct.nish_result.i32.$Failure$en$AppCode** %r.addr, align 8
   %3 = getelementptr inbounds %struct.nish_result.i32.$Failure$en$AppCode, %struct.nish_result.i32.$Failure$en$AppCode* %2, i32 0, i32 0

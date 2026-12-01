@@ -104,7 +104,7 @@ import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from
 import { coercesTo } from "./structs"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "./simd"
-import { checkFailureStatic, isFailureStatic } from "./failure"
+import { checkFailureStatic, isFailureStatic, isRetargetable, retargetFailure } from "./failure"
 import { Local, NARROWED_NONE, STORAGE_LOCAL, STORAGE_PARAM, Scope, sourceLocal } from "./symbols"
 import {
   intBits,
@@ -4191,6 +4191,10 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
   const callee = expr.children[0]
   if (callee.kind === NodeKind.Super) {
     return checkExpression(ctx, callee, scope, -1) // WP25: reports on the `super` token
+  }
+  // WP67: a call `src/failure.ts` rewrote, in a generic body checked again.
+  if (isRetargetable(callee) && !retargetFailure(ctx, expr, scope)) {
+    return T_ERROR
   }
   if (callee.kind === NodeKind.Member) {
     const promised = promiseMethodMessage(ctx, callee, scope)

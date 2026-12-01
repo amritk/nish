@@ -52,29 +52,42 @@ entry:
   %2 = call %struct.Error* @nish.newError(i8* bitcast ({ i64, [13 x i8] }* @.str.1 to i8*), %struct.Error* %1)
   store %struct.Error* %2, %struct.Error** %outer.addr, align 8
   %3 = load %struct.Error*, %struct.Error** %outer.addr, align 8
-  %4 = getelementptr inbounds %struct.Error, %struct.Error* %3, i32 0, i32 2
-  %5 = load %struct.Error*, %struct.Error** %4, align 8
-  store %struct.Error* %5, %struct.Error** %c.addr, align 8
-  %6 = load %struct.Error*, %struct.Error** %c.addr, align 8
-  %7 = icmp eq %struct.Error* %6, null
-  br i1 %7, label %if.then, label %if.end
+  %4 = getelementptr inbounds %struct.Error, %struct.Error* %3, i32 0, i32 1
+  %5 = load i8*, i8** %4, align 8
+  %6 = call i8* @nish_str_concat(i8* %5, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
+  %7 = load %struct.Error*, %struct.Error** %inner.addr, align 8
+  %8 = getelementptr inbounds %struct.Error, %struct.Error* %7, i32 0, i32 1
+  %9 = load i8*, i8** %8, align 8
+  %10 = call i8* @nish_str_concat(i8* %6, i8* %9)
+  call void @nish_print(i8* %10)
+  %11 = load %struct.Error*, %struct.Error** %outer.addr, align 8
+  %12 = getelementptr inbounds %struct.Error, %struct.Error* %11, i32 0, i32 2
+  %13 = load %struct.Error*, %struct.Error** %12, align 8
+  store %struct.Error* %13, %struct.Error** %c.addr, align 8
+  %14 = load %struct.Error*, %struct.Error** %c.addr, align 8
+  %15 = icmp eq %struct.Error* %14, null
+  br i1 %15, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
-  %8 = load %struct.Error*, %struct.Error** %outer.addr, align 8
-  %9 = getelementptr inbounds %struct.Error, %struct.Error* %8, i32 0, i32 1
-  %10 = load i8*, i8** %9, align 8
-  %11 = call i8* @nish_str_concat(i8* %10, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
-  %12 = load %struct.Error*, %struct.Error** %c.addr, align 8
-  %13 = getelementptr inbounds %struct.Error, %struct.Error* %12, i32 0, i32 1
-  %14 = load i8*, i8** %13, align 8
-  %15 = call i8* @nish_str_concat(i8* %11, i8* %14)
-  call void @nish_print(i8* %15)
+  %16 = load %struct.Error*, %struct.Error** %c.addr, align 8
+  %17 = load %struct.Error*, %struct.Error** %inner.addr, align 8
+  %18 = icmp eq %struct.Error* %16, %17
+  br i1 %18, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %19 = phi i32 [ 0, %cond.true ], [ 2, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 0
+  ret i32 %19
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {

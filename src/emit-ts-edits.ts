@@ -265,6 +265,8 @@ export class Walk {
   untyped: boolean
   /** An instance's tables are installed, so a template node is walked as itself. */
   inInstance: boolean
+  /** The module walked is `std/failure.ts`, whose error classes extend the platform's `Error` (`failureClassRow`). */
+  failureModule: boolean
   /** The second or a later instance of one template is being walked: its refusals were already recorded. */
   repeat: boolean
   /**
@@ -333,6 +335,7 @@ export class Walk {
     this.storageImport = ""
     this.usesStorage = false
     this.inInstance = false
+    this.failureModule = false
     this.untyped = false
     this.repeat = false
     this.instanceChoice = false

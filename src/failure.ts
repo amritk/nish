@@ -8,16 +8,17 @@
 // attribute pass see ordinary calls.
 //
 // - `new Error(m)` and `new Error(m, { cause })` call `newError(m, cause)`, or
-//   `newErrorText(m, cause)` for a string or enum cause, which becomes a link
-//   with its text as the message.
+//   `newErrorText` or `newErrorEnum` for a string or enum cause, which becomes
+//   a link with its text as the message.
 // - `Failure.internal(c, m)` and `Failure.public(c, m)` call `failureNew`.
 // - `Failure.from(e, c, m)`, `e.wrap(c, m)` and `e.wrapPublic(c, m)` call
-//   `failureWrap`, or `failureWrapText` for a string or enum `e`.
+//   `failureWrap`, or `failureWrapText` or `failureWrapEnum` for a string or
+//   enum `e`.
 //
 // The arguments the templates take beyond the written ones, whether the
 // message is public and the call site, are nodes this file makes with an empty
 // span at the call's end: `--emit-ts` writes each of these calls from its own
-// arguments (`failureCallText`), never from the source span the new nodes do
+// arguments (`failureCallRow` in `src/emit-ts-failure.ts`), never from the source span the new nodes do
 // not have.
 
 import { CheckContext } from "./context"
@@ -29,9 +30,11 @@ import { coercesTo } from "./structs"
 import {
   ERROR_NEW_LOCAL,
   ERROR_TEXT_LOCAL,
+  ERROR_ENUM_LOCAL,
   FAILURE_NEW_LOCAL,
   FAILURE_WRAP_LOCAL,
   FAILURE_WRAP_TEXT_LOCAL,
+  FAILURE_WRAP_ENUM_LOCAL,
   FAILURE_SPECIFIER,
   RESULT_CONTEXT_ENUM_LOCAL,
   RESULT_CONTEXT_ENUM_VOID_LOCAL,
@@ -110,24 +113,10 @@ const madeNode = (program: CheckedProgram, at: Node, kind: NodeKind, text: strin
 
 const none = (): Node[] => []
 
-/**
- * A string or enum error `cause` of type `type` as the text the templates
- * take: a string as it is, an enum member as `String(cause)`.
- */
-const textOf = (ctx: CheckContext, cause: Node, type: i32): Node => {
-  if (type === T_STRING) {
-    return cause
-  }
-  const program = ctx.program
-  const callee = program.newNode(NodeKind.Ident, cause.start, cause.start, "String", none())
-  const args = program.newNode(NodeKind.List, cause.start, cause.end, "", [cause])
-  return program.newNode(NodeKind.Call, cause.start, cause.end, "", [callee, args])
-}
-
-/** A failure's `location`: the module's path as a panic message names it, and the line and column of `at`. */
+/** A failure's `location`: the module's machine-free path (`CheckContext.sitePath`), and the line and column of `at`. */
 const siteOf = (ctx: CheckContext, at: Node): string => {
   const source = ctx.program.source
-  return `${source.path}:${source.lineOf(at.start)}:${source.columnOf(at.start)}`
+  return `${ctx.sitePath}:${source.lineOf(at.start)}:${source.columnOf(at.start)}`
 }
 
 /** Whether the `new` at `expr` is `new Error(...)` of the `Error` this module was given. */
@@ -176,13 +165,9 @@ export const checkNewError = (ctx: CheckContext, expr: Node, scope: Scope): i32 
     if (type === T_ERROR) {
       return T_ERROR
     }
-    const kind = errorKind(ctx, type)
-    if (kind === ERROR_NONE) {
+    local = causeLocal(ctx, type, true)
+    if (local === "") {
       return ctx.errorType(cause, notErrorMessage(ctx, "The cause", type))
-    }
-    if (kind === ERROR_TEXT) {
-      cause = textOf(ctx, cause, type)
-      local = ERROR_TEXT_LOCAL
     }
   }
   const name = new Node(NodeKind.Ident, callee.start, callee.end)
@@ -318,24 +303,40 @@ const wrapCall = (
   if (type === T_ERROR) {
     return T_ERROR
   }
-  const kind = errorKind(ctx, type)
-  if (kind === ERROR_NONE) {
+  const local = causeLocal(ctx, type, false)
+  if (local === "") {
     return ctx.errorType(cause, notErrorMessage(ctx, "The cause", type))
   }
   if (!checkCode(ctx, code, scope)) {
     return T_ERROR
   }
-  const text = kind === ERROR_TEXT
-  return rewrite(
-    ctx,
-    expr,
-    access,
-    text ? FAILURE_WRAP_TEXT_LOCAL : FAILURE_WRAP_LOCAL,
-    [text ? textOf(ctx, cause, type) : cause, code, message],
-    shown,
-    scope
-  )
+  return rewrite(ctx, expr, access, local, [cause, code, message], shown, scope)
 }
+
+/**
+ * The template a cause of type `type` is handed to: `text` for a string or
+ * enum error, `object` for an `Error` object, and the empty string for a type
+ * that is no error. The cause goes as it is written either way, so the
+ * rewritten call has one shape whatever the cause's type
+ * (`retargetFailure`).
+ */
+const causeLocal = (ctx: CheckContext, type: i32, error: boolean): string => {
+  const kind = errorKind(ctx, type)
+  if (kind === ERROR_NONE) {
+    return ""
+  }
+  if (kind === ERROR_TEXT && type === T_STRING) {
+    return error ? ERROR_TEXT_LOCAL : FAILURE_WRAP_TEXT_LOCAL
+  }
+  if (kind === ERROR_TEXT) {
+    return error ? ERROR_ENUM_LOCAL : FAILURE_WRAP_ENUM_LOCAL
+  }
+  return error ? ERROR_NEW_LOCAL : FAILURE_WRAP_LOCAL
+}
+
+/** Whether `local` is one of `new Error`'s templates, against a wrap's. */
+const isErrorLocal = (local: string): boolean =>
+  local === ERROR_NEW_LOCAL || local === ERROR_TEXT_LOCAL || local === ERROR_ENUM_LOCAL
 
 /**
  * `expr` rewritten in place into the call of the template under `local` with
@@ -384,10 +385,9 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
   if (args.children.length !== 1 && args.children.length !== 2) {
     return ctx.errorType(call, "`context` takes a message, or a code and a message")
   }
-  const error = ctx.table.errOf(receiver)
-  const kind = errorKind(ctx, error)
-  if (kind === ERROR_NONE) {
-    return ctx.errorType(access.children[0], notErrorMessage(ctx, "The error", error))
+  const local = contextLocal(ctx, receiver)
+  if (local === "") {
+    return ctx.errorType(access.children[0], notErrorMessage(ctx, "The error", ctx.table.errOf(receiver)))
   }
   const program = ctx.program
   let code = args.children[0]
@@ -398,14 +398,98 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
     return T_ERROR
   }
   const message = args.children[args.children.length - 1]
-  // A `Result<void, E>` has no value for the template to hand through, so it
-  // has templates of its own.
-  const empty = ctx.table.okOf(receiver) === T_VOID
-  let local = empty ? RESULT_CONTEXT_VOID_LOCAL : RESULT_CONTEXT_LOCAL
-  if (kind === ERROR_TEXT && error === T_STRING) {
-    local = empty ? RESULT_CONTEXT_TEXT_VOID_LOCAL : RESULT_CONTEXT_TEXT_LOCAL
-  } else if (kind === ERROR_TEXT) {
-    local = empty ? RESULT_CONTEXT_ENUM_VOID_LOCAL : RESULT_CONTEXT_ENUM_LOCAL
-  }
   return rewrite(ctx, call, access, local, [access.children[0], code, message], false, scope)
+}
+
+/**
+ * The template `r.context(...)` on a `Result` of type `receiver` calls, or the
+ * empty string where its error is no error type. A `Result<void, E>` has no
+ * value for the template to hand through, so it has templates of its own.
+ */
+const contextLocal = (ctx: CheckContext, receiver: i32): string => {
+  const error = ctx.table.errOf(receiver)
+  const kind = errorKind(ctx, error)
+  const empty = ctx.table.okOf(receiver) === T_VOID
+  if (kind === ERROR_NONE) {
+    return ""
+  }
+  if (kind === ERROR_TEXT && error === T_STRING) {
+    return empty ? RESULT_CONTEXT_TEXT_VOID_LOCAL : RESULT_CONTEXT_TEXT_LOCAL
+  }
+  if (kind === ERROR_TEXT) {
+    return empty ? RESULT_CONTEXT_ENUM_VOID_LOCAL : RESULT_CONTEXT_ENUM_LOCAL
+  }
+  return empty ? RESULT_CONTEXT_VOID_LOCAL : RESULT_CONTEXT_LOCAL
+}
+
+/**
+ * Whether `callee` is a call the checker already rewrote whose template
+ * depends on a type: a `new Error` with a cause, a wrap or an `r.context`.
+ * Its dotted local is a name no source text can spell.
+ */
+export const isRetargetable = (callee: Node): boolean => {
+  if (callee.kind !== NodeKind.Ident) {
+    return false
+  }
+  const local = callee.text
+  return (
+    isErrorLocal(local) ||
+    local === FAILURE_WRAP_LOCAL ||
+    local === FAILURE_WRAP_TEXT_LOCAL ||
+    local === FAILURE_WRAP_ENUM_LOCAL ||
+    isContextLocal(local)
+  )
+}
+
+const isContextLocal = (local: string): boolean =>
+  local === RESULT_CONTEXT_LOCAL ||
+  local === RESULT_CONTEXT_VOID_LOCAL ||
+  local === RESULT_CONTEXT_TEXT_LOCAL ||
+  local === RESULT_CONTEXT_TEXT_VOID_LOCAL ||
+  local === RESULT_CONTEXT_ENUM_LOCAL ||
+  local === RESULT_CONTEXT_ENUM_VOID_LOCAL
+
+/**
+ * A rewritten `call` checked again: one generic body is one AST checked once
+ * per instantiation, and the rewrite is made in place by the first, so each
+ * later one picks its template again from its own cause's type. Whether the
+ * call may go on to be checked as the call it now names; `false` once a
+ * refusal is reported.
+ */
+export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): boolean => {
+  const callee = call.children[0]
+  const args = call.children[1]
+  const local = callee.text
+  let next = ""
+  let at = args.children[0]
+  if (isErrorLocal(local)) {
+    at = args.children[1]
+    // `new Error(message)`: the `null` the checker made spans nothing.
+    if (at.kind === NodeKind.Null && at.start === at.end) {
+      return true
+    }
+  }
+  const type = checkExpression(ctx, at, scope, -1)
+  if (type === T_ERROR) {
+    return false
+  }
+  if (isContextLocal(local)) {
+    if (!ctx.table.isResult(type)) {
+      ctx.errorType(at, `\`context\` is a method of a \`Result\`, not of \`${ctx.table.typeName(type)}\``)
+      return false
+    }
+    next = contextLocal(ctx, type)
+    if (next === "") {
+      ctx.errorType(at, notErrorMessage(ctx, "The error", ctx.table.errOf(type)))
+      return false
+    }
+  } else {
+    next = causeLocal(ctx, type, isErrorLocal(local))
+    if (next === "") {
+      ctx.errorType(at, notErrorMessage(ctx, "The cause", type))
+      return false
+    }
+  }
+  callee.text = next
+  return true
 }
