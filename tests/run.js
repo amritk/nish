@@ -51950,6 +51950,26 @@ if (!only || "std_temporal".includes(only)) {
   }
 }
 
+// nish/temporal-tzif reads no file and no environment, so it builds for
+// wasm32 and a browser program can parse TZif bytes it fetched; the loader,
+// nish/temporal-tzif-load, holds getenv and readFileBytesSync. The module
+// itself is the entry, so every export it has is built, not only those a probe
+// calls: a host call moved back into any of them (or a panic site one gains)
+// refuses the build, which has no `--allow-panics`.
+if (!only || "std_temporal_tzif".includes(only)) {
+  const dir = path.join(buildDir, "temporal_tzif_wasm32")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(root, "std", "temporal-tzif.ts")
+  // strict: this check proves nish/temporal-tzif builds with no --allow-panics
+  const built = spawnSync(NISH, [entry, "--target", "wasm32", "-o", `${path.join(dir, "out")}/`], { cwd: root, encoding: "utf8" })
+  check(
+    "link/std_temporal_tzif: nish/temporal-tzif, every export built as the entry, builds for wasm32 with no --allow-panics",
+    built.status === 0 && fs.existsSync(path.join(dir, "out", "temporal-tzif.ll")),
+    `${built.stdout}${built.stderr}`
+  )
+}
+
 // The JSON conformance stage: nish/json-tokenizer and JsonWriter together.
 // `tests/link/std_json_conformance` (the link loop holds its expected.out) runs
 // test262's and V8's cases, whose expected values the extractor works out again
