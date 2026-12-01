@@ -53,7 +53,7 @@ import {
 import { capturesOf } from "./parallel"
 import { RuntimeTable } from "./runtime"
 import { isResultConstructorCall, resultMethodName } from "./emit-result"
-import { methodReceiver } from "./emit-util"
+import { dottedName, methodReceiver } from "./emit-util"
 import { isSecretModule } from "./std-modules"
 import { StringBuilder } from "./strings"
 import { Local, Scope, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "./symbols"
@@ -1971,7 +1971,7 @@ class ReferenceScan {
    * How many of the ancestors above `child` (the innermost is at `at`) are
    * a wrapper whose own value is `child`'s, or 0: parentheses, a ternary arm,
    * either side of `??`, the argument of `Ok` or `Err` (the `Result` holds
-   * it), and the receiver, or the default, of a `Result` method that answers
+   * it) or of `crypto.getRandomValues` (its `Ok` is the argument), and the receiver, or the default, of a `Result` method that answers
    * the payload (`r.orReturn()`, `r.expect(m)`, `r.unwrapOr(d)`). A use of the
    * wrapper is then a use of `child`.
    */
@@ -1997,7 +1997,7 @@ class ReferenceScan {
     const program = this.judge.program
     const table = this.judge.table
     if (parent.kind === NodeKind.List && call.children[1] === parent) {
-      if (isResultConstructorCall(program, table, call)) {
+      if (isResultConstructorCall(program, table, call) || isRandomFill(program, call)) {
         return 2
       }
       return resultMethodName(program, table, call) === "unwrapOr" ? 2 : 0
@@ -2092,11 +2092,11 @@ class ReferenceScan {
     if (sig !== null) {
       return this.keepParameter(sig, index, owner)
     }
-    // An identifier builtin keeps nothing it is handed but for `Ok` and
-    // `Err`, whose `Result` holds it (`handsOn` follows those, so they never
-    // reach here): the rest — `ctSelect`, `ctEq`, `mulHigh`, `parseInt`, `parseFloat`,
-    // `Number`, the file, process and environment builtins, `write`,
-    // `panic`, `secureZero`, `arena`, `crypto.getRandomValues`, `nish:net` —
+    // An identifier builtin keeps nothing it is handed but for `Ok`, `Err`
+    // and `crypto.getRandomValues`, whose `Result` holds it (`handsOn` follows
+    // those, so they never reach here): the rest — `ctSelect`, `ctEq`,
+    // `mulHigh`, `parseInt`, `parseFloat`, `Number`, the file, process and
+    // environment builtins, `write`, `panic`, `secureZero`, `arena`, `nish:net` —
     // read it or write it and return, or copy it into what they answer. A
     // method of a value may store what it is handed (`xs.push(raw)`), but
     // for `dst.set(raw)`, which copies elements.
@@ -2572,6 +2572,12 @@ class FreshSummary {
 }
 
 /** How a diagnostic names the function `sig`: `keep`, `Key.enrol`, the constructor of `Holder`. */
+/** `crypto.getRandomValues(bytes)`, whose `Result`'s `Ok` is `bytes` itself. */
+const isRandomFill = (program: CheckedProgram, call: Node): boolean =>
+  program.nodeCallees[call.id] === null &&
+  call.children[0].kind === NodeKind.Member &&
+  dottedName(call.children[0]) === "crypto.getRandomValues"
+
 const calleeName = (sig: FunctionSig): string => {
   const owner = sig.owner
   return sig.decl.kind === NodeKind.Constructor && owner !== null

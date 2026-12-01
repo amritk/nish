@@ -1311,11 +1311,6 @@ const indexInList = (list: Node, node: Node): i32 => {
 }
 
 /**
- * Classify a reference to a parameter by walking up through the transparent
- * wrappers (parentheses, ternary arms, single-hole templates) to the construct
- * that consumes the value. Anything not explicitly harmless escapes.
- */
-/**
  * Whether a builtin call that writes an argument also hands it back:
  * `crypto.getRandomValues(p)`'s `Result` holds `p` as its `Ok`, unless the
  * call is only asked `.isOk()` or `.isErr()`, which read the tag and drop the
@@ -1338,6 +1333,11 @@ const keepsWrittenArgument = (unit: AnalysisUnit, table: TypeTable, call: Node):
   )
 }
 
+/**
+ * Classify a reference to a parameter by walking up through the transparent
+ * wrappers (parentheses, ternary arms, single-hole templates) to the construct
+ * that consumes the value. Anything not explicitly harmless escapes.
+ */
 export const classifyUse = (unit: AnalysisUnit, table: TypeTable, ref: Node): ParamUse => {
   const program = unit.program
   let node = ref
