@@ -37,59 +37,122 @@
 /** The largest TZif file `tzifParse` reads, in bytes: 1 MiB. */
 export const TZIF_MAX_BYTES: i32 = 1048576
 
-const TZIF_MAX_TYPES: i32 = 256
 const TZIF_MAX_FOOTER: i32 = 255
-const TZIF_MAX_ID: i32 = 255
 const TZIF_MIN_UTOFF: i64 = -89999
 const TZIF_MAX_UTOFF: i64 = 93599
 const TZIF_MIN_SECOND: i64 = -8640000000000
 const TZIF_MAX_SECOND: i64 = 8640000000000
-const TZIF_DAY: i64 = 86400
 // Wider than any offset a zone may have (RFC 9636 §3.2: under 26 h).
 const TZIF_WINDOW: i64 = 93600
 
-/** `a / b` rounded toward negative infinity, for `b > 0`. */
-const tzifFloorDiv = (a: i64, b: i64): i64 => {
-  const q: i64 = a / b
-  return a % b < 0 ? q - 1 : q
+// Every sum below is one the compiler proves cannot overflow and every index
+// one it proves in range: a value from a field, a parameter or a call is first
+// narrowed by a test against literal bounds, which the callers' own ranges
+// keep from ever being true. An instant is at most twice Temporal's range from
+// zero, so `tzifAdd` and `tzifSub` never reach their fallback.
+
+/** `a + b`; both are within ±4 × 10^15 wherever it is called, so under 2^62. */
+const tzifAdd = (a: i64, b: i64): i64 => {
+  // A shift left and back leaves an operand under 2^62 as it is, and two such
+  // operands sum without overflow (`temporalAdd`'s fast path).
+  if ((a << 1) >> 1 === a && (b << 1) >> 1 === b) {
+    return ((a << 1) >> 1) + ((b << 1) >> 1)
+  }
+  return a
 }
 
-/** Whether `y` is a leap year in the proleptic Gregorian calendar. */
-const tzifIsLeap = (y: i64): boolean => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
-
-/** The days from 1970-01-01 to `y`-`m`-`d` (Hinnant's `days_from_civil`). */
-const tzifDaysFromCivil = (year: i64, m: i64, d: i64): i64 => {
-  const y: i64 = m <= 2 ? year - 1 : year
-  const era: i64 = tzifFloorDiv(y, 400)
-  const yoe: i64 = y - era * 400
-  const mp: i64 = m > 2 ? m - 3 : m + 9
-  const doy: i64 = (153 * mp + 2) / 5 + d - 1
-  const doe: i64 = yoe * 365 + yoe / 4 - yoe / 100 + doy
-  return era * 146097 + doe - 719468
+/** `a - b`; both are within ±4 × 10^15 wherever it is called, so under 2^62. */
+const tzifSub = (a: i64, b: i64): i64 => {
+  if ((a << 1) >> 1 === a && (b << 1) >> 1 === b) {
+    return ((a << 1) >> 1) - ((b << 1) >> 1)
+  }
+  return a
 }
 
-/** The year the epoch day `days` falls in (Hinnant's `civil_from_days`). */
-const tzifYearOfDays = (days: i64): i64 => {
-  const z: i64 = days + 719468
-  const era: i64 = tzifFloorDiv(z, 146097)
-  const doe: i64 = z - era * 146097
-  const yoe: i64 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
-  const doy: i64 = doe - (365 * yoe + yoe / 4 - yoe / 100)
-  const mp: i64 = (5 * doy + 2) / 153
-  return yoe + era * 400 + (mp >= 10 ? 1 : 0)
+/** `xs[i]`, or 0 when `i` is outside `xs`. */
+const tzifAt = (xs: i64[], i: i32): i64 => (i >= 0 && i < toI32(xs.length) ? xs[i] : 0)
+
+/** `t` clamped to Temporal's range of instants. */
+const tzifClamp = (t: i64): i64 => {
+  if (t < TZIF_MIN_SECOND) {
+    return TZIF_MIN_SECOND
+  }
+  if (t > TZIF_MAX_SECOND) {
+    return TZIF_MAX_SECOND
+  }
+  return t
 }
 
-/** The days in month `m` of year `y`. */
-const tzifMonthDays = (y: i64, m: i64): i64 => {
+// Days count from 400,000 years (1,000 eras of 146,097 days) before
+// 0000-03-01, and years from 400,000 years before 0, so every term below is
+// nonnegative and the divisions need no floor. Day 146,816,468 is
+// 1970-01-01: those eras' days plus the 719,468 from 0000-03-01. Temporal's
+// instants fall between days 45,000,000 and 248,000,000 and its years between
+// 126,000 and 674,000 here, so the tests that narrow them are never false.
+
+/** Whether shifted year `ys` is a leap year; 400,000 is a multiple of 400. */
+const tzifIsLeap = (ys: i32): boolean => (ys % 4 === 0 && ys % 100 !== 0) || ys % 400 === 0
+
+/** The shifted day of the first of March-based year `y`'s month `mp`, 0 being March (Hinnant's `days_from_civil`). */
+const tzifDayCore = (y: i32, mp: i32): integer<0, 300000000> => {
+  const yy: integer<0, 800000> = y >= 0 && y <= 800000 ? y : 0
+  const mm: integer<0, 11> = mp >= 0 && mp <= 11 ? mp : 0
+  const eraRaw: i32 = yy / 400
+  const yoeRaw: i32 = yy % 400
+  // Never false, here and in the functions below: the narrowing only tells
+  // the compiler what the division already guarantees.
+  const era: integer<0, 2000> = eraRaw >= 0 && eraRaw <= 2000 ? eraRaw : 0
+  const yoe: integer<0, 399> = yoeRaw >= 0 && yoeRaw <= 399 ? yoeRaw : 0
+  const day: i32 = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + (153 * mm + 2) / 5
+  return day >= 0 && day <= 300000000 ? day : 0
+}
+
+/** The shifted day of the first of month `m` (1 is January) in shifted year `ys`. */
+const tzifDayOfMonth = (ys: i32, m: i32): integer<0, 300000000> => {
+  const y: integer<0, 800000> = ys >= 0 && ys <= 800000 ? ys : 0
+  const mm: integer<0, 12> = m >= 0 && m <= 12 ? m : 0
+  return mm <= 2 ? tzifDayCore(y - 1, mm + 9) : tzifDayCore(y, mm - 3)
+}
+
+/** The shifted year shifted day `z` falls in (Hinnant's `civil_from_days`). */
+const tzifYearOfDay = (z: i32): integer<0, 800000> => {
+  const zz: integer<0, 300000000> = z >= 0 && z <= 300000000 ? z : 0
+  const eraRaw: i32 = zz / 146097
+  const doeRaw: i32 = zz % 146097
+  const era: integer<0, 2054> = eraRaw >= 0 && eraRaw <= 2054 ? eraRaw : 0
+  const doe: integer<0, 146096> = doeRaw >= 0 && doeRaw <= 146096 ? doeRaw : 0
+  const yoeRaw: i32 = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+  const yoe: integer<0, 399> = yoeRaw >= 0 && yoeRaw <= 399 ? yoeRaw : 0
+  const doyRaw: i32 = doe - (365 * yoe + yoe / 4 - yoe / 100)
+  const doy: integer<0, 365> = doyRaw >= 0 && doyRaw <= 365 ? doyRaw : 0
+  const carry: integer<0, 1> = (5 * doy + 2) / 153 >= 10 ? 1 : 0
+  const y: i32 = era * 400 + yoe + carry
+  return y >= 0 && y <= 800000 ? y : 0
+}
+
+/** The shifted day instant `t` falls in. */
+const tzifDayOfInstant = (t: i64): integer<0, 300000000> => {
+  if (t < -8726400000000 || t > 8726400000000) {
+    return 0
+  }
+  // Truncating division, then one day back for a negative remainder: the floor.
+  const q: i64 = t / 86400
+  const back: integer<0, 1> = t % 86400 < 0 ? 1 : 0
+  const days: i32 = toI32(q)
+  if (days < -101000000 || days > 101000000) {
+    return 0
+  }
+  const day: i32 = days + 146816468 - back
+  return day >= 0 && day <= 300000000 ? day : 0
+}
+
+/** The days in month `m` of shifted year `ys`. */
+const tzifMonthDays = (ys: i32, m: i32): integer<28, 31> => {
   if (m === 2) {
-    return tzifIsLeap(y) ? 29 : 28
+    return tzifIsLeap(ys) ? 29 : 28
   }
   return m === 4 || m === 6 || m === 9 || m === 11 ? 30 : 31
 }
-
-/** `t` clamped to Temporal's range of instants. */
-const tzifClamp = (t: i64): i64 =>
-  t < TZIF_MIN_SECOND ? TZIF_MIN_SECOND : t > TZIF_MAX_SECOND ? TZIF_MAX_SECOND : t
 
 /**
  * One date of a POSIX TZ rule (RFC 9636 §3.3, POSIX `TZ`'s `date[/time]`):
@@ -99,12 +162,15 @@ class TzifRuleDate {
   /** 0 for `Jn`, 1 for `n`, 2 for `Mm.w.d`. */
   kind: i32
   /** `n` for `Jn` and `n`, the month `m` for `Mm.w.d`. */
-  a: i64
+  a: i32
   /** The week `w` of `Mm.w.d` (5 is the last). */
-  w: i64
+  w: i32
   /** The weekday `d` of `Mm.w.d` (0 is Sunday). */
-  d: i64
-  /** The local time of day, in seconds; may be negative or past a day in version 3. */
+  d: i32
+  /**
+   * The local time of day, in seconds, plus 604,799 (167:59:59, the most a
+   * version 3 time may be either side of midnight), so it is never negative.
+   */
   time: i64
 
   /**
@@ -113,9 +179,9 @@ class TzifRuleDate {
    * @param a `n`, or the month.
    * @param w The week.
    * @param d The weekday.
-   * @param time The local time of day, in seconds.
+   * @param time The local time of day, in seconds, plus 604,799.
    */
-  constructor(kind: i32, a: i64, w: i64, d: i64, time: i64) {
+  constructor(kind: i32, a: i32, w: i32, d: i32, time: i64) {
     this.kind = kind
     this.a = a
     this.w = w
@@ -124,24 +190,58 @@ class TzifRuleDate {
   }
 }
 
-/** The epoch day in year `y` that rule date `r` names. */
-const tzifRuleDay = (r: TzifRuleDate, y: i64): i64 => {
-  const jan1: i64 = tzifDaysFromCivil(y, 1, 1)
+/**
+ * The shifted day in shifted year `ys` that rule date `r` names. The parser
+ * keeps `n` within 0..365, the month within 1..12, the week within 1..5 and
+ * the weekday within 0..6.
+ */
+const tzifRuleDay = (r: TzifRuleDate, ys: i32): integer<0, 300001000> => {
+  const ra: i32 = r.a
+  const a: integer<0, 365> = ra >= 0 && ra <= 365 ? ra : 0
+  const jan1: integer<0, 300000000> = tzifDayOfMonth(ys, 1)
   if (r.kind === 0) {
-    return jan1 + r.a - 1 + (r.a >= 60 && tzifIsLeap(y) ? 1 : 0)
+    // `Jn` counts 1..365 and never names 29 February.
+    const leapDay: integer<0, 1> = a >= 60 && tzifIsLeap(ys) ? 1 : 0
+    const julian: i32 = jan1 + a - 1 + leapDay
+    return julian >= 0 && julian <= 300001000 ? julian : 0
   }
   if (r.kind === 1) {
-    return jan1 + r.a
+    const zero: i32 = jan1 + a
+    return zero >= 0 && zero <= 300001000 ? zero : 0
   }
-  const first: i64 = tzifDaysFromCivil(y, r.a, 1)
-  // 1970-01-01 was a Thursday, weekday 4.
-  const weekday: i64 = (((first + 4) % 7) + 7) % 7
-  let day: i64 = first + ((r.d - weekday + 7) % 7) + (r.w - 1) * 7
-  const last: i64 = first + tzifMonthDays(y, r.a) - 1
-  while (day > last) {
-    day -= 7
+  const rw: i32 = r.w
+  const rd: i32 = r.d
+  const m: integer<0, 12> = ra >= 0 && ra <= 12 ? ra : 0
+  const w: integer<0, 5> = rw >= 0 && rw <= 5 ? rw : 0
+  const d: integer<0, 6> = rd >= 0 && rd <= 6 ? rd : 0
+  const first: integer<0, 300000000> = tzifDayOfMonth(ys, m)
+  // Day 146,816,468, 1970-01-01, was a Thursday, weekday 4.
+  const wd: i32 = (first + 3) % 7
+  const weekday: integer<0, 6> = wd >= 0 && wd <= 6 ? wd : 0
+  const nthRaw: i32 = ((d - weekday + 7) % 7) + w * 7 - 7
+  // The parser keeps the week at least 1, so this is never false either.
+  const nth: integer<0, 34> = nthRaw >= 0 && nthRaw <= 34 ? nthRaw : 0
+  const back: integer<0, 7> = nth >= tzifMonthDays(ys, m) ? 7 : 0
+  const day: i32 = first + nth - back
+  return day >= 0 && day <= 300001000 ? day : 0
+}
+
+/**
+ * The UTC instant of rule date `r` in shifted year `ys`, whose local time runs
+ * at offset `off`. The parser keeps the offset within the RFC's range.
+ */
+const tzifRuleInstant = (r: TzifRuleDate, ys: i32, off: i64): i64 => {
+  const day: i64 = toI64(tzifRuleDay(r, ys))
+  const rt: i64 = r.time
+  const time: i64 = rt >= 0 && rt <= 1209598 ? rt : 0
+  const shifted: i64 = off <= 93599 ? off + 89999 : 0
+  const o: i64 = shifted >= 0 && shifted <= 183598 ? shifted : 0
+  // 12,684,943,350,000 is day 146,816,468's 12,684,942,835,200 seconds, plus
+  // the 604,799 added to the time, less the 89,999 added to the offset.
+  if (day < 0 || day > 300001000 || time < 0 || time > 1209598 || o < 0 || o > 183598) {
+    return 0
   }
-  return day
+  return day * 86400 + time - o - 12684943350000
 }
 
 /** A POSIX TZ string's rule (RFC 9636 §3.3): standard time, and daylight time between two dates. */
@@ -174,13 +274,11 @@ class TzifRule {
   }
 }
 
-/** The UTC instant daylight time starts in year `y`. */
-const tzifRuleStart = (rule: TzifRule, y: i64): i64 =>
-  tzifRuleDay(rule.start, y) * TZIF_DAY + rule.start.time - rule.stdOff
+/** The UTC instant daylight time starts in shifted year `ys`. */
+const tzifRuleStart = (rule: TzifRule, ys: i32): i64 => tzifRuleInstant(rule.start, ys, rule.stdOff)
 
-/** The UTC instant daylight time ends in year `y`. */
-const tzifRuleEnd = (rule: TzifRule, y: i64): i64 =>
-  tzifRuleDay(rule.end, y) * TZIF_DAY + rule.end.time - rule.dstOff
+/** The UTC instant daylight time ends in shifted year `ys`. */
+const tzifRuleEnd = (rule: TzifRule, ys: i32): i64 => tzifRuleInstant(rule.end, ys, rule.dstOff)
 
 /**
  * Whether daylight time is in effect at `t`: the last start or end at or
@@ -189,12 +287,12 @@ const tzifRuleEnd = (rule: TzifRule, y: i64): i64 =>
  * (`J365/25` against `0/0`) is daylight time all year.
  */
 const tzifRuleIsDst = (rule: TzifRule, t: i64): boolean => {
-  const y: i64 = tzifYearOfDays(tzifFloorDiv(t, TZIF_DAY))
-  let best: i64 = TZIF_MIN_SECOND * 2
+  const ys: integer<0, 800000> = tzifYearOfDay(tzifDayOfInstant(t))
+  let best: i64 = -9000000000000000
   let dst: boolean = false
-  for (let yy: i64 = y - 1; yy <= y + 1; yy += 1) {
-    const s: i64 = tzifRuleStart(rule, yy)
-    const e: i64 = tzifRuleEnd(rule, yy)
+  for (let k: i32 = 0; k < 3; k += 1) {
+    const s: i64 = tzifRuleStart(rule, ys + k - 1)
+    const e: i64 = tzifRuleEnd(rule, ys + k - 1)
     if (s !== e) {
       if (s <= t && s >= best) {
         best = s
@@ -239,7 +337,18 @@ class TzifCursor {
 }
 
 /** The byte at the cursor, or 0 at the end. */
-const tzifPeek = (c: TzifCursor): i32 => (c.at < toI32(c.text.length) ? toI32(c.text[c.at]) : 0)
+const tzifPeek = (c: TzifCursor): integer<0, 255> => {
+  const at: i32 = c.at
+  return at >= 0 && at < toI32(c.text.length) ? toI32(c.text[at]) : 0
+}
+
+/** Moves the cursor past one byte, unless it is at the end. */
+const tzifStep = (c: TzifCursor): void => {
+  const at: i32 = c.at
+  if (at >= 0 && at < toI32(c.text.length)) {
+    c.at = at + 1
+  }
+}
 
 /** Whether `b` is an ASCII letter. */
 const tzifIsAlpha = (b: i32): boolean => (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
@@ -247,73 +356,84 @@ const tzifIsAlpha = (b: i32): boolean => (b >= 65 && b <= 90) || (b >= 97 && b <
 /** Whether `b` is an ASCII digit. */
 const tzifIsDigit = (b: i32): boolean => b >= 48 && b <= 57
 
-/** Reads a designation, `<...>` or three or more letters: whether there was one. */
-const tzifReadName = (c: TzifCursor): boolean => {
-  const from: i32 = c.at
-  if (tzifPeek(c) === 60) {
-    c.at += 1
-    const inner: i32 = c.at
-    let b: i32 = tzifPeek(c)
-    while (tzifIsAlpha(b) || tzifIsDigit(b) || b === 43 || b === 45) {
-      c.at += 1
-      b = tzifPeek(c)
+/** Steps over the bytes `quoted` allows (`<...>`'s inner ones, or letters), answering how many. */
+const tzifSkipName = (c: TzifCursor, quoted: boolean): i32 => {
+  let count: i32 = 0
+  // A footer is at most 255 bytes, so the loop ends on a byte that stops it.
+  for (let i: i32 = 0; i < 256; i += 1) {
+    const b: i32 = tzifPeek(c)
+    if (!(tzifIsAlpha(b) || (quoted && (tzifIsDigit(b) || b === 43 || b === 45)))) {
+      return count
     }
-    if (b !== 62 || c.at - inner < 3) {
-      return false
-    }
-    c.at += 1
-    return true
+    tzifStep(c)
+    count = i + 1
   }
-  while (tzifIsAlpha(tzifPeek(c))) {
-    c.at += 1
-  }
-  return c.at - from >= 3
+  return count
 }
 
-/** Reads one to `most` digits as a number, or -1 when there is none. */
-const tzifReadNumber = (c: TzifCursor, most: i32): i64 => {
-  let n: i64 = 0
-  let count: i32 = 0
-  while (count < most && tzifIsDigit(tzifPeek(c))) {
-    n = n * 10 + toI64(tzifPeek(c) - 48)
-    c.at += 1
-    count += 1
+/** Reads a designation, `<...>` or three or more letters: whether there was one. */
+const tzifReadName = (c: TzifCursor): boolean => {
+  if (tzifPeek(c) !== 60) {
+    return tzifSkipName(c, false) >= 3
   }
-  return count === 0 ? -1 : n
+  tzifStep(c)
+  if (tzifSkipName(c, true) < 3 || tzifPeek(c) !== 62) {
+    return false
+  }
+  tzifStep(c)
+  return true
+}
+
+/** Reads one to `most` (at most 3) digits as a number, or -1 when there is none. */
+const tzifReadNumber = (c: TzifCursor, most: i32): i64 => {
+  let n: i32 = -1
+  for (let i: i32 = 0; i < most && i < 3; i += 1) {
+    const b: i32 = tzifPeek(c)
+    if (!tzifIsDigit(b)) {
+      return toI64(n)
+    }
+    tzifStep(c)
+    const v: integer<0, 99> = n >= 0 && n <= 99 ? n : 0
+    n = v * 10 + b - 48
+  }
+  return toI64(n)
 }
 
 /**
- * Reads `hh[:mm[:ss]]` with hours at most `maxHours`, as seconds, or -1 when
- * it is malformed.
+ * Reads `hh[:mm[:ss]]` with hours at most `maxHours` (at most 167), as
+ * seconds, or -1 when it is malformed.
  */
 const tzifReadClock = (c: TzifCursor, maxHours: i64): i64 => {
   const h: i64 = tzifReadNumber(c, 3)
-  if (h < 0 || h > maxHours) {
+  if (h < 0 || h > maxHours || h > 167) {
     return -1
   }
-  let s: i64 = h * 3600
-  for (let part: i64 = 60; part >= 1 && tzifPeek(c) === 58; part = part / 60) {
-    c.at += 1
-    const v: i64 = tzifReadNumber(c, 2)
-    if (v < 0 || v > 59) {
-      return -1
-    }
-    s += v * part
+  if (tzifPeek(c) !== 58) {
+    return h * 3600
   }
-  return s
+  tzifStep(c)
+  const m: i64 = tzifReadNumber(c, 2)
+  if (m < 0 || m > 59) {
+    return -1
+  }
+  if (tzifPeek(c) !== 58) {
+    return h * 3600 + m * 60
+  }
+  tzifStep(c)
+  const s: i64 = tzifReadNumber(c, 2)
+  if (s < 0 || s > 59) {
+    return -1
+  }
+  return h * 3600 + m * 60 + s
 }
 
-/** Reads a sign, answering -1 for `-`, 1 for `+` or none. */
-const tzifReadSign = (c: TzifCursor): i64 => {
+/** Reads a sign: whether it was `-`. */
+const tzifReadMinus = (c: TzifCursor): boolean => {
   const b: i32 = tzifPeek(c)
-  if (b === 45) {
-    c.at += 1
-    return -1
+  if (b === 45 || b === 43) {
+    tzifStep(c)
   }
-  if (b === 43) {
-    c.at += 1
-  }
-  return 1
+  return b === 45
 }
 
 /** Whether the cursor stands on the start of a signed clock: a sign or a digit. */
@@ -328,9 +448,12 @@ const tzifAtClock = (c: TzifCursor): boolean => {
  * `TZIF_MAX_UTOFF` when it is malformed.
  */
 const tzifReadOffset = (c: TzifCursor): i64 => {
-  const sign: i64 = tzifReadSign(c)
+  const minus: boolean = tzifReadMinus(c)
   const s: i64 = tzifReadClock(c, 24)
-  return s < 0 ? TZIF_MAX_UTOFF + 1 : -sign * s
+  if (s < 0 || s > 89999) {
+    return TZIF_MAX_UTOFF + 1
+  }
+  return minus ? s : 0 - s
 }
 
 /** Reads `date[/time]`, or answers `null` when it is malformed. */
@@ -341,25 +464,25 @@ const tzifReadRuleDate = (c: TzifCursor): TzifRuleDate | null => {
   let d: i64 = 0
   const b: i32 = tzifPeek(c)
   if (b === 74) {
-    c.at += 1
+    tzifStep(c)
     kind = 0
     a = tzifReadNumber(c, 3)
     if (a < 1 || a > 365) {
       return null
     }
   } else if (b === 77) {
-    c.at += 1
+    tzifStep(c)
     kind = 2
     a = tzifReadNumber(c, 2)
     if (a < 1 || a > 12 || tzifPeek(c) !== 46) {
       return null
     }
-    c.at += 1
+    tzifStep(c)
     w = tzifReadNumber(c, 1)
     if (w < 1 || w > 5 || tzifPeek(c) !== 46) {
       return null
     }
-    c.at += 1
+    tzifStep(c)
     d = tzifReadNumber(c, 1)
     if (d < 0 || d > 6) {
       return null
@@ -370,19 +493,21 @@ const tzifReadRuleDate = (c: TzifCursor): TzifRuleDate | null => {
       return null
     }
   }
-  let time: i64 = 7200
-  if (tzifPeek(c) === 47) {
-    c.at += 1
-    // RFC 9636 §3.3.1: version 3 lets the hours run -167..167.
-    const v3: boolean = c.version >= 3
-    const sign: i64 = v3 ? tzifReadSign(c) : 1
-    const s: i64 = tzifReadClock(c, v3 ? 167 : 24)
-    if (s < 0) {
-      return null
-    }
-    time = sign * s
+  const at: TzifRuleDate = new TzifRuleDate(kind, toI32(a), toI32(w), toI32(d), 611999)
+  if (tzifPeek(c) !== 47) {
+    // The default time is 02:00:00, 7,200 seconds.
+    return at
   }
-  return new TzifRuleDate(kind, a, w, d, time)
+  tzifStep(c)
+  // RFC 9636 §3.3.1: version 3 lets the hours run -167..167.
+  const v3: boolean = c.version >= 3
+  const minus: boolean = v3 && tzifReadMinus(c)
+  const s: i64 = tzifReadClock(c, v3 ? 167 : 24)
+  if (s < 0 || s > 604799) {
+    return null
+  }
+  at.time = minus ? 604799 - s : 604799 + s
+  return at
 }
 
 /**
@@ -396,7 +521,7 @@ const tzifParseRule = (text: u8[], version: i32): TzifRule | null => {
     return null
   }
   const stdOff: i64 = tzifReadOffset(c)
-  if (stdOff < TZIF_MIN_UTOFF || stdOff > TZIF_MAX_UTOFF) {
+  if (stdOff < TZIF_MIN_UTOFF || stdOff > 93599) {
     return null
   }
   const none: TzifRuleDate = new TzifRuleDate(1, 0, 0, 0, 0)
@@ -406,19 +531,16 @@ const tzifParseRule = (text: u8[], version: i32): TzifRule | null => {
   if (!tzifReadName(c)) {
     return null
   }
-  let dstOff: i64 = stdOff + 3600
-  if (tzifAtClock(c)) {
-    dstOff = tzifReadOffset(c)
-  }
+  const dstOff: i64 = tzifAtClock(c) ? tzifReadOffset(c) : stdOff + 3600
   if (dstOff < TZIF_MIN_UTOFF || dstOff > TZIF_MAX_UTOFF || tzifPeek(c) !== 44) {
     return null
   }
-  c.at += 1
+  tzifStep(c)
   const start: TzifRuleDate | null = tzifReadRuleDate(c)
   if (start === null || tzifPeek(c) !== 44) {
     return null
   }
-  c.at += 1
+  tzifStep(c)
   const end: TzifRuleDate | null = tzifReadRuleDate(c)
   if (end === null || c.at !== toI32(text.length)) {
     return null
@@ -439,11 +561,11 @@ const tzifRuleChange = (rule: TzifRule, t: i64, forward: boolean): i64 => {
   // or daylight time all year); sixteen events, eight years, pass any run of
   // those a rule can make, and bound the loop.
   for (let step: i32 = 0; step < 16; step += 1) {
-    const y: i64 = tzifYearOfDays(tzifFloorDiv(at, TZIF_DAY))
+    const ys: integer<0, 800000> = tzifYearOfDay(tzifDayOfInstant(at))
     let best: i64 = at
-    for (let yy: i64 = y - 1; yy <= y + 1; yy += 1) {
-      const s: i64 = tzifRuleStart(rule, yy)
-      const e: i64 = tzifRuleEnd(rule, yy)
+    for (let k: i32 = 0; k < 3; k += 1) {
+      const s: i64 = tzifRuleStart(rule, ys + k - 1)
+      const e: i64 = tzifRuleEnd(rule, ys + k - 1)
       if (forward) {
         best = s > at && (best === at || s < best) ? s : best
         best = e > at && (best === at || e < best) ? e : best
@@ -455,7 +577,7 @@ const tzifRuleChange = (rule: TzifRule, t: i64, forward: boolean): i64 => {
     if (best === at) {
       return t
     }
-    if (tzifRuleOffset(rule, best) !== tzifRuleOffset(rule, best - 1)) {
+    if (tzifRuleOffset(rule, best) !== tzifRuleOffset(rule, tzifSub(best, 1))) {
       return best
     }
     at = best
@@ -501,18 +623,7 @@ export class TzifZone {
    * @returns The count, 0 to the number of transitions.
    */
   countUpTo(t: i64): i32 {
-    let lo: i32 = 0
-    let hi: i32 = toI32(this.times.length)
-    // times[0..lo) <= t < times[hi..)
-    while (lo < hi) {
-      const mid: i32 = lo + (hi - lo) / 2
-      if (this.times[mid] <= t) {
-        lo = mid + 1
-      } else {
-        hi = mid
-      }
-    }
-    return lo
+    return tzifCountUpTo(this.times, t)
   }
 
   /**
@@ -522,13 +633,12 @@ export class TzifZone {
    */
   offsetAt(t: i64): i64 {
     const at: i64 = tzifClamp(t)
-    const n: i32 = toI32(this.times.length)
-    const k: i32 = this.countUpTo(at)
+    const k: integer<0, 1048576> = tzifCountUpTo(this.times, at)
     const rule: TzifRule | null = this.rule
-    if (k === n && rule !== null) {
+    if (k === toI32(this.times.length) && rule !== null) {
       return tzifRuleOffset(rule, at)
     }
-    return k === 0 ? this.initial : this.offsets[k - 1]
+    return k === 0 ? this.initial : tzifAt(this.offsets, k - 1)
   }
 
   /**
@@ -537,7 +647,8 @@ export class TzifZone {
    * @returns Whether `offsetAt(when - 1)` and `offsetAt(when)` differ.
    */
   changesAt(when: i64): boolean {
-    return this.offsetAt(when) !== this.offsetAt(when - 1)
+    const at: i64 = tzifClamp(when)
+    return this.offsetAt(at) !== this.offsetAt(tzifSub(at, 1))
   }
 
   /**
@@ -548,17 +659,19 @@ export class TzifZone {
    */
   nextTransition(t: i64): i64 {
     const at: i64 = tzifClamp(t)
-    const n: i32 = toI32(this.times.length)
-    for (let i: i32 = this.countUpTo(at); i < n; i += 1) {
-      if (this.changesAt(this.times[i])) {
-        return this.times[i]
+    const n: integer<0, 1048576> = tzifCount(this.times)
+    for (let i: i32 = tzifCountUpTo(this.times, at); i < n; i += 1) {
+      const when: i64 = tzifAt(this.times, i)
+      if (this.changesAt(when)) {
+        return when
       }
     }
     const rule: TzifRule | null = this.rule
     if (rule === null) {
       return at
     }
-    const from: i64 = n > 0 && this.times[n - 1] > at ? this.times[n - 1] : at
+    const last: i64 = n > 0 ? tzifAt(this.times, n - 1) : at
+    const from: i64 = last > at ? last : at
     const next: i64 = tzifRuleChange(rule, from, true)
     return next === from || next > TZIF_MAX_SECOND ? at : next
   }
@@ -572,17 +685,20 @@ export class TzifZone {
    */
   previousTransition(t: i64): i64 {
     const at: i64 = tzifClamp(t)
-    const n: i32 = toI32(this.times.length)
+    const n: integer<0, 1048576> = tzifCount(this.times)
     const rule: TzifRule | null = this.rule
-    if (rule !== null && (n === 0 || at > this.times[n - 1])) {
-      const back: i64 = tzifRuleChange(rule, at + 1, false)
-      if (back !== at + 1 && back >= TZIF_MIN_SECOND && (n === 0 || back > this.times[n - 1])) {
+    const last: i64 = n > 0 ? tzifAt(this.times, n - 1) : TZIF_MIN_SECOND
+    if (rule !== null && (n === 0 || at > last)) {
+      const after: i64 = tzifAdd(at, 1)
+      const back: i64 = tzifRuleChange(rule, after, false)
+      if (back !== after && back >= TZIF_MIN_SECOND && (n === 0 || back > last)) {
         return back
       }
     }
-    for (let i: i32 = this.countUpTo(at) - 1; i >= 0; i -= 1) {
-      if (this.changesAt(this.times[i])) {
-        return this.times[i]
+    for (let i: i32 = tzifCountUpTo(this.times, at) - 1; i >= 0; i -= 1) {
+      const when: i64 = tzifAt(this.times, i)
+      if (this.changesAt(when)) {
+        return when
       }
     }
     return at
@@ -597,116 +713,190 @@ export class TzifZone {
    */
   candidates(local: i64): i64[] {
     const out: i64[] = []
-    const hi: i64 = tzifClamp(local + TZIF_WINDOW)
-    let from: i64 = tzifClamp(local - TZIF_WINDOW)
+    const wall: i64 = tzifClamp(local)
+    const hi: i64 = tzifClamp(tzifAdd(wall, TZIF_WINDOW))
+    let from: i64 = tzifClamp(tzifSub(wall, TZIF_WINDOW))
     // One pass per stretch of constant offset: a stretch holds at most one
     // instant `local - o` for its `o`, and the window's changes bound the loop.
     while (from <= hi) {
       const o: i64 = this.offsetAt(from)
       const next: i64 = this.nextTransition(from)
-      const until: i64 = next > from && next <= hi ? next - 1 : hi
-      const instant: i64 = local - o
+      const until: i64 = next > from && next <= hi ? tzifSub(next, 1) : hi
+      const instant: i64 = tzifSub(wall, o)
       if (instant >= from && instant <= until) {
         out.push(o)
       }
-      from = until + 1
+      from = tzifAdd(until, 1)
     }
     return out
   }
 }
 
+/** How many entries `xs` has; a zone has at most 1,048,576 transitions. */
+const tzifCount = (xs: i64[]): integer<0, 1048576> => {
+  const n: i32 = toI32(xs.length)
+  return n >= 0 && n <= 1048576 ? n : 0
+}
+
+/** How many of rising `times` are at or before `t`. */
+const tzifCountUpTo = (times: i64[], t: i64): integer<0, 1048576> => {
+  let lo: integer<0, 1048576> = 0
+  let hi: integer<0, 1048576> = tzifCount(times)
+  // times[0..lo) <= t < times[hi..)
+  while (lo < hi) {
+    const mid: i32 = lo + (hi - lo) / 2
+    const up: i32 = mid + 1
+    if (tzifAt(times, mid) <= t) {
+      lo = up >= 0 && up <= 1048576 ? up : 0
+    } else {
+      hi = mid >= 0 && mid <= 1048576 ? mid : 0
+    }
+  }
+  return lo
+}
+
+/** The byte at `b[at]`, or 0 past either end. */
+const tzifByte = (b: u8[], at: i32): integer<0, 255> => (at >= 0 && at < toI32(b.length) ? toI32(b[at]) : 0)
+
 /** A big-endian u32 at `b[at]`. */
-const tzifBe32 = (b: u8[], at: i32): u32 =>
-  (toU32(b[at]) << 24) | (toU32(b[at + 1]) << 16) | (toU32(b[at + 2]) << 8) | toU32(b[at + 3])
+const tzifBe32 = (b: u8[], at: i32): u32 => {
+  const p: integer<0, 1048576> = at >= 0 && at <= 1048576 ? at : 0
+  return (
+    (toU32(tzifByte(b, p)) << 24) |
+    (toU32(tzifByte(b, p + 1)) << 16) |
+    (toU32(tzifByte(b, p + 2)) << 8) |
+    toU32(tzifByte(b, p + 3))
+  )
+}
 
 /** A big-endian signed 32-bit integer at `b[at]`. */
 const tzifBeI32 = (b: u8[], at: i32): i64 => {
   const u: i64 = toI64(tzifBe32(b, at))
-  return u >= 2147483648 ? u - 4294967296 : u
+  return u >= 2147483648 && u <= 4294967295 ? u - 4294967296 : u
 }
 
 /** A big-endian signed 64-bit integer at `b[at]`. */
 const tzifBeI64 = (b: u8[], at: i32): i64 => {
-  const hi: u64 = toU64(tzifBe32(b, at))
-  const lo: u64 = toU64(tzifBe32(b, at + 4))
+  const p: integer<0, 1048576> = at >= 0 && at <= 1048576 ? at : 0
+  const hi: u64 = toU64(tzifBe32(b, p))
+  const lo: u64 = toU64(tzifBe32(b, p + 4))
   return toI64((hi << 32) | lo)
 }
 
-/** A TZif header's six counts, and where its data block starts. */
+/** A big-endian signed time of `size` bytes, 4 or 8, at `b[at]`. */
+const tzifTime = (b: u8[], at: i32, size: i32): i64 => (size === 4 ? tzifBeI32(b, at) : tzifBeI64(b, at))
+
+/** A TZif header's six counts, and where its data block starts and ends. */
 class TzifHeader {
   /** The UT/local indicator count. */
-  isutcnt: i64
+  isutcnt: i32
   /** The standard/wall indicator count. */
-  isstdcnt: i64
+  isstdcnt: i32
   /** The leap-second record count. */
-  leapcnt: i64
+  leapcnt: i32
   /** The transition count. */
-  timecnt: i64
+  timecnt: i32
   /** The local time type count. */
-  typecnt: i64
+  typecnt: i32
   /** The designation bytes' count. */
-  charcnt: i64
+  charcnt: i32
   /** The offset of the data block. */
   data: i32
-  /** The length of the data block for `timeSize`-byte times. */
-  length: i64
+  /** The offset just past the data block. */
+  end: i32
 
   /**
-   * The header at `b[at]`.
-   * @param b The file.
-   * @param at The header's offset.
-   * @param timeSize 4 for the version 1 block, 8 for the version 2 one.
+   * A header; `tzifReadHeader` has checked every count.
+   * @param isutcnt The UT/local indicator count.
+   * @param isstdcnt The standard/wall indicator count.
+   * @param leapcnt The leap-second record count.
+   * @param timecnt The transition count.
+   * @param typecnt The local time type count.
+   * @param charcnt The designation bytes' count.
+   * @param data The offset of the data block.
+   * @param end The offset just past it.
    */
-  constructor(b: u8[], at: i32, timeSize: i64) {
-    this.isutcnt = toI64(tzifBe32(b, at + 20))
-    this.isstdcnt = toI64(tzifBe32(b, at + 24))
-    this.leapcnt = toI64(tzifBe32(b, at + 28))
-    this.timecnt = toI64(tzifBe32(b, at + 32))
-    this.typecnt = toI64(tzifBe32(b, at + 36))
-    this.charcnt = toI64(tzifBe32(b, at + 40))
-    this.data = at + 44
-    this.length =
-      this.timecnt * (timeSize + 1) +
-      this.typecnt * 6 +
-      this.charcnt +
-      this.leapcnt * (timeSize + 4) +
-      this.isstdcnt +
-      this.isutcnt
+  constructor(
+    isutcnt: i32,
+    isstdcnt: i32,
+    leapcnt: i32,
+    timecnt: i32,
+    typecnt: i32,
+    charcnt: i32,
+    data: i32,
+    end: i32
+  ) {
+    this.isutcnt = isutcnt
+    this.isstdcnt = isstdcnt
+    this.leapcnt = leapcnt
+    this.timecnt = timecnt
+    this.typecnt = typecnt
+    this.charcnt = charcnt
+    this.data = data
+    this.end = end
   }
 }
 
 /**
- * The header at `b[at]`, or `null` when there is no room for it, its magic or
- * version is wrong, or its counts break RFC 9636 §3.1 or run past the file.
+ * The header at `b[at]` for `timeSize`-byte times, or `null` when there is no
+ * room for it, its magic or version is wrong, or its counts break RFC 9636
+ * §3.1 or run past the file.
  */
-const tzifReadHeader = (b: u8[], at: i32, timeSize: i64): TzifHeader | null => {
-  if (toI64(at) + 44 > toI64(b.length)) {
+const tzifReadHeader = (b: u8[], at: i32, timeSize: integer<4, 8>): TzifHeader | null => {
+  const n: i32 = toI32(b.length)
+  if (at < 0 || at > 1048576 || n < 0 || n > 1048576 || at + 44 > n) {
     return null
   }
-  if (b[at] !== toU8(84) || b[at + 1] !== toU8(90) || b[at + 2] !== toU8(105) || b[at + 3] !== toU8(102)) {
+  if (tzifByte(b, at) !== 84 || tzifByte(b, at + 1) !== 90 || tzifByte(b, at + 2) !== 105) {
     return null
   }
-  const v: u8 = b[at + 4]
-  if (v !== toU8(0) && v !== toU8(50) && v !== toU8(51) && v !== toU8(52)) {
+  const v: i32 = tzifByte(b, at + 4)
+  if (tzifByte(b, at + 3) !== 102 || (v !== 0 && v !== 50 && v !== 51 && v !== 52)) {
     return null
   }
-  const h: TzifHeader = new TzifHeader(b, at, timeSize)
-  if (h.typecnt < 1 || h.typecnt > toI64(TZIF_MAX_TYPES) || h.charcnt < 1) {
+  const isut: integer<-1, 1048576> = tzifCountAt(b, at + 20)
+  const isstd: integer<-1, 1048576> = tzifCountAt(b, at + 24)
+  const leap: integer<-1, 1048576> = tzifCountAt(b, at + 28)
+  const time: integer<-1, 1048576> = tzifCountAt(b, at + 32)
+  const type: integer<-1, 1048576> = tzifCountAt(b, at + 36)
+  const chars: integer<-1, 1048576> = tzifCountAt(b, at + 40)
+  // A count past the file's size cannot fit in it.
+  if (isut < 0 || isstd < 0 || leap < 0 || time < 0 || type < 0 || chars < 0) {
     return null
   }
-  if ((h.isutcnt !== 0 && h.isutcnt !== h.typecnt) || (h.isstdcnt !== 0 && h.isstdcnt !== h.typecnt)) {
+  if (type < 1 || type > 256 || chars < 1) {
     return null
   }
-  // Each count is under 2^32, so the length fits an i64 and is checked
-  // against what is left before any of it is read.
-  if (toI64(h.data) + h.length > toI64(b.length)) {
+  if ((isut !== 0 && isut !== type) || (isstd !== 0 && isstd !== type)) {
     return null
   }
-  return h
+  // Both indicator counts are 0 or `type`, at most 256 each.
+  const length: i32 = time * (timeSize + 1) + type * 6 + chars + leap * (timeSize + 4) + isstd + isut
+  const end: i32 = at + 44 + length
+  if (end > n) {
+    return null
+  }
+  return new TzifHeader(isut, isstd, leap, time, type, chars, at + 44, end)
 }
 
-/** The version byte at `b[at]` as 1..4. */
-const tzifVersion = (b: u8[], at: i32): i32 => (b[at + 4] === toU8(0) ? 1 : toI32(b[at + 4]) - 48)
+/** The version byte at `b[at + 4]` as 1..4; `tzifReadHeader` has checked it. */
+const tzifVersion = (b: u8[], at: i32): i32 => {
+  if (at < 0 || at > 1048576) {
+    return 0
+  }
+  const v: integer<0, 255> = tzifByte(b, at + 4)
+  return v === 0 ? 1 : v - 48
+}
+
+/** The header count at `b[at]`, or -1 past 1,048,576. */
+const tzifCountAt = (b: u8[], at: i32): integer<-1, 1048576> => {
+  const count: i64 = toI64(tzifBe32(b, at))
+  if (count > 1048576) {
+    return -1
+  }
+  const c: i32 = toI32(count)
+  return c >= 0 && c <= 1048576 ? c : -1
+}
 
 /**
  * Reads the data block of header `h`, with the version 2 file's `rule`, or
@@ -715,65 +905,68 @@ const tzifVersion = (b: u8[], at: i32): i32 => (b[at + 4] === toU8(0) ? 1 : toI3
 const tzifReadData = (
   b: u8[],
   h: TzifHeader,
-  timeSize: i32,
+  size: integer<4, 8>,
   version: i32,
   rule: TzifRule | null
 ): TzifZone | null => {
-  const timecnt: i32 = toI32(h.timecnt)
-  const typecnt: i32 = toI32(h.typecnt)
-  const charcnt: i32 = toI32(h.charcnt)
-  const leapcnt: i32 = toI32(h.leapcnt)
-  let p: i32 = h.data
-  const times: i64[] = new Array<i64>(timecnt)
+  const ht: i32 = h.timecnt
+  const hy: i32 = h.typecnt
+  const hc: i32 = h.charcnt
+  const hl: i32 = h.leapcnt
+  const hs: i32 = h.isstdcnt
+  const hu: i32 = h.isutcnt
+  const hd: i32 = h.data
+  // tzifReadHeader checked these and that the block fits in the file, so the
+  // narrowing never falls back.
+  const timecnt: integer<0, 1048576> = ht >= 0 && ht <= 1048576 ? ht : 0
+  const typecnt: integer<0, 256> = hy >= 0 && hy <= 256 ? hy : 0
+  const charcnt: integer<0, 1048576> = hc >= 0 && hc <= 1048576 ? hc : 0
+  const leapcnt: integer<0, 1048576> = hl >= 0 && hl <= 1048576 ? hl : 0
+  const stdcnt: integer<0, 256> = hs >= 0 && hs <= 256 ? hs : 0
+  const utcnt: integer<0, 256> = hu >= 0 && hu <= 256 ? hu : 0
+  const data: integer<0, 1048576> = hd >= 0 && hd <= 1048576 ? hd : 0
+  const index: i32 = data + timecnt * size
+  const types: i32 = index + timecnt
+  const chars: i32 = types + typecnt * 6
+  const leaps: i32 = chars + charcnt
+  const isstd: i32 = leaps + leapcnt * (size + 4)
+  const isut: i32 = isstd + stdcnt
+  const times: i64[] = []
+  let prev: i64 = 0
   for (let i: i32 = 0; i < timecnt; i += 1) {
-    times[i] = timeSize === 4 ? tzifBeI32(b, p) : tzifBeI64(b, p)
-    if (i > 0 && times[i] <= times[i - 1]) {
+    const t: i64 = tzifTime(b, data + i * size, size)
+    if (i > 0 && t <= prev) {
       return null
     }
-    p += timeSize
+    times.push(t)
+    prev = t
   }
-  const index: i32 = p
-  p += timecnt
-  const typeOff: i64[] = new Array<i64>(typecnt)
-  const types: i32 = p
+  const typeOff: i64[] = []
   for (let i: i32 = 0; i < typecnt; i += 1) {
-    const off: i64 = tzifBeI32(b, p)
-    const dst: u8 = b[p + 4]
-    const idx: i32 = toI32(b[p + 5])
-    if (
-      off < TZIF_MIN_UTOFF ||
-      off > TZIF_MAX_UTOFF ||
-      (dst !== toU8(0) && dst !== toU8(1)) ||
-      idx >= charcnt
-    ) {
-      return null
-    }
-    typeOff[i] = off
-    p += 6
-  }
-  const chars: i32 = p
-  if (b[chars + charcnt - 1] !== toU8(0)) {
-    return null
-  }
-  p += charcnt
-  for (let i: i32 = 0; i < typecnt; i += 1) {
+    const off: i64 = tzifBeI32(b, types + i * 6)
+    const dst: i32 = tzifByte(b, types + i * 6 + 4)
     // The designation runs to a NUL inside the block; the last byte is one.
-    const idx: i32 = toI32(b[types + i * 6 + 5])
-    if (idx > charcnt - 1) {
+    const idx: i32 = tzifByte(b, types + i * 6 + 5)
+    if (off < TZIF_MIN_UTOFF || off > TZIF_MAX_UTOFF || (dst !== 0 && dst !== 1) || idx >= charcnt) {
       return null
     }
+    typeOff.push(off)
+  }
+  if (tzifByte(b, leaps - 1) !== 0) {
+    return null
   }
   let prevCorr: i64 = 0
   let prevOcc: i64 = 0
   for (let i: i32 = 0; i < leapcnt; i += 1) {
-    const occ: i64 = timeSize === 4 ? tzifBeI32(b, p) : tzifBeI64(b, p)
-    const corr: i64 = tzifBeI32(b, p + timeSize)
+    const at: i32 = leaps + i * (size + 4)
+    const occ: i64 = tzifTime(b, at, size)
+    const corr: i64 = tzifBeI32(b, at + size)
     if (i === 0) {
       if (occ < 0 || (version < 4 && corr !== 1 && corr !== -1)) {
         return null
       }
     } else {
-      const diff: i64 = corr - prevCorr
+      const diff: i64 = tzifSub(corr, prevCorr)
       const expiry: boolean = version >= 4 && i === leapcnt - 1 && diff === 0
       if (occ <= prevOcc || (diff !== 1 && diff !== -1 && !expiry)) {
         return null
@@ -781,31 +974,27 @@ const tzifReadData = (
     }
     prevCorr = corr
     prevOcc = occ
-    p += timeSize + 4
   }
-  const isstd: i32 = p
-  p += toI32(h.isstdcnt)
-  for (let i: i32 = 0; i < toI32(h.isutcnt); i += 1) {
-    const ut: u8 = b[p + i]
-    const st: u8 = b[isstd + i]
-    if (ut > toU8(1) || (ut === toU8(1) && st !== toU8(1))) {
+  for (let i: i32 = 0; i < stdcnt; i += 1) {
+    if (tzifByte(b, isstd + i) > 1) {
       return null
     }
   }
-  for (let i: i32 = 0; i < toI32(h.isstdcnt); i += 1) {
-    if (b[isstd + i] > toU8(1)) {
+  for (let i: i32 = 0; i < utcnt; i += 1) {
+    const ut: i32 = tzifByte(b, isut + i)
+    if (ut > 1 || (ut === 1 && tzifByte(b, isstd + i) !== 1)) {
       return null
     }
   }
-  const offsets: i64[] = new Array<i64>(timecnt)
+  const offsets: i64[] = []
   for (let i: i32 = 0; i < timecnt; i += 1) {
-    const t: i32 = toI32(b[index + i])
+    const t: i32 = tzifByte(b, index + i)
     if (t >= typecnt) {
       return null
     }
-    offsets[i] = typeOff[t]
+    offsets.push(tzifAt(typeOff, t))
   }
-  return new TzifZone(version, times, offsets, typeOff[0], rule)
+  return new TzifZone(version, times, offsets, tzifAt(typeOff, 0), rule)
 }
 
 /**
@@ -815,7 +1004,8 @@ const tzifReadData = (
  * any rule of RFC 9636 §3 this module checks (the module's doc lists them).
  */
 export const tzifParse = (bytes: u8[]): TzifZone | null => {
-  if (toI64(bytes.length) > toI64(TZIF_MAX_BYTES)) {
+  const n: i32 = toI32(bytes.length)
+  if (n < 0 || n > TZIF_MAX_BYTES) {
     return null
   }
   const v1: TzifHeader | null = tzifReadHeader(bytes, 0, 4)
@@ -826,30 +1016,25 @@ export const tzifParse = (bytes: u8[]): TzifZone | null => {
   if (version === 1) {
     return tzifReadData(bytes, v1, 4, 1, null)
   }
-  const at: i32 = toI32(toI64(v1.data) + v1.length)
-  const v2: TzifHeader | null = tzifReadHeader(bytes, at, 8)
-  if (v2 === null || tzifVersion(bytes, at) !== version) {
+  const v2: TzifHeader | null = tzifReadHeader(bytes, v1.end, 8)
+  if (v2 === null || tzifVersion(bytes, v1.end) !== version) {
     return null
   }
   // The footer: a newline, the POSIX TZ string, a newline, and the file's end.
-  const f: i32 = toI32(toI64(v2.data) + v2.length)
-  const n: i32 = toI32(bytes.length)
-  if (
-    f >= n ||
-    bytes[f] !== toU8(10) ||
-    bytes[n - 1] !== toU8(10) ||
-    n - f - 2 > TZIF_MAX_FOOTER ||
-    n - f < 2
-  ) {
+  const f: i32 = v2.end
+  if (f < 0 || f > n - 2 || n - f - 2 > TZIF_MAX_FOOTER) {
     return null
   }
-  const text: u8[] = new Array<u8>(n - f - 2)
-  for (let i: i32 = 0; i < n - f - 2; i += 1) {
-    const c: u8 = bytes[f + 1 + i]
-    if (c === toU8(10) || c === toU8(0)) {
+  if (tzifByte(bytes, f) !== 10 || tzifByte(bytes, n - 1) !== 10) {
+    return null
+  }
+  const text: u8[] = []
+  for (let i: i32 = f + 1; i < n - 1; i += 1) {
+    const c: i32 = tzifByte(bytes, i)
+    if (c === 10 || c === 0) {
       return null
     }
-    text[i] = c
+    text.push(toU8(c))
   }
   let rule: TzifRule | null = null
   if (toI32(text.length) > 0) {
@@ -861,6 +1046,9 @@ export const tzifParse = (bytes: u8[]): TzifZone | null => {
   return tzifReadData(bytes, v2, 8, version, rule)
 }
 
+/** The byte at `s[i]`, or 0 past either end. */
+const tzifCharAt = (s: string, i: i32): i32 => (i >= 0 && i < toI32(s.length) ? s.charCodeAt(i) : 0)
+
 /**
  * The file a zone id names under the zoneinfo directory: `$TZDIR`, or
  * `/usr/share/zoneinfo` when it is unset.
@@ -871,20 +1059,23 @@ export const tzifParse = (bytes: u8[]): TzifZone | null => {
  */
 export const tzifPathFor = (id: string): string | null => {
   const n: i32 = toI32(id.length)
-  if (n === 0 || n > TZIF_MAX_ID) {
+  if (n <= 0 || n > 255) {
     return null
   }
-  let start: i32 = 0
+  let start: integer<0, 256> = 0
   for (let i: i32 = 0; i <= n; i += 1) {
-    const b: i32 = i < n ? id.charCodeAt(i) : 47
+    const b: i32 = i < n ? tzifCharAt(id, i) : 47
     if (b === 47) {
       const len: i32 = i - start
       const dots: boolean =
-        len <= 2 && (len === 0 || id.charCodeAt(start) === 46) && (len < 2 || id.charCodeAt(start + 1) === 46)
+        len <= 2 &&
+        (len === 0 || tzifCharAt(id, start) === 46) &&
+        (len < 2 || tzifCharAt(id, start + 1) === 46)
       if (dots) {
         return null
       }
-      start = i + 1
+      const next: i32 = i + 1
+      start = next >= 0 && next <= 256 ? next : 0
     } else if (!tzifIsAlpha(b) && !tzifIsDigit(b) && b !== 95 && b !== 43 && b !== 45 && b !== 46) {
       return null
     }
