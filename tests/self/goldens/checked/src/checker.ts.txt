@@ -1994,9 +1994,9 @@ function defaultFailureCode(program: CheckedProgram, node: Node): void -> @defau
   local -2:11 empty: Node[] (const)
   local -1:11 args: Node (const)
   callee -1:18 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee +1:7 CheckedProgram.newNode -> @CheckedProgram.newNode
-  local +5:14 child: Node (const)
-  callee +6:5 defaultFailureCode -> @defaultFailureCode
+  callee +0:36 CheckedProgram.newNode -> @CheckedProgram.newNode
+  local +3:14 child: Node (const)
+  callee +4:5 defaultFailureCode -> @defaultFailureCode
 function isFailureTypeName(name: string): boolean -> @isFailureTypeName
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
