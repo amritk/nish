@@ -101,6 +101,7 @@ import {
   routedBuiltinLocal,
   SORT_LOCAL,
   SORT_SPECIFIER,
+  stdModuleName,
 } from "./std-modules"
 import {
   AliasInfo,
@@ -542,12 +543,16 @@ export class Checker {
    * and of the functions those calls become under dotted locals no
    * declaration can take (`ERROR_NEW_LOCAL` and the rest). The scan is syntax, so a
    * `context` method of a class loads the module too; it costs nothing,
-   * because a template nothing instantiates emits nothing.
+   * because a template nothing instantiates emits nothing. The library itself
+   * imports nothing, even as the entry of another package (`nish
+   * std/failure.ts` from the repository), where `isFailure` does not hold of
+   * it and an import would load the file a second time.
    */
   importFailure(): void {
     const text = this.program.source.text
     if (
       this.program.isFailure() ||
+      this.program.source.path === stdModuleName(FAILURE_SPECIFIER) ||
       (text.indexOf("Error") < 0 &&
         text.indexOf("Failure") < 0 &&
         text.indexOf("wrap") < 0 &&
