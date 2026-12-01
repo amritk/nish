@@ -92,18 +92,17 @@ stages:
         content: Add a check that provokes each failure and reads exit status and stdout, and update docs/security/async.md and the async guide page — see Fail the waiting I/O with an error when the nish:async poller fails
         status: pending
   - id: map-seed-startup
-    title: Decide and record what a Map startup seed failure does
-    goal: A getentropy failure while seeding the Map hash key before main does what the owner decided, and the decision is recorded in docs/security/runtime.md and docs/LANGUAGE.md with the check that provokes it
+    title: Fail closed and record a Map startup seed failure
+    goal: A getentropy failure while seeding the Map hash key before main still exits before main, with its own panic kind, and is recorded as failing closed in docs/security/runtime.md and docs/LANGUAGE.md with the check that provokes it; the Map and Set APIs do not change
     after: [async-poller-result]
-    labels: [needs-decision]
     verification: node tests/run.js map && node tests/run.js panics && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
     issue: 2594
     todos:
       - id: ms-decided
-        content: Build the option the owner chose for the seed failure — see Decide and record what a Map startup seed failure does
+        content: Keep the exit before main under the seed-failure panic kind from stage exit-sites-visible, with its message — see Fail closed and record a Map startup seed failure
         status: pending
       - id: ms-tests-docs
-        content: Add a check that refuses getentropy before main and reads the exit status, and record the behaviour in docs/security/runtime.md and docs/LANGUAGE.md — see Decide and record what a Map startup seed failure does
+        content: Add a check that refuses getentropy before main and reads the exit status, and record the behaviour in docs/security/runtime.md and docs/LANGUAGE.md — see Fail closed and record a Map startup seed failure
         status: pending
   - id: std-kept-sweep
     title: Turn the std panics that are input or environment errors into results
@@ -139,7 +138,7 @@ A sweep of `runtime/nish.d.ts`, `src/panics.ts`, `runtime/*.c` and `tests/std-pa
 | `readFileSync`, `writeFileSync`, `appendFileSync`              | `nish_io_fail` (`runtime/runtime-os.c`), `io-exit`; `docs/reference/language/semantics-decisions.md` calls it by design                                                | stage `file-builtins-result`               |
 | `scopeWithStack` scopes                                        | `nish_stack_fail` (`runtime/runtime-parallel.c`, `nish_jobs_run_sized`) on `pthread_attr_init`, `pthread_attr_setstacksize` or `pthread_create` failure; no panic kind | stage `thread-start-result`                |
 | `nish:async` I/O waits                                         | `nish_async_die(NISH_ASYNC_POLLER)` and `(NISH_ASYNC_WAIT)` (`runtime/runtime-async.c`); no panic kind                                                                 | stage `async-poller-result`                |
-| `Map` / `Set` hash seed                                        | `getentropy` failure before `main` calls `nish_panic` (`seedHashKey`, `src/emit-map.ts`); no caller exists to answer                                                   | stage `map-seed-startup` (decision needed) |
+| `Map` / `Set` hash seed                                        | `getentropy` failure before `main` calls `nish_panic` (`seedHashKey`, `src/emit-map.ts`); no caller exists to answer                                                   | stage `map-seed-startup` (decided: fail closed) |
 | std explicit panics in `explicit.toFix` (7) and the 205 `kept` | `tests/std-panics.json`                                                                                                                                                | stage `std-kept-sweep`                     |
 
 The thread, async and Map-seed exits have no `src/panics.ts` kind today, so `--emit-panics` cannot see them and no ratchet counts them. Stage `exit-sites-visible` fixes that first, so each later stage removes counted sites and a missed site fails `node tests/run.js std-panics` (CLAUDE.md: "A sweep of every site lands with a check that fails on a missed one").
@@ -207,16 +206,15 @@ Owns: `runtime/runtime-async.c`, `runtime/nish.h`, `std/async*.ts`, `std/net/**`
 - List every await in `nish:async` and `std/net` that receives the errno, and confirm that each returns it through its existing error route (a failed read, write, accept or connect). Put the list in the PR body and in `docs/security/async.md`.
 - Tests: a check per failure that runs a built helper under a seccomp filter refusing `epoll_create1` or `epoll_wait` (skipped where the kernel takes no filter) and reads the exit status and the program's own stdout.
 
-## Decide and record what a Map startup seed failure does
+## Fail closed and record a Map startup seed failure
 
-Owns: `src/emit-map.ts`, `src/panics.ts`, `runtime/**` (option b only), `std/**` (option b only), `tests/**`, `docs/LANGUAGE.md`, `docs/guide/**/maps-and-sets.md`, `docs/security/runtime.md`, `docs/security/README.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
+Owns: `src/emit-map.ts`, `src/panics.ts`, `tests/**`, `docs/LANGUAGE.md`, `docs/guide/**/maps-and-sets.md`, `docs/security/runtime.md`, `docs/security/README.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
 
 The hash key for `Map` and `Set` is filled by a constructor that runs before `main` (`seedHashKey`). When `getentropy` fails there, no program code is running yet, so there is no caller to hand a `Result` to. There is no time-seeded fallback, by entropy-result's rule.
 
-### Decision needed
+### Decided: fail closed at startup
 
-- **(a) Recommended:** keep the exit before `main`. Give it its own panic kind (from stage 1), and record it in `docs/security/runtime.md` as failing closed: a program whose hash key cannot be secret does not start. Add a check that refuses `getentropy` before `main` and reads exit status 1 and the message.
-- **(b)** Seed lazily, on the first insert into any `Map` or `Set`. This makes every insert fallible (`Result<void, i32>`), changes every `Map` and `Set` API and caller, and adds a load and a branch to every insert.
+The owner decided on #2594: a seed failure keeps exiting before `main`. It gets its own panic kind (from stage `exit-sites-visible`), and `docs/security/runtime.md` records it as failing closed: a program whose hash key cannot be secret does not start. A check refuses `getentropy` before `main` and reads exit status 1 and the message. There is no lazy seeding, and the `Map` and `Set` APIs do not change.
 
 ## Turn the std panics that are input or environment errors into results
 
@@ -254,7 +252,7 @@ Each stage's `verification` line, then CI's nine `test` shards, `lint`, `example
 4. `tests/std-panics.json` and the `--emit-panics` output of every `tests/link` program list no `io-exit` site.
 5. A `scopeWithStack` scope whose thread cannot be created answers `Err` with a positive errno, and the program exits 0. Shown by a check that reads the exit status and stdout.
 6. With the poller's create or wait refused, each waiting I/O call returns its error, and the program exits 0.
-7. A `getentropy` failure before `main` does what the owner decided on stage `map-seed-startup`, and `docs/security/runtime.md` records it with the check that provokes it.
+7. A `getentropy` failure before `main` exits with status 1 and the seed-failure panic kind's message, and `docs/security/runtime.md` records it as failing closed, citing the check that provokes it.
 8. `tests/std-panics.json` has `explicit.toFix` 0, and every remaining `kept` entry checks the caller's own argument.
 9. `runtime/nish.d.ts`, `docs/LANGUAGE.md`, the guide, `docs/AI.md` and the cookbook describe the Result shapes and no longer say these builtins exit.
 10. The `bootstrap` job is green: the seed still builds `src/`.
