@@ -95,13 +95,20 @@ and these figures are not a measurement of one.
 
 ## Validation
 
-`scripts/validate.sh nish` passed, 49 passed and 0 failed, at HttpArena
-commit `3388e4586647ad7d9fd09faec3363f078ded0a9e`, with the entry installing
-Nish 0.46.0. Its subscribed profiles were `baseline`, `pipelined`,
+`scripts/validate.sh nish` passed, 69 passed and 0 failed, at HttpArena
+commit `42feb9fe376932753cb5a24c90ac9831bad7af14`, with the entry installing
+Nish 0.53.0. Its subscribed profiles were `baseline`, `pipelined`,
 `limited-conn`, `async`, `latency-1m`, `latency-10k`, `json-comp`,
-`baseline-h2c`, `json-h2c`, `async-db` and `connections-1m`, and its checks
-included the exhaustive fragmentation check (9 request shapes, 1,047 split
-offsets) and `/baseline11` on `127.0.0.2` and `127.0.0.160`.
+`baseline-h2c`, `json-h2c`, `async-db`, `connections-1m`, `json-tls` and
+`8gbit`, and its checks included the exhaustive fragmentation check (9 request
+shapes, 1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`,
+and the TLS posture probe on 8081: the mounted certificate served, TLS 1.3
+with `TLS_AES_256_GCM_SHA384`, ALPN `http/1.1`, and every obsolete protocol
+and weak cipher it probed refused (its openssl could not offer SSLv3, so that
+was not probed). The 8gbit checks echoed 1 B, 1 KB, 10 KB and 100 KB bodies
+with `Content-Length`, chunked 10 KB and 100 KB bodies, and an empty body,
+byte for byte. The opt-in certificate-rotation check (`tls_check`) was not
+subscribed.
 
 The run was in a sandbox that needed four local changes, none to this
 directory's code:
