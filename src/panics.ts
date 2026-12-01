@@ -191,6 +191,10 @@ const PANIC_ASYNC_WAIT: i32 = 26
  * string, an integer, a `boolean` or an enum): the key is filled from the
  * system's entropy source before `main` (`seedHashKey`, `src/emit-map.ts`),
  * and a program whose source fails exits there, with no caller to answer.
+ * Allowed, as `oom` is: the exit fails closed before any of the program runs,
+ * and it stays (#2594), so refusing it would refuse every such table; it is
+ * listed so a reader can find every one, and `tests/std-panics.json` counts
+ * the standard library's.
  */
 export const PANIC_MAP_SEED: i32 = 27
 
@@ -330,7 +334,10 @@ const isDescriptorWait = (name: string): boolean =>
 export const builtinTwinKind = (kind: i32): i32 => (kind === PANIC_ASYNC_POLLER ? PANIC_ASYNC_WAIT : -1)
 
 const isAllowed = (site: PanicSite): boolean =>
-  site.kind === PANIC_OOM || site.kind === PANIC_UNCHECKED || site.kind === PANIC_MISUSE
+  site.kind === PANIC_OOM ||
+  site.kind === PANIC_UNCHECKED ||
+  site.kind === PANIC_MISUSE ||
+  site.kind === PANIC_MAP_SEED
 
 /** Whether `site`, by itself, can stop the program: unproven, and not allowed. */
 const panicsHere = (site: PanicSite): boolean => !site.proven && !isAllowed(site) && !isCallSite(site)
@@ -1551,13 +1558,6 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
         "the failure becomes an error woken into the awaiting task in a later release, until then " +
         OUT_OF_SCOPE
       )
-    case PANIC_MAP_SEED:
-      return (
-        "this key is hashed with a secret the program draws from the system's entropy source before `main`, " +
-        "and a program whose source fails fails closed at startup, with no caller to answer: key the table by " +
-        "a `number` or a class to hash without it, or " +
-        OUT_OF_SCOPE
-      )
     case PANIC_PARALLEL_LENGTH:
       return (
         "`parallelMapInto` panics when `dst` is shorter than `src`: guard the call with " +
@@ -1601,7 +1601,7 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
         OUT_OF_SCOPE
       )
     default:
-      // `oom`, `unchecked` and `misuse` are allowed (`isAllowed`) and never refused.
+      // `oom`, `unchecked`, `misuse` and `map-seed` are allowed (`isAllowed`) and never refused.
       return ""
   }
 }

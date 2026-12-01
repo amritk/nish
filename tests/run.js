@@ -7422,7 +7422,7 @@ const hasCountedPanic = (k, explicitSites) =>
   explicitSites.some((site) => site.module === k.module && site.function === k.function)
 /**
  * The counted sites of `--emit-panics` reports, each `{functions}`: those
- * not proven, not allowed and not of kind `call`, `oom` or `unchecked`, keyed
+ * not proven, not allowed (bar `map-seed`) and not of kind `call`, `oom` or `unchecked`, keyed
  * by `module:line:col:kind` so a site several roots reach is one site, in
  * `sites`, or in `obligations` when the report marks it `"obligation": true`.
  */
@@ -7432,7 +7432,10 @@ const stdPanicSites = (reports) => {
   for (const report of reports) {
     for (const fn of report.functions) {
       for (const site of fn.panics) {
-        if (site.proven || site.allowed || ["call", "oom", "unchecked"].includes(site.kind)) {
+        // `map-seed` is allowed but counted: its exit stays (#2594), and the
+        // count is the standard library's share of it.
+        const allowed = site.allowed && site.kind !== "map-seed"
+        if (site.proven || allowed || ["call", "oom", "unchecked"].includes(site.kind)) {
           continue
         }
         const key = `${fn.module}:${site.line}:${site.column}:${site.kind}`
