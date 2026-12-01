@@ -517,14 +517,6 @@ const http1ServerCheckCap = (config: Http1Config): void => {
   }
 }
 
-/** Panics unless `buf[off .. off + len)` is inside `buf`: a window past its buffer is the caller's mistake. */
-const http1ServerCheckWindow = (what: string, buf: readonly u8[], off: i32, len: i32): void => {
-  const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(`${what}: the window is outside the buffer`)
-  }
-}
-
 /**
  * `n` zeroed bytes, the length a `Http1Config` cap checked: one `new Array`
  * up to 65535, which a `u16` length proves, and pushes on that past it. A
@@ -1457,15 +1449,19 @@ export class Http1Connection {
   /**
    * Takes as much of `buf[off .. off + len)` as `inputRoom` allows and
    * answers how much; the rest is the caller's to feed again later. A window
-   * outside `buf` panics.
+   * outside `buf` takes nothing and answers `H1_INVALID`.
    *
    * @param buf the bytes the carrier read from the peer
    * @param off where in `buf` the new bytes start
    * @param len how many new bytes there are
-   * @returns how many of them the connection took, from `off`; the rest is the caller's to feed again
+   * @returns how many of them the connection took, from `off` (the rest is the caller's to feed again), or `H1_INVALID` for a window outside `buf`
    */
   feed(buf: u8[], off: i32, len: i32): i32 {
-    http1ServerCheckWindow("Http1Connection.feed", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than
+    // read short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
     const room: i32 = this.inputRoom()
     const n: i32 = len < room ? len : room
     if (n <= 0) {
@@ -2199,16 +2195,20 @@ export class Http1Connection {
    * everything was taken, `H1_WRITE` says when to try the rest; `H1_AGAIN`
    * when nothing was. A response with no body takes everything and sends
    * nothing. `H1_CLOSED` with no response under way. A window outside `buf`
-   * panics. Once the bytes taken reach the `Content-Length`, the response is
+   * is `H1_INVALID`, before anything else is looked at. Once the bytes taken reach the `Content-Length`, the response is
    * finished whether or not `end` follows; a chunked body still needs `end`.
    *
    * @param buf the body bytes to send, which stay the caller's
    * @param off where in `buf` the window starts
    * @param len how many bytes the window holds
-   * @returns how many bytes from `off` were taken, or `H1_AGAIN`, `H1_INVALID` or `H1_CLOSED` as above
+   * @returns how many bytes from `off` were taken, or `H1_AGAIN`, `H1_INVALID` (a window outside `buf` among them) or `H1_CLOSED` as above
    */
   write(buf: readonly u8[], off: i32, len: i32): i32 {
-    http1ServerCheckWindow("Http1Connection.write", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than
+    // read short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
     if (this.response !== H1_R_BODY || this.state !== H1_S_HTTP) {
       return H1_CLOSED
     }
@@ -2268,16 +2268,21 @@ export class Http1Connection {
    * carrier) copy all of it: it is `write`, with the same bytes on the wire.
    * Answers what `write` answers, `H1_INVALID` for more than the response still
    * owes; `H1_CLOSED` also when the socket failed during the send, which aborts
-   * the connection. A window outside `buf` panics. As with `write`, a
+   * the connection. A window outside `buf` is `H1_INVALID`, before the
+   * socket or the response is looked at. As with `write`, a
    * `Content-Length` body sent in full needs no `end`.
    *
    * @param buf the body bytes to send, free for the caller to reuse once this returns
    * @param off where in `buf` the window starts
    * @param len how many bytes the window holds
-   * @returns how many bytes from `off` were sent or queued, or the error `write` would answer
+   * @returns how many bytes from `off` were sent or queued, or the error `write` would answer (`H1_INVALID` for a window outside `buf`)
    */
   sendBody(buf: readonly u8[], off: i32, len: i32): i32 {
-    http1ServerCheckWindow("Http1Connection.sendBody", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than
+    // read short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
     if (
       this.fd < 0 ||
       this.writeHeld ||
@@ -2294,13 +2299,14 @@ export class Http1Connection {
     const end: i32 = this.outputEnd
     // `0 <= start <= end <= output.length` holds for every queued window; one
     // that broke it would make `netWrite2` panic, so it ends the connection.
-    // `buf`'s window is checked above.
+    // `buf`'s window is the guard's above; no call comes between, so the
+    // prover still holds it, and `end - start` is spelled inline for the same.
     if (start < 0 || start > end || end > toI32(this.output.length)) {
       this.abort()
       return H1_CLOSED
     }
-    const pending: i32 = http1ServerSub(end, start)
-    const n: i32 = netWrite2(this.fd, this.output, start, pending, buf, off, len)
+    const pending: i32 = end - start
+    const n: i32 = netWrite2(this.fd, this.output, start, end - start, buf, off, len)
     if (n < 0 && n !== H1_AGAIN) {
       this.abort()
       return H1_CLOSED
@@ -2632,17 +2638,22 @@ export class Http1Connection {
    * continuations), a ping or a pong. Answers 0; `H1_INVALID` for a frame
    * `websocketWriteFrame` refuses, a close (that is `closeWebSocket`), or one
    * larger than the output; `H1_AGAIN` when it does not fit yet; `H1_CLOSED`
-   * when the slot is not an open WebSocket. A window outside `buf` panics.
+   * when the slot is not an open WebSocket. A window outside `buf` is
+   * `H1_INVALID`, before the slot's state is looked at.
    *
    * @param fin true when this frame ends its message; false for a fragment that continuations follow
    * @param opcode the frame's `WS_OP_` opcode: text, binary, continuation, ping or pong, never close
    * @param buf the payload bytes, copied into the output
    * @param off where in `buf` the window starts
    * @param len how many bytes the window holds
-   * @returns 0 once the frame is queued, else `H1_INVALID`, `H1_AGAIN` or `H1_CLOSED` as above
+   * @returns 0 once the frame is queued, else `H1_INVALID` (a window outside `buf` among them), `H1_AGAIN` or `H1_CLOSED` as above
    */
   sendFrame(fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32 {
-    http1ServerCheckWindow("Http1Connection.sendFrame", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than
+    // read short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
     if (this.state !== H1_S_WEBSOCKET) {
       return H1_CLOSED
     }
@@ -3892,7 +3903,8 @@ export class Http1TlsServer {
   /**
    * Moves what TLS has decrypted for `slot` into its connection, as far as
    * the connection has room, and answers the connection's next event. A free
-   * slot, or one whose ALPN was another protocol, answers `H1_ERROR`.
+   * slot, or one whose ALPN was another protocol, answers `H1_ERROR`; so does
+   * a read TLS answered past the scratch buffer, which ends the connection.
    *
    * @param slot the slot `accept` answered
    * @returns the connection's next `H1_` event, as `Http1Connection.next` answers it
@@ -3915,7 +3927,12 @@ export class Http1TlsServer {
       if (n <= 0) {
         break
       }
-      conn.feed(this.scratch, H1_ZERO, n)
+      // `tls.read` answers at most `want`, so the window is in the scratch;
+      // were it not, `feed` answers `H1_INVALID` and the slot is ended.
+      if (conn.feed(this.scratch, H1_ZERO, n) < 0) {
+        conn.abort()
+        return H1_ERROR
+      }
     }
     // A held-back write finds its room here, as in `Http1Server.next`.
     if (conn.writeHeld) {
