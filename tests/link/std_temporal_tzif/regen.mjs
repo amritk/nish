@@ -91,7 +91,7 @@ const versionOne = (fat) => {
  * the DST flag is dropped: nish/temporal-tzif reports changes of the offset.
  */
 const transitions = (zone) => {
-  const lines = run("zdump", ["-v", "-c", "1800,2402", zone])
+  const lines = run("zdump", ["-v", "-c", "1800,3602", zone])
     .split("\n")
     .filter((l) => l.includes(" UT = "))
   const at = (l) => {
@@ -123,8 +123,9 @@ const utc = (y, m, d, h) => Date.UTC(y, m - 1, d, h) / 1000
 
 // The windows main.ts walks: transitions in them are printed, one line each.
 // A zic zone's (and the version 1 file's) first window starts in 1800, before
-// its first transition, so every transition it has to 2041 is printed; a
-// footer zone has no first, and its first window starts in 2020.
+// its first transition, so each transition it has to 2041 is printed, and
+// none of 2042 to 2098; a footer zone has no first, and its first window
+// starts in 2020.
 const FIRST_FROM = utc(1800, 1, 1, 0)
 const FOOTER_FROM = utc(2020, 1, 1, 0)
 const WINDOWS = [
@@ -140,7 +141,8 @@ const FIXED = { "Test/Fixed": 19800 }
 // The instants main.ts asks every zone's offset at: 2024-07-01, 2024-12-31
 // 23:30, 2038-01-19 03:14:08 (past 32-bit time) and 2100-01-01 00:30, UT;
 // then noon UT on February 28 and March 1 of 2100 and 2200 (not leap years)
-// and on February 28, February 29 and March 1 of 2400 (a leap year).
+// and on February 28, February 29 and March 1 of 2400 and 3600 (leap years;
+// 3600 is a multiple of 400 and not of 800).
 const PROBES = [
   1719792000,
   1735687800,
@@ -153,6 +155,9 @@ const PROBES = [
   utc(2400, 2, 28, 12),
   utc(2400, 2, 29, 12),
   utc(2400, 3, 1, 12),
+  utc(3600, 2, 28, 12),
+  utc(3600, 2, 29, 12),
+  utc(3600, 3, 1, 12),
 ]
 
 /**
@@ -220,6 +225,9 @@ const broken = (edit) => {
 const v2counts = (b) => [0, 1, 2, 3, 4, 5].map((i) => b.readUInt32BE(v1end + 20 + i * 4))
 const MALFORMED = [
   ["magic", (b) => b.write("TZiF", 0, "latin1")],
+  ["magic's first byte", (b) => void (b[0] = 0x74)],
+  ["magic's second byte", (b) => void (b[1] = 0x7a)],
+  ["magic's third byte", (b) => void (b[2] = 0x49)],
   ["version byte", (b) => void (b[4] = 0x35)],
   ["second header's version", (b) => void (b[v1end + 4] = 0x33)],
   ["second header's magic", (b) => b.write("TZix", v1end, "latin1")],
@@ -404,6 +412,11 @@ const GRAMMAR = [
   ["offset minutes of one digit", 2, "EST5:3EDT,M3.2.0,M11.1.0", "refused"],
   ["offset hours 05", 2, "EST05EDT,M3.2.0,M11.1.0", "accepted"],
   ["offset hours of three digits", 2, "EST005", "refused"],
+  ["offset sign with no hours", 2, "EST+", "refused"],
+  ["offset minutes of three digits", 2, "<XYZ>5:030", "refused"],
+  ["offset seconds of one digit", 2, "<XYZ>5:00:3", "refused"],
+  ["offset seconds 03", 2, "<XYZ>5:00:03", "accepted"],
+  ["offset seconds of three digits", 2, "<XYZ>5:00:030", "refused"],
   ["no offset", 2, "EST", "refused"],
   ["two-letter name", 2, "AB5", "refused"],
   ["quoted two-byte name", 2, "<AB>5", "refused"],
@@ -423,6 +436,15 @@ const GRAMMAR = [
   ["week 0", 2, "EST5EDT,M3.0.0,M11.1.0", "refused"],
   ["week 6", 2, "EST5EDT,M3.6.0,M11.1.0", "refused"],
   ["weekday 7", 2, "EST5EDT,M3.2.7,M11.1.0", "refused"],
+  ["month of three digits", 2, "EST5EDT,M003.2.0,M11.1.0", "refused"],
+  ["month 03", 2, "EST5EDT,M03.2.0,M11.1.0", "accepted"],
+  ["week of two digits", 2, "EST5EDT,M3.02.0,M11.1.0", "refused"],
+  ["weekday of two digits", 2, "EST5EDT,M3.2.00,M11.1.0", "refused"],
+  ["no weekday", 2, "EST5EDT,M3.2.,M11.1.0", "refused"],
+  ["Julian day 060", 2, "EST5EDT,J060,J300", "accepted"],
+  ["Julian day of four digits", 2, "EST5EDT,J0060,J300", "refused"],
+  ["zero-based day 059", 2, "EST5EDT,059,300", "accepted"],
+  ["zero-based day of four digits", 2, "EST5EDT,0059,300", "refused"],
   ["version 2 rule hour 25", 2, "EST5EDT,M3.2.0/25,M11.1.0", "refused"],
   ["version 3 rule hour 25", 3, "EST5EDT,M3.2.0/25,M11.1.0", "accepted"],
   ["version 3 rule hour 167", 3, "EST5EDT,M3.2.0/167,M11.1.0", "accepted"],
@@ -458,6 +480,8 @@ const PATHS = [
   ["..", "refused"],
   ["...", "ok"],
   [".hidden", "ok"],
+  [".a", "ok"],
+  ["America/.a", "ok"],
   ["America/New York", "refused"],
   ["America\\New_York", "refused"],
   ["A@B", "refused"],

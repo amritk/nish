@@ -317,7 +317,9 @@ def block(b, at, counts, size, version):
             need(occ > leaps[k - 1][0] and (diff in (1, -1) or expiry))
     need(all(v in (0, 1) for v in std_ind))
     need(all(v in (0, 1) for v in ut_ind))
-    need(all(v == 0 or std_ind[k] == 1 for k, v in enumerate(ut_ind)))
+    # A UT indicator of 1 needs its standard indicator set (ISUT-NO-ISSTD),
+    # and with no standard indicators there is none set.
+    need(all(v == 0 or (k < len(std_ind) and std_ind[k] == 1) for k, v in enumerate(ut_ind)))
     return (times, [types[i] for i in idx], types[0]), p
 
 
@@ -421,7 +423,7 @@ def main(argv):
     query, data = argv[1], bytes.fromhex(argv[2])
     try:
         zone = read(data)
-    except (Refused, IndexError, ValueError):
+    except (Refused, ValueError):
         zone = None
     if query == "valid":
         return "true" if zone is not None else "false"

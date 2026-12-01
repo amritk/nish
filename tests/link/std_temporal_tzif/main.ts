@@ -2,7 +2,9 @@
 // fat and slim builds of zones.zi, TZif files carrying only a POSIX TZ footer,
 // a version 1 file, and edited files), answered by the module and printed
 // as regen.mjs prints zdump's answer into expected.out. A zic pair is held
-// to one answer: the slim file's lines must equal the fat file's. Each
+// to one answer: the slim file's lines must equal the fat file's. Only the
+// transitions inside regen.mjs's WINDOWS are printed: to 2041, then 2099 to
+// 2100, 2199 to 2200 and 2399 to 2400; those of 2042 to 2098 are not. Each
 // transition line probes the second before, at and after it, and a zone of
 // a whole file also prints its offset before its first transition.
 import { TZIF_MAX_BYTES, TzifZone, tzifParse } from "nish/temporal-tzif"

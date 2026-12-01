@@ -5,10 +5,13 @@
 // with its magic edited, and ask each zone for its offset, its next and
 // previous transitions and the candidate offsets of a wall-clock time at 256
 // instants from 1900 to 2100, those inside each file's transitions and those
-// past them under the footer's rule. A fix to the reader's header, block or footer checks, or to
+// past them under the footer's rule, and check two zone ids with
+// std/temporal-tzif-load.ts's `tzifPathFor`, one it takes and one that leaves the
+// zoneinfo directory. A fix to the reader's header, block or footer checks, or to
 // the rule's arithmetic, shows here as a count that holds or falls. It prints
 // a wrapped sum of the answers, a checksum.
 import { TzifZone, tzifParse } from "nish/temporal-tzif"
+import { tzifPathFor } from "nish/temporal-tzif-load"
 import { wrappingAdd, wrappingSub } from "nish:unsafe"
 
 /** zic's fat build of Test/North: version 2, its transitions to 2037 and a footer. */
@@ -143,6 +146,10 @@ export const main = (): i32 => {
     for (const bytes of [northFat, northSlim, southSlim, edited]) {
       const z: TzifZone | null = tzifParse(bytes)
       sum = wrappingAdd(sum, z === null ? toI64(1) : ask(z))
+    }
+    // Whether each id is taken, not its path, which `$TZDIR` moves.
+    for (const id of ["Test/North", "Test/../../etc/passwd"]) {
+      sum = wrappingAdd(sum, tzifPathFor(id) === null ? toI64(3) : toI64(5))
     }
   }
   console.log(`${sum}`)

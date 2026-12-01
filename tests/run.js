@@ -51848,28 +51848,19 @@ if (!only || "std_temporal".includes(only)) {
 
 // nish/temporal-tzif reads no file and no environment, so it builds for
 // wasm32 and a browser program can parse TZif bytes it fetched; the loader,
-// nish/temporal-tzif-load, holds getenv and readFileBytesSync. A program that
-// imports only tzifParse is built for wasm32 with no `--allow-panics`: a host
-// call moved back into the parser (or a panic site it gains) refuses it.
+// nish/temporal-tzif-load, holds getenv and readFileBytesSync. The module
+// itself is the entry, so every export it has is built, not only those a probe
+// calls: a host call moved back into any of them (or a panic site one gains)
+// refuses the build, which has no `--allow-panics`.
 if (!only || "std_temporal_tzif".includes(only)) {
   const dir = path.join(buildDir, "temporal_tzif_wasm32")
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  const entry = path.join(dir, "main.ts")
-  fs.writeFileSync(
-    entry,
-    [
-      'import { TzifZone, tzifParse } from "nish/temporal-tzif"',
-      "export const main = (): i32 => {",
-      "  const zone: TzifZone | null = tzifParse([])",
-      "  return zone === null ? 0 : 1",
-      "}",
-      "",
-    ].join("\n")
-  )
+  const entry = path.join(root, "std", "temporal-tzif.ts")
+  // strict: this check proves nish/temporal-tzif builds with no --allow-panics
   const built = spawnSync(NISH, [entry, "--target", "wasm32", "-o", `${path.join(dir, "out")}/`], { cwd: root, encoding: "utf8" })
   check(
-    "link/std_temporal_tzif: a program that imports only tzifParse builds for wasm32, with no --allow-panics",
+    "link/std_temporal_tzif: nish/temporal-tzif, every export built as the entry, builds for wasm32 with no --allow-panics",
     built.status === 0 && fs.existsSync(path.join(dir, "out", "temporal-tzif.ll")),
     `${built.stdout}${built.stderr}`
   )
