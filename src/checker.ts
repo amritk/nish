@@ -3850,9 +3850,7 @@ const defaultFailureCode = (program: CheckedProgram, node: Node): void => {
   ) {
     const empty: Node[] = []
     const args = program.newNode(NodeKind.List, node.end, node.end, "", empty)
-    node.children[0].children.push(
-      program.newNode(NodeKind.TypeRef, node.start, node.end, code, [args])
-    )
+    node.children[0].children.push(program.newNode(NodeKind.TypeRef, node.start, node.end, code, [args]))
     return
   }
   for (const child of node.children) {
