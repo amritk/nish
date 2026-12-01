@@ -1527,6 +1527,44 @@ exit inside the runtime on failure
   `crypto.getRandomValues` is not one: it answers a `Result`
   (`tests/link/deny_panics_entropy`)
 
+**`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
+scope's join exits inside the runtime when the system cannot give a task's
+thread the stack it asks for. `scope()` asks for none and is not a site
+
+- *What proves it away:* nothing yet; a later release has the thread start
+  answer a `Result` (`tests/link/panics_thread_stack`,
+  `tests/link/deny_panics_thread_stack`)
+
+**`async-poller`**: `readable`, `writable`, `readableWithin` and
+`writableWithin` from `nish:async`, which register their descriptor with the
+system's poller; the runtime creates it at the first such wait and exits when
+it cannot. `sleep` waits without it and is not a site
+
+- *What proves it away:* nothing yet; a later release wakes the awaiting task
+  with an error instead (`tests/link/panics_async_exits`,
+  `tests/link/deny_panics_async`)
+
+**`async-wait`**: the scheduler's wait for the descriptors those waits
+registered, which exits inside the runtime when the poller's wait fails. It is
+reached only while a descriptor wait is pending, so each descriptor wait is
+also an `async-wait` site, at the same place as its `async-poller` one
+
+- *What proves it away:* nothing yet; a later release wakes the awaiting task
+  with an error instead (`tests/link/panics_async_exits`,
+  `tests/link/deny_panics_async`)
+
+**`map-seed`**: the `hashKey` call inside `std/collections.ts` for a `Map` or
+`Set` key the process's secret hashes: a `string`, an integer, a `boolean` or
+an enum. The secret is drawn from the system's entropy source before `main`,
+and a program whose source fails exits there. An `f64`, `f32` or class key
+hashes without it and is not a site
+
+- *What proves it away:* nothing, and nothing needs to: the program fails
+  closed at startup, before any of its code runs, so no caller has an error to
+  answer. It is listed with `"allowed": true` and, like `oom`, never makes a
+  function one that may panic; `tests/std-panics.json` still counts the
+  standard library's (`tests/link/panics_map_seed`)
+
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`
 
@@ -1847,7 +1885,7 @@ only a wrong program reaches
   `"proven"` for a check, `"obligation": true` for the unproven `panic` of a
   caller contract, window guard or fault guard (its callers must prove it; see
   [Panics the standard library keeps](#panics-the-standard-library-keeps)),
-  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
+  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked`, `map-seed` and `misuse` (not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
@@ -2013,8 +2051,9 @@ the IR of a program that compiles.
 **`std/` is not panic-free yet, and the number of its panic sites only
 falls.** `node tests/run.js std-panics` compiles every git-tracked `std/`
 module with `--emit-panics` and counts, per module and per kind, the sites the
-report leaves standing: not proven, not `allowed`, not an obligation (see
-below), and not `call`, `oom` or `unchecked`. `tests/std-panics.json` holds those counts. A count that rises
+report leaves standing: not proven, not `allowed` (but for `map-seed`, which
+is counted though allowed), not an obligation (see below), and not `call`,
+`oom` or `unchecked`. `tests/std-panics.json` holds those counts. A count that rises
 fails and names the new sites, a module that gains its first site fails, and
 a count that falls fails until the file is rewritten to it with
 `--update-std-panics`, so a fixed site cannot be traded for a new one.

@@ -65,6 +65,16 @@ function mapIntrinsicOf(sig: FunctionSig): i32 -> @mapIntrinsicOf [exported]
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)
+function seedsHashKey(table: TypeTable, sig: FunctionSig): boolean -> @seedsHashKey [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.isStruct isFloat nish_panic_index
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isStruct#0
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 instance: Instantiation | null (const)
+  local +4:9 key: i32 (const)
+  callee +5:32 isFloat -> @isFloat
+  callee +5:49 TypeTable.isStruct -> @TypeTable.isStruct
 function emitMapIntrinsic(emitter: Emitter, sig: FunctionSig, values: string[]): string -> @emitMapIntrinsic [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitMapRoute
