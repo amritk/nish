@@ -16,7 +16,7 @@
  *     const run = (quicConfig: QuicServerConfig, privateKey: u8[], rounds: i32): void => {
  *       const fd: i32 = udpBind("0.0.0.0", 4433, 0);
  *       const listenerEntropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE);
- *       crypto.getRandomValues(listenerEntropy).expect("no entropy");
+ *       if (crypto.getRandomValues(listenerEntropy).isErr()) { return; } // no entropy: no server
  *       const server = new Http3Server(quicConfig, new Http3Config(), fd, 64, listenerEntropy);
  *       const loop: i32 = pollCreate();
  *       pollAdd(loop, fd, 1, 0);

@@ -664,7 +664,7 @@ class EscapeAnalysis {
     }
     const name = dottedName(target)
     // `crypto.getRandomValues(bytes)` builds the `Result` it answers as `Ok(v)`
-    // builds one, so it is stackable as `Ok(v)` is.
+    // builds one. `isResultSite` does not name it, so only a stable outcome stacks it.
     if (name === "crypto.getRandomValues" && this.table.isResult(program.nodeTypes[call.id])) {
       this.sites.push(new Site(call, true))
       return
