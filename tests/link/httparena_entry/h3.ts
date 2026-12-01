@@ -75,7 +75,7 @@ export const onlyCertificate = (m: u8[], leaf: u8[]): boolean => {
 };
 
 /** One HTTP/3 response as `ArenaQuicClient.ask` read it: its fields, lower-case, and its body. */
-export class H3Response {
+export class ArenaH3Answer {
   names: string[];
   values: string[];
   body: u8[];
@@ -101,14 +101,14 @@ export class H3Response {
 const textAt = (b: u8[], at: i32, n: i32): string => {
   let out: string = "";
   for (let k: i32 = at; k < at + n; k++) {
-    out += String.fromCharCode(toI32(b[k]));
+    out = out + String.fromCharCode(toI32(b[k]));
   }
   return out;
 };
 
 /** The frames stream `r` carried, read as a response: every HEADERS frame's fields and every DATA frame's bytes. */
-const h3Response = (r: Received): H3Response => {
-  const out = new H3Response();
+const h3Response = (r: Received): ArenaH3Answer => {
+  const out = new ArenaH3Answer();
   const header = new Http3FrameHeader();
   const dec = new QpackDecoder(n32(4096));
   let at: i32 = 0;
@@ -219,8 +219,8 @@ export class ArenaQuicClient {
    * `accept-encoding` of `accept` when it is not empty: the response, or an
    * empty one (no fields) when it did not end within five seconds.
    */
-  ask(id: i64, path: string, accept: string): H3Response {
-    return this.request(id, path, accept) ? h3Response(this.stream(id)) : new H3Response();
+  ask(id: i64, path: string, accept: string): ArenaH3Answer {
+    return this.request(id, path, accept) ? h3Response(this.stream(id)) : new ArenaH3Answer();
   }
 
   /**

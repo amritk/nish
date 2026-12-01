@@ -63,6 +63,15 @@
 //      exactly that certificate, its RSA-PSS signature verifies under its
 //      key, and /baseline2 answers 200 and the sum (not asked when the
 //      handshake failed).
+//  12a. static-h2 and static-h3, on that port from a static root the driver
+//      writes (reset.css with a gzip and a stand-in br sibling, app.js,
+//      manifest.json): over HTTP/2 on TLS reset.css is its exact bytes,
+//      `text/css`, with no coding when the request offers none, its gzip
+//      sibling (inflating to those bytes) for `gzip`, and its br sibling for
+//      `br, gzip`; app.js is `text/javascript` and manifest.json
+//      `application/json`; a missing file and a `..` path out of the root
+//      answer 404. Over HTTP/3, on a connection of its own, reset.css offered
+//      `br` is the br sibling, `text/css`.
 //  13. echo-ws, echo-ws-pipeline and echo-ws-limited, as validate-ws.py
 //      checks them: GET /ws with RFC 6455's sample key upgrades with 101 and
 //      the key's accept; a masked text `hello` comes back as one unmasked
@@ -112,20 +121,20 @@ import {
   udpRecvFrom,
   udpSendTo,
 } from "nish:net";
-import { mkdirSync, writeFileSync } from "nish:fs";
+import { mkdirSync, writeFileBytesSync, writeFileSync } from "nish:fs";
 import { kill, platform, spawn, waitPid } from "nish:process";
-import { gzipDecompress } from "nish/compress/gzip";
+import { GzipFixedCompressor, gzipDecompress, gzipFixedBound } from "nish/compress/gzip";
 import { preforkArgs } from "nish/net/prefork";
 import { Suite } from "nish/testing";
 import { ARENA_FLEET, ArenaServer, arenaMain, arenaSlots } from "../../../bench/httparena/server";
 import { http1Chunk, http1LastChunk } from "nish/net/http1-codec";
-import { HpackHuffman, hpackHuffmanEncode } from "nish/net/hpack";
+import { HPACK_OK, HpackDecoder, HpackHuffman, hpackHuffmanEncode } from "nish/net/hpack";
 import { WS_OP_BINARY, WS_OP_CLOSE, WS_OP_CONTINUATION, WS_OP_TEXT } from "nish/net/websocket";
 import { sameBytes } from "../crypto_x509/hex";
 import { ZERO, ascii } from "../net_tls_record_common/bytes";
 import { rsaCertPem, rsaKeyPkcs8 } from "../net_tls_rsa_server/fixtures";
 import { pgStandIn } from "./pg";
-import { ArenaQuicClient } from "./h3";
+import { ArenaQuicClient, ArenaH3Answer } from "./h3";
 import { TlsPipe } from "./tls";
 
 const WOULD_BLOCK: i32 = -11;
@@ -135,6 +144,12 @@ const WS_ACCEPT: string = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
 const DATASET: string = "tests/link/httparena_entry/dataset.json";
 /** Where the driver writes the RSA-2048 pair the entry serves TLS with, as HttpArena mounts /certs. */
 const CERTS: string = "build/httparena-entry-certs";
+/** Where the driver writes the static root the entry serves at /static/*, as HttpArena mounts /data/static. */
+const STATIC_ROOT: string = "build/httparena-entry-static";
+/** reset.css as the static root holds it. */
+const RESET_CSS: string = "html,body{margin:0;padding:0}\n*{box-sizing:border-box}\nbody{font:16px/1.5 sans-serif}\n";
+/** reset.css.br: stand-in bytes, not Brotli, which the server sends as they are and the driver compares. */
+const RESET_BR: string = "brotli stand-in for reset.css";
 /** The suites `nish/net/tls` offers: TLS_AES_128_GCM_SHA256 .. TLS_CHACHA20_POLY1305_SHA256. */
 const SUITE_FIRST: i32 = 0x1301;
 const SUITE_LAST: i32 = 0x1303;
@@ -631,10 +646,11 @@ const frameHead = (len: i32, type: i32, flags: i32, stream: i32): u8[] => [
 /**
  * The connection preface, an empty SETTINGS frame, and a GET of `path` on
  * stream 1: `:method GET` and `:scheme http` (`https` when `tls`) indexed,
- * `:path` and `:authority` literals with an indexed name, END_STREAM and
- * END_HEADERS.
+ * `:path` and `:authority` literals with an indexed name, then an
+ * `accept-encoding` of `accept` (a literal with an indexed name) when it is
+ * not empty, END_STREAM and END_HEADERS.
  */
-const h2Get = (path: string, tls: boolean = false): u8[] => {
+const h2Get = (path: string, tls: boolean = false, accept: string = ""): u8[] => {
   const out: u8[] = ascii("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
   for (const b of frameHead(ZERO, toI32(4), ZERO, ZERO)) {
     out.push(b);
@@ -647,6 +663,15 @@ const h2Get = (path: string, tls: boolean = false): u8[] => {
   block.push(toU8(5));
   for (const b of ascii("arena")) {
     block.push(b);
+  }
+  if (accept !== "") {
+    // A literal without indexing of static name 16, accept-encoding: 15 in the 4-bit prefix, then 1.
+    block.push(toU8(0x0f));
+    block.push(toU8(1));
+    block.push(toU8(accept.length));
+    for (const b of ascii(accept)) {
+      block.push(b);
+    }
   }
   for (const b of frameHead(toI32(block.length), toI32(1), toI32(5), toI32(1))) {
     out.push(b);
@@ -871,6 +896,38 @@ const h2Answer = (c: Conn): H2Answer => {
   return a;
 };
 
+/**
+ * The value of field `name` in the HPACK field block `block`, decoded from an
+ * empty dynamic table as the first block of a connection is; `""` when the
+ * block has no such field or does not decode.
+ */
+const h2Field = (block: u8[], name: string): string => {
+  const dec = new HpackDecoder(toI32(4096), toI32(65536));
+  if (dec.decode(block, ZERO, toI32(block.length)) !== HPACK_OK) {
+    return "";
+  }
+  for (let k: i32 = 0; k < toI32(dec.names.length); k++) {
+    if (text(dec.names[k], ZERO, toI32(dec.names[k].length)) === name) {
+      return text(dec.values[k], ZERO, toI32(dec.values[k].length));
+    }
+  }
+  return "";
+};
+
+/** Writes the static root: reset.css with a gzip and a stand-in br sibling, app.js and manifest.json. */
+const writeStaticRoot = (): void => {
+  mkdirSync(STATIC_ROOT);
+  writeFileSync(`${STATIC_ROOT}/reset.css`, RESET_CSS);
+  const css: u8[] = ascii(RESET_CSS);
+  const room: i32 = gzipFixedBound(toI32(css.length));
+  const packed: u8[] = new Array<u8>(room);
+  const end: i32 = new GzipFixedCompressor().compress(css, ZERO, toI32(css.length), packed, ZERO, room);
+  writeFileBytesSync(`${STATIC_ROOT}/reset.css.gz`, packed.slice(0, end > 0 ? end : 0));
+  writeFileSync(`${STATIC_ROOT}/reset.css.br`, RESET_BR);
+  writeFileSync(`${STATIC_ROOT}/app.js`, "console.log(1);\n");
+  writeFileSync(`${STATIC_ROOT}/manifest.json`, '{"name":"arena"}\n');
+};
+
 /** Stream 1's answer to `request` on a new connection to `port`, over TLS 1.3 offering `h2` when `tls`. */
 const h2Ask = (port: i32, request: u8[], tls: boolean = false): H2Answer => {
   const c = new Conn(port);
@@ -999,6 +1056,7 @@ export const main = (): i32 => {
   mkdirSync(CERTS);
   writeFileSync(`${CERTS}/server.crt`, rsaCertPem());
   writeFileSync(`${CERTS}/server.key`, rsaKeyPkcs8());
+  writeStaticRoot();
   const sup: i32 = spawn([
     "env",
     `DATABASE_URL=postgres://bench:bench@127.0.0.1:${db[1]}/benchmark`,
@@ -1015,6 +1073,7 @@ export const main = (): i32 => {
     `${CERTS}/server.crt`,
     `${CERTS}/server.key`,
     "0",
+    STATIC_ROOT,
   ]);
   const up: string[] = message(fd, udp, 5000);
   const started: boolean = up.length === 6 && up[0] === "ready" && parseInt(up[3]) > 0 && parseInt(up[4]) > 0;
@@ -1324,7 +1383,38 @@ export const main = (): i32 => {
   t.ok("and its RSA-PSS signature verifies under that key", q.view.signatureVerifies);
   // A GET after a refused handshake would seal with no keys and wait out its five seconds.
   t.eqStr("HTTP/3 /baseline2 answers 200 and the sum", quic ? q.get(`/baseline2?a=${a}&b=${b}`) : "", `200 ${a + b}`);
+
+  // --- 12a. static-h2 and static-h3 ------------------------------------------------------------
+  const plainCss: H2Answer = h2Ask(securePort, h2Get("/static/reset.css", true), true);
+  t.ok("HTTP/2 over TLS /static/reset.css answers :status 200", plainCss.ok);
+  t.eqStr("as text/css", h2Field(plainCss.first, "content-type"), "text/css; charset=utf-8");
+  t.eqStr("with no coding when none is offered", h2Field(plainCss.first, "content-encoding"), "");
+  t.eqStr("and the file's exact bytes", text(plainCss.data, ZERO, toI32(plainCss.data.length)), RESET_CSS);
+  const gzCss: H2Answer = h2Ask(securePort, h2Get("/static/reset.css", true, "gzip"), true);
+  t.eqStr("offered gzip, it is gzip", h2Field(gzCss.first, "content-encoding"), "gzip");
+  t.eqStr("still text/css", h2Field(gzCss.first, "content-type"), "text/css; charset=utf-8");
+  const cssOut: u8[] = new Array<u8>(4096);
+  const cssN: i32 = gzipDecompress(gzCss.data, ZERO, toI32(gzCss.data.length), cssOut, ZERO, toI32(4096));
+  t.eqStr("whose inflation is the file", cssN > 0 ? text(cssOut, ZERO, cssN) : "", RESET_CSS);
+  const brCss: H2Answer = h2Ask(securePort, h2Get("/static/reset.css", true, "br, gzip"), true);
+  t.eqStr("offered br and gzip, it is br", h2Field(brCss.first, "content-encoding"), "br");
+  t.eqStr("the br sibling's bytes", text(brCss.data, ZERO, toI32(brCss.data.length)), RESET_BR);
+  const js: H2Answer = h2Ask(securePort, h2Get("/static/app.js", true), true);
+  t.eqStr("/static/app.js is text/javascript", h2Field(js.first, "content-type"), "text/javascript; charset=utf-8");
+  const manifest: H2Answer = h2Ask(securePort, h2Get("/static/manifest.json", true), true);
+  t.eqStr("/static/manifest.json is application/json", h2Field(manifest.first, "content-type"), "application/json");
+  const missing: H2Answer = h2Ask(securePort, h2Get("/static/nonexistent.txt", true), true);
+  t.eqStr("/static/nonexistent.txt answers 404", h2Field(missing.first, ":status"), "404");
+  const escape: H2Answer = h2Ask(securePort, h2Get("/static/../httparena-entry-certs/server.key", true), true);
+  t.eqStr("a .. path out of the static root answers 404", h2Field(escape.first, ":status"), "404");
   q.close();
+  const qs = new ArenaQuicClient(securePort);
+  const brH3 = qs.connect() ? qs.ask(toI64(0), "/static/reset.css", "br") : new ArenaH3Answer();
+  t.eqStr("HTTP/3 /static/reset.css offered br answers 200", brH3.field(":status"), "200");
+  t.eqStr("as br", brH3.field("content-encoding"), "br");
+  t.eqStr("as text/css", brH3.field("content-type"), "text/css; charset=utf-8");
+  t.eqStr("the br sibling's bytes", text(brH3.body, ZERO, toI32(brH3.body.length)), RESET_BR);
+  qs.close();
 
   // --- 13. WebSocket echo ----------------------------------------------------------------------
   const ws = new Conn(port);
