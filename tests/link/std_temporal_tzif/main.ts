@@ -2,10 +2,12 @@
 // fat and slim builds of zones.zi, TZif files carrying only a POSIX TZ footer,
 // a version 1 file, and edited files), answered by the module and printed
 // as regen.mjs prints zdump's answer into expected.out. A zic pair is held
-// to one answer: the slim file's lines must equal the fat file's.
+// to one answer: the slim file's lines must equal the fat file's. Each
+// transition line probes the second before, at and after it, and a zone of
+// a whole file also prints its offset before its first transition.
 import { TZIF_MAX_BYTES, TzifZone, tzifParse } from "nish/temporal-tzif"
 import { tzifLoad, tzifPathFor } from "nish/temporal-tzif-load"
-import { tzifFixtures, tzifPathIds } from "./fixtures"
+import { tzifFirstFrom, tzifFixtures, tzifPathIds, tzifProbes, tzifWindows } from "./fixtures"
 
 /** The value of one lowercase hex digit. */
 const nibble = (code: i32): i32 => (code <= 57 ? code - 48 : code - 87)
@@ -23,8 +25,8 @@ const unhex = (hex: string): u8[] => {
   return out
 }
 
-/** The instants every zone's offset is printed at (regen.mjs's PROBES). */
-const PROBES: readonly i64[] = [1719792000, 1735687800, 2147483648, 4102446600]
+/** Temporal's first instant, in seconds: `offsetAt` there answers the offset before every transition. */
+const TMIN: i64 = -8640000000000
 
 /** `a + b`, or `a` alone when either is too wide for the sum to be proven to fit. */
 const add = (a: i64, b: i64): i64 => {
@@ -34,19 +36,24 @@ const add = (a: i64, b: i64): i64 => {
   return a
 }
 
-/** One transition's line: the offsets either side, the neighbours' answers, and the candidates at the wall clock it skips or repeats. */
+/**
+ * One transition's line: the offsets at the second before, at and after it,
+ * the neighbours' answers, and the candidates at the wall clock it skips or
+ * repeats.
+ */
 const transitionLine = (name: string, z: TzifZone, t: i64): string => {
-  if (t < 0 || t > 10000000000) {
+  if (t < -100000000000 || t > 100000000000) {
     return `${name} ${t}: outside the windows`
   }
   const before: i64 = z.offsetAt(t - 1)
   const after: i64 = z.offsetAt(t)
+  const later: i64 = z.offsetAt(t + 1)
   const local: i64 = add(t, before < after ? before : after)
   const candidates: string[] = []
   for (const o of z.candidates(local)) {
     candidates.push(`${o}`)
   }
-  return `${name} ${t} ${before} ${after} next=${z.nextTransition(t - 1)} prev=${z.previousTransition(t)} at ${local}: [${candidates.join(",")}]`
+  return `${name} ${t} ${before} ${after} ${later} next=${z.nextTransition(t - 1)} prev=${z.previousTransition(t)} at ${local}: [${candidates.join(",")}]`
 }
 
 /** Appends to `out` the line of each transition at or after `lo` and before `hi`. */
@@ -63,16 +70,49 @@ const windowLines = (out: string[], name: string, z: TzifZone, lo: i64, hi: i64)
   }
 }
 
-/** A zone's lines: its offset at each probe, then each transition in regen.mjs's WINDOWS. */
-const zoneLines = (name: string, z: TzifZone): string[] => {
+/**
+ * A zone's lines: its offset at each probe, then (for a whole file, `full`)
+ * its first transition and the offset before it, then each transition in
+ * regen.mjs's WINDOWS, the first of which starts where `tzifFirstFrom` says.
+ */
+const zoneLines = (name: string, z: TzifZone, full: boolean): string[] => {
   const offsets: string[] = []
-  for (const p of PROBES) {
+  for (const p of tzifProbes()) {
     offsets.push(`${z.offsetAt(p)}`)
   }
   const out: string[] = [`${name} offsets ${offsets.join(" ")}`]
-  windowLines(out, name, z, 1577836800, 2240611200)
-  windowLines(out, name, z, 4070908800, 4133980800)
+  if (full) {
+    const first: i64 = z.nextTransition(TMIN)
+    if (first <= TMIN) {
+      out.push(`${name} first: none, ${z.offsetAt(TMIN)}`)
+    } else {
+      out.push(`${name} first ${first}: from ${z.offsetAt(TMIN)} ${z.offsetAt(first - 1)} prev=${z.previousTransition(first - 1)}`)
+    }
+  }
+  const from: i64[] = tzifFirstFrom()
+  const windows: i64[] = tzifWindows()
+  for (let i: i32 = 1; i < windows.length; i += 2) {
+    const lo: i64 = i === 1 ? (full ? from[0] : from[1]) : windows[i - 1]
+    const hi: i64 = i === 1 ? windows[0] : windows[i]
+    windowLines(out, name, z, lo, hi)
+  }
   return out
+}
+
+/** `id` with each byte outside printable ASCII written as `\xNN`, as regen.mjs's `shown` writes it. */
+const shown = (id: string): string => {
+  const digits: string = "0123456789abcdef"
+  const out: string[] = []
+  const length: i32 = toI32(id.length)
+  for (let i: i32 = 0; i < length; i += 1) {
+    const b: i32 = toI32(id.charCodeAt(i))
+    if (b < 32 || b > 126) {
+      out.push(`\\x${String.fromCharCode(toI32(digits.charCodeAt(b >> 4)))}${String.fromCharCode(toI32(digits.charCodeAt(b & 15)))}`)
+    } else {
+      out.push(String.fromCharCode(b))
+    }
+  }
+  return out.join("")
 }
 
 /** Pushes `v`, at least 0, to `out` as four big-endian bytes. */
@@ -149,11 +189,11 @@ export const main = (): i32 => {
     } else if (z === null) {
       console.log(`${name} (${f[1]}): refused`)
     } else if (f[1] === "slim") {
-      if (zoneLines(name, z).join("\n") !== fat.join("\n")) {
+      if (zoneLines(name, z, true).join("\n") !== fat.join("\n")) {
         console.log(`${name}: the slim file answers otherwise than the fat`)
       }
     } else {
-      fat = zoneLines(name, z)
+      fat = zoneLines(name, z, f[1] !== "one")
       for (const line of fat) {
         console.log(line)
       }
@@ -162,9 +202,16 @@ export const main = (): i32 => {
   for (const id of tzifPathIds()) {
     const path: string | null = tzifPathFor(id)
     const ok: boolean = path !== null && path.endsWith(`/${id}`)
-    console.log(`path [${id}]: ${ok ? "ok" : path === null ? "refused" : `wrong path ${path}`}`)
+    console.log(`path [${shown(id)}]: ${ok ? "ok" : path === null ? "refused" : `wrong path ${path}`}`)
   }
   console.log(`load ../etc/passwd: ${tzifLoad("../etc/passwd") === null ? "null" : "a zone"}`)
+  // A TZif file under a `..` path: tzifLoad refuses the id, though the file itself parses.
+  console.log(`load ../zoneinfo/UTC: ${tzifLoad("../zoneinfo/UTC") === null ? "null" : "a zone"}`)
+  const direct: u8[] | null = readFileBytesSync("/usr/share/zoneinfo/../zoneinfo/UTC")
+  const parsed: TzifZone | null = direct === null ? null : tzifParse(direct)
+  console.log(`read /usr/share/zoneinfo/../zoneinfo/UTC: ${parsed === null ? "null" : "a zone"}`)
+  const utc: TzifZone | null = tzifLoad("UTC")
+  console.log(`load UTC: ${utc === null ? "null" : `a zone, offset ${utc.offsetAt(toI64(0))}`}`)
   const exact: u8[] = capFile(0)
   const length: string = toI32(exact.length) === TZIF_MAX_BYTES ? "TZIF_MAX_BYTES" : `${exact.length}`
   console.log(`at the cap (${length} bytes): ${tzifParse(exact) === null ? "null" : "a zone"}`)
