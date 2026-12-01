@@ -48,6 +48,7 @@ PASS  and trailers carrying grpc-status 0
 PASS  a SumRequest whose field 1 is not a varint answers grpc-status 3
 PASS  in a head and then trailers, for its grpc-message
 PASS  a sum past int32's range answers grpc-status 11
+PASS  a negative operand, a 10-byte varint, sums to a 10-byte -2
 PASS  GET /baseline11 on 127.0.0.2 answers 55
 PASS  GET /baseline11 on 127.0.0.32 answers 55
 PASS  GET /baseline11 on 127.0.0.160 answers 55
@@ -154,9 +155,10 @@ tls off: no certificate at none
 PASS  with port -1 the entry starts
 PASS  with no HTTP/1.1 port
 PASS  and GetSum over its h2c port answers the sum
+PASS  with grpc-status 0
 PASS  it has no HTTP/1.1 slots
 PASS  and h2c the 64 asked
 PASS  and it exits 0
 no listener: the port and the h2c port are both -1
 PASS  with both ports -1 the entry exits 1
-httparena entry: 157 passed, 0 failed, 0 skipped
+httparena entry: 159 passed, 0 failed, 0 skipped

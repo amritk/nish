@@ -32,7 +32,8 @@
 //      benchmark.BenchmarkService/GetSum with a random `a` and `b` answers a
 //      SumReply holding their sum and trailers carrying `grpc-status` 0; a
 //      SumRequest whose field 1 is not a varint answers `grpc-status` 3, and
-//      one whose sum is past int32's range `grpc-status` 11.
+//      one whose sum is past int32's range `grpc-status` 11; a negative
+//      operand, a 10-byte varint, sums to a negative reply.
 //   9. connections-1m's addresses: GET /baseline11?a=13&b=42 answers 55 on
 //      127.0.0.2, on 127.0.0.32 (the last of the 32 its load generator
 //      spreads over) and on 127.0.0.160 (validate.sh's). A host whose
@@ -654,9 +655,30 @@ const h2Get = (path: string, tls: boolean = false): u8[] => {
   return out;
 };
 
-/** `v`, at most int32's largest, as a protobuf varint. */
+/** 2^32, which a negative int32's low 32 bits are offset by. */
+const TWO_32: i64 = 4294967296;
+
+/**
+ * `v`, an int32, as a protobuf varint: a negative one sign-extended to 64
+ * bits, 10 bytes, as protobuf writes an `int32`.
+ */
 const varint = (v: i64): u8[] => {
   const out: u8[] = [];
+  if (v < toI64(0)) {
+    // Bits 0..31 are v + 2^32 and bits 32..63 all ones: 4 groups of the low
+    // bits, one with bits 28..31 under three ones, four of ones, then bit 63.
+    let low: i64 = v + TWO_32;
+    for (let k: i32 = 0; k < 4; k++) {
+      out.push(toU8(toI32(low % toI64(128)) | 128));
+      low = low / toI64(128);
+    }
+    out.push(toU8(toI32(low) | 0x70 | 128));
+    for (let k: i32 = 0; k < 4; k++) {
+      out.push(toU8(0xff));
+    }
+    out.push(toU8(1));
+    return out;
+  }
   let left: i64 = v;
   while (left >= toI64(128)) {
     out.push(toU8(toI32(left % toI64(128)) | 128));
@@ -766,7 +788,11 @@ class H2Answer {
     return -1;
   }
 
-  /** The SumReply's field 1, a varint after the 5-byte gRPC prefix and its tag; 0 for an empty reply, -1 when it does not parse. */
+  /**
+   * The SumReply's field 1, a varint after the 5-byte gRPC prefix and its
+   * tag, a negative one in 10 bytes sign-extended from 32 bits; 0 for an
+   * empty reply, -1 when it does not parse.
+   */
   sum(): i64 {
     const d: u8[] = this.data;
     if (toI32(d.length) < 5 || d[0] !== toU8(0) || toI32(d[4]) !== toI32(d.length) - 5) {
@@ -777,6 +803,24 @@ class H2Answer {
     }
     if (d[5] !== toU8(0x08)) {
       return toI64(-1);
+    }
+    if (toI32(d.length) === 16) {
+      // Bits 32..63 must all be ones: three over bits 28..31, four bytes of them, and bit 63.
+      if ((toI32(d[10]) & 0x70) !== 0x70 || d[15] !== toU8(1)) {
+        return toI64(-1);
+      }
+      for (let i: i32 = 11; i < 15; i++) {
+        if (d[i] !== toU8(0xff)) {
+          return toI64(-1);
+        }
+      }
+      let low: i64 = toI64(0);
+      let at: i64 = toI64(1);
+      for (let i: i32 = 6; i < 10; i++) {
+        low = low + toI64(toI32(d[i]) & 127) * at;
+        at = at * toI64(128);
+      }
+      return low + toI64(toI32(d[10]) & 15) * at - TWO_32;
     }
     let v: i64 = toI64(0);
     let scale: i64 = toI64(1);
@@ -1152,6 +1196,8 @@ export const main = (): i32 => {
   t.eqI32("in a head and then trailers, for its grpc-message", garbled.heads, toI32(2));
   const past: H2Answer = h2Ask(h2c, h2Sum(toI64(2147483647), toI64(1)));
   t.eqI32("a sum past int32's range answers grpc-status 11", past.grpcStatus(), toI32(11));
+  const negative: H2Answer = h2Ask(h2c, h2Sum(toI64(-5), toI64(3)));
+  t.eqStr("a negative operand, a 10-byte varint, sums to a 10-byte -2", `${negative.sum()}`, "-2");
 
   // --- 9. connections-1m's addresses ---------------------------------------------------------
   for (const host of ["127.0.0.2", "127.0.0.32", "127.0.0.160"]) {
@@ -1448,6 +1494,7 @@ export const main = (): i32 => {
   if (solo) {
     const only: H2Answer = h2Ask(parseInt(aloneUp[2]), h2Sum(toI64(ga), toI64(gb)));
     t.eqStr("and GetSum over its h2c port answers the sum", `${only.sum()}`, `${ga + gb}`);
+    t.eqI32("with grpc-status 0", only.grpcStatus(), ZERO);
     kill(parseInt(aloneUp[5]), 15);
   }
   const aloneDone: string[] = message(fd, udp, 5000);

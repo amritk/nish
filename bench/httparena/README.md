@@ -62,8 +62,9 @@ answered; no test fills the output to reach that path.
 It calls `GetSum` with random operands over h2c, over HTTP/2 on TLS on
 8443, and by prior knowledge on the HTTP/1.1 port of an entry started with h2c
 port -1, and checks each reply's sum and its `grpc-status` 0. A SumRequest
-whose field 1 is not a varint gets `grpc-status` 3, and a sum past int32 gets
-11. It starts the entry in the image's two modes: h2c beside HTTP/1.1, where
+whose field 1 is not a varint gets `grpc-status` 3, a sum past int32 gets
+11, and a negative operand, sent as protobuf's 10-byte varint, sums to a
+negative reply in the same form. It starts the entry in the image's two modes: h2c beside HTTP/1.1, where
 `/baseline11` still answers on that port, and h2c alone. It checks each mode's
 slots, and that both ports -1 exits 1.
 
