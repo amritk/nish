@@ -1,11 +1,9 @@
-// Opt-out (`--allow-panics`): `FetchSyncClient.fetch` reaches, on an
-// `https:` URL, the unproven sites of the DNS and TLS code it calls: `std/crypto/{aes,hkdf,sha512,pki-roots}`,
-// `std/base64`, `std/net/{dns,dns-config,dns-resolver,dns-message,
-// http1-client-codec}` and `std/net/tls/schedule`, with the `HmacSha256Scratch`
-// and `HmacSha384Scratch` windows, `Sha256.update` and `BufferPool` sites
-// those reach.
-// Follow-up: those modules' proofs, then build this file without
-// `--allow-panics`.
+// Opt-out (`--allow-panics`): `FetchSyncClient.fetch` resolves its host
+// through `std/net/{dns,dns-config,dns-resolver,dns-message}`, which keep
+// explicit contract `panic`s (`kept` in `tests/std-panics.json`: a window or
+// count the caller computes); the build reaches 39 of them and no other
+// unproven site. Follow-up: those calls answering a code, then build this
+// file without `--allow-panics`.
 //
 // Fetches a JSON document over HTTP or HTTPS with `nish/net/fetch` and
 // prints the fields named on the command line, or the whole document when

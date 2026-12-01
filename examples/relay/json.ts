@@ -21,7 +21,6 @@
  * kept in `integer`. Nothing allocates after the constructor, and the work is
  * one pass over the bytes.
  */
-import { h3CheckWindow } from "nish/net/http3-frame"
 import { websocketIsUtf8 } from "nish/net/websocket"
 
 /** The most bytes a document may have. */
@@ -117,10 +116,12 @@ export class RelayJson {
   /**
    * Reads the document `buf[off .. off + len)`: whether it is one object as
    * the module comment says. The members are in the tables until the next
-   * call. A window outside `buf` is the program's mistake and panics.
+   * call. A window outside `buf` is refused too.
    */
   read(buf: u8[], off: i32, len: i32): boolean {
-    h3CheckWindow("RelayJson.read", buf, off, len)
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return false
+    }
     this.count = 0
     this.fill = 0
     this.at = off

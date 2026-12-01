@@ -346,22 +346,6 @@ export class Http3Settings {
 }
 
 /**
- * Panics unless `[off, off + len)` lies inside `buf`: a window outside its buffer is the program's mistake.
- * A window guard (`docs/LANGUAGE.md`, `window`), so a caller that proves the window in range removes the
- * panic site, and a function whose first statement hands it its own window passes that proof to its callers.
- * @param what The caller's name, which starts the panic message.
- * @param buf The buffer the window is meant to lie in.
- * @param off The window's first byte offset; negative panics.
- * @param len The window's length in bytes; negative panics, and so does an end past `buf.length`.
- */
-export const h3CheckWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
-  const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(`${what}: the window [${off}, ${off} + ${len}) is outside a buffer of ${size} bytes`)
-  }
-}
-
-/**
  * The offset just past the varint at `buf[at]`, or -1 when it does not end at or before `end` (or `at` is
  * outside `buf`). Taken in `i64`, so it narrows back exactly whenever it is at most `end`.
  */

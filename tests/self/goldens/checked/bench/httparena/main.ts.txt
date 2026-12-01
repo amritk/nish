@@ -53541,12 +53541,6 @@ function Http3Settings.take(this: Http3Settings, id: i64, value: i64): i64 -> @n
   local +41:11 ids: i64[] (const)
   local +42:11 values: i64[] (const)
   local +48:13 dropped: i32 (const)
-function h3CheckWindow(what: string, buf: u8[], off: i32, len: i32): void -> @nish.h3CheckWindow [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
 function h3VarintEnd(buf: u8[], at: i32, end: i32): i32 -> @nish.h3VarintEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at
