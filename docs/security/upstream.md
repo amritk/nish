@@ -186,3 +186,9 @@ and stderr matches expected.stderr`.
 `!taken` test the second release reaches; no test makes that call. The 1 GiB
 clamp on `maxBody` is not driven by a test, which would need a body past
 1 GiB. Neither has a line of its own.
+The guard before `send`'s `netWrite` of the head (WP88 S2), `sent < 0` or a
+head end past the head's length, which ends the call `UPSTREAM_E_REQUEST`,
+holds the write's window inside `head`; `end` was checked against the head
+above and `sent` only grows from 0, so no check reaches it and it is untested.
+Taken out, the write's `slice` site comes back and
+`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows` fails.

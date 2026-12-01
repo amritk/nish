@@ -1,8 +1,7 @@
-// `Http1Connection.sendBody` with a window outside its buffer panics (exit 1,
-// "Http1Connection.sendBody: the window is outside the buffer" on stderr),
-// before it looks at the socket or the response: a body sent from the wrong
-// bytes would leak whatever lies past them. Stdout stops at the line before.
-import { Http1Config, Http1Connection } from "nish/net/http1-server";
+// `Http1Connection.sendBody` with a window outside its buffer answers
+// `H1_INVALID`, before it looks at the socket or the response: a body sent
+// from the wrong bytes would leak whatever lies past them.
+import { H1_INVALID, Http1Config, Http1Connection } from "nish/net/http1-server";
 
 export const main = (): i32 => {
   const conn = new Http1Connection(new Http1Config());
@@ -10,7 +9,7 @@ export const main = (): i32 => {
   const off: i32 = 1;
   const len: i32 = 5;
   console.log("sending bytes 1 to 6 of a 2-byte array");
-  conn.sendBody(body, off, len);
-  console.log("unreachable: the window was accepted");
+  const got: i32 = conn.sendBody(body, off, len);
+  console.log(`answer ${got}, H1_INVALID ${got === H1_INVALID}`);
   return 0;
 };

@@ -1,1 +1,2 @@
 sending a frame from byte -1 of a 3-byte array
+answer -22, H1_INVALID true

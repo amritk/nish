@@ -797,11 +797,24 @@ called directly, and `headCopies` says whether it was copied:
   copy ending a streak (`round 2, the third miss's head again`), and `restarted while off:
   copied`).
 
+**A window outside its buffer handed to the connection is an error code**
+(WP88 S2, #2214): `Http1Connection.feed`, `write`, `sendBody` and
+`sendFrame` answer `H1_INVALID` and read nothing, where each panicked before.
+One program each prints the answer, `-22`, and exits 0:
+`link/net_http1_server_feed_window`, `link/net_http1_server_write_window`,
+`link/net_http1_server_send_body_window` and
+`link/net_http1_server_frame_window`, each "exits with 0 and stdout matches
+expected.out"; with the guard taken out each slices outside its buffer, which
+panics, and fails. After the refused window `net_http1_server_feed_window`
+feeds a whole request through a window inside the buffer, and the connection
+takes all 27 bytes and answers `H1_REQUEST`, so a refusal leaves nothing half
+read. `Http1TlsServer.next` feeds the scratch buffer through `feed` a window
+`tls.read` answered, at most the scratch's length, and ends the connection
+with `H1_ERROR` on a negative answer; no test reaches that branch, since the
+read cannot answer past its buffer, and it is recorded untested here.
+
 **The program's mistakes panic** (one program each): a window outside its
-buffer in `Http1Connection.feed` (`net_http1_server_feed_window`), `write`
-(`net_http1_server_write_window`), `sendBody`
-(`net_http1_server_send_body_window`) and `sendFrame`
-(`net_http1_server_frame_window`), `http1WriteChunk`
+buffer in `http1WriteChunk`
 (`net_http1_write_chunk_window`), `websocketIsUtf8`
 (`net_websocket_utf8_window`), and the parser's and decoder's own `feed`
 (`net_http1_feed_window`, `net_websocket_feed_window`).
@@ -814,20 +827,22 @@ breaks the contract is a build error, NL2828:
 (`len < 0`) fail when that test is dropped. The contract's third test, an
 offset past the end, has no negative of its own and is untested.
 
-**A window the program proves is not a panic it answers for** (#2296).
-`Http1Connection.feed`, `write`, `sendBody` and `sendFrame` each hand their
-window to `http1ServerCheckWindow` first, the one guard shape the checker
-reads ([`window`](../reference/language/semantics-decisions.md#panic-sites)), so each call is a `window`
-site of its caller, proven where the caller has proved `off` and `len` inside
-`buf`, and the guard's own `panic` is reached by no call. The rule is pinned by
-`link/window_contract_proven: --emit-panics matches expected.panics`, and an
-unproven call is refused by `link/window_contract_unproven` (`expected.err`).
-`write` writes a chunk through `http1TryWriteChunk` and answers `H1_INVALID`
-on its `HTTP1_BAD_WINDOW`, a branch the checked window on entry leaves
-unreachable, so it reaches no `http1WriteChunk` panic. Untested here: that
-`examples/file-server.ts` no longer reaches `std/net/http1-server.ts:507:5`
-was read from `--emit-panics` and is pinned by no check. The connection's
-constructor still panics on a cap out of range (`http1-server.ts:499:5`): an
+**The guard is spelled inline, so the window is proven inside the
+connection.** Each of the four tests `off < 0 || len < 0 || off > L ||
+len > L - off`, with `L` the buffer's length, as its first statement and
+returns `H1_INVALID` on it, the shape `src/bounds.ts` reads as `off + len <=
+buf.length` (WP88 S1). `sendBody` makes no call between that test and its
+`netWrite2` of the body, so the write's window is proven where it stood as a
+`slice` site, and with no guard function left a call to any of the four is no
+longer a `window` site of its caller: `std/net/http-server.ts` and
+`std/net/serve.ts` lost theirs at their `conn.write` calls.
+`tests/std-panics.json` holds `std/net/http1-server.ts` to no `window` and no
+`slice` site, so a removed guard fails `std-panics: no std/ module has more
+panic sites of a kind than tests/std-panics.json allows`. `write` writes a
+chunk through `http1TryWriteChunk` and answers `H1_INVALID` on its
+`HTTP1_BAD_WINDOW`, a branch the checked window on entry leaves unreachable,
+so it reaches no `http1WriteChunk` panic. The connection's
+constructor still panics on a cap out of range (`http1-server.ts:516:5`): an
 `Http1Config` is a mutable object the constructor stores as given, so no
 caller makes the check, and every program that serves HTTP/1.1 reaches it.
 The [`fault`](../reference/language/semantics-decisions.md#panic-sites)

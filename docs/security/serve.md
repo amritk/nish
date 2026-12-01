@@ -249,6 +249,14 @@ each answer whole, its `Date` masked — 200 text and JSON, 404, a wrong
 `Response` answered 500 and the next request answered after it, HEAD, a 503
 while the one in-flight slot is held, and three pipelined answers in order —
 and "serve: 0, answered 11, busy 1, failed 1".
+**The wake byte's write is proven** (WP88 S2): `serveTick` and `serveTask`
+write the one byte of `one` to the self-pipe only after testing, past the
+handler's await, that `one` is not empty, so the write's window `[0, 1)` is
+proven where it stood as a `slice` site of each. The constructor makes `one`
+a single byte, so the test never fails and no check reaches its false
+branch, which skips the wake; that branch is untested. With a test taken out
+its `slice` site comes back and `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows` fails.
+
 
 ## Tests
 
