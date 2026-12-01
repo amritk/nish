@@ -144,9 +144,9 @@ export class TlsPipe {
     return true;
   }
 
-  /** Runs the handshake; whether the connection opened. */
+  /** Runs the handshake, in 1000 turns at most; whether the connection opened. */
   handshake(): boolean {
-    while (!this.open() && this.step(5000)) {}
+    for (let turn: i32 = 0; turn < 1000 && !this.open() && this.step(5000); turn++) {}
     return this.open();
   }
 

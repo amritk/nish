@@ -116,8 +116,10 @@ package's order: every family first, then the gaps.
 
 "Built" names what the entry would use at `c5265f9c`, except the rows S2a
 entered, which name what the entry uses; a profile whose row names another
-package or issue waits on it. "RSA" is RSA certificates on the
-TLS server, #481, which every TLS row waits on (§2).
+package or issue waited on it there. "RSA" is RSA certificates on the
+TLS server, #481, which every TLS row waited on (§2); it landed before S2a,
+whose rows use it, so a row marked RSA now waits only on what else it names
+and its §4 stage.
 
 | Family | Profile | What it asks | Built | Waits on |
 | --- | --- | --- | --- | --- |
@@ -126,7 +128,7 @@ TLS server, #481, which every TLS row waits on (§2).
 | | `async` | `GET /delay/{ms}` answered after a real timer, 32,000 connections held | answers that outlive a turn ([http-one-handler.md](http-one-handler.md) §3.3); the program keeps the deadlines | — |
 | | `latency-1m`, `latency-10k` | `/baseline11` at a fixed rate, scored on CPU and latency | the same listener; io_uring is measured under `HttpHandler` only, and S3 measures it under the façade | — |
 | | `connections-1m` | `/baseline11` across a million held connections at 250,000 req/s, scored on CPU, memory, p50 and p99 | the same listener, on `0.0.0.0`, its slots sized for the fleet | — |
-| | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | `Http1TlsServer`, outside the façade | [WP39](wp39-http-server.md) G7 (#2010); RSA |
+| | `connections-1m-tls` | the same over TLS 1.3 on port 8081 | the façade's `listenHttp1Tls`, as S2a's rows use it | S2h's capacity measurement (§4) |
 | | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` at `DEFLATE_FAST`, the level [WP73](wp73-brotli.md#1-measured-first-s1) S1 measured best | br (#2006): WP73 S1 measured no gain over gzip (no-go) |
 | | `json-tls` | the same JSON over HTTP/1.1 on TLS, port 8081 | entered in S2a: the façade's `listenHttp1Tls`, TLS 1.3 only, RSA-PSS with the mounted RSA-2048 pair, offering only `http/1.1` | — |
 | | `8gbit` | `POST /echo`, 10 KB over HTTP/1.1 on TLS at 50,000 req/s, scored on cost | entered in S2a: the same listener; the body, `Content-Length` or chunked, held whole up to 256 KiB and sent back | — |
@@ -143,8 +145,9 @@ TLS server, #481, which every TLS row waits on (§2).
 So 9 of the 21 scored profiles could be entered on what was built at
 `c5265f9c`, `json-comp` with gzip alone, and S2a entered `json-tls` and
 `8gbit` once WP39 G7's TLS on the façade and RSA had landed. The other 10
-wait: six on rows marked RSA, the WebSocket trio on WP39 G7's WebSocket, and
-`unary-grpc` on WP39 G7's h2c by preface. WP73's Brotli would
+wait on their §4 stages: the six rows once marked RSA (`connections-1m-tls`,
+the HTTP/2 and HTTP/3 pairs, `unary-grpc-tls`), the WebSocket trio on WP39
+G7's WebSocket, and `unary-grpc` on WP39 G7's h2c by preface. WP73's Brotli would
 shrink `json-comp`'s body.
 
 The other boards:

@@ -42,7 +42,7 @@
 //      and each clamp is checked on both sides of its edge.
 //  11. json-tls and 8gbit, over TLS 1.3 on the third port with the RSA-2048
 //      pair the driver hands the entry, as HttpArena mounts /certs: the
-//      handshake offers `http/1.1` and settles on it with an AEAD suite, the
+//      handshake offers `http/1.1` and settles on it with a TLS 1.3 suite, the
 //      server's chain is that one certificate and its RSA-PSS signature
 //      verifies under its key; /json/2?m=3 is the exact body,
 //      `application/json`; POST /echo answers a chunked 10 KB body, a
@@ -51,6 +51,10 @@
 //  12. SIGTERM stops the server and it exits 0, and the server, started with
 //      `slots` 0 as the CMD starts it and TLS on, had 1048576 slots less the
 //      16384 for TLS for HTTP/1.1, 16384 for h2c and 16384 for TLS.
+//  13. Without the certificate and key, as HttpArena starts it for every
+//      profile that is not a TLS one, the entry still starts, opens no TLS
+//      port, answers /baseline11, keeps all 1048576 slots for HTTP/1.1, and
+//      exits 0 on SIGTERM.
 //
 // Every wait is bounded: five seconds without a wake is a failure, never a
 // hang; section 10's 6 s idle is a pause, not a wait. The driver kills and
@@ -89,9 +93,9 @@ const WOULD_BLOCK: i32 = -11;
 const DATASET: string = "tests/link/httparena_entry/dataset.json";
 /** Where the driver writes the RSA-2048 pair the entry serves TLS with, as HttpArena mounts /certs. */
 const CERTS: string = "build/httparena-entry-certs";
-/** The TLS 1.3 suites, all AEADs: TLS_AES_128_GCM_SHA256 .. TLS_CHACHA20_POLY1305_SHA256. */
-const AEAD_FIRST: i32 = 0x1301;
-const AEAD_LAST: i32 = 0x1303;
+/** The suites `nish/net/tls` offers: TLS_AES_128_GCM_SHA256 .. TLS_CHACHA20_POLY1305_SHA256. */
+const SUITE_FIRST: i32 = 0x1301;
+const SUITE_LAST: i32 = 0x1303;
 /** /json/2?m=3 over the dataset's first two items. */
 const JSON_BODY: string =
   '{"items":[{"id":1,"name":"Alpha Widget","category":"electronics","price":328,"quantity":15,"active":true,' +
@@ -418,7 +422,7 @@ const hex = (n: i32): string => {
   return out;
 };
 
-/** A POST /echo of `body` in chunks of 4000 bytes, the last one shorter, as validate.sh's curl sends with chunked set. */
+/** A POST /echo of `body` in chunks of 4000 bytes, the last one shorter. */
 const chunkedEcho = (body: u8[]): u8[] => {
   const out: u8[] = ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nTransfer-Encoding: chunked\r\n\r\n");
   for (let at: i32 = 0; at < toI32(body.length); at = at + 4000) {
@@ -903,7 +907,7 @@ export const main = (): i32 => {
   const session: TlsPipe = s.secure(toI32(1));
   t.ok("the TLS 1.3 handshake on the TLS port completes", session.open());
   t.eqStr("settling on the http/1.1 it offered", session.alpn(), "http/1.1");
-  t.ok("with an AEAD suite", session.suite() >= AEAD_FIRST && session.suite() <= AEAD_LAST);
+  t.ok("with a TLS 1.3 suite", session.suite() >= SUITE_FIRST && session.suite() <= SUITE_LAST);
   t.ok("the server's chain is the RSA-2048 certificate it was given", session.leafIsRsa);
   t.ok("and its rsa_pss_rsae_sha256 signature verifies under that key", session.signed);
   s.send(get("/json/2?m=3"));
@@ -945,6 +949,38 @@ export const main = (): i32 => {
   t.eqI32("and h2c 16384", counted ? parseInt(done[3]) : ZERO, toI32(16384));
   t.eqI32("and TLS 16384", counted ? parseInt(done[4]) : ZERO, toI32(16384));
   t.eqI32("and it exits 0", exitStatus(sup, 5000), ZERO);
+
+  // --- 13. no /certs ------------------------------------------------------------------------------
+  const bare: i32 = spawn([
+    "env",
+    `DATABASE_URL=postgres://bench:bench@127.0.0.1:${db[1]}/benchmark`,
+    selfPath(),
+    "serve",
+    `${netLocalPort(fd)}`,
+    "0",
+    "0",
+    "0.0.0.0",
+    "0",
+    "1",
+    DATASET,
+    "0",
+    `${CERTS}/missing.crt`,
+    `${CERTS}/missing.key`,
+  ]);
+  const plain: string[] = message(fd, udp, 5000);
+  const served: boolean = plain.length === 5 && plain[0] === "ready" && parseInt(plain[1]) > 0;
+  t.ok("with no certificate the entry still starts", served);
+  t.eqI32("and serves no TLS", served ? parseInt(plain[3]) : ZERO, toI32(-1));
+  if (served) {
+    const still: Response = once(parseInt(plain[1]), get(`/baseline11?a=${a}&b=${b}`));
+    t.eqStr("while GET /baseline11 still answers", still.text(), `${a + b}`);
+    kill(parseInt(plain[4]), 15);
+  }
+  const quit: string[] = message(fd, udp, 5000);
+  const tallied: boolean = quit.length === 5 && quit[0] === "done";
+  t.eqI32("its HTTP/1.1 keeps every slot", tallied ? parseInt(quit[2]) : ZERO, toI32(1048576));
+  t.eqI32("and TLS has none", tallied ? parseInt(quit[4]) : toI32(-1), ZERO);
+  t.eqI32("and it exits 0", exitStatus(bare, 5000), ZERO);
   exitStatus(pg, 0);
   netClose(udp);
   netClose(fd);

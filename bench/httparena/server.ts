@@ -599,7 +599,11 @@ export const arenaMain = (
   const text: string = readFileSync(path)
   const db = new ArenaDb(getenv("DATABASE_URL"), getenv("DATABASE_MAX_CONN"), workers)
   const h2cSlots: i32 = slots > 0 ? slots : MIN_SLOTS
-  const tlsSlots: i32 = tlsFd >= 0 ? h2cSlots : 0
+  // Half of `MAX_SLOTS` at most, so a large `slots` leaves cleartext HTTP/1.1 the rest.
+  let tlsSlots: i32 = tlsFd >= 0 ? h2cSlots : 0
+  if (tlsSlots > MAX_SLOTS / 2) {
+    tlsSlots = MAX_SLOTS / 2
+  }
   // Cleartext and TLS HTTP/1.1 slots share one server's `MAX_SLOTS`.
   let h1Slots: i32 = arenaSlots(slots, workers)
   if (h1Slots > MAX_SLOTS - tlsSlots) {
