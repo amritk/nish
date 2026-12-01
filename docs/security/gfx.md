@@ -17,7 +17,7 @@ step, [nish/gfx](#nishgfx-over-stdgpu) and [nish/page/gfx](#nishpagegfx-in-the-b
 **Result.** No byte of SDL 3.4.20 or wgpu-native v29.0.1.1 is in the tree:
 `scripts/fetch-gfx.sh` downloads them and refuses any download whose sha256
 is not the one it pins. The review of the shim, `nish/page/gpu`, `nish/gfx`
-and `nish/page/gfx` found nine Low findings. Two are fixed, and seven are
+and `nish/page/gfx` found nine Low findings. Three are fixed, and six are
 open ([Findings](#findings)).
 
 ## Scope
@@ -119,8 +119,14 @@ provokes each one and prints its answer, and each line is its own check,
 The step guard in `std/gpu/pipeline.ts` and the first-vertex and
 first-instance guard in `std/gpu/frame.ts` (WP89 S8) were mutated out and
 their lines failed. Their copies in `pipeline.wasm32.ts` and
-`frame.wasm32.ts` are not run by any check: removing either leaves the gfx
-section green, because `nish/page/gpu` refuses the same values (GFX-9).
+`frame.wasm32.ts` are run by `tests/gfx/web-guards.ts`, built for `wasm32`
+and run under Node by `tests/gfx/web-guards.mjs` over a host that records
+what std/gpu passes and refuses nothing, since `nish/page/gpu` refuses the
+same values itself (GFX-9): "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for
+a pipeline of step 3 and passes no step but 1 and 2 to a host that takes
+any" and "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a draw from first
+vertex or first instance -1 and passes no first past 2^31 to a host that
+takes any" each fail when its guard is removed.
 `nishgfx_pipeline_desc_topology` keeps no guard of its own, so std/gpu's
 ("pipeline topology 3: 5 a topology is a GPU_TOPOLOGY_* value") is the
 only one.
@@ -274,7 +280,7 @@ failed.
 | GFX-7 | Low | `HostTable` (`runtime/page.mjs`), every `nish/page/gpu` table | A freed slot is reused with no generation tag, so a handle the program kept after releasing its object names whatever object takes the slot next, of the same kind, instead of throwing. Read from the code, not checked: std/gpu's handle classes close with `using`, which ends the binding that holds the handle, so a std/gpu program keeps one only through a path no check covers; a module that declares the host functions itself can keep one freely. | **Open.** Untested: no check reuses a slot through a stale handle. `runtime/page.mjs` is shared with `nish/page` and outside this stage; a generation in the handle's high bits would close it. |
 | GFX-8 | Low | `runGpu` (`runtime/page-gpu.mjs`) | A load, entry or wait that threw left the device `runGpu` had requested open: no caller held it, so nothing could destroy it. | **Fixed.** `runGpu` destroys the device before the throw is passed on. "gfx: nish/page/gpu's runGpu destroys the device when the load, the entry or the wait throws" fails before the fix and passes after it. |
 
-| GFX-9 | Low | `GpuPipelineDesc` validation (`std/gpu/pipeline.wasm32.ts`), `RenderPass.drawFrom` (`std/gpu/frame.wasm32.ts`) | The `wasm32` copies of std/gpu's step and first-vertex/first-instance guards are run by no check. Removing either leaves the gfx section green, because `nish/page/gpu` refuses the same values with a queued validation error instead of the `GPU_ERROR_USAGE` the native build answers. A program built for `wasm32` would then read a later device error instead of an `Err` at the call. | **Open.** Untested: no check runs `tests/gfx/errors.ts` for `wasm32`. The page's own refusals are checked ([nish/page/gpu](#nishpagegpu-in-the-browser)), so no out-of-range value reaches WebGPU either way. |
+| GFX-9 | Low | `GpuPipelineDesc` validation (`std/gpu/pipeline.wasm32.ts`), `RenderPass.drawFrom` (`std/gpu/frame.wasm32.ts`) | The `wasm32` copies of std/gpu's step and first-vertex/first-instance guards were run by no check. Removing either left the gfx section green, because `nish/page/gpu` refuses the same values with a queued validation error instead of the `GPU_ERROR_USAGE` the native build answers. A program built for `wasm32` would then have read a later device error instead of an `Err` at the call. | **Fixed.** `tests/gfx/web-guards.ts` runs both guards for `wasm32` under Node, through `tests/gfx/web-guards.mjs`'s host, which records every step and first index std/gpu passes and refuses none. "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a pipeline of step 3 and passes no step but 1 and 2 to a host that takes any" fails with the step guard removed, and "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a draw from first vertex or first instance -1 and passes no first past 2^31 to a host that takes any" with the first-index guard removed. |
 
 ## Trust model
 
