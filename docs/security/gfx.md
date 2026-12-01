@@ -117,6 +117,7 @@ bound fails the check whose string is in the third column.
 | `offscreen_read` into fewer than `width * 4 * height` bytes answers -1 and writes nothing | `nishgfx_offscreen_read` (`:1450`) | "gfx: offscreen_read refuses a buffer one byte short and leaves it untouched" |
 | A texture of 0, or more than 16384 (`NISHGFX_TEXTURE_MAX`), on a side is refused before wgpu-native sees it, and a texture write of any length but `width * height * 4` answers -1. A sampler filter other than nearest or linear, a blend other than none or alpha and a vertex step other than vertex or instance are refused. A group from `nishgfx_bind_group_new` takes 16 distinct bindings; setting a binding again replaces its entry, and a 17th distinct one, at any of the four kinds, answers -1. An offscreen target binds as a texture does (S9): `nishgfx_bind_group_offscreen` refuses a null group or target and a 17th binding, and takes a binding given again. An offscreen target is made only in RGBA8Unorm or its sRGB twin, the four bytes a pixel the readback assumes: BGRA8Unorm is refused | `nishgfx_texture_create`, `nishgfx_texture_write`, `nishgfx_sampler_create`, `nishgfx_pipeline_desc_blend`, `nishgfx_pipeline_desc_step`, `group_entry`, `nishgfx_bind_group_offscreen`, `nishgfx_offscreen_create_format` | "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding, of a texture or an offscreen target, and an offscreen target in a format but RGBA8" |
 | `nishgfx_buffer_new` builds its descriptor from three scalars and hands it to `nishgfx_buffer_create`, so it adds no route past that function's. A usage wgpu-native refuses is one validation report on the device's error ring, not an abort | `nishgfx_buffer_new` (`:872-876`) | "gfx: nishgfx_buffer_new builds a buffer from scalars that takes a write, and a bad usage is one validation report" |
+| `nishgfx_buffer_read` and `nishgfx_buffer_read_f32` (S11) refuse, before any GPU work and with `dst` untouched: a NULL device, buffer or `dst` (-1), a length of 0 or off a multiple of 4 or an offset off a multiple of 4 (-3), a range past the buffer's end (-4), a length past `cap`, the bytes `dst` holds (-5), and a buffer made without CopySrc (-6). `nishgfx_buffer_read_f32` refuses a count whose bytes overflow 64 bits as past the buffer, and saturates a `cap` whose bytes would. The copy out of the staging buffer is `bytes`, which the -5 refusal keeps within `cap` | `buffer_read`, `nishgfx_buffer_read_f32` | "gfx: nishgfx_buffer_read refuses a NULL, a 0 or unaligned length, a range past the buffer or past dst and a buffer without CopySrc, with dst untouched"; each of the six refusals and the f32 overflow guard was mutated out and the check failed |
 | A program that declares no `@nishgfx_` function links none of `runtime/gfx/`, SDL or wgpu-native. A string that names one is not a declaration | `callsGfx` (`src/run-cache.ts:181`), the `nishgfx_` read in `scripts/build.sh` | "gfx: a module that does not declare an @nishgfx_ function (plain\|defined\|after) links without runtime/gfx/ or its libraries" |
 
 The readback's row copy reads at most `mapped` bytes and writes at most
@@ -124,7 +125,11 @@ The readback's row copy reads at most `mapped` bytes and writes at most
 holds because `:1401` makes `padded_row` at least `width * 4`. No check fails
 without it apart from the short-buffer refusal, and none fails without the
 saturation of the two dropped counters (`:68`, `:318`), which takes 2^32
-overruns to reach. Both are bounds read only from the code.
+overruns to reach. Both are bounds read only from the code. So is
+`buffer_read`'s -2 (`NISHGFX_READ_FAILED`): a lost device, a staging buffer
+wgpu-native did not make and a map that failed or left no range each answer
+it with a report on the device's error ring and `dst` untouched, and no check
+reaches any of them, since nothing here loses a device or fails a map (GFX-6).
 
 ## std/gpu over the shim
 
@@ -135,9 +140,11 @@ before the shim sees it: a side, title or entry name, a buffer's size, use,
 offset or write past its end, a stride, topology, blend or attribute, a
 texture's sides or write length, a filter, a group's index or binding, an
 index format, a pipeline's vertex step, a draw's counts, first vertex and
-first instance, and a read's length. `tests/gfx/errors.ts`
+first instance, a read's length, offset or range past its buffer, a take of
+no floats, a compute entry name, a compute group's index or binding, and a
+dispatch's counts (WP89 S11). `tests/gfx/errors.ts`
 provokes each one and prints its answer, and each line is its own check,
-`gfx: std/gpu answers "<line>"` (57 lines, in `GPU_ERROR_LINES` in
+`gfx: std/gpu answers "<line>"` (79 lines, in `GPU_ERROR_LINES` in
 `tests/gfx.js`); removing a guard changes its line and fails that check.
 The step guard in `std/gpu/pipeline.ts` and the first-vertex and
 first-instance guard in `std/gpu/frame.ts` (WP89 S8) were mutated out and
@@ -150,6 +157,26 @@ a pipeline of step 3 and passes no step but 1 and 2 to a host that takes
 any" and "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a draw from first
 vertex or first instance -1 and passes no first past 2^31 to a host that
 takes any" each fail when its guard is removed.
+Each S11 guard in `buffer.ts`, `pipeline.ts`, `texture.ts` and `frame.ts`
+was mutated out and its `errors.ts` lines failed: the read guards and the
+take guard each changed their own line (C still refuses a read std/gpu lets
+through, with "the device refused the read's range"), and the compute bind
+group binding, pass index and dispatch guards, which wgpu-native would abort
+on, ended the program with exit 134. Their `wasm32` twins are run the same
+way as GFX-9's, by `tests/gfx/web-compute-guards.ts` under
+`tests/gfx/web-compute-guards.mjs`, a host that records every entry name,
+group index, binding, dispatch count, read and take std/gpu passes and
+refuses none of them. "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for an
+empty compute entry point and passes none to a host that takes any", "gfx:
+wasm32 std/gpu answers GPU_ERROR_USAGE for a compute bind group at index 4,
+at binding -1 and a pass's group at index 4, and passes no index past 3 or
+binding past 2^31 to a host that takes any", "gfx: wasm32 std/gpu answers
+GPU_ERROR_USAGE for a dispatch of -1 or 65536 workgroups and passes no count
+past 65535 to a host that takes any" and "gfx: wasm32 std/gpu answers
+GPU_ERROR_USAGE for a read of 0 floats, at offset 2 or past the buffer's end
+and a take of 0 floats, and passes none of them to a host that takes any"
+fail when the twin guard they name is removed; each of the nine was mutated
+out and its check failed.
 `nishgfx_pipeline_desc_topology` keeps no guard of its own, so std/gpu's
 ("pipeline topology 3: 5 a topology is a GPU_TOPOLOGY_* value") is the
 only one.
@@ -163,6 +190,13 @@ Two properties are read from the code and no check fails without them:
 - A lost device answers `Err` of kind `GPU_ERROR_DEVICE_LOST` from
   `GpuContext.endFrame` and from every factory. No test loses a device, so
   this path is untested (GFX-6).
+- `createComputePipeline` answers "the shader module did not compile", and
+  `createComputeBindGroup` "the pipeline was not built", only for a shader or
+  pipeline whose handle the device did not make, which a compiled WGSL
+  reaches only on a lost device: untested, as GFX-6 is. `Buffer.readInto`'s
+  "the device refused the read" (native) and "the page refused the read"
+  (`wasm32`) answer a refusal std/gpu's own guards leave nothing to reach
+  but the -2 above, so they are untested too.
 
 ## nish/page/gpu in the browser
 
@@ -195,15 +229,19 @@ was mutated out and its check failed.
 | No bind group is opened, or set on a pass, past index 3 | `gpuBindGroupCreate`, `gpuPassSetBindGroup` | "gfx: nish/page/gpu opens no bind group past index 3"; "gfx: nish/page/gpu refuses a vertex or index range past its buffer, an unknown index format and a bind group index past 3" |
 | The page's one canvas is opened by one window at a time, and a width of 0 opens nothing (std/gpu refuses a height of 0 before the call) | `gpuWindowOpen`, `gpuWindowClose` | "gfx: nish/page/gpu opens its one canvas once at a time, for sides above 0" |
 | A canvas is configured only in a format std/gpu names | `gpuSurfaceConfigure` | "gfx: nish/page/gpu configures no canvas in a format std/gpu does not name" |
-| A buffer has a size above 0 and a multiple of 4, and its use is only vertex, index, uniform and copy-dst | `gpuBufferCreate` | "gfx: nish/page/gpu creates no buffer of size 0 or off a multiple of 4, and grants only vertex, index, uniform and copy-dst use" |
+| A buffer has a size above 0 and a multiple of 4, and its use is only vertex, index, uniform, storage, copy-src and copy-dst | `gpuBufferCreate` | "gfx: nish/page/gpu creates no buffer of size 0 or off a multiple of 4, and grants only vertex, index, uniform, storage, copy-src and copy-dst use" |
 | A pipeline takes at most 16 attributes, a known target format, topology and vertex format, a blend of 0 or 1, a stride a multiple of 4 and at most 2048, non-empty entry points, attributes inside their stride and locations up to 15 | `gpuPipelineCreate` | `gfx: nish/page/gpu refuses a pipeline with <why>`, one check for each of "more than 16 attributes", "an unknown target format", "an unknown topology", "a blend other than 0 or 1", "a stride off a multiple of 4", "a stride past 2048", "an empty entry point", "an unknown vertex format", "an attribute read past its stride" and "a location past 15" |
 | A texture write is exactly `width * height * 4` bytes; a texture has no side of 0; a sampler filter is nearest or linear | `gpuTextureWrite`, `gpuTextureCreate`, `gpuSamplerCreate` | "gfx: nish/page/gpu writes a texture only with exactly its width x height x 4 bytes, inside module memory"; "gfx: nish/page/gpu creates no texture with a side of 0"; "gfx: nish/page/gpu creates no sampler with a filter std/gpu does not name" |
 | A vertex or index range lies inside its buffer, and an index format is u16 or u32 | `gpuPassSetVertexBuffer`, `gpuPassSetIndexBuffer` | "gfx: nish/page/gpu refuses a vertex or index range past its buffer, an unknown index format and a bind group index past 3"; "gfx: nish/page/gpu refuses a vertex or index range of a negative or fractional size" |
 | A handle no table holds throws a `RangeError` instead of reaching the browser as `undefined` | `opt`, over `HostTable#get` | "gfx: nish/page/gpu throws a RangeError for a handle no table holds"; "gfx: nish/page/gpu throws a RangeError for a stale or unknown handle a host function reads", which passes stale, unknown, negative and fractional handles through `opt` in `gpuBufferWriteF32`, `gpuPassSetPipeline`, `gpuPassSetVertexBuffer` and `gpuTextureWrite` |
 | Releasing a buffer destroys it; the device belongs to the page, so `gpuDeviceRelease` takes the handle and leaves the device to `runGpu`'s `close` | `gpuBufferDestroy`, `gpuDeviceRelease` | "gfx: nish/page/gpu destroys a buffer on release and leaves the device to the page" |
-| A 0 handle, std/gpu's "none", answers the function's refusal (0, and -1 from `gpuSurfaceConfigure`, whose answer is a status) and calls nothing: no device call, no canvas call or size change, no queued error, no table change | `opt` and each host function | "gfx: nish/page/gpu answers its refusal for a 0 handle from every host function, and calls nothing", which calls every function `createGpuHost` returns with all arguments 0, except `gpuInstance` and `gpuWindowOpen`, which take no handle. It asserts the host has 44 functions, one per declaration in `std/gpu/web.ts`, so it fails when one is added without the count, and it starts the stand-in canvas at 7 x 5 so a write of the 0 it passes shows |
+| A 0 handle, std/gpu's "none", answers the function's refusal (0, and -1 from `gpuSurfaceConfigure`, whose answer is a status) and calls nothing: no device call, no canvas call or size change, no queued error, no table change | `opt` and each host function | "gfx: nish/page/gpu answers its refusal for a 0 handle from every host function, and calls nothing", which calls every function `createGpuHost` returns with all arguments 0, except `gpuInstance` and `gpuWindowOpen`, which take no handle. It asserts the host has 54 functions, one per declaration in `std/gpu/web.ts`, so it fails when one is added without the count, and it starts the stand-in canvas at 7 x 5 so a write of the 0 it passes shows |
 | A pipeline's vertex step is vertex or instance, and reaches WebGPU as `"vertex"` or `"instance"`; any other step (0, 3, -1, 1.5) makes no pipeline | `gpuPipelineCreate` | "gfx: nish/page/gpu refuses a pipeline whose step is neither vertex nor instance, and passes each step through as its WebGPU mode" |
 | A draw's first vertex and first instance are whole numbers from 0 to 2^32 - 1, and reach `draw` unchanged | `gpuPassDraw` | "gfx: nish/page/gpu refuses a draw whose first vertex or first instance is negative, fractional or past a u32, and passes both through in range" |
+| A read (S11) is of 1 or more whole floats, at an offset that is a whole multiple of 4 from 0, and inside its buffer; one that is not makes no staging buffer and no copy | `gpuBufferRead` | "gfx: nish/page/gpu refuses a read of 0, a negative or a fractional count of floats, at an unaligned offset or past the buffer's end, before it makes a staging buffer" |
+| A take copies the oldest read, only once it has landed, and only into a window of 1 or more floats inside the module's memory whose length is that read's; a take of 0 floats or one past memory keeps the read, and one of another length drops it | `gpuReadTake` | "gfx: nish/page/gpu takes reads oldest first, only once each has landed, into the window it is given"; "gfx: nish/page/gpu refuses a take of 0 floats or one that fills past the module's memory, and keeps the read for the next take"; "gfx: nish/page/gpu refuses a take whose length is not the oldest read's, and drops that read" |
+| A take of a read whose map failed answers -1, queues why and drops the read | `gpuReadTake` | "gfx: nish/page/gpu answers -1 for a take of a read whose map failed, queues why, and drops it" |
+| A compute pipeline's entry point is not empty; a compute bind group is opened, and set on a compute pass, only at index 0 to 3; a dispatch is at most 65535 workgroups on each axis | `gpuComputePipelineCreate`, `gpuComputeBindGroupCreate`, `gpuComputePassSetBindGroup`, `gpuComputePassDispatch` | "gfx: nish/page/gpu refuses a compute pipeline with an empty entry point before the device sees it"; "gfx: nish/page/gpu refuses a compute bind group at index 4 and makes one at index 0"; "gfx: nish/page/gpu refuses a compute pass's bind group at index 4 and sets the one at 0"; "gfx: nish/page/gpu refuses a dispatch past 65535 workgroups on any axis and passes one of 65535" |
 | `runGpu` destroys the device when the load, the entry or the wait for submitted work throws, since no caller holds it yet | `runGpu` | "gfx: nish/page/gpu's runGpu destroys the device when the load, the entry or the wait throws" |
 
 A few guards are read from the code, because a later guard refuses the same
@@ -220,7 +258,11 @@ nish/page/gpu refuses a pipeline with a word count off a multiple of 3"
 passes either way). Removing `gpuPipelineCreate`'s own refusal of a window
 `windowOf` refused does not fail a named check: the pipeline then reads the
 null window and throws a `TypeError` in an earlier pipeline check, which stops
-the gfx section with exit 1.
+the gfx section with exit 1. In `gpuReadTake`, the guards on the take's window
+(`windowOf`'s null), on the read having landed and on its failure each fail
+only "gfx: tests/gfx/checks/compute.js runs its read checks in a child and
+reports each" when removed: the child throws on the bad take before it
+reports, so the guard is caught, but by that check and not by a named one.
 
 The page draws in headless Chromium: "gfx: the browser triangle runs to 0
 over nish/page/gpu with no device error" and the pixel checks after it build
@@ -331,7 +373,7 @@ failed.
 | ID | Severity | Where | Finding | Status |
 | --- | --- | --- | --- | --- |
 | GFX-1 | Low | `nishgfx_bind_group_desc_buffer` (`nish-gfx.c:1077`) | A bind group entry of size 0 reached wgpu-native as 0. wgpu-native panicked ("invalid size", `src/conv.rs`), and because its panic cannot unwind across the C ABI the process aborted. A program could stop itself with one ordinary argument. | **Fixed.** Size 0 now means the rest of the buffer (`WGPU_WHOLE_SIZE`), as it already did in `nishgfx_pass_set_vertex_buffer`. "gfx: a bind group entry of size 0 binds the rest of the buffer instead of aborting the process" aborted before the fix and passes after it. |
-| GFX-2 | Low | `nishgfx_adapter_request` (`:709-716`), `nishgfx_device_request` (`:805-809`), `nishgfx_offscreen_read` (`:1475-1479`) | A request wgpu-native has not answered after 1000 rounds of `wgpuInstanceProcessEvents` aborts the process. The pending callback still points at a stack frame, so returning would let a late answer write into freed stack. The abort is the safe exit, but it is a stop no caller can catch. | **Open.** Untested: no driver here leaves a request unanswered, and no test provokes one. |
+| GFX-2 | Low | `nishgfx_adapter_request` (`:709-716`), `nishgfx_device_request` (`:805-809`), `nishgfx_offscreen_read` (`:1475-1479`), `buffer_read` (S11, `:1613-1617`) | A request wgpu-native has not answered after 1000 rounds of `wgpuInstanceProcessEvents` aborts the process. The pending callback still points at a stack frame, so returning would let a late answer write into freed stack. The abort is the safe exit, but it is a stop no caller can catch. | **Open.** Untested: no driver here leaves a request unanswered, and no test provokes one. |
 | GFX-3 | Low | every call into wgpu-native | wgpu-native validates through its error callback, but some malformed input panics instead (`nm` shows `handle_error_fatal` in `libwgpu_native.a`), and a panic aborts the process. The shim screens the inputs it knows reach a panic (GFX-1, the offscreen sizes, the builder caps, and a null bind group or vertex buffer, which `nishgfx_pass_set_bind_group` and `nishgfx_pass_set_vertex_buffer` (`:1345-1354`) ignore instead of passing on); it cannot list the ones it does not know. | **Open.** Each one found is screened in the shim and gets a triangle line, as GFX-1 did. |
 | GFX-4 | Low | `gfxFingerprint` (`src/run-cache.ts:575`) | The run cache keys a graphics build by the shim's sources, the prefix path and its `.fetched` stamp, not by the archives' bytes. A prefix whose `libSDL3.a` or `libwgpu_native.a` is replaced without a new stamp keeps the cached binary linked against the old ones. | **Open.** Hashing the archives costs tens of megabytes a run. `scripts/fetch-gfx.sh` always writes a new install and stamp, so this needs a prefix edited by hand. |
 | GFX-5 | Low | `nishgfx_device_release` (`:823-830`), the callbacks' userdata (`:795`, `:798`) | The device-lost and uncaptured-error callbacks hold the device struct, and `nishgfx_device_release` frees it after one round of events. wgpu-native keeps the device alive while any object made from it lives, so a buffer, pipeline or pass used after its device is released can fire a callback into freed memory. `nish-gfx.h` tells the program to release a device's objects first, a surface before its window and the instance last (`nish-gfx.h:355-357`, `:204-205`, `:175-176`); nothing enforces any of it. In std/gpu, `GpuContext` closes its surface, device, adapter, instance and window in that order, and a handle opened with `using` after its context in one scope closes before it. But the compiler does not tie a handle to the context it was opened on: a function that opens a `GpuContext` with `using` and returns `createBuffer(gpu, …)` compiles, and its caller holds a `Buffer` whose device is released. | **Open.** Untested: no check uses an object after its device. Counting a device's live objects, or giving the callbacks a block that release only disconnects, would close it at the shim; a compiler rule that a handle opened from another's field may not outlive it would close it for std/gpu. |
@@ -420,7 +462,7 @@ answers.
 - "gfx: examples/gfx/triangle.ts draws an indexed coloured triangle offscreen that matches its reference pixels"
 - "gfx: tests/gfx/instanced.ts draws instances 2 and 3 of four with drawFrom(6, 2, 0, 2) and leaves 0 and 1 undrawn"
 - "gfx: tests/gfx/errors.ts links and runs to its end"
-- `gfx: std/gpu answers "<line>"`, one check for each of the 57 lines of `GPU_ERROR_LINES`
+- `gfx: std/gpu answers "<line>"`, one check for each of the 79 lines of `GPU_ERROR_LINES`
 
 `tests/gfx/checks/web.js` adds the checks the [nish/page/gpu
 section](#nishpagegpu-in-the-browser) names, among them "gfx: nish/page/gpu

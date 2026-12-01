@@ -745,3 +745,4 @@ Open questions:
 | S8 | `std/gfx`: `runApp`, input, `SpriteBatch`, the framebuffer. |
 | S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites`, `bench/gfx-idle` and their budgets. |
 | S10 | Windows, on WP79. |
+| S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts`. |

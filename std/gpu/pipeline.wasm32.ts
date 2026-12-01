@@ -6,8 +6,11 @@
 // `GpuContext` here, as the wasm32 build does.
 import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "./context.wasm32"
 import {
+  GpuHostComputePipeline,
   GpuHostPipeline,
   GpuHostShader,
+  gpuComputePipelineCreate,
+  gpuComputePipelineRelease,
   gpuPipelineCreate,
   gpuPipelineRelease,
   gpuShaderCreate,
@@ -46,6 +49,7 @@ export const GPU_MAX_ATTRIBUTES: i32 = 16
 // The page's handles, spelled as pipeline.ts spells its pointers'.
 type GpuShaderRef = GpuHostShader
 type GpuPipelineRef = GpuHostPipeline
+type GpuComputePipelineRef = GpuHostComputePipeline
 
 /** The longest vertex stride `createRenderPipeline` takes: WebGPU's `maxVertexBufferArrayStride`. */
 const MAX_STRIDE: i32 = 2048
@@ -337,4 +341,74 @@ export const createRenderPipeline = (
     return Err(new GpuError(GPU_ERROR_USAGE, problem))
   }
   return Ok(new RenderPipeline(gpu, shader, b))
+}
+
+/**
+ * A compute pipeline: one `@compute` entry point of a shader module, with the
+ * layout the device reads from it. Open one with `createComputePipeline` and
+ * `using`, after the context and the module.
+ */
+export class ComputePipeline {
+  /** @internal Read by std/gpu. */
+  readonly pipeline: GpuComputePipelineRef
+
+  /**
+   * Builds the pipeline from `entry` in `shader` on `gpu`'s device.
+   * `createComputePipeline` calls it once it has checked the name.
+   *
+   * @param gpu the context whose device builds it
+   * @param shader the module its entry point is in
+   * @param entry the `@compute` function's name
+   */
+  constructor(gpu: GpuContext, shader: ShaderModule, entry: string) {
+    const d = gpu.device
+    const s = shader.shader
+    // The page answers 0 for a device or shader of 0, and for an entry name
+    // it would refuse.
+    this.pipeline = gpuComputePipelineCreate(d, s, entry)
+  }
+
+  /**
+   * Whether the device gave it a pipeline.
+   *
+   * @returns false when the device refused it
+   */
+  ready(): boolean {
+    const p = this.pipeline
+    return p !== 0
+  }
+
+  /** Releases the pipeline: what `using` calls when the block ends. */
+  [Symbol.dispose](): void {
+    const p = this.pipeline
+    if (p !== 0) {
+      gpuComputePipelineRelease(p)
+    }
+  }
+}
+
+/**
+ * Builds a compute pipeline from the `@compute` function `entry` in `shader`.
+ *
+ * @param gpu the context whose device builds it
+ * @param shader the module its entry point is in
+ * @param entry the `@compute` function's name
+ * @returns the pipeline, or an Err for a lost device, a module that did not
+ * compile or an entry name that is empty or holds a NUL byte
+ */
+export const createComputePipeline = (
+  gpu: GpuContext,
+  shader: ShaderModule,
+  entry: string
+): Result<ComputePipeline, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  if (!shader.ready()) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "the shader module did not compile"))
+  }
+  if (!isEntryName(entry)) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "an entry point is a name with no NUL byte"))
+  }
+  return Ok(new ComputePipeline(gpu, shader, entry))
 }

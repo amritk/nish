@@ -4,9 +4,12 @@
 // device sees it, so a bad attribute or entry name answers an `Err`.
 import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "nish/gpu/context"
 import {
+  NishGfxComputePipeline,
   NishGfxPipeline,
   NishGfxPipelineDesc,
   NishGfxShader,
+  nishgfx_compute_pipeline_create,
+  nishgfx_compute_pipeline_release,
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
@@ -51,6 +54,7 @@ export const GPU_MAX_ATTRIBUTES: i32 = 16
 // holds a page's HostHandle, spells every field the same.
 type GpuShaderRef = NishGfxShader | null
 type GpuPipelineRef = NishGfxPipeline | null
+type GpuComputePipelineRef = NishGfxComputePipeline | null
 
 /** The longest vertex stride `createRenderPipeline` takes: WebGPU's `maxVertexBufferArrayStride`. */
 const MAX_STRIDE: i32 = 2048
@@ -330,4 +334,75 @@ export const createRenderPipeline = (
     return Err(new GpuError(GPU_ERROR_USAGE, problem))
   }
   return Ok(new RenderPipeline(gpu, shader, b))
+}
+
+/**
+ * A compute pipeline: one `@compute` entry point of a shader module, with the
+ * layout the device reads from it. Open one with `createComputePipeline` and
+ * `using`, after the context and the module.
+ */
+export class ComputePipeline {
+  /** @internal Read by std/gpu. */
+  readonly pipeline: GpuComputePipelineRef
+
+  /**
+   * Builds the pipeline from `entry` in `shader` on `gpu`'s device.
+   * `createComputePipeline` calls it once it has checked the name.
+   *
+   * @param gpu the context whose device builds it
+   * @param shader the module its entry point is in
+   * @param entry the `@compute` function's name
+   */
+  constructor(gpu: GpuContext, shader: ShaderModule, entry: string) {
+    const d = gpu.device
+    const s = shader.shader
+    this.pipeline =
+      d !== null && s !== null && entry.indexOf("\u0000") < 0
+        ? nishgfx_compute_pipeline_create(d, s, entry)
+        : null
+  }
+
+  /**
+   * Whether the device gave it a pipeline.
+   *
+   * @returns false when the device refused it
+   */
+  ready(): boolean {
+    const p = this.pipeline
+    return p !== null
+  }
+
+  /** Releases the pipeline: what `using` calls when the block ends. */
+  [Symbol.dispose](): void {
+    const p = this.pipeline
+    if (p !== null) {
+      nishgfx_compute_pipeline_release(p)
+    }
+  }
+}
+
+/**
+ * Builds a compute pipeline from the `@compute` function `entry` in `shader`.
+ *
+ * @param gpu the context whose device builds it
+ * @param shader the module its entry point is in
+ * @param entry the `@compute` function's name
+ * @returns the pipeline, or an Err for a lost device, a module that did not
+ * compile or an entry name that is empty or holds a NUL byte
+ */
+export const createComputePipeline = (
+  gpu: GpuContext,
+  shader: ShaderModule,
+  entry: string
+): Result<ComputePipeline, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  if (!shader.ready()) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "the shader module did not compile"))
+  }
+  if (!isEntryName(entry)) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "an entry point is a name with no NUL byte"))
+  }
+  return Ok(new ComputePipeline(gpu, shader, entry))
 }

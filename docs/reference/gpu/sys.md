@@ -35,6 +35,12 @@ import {
   NISHGFX_FILTER_LINEAR,
   NISHGFX_FILTER_NEAREST,
   NISHGFX_PADS,
+  NISHGFX_READ_ALIGN,
+  NISHGFX_READ_FAILED,
+  NISHGFX_READ_NOT_COPY_SRC,
+  NISHGFX_READ_NULL,
+  NISHGFX_READ_PAST_BUFFER,
+  NISHGFX_READ_PAST_DST,
   NISHGFX_STEP_INSTANCE,
   NISHGFX_STEP_VERTEX,
   NISHGFX_TEXTURE_MAX,
@@ -42,6 +48,8 @@ import {
   NishGfxBindGroup,
   NishGfxBindGroupDesc,
   NishGfxBuffer,
+  NishGfxComputePass,
+  NishGfxComputePipeline,
   NishGfxDevice,
   NishGfxEncoder,
   NishGfxInstance,
@@ -62,12 +70,22 @@ import {
   nishgfx_bind_group_desc_buffer,
   nishgfx_bind_group_desc_new,
   nishgfx_bind_group_new,
+  nishgfx_bind_group_new_compute,
   nishgfx_bind_group_offscreen,
   nishgfx_bind_group_release,
   nishgfx_bind_group_sampler,
   nishgfx_bind_group_texture,
   nishgfx_buffer_new,
+  nishgfx_buffer_read,
+  nishgfx_buffer_read_f32,
   nishgfx_buffer_release,
+  nishgfx_compute_pass_begin,
+  nishgfx_compute_pass_dispatch,
+  nishgfx_compute_pass_end,
+  nishgfx_compute_pass_set_bind_group,
+  nishgfx_compute_pass_set_pipeline,
+  nishgfx_compute_pipeline_create,
+  nishgfx_compute_pipeline_release,
   nishgfx_device_lost,
   nishgfx_device_release,
   nishgfx_device_request,
@@ -172,6 +190,12 @@ An empty bind group for group `index` of the pipeline's layout, filled by nishgf
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​bind_​group_​new_​compute" icon="phosphor/regular/function" href="#nishgfx_bind_group_new_compute">
+
+A bind group over group `index` of a compute pipeline's layout, filled by `nishgfx_bind_group_buffer` and released with `nishgfx_bind_group_release`.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​bind_​group_​offscreen" icon="phosphor/regular/function" href="#nishgfx_bind_group_offscreen">
 
 Bind an offscreen target's view to `binding` of a group from nishgfx_bind_group_new(), replacing what it bound, so a later pass samples what an earlier one drew.
@@ -202,9 +226,63 @@ Create a buffer from scalars: nishgfx_buffer_create with the descriptor built he
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​buffer_​read" icon="phosphor/regular/function" href="#nishgfx_buffer_read">
+
+Copy `bytes` of `buffer` from `offset` into dst: through a map-read staging buffer, waiting for the map with the shim's bounded event loop.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​buffer_​read_​f32" icon="phosphor/regular/function" href="#nishgfx_buffer_read_f32">
+
+Copy `count` f32 values of `buffer` from `offset` into dst, as `nishgfx_buffer_read` copies count * 4 bytes.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​buffer_​release" icon="phosphor/regular/function" href="#nishgfx_buffer_release">
 
 Release a buffer.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​compute_​pass_​begin" icon="phosphor/regular/function" href="#nishgfx_compute_pass_begin">
+
+Begin a compute pass on `encoder`.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​compute_​pass_​dispatch" icon="phosphor/regular/function" href="#nishgfx_compute_pass_dispatch">
+
+Dispatch x * y * z workgroups of the pass's pipeline.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​compute_​pass_​end" icon="phosphor/regular/function" href="#nishgfx_compute_pass_end">
+
+End the pass and free it.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​compute_​pass_​set_​bind_​group" icon="phosphor/regular/function" href="#nishgfx_compute_pass_set_bind_group">
+
+Bind `group` at `index` for the pass's dispatches; a null group is ignored.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​compute_​pass_​set_​pipeline" icon="phosphor/regular/function" href="#nishgfx_compute_pass_set_pipeline">
+
+Set the pipeline the pass's dispatches run.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​compute_​pipeline_​create" icon="phosphor/regular/function" href="#nishgfx_compute_pipeline_create">
+
+A compute pipeline running `entry` of `shader`, with the bind group layout derived from the shader ("auto").
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​compute_​pipeline_​release" icon="phosphor/regular/function" href="#nishgfx_compute_pipeline_release">
+
+Release a compute pipeline.
 
 </scalar-card>
 
@@ -574,6 +652,18 @@ A WebGPU buffer on a device.
 
 </scalar-card>
 
+<scalar-card title="Nish​Gfx​Compute​Pass" icon="phosphor/regular/cube" href="#nishgfxcomputepass">
+
+A compute pass being recorded on an encoder.
+
+</scalar-card>
+
+<scalar-card title="Nish​Gfx​Compute​Pipeline" icon="phosphor/regular/cube" href="#nishgfxcomputepipeline">
+
+A compute pipeline: one WGSL entry point and the layout derived from it.
+
+</scalar-card>
+
 <scalar-card title="Nish​Gfx​Device" icon="phosphor/regular/cube" href="#nishgfxdevice">
 
 A WebGPU device and its queue, with the ring its errors queue in.
@@ -924,6 +1014,45 @@ runs out
 
 </scalar-field>
 
+<a id="nishgfx_bind_group_new_compute" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_new_compute
+
+A bind group over group `index` of a compute pipeline's layout, filled by
+`nishgfx_bind_group_buffer` and released with `nishgfx_bind_group_release`.
+
+```ts
+const nishgfx_bind_group_new_compute: (
+  device: NishGfxDevice,
+  pipeline: NishGfxComputePipeline,
+  index: u32,
+) => NishGfxBindGroup | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="pipeline" type="NishGfxComputePipeline" required>
+
+the compute pipeline whose layout it follows
+
+</scalar-field>
+
+<scalar-field name="index" type="u32" required>
+
+the group's index, 0 to 3
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxBindGroup | null">
+
+the group, or null for a null argument
+
+</scalar-field>
+
 <a id="nishgfx_bind_group_offscreen" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_bind_group_offscreen
@@ -1116,6 +1245,129 @@ the buffer, or null when wgpu-native answers none
 
 </scalar-field>
 
+<a id="nishgfx_buffer_read" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_buffer_read
+
+Copy `bytes` of `buffer` from `offset` into dst: through a map-read staging
+buffer, waiting for the map with the shim's bounded event loop. Refuses
+before any GPU work when the range runs past the buffer or past dst.
+
+```ts
+const nishgfx_buffer_read: (
+  device: NishGfxDevice,
+  buffer: NishGfxBuffer,
+  offset: u64,
+  dst: u8[],
+  cap: u64,
+  bytes: u64,
+) => i32
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device the buffer lives on
+
+</scalar-field>
+
+<scalar-field name="buffer" type="NishGfxBuffer" required>
+
+the buffer to read, made with WGPUBufferUsage_CopySrc
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+the byte offset into buffer, a multiple of 4
+
+</scalar-field>
+
+<scalar-field name="dst" type="u8[]" required>
+
+the memory the bytes are copied into
+
+</scalar-field>
+
+<scalar-field name="cap" type="u64" required>
+
+the bytes dst holds
+
+</scalar-field>
+
+<scalar-field name="bytes" type="u64" required>
+
+how many bytes to copy, a positive multiple of 4
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0; NISHGFX_READ_NULL, _ALIGN, _PAST_BUFFER, _PAST_DST or
+_NOT_COPY_SRC (dst untouched); NISHGFX_READ_FAILED when the map fails
+
+</scalar-field>
+
+<a id="nishgfx_buffer_read_f32" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_buffer_read_f32
+
+Copy `count` f32 values of `buffer` from `offset` into dst, as
+`nishgfx_buffer_read` copies count * 4 bytes.
+
+```ts
+const nishgfx_buffer_read_f32: (
+  device: NishGfxDevice,
+  buffer: NishGfxBuffer,
+  offset: u64,
+  dst: f32[],
+  cap: u64,
+  count: u64,
+) => i32
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device the buffer lives on
+
+</scalar-field>
+
+<scalar-field name="buffer" type="NishGfxBuffer" required>
+
+the buffer to read, made with WGPUBufferUsage_CopySrc
+
+</scalar-field>
+
+<scalar-field name="offset" type="u64" required>
+
+the byte offset into buffer, a multiple of 4
+
+</scalar-field>
+
+<scalar-field name="dst" type="f32[]" required>
+
+the values are copied into
+
+</scalar-field>
+
+<scalar-field name="cap" type="u64" required>
+
+the values dst holds
+
+</scalar-field>
+
+<scalar-field name="count" type="u64" required>
+
+how many values to copy, at least 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or a NISHGFX_READ_ code as `nishgfx_buffer_read` answers;
+_PAST_DST when count > cap
+
+</scalar-field>
+
 <a id="nishgfx_buffer_release" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_buffer_release
@@ -1131,6 +1383,203 @@ const nishgfx_buffer_release: (
 <scalar-field name="buffer" type="NishGfxBuffer" required>
 
 the buffer to release
+
+</scalar-field>
+
+<a id="nishgfx_compute_pass_begin" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pass_begin
+
+Begin a compute pass on `encoder`.
+
+```ts
+const nishgfx_compute_pass_begin: (
+  encoder: NishGfxEncoder,
+) => NishGfxComputePass | null
+```
+
+<scalar-field name="encoder" type="NishGfxEncoder" required>
+
+the encoder recording the pass
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxComputePass | null">
+
+the pass, or null for a null encoder
+
+</scalar-field>
+
+<a id="nishgfx_compute_pass_dispatch" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pass_dispatch
+
+Dispatch x * y * z workgroups of the pass's pipeline.
+
+```ts
+const nishgfx_compute_pass_dispatch: (
+  pass: NishGfxComputePass,
+  x: u32,
+  y: u32,
+  z: u32,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxComputePass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="x" type="u32" required>
+
+workgroups along x
+
+</scalar-field>
+
+<scalar-field name="y" type="u32" required>
+
+workgroups along y
+
+</scalar-field>
+
+<scalar-field name="z" type="u32" required>
+
+workgroups along z
+
+</scalar-field>
+
+<a id="nishgfx_compute_pass_end" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pass_end
+
+End the pass and free it.
+
+```ts
+const nishgfx_compute_pass_end: (
+  pass: NishGfxComputePass,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxComputePass" required>
+
+the pass, freed by this call
+
+</scalar-field>
+
+<a id="nishgfx_compute_pass_set_bind_group" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pass_set_bind_group
+
+Bind `group` at `index` for the pass's dispatches; a null group is ignored.
+
+```ts
+const nishgfx_compute_pass_set_bind_group: (
+  pass: NishGfxComputePass,
+  index: u32,
+  group: NishGfxBindGroup | null,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxComputePass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="index" type="u32" required>
+
+the group's index, 0 to 3
+
+</scalar-field>
+
+<scalar-field name="group" type="NishGfxBindGroup | null" required>
+
+the group
+
+</scalar-field>
+
+<a id="nishgfx_compute_pass_set_pipeline" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pass_set_pipeline
+
+Set the pipeline the pass's dispatches run.
+
+```ts
+const nishgfx_compute_pass_set_pipeline: (
+  pass: NishGfxComputePass,
+  pipeline: NishGfxComputePipeline,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxComputePass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="pipeline" type="NishGfxComputePipeline" required>
+
+the compute pipeline
+
+</scalar-field>
+
+<a id="nishgfx_compute_pipeline_create" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pipeline_create
+
+A compute pipeline running `entry` of `shader`, with the bind group layout
+derived from the shader ("auto").
+
+```ts
+const nishgfx_compute_pipeline_create: (
+  device: NishGfxDevice,
+  shader: NishGfxShader,
+  entry: string,
+) => NishGfxComputePipeline | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="shader" type="NishGfxShader" required>
+
+the module holding the entry point
+
+</scalar-field>
+
+<scalar-field name="entry" type="string" required>
+
+the `@compute` entry point's name
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxComputePipeline | null">
+
+the pipeline, or null for a null argument or when the device
+answers none; a pipeline the device refuses is reported through the
+device's error ring
+
+</scalar-field>
+
+<a id="nishgfx_compute_pipeline_release" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_compute_pipeline_release
+
+Release a compute pipeline.
+
+```ts
+const nishgfx_compute_pipeline_release: (
+  pipeline: NishGfxComputePipeline,
+) => void
+```
+
+<scalar-field name="pipeline" type="NishGfxComputePipeline" required>
+
+the pipeline to release
 
 </scalar-field>
 
@@ -3032,6 +3481,30 @@ class NishGfxBuffer
 | --- | --- |
 | `new NishGfxBuffer()` |  |
 
+### NishGfxComputePass
+
+A compute pass being recorded on an encoder.
+
+```ts
+class NishGfxComputePass
+```
+
+| Member | |
+| --- | --- |
+| `new NishGfxComputePass()` |  |
+
+### NishGfxComputePipeline
+
+A compute pipeline: one WGSL entry point and the layout derived from it.
+
+```ts
+class NishGfxComputePipeline
+```
+
+| Member | |
+| --- | --- |
+| `new NishGfxComputePipeline()` |  |
+
 ### NishGfxDevice
 
 A WebGPU device and its queue, with the ring its errors queue in.
@@ -3439,6 +3912,54 @@ The nearest texel.
 `NISHGFX_PADS: i32`
 
 The gamepads a window tracks at once; a pad past them is not opened.
+
+</scalar-card>
+
+<scalar-card title="-3" icon="phosphor/regular/hash">
+
+`NISHGFX_READ_ALIGN: i32`
+
+nishgfx_buffer_read: offset or bytes is not a multiple of 4, or bytes is 0.
+
+</scalar-card>
+
+<scalar-card title="-2" icon="phosphor/regular/hash">
+
+`NISHGFX_READ_FAILED: i32`
+
+nishgfx_buffer_read: the map failed or the device is lost (an error is queued).
+
+</scalar-card>
+
+<scalar-card title="-6" icon="phosphor/regular/hash">
+
+`NISHGFX_READ_NOT_COPY_SRC: i32`
+
+nishgfx_buffer_read: the buffer was made without WGPUBufferUsage_CopySrc (0x04).
+
+</scalar-card>
+
+<scalar-card title="-1" icon="phosphor/regular/hash">
+
+`NISHGFX_READ_NULL: i32`
+
+nishgfx_buffer_read: a null device, buffer or dst.
+
+</scalar-card>
+
+<scalar-card title="-4" icon="phosphor/regular/hash">
+
+`NISHGFX_READ_PAST_BUFFER: i32`
+
+nishgfx_buffer_read: offset + bytes runs past the buffer's size.
+
+</scalar-card>
+
+<scalar-card title="-5" icon="phosphor/regular/hash">
+
+`NISHGFX_READ_PAST_DST: i32`
+
+nishgfx_buffer_read: bytes is more than dst holds.
 
 </scalar-card>
 

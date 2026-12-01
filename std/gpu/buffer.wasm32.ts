@@ -9,6 +9,8 @@ import {
   GpuHostBuffer,
   gpuBufferCreate,
   gpuBufferDestroy,
+  gpuBufferRead,
+  gpuReadTake,
   gpuBufferWriteF32,
   gpuBufferWriteU16,
   gpuBufferWriteU32,
@@ -19,6 +21,8 @@ export const GPU_BUFFER_VERTEX: i32 = 0x20
 export const GPU_BUFFER_INDEX: i32 = 0x10
 /** A buffer's use: uniforms a bind group lends a shader (WGPUBufferUsage_Uniform). */
 export const GPU_BUFFER_UNIFORM: i32 = 0x40
+/** A buffer's use: storage a compute shader reads and writes (WGPUBufferUsage_Storage). */
+export const GPU_BUFFER_STORAGE: i32 = 0x80
 
 /** The largest buffer `createBuffer` opens: WebGPU's default `maxBufferSize`, 256 MiB. */
 export const GPU_BUFFER_MAX: i32 = 268435456
@@ -26,11 +30,14 @@ export const GPU_BUFFER_MAX: i32 = 268435456
 // The page's handle, spelled as buffer.ts spells its pointer's.
 type GpuBufferRef = GpuHostBuffer
 
-/** WGPUBufferUsage_CopyDst, which every buffer gets so that it can be written. */
-const COPY_DST: i32 = 8
+/**
+ * WGPUBufferUsage_CopyDst and WGPUBufferUsage_CopySrc, which every buffer gets
+ * so that it can be written and read back.
+ */
+const COPY_DST_SRC: i32 = 0x0c
 
 /** Every use `createBuffer` accepts. */
-const USES: i32 = 0x70
+const USES: i32 = 0xf0
 
 /**
  * A buffer on a device, `size` bytes, written through the device's queue.
@@ -54,7 +61,11 @@ export class Buffer {
     // The page answers 0 for a device of 0. `createBuffer` keeps `size` to
     // `GPU_BUFFER_MAX`, so it fits a u32.
     const d = gpu.device
-    this.buffer = gpuBufferCreate(d, size <= toU64(GPU_BUFFER_MAX) ? toU32(size) : 0, usage | toU32(COPY_DST))
+    this.buffer = gpuBufferCreate(
+      d,
+      size <= toU64(GPU_BUFFER_MAX) ? toU32(size) : 0,
+      usage | toU32(COPY_DST_SRC)
+    )
     this.size = size
   }
 
@@ -151,6 +162,43 @@ export class Buffer {
     return Ok(true)
   }
 
+  /**
+   * Copies `dst.length` floats of the buffer, from byte `offset`, into `dst`,
+   * once the queue's work so far is done. Natively it waits for the copy and
+   * answers Ok(true). On a page, where nothing may wait, it starts the copy
+   * and answers Ok(false), leaving `dst` as it was: the floats land after the
+   * export returns, and a later export takes them with `takeRead`.
+   *
+   * @param gpu the context it was opened on
+   * @param dst the floats to fill, at least one
+   * @param offset the byte offset, a multiple of 4
+   * @returns Ok(true) when `dst` holds the values, Ok(false) when a page
+   * started the copy for `takeRead`, or an Err for an empty `dst`, a negative offset or one
+   * not a multiple of 4, a read past its end, or a lost device
+   */
+  readInto(gpu: GpuContext, dst: f32[], offset: i32): Result<boolean, GpuError> {
+    const d = gpu.device
+    const b = this.buffer
+    if (d === 0 || b === 0) {
+      return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the buffer has no device"))
+    }
+    if (dst.length === 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a read fills at least one float"))
+    }
+    if (offset < 0 || offset % 4 !== 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a read's offset is a multiple of 4 from 0"))
+    }
+    const count = toU64(dst.length)
+    const at = toU64(offset)
+    if (at > this.size || count * 4 > this.size - at) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "the read runs past the buffer's end"))
+    }
+    if (gpuBufferRead(d, b, toU32(at), toU32(dst.length)) !== 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "the page refused the read"))
+    }
+    return Ok(false)
+  }
+
   /** Releases the buffer: what `using` calls when the block ends. */
   [Symbol.dispose](): void {
     const b = this.buffer
@@ -166,8 +214,8 @@ export class Buffer {
  *
  * @param gpu the context whose device it lives on
  * @param size its size in bytes, 1 to `GPU_BUFFER_MAX`
- * @param usage `GPU_BUFFER_VERTEX`, `GPU_BUFFER_INDEX` or `GPU_BUFFER_UNIFORM`,
- * or several of them or'd together
+ * @param usage `GPU_BUFFER_VERTEX`, `GPU_BUFFER_INDEX`, `GPU_BUFFER_UNIFORM`
+ * or `GPU_BUFFER_STORAGE`, or several of them or'd together
  * @returns the buffer, or an Err for a lost device, a size out of range or a
  * use not listed
  */
@@ -179,7 +227,31 @@ export const createBuffer = (gpu: GpuContext, size: i32, usage: i32): Result<Buf
     return Err(new GpuError(GPU_ERROR_USAGE, "a buffer's size is 1 to GPU_BUFFER_MAX bytes"))
   }
   if (usage === 0 || (usage & ~USES) !== 0) {
-    return Err(new GpuError(GPU_ERROR_USAGE, "a buffer's use is GPU_BUFFER_VERTEX, _INDEX or _UNIFORM"))
+    return Err(
+      new GpuError(GPU_ERROR_USAGE, "a buffer's use is GPU_BUFFER_VERTEX, _INDEX, _UNIFORM or _STORAGE")
+    )
   }
   return Ok(new Buffer(gpu, ((toU64(size) + 3) / 4) * 4, toU32(usage)))
+}
+
+/**
+ * Takes the oldest read `Buffer.readInto` started on a page and has not taken
+ * yet, copying its floats into `dst`. Natively `readInto` fills its `dst`
+ * before it returns and leaves nothing to take, so this answers Ok(false); a
+ * program that runs on both calls it from the export a page calls once its
+ * reads have landed (`runGpu`'s `after`).
+ *
+ * @param dst the floats to fill: as many as the read copied
+ * @returns Ok(true) when `dst` holds the read's floats, Ok(false) when no
+ * read has landed, or an Err when the read failed or `dst` is not its length
+ */
+export const takeRead = (dst: f32[]): Result<boolean, GpuError> => {
+  if (dst.length === 0) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "a take fills at least one float"))
+  }
+  const taken = gpuReadTake(dst, 0, toU32(dst.length))
+  if (taken < 0) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "the read failed, or it is not dst.length floats"))
+  }
+  return Ok(taken === 1)
 }
