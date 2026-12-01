@@ -148,15 +148,19 @@ and these figures are not a measurement of one.
 
 ## Validation
 
-`scripts/validate.sh nish` passed, 94 passed, 0 failed and 1 skipped, at
+`scripts/validate.sh nish` passed, 105 passed, 0 failed and none skipped, at
 HttpArena commit `42feb9fe376932753cb5a24c90ac9831bad7af14`, with the entry
-installing Nish 0.54.0. Its subscribed profiles were the 20 `meta.json`
+installing Nish 0.54.0. Its subscribed profiles were the 22 `meta.json`
 lists: `baseline`, `pipelined`, `limited-conn`, `async`, `latency-1m`,
 `latency-10k`, `json-comp`, `baseline-h2`, `baseline-h2c`, `json-h2c`,
-`baseline-h3`, `async-db`, `connections-1m`, `json-tls`, `8gbit`, `echo-ws`,
-`echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc` and `unary-grpc-tls`.
-The one skip was HTTP/3: the script found no `h2load-h3` image, which the
-sandbox did not build, so `baseline-h3` was not validated over QUIC.
+`baseline-h3`, `static-h2`, `static-h3`, `async-db`, `connections-1m`,
+`json-tls`, `8gbit`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc` and `unary-grpc-tls`.
+HTTP/3 was validated over QUIC, with an `h2load-h3` image built from
+HttpArena's `docker/h2load-h3.Dockerfile`: `baseline-h3` and `static-h3`
+(`/static/reset.css`) each answered 4 of 4 requests 2xx, on one connection,
+with ALPN `h3`. `static-h2` passed the TLS posture probe on 8443 and served
+`reset.css`, `app.js` and `manifest.json` with their content types and
+answered 404 for `nonexistent.txt`.
 Its checks included the exhaustive fragmentation check (9 request shapes,
 1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`, and
 the TLS posture probe on 8081 and again on 8443 for `unary-grpc-tls`: the
@@ -174,16 +178,13 @@ binary, 5 pipelined messages echoed in order, a `GET /ws` with no upgrade
 answered 400, and the server still answering afterwards. The opt-in
 certificate-rotation check (`tls_check`) was not subscribed.
 
-The run was in a sandbox that needed four local changes, none to this
+The run was in a sandbox that needed three local changes, none to this
 directory's code:
 
-- The base images were pulled from `mirror.gcr.io` and tagged `ubuntu:24.04`
-  and `postgres:18`, because Docker Hub answered 429 Too Many Requests.
-- The image trusted the sandbox's TLS proxy CA, installed before `apt-get`
-  runs, and its apt sources were switched to `https`, because the proxy
-  refused plain HTTP.
+- Both images, the entry's and `h2load-h3`, trusted the sandbox's TLS proxy
+  CA, added after their `FROM`, because the proxy re-signs HTTPS.
 - `--ulimit memlock=-1:-1` was lowered to the sandbox's 8 MiB hard limit,
   which runc could not raise. The entry locks no memory.
-- The image was built beforehand with `docker build --network host` and the
-  run reused it (`VALIDATE_SKIP_BUILD=1`), because the build needs the
-  sandbox's proxy, which only the host network reaches.
+- Both images were built beforehand with `docker build --network host` and
+  the run reused the entry's (`VALIDATE_SKIP_BUILD=1`), because the build
+  needs the sandbox's proxy, which only the host network reaches.
