@@ -1050,10 +1050,10 @@ const temporalBalance = (span: TemporalSpan, largest: i32): Duration => {
 
 /** @internal One parse of a Temporal string; `ok` is false once anything is wrong. Not part of Temporal. */
 class TemporalReader {
-  /** The offset's nanoseconds east of UTC, when `hasOffset`. */
-  offsetNanos: i64
   /** The text being read. */
   readonly text: string
+  /** The offset's nanoseconds east of UTC, when `hasOffset`. */
+  offsetNanos: i64
   /** The index of the next character. */
   at: i32
   /** The date's fields, when `hasDate`. */
@@ -1066,9 +1066,6 @@ class TemporalReader {
   second: i32
   /** The nanoseconds past `second`. */
   fraction: i32
-  /** Where the time zone annotation's name starts and ends in `text`, when `hasZone`. */
-  zoneStart: i32
-  zoneEnd: i32
   /** Whether the text has parsed so far. */
   ok: boolean
   /** Whether a date was read. */
@@ -1106,8 +1103,6 @@ class TemporalReader {
     this.hasOffset = false
     this.offsetNanos = 0
     this.hasZone = false
-    this.zoneStart = 0
-    this.zoneEnd = 0
     this.isoCalendar = true
   }
 
@@ -1361,8 +1356,6 @@ class TemporalReader {
           return
         }
         this.hasZone = true
-        this.zoneStart = start
-        this.zoneEnd = end
       } else {
         const text: string = this.text
         if (!temporalIsAnnotationKey(text, start, eq) || !temporalIsAnnotationValue(text, eq + 1, end)) {
@@ -4297,7 +4290,11 @@ export const zonedDateTimeFromOrNull = (text: string): ZonedDateTime | null => {
   if (!r.ok || !r.hasZone || !r.isoCalendar || !temporalReadInRange(r, false)) {
     return null
   }
-  const zone: TemporalZone | null = temporalZoneFor(text.substring(r.zoneStart, r.zoneEnd))
+  // The zone is the first annotation, and nothing before it holds a `[`:
+  // found again here so the reader every other type uses stays as it was.
+  const open: i32 = toI32(text.indexOf("["))
+  const start: i32 = temporalCharAt(text, open + 1) === 33 ? open + 2 : open + 1
+  const zone: TemporalZone | null = temporalZoneFor(text.substring(start, toI32(text.indexOf("]", start))))
   if (zone === null) {
     return null
   }

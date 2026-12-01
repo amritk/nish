@@ -52,9 +52,9 @@ struct TemporalSpan (class) size=16 align=8
   method negated -> @nish.TemporalSpan.negated
   method sign -> @nish.TemporalSpan.sign
   method truncDays -> @nish.TemporalSpan.truncDays
-struct TemporalReader (class) size=64 align=8
-  field offsetNanos: i64 index=0 offset=0
-  field text: string index=1 offset=8 readonly
+struct TemporalReader (class) size=56 align=8
+  field text: string index=0 offset=0 readonly
+  field offsetNanos: i64 index=1 offset=8
   field at: i32 index=2 offset=16
   field year: i32 index=3 offset=20
   field month: i32 index=4 offset=24
@@ -63,15 +63,13 @@ struct TemporalReader (class) size=64 align=8
   field minute: i32 index=7 offset=36
   field second: i32 index=8 offset=40
   field fraction: i32 index=9 offset=44
-  field zoneStart: i32 index=10 offset=48
-  field zoneEnd: i32 index=11 offset=52
-  field ok: boolean index=12 offset=56
-  field hasDate: boolean index=13 offset=57
-  field hasTime: boolean index=14 offset=58
-  field utc: boolean index=15 offset=59
-  field hasOffset: boolean index=16 offset=60
-  field hasZone: boolean index=17 offset=61
-  field isoCalendar: boolean index=18 offset=62
+  field ok: boolean index=10 offset=48
+  field hasDate: boolean index=11 offset=49
+  field hasTime: boolean index=12 offset=50
+  field utc: boolean index=13 offset=51
+  field hasOffset: boolean index=14 offset=52
+  field hasZone: boolean index=15 offset=53
+  field isoCalendar: boolean index=16 offset=54
   constructor -> @nish.TemporalReader.constructor
   method peek -> @nish.TemporalReader.peek
   method step -> @nish.TemporalReader.step
@@ -762,36 +760,36 @@ function temporalBalance(span: TemporalSpan, largest: i32): Duration -> @nish.te
 function TemporalReader.constructor(this: TemporalReader, text: string): void -> @nish.TemporalReader.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: text
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function TemporalReader.peek(this: TemporalReader, ahead: i32): i32 -> @nish.TemporalReader.peek [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 i: i32 (const)
 function TemporalReader.step(this: TemporalReader): void -> @nish.TemporalReader.step [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=64 writesThrough=true captured=false
+  pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -2:11 i: i32 (const)
 function TemporalReader.digitAt(this: TemporalReader, ahead: i32): boolean -> @nish.TemporalReader.digitAt [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: ahead
   calls: nish.TemporalReader.peek
-  pointer this: size=64 writesThrough=false captured=false passedTo=nish.TemporalReader.peek#0
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.TemporalReader.peek#0
   stackSites=0 stackLocals=0
   local +0:11 c: i32 (const)
   callee +0:20 TemporalReader.peek -> @nish.TemporalReader.peek
 function TemporalReader.done(this: TemporalReader): boolean -> @nish.TemporalReader.done [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=64 writesThrough=false captured=false
+  pointer this: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TemporalReader.eat(this: TemporalReader, c: i32): boolean -> @nish.TemporalReader.eat [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TemporalReader.step
   calls: nish.TemporalReader.peek nish.TemporalReader.step
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0
   stackSites=0 stackLocals=0
   callee +0:9 TemporalReader.peek -> @nish.TemporalReader.peek
   callee +1:7 TemporalReader.step -> @nish.TemporalReader.step
@@ -799,7 +797,7 @@ function TemporalReader.digits(this: TemporalReader, count: i32): i32 -> @nish.T
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.TemporalReader.peek nish.TemporalReader.step
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0
   stackSites=0 stackLocals=0
   local -4:9 value: u32 (let)
   local -3:14 i: i32 (let)
@@ -810,7 +808,7 @@ function TemporalReader.fractionDigits(this: TemporalReader): i32 -> @nish.Tempo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.TemporalReader.digitAt nish.TemporalReader.peek nish.TemporalReader.step
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.step#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.peek#0 nish.TemporalReader.step#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.step#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.peek#0 nish.TemporalReader.step#0
   stackSites=0 stackLocals=0
   local -10:11 c: i32 (const)
   callee -10:20 TemporalReader.peek -> @nish.TemporalReader.peek
@@ -825,7 +823,7 @@ function TemporalReader.readDate(this: TemporalReader): void -> @nish.TemporalRe
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.peek nish.TemporalReader.step nish.temporalDaysInMonth
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0
   stackSites=0 stackLocals=0
   local -6:11 sign: i32 (const)
   callee -6:23 TemporalReader.peek -> @nish.TemporalReader.peek
@@ -845,7 +843,7 @@ function TemporalReader.readTime(this: TemporalReader): void -> @nish.TemporalRe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TemporalReader.digitAt nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.fractionDigits nish.TemporalReader.peek nish.TemporalReader.step
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TemporalReader.digits#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.peek#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.peek#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.fractionDigits#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.digits#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.peek#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.peek#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.fractionDigits#0
   stackSites=0 stackLocals=0
   callee +0:17 TemporalReader.digits -> @nish.TemporalReader.digits
   callee +1:9 TemporalReader.digitAt -> @nish.TemporalReader.digitAt
@@ -862,7 +860,7 @@ function TemporalReader.readOffset(this: TemporalReader): void -> @nish.Temporal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TemporalReader.digitAt nish.TemporalReader.digits nish.TemporalReader.eat nish.TemporalReader.fractionDigits nish.TemporalReader.peek nish.TemporalReader.step
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.peek#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.peek#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.fractionDigits#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.peek#0 nish.TemporalReader.step#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.peek#0 nish.TemporalReader.eat#0 nish.TemporalReader.digits#0 nish.TemporalReader.peek#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.step#0 nish.TemporalReader.digits#0 nish.TemporalReader.fractionDigits#0
   stackSites=0 stackLocals=0
   local -3:11 c: i32 (const)
   callee -3:20 TemporalReader.peek -> @nish.TemporalReader.peek
@@ -892,7 +890,7 @@ function TemporalReader.readAnnotations(this: TemporalReader): void -> @nish.Tem
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.TemporalReader.done nish.TemporalReader.eat nish.TemporalReader.peek nish.TemporalReader.step nish.temporalCharAt nish.temporalIsAnnotationKey nish.temporalIsAnnotationValue nish.temporalIsTimeZoneName nish.temporalRangeIs
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TemporalReader.eat#0 nish.TemporalReader.eat#0 nish.TemporalReader.done#0 nish.TemporalReader.peek#0 nish.TemporalReader.step#0 nish.TemporalReader.done#0 nish.TemporalReader.step#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.eat#0 nish.TemporalReader.eat#0 nish.TemporalReader.done#0 nish.TemporalReader.peek#0 nish.TemporalReader.step#0 nish.TemporalReader.done#0 nish.TemporalReader.step#0
   stackSites=0 stackLocals=0
   local -10:9 calendars: i32 (let)
   local -9:9 criticalCalendar: boolean (let)
@@ -910,16 +908,16 @@ function TemporalReader.readAnnotations(this: TemporalReader): void -> @nish.Tem
   local +7:11 eq: i32 (let)
   callee +8:26 temporalCharAt -> @nish.temporalCharAt
   callee +15:24 temporalIsTimeZoneName -> @nish.temporalIsTimeZoneName
-  local +23:15 text: string (const)
-  callee +24:14 temporalIsAnnotationKey -> @nish.temporalIsAnnotationKey
-  callee +24:59 temporalIsAnnotationValue -> @nish.temporalIsAnnotationValue
-  callee +28:13 temporalRangeIs -> @nish.temporalRangeIs
-  callee +36:32 temporalRangeIs -> @nish.temporalRangeIs
+  local +21:15 text: string (const)
+  callee +22:14 temporalIsAnnotationKey -> @nish.temporalIsAnnotationKey
+  callee +22:59 temporalIsAnnotationValue -> @nish.temporalIsAnnotationValue
+  callee +26:13 temporalRangeIs -> @nish.temporalRangeIs
+  callee +34:32 temporalRangeIs -> @nish.temporalRangeIs
 function TemporalReader.readDateTime(this: TemporalReader): void -> @nish.TemporalReader.readDateTime [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.TemporalReader.digitAt nish.TemporalReader.done nish.TemporalReader.peek nish.TemporalReader.readAnnotations nish.TemporalReader.readDate nish.TemporalReader.readOffset nish.TemporalReader.readTime nish.TemporalReader.step
-  pointer this: size=64 writesThrough=true captured=false passedTo=nish.TemporalReader.readDate#0 nish.TemporalReader.peek#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.step#0 nish.TemporalReader.readTime#0 nish.TemporalReader.readOffset#0 nish.TemporalReader.readAnnotations#0 nish.TemporalReader.done#0
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.TemporalReader.readDate#0 nish.TemporalReader.peek#0 nish.TemporalReader.digitAt#0 nish.TemporalReader.step#0 nish.TemporalReader.readTime#0 nish.TemporalReader.readOffset#0 nish.TemporalReader.readAnnotations#0 nish.TemporalReader.done#0
   stackSites=0 stackLocals=0
   callee -16:5 TemporalReader.readDate -> @nish.TemporalReader.readDate
   local -12:11 c: i32 (const)
@@ -1036,14 +1034,14 @@ function temporalFastTime(text: string, end: i32): i64 -> @nish.temporalFastTime
 function temporalReadInRange(r: TemporalReader, withTime: boolean): boolean -> @nish.temporalReadInRange
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.temporalEpochDay nish.temporalYearInRange
-  pointer r: size=64 writesThrough=false captured=false
+  pointer r: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:8 temporalYearInRange -> @nish.temporalYearInRange
   local +3:9 day: i64 (const)
   callee +3:20 temporalEpochDay -> @nish.temporalEpochDay
   local +7:9 midnight: boolean (const)
 function temporalReadDateTime(text: string): TemporalReader -> @nish.temporalReadDateTime
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=56
   escaping: text
   calls: nish.TemporalReader.constructor nish.TemporalReader.readDateTime nish_alloc_struct
   stackSites=0 stackLocals=0
@@ -2303,7 +2301,7 @@ function temporalResolveRead(r: TemporalReader, zone: TemporalZone, epochDay: i6
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: epochDay
   calls: nish.TemporalZone.candidates nish.temporalAdd nish.temporalDayStart nish.temporalMul nish.temporalOffsetToMinute nish.temporalResolveLocal nish.temporalSub nish_arena_mark nish_arena_release nish_panic_div nish_panic_overflow
-  pointer r: size=64 writesThrough=false captured=false
+  pointer r: size=56 writesThrough=false captured=false
   pointer zone: size=24 writesThrough=false captured=false passedTo=nish.temporalDayStart#0 nish.temporalResolveLocal#0 nish.TemporalZone.candidates#0
   stackSites=0 stackLocals=0
   callee +0:12 temporalDayStart -> @nish.temporalDayStart
@@ -2334,28 +2332,31 @@ function zonedDateTimeFromOrNull(text: string): ZonedDateTime | null -> @nish.zo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.temporalZoneFor
   escaping: text
-  calls: nish.ZonedDateTime.constructor nish.temporalAdd nish.temporalEpochDay nish.temporalFloorDiv nish.temporalFloorMod nish.temporalInstantInRange nish.temporalReadDateTime nish.temporalReadInRange nish.temporalResolveRead nish.temporalSub nish.temporalZoneFor nish_alloc_struct nish_str_new
+  calls: nish.ZonedDateTime.constructor nish.temporalAdd nish.temporalCharAt nish.temporalEpochDay nish.temporalFloorDiv nish.temporalFloorMod nish.temporalInstantInRange nish.temporalReadDateTime nish.temporalReadInRange nish.temporalResolveRead nish.temporalSub nish.temporalZoneFor nish_alloc_struct nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 r: TemporalReader (const)
   callee +0:29 temporalReadDateTime -> @nish.temporalReadDateTime
   callee +1:49 temporalReadInRange -> @nish.temporalReadInRange
-  local +4:9 zone: TemporalZone | null (const)
-  callee +4:37 temporalZoneFor -> @nish.temporalZoneFor
-  local +8:9 seconds: i64 (const)
-  callee +8:24 temporalResolveRead -> @nish.temporalResolveRead
-  callee +8:53 temporalEpochDay -> @nish.temporalEpochDay
-  local +9:9 nanos: i64 (const)
-  local +10:9 offsetNanos: i64 (const)
-  local +11:9 exact: i64 (const)
-  callee +11:22 temporalSub -> @nish.temporalSub
-  callee +11:41 temporalFloorMod -> @nish.temporalFloorMod
-  local +12:9 exactSeconds: i64 (const)
-  callee +12:29 temporalAdd -> @nish.temporalAdd
-  callee +12:50 temporalFloorDiv -> @nish.temporalFloorDiv
-  local +13:9 exactNanos: i64 (const)
-  callee +13:27 temporalFloorMod -> @nish.temporalFloorMod
-  callee +14:43 temporalInstantInRange -> @nish.temporalInstantInRange
-  callee +17:10 new ZonedDateTime -> @nish.ZonedDateTime.constructor
+  local +6:9 open: i32 (const)
+  local +7:9 start: i32 (const)
+  callee +7:22 temporalCharAt -> @nish.temporalCharAt
+  local +8:9 zone: TemporalZone | null (const)
+  callee +8:37 temporalZoneFor -> @nish.temporalZoneFor
+  local +12:9 seconds: i64 (const)
+  callee +12:24 temporalResolveRead -> @nish.temporalResolveRead
+  callee +12:53 temporalEpochDay -> @nish.temporalEpochDay
+  local +13:9 nanos: i64 (const)
+  local +14:9 offsetNanos: i64 (const)
+  local +15:9 exact: i64 (const)
+  callee +15:22 temporalSub -> @nish.temporalSub
+  callee +15:41 temporalFloorMod -> @nish.temporalFloorMod
+  local +16:9 exactSeconds: i64 (const)
+  callee +16:29 temporalAdd -> @nish.temporalAdd
+  callee +16:50 temporalFloorDiv -> @nish.temporalFloorDiv
+  local +17:9 exactNanos: i64 (const)
+  callee +17:27 temporalFloorMod -> @nish.temporalFloorMod
+  callee +18:43 temporalInstantInRange -> @nish.temporalInstantInRange
+  callee +21:10 new ZonedDateTime -> @nish.ZonedDateTime.constructor
 function tryZonedDateTimeFrom(text: string): Result<ZonedDateTime, string> -> @nish.tryZonedDateTimeFrom [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.zonedDateTimeFromOrNull
