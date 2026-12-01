@@ -57,7 +57,7 @@ const FRAME_WIDTH = 960;
 const FRAME_HEIGHT = 540;
 const FRAMEBUFFER_ENTRY = 256;
 const TABLE_WORDS = 1032;
-const MAX_SPRITES = 4096;
+const MAX_SPRITES = 16384;
 // One sprite's instance record: 16 floats. Each part of the instance ring
 // holds a record a sprite, then the framebuffer's.
 const INSTANCE_BYTES = 64;

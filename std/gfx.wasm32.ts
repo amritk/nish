@@ -41,6 +41,23 @@ export const GFX_MAX_FRAMES_IN_FLIGHT: i32 = 3
 /** What `runApp` answers when no GPU adapter answers: the exit status a test reads as a skip. */
 export const GFX_EXIT_NO_ADAPTER: i32 = 77
 
+/** `App.presentMode` for a window that waits for each refresh, queueing frames: WebGPU's Fifo. */
+export const GFX_PRESENT_FIFO: i32 = 1
+
+/** `App.presentMode` for a window that presents at once and may tear: WebGPU's Immediate. */
+export const GFX_PRESENT_IMMEDIATE: i32 = 3
+
+/** `App.presentMode` for a window that shows the newest frame at each refresh, dropping older ones: WebGPU's Mailbox. */
+export const GFX_PRESENT_MAILBOX: i32 = 4
+
+/**
+ * The last frame's CPU time in milliseconds natively. The page does not
+ * time its frames, so in the browser it is always 0.
+ *
+ * @returns 0
+ */
+export const frameCpuMs = (): f64 => 0.0
+
 // Where a counter the loop keeps stops: it saturates rather than wraps.
 const GFX_MAX_COUNT: i32 = 2147483647
 
@@ -73,7 +90,7 @@ export class App {
   width: i32
   /** The window's height in pixels: 540 by default. */
   height: i32
-  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts. */
+  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. */
   frames: i32
   /** The frames drawn so far. */
   framesDrawn: i32
@@ -87,6 +104,24 @@ export class App {
   vsync: boolean
   /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
   offscreen: boolean
+  /**
+   * Natively, draw each frame at a scale its CPU time sets and stretch it
+   * over the window. The page ignores it: a browser build always draws at
+   * the canvas's size, and `scale` stays 1.
+   */
+  dynamicResolution: boolean
+  /** The lowest scale dynamic resolution draws at natively: 0.5 by default. The page ignores it. */
+  minScale: f64
+  /** The highest scale dynamic resolution draws at natively: 1 by default. The page ignores it. */
+  maxScale: f64
+  /** The scale the last frame was drawn at: always 1 in the browser. */
+  scale: f64
+  /** The times dynamic resolution remade its target for a new window size: always 0 in the browser. */
+  sceneResizes: i32
+  /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
+  presentMode: i32
+  /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
+  refreshHz: f64
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -113,6 +148,13 @@ export class App {
     this.framesDrawn = 0
     this.stepsRun = 0
     this.waits = 0
+    this.dynamicResolution = false
+    this.minScale = 0.5
+    this.maxScale = 1.0
+    this.scale = 1.0
+    this.sceneResizes = 0
+    this.presentMode = 0
+    this.refreshHz = 0.0
   }
 }
 

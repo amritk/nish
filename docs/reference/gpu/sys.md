@@ -13,6 +13,7 @@ import {
   NISHGFX_ERROR_OUT_OF_MEMORY,
   NISHGFX_ERROR_RING,
   NISHGFX_ERROR_VALIDATION,
+  NISHGFX_EVENT_DISPLAY_CHANGED,
   NISHGFX_EVENT_KEY_DOWN,
   NISHGFX_EVENT_KEY_UP,
   NISHGFX_EVENT_MOUSE_DOWN,
@@ -61,6 +62,7 @@ import {
   nishgfx_bind_group_desc_buffer,
   nishgfx_bind_group_desc_new,
   nishgfx_bind_group_new,
+  nishgfx_bind_group_offscreen,
   nishgfx_bind_group_release,
   nishgfx_bind_group_sampler,
   nishgfx_bind_group_texture,
@@ -83,6 +85,7 @@ import {
   nishgfx_instance_error_next,
   nishgfx_instance_release,
   nishgfx_offscreen_create,
+  nishgfx_offscreen_create_format,
   nishgfx_offscreen_read,
   nishgfx_offscreen_release,
   nishgfx_offscreen_view,
@@ -114,6 +117,7 @@ import {
   nishgfx_surface_create,
   nishgfx_surface_format,
   nishgfx_surface_present,
+  nishgfx_surface_present_mode,
   nishgfx_surface_release,
   nishgfx_texture_create,
   nishgfx_texture_release,
@@ -165,6 +169,12 @@ A bind group builder for group `index` of the pipeline's layout.
 <scalar-card title="nishgfx_​bind_​group_​new" icon="phosphor/regular/function" href="#nishgfx_bind_group_new">
 
 An empty bind group for group `index` of the pipeline's layout, filled by nishgfx_bind_group_buffer(), _texture() and _sampler().
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​bind_​group_​offscreen" icon="phosphor/regular/function" href="#nishgfx_bind_group_offscreen">
+
+Bind an offscreen target's view to `binding` of a group from nishgfx_bind_group_new(), replacing what it bound, so a later pass samples what an earlier one drew.
 
 </scalar-card>
 
@@ -297,6 +307,12 @@ Release an instance.
 <scalar-card title="nishgfx_​offscreen_​create" icon="phosphor/regular/function" href="#nishgfx_offscreen_create">
 
 A width x height RGBA8Unorm render target with readback; needs no window and initialises no SDL video.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​offscreen_​create_​format" icon="phosphor/regular/function" href="#nishgfx_offscreen_create_format">
+
+A width x height render target with readback, as `nishgfx_offscreen_create` makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose samples are decoded to linear and whose stores are encoded from it.
 
 </scalar-card>
 
@@ -483,6 +499,12 @@ The texture format nishgfx_surface_configure() picked.
 <scalar-card title="nishgfx_​surface_​present" icon="phosphor/regular/function" href="#nishgfx_surface_present">
 
 Present the frame nishgfx_surface_acquire() answered.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​surface_​present_​mode" icon="phosphor/regular/function" href="#nishgfx_surface_present_mode">
+
+The present mode nishgfx_surface_configure() picked: Fifo for vsync, and without it Mailbox where the surface offers it, then Immediate, then Fifo.
 
 </scalar-card>
 
@@ -899,6 +921,47 @@ the group's index in that layout
 
 the group, or null for a null device or pipeline or when memory
 runs out
+
+</scalar-field>
+
+<a id="nishgfx_bind_group_offscreen" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_offscreen
+
+Bind an offscreen target's view to `binding` of a group from
+nishgfx_bind_group_new(), replacing what it bound, so a later pass samples
+what an earlier one drew. It is checked as nishgfx_bind_group_texture() is.
+
+```ts
+const nishgfx_bind_group_offscreen: (
+  group: NishGfxBindGroup,
+  binding: u32,
+  offscreen: NishGfxOffscreen,
+) => i32
+```
+
+<scalar-field name="group" type="NishGfxBindGroup" required>
+
+the group
+
+</scalar-field>
+
+<scalar-field name="binding" type="u32" required>
+
+the binding number
+
+</scalar-field>
+
+<scalar-field name="offscreen" type="NishGfxOffscreen" required>
+
+the target bound
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a group nishgfx_bind_group_create()
+built, or a 17th binding
 
 </scalar-field>
 
@@ -1532,6 +1595,54 @@ the height in pixels, 1 to 16384
 
 the target, or null for a side outside 1 to 16384 or when the
 device answers none
+
+</scalar-field>
+
+<a id="nishgfx_offscreen_create_format" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_offscreen_create_format
+
+A width x height render target with readback, as `nishgfx_offscreen_create`
+makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
+samples are decoded to linear and whose stores are encoded from it.
+
+```ts
+const nishgfx_offscreen_create_format: (
+  device: NishGfxDevice,
+  width: u32,
+  height: u32,
+  format: u32,
+) => NishGfxOffscreen | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+the WGPUTextureFormat, 0x16 or 0x17
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxOffscreen | null">
+
+the target, or null for another format, a side outside 1 to
+16384, or when the device answers none
 
 </scalar-field>
 
@@ -2634,6 +2745,31 @@ the surface to present
 
 </scalar-field>
 
+<a id="nishgfx_surface_present_mode" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_surface_present_mode
+
+The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
+without it Mailbox where the surface offers it, then Immediate, then Fifo.
+
+```ts
+const nishgfx_surface_present_mode: (
+  surface: NishGfxSurface,
+) => u32
+```
+
+<scalar-field name="surface" type="NishGfxSurface" required>
+
+the surface to ask
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+a WGPUPresentMode, or 0 for a null or unconfigured surface
+
+</scalar-field>
+
 <a id="nishgfx_surface_release" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_surface_release
@@ -3127,6 +3263,14 @@ The error ring's size, per instance and per device.
 `NISHGFX_ERROR_VALIDATION: i32`
 
 A WebGPU validation error.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_DISPLAY_CHANGED: i32`
+
+The window moved to another display, whose refresh rate may differ.
 
 </scalar-card>
 

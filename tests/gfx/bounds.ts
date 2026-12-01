@@ -182,11 +182,11 @@ export const main = (): number => {
     `present ${bit(gfxPresent(960, 540))}${bit(gfxPresent(961, 1))}${bit(gfxPresent(1, 541))}${bit(gfxPresent(0, 1))}${bit(gfxPresentPixels(pixels, 2, 2))}${bit(gfxPresentPixels(pixels, 5, 1))}`
   )
 
-  // A batch stages 4096 sprites and drops the 4097th; a sprite of texture -1
+  // A batch stages 16384 sprites and drops the 16385th; a sprite of texture -1
   // or 256 is dropped from an empty batch.
   const batch = new SpriteBatch(new Camera2D(ONE, ONE))
   let staged: i32 = 0
-  for (let i: i32 = 0; i < 4097; i++) {
+  for (let i: i32 = 0; i < 16385; i++) {
     if (batch.rect(ZERO, ZERO, ONE, ONE, ONE, ONE, ONE, ONE)) {
       staged++
     }

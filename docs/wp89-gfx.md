@@ -232,7 +232,11 @@ takes the Wayland row or the X11 row from it. `wgpuSurfaceConfigure`
 (`webgpu.h:6654`) picks the present mode from the `vsync` option: with
 `vsync` on (the default) `Fifo`, which every surface offers; with it off, `Mailbox` when the
 surface's capabilities list it, else `Immediate` when they list that, else
-`Fifo`. A frame takes `wgpuSurfaceGetCurrentTexture`
+`Fifo`. `nishgfx_surface_present_mode` reports the mode it configured, and
+`runApp` stores it in `App.presentMode` (`GFX_PRESENT_FIFO` 1,
+`GFX_PRESENT_IMMEDIATE` 3, `GFX_PRESENT_MAILBOX` 4; 0 offscreen); the wasm32
+twin leaves it 0, as the browser picks its own. S9's window checks open a
+window under Xvfb on lavapipe with `vsync` on and off and read it. A frame takes `wgpuSurfaceGetCurrentTexture`
 (`webgpu.h:6680`): on `SuccessOptimal` or `SuccessSuboptimal` it draws and
 presents (`wgpuSurfacePresent`, `webgpu.h:6688`); on `Timeout` or `Outdated`
 it reconfigures at the window's new size and skips the frame; on `Lost` it
@@ -541,7 +545,25 @@ target is allocated at the largest scale of the surface's size and drawn
 through a viewport, so changing `s` allocates nothing; only a resize
 allocates it again.
 
-- **Input.** GPU time per frame where the adapter has
+- **Input, as S9 ships it: CPU time only.** The controller reads
+  `frameCpuMs`, the loop thread's time from the turn's start through
+  `update`, `draw` and the sprite upload, up to recording the frame's
+  commands; the GPU's time and the wait for the next surface image are not
+  in it. The GPU timestamps below are deferred. What that costs: a frame the
+  GPU is slow to draw while the CPU is quick, a fill-bound scene, is a frame
+  the CPU timer cannot see, so the scale holds and the game misses its
+  refresh where the timestamps would have lowered it. `dynamicResolution` is
+  off by default, so no game pays for this without asking. The design it
+  defers:
+- **Target, as S9 ships it.** Natively, `runApp` reads the display's
+  rate (`nishgfx_display_refresh_millihz`) when the loop starts and again
+  on `NISHGFX_EVENT_DISPLAY_CHANGED`, SDL's
+  `SDL_EVENT_WINDOW_DISPLAY_CHANGED`, sets `App.refreshHz` and hands it to
+  the controller, which budgets against 60 Hz while it reads 0. The browser
+  twin leaves `refreshHz` at 0: its scale stays 1. No display here reports
+  a rate, so the nonzero path is untested (GFX-13 in
+  `docs/security/gfx.md`).
+- **Input, deferred.** GPU time per frame where the adapter has
   `WGPUFeatureName_TimestampQuery` (`webgpu.h:650`; `"timestamp-query"` in
   the browser): a pair of timestamp writes at the scene pass's start and end,
   resolved into a buffer (`wgpuCommandEncoderResolveQuerySet`,
@@ -567,6 +589,12 @@ Those constants are this note's choices, not measurements. S9's test feeds
 the controller synthetic frame times (a load step up, then down) and asserts
 that `s` converges inside its bounds and changes at most once per hold.
 
+The wasm32 twin keeps `dynamicResolution` and its bounds as fields it never
+reads and holds `scale` at 1: the page draws at the canvas's size. That was
+the cheaper option against carrying an offscreen target and its upscale pass
+through the command transport (§5), and S9's checks pin that the twin reads
+none of the fields.
+
 ## 7. The budgets S9 pins
 
 `bench/gfx-sprites` (S9) draws 10,000 sprites through `SpriteBatch`:
@@ -585,6 +613,52 @@ It pins two numbers, each a failing check:
   error message buffer, the scale target) is made before the first frame;
   the scale target is made again only on a resize, never in a steady-state
   frame.
+
+**What S9 measured.** The counter is the arena's mark (`Arena.mark`), read at
+the start of each `draw`: the bench reports the bytes a frame leaves behind
+from frame 1 to the last. To reach zero, a frame no longer builds an array of
+sprites: `SpriteBatch.end` writes each instance straight into the shim's
+staging buffer through `GfxNative`'s methods, and a frame's error message
+lands in a buffer of `GFX_MESSAGE_BYTES` (256) made once. The figures, on a
+4-core container under lavapipe, three runs of 1,000 frames:
+
+| Bound | Pinned | Measured | Margin |
+| --- | --- | --- | --- |
+| `frameCpuMs` median, 10,000 sprites | at most 1 ms | 0.398, 0.437, 0.466 ms (p90 at most 0.598 ms) | about 2x |
+| Arena bytes a frame leaves | 0 | 0 | none: any byte fails |
+| Sprites dropped | 0 | 0 | none |
+
+The CI `gfx (macos-latest, Metal)` job runs the same bench on GitHub's 3-core
+macOS VM, whose Metal is paravirtualized. One run measured a median of
+1.44 ms with a p90 of 3.05 ms, so there `tests/gfx/checks/bench.js` pins the
+median at 4 ms (about 2.8x). That figure is a single run on GitHub's
+paravirtualized Metal and is not a claim about any Mac's hardware. The 1 ms
+bound holds under lavapipe. On real hardware it is the owner's run in
+`docs/BENCHMARKS.md`.
+
+The cap on a frame's sprites rose from 4,096 to `GFX_MAX_SPRITES` 16,384 so
+that 10,000 fit. The cost is staging memory: each part of the instance
+buffer holds 16,385 records of 64 bytes, 1,048,640 bytes, and three parts
+are in flight, 3,145,920 bytes in all.
+
+`bench/gfx-idle` (S9) pins what a `GFX_RUN_WAIT_EVENTS` app costs at rest and
+how fast it answers, for WP92 S4 to read. `tests/gfx/idle-x11.c` drives it
+under Xvfb: it reads the app's CPU time from `/proc/<pid>/stat` over 10 idle
+seconds, then presses space and times, from the window's pixels, the press to
+its presented frame and the `requestRedraw()` that frame makes to the next
+presented one.
+
+| Bound | Pinned | Measured, three runs | Margin |
+| --- | --- | --- | --- |
+| CPU over 10 idle seconds | at most 100 ms | 0 ms (counted in 10 ms ticks) | 10 ticks |
+| Input to presented frame | at most 100 ms | 2.14 to 2.34 ms | about 40x |
+| `requestRedraw()` to presented frame | at most 100 ms | 0.57 to 1.15 ms | about 85x |
+| Frames drawn for one press | at most 8 | 3 | 5 |
+
+The idle budgets are loose on purpose: Xvfb and lavapipe on a shared runner
+are noisy, and the failure each one guards against is large. A loop that
+polls instead of waiting spent 9,850 ms of CPU over the 10 seconds when the
+wait's timeout was set to 0. The checks are Linux only (X11, Xvfb, `/proc`).
 
 ## 8. Capabilities and the security scope
 
@@ -669,5 +743,5 @@ Open questions:
 | S6 | `<name>.wasm32.ts` variants through the `nish-wasm32` export condition. |
 | S7 | `runtime/page-gpu.mjs`, `nish/page/gpu`: WebGPU objects in `HostTable`s, one import per call (§5). |
 | S8 | `std/gfx`: `runApp`, input, `SpriteBatch`, the framebuffer. |
-| S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites` and its budgets. |
+| S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites`, `bench/gfx-idle` and their budgets. |
 | S10 | Windows, on WP79. |
