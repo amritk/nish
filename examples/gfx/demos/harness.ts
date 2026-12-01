@@ -27,10 +27,12 @@
 //                  at the start of each draw from the second on
 // The first frame's time is not in the ring: it holds the pipelines' and
 // the textures' first use.
+// The clock is the wall clock, wallClockNanos, as the monotonic one is
+// refused on wasm32: a frame the clock was set back across is left out.
 import { adapterName, frameCpuMs, framePresentMode, frameRefreshHz, frameScale, stopApp } from "nish/gfx"
 import { GFX_PRESENT_FIFO, GFX_PRESENT_IMMEDIATE, GFX_PRESENT_MAILBOX } from "nish/gfx"
 import { GfxInput } from "nish/gfx/input"
-import { monotonicNanos } from "nish:process"
+import { wallClockNanos } from "nish:process"
 import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE } from "nish/term"
 
 /** The frame times the ring holds: the last 4,096. */
@@ -55,7 +57,7 @@ const CPU = new Float64Array(4096)
 const SORTED = new Float64Array(4096)
 
 // What the frames left: [RUN_DRAWS] the draws so far, [RUN_LAST] the last
-// draw's monotonicNanos, [RUN_FIRST] the first draw's, [RUN_COUNT] the times
+// draw's wallClockNanos, [RUN_FIRST] the first draw's, [RUN_COUNT] the times
 // in the ring, [RUN_HEAD] where the next goes, [RUN_MARK0] the arena mark at
 // the second draw, [RUN_MARK] at the latest, [RUN_WIDTH] [RUN_HEIGHT] the
 // window's size from its last resize, 0 until one.
@@ -258,7 +260,7 @@ export const demoHeight = (): f64 => RUN[RUN_HEIGHT]
  */
 export const demoFrame = (): void => {
   const mark = Arena.mark()
-  const now: f64 = toF64(monotonicNanos())
+  const now: f64 = toF64(wallClockNanos())
   const draws: f64 = RUN[RUN_DRAWS]
   if (draws === 0.0) {
     RUN[RUN_FIRST] = now
@@ -267,7 +269,7 @@ export const demoFrame = (): void => {
       RUN[RUN_MARK0] = toF64(mark)
     }
     RUN[RUN_MARK] = toF64(mark)
-    if (draws >= 2.0) {
+    if (draws >= 2.0 && now >= RUN[RUN_LAST]) {
       const head: i32 = toI32(RUN[RUN_HEAD])
       if (head >= 0 && head < DEMO_RING) {
         TIMES[head] = (now - RUN[RUN_LAST]) / 1000000.0

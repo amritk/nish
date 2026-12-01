@@ -89,7 +89,11 @@ export const frameRefreshHz = (): f64 => 0.0
  * @param out the bytes the name would be copied into
  * @returns 0
  */
-export const adapterName = (out: u8[]): i32 => 0
+export const adapterName = (out: u8[]): i32 => {
+  // None of out's bytes is written: the page names no adapter.
+  const copied: i32 = 0
+  return copied <= toI32(out.length) ? copied : 0
+}
 
 /**
  * Ends the running loop natively. The page runs the browser's loop and has

@@ -14,10 +14,15 @@ import {
   GFX_PRESENT_MAILBOX,
   GfxFrameHook,
   GfxHook,
+  adapterName,
   appScheduler,
   frameCpuMs,
+  framePresentMode,
+  frameRefreshHz,
+  frameScale,
   runApp,
   runFrame,
+  stopApp,
 } from "nish/gfx";
 ```
 
@@ -43,6 +48,12 @@ export const main = (): number => start()
 
 <scalar-grid cols="2">
 
+<scalar-card title="adapter​Name" icon="phosphor/regular/function" href="#adaptername">
+
+Copies the name of the GPU adapter `runApp` opened, the bytes of `App.adapter`, into `out`.
+
+</scalar-card>
+
 <scalar-card title="app​Scheduler" icon="phosphor/regular/function" href="#appscheduler">
 
 The scheduler `runApp` drives `app` with, for a test that turns the loop itself with `runFrame`.
@@ -55,6 +66,24 @@ The last frame's CPU time in milliseconds, measured on the loop's thread: from t
 
 </scalar-card>
 
+<scalar-card title="frame​Present​Mode" icon="phosphor/regular/function" href="#framepresentmode">
+
+How the running window presents, as `App.presentMode` holds it.
+
+</scalar-card>
+
+<scalar-card title="frame​Refresh​Hz" icon="phosphor/regular/function" href="#framerefreshhz">
+
+The refresh rate of the window's display, as `App.refreshHz` holds it.
+
+</scalar-card>
+
+<scalar-card title="frame​Scale" icon="phosphor/regular/function" href="#framescale">
+
+The scale the last frame was drawn at, as `App.scale` holds it: 1 without dynamic resolution and before the first frame.
+
+</scalar-card>
+
 <scalar-card title="run​App" icon="phosphor/regular/function" href="#runapp">
 
 Runs `app` until its window closes, or offscreen for `app.frames` turns.
@@ -64,6 +93,12 @@ Runs `app` until its window closes, or offscreen for `app.frames` turns.
 <scalar-card title="run​Frame" icon="phosphor/regular/function" href="#runframe">
 
 Runs one due frame of `app` at `nowMs`: its steps, `update` and `draw`.
+
+</scalar-card>
+
+<scalar-card title="stop​App" icon="phosphor/regular/function" href="#stopapp">
+
+Ends the running loop after the frame being drawn: that frame is recorded and presented, then `runApp` returns 0, as it does when the window closes.
 
 </scalar-card>
 
@@ -115,6 +150,27 @@ Natively it needs SDL3 and wgpu-native at link time
 
 ## Functions
 
+### adapterName
+
+Copies the name of the GPU adapter `runApp` opened, the bytes of
+`App.adapter`, into `out`. A name longer than `out` is cut to its length.
+
+```ts
+const adapterName: (out: u8[]) => i32
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+the bytes the name is copied into, from index 0
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the bytes copied: 0 before `runApp` opens the GPU
+
+</scalar-field>
+
 ### appScheduler
 
 The scheduler `runApp` drives `app` with, for a test that turns the loop
@@ -151,6 +207,49 @@ const frameCpuMs: () => f64
 <scalar-field name="returns" type="f64">
 
 the milliseconds, 0 before the first frame
+
+</scalar-field>
+
+### framePresentMode
+
+How the running window presents, as `App.presentMode` holds it.
+
+```ts
+const framePresentMode: () => i32
+```
+
+<scalar-field name="returns" type="i32">
+
+a `GFX_PRESENT_*` mode, or 0 offscreen and before `runApp` opens the window
+
+</scalar-field>
+
+### frameRefreshHz
+
+The refresh rate of the window's display, as `App.refreshHz` holds it.
+
+```ts
+const frameRefreshHz: () => f64
+```
+
+<scalar-field name="returns" type="f64">
+
+the rate in hertz, or 0 offscreen and where the display reports none
+
+</scalar-field>
+
+### frameScale
+
+The scale the last frame was drawn at, as `App.scale` holds it: 1 without
+dynamic resolution and before the first frame.
+
+```ts
+const frameScale: () => f64
+```
+
+<scalar-field name="returns" type="f64">
+
+the scale, from `App.minScale` to `App.maxScale`
 
 </scalar-field>
 
@@ -213,6 +312,16 @@ how many steps it ran
 
 </scalar-field>
 
+### stopApp
+
+Ends the running loop after the frame being drawn: that frame is recorded
+and presented, then `runApp` returns 0, as it does when the window closes.
+A hook calls it, for a game's own quit key or a timed benchmark.
+
+```ts
+const stopApp: () => void
+```
+
 ## Classes
 
 ### App
@@ -227,6 +336,7 @@ class App
 | Member | |
 | --- | --- |
 | `new App(draw: GfxFrameHook)` | A game of one hook, `draw`, with every setting at its default. |
+| `adapter: string` | The name of the GPU adapter `runApp` opened: "" until it opens one. |
 | `draw: GfxFrameHook` | Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. |
 | `dynamicResolution: boolean` | Draw each frame into a target of the window's size, at a scale of each side the frame's CPU time sets (`nish/gfx/scale`), then stretch it over the window: false by default. The time is the CPU's alone, so a frame the GPU is slow to draw does not lower the scale. |
 | `fakeFrameMs: f64` | Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. |

@@ -207,6 +207,56 @@ and `app.refreshHz` is 0.
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
 their figures.
 
+A hook holds no `App`, so the loop's status has getters a hook can call:
+`frameScale()` is `app.scale` (1 before the first frame),
+`framePresentMode()` is `app.presentMode`, `frameRefreshHz()` is
+`app.refreshHz`, and `adapterName(out)` copies the GPU adapter's name into a
+`u8[]`, cut to its length, and answers the bytes copied (0 before `runApp`
+opens the GPU). `stopApp()` ends the loop after the frame being drawn, which
+is presented first, and `runApp` then returns 0 as it does when the window
+closes. In a browser the getters answer 1, 0, 0 and 0, and `stopApp` does
+nothing: the page runs the loop.
+
+## Measuring a demo
+
+`examples/gfx/demos/harness.ts` is the harness the `examples/gfx` demos share
+(`examples/gfx/sprites.ts` runs on it). By default a demo runs borderless
+fullscreen at the display's size with vsync off, and prints the present mode
+it got. Its flags:
+
+| Flag | What |
+| --- | --- |
+| `--bench SECONDS` | Stop after `SECONDS` of frames (0: run to `--frames` or the window's close) and print one JSON line of statistics. |
+| `--vsync` | Wait for the display's refresh. |
+| `--windowed` | A window of `--size`, not borderless fullscreen. |
+| `--offscreen` | No window: draw into a target. |
+| `--size WxH` | The window's or target's size. |
+| `--time T` | Fix the clock at `T` seconds, so every frame is the same. |
+| `--frames N` | Stop after `N` turns of the loop. |
+| `--hud` | Start with the HUD shown; F1 toggles it. |
+
+```sh
+./sprites --offscreen --frames 600 --bench 0
+```
+
+```json
+{"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"scale":1,"allocsPerFrame":0}
+```
+
+The statistics cover the last 4,096 frame times, read from the wall clock,
+with the first frame and any frame the clock was set back across left out: `fpsMedian` is 1000 over the median frame time, `fpsLow1` is 1000 over
+the mean of the slowest 1% (at least one frame), `frameP99Ms` is the 99th
+percentile by nearest rank, and `cpuMsMedian` is the median of
+`frameCpuMs()`. `gpuMsMedian` is `null`: no GPU timestamp is read.
+`allocsPerFrame` is the arena bytes a frame leaves behind, read with
+`Arena.mark`. The HUD shows the frame rate, a graph of the last 240 frames,
+the CPU time, the scale, the present mode and the adapter, in a bitmap font
+drawn with `SpriteBatch`.
+
+`--bench` ends a run through `stopApp`, so it ends a run only natively. In a
+browser the page keeps drawing, and a demo there stops with `--frames` or
+not at all.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

@@ -305,6 +305,28 @@ presentMode and refreshHz and never reads them" and "gfx: std/gfx.wasm32.ts hold
 at 1". The two bounds read only from the code are GFX-12; the refresh rate the
 controller budgets against, and the sRGB check's reach, are GFX-13.
 
+## The demo harness (S12)
+
+WP89 S12 adds `examples/gfx/demos/harness.ts` and `hud.ts`, and to `nish/gfx`
+the getters `frameScale`, `framePresentMode`, `frameRefreshHz`,
+`adapterName` and `stopApp`, and to the shim `nishgfx_adapter_name`. What
+reaches them from outside the program is the command line, which the
+harness reads only into numbers (a `--size` side outside 1 to 16384 is the
+demo's own size), and the adapter's name, which wgpu-native reports. Each
+bound below is a check in `tests/gfx/checks/harness.js`, and each was
+mutated out and its check failed.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| `nishgfx_adapter_name` copies at most `cap - 1` bytes of the name and a NUL, and writes nothing past `cap` | `nishgfx_adapter_name` (`nish-gfx.c:1513-1518`) | "gfx: nishgfx_adapter_name into a cap of 4 copies 3 bytes of the name and a NUL, and writes nothing past the cap" and "gfx: nishgfx_adapter_name into a cap of 1 copies only the NUL" |
+| A null adapter, a null buffer and a cap of 0 answer -1 and write nothing | `nishgfx_adapter_name` (`:1508`) | "gfx: nishgfx_adapter_name answers -1 and writes nothing for a cap of 0, a null adapter and a null buffer" |
+| `adapterName(out)` copies at most `out.length` bytes, from the name `std/gfx` holds | `adapterName` (`std/gfx.ts:250`) | "gfx: adapterName copies a name of 5 to 256 bytes whole, and only its first 4 bytes into a 4-byte buffer" |
+| `stopApp` ends `runApp`'s loop after the turn's present, so `--bench SECONDS` ends a run with no frame limit | the `GFX_STOP` read in `runApp`'s loop (`std/gfx.ts:935`) | "gfx: --bench 1 with no frame limit ends the loop through stopApp, runs to 0 within 30 s and prints its line" |
+| A frame of the harness and the HUD leaves no arena bytes behind | `demoFrame`, `hud.ts`'s digit-by-digit text | "gfx: a frame of examples/gfx/sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)" |
+
+`std/gfx.wasm32.ts`'s `stopApp` does nothing and its getters answer 1, 0, 0
+and 0: the browser's loop is the page's. No check reads them on `wasm32`.
+
 ## nish/page/gfx in the browser
 
 On `wasm32`, `runtime/page-gfx.mjs` takes the browser's input and the
