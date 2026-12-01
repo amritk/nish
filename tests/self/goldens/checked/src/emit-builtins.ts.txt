@@ -674,10 +674,10 @@ function emitBuiltinCall(emitter: Emitter, expr: Node, name: string): string -> 
   callee +71:42 firstArgument -> @firstArgument
   local +72:11 status: string (const)
   callee +72:20 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +72:53 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +73:12 emitStatusResult -> @emitStatusResult
-  callee +73:38 Emitter.typeOf -> @Emitter.typeOf
-  callee +75:16 internalErrorFor -> @internalErrorFor
+  callee +73:19 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +75:12 emitStatusResult -> @emitStatusResult
+  callee +75:38 Emitter.typeOf -> @Emitter.typeOf
+  callee +77:16 internalErrorFor -> @internalErrorFor
 function builtinCalleesNamed(program: CheckedProgram, table: TypeTable, opts: Options, call: Node, name: string): string[] -> @builtinCalleesNamed [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via absIntrinsic

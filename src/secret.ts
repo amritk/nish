@@ -53,7 +53,7 @@ import {
 import { capturesOf } from "./parallel"
 import { RuntimeTable } from "./runtime"
 import { isResultConstructorCall, resultMethodName } from "./emit-result"
-import { dottedName, methodReceiver } from "./emit-util"
+import { methodReceiver } from "./emit-util"
 import { isSecretModule } from "./std-modules"
 import { StringBuilder } from "./strings"
 import { Local, Scope, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "./symbols"
@@ -2573,10 +2573,16 @@ class FreshSummary {
 
 /** How a diagnostic names the function `sig`: `keep`, `Key.enrol`, the constructor of `Holder`. */
 /** `crypto.getRandomValues(bytes)`, whose `Result`'s `Ok` is `bytes` itself. */
-const isRandomFill = (program: CheckedProgram, call: Node): boolean =>
-  program.nodeCallees[call.id] === null &&
-  call.children[0].kind === NodeKind.Member &&
-  dottedName(call.children[0]) === "crypto.getRandomValues"
+const isRandomFill = (program: CheckedProgram, call: Node): boolean => {
+  const callee = call.children[0]
+  return (
+    program.nodeCallees[call.id] === null &&
+    callee.kind === NodeKind.Member &&
+    callee.text === "getRandomValues" &&
+    callee.children[0].kind === NodeKind.Ident &&
+    callee.children[0].text === "crypto"
+  )
+}
 
 const calleeName = (sig: FunctionSig): string => {
   const owner = sig.owner
