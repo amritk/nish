@@ -7,8 +7,15 @@ A time zone read from a TZif file (RFC 9636): the offset from UTC at an instant,
 ```ts
 import {
   TZIF_MAX_BYTES,
+  TZIF_REFUSED,
   TzifZone,
+  tzifCandidateAt,
+  tzifCandidateCount,
+  tzifNextTransition,
+  tzifOffsetAt,
   tzifParse,
+  tzifPreviousTransition,
+  tzifValid,
 } from "nish/temporal-tzif";
 ```
 
@@ -31,9 +38,45 @@ export const main = (): i32 => {
 
 <scalar-grid cols="2">
 
+<scalar-card title="tzif​Candidate​At" icon="phosphor/regular/function" href="#tzifcandidateat">
+
+One offset a wall-clock time can stand for in the zone.
+
+</scalar-card>
+
+<scalar-card title="tzif​Candidate​Count" icon="phosphor/regular/function" href="#tzifcandidatecount">
+
+How many offsets a wall-clock time can stand for in the zone.
+
+</scalar-card>
+
+<scalar-card title="tzif​Next​Transition" icon="phosphor/regular/function" href="#tzifnexttransition">
+
+The first instant after `t` at which the zone's offset changes.
+
+</scalar-card>
+
+<scalar-card title="tzif​Offset​At" icon="phosphor/regular/function" href="#tzifoffsetat">
+
+The offset from UTC at instant `t` in the zone `bytes` holds.
+
+</scalar-card>
+
 <scalar-card title="tzif​Parse" icon="phosphor/regular/function" href="#tzifparse">
 
 Parses a TZif file (RFC 9636): version 1, 2, 3 or 4.
+
+</scalar-card>
+
+<scalar-card title="tzif​Previous​Transition" icon="phosphor/regular/function" href="#tzifprevioustransition">
+
+The last instant at or before `t` at which the zone's offset changed.
+
+</scalar-card>
+
+<scalar-card title="tzif​Valid" icon="phosphor/regular/function" href="#tzifvalid">
+
+Whether `bytes` is a TZif file `tzifParse` accepts.
 
 </scalar-card>
 
@@ -92,6 +135,124 @@ importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
 
 ## Functions
 
+### tzifCandidateAt
+
+One offset a wall-clock time can stand for in the zone.
+
+```ts
+const tzifCandidateAt: (
+  bytes: u8[],
+  local: i64,
+  k: i32,
+) => i64
+```
+
+<scalar-field name="bytes" type="u8[]" required>
+
+The TZif file's bytes.
+
+</scalar-field>
+
+<scalar-field name="local" type="i64" required>
+
+The wall-clock time as seconds since 1970-01-01T00:00 local.
+
+</scalar-field>
+
+<scalar-field name="k" type="i32" required>
+
+Which candidate, from 0, in the order of `TzifZone.candidates`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i64">
+
+`TzifZone.candidates(local)[k]`, or `TZIF_REFUSED` when `tzifParse`
+refuses the file or `k` is outside the candidates.
+
+</scalar-field>
+
+### tzifCandidateCount
+
+How many offsets a wall-clock time can stand for in the zone.
+
+```ts
+const tzifCandidateCount: (bytes: u8[], local: i64) => i32
+```
+
+<scalar-field name="bytes" type="u8[]" required>
+
+The TZif file's bytes.
+
+</scalar-field>
+
+<scalar-field name="local" type="i64" required>
+
+The wall-clock time as seconds since 1970-01-01T00:00 local.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The length of `TzifZone.candidates(local)`, or -1 when
+`tzifParse` refuses the file.
+
+</scalar-field>
+
+### tzifNextTransition
+
+The first instant after `t` at which the zone's offset changes.
+
+```ts
+const tzifNextTransition: (bytes: u8[], t: i64) => i64
+```
+
+<scalar-field name="bytes" type="u8[]" required>
+
+The TZif file's bytes.
+
+</scalar-field>
+
+<scalar-field name="t" type="i64" required>
+
+POSIX seconds, clamped to Temporal's range.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i64">
+
+`TzifZone.nextTransition(t)`, or `TZIF_REFUSED` when `tzifParse` refuses
+the file.
+
+</scalar-field>
+
+### tzifOffsetAt
+
+The offset from UTC at instant `t` in the zone `bytes` holds.
+
+```ts
+const tzifOffsetAt: (bytes: u8[], t: i64) => i64
+```
+
+<scalar-field name="bytes" type="u8[]" required>
+
+The TZif file's bytes.
+
+</scalar-field>
+
+<scalar-field name="t" type="i64" required>
+
+POSIX seconds, clamped to Temporal's range.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i64">
+
+`TzifZone.offsetAt(t)`, in seconds east of UTC, or `TZIF_REFUSED` when
+`tzifParse` refuses the file.
+
+</scalar-field>
+
 ### tzifParse
 
 Parses a TZif file (RFC 9636): version 1, 2, 3 or 4.
@@ -110,6 +271,53 @@ The file's bytes, at most `TZIF_MAX_BYTES`.
 
 The zone, or `null` when the file is longer than the cap or breaks
 any rule of RFC 9636 §3 this module checks (the module's doc lists them).
+
+</scalar-field>
+
+### tzifPreviousTransition
+
+The last instant at or before `t` at which the zone's offset changed.
+
+```ts
+const tzifPreviousTransition: (bytes: u8[], t: i64) => i64
+```
+
+<scalar-field name="bytes" type="u8[]" required>
+
+The TZif file's bytes.
+
+</scalar-field>
+
+<scalar-field name="t" type="i64" required>
+
+POSIX seconds, clamped to Temporal's range.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i64">
+
+`TzifZone.previousTransition(t)`, or `TZIF_REFUSED` when `tzifParse`
+refuses the file.
+
+</scalar-field>
+
+### tzifValid
+
+Whether `bytes` is a TZif file `tzifParse` accepts.
+
+```ts
+const tzifValid: (bytes: u8[]) => boolean
+```
+
+<scalar-field name="bytes" type="u8[]" required>
+
+The file's bytes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`tzifParse(bytes) !== null`.
 
 </scalar-field>
 
@@ -146,5 +354,17 @@ class TzifZone
 `TZIF_MAX_BYTES: i32`
 
 The largest TZif file `tzifParse` reads, in bytes: 1 MiB.
+
+</scalar-card>
+
+## Constants
+
+<scalar-card title="-1,000,000,000,000,000" icon="phosphor/regular/hash">
+
+`TZIF_REFUSED: i64`
+
+What the flat entry points answer for a file `tzifParse` refuses, and
+`tzifCandidateAt` for a `k` outside the candidates: -10^15, which no offset
+and no clamped instant can be.
 
 </scalar-card>
