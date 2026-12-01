@@ -389,7 +389,7 @@ sites the prover discharges:
 | File | Before | After | What is left |
 | --- | --- | --- | --- |
 | `std/net/dns-message.ts` | 80 | 4 | the four explicit panics on the caller's arguments |
-| `std/net/dns.ts` | 55 | 5 | three explicit panics (`tests/std-panics.json` counts `"panic": 3, "slice": 2`); `crypto.getRandomValues`'s exit, gone since #2559, which now answers a `Result` the ID's draw handles (`tests/std-panics.json` no longer counts an `io-exit` in the file); the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, which the socket builtins check at run time (the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
+| `std/net/dns.ts` | 55 | 3 | three explicit panics (`tests/std-panics.json` counts `"panic": 3`); `crypto.getRandomValues`'s exit, gone since #2559, which now answers a `Result` the ID's draw handles (`tests/std-panics.json` no longer counts an `io-exit` in the file); the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, proven since WP88 S4 (below; the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
 | `std/net/dns-resolver.ts` | 232 | 12 | eleven explicit panics; one overflow, gone since WP82 S9 (below) |
 | `std/net/dns-config.ts` | 117 | 21 | explicit panics on the caller's arguments |
 
@@ -447,6 +447,20 @@ its address too. Before:
 `tests/link/net_dns_fallback_short` exited 1 with that message; after, it
 prints both loopback servers on port 53. No byte of a file reached it, so it
 is not a finding.
+
+The two read windows are proven since WP88 S4. Each read of `DNS_UDP_MAX_REPLY`
+bytes into the client's `buf` is preceded by a test of `buf.length` against
+`DNS_UDP_MAX_REPLY`, which the prover reads as the window `[0,
+DNS_UDP_MAX_REPLY)` inside `buf`. The test is never true: `buf` is allocated
+at `DNS_UDP_MAX_REPLY` bytes in the constructor and is `readonly`, so no
+caller replaces it; were it true, `dnsClientReadDatagrams` reads nothing more
+this call and `dnsClientReadStream` fails the query, the path a read error
+takes. No program reaches the branch, so it is untested at run time. Taking
+either test out leaves that call's slice unproven, which
+`net_window_s4: dns dnsClientReadDatagrams: …` and `net_window_s4: dns
+dnsClientReadStream: … taken out leaves that call's slice unproven` check, and
+`net_window_s4: std/net/dns.ts has no unproven slice on a net-call line`
+checks the module whole.
 
 ## Not pinned
 

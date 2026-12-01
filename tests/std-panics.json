@@ -5,7 +5,7 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 403,
+  "total": 386,
   "explicit": {
     "kept": 205,
     "toFix": 7
@@ -39,8 +39,7 @@
       "panic": 10
     },
     "std/net/dns.ts": {
-      "panic": 3,
-      "slice": 2
+      "panic": 3
     },
     "std/net/grpc.ts": {
       "overflow": 2,
@@ -54,8 +53,7 @@
     },
     "std/net/http-server.ts": {
       "array-length": 3,
-      "panic": 44,
-      "slice": 1
+      "panic": 44
     },
     "std/net/http1-server.ts": {
       "fault": 3
@@ -75,11 +73,10 @@
     },
     "std/net/postgres-async.ts": {
       "panic": 9,
-      "slice": 9
+      "slice": 4
     },
     "std/net/postgres-carrier.ts": {
-      "panic": 12,
-      "slice": 5
+      "panic": 12
     },
     "std/net/postgres.ts": {
       "array-length": 23,
@@ -102,9 +99,6 @@
     "std/net/serve.ts": {
       "panic": 3,
       "slice": 7
-    },
-    "std/net/tls-tcp.ts": {
-      "slice": 4
     },
     "std/net/tls.ts": {
       "index": 4
