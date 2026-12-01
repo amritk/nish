@@ -4060,7 +4060,10 @@ export class ZonedDateTime {
         duration.months,
         temporalAdd(temporalMul(duration.weeks, 7), duration.days)
       )
-      const local: i64 = temporalAdd(temporalMul(epochDay, 86400), toI64(this.nanoOfDay / TEMPORAL_NS_PER_SECOND))
+      const local: i64 = temporalAdd(
+        temporalMul(epochDay, 86400),
+        toI64(this.nanoOfDay / TEMPORAL_NS_PER_SECOND)
+      )
       seconds = temporalResolveLocal(this.zone, local, TEMPORAL_COMPATIBLE)
     }
     const span: TemporalSpan = temporalSpanOfDuration(duration, false)
@@ -4249,7 +4252,8 @@ const temporalResolveRead = (r: TemporalReader, zone: TemporalZone, epochDay: i6
   const wholeMinutes: boolean = r.offsetNanos % 60000000000 === 0
   for (const o of zone.candidates(local)) {
     const exact: boolean = temporalMul(o, 1000000) * 1000 === r.offsetNanos
-    const rounded: boolean = wholeMinutes && temporalMul(temporalOffsetToMinute(o), 1000000) * 1000 === r.offsetNanos
+    const rounded: boolean =
+      wholeMinutes && temporalMul(temporalOffsetToMinute(o), 1000000) * 1000 === r.offsetNanos
     if (exact || rounded) {
       return temporalSub(local, o)
     }
@@ -4300,7 +4304,7 @@ export const zonedDateTimeFromOrNull = (text: string): ZonedDateTime | null => {
   }
   const seconds: i64 = temporalResolveRead(r, zone, temporalEpochDay(r.year, r.month, r.day))
   const nanos: i64 = r.hasTime ? toI64(r.fraction) : 0
-  const offsetNanos: i64 = r.utc ? 0 : r.hasOffset ? r.offsetNanos : 0
+  const offsetNanos: i64 = !r.utc && r.hasOffset ? r.offsetNanos : 0
   const exact: i64 = temporalSub(nanos, temporalFloorMod(offsetNanos, TEMPORAL_NS_PER_SECOND))
   const exactSeconds: i64 = temporalAdd(seconds, temporalFloorDiv(exact, TEMPORAL_NS_PER_SECOND))
   const exactNanos: i64 = temporalFloorMod(exact, TEMPORAL_NS_PER_SECOND)

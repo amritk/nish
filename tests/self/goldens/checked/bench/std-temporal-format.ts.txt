@@ -2194,12 +2194,12 @@ function ZonedDateTime.add(this: ZonedDateTime, duration: Duration): ZonedDateTi
   callee +9:21 temporalMul -> @nish.temporalMul
   local +11:13 local: i64 (const)
   callee +11:26 temporalAdd -> @nish.temporalAdd
-  callee +11:38 temporalMul -> @nish.temporalMul
-  callee +12:17 temporalResolveLocal -> @nish.temporalResolveLocal
-  local +14:11 span: TemporalSpan (const)
-  callee +14:32 temporalSpanOfDuration -> @nish.temporalSpanOfDuration
-  callee +15:12 new ZonedDateTime -> @nish.ZonedDateTime.constructor
-  callee +16:7 temporalAdd -> @nish.temporalAdd
+  callee +12:9 temporalMul -> @nish.temporalMul
+  callee +15:17 temporalResolveLocal -> @nish.temporalResolveLocal
+  local +17:11 span: TemporalSpan (const)
+  callee +17:32 temporalSpanOfDuration -> @nish.temporalSpanOfDuration
+  callee +18:12 new ZonedDateTime -> @nish.ZonedDateTime.constructor
+  callee +19:7 temporalAdd -> @nish.temporalAdd
 function ZonedDateTime.subtract(this: ZonedDateTime, duration: Duration): ZonedDateTime -> @nish.ZonedDateTime.subtract [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=168
   sharedWrite: via nish.ZonedDateTime.add
@@ -2315,9 +2315,9 @@ function temporalResolveRead(r: TemporalReader, zone: TemporalZone, epochDay: i6
   local +14:11 exact: boolean (const)
   callee +14:28 temporalMul -> @nish.temporalMul
   local +15:11 rounded: boolean (const)
-  callee +15:46 temporalMul -> @nish.temporalMul
-  callee +15:58 temporalOffsetToMinute -> @nish.temporalOffsetToMinute
-  callee +17:14 temporalSub -> @nish.temporalSub
+  callee +16:23 temporalMul -> @nish.temporalMul
+  callee +16:35 temporalOffsetToMinute -> @nish.temporalOffsetToMinute
+  callee +18:14 temporalSub -> @nish.temporalSub
 function zonedDateTimeFrom(text: string): ZonedDateTime -> @nish.zonedDateTimeFrom [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=168
   sharedWrite: via nish.zonedDateTimeFromOrNull
