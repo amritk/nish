@@ -49340,7 +49340,7 @@ function Http2Connection.goaway(this: Http2Connection): i32 -> @nish.Http2Connec
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 86:10 wrappingAdd from "nish:unsafe"
-unsafe call 1565:26 wrappingAdd (node 5925)
+unsafe call 1567:26 wrappingAdd (node 5929)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -49588,7 +49588,7 @@ function HpackCursor.constructor(this: HpackCursor, buf: u8[], off: i32, len: i3
   stackSites=0 stackLocals=0
   local +0:11 end: i32 (const)
   callee +0:22 hpackWindowEnd -> @nish.hpackWindowEnd
-function HpackCursor.reset(this: HpackCursor, buf: u8[], off: i32, len: i32): void -> @nish.HpackCursor.reset [exported method]
+function HpackCursor.reset(this: HpackCursor, buf: u8[], off: i32, len: i32): boolean -> @nish.HpackCursor.reset [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: buf len off
@@ -49985,10 +49985,10 @@ function HpackDecoder.decode(this: HpackDecoder, block: u8[], off: i32, len: i32
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.HpackDecoder.clear#0 nish.HpackDecoder.working#0 nish.HpackDecoder.decodeFields#0 nish.HpackDecoder.clear#0
   pointer block: size=0 writesThrough=true captured=true passedTo=nish.HpackCursor.reset#1
   stackSites=0 stackLocals=0
-  callee -13:5 HpackDecoder.clear -> @nish.HpackDecoder.clear
-  local -4:11 cursor: HpackCursor (const)
-  callee -4:33 HpackDecoder.working -> @nish.HpackDecoder.working
-  callee -3:5 HpackCursor.reset -> @nish.HpackCursor.reset
+  callee -12:5 HpackDecoder.clear -> @nish.HpackDecoder.clear
+  local -8:11 cursor: HpackCursor (const)
+  callee -8:33 HpackDecoder.working -> @nish.HpackDecoder.working
+  callee -5:10 HpackCursor.reset -> @nish.HpackCursor.reset
   local -2:11 result: i32 (const)
   callee -2:25 HpackDecoder.decodeFields -> @nish.HpackDecoder.decodeFields
   callee +1:7 HpackDecoder.clear -> @nish.HpackDecoder.clear
