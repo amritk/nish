@@ -800,12 +800,23 @@ called directly, and `headCopies` says whether it was copied:
 **A window outside its buffer handed to the connection is an error code**
 (WP88 S2, #2214): `Http1Connection.feed`, `write`, `sendBody` and
 `sendFrame` answer `H1_INVALID` and read nothing, where each panicked before.
-One program each prints the answer, `-22`, and exits 0:
+One program each hands its method five windows on a 3-byte array (2 bytes
+at 2, 1 at -1, -1 at 0, 0 at 4, and 1 at i32's largest value) and prints
+`-22` for each, then exits 0:
 `link/net_http1_server_feed_window`, `link/net_http1_server_write_window`,
 `link/net_http1_server_send_body_window` and
 `link/net_http1_server_frame_window`, each "exits with 0 and stdout matches
-expected.out"; with the guard taken out each slices outside its buffer, which
-panics, and fails. After the refused window `net_http1_server_feed_window`
+expected.out". The guard is `off < 0 || len < 0 || off > L || len > L - off`.
+Taking out `off < 0`, `len < 0` or `len > L - off` fails all four. Taking out
+`off > L` alone fails none, since a window with `len >= 0` that trips it also
+trips `len > L - off`, so that test is pinned only together with the last.
+Without the guard no case panics; each prints another answer: `feed` answers
+0 (a window with no room returns before reading, and otherwise the parser
+refuses it and the connection aborts, so the whole request after it is not
+taken either), and on the bare connection these programs use, `write` and
+`sendBody` (which falls through to `write`) answer `H1_CLOSED`, since no
+response body is open, and `sendFrame` answers `H1_CLOSED`, since the
+connection is not a WebSocket. After the refused windows `net_http1_server_feed_window`
 feeds a whole request through a window inside the buffer, and the connection
 takes all 27 bytes and answers `H1_REQUEST`, so a refusal leaves nothing half
 read. `Http1TlsServer.next` feeds the scratch buffer through `feed` a window
