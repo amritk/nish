@@ -3,10 +3,10 @@
 # repository's file-name lint keeps it lower-case here). HttpArena runs its CMD
 # with no arguments under --network host, with the dataset mounted at
 # /data/dataset.json, Postgres named by DATABASE_URL and, for a TLS profile, the
-# certificate and key at /certs. It installs a released
-# compiler with install.sh, which checks the download's SHA-256 before
-# unpacking it, and LLVM 18 for the link. install.sh is fetched from the
-# release's own tag, not from `main`.
+# certificate and key at /certs. It installs a released compiler with
+# install.sh, which checks the download's SHA-256 before unpacking it, and LLVM
+# 18 for the link. install.sh is fetched from the release's own tag, not from
+# `main`.
 FROM ubuntu:24.04
 
 # A failed download fails the build rather than piping nothing into sh.

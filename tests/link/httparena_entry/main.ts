@@ -913,11 +913,20 @@ export const main = (): i32 => {
     sized.push(x);
   }
   s.send(sized);
-  t.ok("a 1024-byte Content-Length POST /echo comes back byte for byte", sameBytes(s.response().body, kb));
+  const kbBack: Response = s.response();
+  t.eqI32("a 1024-byte Content-Length POST /echo answers 200", kbBack.status, toI32(200));
+  t.ok("and comes back byte for byte", sameBytes(kbBack.body, kb));
+  t.eqStr("as application/octet-stream", kbBack.field("Content-Type"), "application/octet-stream");
   s.send(ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nContent-Length: 0\r\n\r\n"));
   const empty: Response = s.response();
   t.eqI32("an empty POST /echo answers 200", empty.status, toI32(200));
   t.eqI32("with an empty body", toI32(empty.body.length), ZERO);
+  t.eqStr("as application/octet-stream", empty.field("Content-Type"), "application/octet-stream");
+  s.send(chunkedEcho([]));
+  const emptyChunked: Response = s.response();
+  t.eqI32("an empty chunked POST /echo answers 200", emptyChunked.status, toI32(200));
+  t.eqI32("with an empty body", toI32(emptyChunked.body.length), ZERO);
+  t.eqStr("as application/octet-stream", emptyChunked.field("Content-Type"), "application/octet-stream");
   s.close();
 
   // --- 12. SIGTERM -------------------------------------------------------------------------------

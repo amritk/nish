@@ -72,19 +72,25 @@ PASS  as application/octet-stream
 PASS  a chunked 102400-byte POST /echo over TLS answers 200
 PASS  with its body byte for byte
 PASS  as application/octet-stream
-PASS  a 1024-byte Content-Length POST /echo comes back byte for byte
+PASS  a 1024-byte Content-Length POST /echo answers 200
+PASS  and comes back byte for byte
+PASS  as application/octet-stream
 PASS  an empty POST /echo answers 200
 PASS  with an empty body
+PASS  as application/octet-stream
+PASS  an empty chunked POST /echo answers 200
+PASS  with an empty body
+PASS  as application/octet-stream
 PASS  SIGTERM stops the server
 PASS  slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1
 PASS  and h2c 16384
 PASS  and TLS 16384
 PASS  and it exits 0
-tls off: no certificate at build/httparena-entry-certs/missing.crt or no RSA key at build/httparena-entry-certs/missing.key
+tls off: no certificate at build/httparena-entry-certs/missing.crt
 PASS  with no certificate the entry still starts
 PASS  and serves no TLS
 PASS  while GET /baseline11 still answers
 PASS  its HTTP/1.1 keeps every slot
 PASS  and TLS has none
 PASS  and it exits 0
-httparena entry: 88 passed, 0 failed, 0 skipped
+httparena entry: 94 passed, 0 failed, 0 skipped

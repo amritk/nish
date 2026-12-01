@@ -585,8 +585,10 @@ export const arenaMain = (
   const tls: TlsServerConfig | null = certPem === null ? null : arenaTlsConfig(certPem)
   const key: Secret<u8[]> | null = keyPem === null ? null : x509ParseRsaPrivateKey(keyPem)
   let tlsFd: i32 = -1
-  if (tls === null || key === null) {
-    console.log(`tls off: no certificate at ${certPath} or no RSA key at ${keyPath}`)
+  if (tls === null) {
+    console.log(`tls off: no certificate at ${certPath}`)
+  } else if (key === null) {
+    console.log(`tls off: no RSA key at ${keyPath}`)
   } else {
     tlsFd = tcpListenFlags(host, tlsPort, BACKLOG, REUSEPORT | NODELAY)
     if (tlsFd < 0) {

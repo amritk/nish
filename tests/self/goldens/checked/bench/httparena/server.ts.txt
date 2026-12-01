@@ -433,19 +433,19 @@ function arenaMain<(worker, port, h2cPort, tlsPort) => ..., (worker, server) => 
   local +43:9 key: Secret<u8[]> | null (const)
   callee +43:61 x509ParseRsaPrivateKey -> @nish.x509ParseRsaPrivateKey
   local +44:7 tlsFd: i32 (let)
-  callee +51:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +56:9 text: string (const)
-  local +57:9 db: ArenaDb (const)
-  callee +57:14 new ArenaDb -> @ArenaDb.constructor
-  local +58:9 h2cSlots: i32 (const)
-  local +60:7 tlsSlots: i32 (let)
-  local +65:7 h1Slots: i32 (let)
-  callee +65:22 arenaSlots -> @arenaSlots
-  local +69:9 server: ArenaServer (const)
-  callee +69:18 new ArenaServer -> @ArenaServer.constructor
-  callee +77:5 arenaDataset -> @arenaDataset
-  callee +80:3 HttpServer.watch -> @nish.HttpServer.watch
-  callee +81:3 (worker, port, h2cPort, tlsPort) => ... -> @nish_main$arrow0
-  callee +82:10 ArenaServer.turn -> @ArenaServer.turn
-  callee +85:3 (worker, server) => ... -> @nish_main$arrow1
-  callee +87:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +53:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +58:9 text: string (const)
+  local +59:9 db: ArenaDb (const)
+  callee +59:14 new ArenaDb -> @ArenaDb.constructor
+  local +60:9 h2cSlots: i32 (const)
+  local +62:7 tlsSlots: i32 (let)
+  local +67:7 h1Slots: i32 (let)
+  callee +67:22 arenaSlots -> @arenaSlots
+  local +71:9 server: ArenaServer (const)
+  callee +71:18 new ArenaServer -> @ArenaServer.constructor
+  callee +79:5 arenaDataset -> @arenaDataset
+  callee +82:3 HttpServer.watch -> @nish.HttpServer.watch
+  callee +83:3 (worker, port, h2cPort, tlsPort) => ... -> @nish_main$arrow0
+  callee +84:10 ArenaServer.turn -> @ArenaServer.turn
+  callee +87:3 (worker, server) => ... -> @nish_main$arrow1
+  callee +89:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
