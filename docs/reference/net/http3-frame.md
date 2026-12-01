@@ -76,7 +76,7 @@ import {
 
 const buf: u8[] = [0x00, 0x03, 0x61, 0x62, 0x63];         // bytes a stream delivered: DATA, 3 bytes
 const h = new Http3FrameHeader();
-const size: i32 = h3ReadFrameHeader(h, buf, 0, toI32(buf.length));   // 2; 0 if the header is cut off
+const size: i32 = h3ReadFrameHeader(h, buf, 0, toI32(buf.length));   // 2; 0 if the header is cut off, -1 for a window outside buf
 // h.type, h.length; the payload is the next h.length bytes of the stream
 const out: u8[] = new Array<u8>(H3_FRAME_HEADER_MAX);
 const n: i32 = 3;
@@ -137,7 +137,7 @@ Writes `value` as a varint in the fewest bytes at `buf[at]`, before `end`, and a
 
 <scalar-card title="h3​Read​Frame​Header" icon="phosphor/regular/function" href="#h3readframeheader">
 
-Reads a frame header from `buf[off, off + len)` into `h` and answers how many bytes it took, or 0 when the window ends inside it (and `h` is not touched).
+Reads a frame header from `buf[off, off + len)` into `h` and answers how many bytes it took, 0 when the window ends inside it, or -1 when the window is not inside `buf` (and in both `h` is not touched).
 
 </scalar-card>
 
@@ -570,9 +570,10 @@ The offset past the 1, 2, 4 or 8 bytes written, or -1 with nothing written when 
 ### h3ReadFrameHeader
 
 Reads a frame header from `buf[off, off + len)` into `h` and answers how
-many bytes it took, or 0 when the window ends inside it (and `h` is not
-touched). Any type and any length up to 2^62 - 1 is a header; whether the
-type is allowed where it arrived is the stream's question.
+many bytes it took, 0 when the window ends inside it, or -1 when the window
+is not inside `buf` (and in both `h` is not touched). Any type and any
+length up to 2^62 - 1 is a header; whether the type is allowed where it
+arrived is the stream's question.
 
 ```ts
 const h3ReadFrameHeader: (
@@ -603,13 +604,14 @@ The window's first byte offset, where the header starts.
 
 <scalar-field name="len" type="i32" required>
 
-The window's length in bytes; the window must lie inside `buf`, or this panics.
+The window's length in bytes.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-The header's size, 2 to 16 bytes, or 0 when the window ends before both varints are whole.
+The header's size, 2 to 16 bytes; 0 when the window ends before both varints are whole; or -1,
+  reading nothing, when `off` or `len` is negative or the window runs past `buf.length`.
 
 </scalar-field>
 
@@ -641,15 +643,14 @@ The payload's first byte offset.
 
 <scalar-field name="len" type="i32" required>
 
-The payload's length in bytes, the frame header's `length`; the window must lie inside `buf`,
-  or this panics.
+The payload's length in bytes, the frame header's `length`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i64">
 
 The identifier, 0 to 2^62 - 1, or -1 when the payload is empty, ends inside the varint, or has
-  bytes after it.
+  bytes after it, and when `off` or `len` is negative or the window runs past `buf.length`.
 
 </scalar-field>
 
@@ -657,8 +658,8 @@ The identifier, 0 to 2^62 - 1, or -1 when the payload is empty, ends inside the 
 
 Reads a whole SETTINGS payload, `buf[off, off + len)`, into `s` (which it
 resets first). Answers `H3_SETTINGS_OK`, H3_FRAME_ERROR for a payload that
-ends inside a pair (§7.1), or H3_SETTINGS_ERROR for a reserved or repeated
-identifier (§7.2.4).
+ends inside a pair (§7.1), H3_SETTINGS_ERROR for a reserved or repeated
+identifier (§7.2.4), or H3_INTERNAL_ERROR for a window outside `buf`.
 
 ```ts
 const h3ReadSettings: (
@@ -689,8 +690,8 @@ The payload's first byte offset.
 
 <scalar-field name="len" type="i32" required>
 
-The payload's length in bytes, the frame header's `length`; the window must lie inside `buf`,
-  or this panics. An empty payload is read as the defaults.
+The payload's length in bytes, the frame header's `length`. An empty payload is read as the
+  defaults.
 
 </scalar-field>
 
@@ -698,8 +699,9 @@ The payload's length in bytes, the frame header's `length`; the window must lie 
 
 `H3_SETTINGS_OK` when every pair was read; H3_FRAME_ERROR when the payload ends inside an
   identifier or a value; H3_SETTINGS_ERROR for an identifier HTTP/2 defined (0x00, 0x02 to 0x05) or a
-  repeat of an identifier understood, of an extension one, or of a kept unknown one. It stops at the first
-  error.
+  repeat of an identifier understood, of an extension one, or of a kept unknown one; H3_INTERNAL_ERROR,
+  reading nothing, when `off` or `len` is negative or the window runs past `buf.length`. It stops at the
+  first error.
 
 </scalar-field>
 

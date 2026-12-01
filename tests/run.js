@@ -5583,6 +5583,96 @@ if (!only || "net_window_ bounds".includes(only)) {
   }
 }
 
+// ---- dns, tls-tcp, Postgres and HTTP/3 receive windows are proven (WP88 S4) ----------
+// dns, tls-tcp, http-server, postgres-async and postgres-carrier keep no unproven
+// slice on a `netRead`, `netWrite` or `udpRecvFrom` line: each compiles with
+// `--emit-panics` and no site on such a line is unproven. Each of the 17 sites S4
+// reshaped is proven by one guard or loop test; each test is taken out in a copy
+// of its module, which must then report that call's slice unproven, so a guard
+// the proof does not need fails here.
+if (!only || "net_window_s4 std-panics dns net_tls postgres net_http_server".includes(only)) {
+  const netCall = /\b(netRead|netWrite|udpRecvFrom)\(/
+  const s4Dir = path.join(buildDir, "net_window_s4")
+  fs.mkdirSync(s4Dir, { recursive: true })
+  // The unproven slice sites on a net-call line of `file`, as `line:col function`.
+  const netSlices = (name, text) => {
+    const src = path.join(s4Dir, `${name}.ts`)
+    const json = path.join(s4Dir, `${name}.panics.json`)
+    fs.writeFileSync(src, text)
+    fs.rmSync(json, { force: true })
+    const r = spawnNish([src, "--allow-panics", "--emit-panics", json, "-o", `${s4Dir}${path.sep}`, "--json"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    if (r.status !== 0 || !fs.existsSync(json)) {
+      return { error: `exit ${r.status}\n${r.stdout}${r.stderr}`.slice(0, 2000), sites: [] }
+    }
+    const lines = text.split("\n")
+    const sites = []
+    for (const f of JSON.parse(fs.readFileSync(json, "utf8")).functions) {
+      if (f.module !== src && f.module !== path.relative(root, src)) {
+        continue
+      }
+      for (const p of f.panics) {
+        if (p.kind === "slice" && !p.proven && !p.allowed && netCall.test(lines[p.line - 1] ?? "")) {
+          sites.push(`${p.line}:${p.column} ${f.name}`)
+        }
+      }
+    }
+    return { error: null, sites }
+  }
+  // [module, function, the guard text, what replaces it, which occurrence]
+  const guards = [
+    ["dns", "dnsClientReadDatagrams", "    if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {\n      return //", "    if (false) {\n      return //", 0],
+    ["dns", "dnsClientReadStream", "    if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {\n      dnsClientFail(", "    if (false) {\n      dnsClientFail(", 0],
+    ["tls-tcp", "TlsTcpServer.readable", "        want > toI32(this.scratch.length) ||\n", "", 0],
+    ["tls-tcp", "TlsTcpClient.readable", "        want > toI32(this.scratch.length) ||\n", "", 1],
+    ["tls-tcp", "TlsTcpServer.send", "if (start < 0 || end > toI32(out.length)) {", "if (start < 0) {", 0],
+    ["tls-tcp", "TlsTcpClient.flush", "if (start < 0 || end > toI32(out.length)) {", "if (start < 0) {", 1],
+    ["http-server", "HttpServer.h3Drained", "      if (toI32(rx.length) < HTTP_SERVER_UDP_SIZE) {", "      if (false) {", 0],
+    ["postgres-async", "pgAsyncStartup", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+    ["postgres-async", "pgAsyncStartup", "at >= 0 && at < toI32(input.length) ?", "at >= 0 ?", 0],
+    ["postgres-async", "pgAsyncDrain", "if (toI32(pool.wakeBytes.length) >= 8) {", "if (w >= 0) {", 0],
+    ["postgres-async", "pgAsyncSend", "while (sent >= 0 && sent < toI32(bytes.length)) {", "while (sent >= 0) {", 0],
+    ["postgres-async", "pgAsyncQuery", "while (sent >= 0 && sent < toI32(bytes.length)) {", "while (sent >= 0) {", 1],
+    ["postgres-carrier", "PgCarrier.service", "at >= 0 && at < toI32(input.length)) {", "at >= 0) {", 0],
+    ["postgres-carrier", "PgCarrier.serviceTls", "      if (toI32(answer.length) < 1) {", "      if (false) {", 0],
+    ["postgres-carrier", "PgCarrier.flushSlot", "while (asked >= 0 && asked < toI32(request.length)) {", "while (asked >= 0) {", 0],
+    ["postgres-carrier", "PgCarrier.flushTls", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+    ["postgres-carrier", "PgCarrier.flush", "      if (end > toI32(out.length)) {", "      if (false) {", 1],
+  ]
+  for (const mod of ["dns", "tls-tcp", "http-server", "postgres-async", "postgres-carrier"]) {
+    const text = fs.readFileSync(path.join(root, "std", "net", `${mod}.ts`), "utf8")
+    const real = netSlices(mod, text)
+    check(
+      `net_window_s4: std/net/${mod}.ts has no unproven slice on a net-call line`,
+      real.error === null && real.sites.length === 0,
+      real.error ?? real.sites.join("\n")
+    )
+    for (const [m, fn, from, to, nth] of guards) {
+      if (m !== mod) {
+        continue
+      }
+      const at = []
+      for (let i = text.indexOf(from); i >= 0; i = text.indexOf(from, i + 1)) {
+        at.push(i)
+      }
+      const what = `${fn}: \`${from.trim().split("\n")[0]}\``
+      if (nth >= at.length) {
+        check(`net_window_s4: std/net/${mod}.ts still has ${what}`, false, `${at.length} occurrence(s), want #${nth + 1}`)
+        continue
+      }
+      const cut = text.slice(0, at[nth]) + to + text.slice(at[nth] + from.length)
+      const r = netSlices(`${mod}-${fn.replace(/\W+/g, "_")}-${nth}`, cut)
+      check(
+        `net_window_s4: ${mod} ${what} taken out leaves that call's slice unproven`,
+        r.error === null && r.sites.some((s) => s.endsWith(` ${fn}`)),
+        r.error ?? `sites: ${r.sites.join(", ") || "none"}`
+      )
+    }
+  }
+}
+
 // ---- A `nish:` import is the same builtin, not another one -----------------------
 // The whole claim a builtin module makes: importing a name *renames* a builtin
 // rather than introducing one, so the program that imports and the program that
@@ -13080,7 +13170,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 60
+  const EXEMPT_LINES = 61
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -47195,6 +47285,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
+        // idle one with its Xlib driver.
+        "tests/gfx/checks/bench.js",
+        "tests/allow-panics.js",
+        "bench/gfx-sprites/main.ts",
+        "bench/gfx-idle/main.ts",
+        "tests/gfx/idle-x11.c",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -47225,6 +47322,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
+        // idle one with its Xlib driver.
+        "tests/gfx/checks/bench.js",
+        "tests/allow-panics.js",
+        "bench/gfx-sprites/main.ts",
+        "bench/gfx-idle/main.ts",
+        "tests/gfx/idle-x11.c",
       ],
     },
   }

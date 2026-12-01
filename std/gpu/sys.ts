@@ -121,6 +121,8 @@ export const NISHGFX_EVENT_PAD_UP: i32 = 13
 export const NISHGFX_EVENT_PAD_AXIS: i32 = 14
 /** A gamepad was connected (`key` is its slot) or, with `button` 1, disconnected. */
 export const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15
+/** The window moved to another display, whose refresh rate may differ. */
+export const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16
 /** The event ring's size, per window. */
 export const NISHGFX_EVENT_RING: i32 = 64
 /** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height. */
@@ -282,6 +284,14 @@ export declare function nishgfx_surface_configure(surface: NishGfxSurface, adapt
  * @returns a WGPUTextureFormat, or 0 for a null surface
  */
 export declare function nishgfx_surface_format(surface: NishGfxSurface): u32
+/**
+ * The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
+ * without it Mailbox where the surface offers it, then Immediate, then Fifo.
+ *
+ * @param surface the surface to ask
+ * @returns a WGPUPresentMode, or 0 for a null or unconfigured surface
+ */
+export declare function nishgfx_surface_present_mode(surface: NishGfxSurface): u32
 /**
  * The next frame's view, which lives until nishgfx_surface_present().
  *
@@ -573,6 +583,18 @@ export declare function nishgfx_bind_group_buffer(group: NishGfxBindGroup, bindi
  */
 export declare function nishgfx_bind_group_texture(group: NishGfxBindGroup, binding: u32, texture: NishGfxTexture): i32
 /**
+ * Bind an offscreen target's view to `binding` of a group from
+ * nishgfx_bind_group_new(), replacing what it bound, so a later pass samples
+ * what an earlier one drew. It is checked as nishgfx_bind_group_texture() is.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param offscreen the target bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ * built, or a 17th binding
+ */
+export declare function nishgfx_bind_group_offscreen(group: NishGfxBindGroup, binding: u32, offscreen: NishGfxOffscreen): i32
+/**
  * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
  * replacing what it bound.
  *
@@ -737,6 +759,19 @@ export declare function nishgfx_pass_end(pass: NishGfxPass): void
  * device answers none
  */
 export declare function nishgfx_offscreen_create(device: NishGfxDevice, width: u32, height: u32): NishGfxOffscreen | null
+/**
+ * A width x height render target with readback, as `nishgfx_offscreen_create`
+ * makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
+ * samples are decoded to linear and whose stores are encoded from it.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to 16384
+ * @param height the height in pixels, 1 to 16384
+ * @param format the WGPUTextureFormat, 0x16 or 0x17
+ * @returns the target, or null for another format, a side outside 1 to
+ * 16384, or when the device answers none
+ */
+export declare function nishgfx_offscreen_create_format(device: NishGfxDevice, width: u32, height: u32, format: u32): NishGfxOffscreen | null
 /**
  * Release an offscreen target.
  *

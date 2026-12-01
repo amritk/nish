@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1007
+export const RULE_COUNT: i32 = 1008
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1277,6 +1277,8 @@ const diagnosticRules = (): string[] => [
   "NL1055",
   "` must start with `super(...)`: the constructor of `",
   "NL2094",
+  "is outside the subset of Temporal this version binds",
+  "NL2830",
   "Union variants must take their tags from one enum: `",
   "NL2524",
   "which has no `null` to stand for an omitted argument",

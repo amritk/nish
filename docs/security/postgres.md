@@ -333,6 +333,25 @@ message. `pgPutDecimal` panicked on a decimal outside its room; it now
 answers -1 and writes nothing. Every caller bounds the window before the
 call, so no test reaches either path.
 
+The socket windows are proven since WP88 S4: no `netRead` or `netWrite`
+in `std/net/postgres-async.ts` or `std/net/postgres-carrier.ts` keeps a
+`slice` panic site. Each window is checked before its call:
+`pgAsyncStartup`'s output end against `out`'s length and its input cursor
+against `input`'s; `pgAsyncDrain`'s wake read against `wakeBytes` holding 8
+bytes; the send loops in `pgAsyncSend` and `pgAsyncQuery` run while `sent`
+is inside the request; `PgCarrier.service` reads only with `at` inside the
+input, `serviceTls` only into a non-empty `answer`, `flushSlot` writes while
+`asked` is inside the request, and `flushTls` and `flush` stop when `end`
+passes `out`'s length. The buffers are sized before each call, so these
+branches are never taken: no check reaches them and they are untested at run
+time. With a test taken out, a copy of the module must report that call's
+`slice` unproven (`net_window_s4: postgres-async pgAsyncStartup: … taken out
+leaves that call's slice unproven` and the nine checks after it), and
+`net_window_s4: std/net/postgres-async.ts has no unproven slice on a
+net-call line` and its carrier twin check each module whole. The four
+`String.fromBytes` slices left in `postgres-async.ts` read decoded messages,
+not the socket, and are out of this scope.
+
 `PgCarrier.close()` is not a panic site either. Queries in flight when it is
 called get no further event: their requests are the program's to answer,
 before or after it. Once closed, `run`, `runInt` and `runText` answer

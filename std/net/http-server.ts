@@ -4961,6 +4961,9 @@ export class HttpServer {
     const rx: u8[] = this.h3Rx
     let count: i32 = 0
     for (let burst: i32 = 0; burst < H3_SERVER_RECEIVE_BURST; burst++) {
+      if (toI32(rx.length) < HTTP_SERVER_UDP_SIZE) {
+        return count // never taken: `h3Rx` is empty or `HTTP_SERVER_UDP_SIZE` long
+      }
       const n: i32 = udpRecvFrom(
         this.h3Fd,
         rx,

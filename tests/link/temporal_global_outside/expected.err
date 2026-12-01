@@ -1,0 +1,1 @@
+main.ts:3:13: error: `Temporal.Now.plainDateISO` is outside the subset of Temporal this version binds: `Temporal.Now.instant()` is the one clock it reads, and `Temporal.Now.instant().toString()` spells it in UTC

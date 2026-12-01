@@ -244,18 +244,6 @@ const websocketUtf8Run = (state: WsUtf8, buf: u8[], off: i32, len: i32): boolean
 }
 
 /**
- * Panics unless `buf[off .. off + len)` is inside `buf`: a window past its
- * buffer is the caller's mistake. A window guard, so a caller that proves
- * the window in range removes the panic site.
- */
-const websocketCheckWindow = (what: string, buf: readonly u8[], off: i32, len: i32): void => {
-  const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(`${what}: the window is outside the buffer`)
-  }
-}
-
-/**
  * Whether `buf[off .. off + len)` is well-formed UTF-8, no character cut short
  * at the end. The window is the caller's, already checked against `buf`, as
  * for `websocketUtf8Run`: what `websocketIsUtf8` checks before it calls this.
@@ -268,15 +256,20 @@ const websocketUtf8Whole = (buf: u8[], off: i32, len: i32): boolean => {
 /**
  * Whether `buf[off .. off + len)` is well-formed UTF-8: what a whole text
  * message's payload, or a close frame's reason, must be (§8.1). A window
- * outside `buf` panics.
+ * outside `buf` is not: it answers false.
  *
  * @param buf The array holding the bytes.
  * @param off Where the bytes start in `buf`.
  * @param len How many bytes to check; 0 is valid UTF-8.
- * @returns True when the bytes are UTF-8 with no overlong form, surrogate or code point past U+10FFFF, and no character cut short at the end.
+ * @returns True when the bytes are UTF-8 with no overlong form, surrogate or code point past U+10FFFF, and no character cut short at the end;
+ *   false otherwise, and when `off` or `len` is negative or the window runs past `buf.length`.
  */
 export const websocketIsUtf8 = (buf: u8[], off: i32, len: i32): boolean => {
-  websocketCheckWindow("websocketIsUtf8", buf, off, len)
+  // A window outside `buf` is the caller's mistake, answered rather than read
+  // short; spelled inline so the prover keeps `off + len <= buf.length`.
+  if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+    return false
+  }
   return websocketUtf8Whole(buf, off, len)
 }
 
@@ -355,14 +348,20 @@ export class WsDecoder {
 
   /**
    * Appends `data[off .. off + len)` to the input. A window outside `data`
-   * panics; after `WS_CLOSE` or `WS_ERROR` the input is dropped.
+   * fails the decoder, so `next()` answers `WS_ERROR` with close code 1011;
+   * after `WS_CLOSE` or `WS_ERROR` the input is dropped.
    * @param data The bytes read from the connection.
    * @param off Where the new bytes start in `data`.
-   * @param len How many bytes to append.
+   * @param len How many bytes to append; negative, or past `data.length` from `off`, fails the decoder.
    */
   feed(data: u8[], off: i32, len: i32): void {
-    websocketCheckWindow("WsDecoder", data, off, len)
     if (this.state !== WS_S_FRAMES) {
+      return
+    }
+    // A window outside `data` is the caller's mistake, answered rather than
+    // read short: the decoder fails, as for any input it cannot take.
+    if (off < 0 || len < 0 || off > toI32(data.length) || len > toI32(data.length) - off) {
+      websocketFail(this, WS_CLOSE_INTERNAL_ERROR, "a window outside the bytes fed")
       return
     }
     // More than 2^31 - 1 bytes waiting is more than any message.

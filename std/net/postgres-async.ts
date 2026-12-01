@@ -898,8 +898,12 @@ const pgAsyncStartup = async (conn: PgConnection, fd: i32, began: i64, waitMs: i
       if (start < 0 || end <= start) {
         break
       }
-      // Both are at least 0 and `end` is past `start`, so the difference is exact.
-      const n: i32 = netWrite(fd, conn.outputBuffer(), start, end - start)
+      const out: u8[] = conn.outputBuffer()
+      if (end > toI32(out.length)) {
+        conn.closed() // never taken: the connection keeps its output window inside its buffer
+        return false
+      }
+      const n: i32 = netWrite(fd, out, start, end - start)
       if (n === PG_ASYNC_AGAIN) {
         const waited: boolean = await pgAsyncWaitUntil(fd, true, began, waitMs)
         if (!waited) {
@@ -922,8 +926,10 @@ const pgAsyncStartup = async (conn: PgConnection, fd: i32, began: i64, waitMs: i
     // A step that queued an answer (the SCRAM messages) writes it before it
     // reads: the server says nothing more until it has that answer.
     if (event === PG_NEED_MORE && conn.outputEnd() === conn.outputStart()) {
-      const room: i32 = conn.inputRoom()
-      const got: i32 = room > 0 ? netRead(fd, conn.inputBuffer(), conn.inputEnd(), room) : 0
+      const input: u8[] = conn.inputBuffer()
+      const at: i32 = conn.inputEnd()
+      const got: i32 =
+        at >= 0 && at < toI32(input.length) ? netRead(fd, input, at, toI32(input.length) - at) : 0
       if (got === PG_ASYNC_AGAIN) {
         const waited: boolean = await pgAsyncWaitUntil(fd, false, began, waitMs)
         if (!waited) {
@@ -1090,7 +1096,9 @@ const pgAsyncDrain = (pool: PgAsyncPool, w: i32): void => {
   const fd: i32 = pool.wakes[start]
   if (toI32(pool.wakePending[w]) === 1 && pool.wakeUnseen[w] <= 0 && fd >= 0) {
     pool.wakePending[w] = 0
-    netRead(fd, pool.wakeBytes, 0, 8)
+    if (toI32(pool.wakeBytes.length) >= 8) {
+      netRead(fd, pool.wakeBytes, 0, 8) // the test is never false: `wakeBytes` is 8 bytes
+    }
   }
 }
 
@@ -1518,15 +1526,11 @@ export const pgAsyncSend = async (pool: PgAsyncPool, ticket: i32, params: PgAsyn
   if (out === null) {
     return PG_ASYNC_UNSENT
   }
+  // A `u8[]` local, not the narrowed `out`, so the prover reads the window's buffer.
+  const bytes: u8[] = out
   let sent: i32 = 0
-  while (sent >= 0 && sent < toI32(out.length)) {
-    // Both are at least 0 and `sent` is short of the end, so the difference is exact.
-    const total: i32 = toI32(out.length)
-    let rest: i32 = 0
-    if (sent >= 0 && total >= 0) {
-      rest = total - sent
-    }
-    const n: i32 = netWrite(fd, out, sent, rest)
+  while (sent >= 0 && sent < toI32(bytes.length)) {
+    const n: i32 = netWrite(fd, bytes, sent, toI32(bytes.length) - sent)
     if (n === PG_ASYNC_AGAIN) {
       const waited: boolean = await writable(fd)
       const failed: i32 = pgAsyncWaitFailure(waited)
@@ -1541,7 +1545,7 @@ export const pgAsyncSend = async (pool: PgAsyncPool, ticket: i32, params: PgAsyn
     } else {
       // A write takes no more than it was given, so `sent` stays within `out`.
       const next: i64 = toI64(sent) + toI64(n)
-      sent = next > toI64(out.length) ? toI32(out.length) : toI32(next)
+      sent = next > toI64(bytes.length) ? toI32(bytes.length) : toI32(next)
     }
   }
   return sent
@@ -2473,15 +2477,11 @@ export const pgAsyncQuery = async (
     result.reusable = true
     return result
   }
+  // A `u8[]` local, not the narrowed `out`, so the prover reads the window's buffer.
+  const bytes: u8[] = out
   let sent: i32 = 0
-  while (sent >= 0 && sent < toI32(out.length)) {
-    // `sent` is at least 0 and below the `length` here, so the difference is the rest.
-    const total: i32 = toI32(out.length)
-    let rest: i32 = 0
-    if (sent >= 0 && total >= 0) {
-      rest = total - sent
-    }
-    const n: i32 = netWrite(fd, out, sent, rest)
+  while (sent >= 0 && sent < toI32(bytes.length)) {
+    const n: i32 = netWrite(fd, bytes, sent, toI32(bytes.length) - sent)
     if (n === PG_ASYNC_AGAIN) {
       const waited: boolean = await writable(fd)
       const failed: i32 = pgAsyncWaitFailure(waited)
@@ -2493,7 +2493,7 @@ export const pgAsyncQuery = async (
     } else {
       // A write takes no more than it was given, so `sent` stays within `out`.
       const next: i64 = toI64(sent) + toI64(n)
-      sent = next > toI64(out.length) ? toI32(out.length) : toI32(next)
+      sent = next > toI64(bytes.length) ? toI32(bytes.length) : toI32(next)
     }
   }
   const none: u8[] = []

@@ -1,7 +1,5 @@
-// `websocketIsUtf8` with a window outside its buffer panics (exit 1,
-// "websocketIsUtf8: the window is outside the buffer" on stderr) rather than
-// answering for bytes it was not given. Stdout stops at the line before the
-// call.
+// `websocketIsUtf8` with a window outside its buffer answers false rather
+// than answering for bytes it was not given.
 import { websocketIsUtf8 } from "nish/net/websocket";
 
 export const main = (): i32 => {
@@ -10,6 +8,7 @@ export const main = (): i32 => {
   const len: i32 = 0;
   console.log("checking a window that starts past the end");
   const ok: boolean = websocketIsUtf8(text, off, len);
-  console.log(`unreachable: ${ok ? "valid" : "invalid"}`);
+  console.log(`answered: ${ok ? "valid" : "invalid"}`);
+  console.log(`the whole array: ${websocketIsUtf8(text, 0, 2) ? "valid" : "invalid"}`);
   return 0;
 };

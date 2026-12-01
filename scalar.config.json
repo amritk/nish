@@ -1589,6 +1589,21 @@
                               ]
                             }
                           },
+                          "/scale": {
+                            "type": "page",
+                            "title": "scale",
+                            "filepath": "docs/reference/gfx/scale.md",
+                            "head": {
+                              "title": "scale · Nish",
+                              "meta": [{ "property": "og:title", "content": "scale" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/scale"
+                                }
+                              ]
+                            }
+                          },
                           "/sprite": {
                             "type": "page",
                             "title": "sprite",

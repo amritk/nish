@@ -71,6 +71,13 @@ import {
   NodeKind,
 } from "./nodes"
 import { StringMap, StringSet } from "./map"
+import {
+  isTemporalClassName,
+  scanTemporalNames,
+  TEMPORAL_GLOBAL,
+  TEMPORAL_SPECIFIER,
+  temporalExport,
+} from "./temporal-global"
 import { jsonIsUtf8 } from "./json-typed"
 import { checkStorageUses, isStorageNew, recheckStorage, storageNewNode } from "./module-storage"
 import { declarationName, lateUses, scriptMain } from "./script"
@@ -240,6 +247,7 @@ export class Checker {
     this.importMath()
     this.importSort()
     this.importArrayMethods()
+    this.importTemporal()
     this.ctx.errored = false
   }
 
@@ -452,6 +460,32 @@ export class Checker {
     for (const call of parses) {
       const name = call.children[0].text
       this.bindMath(name === "Number" ? "numberExact" : "parseFloatExact", routedBuiltinLocal(name), call)
+    }
+  }
+
+  /**
+   * WP64 S2: the global `Temporal` is `nish/temporal`'s. Every dotted name in
+   * the subset the module spells, `Temporal.PlainDate.from` or the type
+   * `Temporal.PlainDate`, is imported under that spelling, as `importMath`
+   * imports `Math.atan2`; a module that declares its own `Temporal` keeps it.
+   */
+  importTemporal(): void {
+    if (this.program.source.text.indexOf(TEMPORAL_GLOBAL) < 0 || this.nameTaken(TEMPORAL_GLOBAL)) {
+      return
+    }
+    const names: string[] = []
+    const at: Node[] = []
+    scanTemporalNames(this.program.file, names, at)
+    let i = 0
+    while (i < names.length && i < at.length) {
+      const local = names[i]
+      this.program.imports.push(
+        new ImportBinding(TEMPORAL_SPECIFIER, temporalExport(local), local, at[i], at[i])
+      )
+      if (isTemporalClassName(local)) {
+        this.program.typeNames.add(local)
+      }
+      i = i + 1
     }
   }
 
@@ -1714,7 +1748,8 @@ export class Checker {
         `\`${imp.importedName}\` is declared in \`${imp.specifier}\` but not exported (add \`export\`)`
       )
     }
-    if (imp.localName !== imp.importedName) {
+    // A class the global `Temporal` binds keeps its dotted spelling (WP64 S2).
+    if (imp.localName !== imp.importedName && imp.localName !== `${TEMPORAL_GLOBAL}.${imp.importedName}`) {
       const what = struct.kind === STRUCT_CLASS ? "Classes" : "Interfaces"
       this.ctx.error(
         imp.node,
@@ -1728,6 +1763,11 @@ export class Checker {
     imp.struct = struct
     this.program.addStruct(imp.localName, struct)
     this.program.typeNames.add(imp.localName)
+    // `Temporal.PlainDate` is the class `PlainDate`, and a value's type is
+    // looked up by that name (`structOf`), so the class is also bound under it.
+    if (imp.localName !== imp.importedName) {
+      this.program.addStruct(imp.importedName, struct)
+    }
   }
 
   /**

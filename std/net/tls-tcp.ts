@@ -575,7 +575,12 @@ export class TlsTcpServer {
     while (true) {
       const room: i32 = conn.space()
       const want: i32 = room < toI32(this.scratch.length) ? room : toI32(this.scratch.length)
-      if (want <= 0 || conn.state === TLS_RECORD_STATE_FAILED || conn.peerClosed) {
+      if (
+        want <= 0 ||
+        want > toI32(this.scratch.length) ||
+        conn.state === TLS_RECORD_STATE_FAILED ||
+        conn.peerClosed
+      ) {
         break
       }
       const n: i32 = netRead(fd, this.scratch, TLS_TCP_FROM, want)
@@ -640,13 +645,18 @@ export class TlsTcpServer {
       return TLS_RECORD_DONE
     }
     const fd: i32 = this.fd(slot)
-    while (conn.outputEnd > conn.outputStart) {
-      const n: i32 = netWrite(
-        fd,
-        conn.output,
-        conn.outputStart,
-        tlsTcpPending(conn.outputStart, conn.outputEnd)
-      )
+    while (true) {
+      const start: i32 = conn.outputStart
+      const end: i32 = conn.outputEnd
+      if (end <= start) {
+        break
+      }
+      const out: u8[] = conn.output
+      if (start < 0 || end > toI32(out.length)) {
+        conn.abort() // never taken: the record layer keeps its output window inside `output`
+        break
+      }
+      const n: i32 = netWrite(fd, out, start, end - start)
       if (n <= 0) {
         if (n !== TLS_RECORD_AGAIN) {
           conn.abort()
@@ -1216,7 +1226,12 @@ export class TlsTcpClient {
     while (true) {
       const room: i32 = conn.space()
       const want: i32 = room < toI32(this.scratch.length) ? room : toI32(this.scratch.length)
-      if (want <= 0 || conn.state === TLS_RECORD_STATE_FAILED || conn.peerClosed) {
+      if (
+        want <= 0 ||
+        want > toI32(this.scratch.length) ||
+        conn.state === TLS_RECORD_STATE_FAILED ||
+        conn.peerClosed
+      ) {
         break
       }
       const n: i32 = netRead(this.socket, this.scratch, TLS_TCP_FROM, want)
@@ -1265,13 +1280,18 @@ export class TlsTcpClient {
       tlsClientAuthenticate(this.conn, this.trust, wallClockNanos() / TLS_TCP_NANOS_PER_MS)
     }
     const conn: TlsRecordClient = this.conn
-    while (conn.outputEnd > conn.outputStart) {
-      const n: i32 = netWrite(
-        this.socket,
-        conn.output,
-        conn.outputStart,
-        tlsTcpPending(conn.outputStart, conn.outputEnd)
-      )
+    while (true) {
+      const start: i32 = conn.outputStart
+      const end: i32 = conn.outputEnd
+      if (end <= start) {
+        break
+      }
+      const out: u8[] = conn.output
+      if (start < 0 || end > toI32(out.length)) {
+        conn.abort() // never taken: the record layer keeps its output window inside `output`
+        break
+      }
+      const n: i32 = netWrite(this.socket, out, start, end - start)
       if (n <= 0) {
         if (n !== TLS_RECORD_AGAIN) {
           conn.abort()
@@ -1568,14 +1588,6 @@ const tlsTcpDeadline = (timeoutMs: i32): i64 => {
   const left: i64 = room - span
   return left > 0 ? TLS_TCP_CLOCK_MAX - left : TLS_TCP_CLOCK_MAX
 }
-
-/**
- * How many output bytes wait between `start` and `end`, for a loop that runs
- * while `end > start`. A record layer's output start is never negative; a
- * pair out of that order has none waiting.
- */
-const tlsTcpPending = (start: i32, end: i32): i32 =>
-  start >= 0 && end >= 0 && end >= start ? end - start : 0
 
 /**
  * Opens a TLS 1.3 connection to the server at `addr` (`nish:net`'s 18-byte
