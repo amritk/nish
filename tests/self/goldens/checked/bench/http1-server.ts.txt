@@ -31406,16 +31406,16 @@ function TlsTcpServer.readable(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsT
   calls: nish.TlsRecordServer.abort nish.TlsRecordServer.end nish.TlsRecordServer.receive nish.TlsRecordServer.space nish.TlsTcpServer.drain nish.TlsTcpServer.fd nish.TlsTcpServer.flush nish.TlsTcpServer.lingerOf nish.TlsTcpServer.live nish.TlsTcpServer.touch nish_monotonic_nanos nish_net_read nish_panic_slice
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.drain#0 nish.TlsTcpServer.touch#0 nish.TlsTcpServer.fd#0 nish.TlsTcpServer.flush#0
   stackSites=0 stackLocals=0
-  local -15:11 conn: TlsRecordServer | null (const)
-  callee -15:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
-  callee -11:9 TlsTcpServer.lingerOf -> @nish.TlsTcpServer.lingerOf
-  callee -10:14 TlsTcpServer.drain -> @nish.TlsTcpServer.drain
-  callee -8:5 TlsTcpServer.touch -> @nish.TlsTcpServer.touch
-  local -7:11 fd: i32 (const)
-  callee -7:21 TlsTcpServer.fd -> @nish.TlsTcpServer.fd
-  local -5:13 room: i32 (const)
-  callee -5:25 TlsRecordServer.space -> @nish.TlsRecordServer.space
-  local -4:13 want: i32 (const)
+  local -20:11 conn: TlsRecordServer | null (const)
+  callee -20:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
+  callee -16:9 TlsTcpServer.lingerOf -> @nish.TlsTcpServer.lingerOf
+  callee -15:14 TlsTcpServer.drain -> @nish.TlsTcpServer.drain
+  callee -13:5 TlsTcpServer.touch -> @nish.TlsTcpServer.touch
+  local -12:11 fd: i32 (const)
+  callee -12:21 TlsTcpServer.fd -> @nish.TlsTcpServer.fd
+  local -10:13 room: i32 (const)
+  callee -10:25 TlsRecordServer.space -> @nish.TlsRecordServer.space
+  local -9:13 want: i32 (const)
   local +0:13 n: i32 (const)
   callee +3:11 TlsRecordServer.end -> @nish.TlsRecordServer.end
   callee +5:11 TlsRecordServer.abort -> @nish.TlsRecordServer.abort
@@ -31447,20 +31447,23 @@ function TlsTcpServer.flush(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpS
   callee +9:81 TlsTcpServer.linger -> @nish.TlsTcpServer.linger
 function TlsTcpServer.send(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.send [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_net_write
+  sharedWrite: via nish.TlsRecordServer.abort
   escaping: slot
-  calls: nish.TlsRecordServer.abort nish.TlsRecordServer.consume nish.TlsRecordServer.interest nish.TlsTcpServer.fd nish.TlsTcpServer.live nish.tlsTcpPending nish_net_write nish_panic_slice
+  calls: nish.TlsRecordServer.abort nish.TlsRecordServer.consume nish.TlsRecordServer.interest nish.TlsTcpServer.fd nish.TlsTcpServer.live nish_net_write nish_panic_slice
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.fd#0
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
   callee +0:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
   local +4:11 fd: i32 (const)
   callee +4:21 TlsTcpServer.fd -> @nish.TlsTcpServer.fd
-  local +6:13 n: i32 (const)
-  callee +10:9 tlsTcpPending -> @nish.tlsTcpPending
-  callee +14:11 TlsRecordServer.abort -> @nish.TlsRecordServer.abort
-  callee +18:7 TlsRecordServer.consume -> @nish.TlsRecordServer.consume
-  callee +20:12 TlsRecordServer.interest -> @nish.TlsRecordServer.interest
+  local +6:13 start: i32 (const)
+  local +7:13 end: i32 (const)
+  local +11:13 out: u8[] (const)
+  callee +13:9 TlsRecordServer.abort -> @nish.TlsRecordServer.abort
+  local +16:13 n: i32 (const)
+  callee +19:11 TlsRecordServer.abort -> @nish.TlsRecordServer.abort
+  callee +23:7 TlsRecordServer.consume -> @nish.TlsRecordServer.consume
+  callee +25:12 TlsRecordServer.interest -> @nish.TlsRecordServer.interest
 function TlsTcpServer.linger(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.linger [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_net_shutdown
@@ -31740,11 +31743,11 @@ function TlsTcpClient.readable(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.re
   calls: nish.TlsRecordClient.abort nish.TlsRecordClient.end nish.TlsRecordClient.receive nish.TlsRecordClient.space nish.TlsTcpClient.connected nish.TlsTcpClient.flush nish_net_read nish_panic_slice
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.TlsTcpClient.connected#0 nish.TlsTcpClient.flush#0
   stackSites=0 stackLocals=0
-  callee -10:29 TlsTcpClient.connected -> @nish.TlsTcpClient.connected
-  local -7:11 conn: TlsRecordClient (const)
-  local -5:13 room: i32 (const)
-  callee -5:25 TlsRecordClient.space -> @nish.TlsRecordClient.space
-  local -4:13 want: i32 (const)
+  callee -15:29 TlsTcpClient.connected -> @nish.TlsTcpClient.connected
+  local -12:11 conn: TlsRecordClient (const)
+  local -10:13 room: i32 (const)
+  callee -10:25 TlsRecordClient.space -> @nish.TlsRecordClient.space
+  local -9:13 want: i32 (const)
   local +0:13 n: i32 (const)
   callee +3:11 TlsRecordClient.end -> @nish.TlsRecordClient.end
   callee +5:11 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
@@ -31761,17 +31764,20 @@ function TlsTcpClient.writable(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.wr
 function TlsTcpClient.flush(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.flush [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsClientAuthenticate
-  calls: nish.TlsRecordClient.abort nish.TlsRecordClient.consume nish.TlsRecordClient.interest nish.tlsClientAuthenticate nish.tlsTcpPending nish_net_write nish_panic_slice nish_wall_clock_nanos
+  calls: nish.TlsRecordClient.abort nish.TlsRecordClient.consume nish.TlsRecordClient.interest nish.tlsClientAuthenticate nish_net_write nish_panic_slice nish_wall_clock_nanos
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:10 TlsRecordClient.interest -> @nish.TlsRecordClient.interest
   callee +1:7 tlsClientAuthenticate -> @nish.tlsClientAuthenticate
   local +3:11 conn: TlsRecordClient (const)
-  local +5:13 n: i32 (const)
-  callee +9:9 tlsTcpPending -> @nish.tlsTcpPending
-  callee +13:11 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
-  callee +17:7 TlsRecordClient.consume -> @nish.TlsRecordClient.consume
-  callee +19:12 TlsRecordClient.interest -> @nish.TlsRecordClient.interest
+  local +5:13 start: i32 (const)
+  local +6:13 end: i32 (const)
+  local +10:13 out: u8[] (const)
+  callee +12:9 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  local +15:13 n: i32 (const)
+  callee +18:11 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  callee +22:7 TlsRecordClient.consume -> @nish.TlsRecordClient.consume
+  callee +24:12 TlsRecordClient.interest -> @nish.TlsRecordClient.interest
 function TlsTcpClient.read(this: TlsTcpClient, buf: u8[], off: i32, len: i32): i32 -> @nish.TlsTcpClient.read [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordClient.read
@@ -31905,9 +31911,6 @@ function tlsTcpDeadline(timeoutMs: i32): i64 -> @nish.tlsTcpDeadline
   local +1:9 span: i64 (const)
   local +5:9 room: i64 (const)
   local +9:9 left: i64 (const)
-function tlsTcpPending(start: i32, end: i32): i32 -> @nish.tlsTcpPending
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function tlsConnect(addr: u8[], serverName: string, alpn: string[], timeoutMs: i32): TlsTcpClient -> @nish.tlsConnect [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via nish.tlsTcpDeadline

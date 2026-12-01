@@ -312,3 +312,13 @@ These hold and are recorded so an audit need not rediscover them.
 - During a drain the HTTP/3 listener takes no new connection: `h3Drained`
   drops an Initial for an unknown connection, and `h3Owned` checks a
   datagram's DCID against the connections still open.
+- `h3Drained`'s `udpRecvFrom` of `HTTP_SERVER_UDP_SIZE` bytes into the
+  private `h3Rx` is proven inside it (WP88 S4): each burst turn first returns
+  when `h3Rx` is shorter than `HTTP_SERVER_UDP_SIZE`. The function makes
+  `h3Rx` that long when it is empty, and nothing else writes it, so the
+  return is never taken and no check reaches it: untested at run time. A copy
+  of the module with the test taken out must report the read's `slice`
+  unproven (`net_window_s4: http-server HttpServer.h3Drained: … taken out
+  leaves that call's slice unproven`), and `net_window_s4:
+  std/net/http-server.ts has no unproven slice on a net-call line` checks the
+  module whole; `tests/std-panics.json` drops the file's one `slice`.

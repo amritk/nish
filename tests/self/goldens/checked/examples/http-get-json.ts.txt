@@ -6273,7 +6273,7 @@ struct DnsClient (class) size=128 align=8 exported
   field out: u8[] index=6 offset=48
   field to: u8[] index=7 offset=56
   field meta: i32[] index=8 offset=64
-  field buf: u8[] index=9 offset=72
+  field buf: u8[] index=9 offset=72 readonly
   field from: u8[] index=10 offset=80
   field recvMeta: i32[] index=11 offset=88
   field idBytes: u8[] index=12 offset=96
@@ -6509,8 +6509,8 @@ function dnsClientReadDatagrams(c: DnsClient, q: i32, fd: i32, nowNanos: i64): v
   calls: nish.DnsClient.pump nish.DnsResolver.receive nish_panic_slice nish_udp_recv_from
   pointer c: size=128 writesThrough=true captured=false passedTo=nish.DnsClient.pump#0
   stackSites=0 stackLocals=0
-  local -7:7 read: i32 (let)
-  local -4:11 fds: i32[] (const)
+  local -10:7 read: i32 (let)
+  local -7:11 fds: i32[] (const)
   local +0:11 n: i32 (const)
   callee +5:5 DnsResolver.receive -> @nish.DnsResolver.receive
   callee +6:5 DnsClient.pump -> @nish.DnsClient.pump
@@ -6541,10 +6541,11 @@ function dnsClientReadStream(c: DnsClient, q: i32, fd: i32, hungUp: boolean, now
   sharedWrite: +0:20
   escaping: nowNanos q
   calls: nish.DnsClient.pump nish.DnsResolver.receiveStream nish.dnsClientFail nish_net_read nish_panic_slice
-  pointer c: size=128 writesThrough=true captured=false passedTo=nish.dnsClientFail#0 nish.DnsClient.pump#0
+  pointer c: size=128 writesThrough=true captured=false passedTo=nish.dnsClientFail#0 nish.dnsClientFail#0 nish.DnsClient.pump#0
   stackSites=0 stackLocals=0
-  local -8:11 fds: i32[] (const)
-  local -7:11 fdState: i32[] (const)
+  local -12:11 fds: i32[] (const)
+  local -11:11 fdState: i32[] (const)
+  callee -3:7 dnsClientFail -> @nish.dnsClientFail
   local +0:11 n: i32 (const)
   callee +5:7 dnsClientFail -> @nish.dnsClientFail
   callee +8:5 DnsResolver.receiveStream -> @nish.DnsResolver.receiveStream
