@@ -12,6 +12,7 @@ import { pemToDer, x509ParseRsaPrivateKey } from "nish/crypto/x509"
 import { JsonWriter } from "nish/json"
 import { JsonDocument, JsonValue } from "nish/json-value"
 import { JsonLimits } from "nish/json-tokenizer"
+import { GRPC_CALL, GRPC_INVALID_ARGUMENT, GRPC_OUT_OF_RANGE, GrpcLimits, GrpcServer } from "nish/net/grpc"
 import { HANDLER_ABSENT } from "nish/net/handler"
 import { HTTP_CODING_GZIP, HTTP_OFFER_GZIP, HttpCompressor, httpAcceptEncoding } from "nish/net/http-compress"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
@@ -22,6 +23,7 @@ import { H3_ALPN, Http3Config } from "nish/net/http3"
 import { QUIC_CONN_STATIC_KEY_SIZE, QuicServerConfig } from "nish/net/quic"
 import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener"
 import { QUIC_RECOVERY_DEFAULT } from "nish/net/quic-recovery"
+import { PROTO_OK, ProtoReader, ProtoWriter } from "nish/net/protobuf"
 import {
   PreforkConfig,
   preforkArgs,
@@ -49,6 +51,7 @@ const ASYNC_DB: i32 = 5
 const BASELINE2: i32 = 6
 const ECHO: i32 = 7
 const WS: i32 = 8
+const GET_SUM: i32 = 9
 
 /** The pooled requests one worker's server holds, an open WebSocket holding one. */
 const REQUESTS: i32 = 65536
@@ -308,6 +311,12 @@ export class ArenaServer {
   okBody: u8[]
   /** How much of the message each WebSocket holds has gone back, by request index; 0 between messages. */
   wsSent: i32[]
+  /** Reads and answers `GetSum` calls on the HTTP/2 listeners. */
+  grpc: GrpcServer
+  /** Reads a `SumRequest`, reset on each call. */
+  sumIn: ProtoReader
+  /** Writes a `SumReply`, reset on each call. */
+  sumOut: ProtoWriter
   /** How many requests this worker answered, each WebSocket message echoed counted as one. */
   answered: i64 = 0
   /** The HTTP/1.1 listener's connection slots. */
@@ -322,10 +331,10 @@ export class ArenaServer {
   h3Slots: i32 = 0
 
   /**
-   * Serves HTTP/1.1 on `fd1` with `slots` connections, h2c on `fd2` (when
-   * not negative) with `h2cSlots`, and HTTP/1.1 over TLS on `fd3` with
-   * `tlsSlots` when `tls` is not null, the dataset `data` and the database
-   * `db`.
+   * Serves HTTP/1.1 on `fd1` (when not negative) with `slots` connections,
+   * h2c on `fd2` with `h2cSlots` (when negative, h2c by its preface on `fd1`,
+   * in `fd1`'s slots), and HTTP/1.1 over TLS on `fd3` with `tlsSlots` when
+   * `tls` is not null, the dataset `data` and the database `db`.
    */
   constructor(
     fd1: i32,
@@ -348,12 +357,16 @@ export class ArenaServer {
     router.add("GET", "/baseline2")
     router.add("POST", "/echo")
     router.add("GET", "/ws")
+    router.add("POST", "/benchmark.BenchmarkService/GetSum")
     const limits = new HttpServerLimits()
     limits.requests = REQUESTS
     limits.maxBody = MAX_BODY
     this.h = new HttpServer(limits, router)
-    this.h.listenHttp1(fd1, new Http1Config(), slots)
-    this.h1Slots = slots
+    if (fd1 >= 0) {
+      // With no h2c port of its own, h2c rides the HTTP/1.1 port, told apart by its preface.
+      this.h.listenHttp1(fd1, new Http1Config(), slots, fd2 >= 0 ? null : new Http2Config())
+      this.h1Slots = slots
+    }
     if (fd2 >= 0) {
       this.h.listenH2c(fd2, new Http2Config(), h2cSlots)
       this.h2cSlots = h2cSlots
@@ -377,6 +390,9 @@ export class ArenaServer {
     this.wsVersionValues = [arenaBytes("13")]
     this.okBody = arenaBytes("ok")
     this.wsSent = new Array<i32>(REQUESTS)
+    this.grpc = new GrpcServer(this.h, new GrpcLimits())
+    this.sumIn = new ProtoReader(this.okBody, 0, 0)
+    this.sumOut = new ProtoWriter(new Array<u8>(16))
     this.db.attach(this.h)
   }
 
@@ -538,9 +554,49 @@ export class ArenaServer {
       case WS:
         this.upgrade(r)
         break
+      case GET_SUM:
+        this.getSum(r)
+        break
       default:
         this.h.refuse(r)
     }
+  }
+
+  /**
+   * Answers `benchmark.BenchmarkService/GetSum`: `SumRequest { int32 a = 1;
+   * int32 b = 2; }` in, `SumReply { int32 result = 1; }` out. A message that
+   * does not parse is `INVALID_ARGUMENT`, and a sum outside int32
+   * `OUT_OF_RANGE`; `call` answers every fault of the call itself.
+   */
+  getSum(r: HttpServerRequest): void {
+    this.answered += 1
+    if (this.grpc.call(r) !== GRPC_CALL) {
+      return
+    }
+    const m: ProtoReader = this.sumIn
+    m.reset(r.body, this.grpc.messageStart(r), this.grpc.messageEnd(r))
+    let a: i32 = 0
+    let b: i32 = 0
+    while (m.next()) {
+      if (m.field === 1) {
+        a = m.int32()
+      } else if (m.field === 2) {
+        b = m.int32()
+      }
+    }
+    if (m.failed !== PROTO_OK) {
+      this.grpc.fail(r, GRPC_INVALID_ARGUMENT, "SumRequest does not parse")
+      return
+    }
+    const sum: i64 = toI64(a) + toI64(b)
+    if (sum < toI64(-2147483648) || sum > toI64(2147483647)) {
+      this.grpc.fail(r, GRPC_OUT_OF_RANGE, "the sum is outside int32")
+      return
+    }
+    const w: ProtoWriter = this.sumOut
+    w.reset()
+    w.int32(1, toI32(sum))
+    this.grpc.reply(r, w.buf, 0, w.end)
   }
 
   /**
@@ -706,17 +762,20 @@ const arenaArg = (args: string[], k: i32, fallback: string): string =>
  * defaulting to 8080, 8082, 0.0.0.0, 0, 0 (one worker a core; `NISH_WORKERS`
  * overrides any but 1), `/data/dataset.json`, 8081, `/certs/server.crt`,
  * `/certs/server.key` and 8443. The last port serves HTTP/2 over TLS on TCP
- * and HTTP/3 on UDP. `slots` above 0 is each listener's connections a worker
+ * and HTTP/3 on UDP. An h2c port of -1 serves h2c on the main port instead,
+ * beside HTTP/1.1, told apart by its preface; a main port of -1 serves no
+ * HTTP/1.1 and no database, and steers workers by the h2c port. `slots` above 0 is each listener's connections a worker
  * (HTTP/3's at most `H3_SLOTS`); 0 sizes the HTTP/1.1 slots for the fleet
  * (`arenaSlots`, less the TLS slots), gives h2c, HTTP/1.1 over TLS and
  * HTTP/2 over TLS `MIN_SLOTS` each and HTTP/3 `H3_SLOTS`. With more than one
  * worker, `nish/net/prefork` binds one steered `SO_REUSEPORT` listener a
- * worker on the main port and pins worker `k` to CPU `k`; the other ports are
+ * worker on the main port (the h2c port when the main port is -1) and pins worker `k` to CPU `k`; the other ports are
  * plain `SO_REUSEPORT` sockets each worker binds itself. A certificate or key
  * that cannot be read or parsed leaves both TLS ports unbound, logged, and the
  * rest served; HTTP/3 alone is left off, logged, when its keys cannot be
  * drawn. Each serving process calls `listening(worker, port, h2cPort,
- * tlsPort, securePort)`, `tlsPort` -1 with no TLS listener and `securePort`
+ * tlsPort, securePort)`, `port` -1 with no HTTP/1.1 listener, `h2cPort` -1
+ * with no h2c listener of its own, `tlsPort` -1 with no TLS listener and `securePort`
  * -1 with no HTTP/2 over TLS listener, once it is ready and
  * `stopped(worker, server)` on SIGINT or SIGTERM, then wipes the key and
  * answers 0; the supervisor answers 0 once its workers are gone, and 1 when it
@@ -740,12 +799,17 @@ export const arenaMain = (
   const keyPath: string = arenaArg(given, at + 8, "/certs/server.key")
   const securePort: i32 = parseInt(arenaArg(given, at + 9, "8443"))
   const workers: i32 = asked === 1 ? 1 : preforkWorkerCount(asked, getenv("NISH_WORKERS"))
+  if (port < 0 && h2cPort < 0) {
+    console.log("no listener: the port and the h2c port are both -1")
+    return 1
+  }
+  const steered: i32 = port >= 0 ? port : h2cPort
   let worker: i32 = -1
   let listener: i32 = -1
   if (workers > 1 || preforkIndex(args) >= 0) {
     const config = new PreforkConfig()
     config.workers = workers
-    config.listenPort = port
+    config.listenPort = steered
     config.listenHost = host
     config.listenBacklog = BACKLOG
     config.listenFlags = NODELAY
@@ -756,14 +820,16 @@ export const arenaMain = (
     }
     listener = preforkListener(args)
   } else {
-    listener = tcpListenFlags(host, port, BACKLOG, NODELAY)
+    listener = tcpListenFlags(host, steered, BACKLOG, NODELAY)
   }
   if (listener < 0) {
     console.log(`listen failed ${listener}`)
     return 1
   }
-  const h2c: i32 = tcpListenFlags(host, h2cPort, BACKLOG, REUSEPORT | NODELAY)
-  if (h2c < 0) {
+  const h1: i32 = port >= 0 ? listener : -1
+  const h2c: i32 =
+    port < 0 ? listener : h2cPort >= 0 ? tcpListenFlags(host, h2cPort, BACKLOG, REUSEPORT | NODELAY) : -1
+  if (h2cPort >= 0 && h2c < 0) {
     console.log(`h2c listen failed ${h2c}`)
     return 1
   }
@@ -806,7 +872,7 @@ export const arenaMain = (
   }
   // A missing dataset ends the worker, as `readFileSync` does: HttpArena always mounts it.
   const text: string = readFileSync(path)
-  const db = new ArenaDb(getenv("DATABASE_URL"), getenv("DATABASE_MAX_CONN"), workers)
+  const db = new ArenaDb(h1 >= 0 ? getenv("DATABASE_URL") : null, getenv("DATABASE_MAX_CONN"), workers)
   const h2cSlots: i32 = slots > 0 ? slots : MIN_SLOTS
   // Half of `MAX_SLOTS` at most, so a large `slots` leaves cleartext HTTP/1.1
   // the rest. HTTP/2 over TLS gets as many, in the HTTP/2 tables h2c shares.
@@ -820,7 +886,7 @@ export const arenaMain = (
     h1Slots = MAX_SLOTS - tlsSlots
   }
   const server = new ArenaServer(
-    listener,
+    h1,
     h2c,
     h1Slots,
     h2cSlots,
@@ -839,8 +905,8 @@ export const arenaMain = (
   server.h.watch(signalFd(), SIGNAL_ID)
   listening(
     worker,
-    netLocalPort(listener),
-    netLocalPort(h2c),
+    h1 >= 0 ? netLocalPort(h1) : -1,
+    h2c >= 0 ? netLocalPort(h2c) : -1,
     tlsFd >= 0 ? netLocalPort(tlsFd) : -1,
     h2Fd >= 0 ? netLocalPort(h2Fd) : -1
   )
