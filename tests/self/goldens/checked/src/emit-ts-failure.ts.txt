@@ -21,18 +21,19 @@ function templateOf(local: string): string -> @templateOf
   stackSites=0 stackLocals=0
 function argument(walk: Walk, list: Node, i: i32): string -> @argument
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Walk.failureType
+  sharedWrite: via Walk.failureCode
   escaping: i
-  calls: Operands.at Walk.failureType Walk.spanOf jsonQuote nish_panic_index nish_str_concat
-  pointer walk: size=280 writesThrough=false captured=false passedTo=Walk.failureType#0 Walk.spanOf#0
+  calls: Operands.at Walk.failureCode Walk.spanOf jsonQuote nish_panic_index nish_str_concat
+  pointer walk: size=280 writesThrough=false captured=false passedTo=Walk.failureCode#0 Walk.spanOf#0
   pointer list: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 arg: Node (const)
   callee +12:14 jsonQuote -> @jsonQuote
-  callee +15:17 Walk.failureType -> @Walk.failureType
+  callee +15:17 Walk.failureCode -> @Walk.failureCode
   local +18:9 last: Operands | null (const)
-  callee +19:48 Operands.at -> @Operands.at
-  callee +19:61 Walk.spanOf -> @Walk.spanOf
+  local +19:9 text: string (const)
+  callee +19:54 Operands.at -> @Operands.at
+  callee +19:67 Walk.spanOf -> @Walk.spanOf
 function failureCallRow(walk: Walk, node: Node): string | null -> @failureCallRow [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.missType
@@ -65,11 +66,11 @@ function unrewritten(callee: Node): boolean -> @unrewritten
 function failureTypeRow(walk: Walk, node: Node): string | null -> @failureTypeRow [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.failureType
-  calls: StringSet.has Walk.failureType nish_panic_index nish_str_concat nish_str_eq
-  pointer walk: size=280 writesThrough=false captured=false passedTo=Walk.failureType#0 Walk.failureType#0
+  calls: StringSet.has Walk.failureCode Walk.failureType nish_panic_index nish_str_concat nish_str_eq
+  pointer walk: size=280 writesThrough=false captured=false passedTo=Walk.failureType#0 Walk.failureCode#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:35 StringSet.has -> @StringSet.has
   local +3:9 args: Node (const)
   callee +11:13 Walk.failureType -> @Walk.failureType
-  callee +11:44 Walk.failureType -> @Walk.failureType
+  callee +11:44 Walk.failureCode -> @Walk.failureCode

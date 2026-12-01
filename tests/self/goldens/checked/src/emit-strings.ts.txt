@@ -58,7 +58,7 @@ function addStringConstant(module: IRModule, index: i32, text: string): string -
 function isEnumStringCall(program: CheckedProgram, table: TypeTable, call: Node): boolean -> @isEnumStringCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.enumStrings nish_panic_index nish_str_eq
-  pointer program: size=928 writesThrough=false captured=false
+  pointer program: size=936 writesThrough=false captured=false
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.enumStrings#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -584,7 +584,7 @@ function stringConstructCallees(name: string, proven: boolean): string[] -> @str
 function foreignStringIsNulFree(program: CheckedProgram, arg: Node): boolean -> @foreignStringIsNulFree [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_panic_index nish_str_index_of nish_str_index_of_from nish_str_new unwrapBoundsParens
-  pointer program: size=928 writesThrough=false captured=false
+  pointer program: size=936 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
   stackSites=0 stackLocals=0
   local +0:9 inner: Node (const)

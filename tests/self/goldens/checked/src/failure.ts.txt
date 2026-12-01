@@ -27,7 +27,7 @@ import T_VOID from "./types" -> const T_VOID
 const ERROR_NONE: i32 = 0
 const ERROR_TEXT: i32 = 1
 const ERROR_OBJECT: i32 = 2 [exported]
-const NOT_ERROR_TYPE: string = "is not an error type: an error is a `string`, an enum, `Error` or a class that `implements Error`"
+const NOT_ERROR_TYPE: string = "is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`"
 function failureError(ctx: CheckContext): StructInfo | null -> @failureError [exported]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -64,10 +64,10 @@ function errorLiteralMessage(name: string): string -> @errorLiteralMessage [expo
 function errorKind(ctx: CheckContext, type: i32): i32 -> @errorKind [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: TypeTable.enumBase TypeTable.isNullable TypeTable.isStruct coercesTo failureError
+  calls: TypeTable.enumStrings TypeTable.isNullable TypeTable.isStruct coercesTo failureError
   pointer ctx: size=448 writesThrough=false captured=false passedTo=failureError#0 coercesTo#0
   stackSites=0 stackLocals=0
-  callee +0:28 TypeTable.enumBase -> @TypeTable.enumBase
+  callee +0:28 TypeTable.enumStrings -> @TypeTable.enumStrings
   local +3:9 error: StructInfo | null (const)
   callee +3:17 failureError -> @failureError
   callee +4:26 TypeTable.isStruct -> @TypeTable.isStruct
@@ -85,7 +85,7 @@ function madeNode(program: CheckedProgram, at: Node, kind: NodeKind, text: strin
   sharedWrite: via CheckedProgram.newNode
   escaping: kind text
   calls: CheckedProgram.newNode none
-  pointer program: size=928 writesThrough=true captured=false passedTo=CheckedProgram.newNode#0
+  pointer program: size=936 writesThrough=true captured=false passedTo=CheckedProgram.newNode#0
   pointer at: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 CheckedProgram.newNode -> @CheckedProgram.newNode
@@ -300,7 +300,7 @@ function checkResultContext(ctx: CheckContext, call: Node, receiver: i32, scope:
   local +11:7 code: Node (let)
   local +13:11 enumName: Node (const)
   callee +13:22 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee +13:89 none -> @none
+  callee +13:100 none -> @none
   callee +14:12 CheckedProgram.newNode -> @CheckedProgram.newNode
   callee +15:15 checkCode -> @checkCode
   local +18:9 message: Node (const)

@@ -157,7 +157,7 @@ function FaultRun.constructor(this: FaultRun, program: CheckedProgram | null, f6
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: program
   pointer this: size=32 writesThrough=true captured=false
-  pointer program: size=928 writesThrough=true captured=true
+  pointer program: size=936 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function FaultRun.charge(this: FaultRun, value: FaultValue | null): FaultValue | null -> @FaultRun.charge [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -527,7 +527,7 @@ function evaluateFault(program: CheckedProgram | null, f64Mode: boolean, f: Func
   sharedWrite: via FaultRun.call
   escaping: arg f64Mode
   calls: FaultRun.call FaultRun.constructor nish_alloc_struct nish_array_grow nish_str_new recordFaultEval
-  pointer program: size=928 writesThrough=true captured=true passedTo=FaultRun.constructor#1
+  pointer program: size=936 writesThrough=true captured=true passedTo=FaultRun.constructor#1
   pointer f: size=336 writesThrough=false captured=false passedTo=FaultRun.call#1 recordFaultEval#2
   pointer arg: size=48 writesThrough=true captured=true passedTo=recordFaultEval#3
   stackSites=3 stackLocals=2
