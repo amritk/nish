@@ -1,1 +1,3 @@
 a document read from a window past its buffer
+before the start: false
+past the end: false
