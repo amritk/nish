@@ -86,7 +86,8 @@ export const saxpyMismatch = (ys: f32[]): i32 => {
 /**
  * The first workgroup whose sum differs from the sum of its 256 floats of y,
  * computed here and not read back, or -1; 0 when `sums` is not GROUPS long. An f32 tree sum of 256 terms is
- * off by about 5e-7 of its size, so 1e-5 still finds one dropped float.
+ * off by about 5e-7 of its size, so a 1e-5 relative tolerance finds a wrong stride, a wrong group, or a
+ * dropped float larger than about 1e-5 of the sum; a smaller dropped float passes.
  */
 export const sumMismatch = (sums: f32[]): i32 => {
   if (sums.length !== GROUPS) {
@@ -106,8 +107,9 @@ export const sumMismatch = (sums: f32[]): i32 => {
 
 /**
  * Runs the saxpy and the reduction on `gpu` and reads y into `ys` and the sums
- * into `sums`. The Ok is whether both reads filled now, as they do natively;
- * on a page they land later, for `takeRead`.
+ * into `sums`. The Ok is whether either read filled now. Natively both do,
+ * and a read that did not fill leaves zeros the checks find. On a page they
+ * land later, for `takeRead`, so a page that sees true reports an early fill.
  */
 export const compute = (gpu: GpuContext, ys: f32[], sums: f32[]): Result<boolean, GpuError> => {
   const xs = new Array<f32>(N)
@@ -151,5 +153,5 @@ export const compute = (gpu: GpuContext, ys: f32[], sums: f32[]): Result<boolean
   if (e !== null) {
     return Err(e)
   }
-  return Ok(filledY && filledSums)
+  return Ok(filledY || filledSums)
 }
