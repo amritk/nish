@@ -1469,6 +1469,20 @@ const entropyResult = () =>
     why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
   }))
 
+/** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
+const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
+const temporalGlobal = () =>
+  [
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    "tests/link/temporal_global/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: TEMPORAL_GLOBAL,
+    why: "the program names Temporal.PlainDate as a type and calls the global Temporal, which the reference refuses because its Temporal is no binding and a dotted type must be an enum member",
+  }))
+
 /** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
 const DEFLATE_WINDOW = "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array"
 /** The changelog words of std-panics-downstream S4, a compress that answers a bad level or window. */
@@ -16647,6 +16661,7 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
+  ...temporalGlobal(),
   {
     program: "tests/cases/net_window_guarded_len.ts",
     file: "exit",
