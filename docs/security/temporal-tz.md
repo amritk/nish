@@ -5,10 +5,10 @@ The record of `nish/temporal-tzif` (`std/temporal-tzif.ts`) and
 TZif file (RFC 9636, versions 1 to 4) and its POSIX TZ footer into a
 `TzifZone`, and `tzifLoad` reads the file a zone id names under the zoneinfo
 directory. The parser reads no file and no environment, so it builds for
-wasm32 ("link/std_temporal_tzif: nish/temporal-tzif, every export built as the
-entry, builds for wasm32 with no --allow-panics", which fails when a host call
-moves back into it); the loader, which does both, is its own module. A program that takes a zone id from a request, a calendar invite
-or a config file chooses a file by attacker text, and one that reads zone
+wasm32, which fails when a host call moves back into it:
+"link/std_temporal_tzif: nish/temporal-tzif, every export built as the entry, builds for wasm32 with no --allow-panics".
+The loader, which does both, is its own module. A program that takes a zone
+id from a request, a calendar invite or a config file chooses a file by attacker text, and one that reads zone
 files it was handed parses attacker bytes. This record says what the reader
 refuses, what bounds its work, and the test that pins each property.
 
@@ -52,8 +52,8 @@ panic, and answer either a zone every lookup of which keeps its promises or
 
 ## Properties verified
 
-Each property below is pinned by the check "link/std_temporal_tzif: exits
-with 0 and stdout matches expected.out" unless another check is named. That
+Each property below is pinned by this check unless another check is named:
+"link/std_temporal_tzif: exits with 0 and stdout matches expected.out". That
 case parses zic's fat and slim builds of four test zones, TZif files holding
 only a POSIX TZ footer, a version 1 file and 110 edited files, and holds every
 answer to zdump's: the offset at each transition, one second before it and one

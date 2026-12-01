@@ -278,6 +278,9 @@ def header(b, at):
 def block(b, at, counts, size, version):
     """The data block at b[at] with size-octet times: (times, offsets, utoff of type 0), and its end."""
     isut, isstd, leap, time, typ, chars = counts
+    # A file that ends inside its counts' data is refused (R-COUNTS), before
+    # any read of it.
+    need(at + time * (size + 1) + typ * 6 + chars + leap * (size + 4) + isstd + isut <= len(b))
     p = at
     times = [be(b, p + i * size, size) for i in range(time)]
     p += time * size
@@ -302,7 +305,6 @@ def block(b, at, counts, size, version):
     p += isstd
     ut_ind = list(b[p:p + isut])
     p += isut
-    need(p <= len(b))
     need(all(t >= MIN_TIME for t in times))
     need(all(x < y for x, y in zip(times, times[1:])))
     need(all(i < typ for i in idx))

@@ -10,7 +10,7 @@
     {
       "id": "rfc9636-tzif",
       "path": "../specs/rfc9636-tzif.xml",
-      "sha256": "98bae6c9768cc0a32c4e0c7f3125c4e3c21275894ab8a28d9ba254e6a555effb"
+      "sha256": "fc2fcbdb8356ba7250f3968021385da27bdc0ea317fa720c4a5c315c52630cad"
     },
     {
       "id": "rfc9636",
@@ -1862,6 +1862,46 @@
       "args": [
         {
           "hex": "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c200104414141"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TRUNCATED-V1-TYPE",
+      "title": "a version 1 file that ends inside its type record is refused",
+      "covers": ["R-COUNTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a69660000000000000000000000000000000000000000000000000000000000000000000000010000000100000000"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a69660000000000000000000000000000000000000000000000000000000000000000000000010000000100000000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "TRUNCATED-V1-DESIG",
+      "title": "a version 1 file that ends inside its designations is refused",
+      "covers": ["R-COUNTS"],
+      "source": {
+        "command": "python3 -I ../specs/rfc9636-tzif.ref.py valid 545a6966000000000000000000000000000000000000000000000000000000000000000000000001000000040000000000005554"
+      },
+      "section": "10",
+      "sectionSource": "rfc9636-tzif",
+      "call": "tzifValid",
+      "args": [
+        {
+          "hex": "545a6966000000000000000000000000000000000000000000000000000000000000000000000001000000040000000000005554"
         }
       ],
       "expect": {

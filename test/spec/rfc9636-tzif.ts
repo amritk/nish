@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 5858aef48b6bdcb0f94e2d66bb7615eff487b806132f3aa2fcb4b7596b51b942
+// vector-contract-sha256: a69f250fbf9b9289a80527afcacccab4d4590d025039004730b2b88b45fd9577
 
 import { Suite } from "nish/testing";
 import { tzifCandidateAt, tzifCandidateCount, tzifNextTransition, tzifOffsetAt, tzifPreviousTransition, tzifValid } from "nish/temporal-tzif";
@@ -703,6 +703,24 @@ const clause_TOO_SHORT = (t: Suite): boolean => t.eqBool("[TOO-SHORT] a header c
  *   against references past the end of the object.
  */
 const clause_TRUNCATED = (t: Suite): boolean => t.eqBool("[TRUNCATED] a file 12 octets short of its counts is refused (R-COUNTS)", tzifValid(unhex("545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000100000000000000545a696632000000000000000000000000000000000000000000000000000000000000020000000200000008000000003b9aca000000000077359400010000000e10000000001c200104414141")), false);
+
+/**
+ * a version 1 file that ends inside its type record is refused
+ *
+ * R-COUNTS — RFC 9636 §7, DEFINITION:
+ *   All counts should be checked when processing TZif objects, to guard
+ *   against references past the end of the object.
+ */
+const clause_TRUNCATED_V1_TYPE = (t: Suite): boolean => t.eqBool("[TRUNCATED-V1-TYPE] a version 1 file that ends inside its type record is refused (R-COUNTS)", tzifValid(unhex("545a69660000000000000000000000000000000000000000000000000000000000000000000000010000000100000000")), false);
+
+/**
+ * a version 1 file that ends inside its designations is refused
+ *
+ * R-COUNTS — RFC 9636 §7, DEFINITION:
+ *   All counts should be checked when processing TZif objects, to guard
+ *   against references past the end of the object.
+ */
+const clause_TRUNCATED_V1_DESIG = (t: Suite): boolean => t.eqBool("[TRUNCATED-V1-DESIG] a version 1 file that ends inside its designations is refused (R-COUNTS)", tzifValid(unhex("545a6966000000000000000000000000000000000000000000000000000000000000000000000001000000040000000000005554")), false);
 
 /**
  * version '1' is refused
@@ -1624,6 +1642,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_BAD_MAGIC_PREV(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TOO_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TRUNCATED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TRUNCATED_V1_TYPE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_TRUNCATED_V1_DESIG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VER_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VER_5(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VER_MISMATCH(t) ? "1" : "0"}`;
