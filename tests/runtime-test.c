@@ -1165,7 +1165,7 @@ int32_t nish_kill(int32_t, int32_t);
 nish_array *nish_wait_pid(int32_t, int32_t);
 int64_t nish_total_memory(void);
 double nish_stat_mtime(const nish_str *);
-void nish_random_fill(nish_array *);
+int32_t nish_random_fill(nish_array *);
 void nish_wipe(nish_array *);
 int64_t nish_lstat_owner_mode(const nish_str *);
 int64_t nish_euid(void);
@@ -1794,26 +1794,25 @@ static void test_security(void) {
   close(pair[0]);
   close(pair[1]);
 
-  /* `crypto.getRandomValues`, pinned: the limit is 65,536 bytes, and a call
-     at the limit fills every byte (a zero run of 64 bytes from the kernel's
-     CSPRNG is not going to happen). */
+  /* `crypto.getRandomValues`, pinned: the limit is 65,536 bytes, a call at
+     the limit fills every byte and answers 0 (a zero run of 64 bytes from the
+     kernel's CSPRNG is not going to happen), and one past it answers 22
+     (`EINVAL`) without writing a byte. */
   static unsigned char entropy[65537];
   nish_array pool = {65536, 65536, (char *)entropy};
-  nish_random_fill(&pool);
+  sec_check(nish_random_fill(&pool) == 0, "entropy", "getRandomValues of 65,536 bytes did not answer 0");
   int zero_run = 0, longest_run = 0;
   for (int i = 0; i < 65536; i++) {
     zero_run = entropy[i] ? 0 : zero_run + 1;
     if (zero_run > longest_run) longest_run = zero_run;
   }
   sec_check(longest_run < 64, "entropy", "getRandomValues left a run of zeros");
-  child = fork();
-  if (child == 0) {
-    close(2);
-    pool.len = 65537;
-    nish_random_fill(&pool);
-    _exit(3);
-  }
-  sec_check(sec_status(child) == 1, "entropy", "getRandomValues of 65,537 bytes was not refused");
+  memset(entropy, 0, sizeof entropy);
+  pool.len = 65537;
+  sec_check(nish_random_fill(&pool) == 22, "entropy", "getRandomValues of 65,537 bytes did not answer 22");
+  int untouched = 1;
+  for (int i = 0; i < 65537; i++) untouched = untouched && entropy[i] == 0;
+  sec_check(untouched, "entropy", "getRandomValues of 65,537 bytes wrote a byte");
 
   /* The number formatters' buffers, pinned at their widest: 25 bytes for a
      double, 20 digits and a sign for an i64. */
