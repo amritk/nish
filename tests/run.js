@@ -51950,6 +51950,89 @@ if (!only || "std_temporal".includes(only)) {
   }
 }
 
+// The zoned cross-check: `tests/link/std_temporal_zoned` has every case
+// answered again by the engine's own `Temporal`, whose zones are ICU's tzdata.
+if (!only || "std_temporal_zoned".includes(only)) {
+  if (globalThis.Temporal === undefined) {
+    skip(`link/std_temporal_zoned: Node ${process.version} has no Temporal to answer the cases with`)
+  } else {
+    const zonedCheck = await import(pathToFileURL(path.join(linkDir, "std_temporal_zoned", "check.mjs")).href)
+    const judged = zonedCheck.judge(globalThis.Temporal)
+    check(
+      `link/std_temporal_zoned: each of the ${judged.count} cases answers under Node's Temporal as expected.out says`,
+      judged.count > 0 && judged.problems.length === 0,
+      judged.problems.join("\n")
+    )
+  }
+}
+
+// The link loop runs `tests/link/std_temporal_zoned` with the environment it
+// inherits, so its zones come from the machine's /usr/share/zoneinfo. Here the
+// same binary runs again with TZDIR naming the vendored zoneinfo/ (built from
+// zones.zi by regen.mjs, which must still reproduce it byte for byte), and
+// must print expected.out again: the vectors hold under the tzdata release
+// pinned in the repository, not only under the runner's.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const caseDir = path.join(linkDir, "std_temporal_zoned")
+  const regen = spawnSync("node", [path.join(caseDir, "regen.mjs"), "--check"], { cwd: root, encoding: "utf8" })
+  if (regen.status !== 0 && /zic/.test(`${regen.stderr}`) && /ENOENT|not found/.test(`${regen.stderr}`)) {
+    skip("link/std_temporal_zoned: no zic to rebuild zoneinfo/ from zones.zi with")
+  } else {
+    check(
+      "link/std_temporal_zoned: regen.mjs --check rebuilds zoneinfo/ from zones.zi byte for byte",
+      regen.status === 0,
+      `${regen.stdout}${regen.stderr}`
+    )
+  }
+  const fixture = linkTests.includes("std_temporal_zoned")
+  const exe = path.join(buildDir, "link", "std_temporal_zoned", "app")
+  const run =
+    fixture && fs.existsSync(exe)
+      ? spawnSync(exe, [], { encoding: "utf8", env: { ...process.env, TZDIR: path.join(caseDir, "zoneinfo") } })
+      : null
+  const want = fs.readFileSync(path.join(caseDir, "expected.out"), "utf8")
+  check(
+    "link/std_temporal_zoned: with TZDIR at the vendored zoneinfo/, the program prints expected.out",
+    run !== null && run.status === 0 && run.stdout === want,
+    run !== null
+      ? `exit ${run.status}\n${run.stderr}\n${run.stdout}`
+      : fixture
+        ? `no such binary: ${exe}`
+        : "no such fixture: tests/link/std_temporal_zoned"
+  )
+}
+
+// On wasm32 there is no file to read a zone from (S6 embeds the database), and
+// a zone id is a runtime string, so any program that reaches ZonedDateTime
+// reaches the TZif loader: the build is refused, naming getenv, rather than
+// answering a RangeError at run time. A program that names no zone still
+// builds there with nish/temporal imported.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const dir = path.join(buildDir, "temporal_zoned_wasm32")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const plain = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [path.join(linkDir, "std_temporal", "main.ts"), "--target", "wasm32", "-o", `${path.join(dir, "plain")}/`]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: a nish/temporal program that names no zone builds for wasm32",
+    plain.status === 0 && fs.existsSync(path.join(dir, "plain", "main.ll")),
+    `${plain.stdout}${plain.stderr}`
+  )
+  const zoned = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [path.join(linkDir, "std_temporal_zoned", "main.ts"), "--target", "wasm32", "-o", `${path.join(dir, "zoned")}/`]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: a program that reaches ZonedDateTime is refused for wasm32, naming getenv",
+    zoned.status === 1 && /`getenv` reaches the operating system, and a wasm32 build has none/.test(zoned.stderr),
+    `${zoned.stdout}${zoned.stderr}`
+  )
+}
+
 // nish/temporal-tzif reads no file and no environment, so it builds for
 // wasm32 and a browser program can parse TZif bytes it fetched; the loader,
 // nish/temporal-tzif-load, holds getenv and readFileBytesSync. The module
