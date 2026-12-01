@@ -674,14 +674,16 @@ export class Upstream {
     }
     let sent: i32 = c.sent
     while (sent < end) {
-      // `sent` starts at least 0 and only grows, so this never fires; it is
-      // what proves `end - sent` fits.
-      if (sent < 0) {
+      // `sent` starts at least 0 and only grows, and `end` was checked
+      // against the head above, so this never fires; it is restated after
+      // the last call, with `end - sent` inline, so the prover holds the
+      // write's window inside `head`.
+      if (sent < 0 || end > toI32(head.length)) {
         this.finish(c, UPSTREAM_E_REQUEST)
         return
       }
       const left: i32 = end - sent
-      const n: i32 = netWrite(c.fd, head, sent, left)
+      const n: i32 = netWrite(c.fd, head, sent, end - sent)
       if (n === UPSTREAM_WOULD_BLOCK) {
         this.interest(c, UPSTREAM_WRITE)
         return
