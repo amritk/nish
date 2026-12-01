@@ -795,7 +795,8 @@ export const arenaMain = (
     if (quic === null || entropy === null) {
       console.log("h3 off: no random bytes for its keys")
     } else {
-      h3Fd = udpBind(host, securePort, REUSEPORT)
+      // Port 0 picks one for TCP, and HTTP/3 shares it, as both share 8443.
+      h3Fd = udpBind(host, netLocalPort(h2Fd), REUSEPORT)
       if (h3Fd < 0) {
         console.log(`h3 bind failed ${h3Fd}`)
         wipe(key)

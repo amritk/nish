@@ -48,7 +48,14 @@
 //      `application/json`; POST /echo answers a chunked 10 KB body, a
 //      chunked 100 KB body and a 1 KB `Content-Length` body byte for byte,
 //      `application/octet-stream`, and an empty body with 200 and nothing.
-//  12. echo-ws, echo-ws-pipeline and echo-ws-limited, as validate-ws.py
+//  12. baseline-h2 and baseline-h3, on the fourth port with the same pair:
+//      over TCP the handshake offers `h2` and settles on it, the chain and
+//      signature are checked as in 11, and /baseline2 answers `:status` 200
+//      and the sum; an HTTP/1.1 answer carries `alt-svc: h3=":<that
+//      port>"; ma=86400`; and over QUIC on the same port's UDP the handshake
+//      completes with the RSA-PSS signature verified and /baseline2 answers
+//      200 and the sum.
+//  13. echo-ws, echo-ws-pipeline and echo-ws-limited, as validate-ws.py
 //      checks them: GET /ws with RFC 6455's sample key upgrades with 101 and
 //      the key's accept; a masked text `hello` comes back as one unmasked
 //      text frame; 256 bytes come back as binary; 16 text messages in one
@@ -59,12 +66,14 @@
 //      messages each, interleaved, and close; an upgrade asking for version
 //      8 answers 426 naming 13; and a GET /ws with no upgrade answers 400 on
 //      a connection that then answers the next request.
-//  13. SIGTERM stops the server and it exits 0, and the server, started with
+//  14. SIGTERM stops the server and it exits 0, and the server, started with
 //      `slots` 0 as the CMD starts it and TLS on, had 1048576 slots less the
-//      16384 for TLS for HTTP/1.1, 16384 for h2c and 16384 for TLS.
-//  14. Without the certificate and key, as HttpArena starts it for every
-//      profile that is not a TLS one, the entry still starts, opens no TLS
-//      port, answers /baseline11, keeps all 1048576 slots for HTTP/1.1, and
+//      16384 for TLS for HTTP/1.1, 16384 for h2c, 16384 for TLS, 16384 for
+//      HTTP/2 over TLS and 256 for HTTP/3.
+//  15. Without the certificate and key, as HttpArena starts it for every
+//      profile that is not a TLS one, the entry still starts, opens neither
+//      TLS port, answers /baseline11 with no `alt-svc`, keeps all 1048576
+//      slots for HTTP/1.1 and none for TLS, HTTP/2 over TLS or HTTP/3, and
 //      exits 0 on SIGTERM.
 //
 // Every wait is bounded: five seconds without a wake is a failure, never a
@@ -100,6 +109,7 @@ import { sameBytes } from "../crypto_x509/hex";
 import { ZERO, ascii } from "../net_tls_record_common/bytes";
 import { rsaCertPem, rsaKeyPkcs8 } from "../net_tls_rsa_server/fixtures";
 import { pgStandIn } from "./pg";
+import { ArenaQuicClient } from "./h3";
 import { TlsPipe } from "./tls";
 
 const WOULD_BLOCK: i32 = -11;
@@ -253,9 +263,9 @@ class Conn {
     pollModify(this.loop, this.fd, 1, ZERO);
   }
 
-  /** Runs a TLS 1.3 handshake on the connection, which then carries `send` and `fill`; the session, opened or not. */
-  secure(seed: i32): TlsPipe {
-    const pipe = new TlsPipe(this.fd, this.loop, seed);
+  /** Runs a TLS 1.3 handshake offering `alpn` on the connection, which then carries `send` and `fill`; the session, opened or not. */
+  secure(seed: i32, alpn: string = "http/1.1"): TlsPipe {
+    const pipe = new TlsPipe(this.fd, this.loop, seed, alpn);
     this.tls = pipe;
     if (this.ended || !pipe.handshake()) {
       this.ended = true;
@@ -604,15 +614,16 @@ const frameHead = (len: i32, type: i32, flags: i32, stream: i32): u8[] => [
 
 /**
  * The connection preface, an empty SETTINGS frame, and a GET of `path` on
- * stream 1: `:method GET` and `:scheme http` indexed, `:path` and
- * `:authority` literals with an indexed name, END_STREAM and END_HEADERS.
+ * stream 1: `:method GET` and `:scheme http` (`https` when `tls`) indexed,
+ * `:path` and `:authority` literals with an indexed name, END_STREAM and
+ * END_HEADERS.
  */
-const h2Get = (path: string): u8[] => {
+const h2Get = (path: string, tls: boolean = false): u8[] => {
   const out: u8[] = ascii("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
   for (const b of frameHead(ZERO, toI32(4), ZERO, ZERO)) {
     out.push(b);
   }
-  const block: u8[] = [toU8(0x82), toU8(0x86), toU8(0x44), toU8(path.length)];
+  const block: u8[] = [toU8(0x82), toU8(tls ? 0x87 : 0x86), toU8(0x44), toU8(path.length)];
   for (const b of ascii(path)) {
     block.push(b);
   }
@@ -733,21 +744,24 @@ const exitStatus = (pid: i32, ms: i32): i32 => {
 
 /**
  * `serve <udp port> <port> <h2c port> <host> <slots> <workers> <dataset>
- * <tls port> <cert> <key>`: main.ts's program, telling the driver
- * `ready <port> <h2c port> <tls port> <pid>` once it listens and
- * `done <answered> <HTTP/1.1 slots> <h2c slots> <TLS slots>` once SIGTERM
- * stops it.
+ * <tls port> <cert> <key> <secure port>`: main.ts's program, telling the
+ * driver `ready <port> <h2c port> <tls port> <secure port> <pid>` once it
+ * listens and `done <answered> <HTTP/1.1 slots> <h2c slots> <TLS slots>
+ * <HTTP/2 over TLS slots> <HTTP/3 slots>` once SIGTERM stops it.
  */
 const serve = (argv: string[]): i32 => {
   const driver: i32 = parseInt(preforkArgs(argv)[2]);
   return arenaMain(
     argv,
     3,
-    (worker: i32, port: i32, h2cPort: i32, tlsPort: i32): void => {
-      tell(driver, `ready ${port} ${h2cPort} ${tlsPort} ${selfPid()}`);
+    (worker: i32, port: i32, h2cPort: i32, tlsPort: i32, securePort: i32): void => {
+      tell(driver, `ready ${port} ${h2cPort} ${tlsPort} ${securePort} ${selfPid()}`);
     },
     (worker: i32, server: ArenaServer): void => {
-      tell(driver, `done ${server.answered} ${server.h1Slots} ${server.h2cSlots} ${server.tlsSlots}`);
+      tell(
+        driver,
+        `done ${server.answered} ${server.h1Slots} ${server.h2cSlots} ${server.tlsSlots} ${server.h2TlsSlots} ${server.h3Slots}`
+      );
     }
   );
 };
@@ -793,10 +807,11 @@ export const main = (): i32 => {
     "0",
     `${CERTS}/server.crt`,
     `${CERTS}/server.key`,
+    "0",
   ]);
   const up: string[] = message(fd, udp, 5000);
-  const started: boolean = up.length === 5 && up[0] === "ready" && parseInt(up[3]) > 0;
-  t.ok("the entry starts and listens on all three ports", started);
+  const started: boolean = up.length === 6 && up[0] === "ready" && parseInt(up[3]) > 0 && parseInt(up[4]) > 0;
+  t.ok("the entry starts and listens on all four ports", started);
   if (!started) {
     exitStatus(sup, 0);
     exitStatus(pg, 0);
@@ -805,7 +820,8 @@ export const main = (): i32 => {
   const port: i32 = parseInt(up[1]);
   const h2c: i32 = parseInt(up[2]);
   const tlsPort: i32 = parseInt(up[3]);
-  const pid: i32 = parseInt(up[4]);
+  const securePort: i32 = parseInt(up[4]);
+  const pid: i32 = parseInt(up[5]);
 
   // --- 1. baseline11 --------------------------------------------------------------------------
   const a: i32 = random();
@@ -1060,7 +1076,25 @@ export const main = (): i32 => {
   t.eqStr("as application/octet-stream", emptyChunked.field("Content-Type"), "application/octet-stream");
   s.close();
 
-  // --- 12. WebSocket echo ----------------------------------------------------------------------
+  // --- 12. baseline-h2 and baseline-h3 ------------------------------------------------------------
+  const h2s = new Conn(securePort);
+  const h2Session: TlsPipe = h2s.secure(toI32(2), "h2");
+  t.ok("the TLS 1.3 handshake on the secure port completes", h2Session.open());
+  t.eqStr("settling on the h2 it offered", h2Session.alpn(), "h2");
+  t.ok("the server's chain there is the RSA-2048 certificate", h2Session.leafIsRsa);
+  t.ok("and its rsa_pss_rsae_sha256 signature verifies", h2Session.signed);
+  h2s.send(h2Get("/baseline2?a=19&b=23", true));
+  const secure2: H2Answer = h2Answer(h2s);
+  t.ok("HTTP/2 over TLS /baseline2 answers :status 200", secure2.ok);
+  t.eqStr("with the sum", text(secure2.data, ZERO, toI32(secure2.data.length)), "42");
+  h2s.close();
+  const advert: string = `h3=":${securePort}"; ma=86400`;
+  t.eqStr("an HTTP/1.1 answer advertises HTTP/3 on the secure port", once(port, get("/baseline11?a=1&b=2")).field("alt-svc"), advert);
+  const q = new ArenaQuicClient(securePort);
+  t.ok("the HTTP/3 handshake on the secure port's UDP completes, its RSA-PSS signature verified", q.connect());
+  t.eqStr("HTTP/3 /baseline2 answers 200 and the sum", q.get(`/baseline2?a=${a}&b=${b}`), `200 ${a + b}`);
+
+  // --- 13. WebSocket echo ----------------------------------------------------------------------
   const ws = new Conn(port);
   ws.send(wsUpgrade(WS_KEY));
   const switched: Response = ws.response();
@@ -1155,10 +1189,10 @@ export const main = (): i32 => {
   t.eqStr("and the connection answers the next request", plainWs.response().text(), "42");
   plainWs.close();
 
-  // --- 13. SIGTERM -------------------------------------------------------------------------------
+  // --- 14. SIGTERM -------------------------------------------------------------------------------
   kill(pid, 15);
   const done: string[] = message(fd, udp, 5000);
-  const counted: boolean = done.length === 5;
+  const counted: boolean = done.length === 7;
   t.ok("SIGTERM stops the server", counted && done[0] === "done" && parseInt(done[1]) > 0);
   t.eqI32(
     "slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1",
@@ -1167,9 +1201,11 @@ export const main = (): i32 => {
   );
   t.eqI32("and h2c 16384", counted ? parseInt(done[3]) : ZERO, toI32(16384));
   t.eqI32("and TLS 16384", counted ? parseInt(done[4]) : ZERO, toI32(16384));
+  t.eqI32("and HTTP/2 over TLS 16384", counted ? parseInt(done[5]) : ZERO, toI32(16384));
+  t.eqI32("and HTTP/3 256", counted ? parseInt(done[6]) : ZERO, toI32(256));
   t.eqI32("and it exits 0", exitStatus(sup, 5000), ZERO);
 
-  // --- 14. no /certs ------------------------------------------------------------------------------
+  // --- 15. no /certs ------------------------------------------------------------------------------
   const bare: i32 = spawn([
     "env",
     `DATABASE_URL=postgres://bench:bench@127.0.0.1:${db[1]}/benchmark`,
@@ -1185,20 +1221,25 @@ export const main = (): i32 => {
     "0",
     `${CERTS}/missing.crt`,
     `${CERTS}/missing.key`,
+    "0",
   ]);
   const bareUp: string[] = message(fd, udp, 5000);
-  const served: boolean = bareUp.length === 5 && bareUp[0] === "ready" && parseInt(bareUp[1]) > 0;
+  const served: boolean = bareUp.length === 6 && bareUp[0] === "ready" && parseInt(bareUp[1]) > 0;
   t.ok("with no certificate the entry still starts", served);
   t.eqI32("and serves no TLS", served ? parseInt(bareUp[3]) : ZERO, toI32(-1));
+  t.eqI32("and no HTTP/2 over TLS", served ? parseInt(bareUp[4]) : ZERO, toI32(-1));
   if (served) {
     const still: Response = once(parseInt(bareUp[1]), get(`/baseline11?a=${a}&b=${b}`));
     t.eqStr("while GET /baseline11 still answers", still.text(), `${a + b}`);
-    kill(parseInt(bareUp[4]), 15);
+    t.eqStr("advertising no HTTP/3", still.field("alt-svc"), "");
+    kill(parseInt(bareUp[5]), 15);
   }
   const quit: string[] = message(fd, udp, 5000);
-  const tallied: boolean = quit.length === 5 && quit[0] === "done";
+  const tallied: boolean = quit.length === 7 && quit[0] === "done";
   t.eqI32("its HTTP/1.1 keeps every slot", tallied ? parseInt(quit[2]) : ZERO, toI32(1048576));
   t.eqI32("and TLS has none", tallied ? parseInt(quit[4]) : toI32(-1), ZERO);
+  t.eqI32("nor HTTP/2 over TLS", tallied ? parseInt(quit[5]) : toI32(-1), ZERO);
+  t.eqI32("nor HTTP/3", tallied ? parseInt(quit[6]) : toI32(-1), ZERO);
   t.eqI32("and it exits 0", exitStatus(bare, 5000), ZERO);
   exitStatus(pg, 0);
   netClose(udp);
