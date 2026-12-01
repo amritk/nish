@@ -28,7 +28,7 @@
                   { "function": "dnsLookupWith", "at": "std/net/dns.ts:796:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:265:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "fs.read": [
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
@@ -64,7 +64,7 @@
                   { "function": "onLoop", "at": "main.ts:19:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:265:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "fs.read": [
                   { "function": "main", "at": "main.ts:33:28", "calls": "blocking" },
@@ -91,7 +91,7 @@
                   { "function": "onLoop", "at": "main.ts:19:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:265:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "onLoop", "at": "main.ts:14:21", "calls": "pollCreate" }
@@ -1281,7 +1281,7 @@
                 "entropy": [
                   { "function": "DnsClient.cancel", "at": "std/net/dns.ts:296:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.cancel", "at": "std/net/dns.ts:296:5", "calls": "DnsClient.pump" },
@@ -1327,7 +1327,7 @@
               "capabilities": ["entropy"],
               "witnesses": {
                 "entropy": [
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ]
               },
               "panics": [
@@ -1353,7 +1353,7 @@
               "witnesses": {
                 "entropy": [
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:7", "calls": "dnsClientClose" },
@@ -1377,7 +1377,7 @@
                 "entropy": [
                   { "function": "DnsClient.ready", "at": "std/net/dns.ts:349:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.ready", "at": "std/net/dns.ts:343:7", "calls": "dnsClientReadDatagrams" },
@@ -1413,7 +1413,7 @@
                 "entropy": [
                   { "function": "DnsClient.settle", "at": "std/net/dns.ts:311:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.settle", "at": "std/net/dns.ts:311:5", "calls": "DnsClient.pump" },
@@ -1434,7 +1434,7 @@
                 "entropy": [
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:265:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:265:5", "calls": "DnsClient.pump" },
@@ -1455,7 +1455,7 @@
                 "entropy": [
                   { "function": "DnsClient.tick", "at": "std/net/dns.ts:360:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.tick", "at": "std/net/dns.ts:360:5", "calls": "DnsClient.pump" },
@@ -1512,7 +1512,7 @@
                   { "function": "dnsLookupWith", "at": "std/net/dns.ts:796:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:265:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "dnsLookupWith", "at": "std/net/dns.ts:786:21", "calls": "pollCreate" }
@@ -1557,7 +1557,7 @@
                   { "function": "dnsLookupWith", "at": "std/net/dns.ts:796:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:265:5", "calls": "DnsClient.pump" },
                   { "function": "DnsClient.pump", "at": "std/net/dns.ts:397:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.tryGetRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:429:22", "calls": "crypto.getRandomValues" }
                 ],
                 "fs.read": [
                   { "function": "resolveHost", "at": "std/net/dns.ts:723:3", "calls": "dnsLoadSystem" },

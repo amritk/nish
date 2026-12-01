@@ -1557,7 +1557,6 @@ if (SHARD === 1) {
     "  %1 = call i8* @nish_read_file(i8* %0)",
     "  call void @nish_write_file(i8* %0, i8* %1)",
     "  call void @nish_append_file(i8* %0, i8* %1)",
-    "  call void @nish_random_fill(%struct.nish_array* %0)",
     "  call void @nish_write(i8* %0, i32 2, i1 true)\n  call void @nish_exit(i32 1)",
     "ffi.nul:\n  call void @nish_panic(i8* %0)",
     "ffi.nul.3:\n  call void @nish_panic(i8* %0)",
@@ -1567,6 +1566,7 @@ if (SHARD === 1) {
   const quiet = [
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
     "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
+    "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
     "  call void @nish_exit(i32 %0)",
   ].filter((line) => panicOracle(define([line]), clean, null).failures.length > 0)
   check(
@@ -2097,53 +2097,49 @@ if (dealtHere("osHost")) {
     )
   }
 
-  // The limit: 65,536 bytes fill, 65,537 panic, with the same words and status
-  // under the prelude.
+  // The limit: 0 and 65,536 bytes fill, 65,537 answers `Err(22)` without a
+  // panic, under `--deny-panics`, and the same under the prelude.
   const limitExe = buildCaseIn(osDir, "os_random_limit")
+  const limitWant = "filled 0\nfilled 65536\nerr 22\n"
   if (limitExe !== null) {
-    const words = "crypto.getRandomValues: 65537 bytes asked for, and one call fills at most 65536"
     for (const [side, r] of [
       ["natively", osNative(limitExe, [])],
       ["under the prelude", runCaseUnderPrelude("os_random_limit", [])],
     ]) {
       check(
-        `os_random_limit: 65,537 bytes panic ${side}, after 65,536 filled`,
-        r.status === 1 && r.stdout === "65536 filled\n" && r.stderr.includes(words),
+        `os_random_limit: 65,537 bytes answer Err(22) ${side}, after 0 and 65,536 filled, and the program exits 0`,
+        r.status === 0 && r.stdout === limitWant,
         shown(r)
       )
     }
   }
 
-  // tryGetRandomValues: the answering twin fills 32, 0 and 65,536 bytes and
-  // answers false for 65,537, with exit 0 under `--deny-panics`.
-  const tryExe = buildCaseIn(osDir, "os_random_try")
-  const tryWant = "filled 32\ntrue\nfilled 0\nfilled 65536\nno entropy\n"
-  if (tryExe !== null) {
-    const r = osNative(tryExe, [])
-    check("os_random_try: the twin fills up to 65,536 bytes and answers false past them", r.status === 0 && r.stdout === tryWant, shown(r))
-  }
-
   // A source that fails: a helper `noGetrandomHelper` builds installs a seccomp filter
-  // that answers EPERM to `getrandom`, then execs the program. The twin's
-  // first draw answers false and the program reports it, exiting 0; the
-  // exiting builtin stops with status 1. Exit statuses and the program's own
+  // that answers EPERM to `getrandom`, then execs the program. Every non-empty
+  // draw answers `Err`: EPERM's 1 from the source, 22 past the limit before the
+  // source is asked; the empty draw asks nothing and fills. Nothing exits: the
+  // program reports each answer and exits 0. Exit statuses and the program's own
   // stdout decide, never a tool's words (docs/security/runtime.md, "Properties verified").
   const osHelper =
-    process.platform === "linux" && (tryExe !== null || randomExe !== null)
-      ? noGetrandomHelper(osDir, "os_random_try", [])
+    process.platform === "linux" && (limitExe !== null || randomExe !== null)
+      ? noGetrandomHelper(osDir, "os_random_limit", [])
       : null
   if (osHelper !== null) {
-    if (tryExe !== null) {
-      const r = spawnSync(osHelper, [tryExe], { cwd: root, encoding: "utf8" })
+    if (limitExe !== null) {
+      const r = spawnSync(osHelper, [limitExe], { cwd: root, encoding: "utf8" })
       check(
-        "os_random_try: with getrandom refused, every non-empty draw answers false and the program exits 0",
-        r.status === 0 && r.stdout === "no entropy\nfalse\nfilled 0\nno entropy\nno entropy\n",
+        "os_random_limit: with getrandom refused, every non-empty draw answers its errno and the program exits 0",
+        r.status === 0 && r.stdout === "filled 0\nerr 1\nerr 22\n",
         shown(r)
       )
     }
     if (randomExe !== null) {
       const r = spawnSync(osHelper, [randomExe, "print"], { cwd: root, encoding: "utf8" })
-      check("os_random: with getrandom refused, crypto.getRandomValues exits 1", r.status === 1, shown(r))
+      check(
+        "os_random: with getrandom refused, the 32-byte draws answer Err, the empty one fills, and the first non-empty `expect` ends the program with status 1",
+        r.status === 1 && r.stdout === "false\n0\n",
+        shown(r)
+      )
     }
   }
 
@@ -15688,10 +15684,10 @@ if (dealtHere("netStartup")) {
   // installs a seccomp filter that answers EPERM to every `getrandom` but the
   // sizes `allowed` names (16 is the Map hash seed every one draws before
   // `main`), then execs it: each route must then answer through its own
-  // failure, and the program must exit 0, where a route that went back to
-  // `crypto.getRandomValues` exits 1. Exit status and the program's own stdout
-  // decide, never a tool's words. A route removed (put back to
-  // `getRandomValues`) fails the starved check; one that fails whatever the
+  // failure, and the program must exit 0, where a route that unwrapped the
+  // `Result` `crypto.getRandomValues` answers (`.expect`) panics. Exit status
+  // and the program's own stdout decide, never a tool's words. A route removed
+  // (its draw unwrapped) fails the starved check; one that fails whatever the
   // source does fails the first.
   const starvedPrograms = [
     {
@@ -28093,7 +28089,9 @@ if (dealtHere("cliChecks")) {
         'import { Secret, secret, wipe } from "nish:secret";\n' +
           "const make = (): Result<u8[], string> => {\n" +
           "  const out: u8[] = new Array<u8>(32);\n" +
-          "  crypto.getRandomValues(out);\n" +
+          "  if (crypto.getRandomValues(out).isErr()) {\n" +
+          '    return Err("no entropy");\n' +
+          "  }\n" +
           "  return Ok(out);\n" +
           "};\n" +
           "const use = (): Result<i32, string> => {\n" +

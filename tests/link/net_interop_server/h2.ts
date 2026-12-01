@@ -156,8 +156,8 @@ export class InteropH2 {
   /** Accepts every waiting connection into a slot, each with fresh randomness. */
   acceptAll(): void {
     while (true) {
-      crypto.getRandomValues(this.randomBuffer);
-      crypto.getRandomValues(this.keyBuffer);
+      crypto.getRandomValues(this.randomBuffer).expect("no entropy");
+      crypto.getRandomValues(this.keyBuffer).expect("no entropy");
       const slot: i32 = this.server.accept(this.randomBuffer, this.keyBuffer);
       if (slot >= 0) {
         for (let k: i32 = slot * this.perSlot; k < (slot + 1) * this.perSlot; k++) {

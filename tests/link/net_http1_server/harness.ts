@@ -441,8 +441,8 @@ export class H1Loop {
         this.randomBuffer[k] = toU8(0x40 + this.accepted);
       }
       if (this.serving) {
-        crypto.getRandomValues(this.randomBuffer);
-        crypto.getRandomValues(this.keyBuffer);
+        crypto.getRandomValues(this.randomBuffer).expect("no entropy");
+        crypto.getRandomValues(this.keyBuffer).expect("no entropy");
       }
       const slot: i32 = this.secure.accept(this.randomBuffer, this.keyBuffer);
       if (slot >= 0) {
