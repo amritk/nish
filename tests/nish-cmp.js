@@ -27882,6 +27882,31 @@ const DECLARED = [
     changelog: S3_WINDOW_ANSWERS,
     why: "the HPACK Huffman functions and QpackEncoder.encodeField answer HPACK_ERR_WINDOW or QPACK_BAD_WINDOW for a window outside their buffer where the reference panics in a window-contract guard, so a constant window the reference refuses at build time now compiles and answers the code",
   })),
+  ...[
+    ["bench/httparena/main.ts", "grpc.ll"],
+    ["bench/httparena/main.ts", "static.ll"],
+    ["tests/link/httparena_entry/main.ts", "bench_httparena_server.ll"],
+    ["tests/link/httparena_entry/main.ts", "grpc.ll"],
+    ["tests/link/httparena_entry/main.ts", "net_tls_rsa_server_h3.ll"],
+    ["tests/link/httparena_entry/main.ts", "static.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares QpackEncoder.encodeField, which returns i64 (its QPACK_BAD_WINDOW answer) where the reference's returns void, and HpackCursor.reset, which returns i1 where the reference's returns void; HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  })),
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "h3.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares QpackEncoder.encodeField, which returns i64 (its QPACK_BAD_WINDOW answer) where the reference's returns void",
+  },
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "net_http2_peer.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  },
 ]
 
 /**
