@@ -1,0 +1,755 @@
+/**
+ * `nish/gfx/input` — what a `nish/gfx` game reads from its player each
+ * step: keys and the mouse as `nish/input`'s `StepInput`, and the touches,
+ * gamepads, window size and quit request beside them.
+ *
+ * Both runners feed one ring, `GFX_INPUT`: natively `runApp` turns the
+ * window's SDL events into records, and in the browser `nish/page/gfx`
+ * pushes them from DOM events. A record is `GFX_EVENT_WORDS` words,
+ * `[type, what, code, modifiers, action, x, y]`, as `nish/host/game`'s are:
+ *
+ * | type | what | code | action | x, y |
+ * | --- | --- | --- | --- | --- |
+ * | `EVENT_KEY` | a `KEY_` kind | the code point for `KEY_CHAR` | press, repeat or release | 0 |
+ * | `EVENT_MOUSE` | a `MOUSE_` button, `MOUSE_NONE` for a move | 0 | press, release or move | the pixel |
+ * | `EVENT_FOCUS` | 1 gained, 0 lost | 0 | 0 | 0 |
+ * | `EVENT_RESIZE` | 0 | 0 | 0 | the new width and height in pixels |
+ * | `EVENT_QUIT` | 0 | 0 | 0 | 0 |
+ * | `GFX_EVENT_TOUCH` | the touch's id | 0 | press, release or move | the pixel |
+ * | `GFX_EVENT_PAD` | the pad, 0 to `GFX_PADS - 1` | a `GFX_PAD_` button | press or release | 0 |
+ * | `GFX_EVENT_PAD_AXIS` | the pad | a `GFX_AXIS_` axis | 0 | the value, -32767 to 32767 |
+ * | `GFX_EVENT_PAD_CONNECTED` | the pad | 0 | press on connect, release on disconnect | 0 |
+ *
+ * `gfxReadInput` drains the ring once a step and answers a `GfxInput`. A
+ * module constant cannot hold an object, so what lasts from step to step
+ * (the keys, touches and pads down, the pointer, the size) is kept in
+ * `GFX_INPUT_STATE` and the `GfxInput` is a snapshot of it: a change a step
+ * makes to one is not kept. A record of an unknown type, or naming a pad
+ * out of range, is dropped, and so is a trailing part-record. The module is
+ * pure: no capability, no I/O, no clock.
+ */
+import { ringClear, ringFree, ringPush, ringShift, ringSize } from "nish/host/ring"
+import { StepInput } from "nish/input"
+import {
+  ACTION_MOVE,
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  EVENT_FOCUS,
+  EVENT_KEY,
+  EVENT_MOUSE,
+  EVENT_QUIT,
+  EVENT_RESIZE,
+  KEY_BACKSPACE,
+  KEY_CHAR,
+  KEY_CONTROL,
+  KEY_DELETE,
+  KEY_DOWN,
+  KEY_END,
+  KEY_ENTER,
+  KEY_ESCAPE,
+  KEY_F1,
+  KEY_HOME,
+  KEY_INSERT,
+  KEY_LEFT,
+  KEY_PAGE_DOWN,
+  KEY_PAGE_UP,
+  KEY_RIGHT,
+  KEY_SPACE,
+  KEY_TAB,
+  KEY_UNKNOWN,
+  KEY_UP,
+  MOD_ALT,
+  MOD_CTRL,
+  MOD_SHIFT,
+  MOD_SUPER,
+  MOUSE_NONE,
+  MOUSE_WHEEL_DOWN,
+  MOUSE_WHEEL_LEFT,
+  MOUSE_WHEEL_RIGHT,
+  MOUSE_WHEEL_UP,
+  KeyState,
+  TermEvent,
+} from "nish/term"
+
+/** The words of one record on `GFX_INPUT`. */
+export const GFX_EVENT_WORDS: i32 = 7
+
+/** The records `GFX_INPUT` holds at once. */
+export const GFX_INPUT_EVENTS: i32 = 256
+
+/** A record's type: a touch went down, moved or lifted. */
+export const GFX_EVENT_TOUCH: i32 = 16
+
+/** A record's type: a gamepad button went down or up. */
+export const GFX_EVENT_PAD: i32 = 17
+
+/** A record's type: a gamepad axis moved. */
+export const GFX_EVENT_PAD_AXIS: i32 = 18
+
+/** A record's type: a gamepad was connected or disconnected. */
+export const GFX_EVENT_PAD_CONNECTED: i32 = 19
+
+/** The touches `GfxInput` follows at once; a further one is not followed. */
+export const GFX_TOUCHES: i32 = 10
+
+/** The gamepads `GfxInput` follows. */
+export const GFX_PADS: i32 = 4
+
+/** The buttons a gamepad has, `GFX_PAD_SOUTH` to `GFX_PAD_DPAD_RIGHT`. */
+export const GFX_PAD_BUTTONS: i32 = 15
+
+/** The axes a gamepad has, `GFX_AXIS_LEFT_X` to `GFX_AXIS_RIGHT_TRIGGER`. */
+export const GFX_PAD_AXES: i32 = 6
+
+/** The bottom face button (A on an Xbox pad, cross on a PlayStation pad). */
+export const GFX_PAD_SOUTH: i32 = 0
+/** The right face button. */
+export const GFX_PAD_EAST: i32 = 1
+/** The left face button. */
+export const GFX_PAD_WEST: i32 = 2
+/** The top face button. */
+export const GFX_PAD_NORTH: i32 = 3
+/** The back or select button. */
+export const GFX_PAD_BACK: i32 = 4
+/** The guide or home button. */
+export const GFX_PAD_GUIDE: i32 = 5
+/** The start button. */
+export const GFX_PAD_START: i32 = 6
+/** The left stick, pressed. */
+export const GFX_PAD_LEFT_STICK: i32 = 7
+/** The right stick, pressed. */
+export const GFX_PAD_RIGHT_STICK: i32 = 8
+/** The left shoulder button. */
+export const GFX_PAD_LEFT_SHOULDER: i32 = 9
+/** The right shoulder button. */
+export const GFX_PAD_RIGHT_SHOULDER: i32 = 10
+/** The d-pad's up. */
+export const GFX_PAD_DPAD_UP: i32 = 11
+/** The d-pad's down. */
+export const GFX_PAD_DPAD_DOWN: i32 = 12
+/** The d-pad's left. */
+export const GFX_PAD_DPAD_LEFT: i32 = 13
+/** The d-pad's right. */
+export const GFX_PAD_DPAD_RIGHT: i32 = 14
+
+/** The left stick's x axis, -1 left to 1 right. */
+export const GFX_AXIS_LEFT_X: i32 = 0
+/** The left stick's y axis, -1 up to 1 down. */
+export const GFX_AXIS_LEFT_Y: i32 = 1
+/** The right stick's x axis. */
+export const GFX_AXIS_RIGHT_X: i32 = 2
+/** The right stick's y axis. */
+export const GFX_AXIS_RIGHT_Y: i32 = 3
+/** The left trigger, 0 to 1. */
+export const GFX_AXIS_LEFT_TRIGGER: i32 = 4
+/** The right trigger, 0 to 1. */
+export const GFX_AXIS_RIGHT_TRIGGER: i32 = 5
+
+/** The input records the runner pushed since the last step: a `nish/host/ring`. */
+export const GFX_INPUT = new Int32Array(2 + 7 * 256)
+
+/** The keys `GFX_INPUT_STATE` keeps down at once; a further press is not kept. */
+export const GFX_HELD_KEYS: i32 = 32
+
+// GFX_INPUT_STATE's slots: the pointer, the size and the quit request, then
+// the keys down (a count and `termKeyId`s), then each touch's [down, id, x, y],
+// then each pad's [connected, buttons, six raw axes].
+const GFX_STATE_MOUSE_X: i32 = 0
+const GFX_STATE_MOUSE_Y: i32 = 1
+const GFX_STATE_WIDTH: i32 = 2
+const GFX_STATE_HEIGHT: i32 = 3
+const GFX_STATE_QUIT: i32 = 4
+const GFX_STATE_HELD: i32 = 5
+const GFX_STATE_TOUCHES: i32 = 38 // 6 + GFX_HELD_KEYS
+const GFX_STATE_PADS: i32 = 78 // GFX_STATE_TOUCHES + 4 * GFX_TOUCHES
+
+/** What lasts from one step's input to the next, which `gfxReadInput` reads and writes back. */
+export const GFX_INPUT_STATE = new Int32Array(110) // GFX_STATE_PADS + 8 * GFX_PADS
+
+// The pads' raw axes while a step's records apply, as the records gave them:
+// eight words a pad, the axes from the third, as in GFX_INPUT_STATE.
+const GFX_PAD_RAW = new Int32Array(32)
+
+/** One touch `GfxInput` follows. */
+export class GfxTouch {
+  /** The runner's id for it, stable from press to release. */
+  id: i32
+  /** Whether it is down. */
+  down: boolean
+  /** Its pixel's x. */
+  x: i32
+  /** Its pixel's y. */
+  y: i32
+
+  /** A touch slot that is not down. */
+  constructor() {
+    this.id = 0
+    this.down = false
+    this.x = 0
+    this.y = 0
+  }
+}
+
+/** One gamepad's state. */
+export class GfxPad {
+  /** Whether it is connected. */
+  connected: boolean
+  /** Which buttons are down: bit `b` for `GFX_PAD_` button `b`. */
+  buttons: i32
+  /** Each axis, -1 to 1 (a trigger 0 to 1), by its `GFX_AXIS_` index. */
+  axes: f64[]
+
+  /** A pad that is not connected. */
+  constructor() {
+    this.connected = false
+    this.buttons = 0
+    this.axes = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  }
+
+  /**
+   * Whether a button is down.
+   *
+   * @param button a `GFX_PAD_` button
+   * @returns true while it is held; false for a button out of range
+   */
+  isDown(button: i32): boolean {
+    if (button < 0 || button >= GFX_PAD_BUTTONS) {
+      return false
+    }
+    return (this.buttons & (1 << button)) !== 0
+  }
+
+  /**
+   * An axis's value.
+   *
+   * @param axis a `GFX_AXIS_` axis
+   * @returns -1 to 1, a trigger 0 to 1; 0 for an axis out of range
+   */
+  axis(axis: i32): f64 {
+    if (axis < 0 || axis >= toI32(this.axes.length)) {
+      return 0.0
+    }
+    return this.axes[axis]
+  }
+}
+
+/** What one step of a `nish/gfx` game reads from its player. */
+export class GfxInput {
+  /** The key and mouse events since the last step, and the keys held, as `nish/input`'s. */
+  readonly step: StepInput
+  /** The touches, `GFX_TOUCHES` slots; a slot whose `down` is false is free. */
+  readonly touches: GfxTouch[]
+  /** The gamepads, `GFX_PADS` of them. */
+  readonly pads: GfxPad[]
+  /** The pointer's last pixel. */
+  mouseX: i32
+  /** The pointer's last pixel. */
+  mouseY: i32
+  /** The window's width in pixels, after the last resize; 0 until one. */
+  width: i32
+  /** The window's height in pixels, after the last resize; 0 until one. */
+  height: i32
+  /** Whether the window was asked to close. */
+  quit: boolean
+
+  /** An input with nothing down. */
+  constructor() {
+    this.step = new StepInput(new KeyState())
+    this.touches = []
+    for (let i: i32 = 0; i < GFX_TOUCHES; i++) {
+      this.touches.push(new GfxTouch())
+    }
+    this.pads = []
+    for (let i: i32 = 0; i < GFX_PADS; i++) {
+      this.pads.push(new GfxPad())
+    }
+    this.mouseX = 0
+    this.mouseY = 0
+    this.width = 0
+    this.height = 0
+    this.quit = false
+  }
+
+  /**
+   * Whether a key is down.
+   *
+   * @param key the key's `KEY_` kind
+   * @param code the code point for `KEY_CHAR`, ignored for the other kinds
+   * @returns true from the key's press until its release or a loss of focus
+   */
+  isDown(key: i32, code: i32): boolean {
+    return this.step.isDown(key, code)
+  }
+
+  /**
+   * A gamepad, by index: the form a program held to no panic reads.
+   *
+   * @param index 0 to `GFX_PADS - 1`
+   * @returns the pad, or null for an index out of range
+   */
+  pad(index: i32): GfxPad | null {
+    if (index < 0 || index >= toI32(this.pads.length)) {
+      return null
+    }
+    return this.pads[index]
+  }
+
+  /**
+   * A touch slot, by index: the form a program held to no panic reads.
+   *
+   * @param index 0 to `GFX_TOUCHES - 1`
+   * @returns the slot, down or free, or null for an index out of range
+   */
+  touch(index: i32): GfxTouch | null {
+    if (index < 0 || index >= toI32(this.touches.length)) {
+      return null
+    }
+    return this.touches[index]
+  }
+
+  /**
+   * How many touches are down.
+   *
+   * @returns 0 to `GFX_TOUCHES`
+   */
+  touchCount(): i32 {
+    let n: i32 = 0
+    for (let i: i32 = 0; i < toI32(this.touches.length); i++) {
+      if (this.touches[i].down) {
+        n++
+      }
+    }
+    return n
+  }
+}
+
+/**
+ * Pushes one record onto `GFX_INPUT`, whole or not at all.
+ *
+ * @param type the record's type
+ * @param what its second word
+ * @param code its third word
+ * @param modifiers its `MOD_` bits
+ * @param action its `ACTION_`
+ * @param x its sixth word
+ * @param y its seventh word
+ * @returns false when the ring had no room, which drops the record
+ */
+export const gfxPushInput = (
+  type: i32,
+  what: i32,
+  code: i32,
+  modifiers: i32,
+  action: i32,
+  x: i32,
+  y: i32
+): boolean => {
+  if (ringFree(GFX_INPUT) < GFX_EVENT_WORDS) {
+    return false
+  }
+  ringPush(GFX_INPUT, type)
+  ringPush(GFX_INPUT, what)
+  ringPush(GFX_INPUT, code)
+  ringPush(GFX_INPUT, modifiers)
+  ringPush(GFX_INPUT, action)
+  ringPush(GFX_INPUT, x)
+  ringPush(GFX_INPUT, y)
+  return true
+}
+
+/** Applies a touch record to `input`'s slots. */
+const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
+  let free: i32 = -1
+  for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
+    const t = input.touches[i]
+    if (t.down && t.id === id) {
+      if (action === ACTION_RELEASE) {
+        t.down = false
+      }
+      t.x = x
+      t.y = y
+      return
+    }
+    if (!t.down && free < 0) {
+      free = i
+    }
+  }
+  if (action === ACTION_PRESS && free >= 0 && free < toI32(input.touches.length)) {
+    const t = input.touches[free]
+    t.id = id
+    t.down = true
+    t.x = x
+    t.y = y
+  }
+}
+
+/** An axis's raw value as -1 to 1. */
+const gfxAxisOf = (raw: i32): f64 => {
+  const v = toF64(raw) / 32767.0
+  return v < -1.0 ? -1.0 : v > 1.0 ? 1.0 : v
+}
+
+/** Applies a gamepad record to `input`'s pads; one naming a pad out of range is dropped. */
+const gfxPad = (input: GfxInput, type: i32, pad: i32, code: i32, action: i32, x: i32): void => {
+  if (pad < 0 || pad >= GFX_PADS || pad >= toI32(input.pads.length)) {
+    return
+  }
+  const base: i32 = 8 * pad + 2
+  const p = input.pads[pad]
+  if (type === GFX_EVENT_PAD_CONNECTED) {
+    p.connected = action === ACTION_PRESS
+    p.buttons = 0
+    for (let i: i32 = 0; i < toI32(p.axes.length); i++) {
+      p.axes[i] = 0.0
+    }
+    for (let a: i32 = 0; a < 6; a++) {
+      GFX_PAD_RAW[base + a] = 0
+    }
+    return
+  }
+  if (type === GFX_EVENT_PAD) {
+    if (code < 0 || code >= GFX_PAD_BUTTONS) {
+      return
+    }
+    p.buttons = action === ACTION_RELEASE ? p.buttons & ~(1 << code) : p.buttons | (1 << code)
+    return
+  }
+  if (code >= 0 && code < GFX_PAD_AXES && code < toI32(p.axes.length)) {
+    p.axes[code] = gfxAxisOf(x)
+    GFX_PAD_RAW[base + code] = x
+  }
+}
+
+/** Loads `GFX_INPUT_STATE` into a fresh `GfxInput`, and the pads' raw axes into `GFX_PAD_RAW`. */
+const gfxLoadInput = (): GfxInput => {
+  const input = new GfxInput()
+  input.mouseX = GFX_INPUT_STATE[GFX_STATE_MOUSE_X]
+  input.mouseY = GFX_INPUT_STATE[GFX_STATE_MOUSE_Y]
+  input.width = GFX_INPUT_STATE[GFX_STATE_WIDTH]
+  input.height = GFX_INPUT_STATE[GFX_STATE_HEIGHT]
+  input.quit = GFX_INPUT_STATE[GFX_STATE_QUIT] !== 0
+  const keys = input.step.keys
+  keys.releasesAreSynthetic = false
+  keys.quitOnCtrlC = false
+  // The keys down come back as presses, which put them in the fresh key state.
+  const held: i32 = GFX_INPUT_STATE[GFX_STATE_HELD]
+  const presses: TermEvent[] = []
+  for (let i: i32 = 0; i < held && i < GFX_HELD_KEYS; i++) {
+    const id = GFX_INPUT_STATE[GFX_STATE_HELD + 1 + i]
+    const e = new TermEvent(EVENT_KEY)
+    e.key = id >> 21
+    e.code = id & 2097151
+    e.action = ACTION_PRESS
+    presses.push(e)
+  }
+  keys.apply(presses, toF64(0))
+  for (let i: i32 = 0; i < GFX_TOUCHES && i < toI32(input.touches.length); i++) {
+    const t = input.touches[i]
+    const at: i32 = GFX_STATE_TOUCHES + 4 * i
+    t.down = GFX_INPUT_STATE[at] !== 0
+    t.id = GFX_INPUT_STATE[at + 1]
+    t.x = GFX_INPUT_STATE[at + 2]
+    t.y = GFX_INPUT_STATE[at + 3]
+  }
+  for (let i: i32 = 0; i < 32; i++) {
+    GFX_PAD_RAW[i] = GFX_INPUT_STATE[GFX_STATE_PADS + i]
+  }
+  for (let i: i32 = 0; i < GFX_PADS && i < toI32(input.pads.length); i++) {
+    const p = input.pads[i]
+    const at: i32 = GFX_STATE_PADS + 8 * i
+    p.connected = GFX_INPUT_STATE[at] !== 0
+    p.buttons = GFX_INPUT_STATE[at + 1]
+    for (let a: i32 = 0; a < GFX_PAD_AXES && a < toI32(p.axes.length); a++) {
+      p.axes[a] = gfxAxisOf(GFX_INPUT_STATE[at + 2 + a])
+    }
+  }
+  return input
+}
+
+/** Writes what lasts of `input` back to `GFX_INPUT_STATE`, the pads' raw axes from `GFX_PAD_RAW`. */
+const gfxSaveInput = (input: GfxInput): void => {
+  GFX_INPUT_STATE[GFX_STATE_MOUSE_X] = input.mouseX
+  GFX_INPUT_STATE[GFX_STATE_MOUSE_Y] = input.mouseY
+  GFX_INPUT_STATE[GFX_STATE_WIDTH] = input.width
+  GFX_INPUT_STATE[GFX_STATE_HEIGHT] = input.height
+  GFX_INPUT_STATE[GFX_STATE_QUIT] = input.quit ? 1 : 0
+  const down = input.step.keys.downKeys
+  let n: i32 = 0
+  for (let i: i32 = 0; i < toI32(down.length) && i < GFX_HELD_KEYS; i++) {
+    GFX_INPUT_STATE[GFX_STATE_HELD + 1 + i] = down[i]
+    n = i + 1
+  }
+  GFX_INPUT_STATE[GFX_STATE_HELD] = n
+  for (let i: i32 = 0; i < GFX_TOUCHES && i < toI32(input.touches.length); i++) {
+    const t = input.touches[i]
+    const at: i32 = GFX_STATE_TOUCHES + 4 * i
+    GFX_INPUT_STATE[at] = t.down ? 1 : 0
+    GFX_INPUT_STATE[at + 1] = t.id
+    GFX_INPUT_STATE[at + 2] = t.x
+    GFX_INPUT_STATE[at + 3] = t.y
+  }
+  for (let i: i32 = 0; i < GFX_PADS && i < toI32(input.pads.length); i++) {
+    const p = input.pads[i]
+    const at: i32 = GFX_STATE_PADS + 8 * i
+    GFX_INPUT_STATE[at] = p.connected ? 1 : 0
+    GFX_INPUT_STATE[at + 1] = p.buttons
+  }
+  for (let i: i32 = 0; i < GFX_PADS; i++) {
+    for (let a: i32 = 2; a < 8; a++) {
+      const k: i32 = 8 * i + a
+      GFX_INPUT_STATE[GFX_STATE_PADS + k] = GFX_PAD_RAW[k]
+    }
+  }
+}
+
+/**
+ * Reads this step's input: drains `GFX_INPUT` and answers what it leaves.
+ * Key, mouse and focus records become `step.events`; the rest move the
+ * touches, pads, size and quit request. The runner sends real key releases,
+ * so a key is down from its press until its release or a loss of focus, and
+ * Ctrl-C is an ordinary key. Call it once a step: a second call finds the
+ * ring empty and answers no events.
+ *
+ * @returns the step's input, a snapshot of what lasts between steps
+ */
+export const gfxReadInput = (): GfxInput => {
+  const input = gfxLoadInput()
+  const read: TermEvent[] = []
+  while (ringSize(GFX_INPUT) >= GFX_EVENT_WORDS) {
+    const type: i32 = ringShift(GFX_INPUT)
+    const what: i32 = ringShift(GFX_INPUT)
+    const code: i32 = ringShift(GFX_INPUT)
+    const modifiers: i32 = ringShift(GFX_INPUT)
+    const action: i32 = ringShift(GFX_INPUT)
+    const x: i32 = ringShift(GFX_INPUT)
+    const y: i32 = ringShift(GFX_INPUT)
+    if (type === EVENT_KEY) {
+      const e = new TermEvent(type)
+      e.key = what
+      e.code = code
+      e.modifiers = modifiers
+      e.action = action
+      read.push(e)
+    } else if (type === EVENT_MOUSE) {
+      const e = new TermEvent(type)
+      e.button = what
+      e.modifiers = modifiers
+      e.action = action
+      e.x = x
+      e.y = y
+      e.px = x
+      e.py = y
+      input.mouseX = x
+      input.mouseY = y
+      read.push(e)
+    } else if (type === EVENT_FOCUS) {
+      const e = new TermEvent(type)
+      e.gained = what !== 0
+      read.push(e)
+    } else if (type === EVENT_RESIZE) {
+      input.width = x
+      input.height = y
+    } else if (type === EVENT_QUIT) {
+      input.quit = true
+    } else if (type === GFX_EVENT_TOUCH) {
+      gfxTouch(input, what, action, x, y)
+    } else if (type === GFX_EVENT_PAD || type === GFX_EVENT_PAD_AXIS || type === GFX_EVENT_PAD_CONNECTED) {
+      gfxPad(input, type, what, code, action, x)
+    }
+  }
+  if (ringSize(GFX_INPUT) > 0) {
+    ringClear(GFX_INPUT)
+  }
+  input.step.events = input.step.keys.apply(read, toF64(0))
+  gfxSaveInput(input)
+  return input
+}
+
+/** The words of a window event `gfxPushWindowEvent` reads, as `nishgfx_event_read` writes them. */
+export const GFX_WINDOW_EVENT_WORDS: i32 = 10
+
+/** What `gfxPushWindowEvent` answers for an event it pushed. */
+export const GFX_WINDOW_PUSHED: i32 = 1
+/** What `gfxPushWindowEvent` answers for a close request, which it pushed. */
+export const GFX_WINDOW_QUIT: i32 = 2
+/** What `gfxPushWindowEvent` answers for a resize, which it pushed. */
+export const GFX_WINDOW_RESIZED: i32 = 3
+
+// SDL's keycodes for the keys `nish/term` names: a printable key is its
+// lower-case code point, the others its scancode with this bit set.
+const SDLK_SCANCODE: i32 = 0x40000000
+
+/**
+ * The `nish/term` kind of an SDL keycode: `KEY_CHAR` for a printable one,
+ * whose code point `gfxSdlChar` gives.
+ */
+const gfxSdlKey = (key: i32): i32 => {
+  if (key === 13) {
+    return KEY_ENTER
+  }
+  if (key === 27) {
+    return KEY_ESCAPE
+  }
+  if (key === 8) {
+    return KEY_BACKSPACE
+  }
+  if (key === 9) {
+    return KEY_TAB
+  }
+  if (key === 32) {
+    return KEY_SPACE
+  }
+  if (key === 127) {
+    return KEY_DELETE
+  }
+  if (key > 32 && key < 127) {
+    return KEY_CHAR
+  }
+  if (key < SDLK_SCANCODE) {
+    return KEY_UNKNOWN
+  }
+  const scan: i32 = key - SDLK_SCANCODE
+  if (scan >= 0x3a && scan <= 0x45) {
+    const f: i32 = scan - 0x3a
+    return KEY_F1 + f
+  }
+  if (scan === 0x49) {
+    return KEY_INSERT
+  }
+  if (scan === 0x4a) {
+    return KEY_HOME
+  }
+  if (scan === 0x4b) {
+    return KEY_PAGE_UP
+  }
+  if (scan === 0x4d) {
+    return KEY_END
+  }
+  if (scan === 0x4e) {
+    return KEY_PAGE_DOWN
+  }
+  if (scan === 0x4f) {
+    return KEY_RIGHT
+  }
+  if (scan === 0x50) {
+    return KEY_LEFT
+  }
+  if (scan === 0x51) {
+    return KEY_DOWN
+  }
+  if (scan === 0x52) {
+    return KEY_UP
+  }
+  if (scan === 0xe0 || scan === 0xe4) {
+    return KEY_CONTROL
+  }
+  return KEY_UNKNOWN
+}
+
+/** The `MOD_` bits of SDL_Keymod bits: shift, control, alt and GUI. */
+const gfxSdlMods = (mods: i32): i32 => {
+  let out: i32 = 0
+  if ((mods & 0x0003) !== 0) {
+    out = out | MOD_SHIFT
+  }
+  if ((mods & 0x00c0) !== 0) {
+    out = out | MOD_CTRL
+  }
+  if ((mods & 0x0300) !== 0) {
+    out = out | MOD_ALT
+  }
+  if ((mods & 0x0c00) !== 0) {
+    out = out | MOD_SUPER
+  }
+  return out
+}
+
+/** The code point of a printable SDL keycode, upper case for a letter with shift held. */
+const gfxSdlChar = (key: i32, mods: i32): i32 => {
+  if (key >= 97 && key <= 122 && (mods & MOD_SHIFT) !== 0) {
+    return key - 32
+  }
+  return key
+}
+
+/** The wheel button a delta of `dx`, `dy` turns, or `MOUSE_NONE` for none. */
+const gfxWheel = (dx: i32, dy: i32): i32 => {
+  if (dy > 0) {
+    return MOUSE_WHEEL_UP
+  }
+  if (dy < 0) {
+    return MOUSE_WHEEL_DOWN
+  }
+  if (dx > 0) {
+    return MOUSE_WHEEL_RIGHT
+  }
+  if (dx < 0) {
+    return MOUSE_WHEEL_LEFT
+  }
+  return MOUSE_NONE
+}
+
+/**
+ * Pushes one native window event onto `GFX_INPUT` as its record: what
+ * `runApp` does with each event the window queues. The event is
+ * `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
+ * key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
+ * keycode and a gamepad's button and axis SDL's, which `GFX_PAD_` and
+ * `GFX_AXIS_` number alike.
+ *
+ * @param event the event's words
+ * @returns 0 for an event of no record (a kind it does not know, a wheel
+ * that did not turn, a short `event`) or a full ring, else
+ * `GFX_WINDOW_QUIT`, `GFX_WINDOW_RESIZED` or `GFX_WINDOW_PUSHED`
+ */
+export const gfxPushWindowEvent = (event: i32[]): i32 => {
+  if (toI32(event.length) < GFX_WINDOW_EVENT_WORDS) {
+    return 0
+  }
+  const kind: i32 = event[0]
+  const key: i32 = event[1]
+  const button: i32 = event[2]
+  const mods: i32 = gfxSdlMods(event[3])
+  const x: i32 = event[4]
+  const y: i32 = event[5]
+  let pushed = false
+  if (kind === 1) {
+    return gfxPushInput(EVENT_QUIT, 0, 0, 0, 0, 0, 0) ? GFX_WINDOW_QUIT : 0
+  } else if (kind === 2 || kind === 3) {
+    const what = gfxSdlKey(key)
+    const code: i32 = what === KEY_CHAR ? gfxSdlChar(key, mods) : 0
+    pushed = gfxPushInput(EVENT_KEY, what, code, mods, kind === 2 ? ACTION_PRESS : ACTION_RELEASE, 0, 0)
+  } else if (kind === 4) {
+    pushed = gfxPushInput(EVENT_MOUSE, MOUSE_NONE, 0, 0, ACTION_MOVE, x, y)
+  } else if (kind === 5 || kind === 6) {
+    pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, kind === 5 ? ACTION_PRESS : ACTION_RELEASE, x, y)
+  } else if (kind === 7) {
+    const wheel = gfxWheel(event[6], event[7])
+    pushed = wheel !== MOUSE_NONE && gfxPushInput(EVENT_MOUSE, wheel, 0, 0, ACTION_PRESS, x, y)
+  } else if (kind === 8) {
+    return gfxPushInput(EVENT_RESIZE, 0, 0, 0, 0, event[8], event[9]) ? GFX_WINDOW_RESIZED : 0
+  } else if (kind >= 9 && kind <= 11) {
+    let action: i32 = ACTION_MOVE
+    if (kind === 9) {
+      action = ACTION_PRESS
+    } else if (kind === 10) {
+      action = ACTION_RELEASE
+    }
+    pushed = gfxPushInput(GFX_EVENT_TOUCH, button, 0, 0, action, x, y)
+  } else if (kind === 12 || kind === 13) {
+    pushed = gfxPushInput(GFX_EVENT_PAD, key, button, 0, kind === 12 ? ACTION_PRESS : ACTION_RELEASE, 0, 0)
+  } else if (kind === 14) {
+    pushed = gfxPushInput(GFX_EVENT_PAD_AXIS, key, button, 0, 0, event[6], 0)
+  } else if (kind === 15) {
+    pushed = gfxPushInput(
+      GFX_EVENT_PAD_CONNECTED,
+      key,
+      0,
+      0,
+      button === 0 ? ACTION_PRESS : ACTION_RELEASE,
+      0,
+      0
+    )
+  }
+  return pushed ? GFX_WINDOW_PUSHED : 0
+}

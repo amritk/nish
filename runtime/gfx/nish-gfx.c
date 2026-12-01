@@ -106,6 +106,9 @@ struct NishGfxWindow {
   SDL_Window *window;
   NishGfxEvent events[NISHGFX_EVENT_RING];
   uint32_t head, count, dropped;
+  bool gamepads; /* whether SDL_INIT_GAMEPAD came up, and so is quit on release */
+  SDL_Gamepad *pads[NISHGFX_PADS];
+  SDL_JoystickID pad_ids[NISHGFX_PADS];
 };
 
 struct NishGfxSurface {
@@ -285,14 +288,28 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     return NULL;
   }
+  /* A machine with no gamepad support still gets its window. */
+  w->gamepads = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
   return w;
 }
 
 void nishgfx_window_release(NishGfxWindow *w) {
   if (w == NULL) return;
+  for (int i = 0; i < NISHGFX_PADS; i++) {
+    if (w->pads[i] != NULL) SDL_CloseGamepad(w->pads[i]);
+  }
+  if (w->gamepads) SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
   SDL_DestroyWindow(w->window);
   free(w);
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
+}
+
+/* The slot a gamepad's joystick id is open in, or -1. */
+static int pad_slot(const NishGfxWindow *w, SDL_JoystickID id) {
+  for (int i = 0; i < NISHGFX_PADS; i++) {
+    if (w->pads[i] != NULL && w->pad_ids[i] == id) return i;
+  }
+  return -1;
 }
 
 static void event_push(NishGfxWindow *w, const NishGfxEvent *e) {
@@ -304,11 +321,11 @@ static void event_push(NishGfxWindow *w, const NishGfxEvent *e) {
   w->count++;
 }
 
-uint32_t nishgfx_events_poll(NishGfxWindow *w) {
-  if (w == NULL) return 0;
-  uint32_t queued = 0;
-  SDL_Event ev;
-  while (SDL_PollEvent(&ev)) {
+/* Copies one SDL event into the ring as a NishGfxEvent, when it is one the
+ * shim reports; answers whether it was queued. */
+static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
+  const SDL_Event ev = *evp;
+  {
     NishGfxEvent e;
     memset(&e, 0, sizeof e);
     switch (ev.type) {
@@ -348,13 +365,126 @@ uint32_t nishgfx_events_poll(NishGfxWindow *w) {
       e.width = ev.window.data1 > 0 ? (uint32_t)ev.window.data1 : 0;
       e.height = ev.window.data2 > 0 ? (uint32_t)ev.window.data2 : 0;
       break;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_MOTION: {
+      int pw = 0, ph = 0;
+      if (!SDL_GetWindowSizeInPixels(w->window, &pw, &ph)) return false;
+      e.kind = ev.type == SDL_EVENT_FINGER_DOWN ? NISHGFX_EVENT_TOUCH_DOWN
+               : ev.type == SDL_EVENT_FINGER_UP ? NISHGFX_EVENT_TOUCH_UP
+                                                : NISHGFX_EVENT_TOUCH_MOVE;
+      e.button = (uint32_t)(ev.tfinger.fingerID & 0x7fffffff);
+      e.x = ev.tfinger.x * (float)pw;
+      e.y = ev.tfinger.y * (float)ph;
+      e.dx = ev.tfinger.dx * (float)pw;
+      e.dy = ev.tfinger.dy * (float)ph;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_ADDED: {
+      if (pad_slot(w, ev.gdevice.which) >= 0) return false;
+      int slot = -1;
+      for (int i = 0; i < NISHGFX_PADS && slot < 0; i++) {
+        if (w->pads[i] == NULL) slot = i;
+      }
+      if (slot < 0) return false;
+      w->pads[slot] = SDL_OpenGamepad(ev.gdevice.which);
+      if (w->pads[slot] == NULL) return false;
+      w->pad_ids[slot] = ev.gdevice.which;
+      e.kind = NISHGFX_EVENT_PAD_CONNECTED;
+      e.key = (uint32_t)slot;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_REMOVED: {
+      int slot = pad_slot(w, ev.gdevice.which);
+      if (slot < 0) return false;
+      SDL_CloseGamepad(w->pads[slot]);
+      w->pads[slot] = NULL;
+      e.kind = NISHGFX_EVENT_PAD_CONNECTED;
+      e.key = (uint32_t)slot;
+      e.button = 1;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+      int slot = pad_slot(w, ev.gbutton.which);
+      if (slot < 0) return false;
+      e.kind = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? NISHGFX_EVENT_PAD_DOWN : NISHGFX_EVENT_PAD_UP;
+      e.key = (uint32_t)slot;
+      e.button = ev.gbutton.button;
+      break;
+    }
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+      int slot = pad_slot(w, ev.gaxis.which);
+      if (slot < 0) return false;
+      e.kind = NISHGFX_EVENT_PAD_AXIS;
+      e.key = (uint32_t)slot;
+      e.button = ev.gaxis.axis;
+      e.dx = (float)ev.gaxis.value;
+      break;
+    }
     default:
-      continue;
+      return false;
     }
     event_push(w, &e);
-    queued++;
+    return true;
+  }
+}
+
+uint32_t nishgfx_events_poll(NishGfxWindow *w) {
+  if (w == NULL) return 0;
+  uint32_t queued = 0;
+  SDL_Event ev;
+  while (SDL_PollEvent(&ev)) {
+    if (event_take(w, &ev)) queued++;
   }
   return queued;
+}
+
+uint32_t nishgfx_events_wait(NishGfxWindow *w, int32_t timeout_ms) {
+  if (w == NULL) return 0;
+  uint32_t queued = 0;
+  SDL_Event ev;
+  if (SDL_WaitEventTimeout(&ev, timeout_ms < 0 ? -1 : timeout_ms) && event_take(w, &ev)) queued++;
+  return queued + nishgfx_events_poll(w);
+}
+
+/* A float rounded to the nearest int32, saturating; NaN is 0. */
+static int32_t round_i32(float v) {
+  if (!(v == v)) return 0;
+  if (v >= 2147483520.0f) return INT32_MAX;
+  if (v <= -2147483648.0f) return INT32_MIN;
+  return (int32_t)(v < 0 ? v - 0.5f : v + 0.5f);
+}
+
+int32_t nishgfx_event_read(NishGfxWindow *w, int32_t *out, size_t n) {
+  if (out == NULL || n < NISHGFX_EVENT_WORDS) return -1;
+  NishGfxEvent e;
+  uint32_t kind = nishgfx_event_next(w, &e);
+  out[0] = (int32_t)e.kind;
+  out[1] = (int32_t)(e.key & 0x7fffffff);
+  out[2] = (int32_t)(e.button & 0x7fffffff);
+  out[3] = (int32_t)(e.modifiers & 0xffff);
+  out[4] = round_i32(e.x);
+  out[5] = round_i32(e.y);
+  out[6] = round_i32(e.dx);
+  out[7] = round_i32(e.dy);
+  out[8] = (int32_t)(e.width & 0x7fffffff);
+  out[9] = (int32_t)(e.height & 0x7fffffff);
+  return (int32_t)kind;
+}
+
+int32_t nishgfx_window_set_fullscreen(NishGfxWindow *w, int32_t on) {
+  if (w == NULL) return -1;
+  return SDL_SetWindowFullscreen(w->window, on != 0) ? 0 : -1;
+}
+
+uint32_t nishgfx_display_refresh_millihz(NishGfxWindow *w) {
+  if (w == NULL) return 0;
+  SDL_DisplayID d = SDL_GetDisplayForWindow(w->window);
+  if (d == 0) return 0;
+  const SDL_DisplayMode *m = SDL_GetCurrentDisplayMode(d);
+  if (m == NULL || !(m->refresh_rate > 0.0f) || m->refresh_rate > 4000.0f) return 0;
+  return (uint32_t)(m->refresh_rate * 1000.0f + 0.5f);
 }
 
 uint32_t nishgfx_event_next(NishGfxWindow *w, NishGfxEvent *out) {

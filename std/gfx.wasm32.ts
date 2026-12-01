@@ -1,0 +1,199 @@
+/**
+ * `nish/gfx` in the browser: what a wasm32 build compiles in place of
+ * `std/gfx.ts` (the two export the same names and signatures,
+ * `src/module-twins.ts`). The page runs the loop, not the module: `runApp`
+ * stores the settings in `GFX_APP` and returns, and `nish/page/gfx`
+ * (`runtime/page-gfx.mjs`) reads them once `main` returns, then calls the
+ * `step`, `update` and `draw` exports by name each frame on the clock of
+ * `nish/gfx/clock`, and draws what `draw` left in `nish/gfx/sprite`'s and
+ * `nish/gfx/framebuffer`'s storage with the page's WebGPU. No function
+ * reference crosses to the page, which is why the hooks must be exported.
+ * `runFrame` and `appScheduler` are here too, so a test steps the same frame
+ * on either target.
+ */
+
+import {
+  FrameScheduler,
+  GFX_APP,
+  GFX_APP_FRAMES_IN_FLIGHT,
+  GFX_APP_FULLSCREEN,
+  GFX_APP_HEIGHT,
+  GFX_APP_MAX_STEPS,
+  GFX_APP_MODE,
+  GFX_APP_STARTED,
+  GFX_APP_STEPS_PER_SECOND,
+  GFX_APP_WIDTH,
+  GFX_MAX_STEPS_PER_FRAME,
+  GFX_RUN_CONTINUOUS,
+  GFX_RUN_WAIT_EVENTS,
+} from "nish/gfx/clock"
+import { gfxBeginFrame } from "nish/gfx/sprite"
+
+/** A hook that takes nothing: `step`. */
+export type GfxHook = () => void
+
+/** A hook that takes a frame's time or position: `update(dt)` and `draw(alpha)`. */
+export type GfxFrameHook = (t: f64) => void
+
+/** The most frames the GPU may have in flight. */
+export const GFX_MAX_FRAMES_IN_FLIGHT: i32 = 3
+
+/** What `runApp` answers when no GPU adapter answers: the exit status a test reads as a skip. */
+export const GFX_EXIT_NO_ADAPTER: i32 = 77
+
+// Where a counter the loop keeps stops: it saturates rather than wraps.
+const GFX_MAX_COUNT: i32 = 2147483647
+
+/**
+ * A game: its hooks and settings, which `runApp` runs. Every field but
+ * `draw` has a default; set them one by one after `new App(draw)`.
+ */
+export class App {
+  /** The fixed steps a second, 1 to 10000: 60 by default. */
+  stepsPerSecond: f64
+  /** The window's title. */
+  title: string
+  /** Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. */
+  fakeFrameMs: f64
+  /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
+  pixels: u8[]
+  /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
+  draw: GfxFrameHook
+  /** Called `stepsPerSecond` times a second, or never when null. */
+  step: GfxHook | null
+  /** Called once a frame before `draw`, with the frame's time in seconds, or never when null. */
+  update: GfxFrameHook | null
+  /** The most steps one frame runs: 8 by default. */
+  maxStepsPerFrame: i32
+  /** The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. */
+  framesInFlight: i32
+  /** `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. */
+  mode: i32
+  /** The window's width in pixels: 960 by default. */
+  width: i32
+  /** The window's height in pixels: 540 by default. */
+  height: i32
+  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts. */
+  frames: i32
+  /** The frames drawn so far. */
+  framesDrawn: i32
+  /** The steps run so far. */
+  stepsRun: i32
+  /** The turns that drew nothing and waited, under `GFX_RUN_WAIT_EVENTS`. */
+  waits: i32
+  /** Whether the window fills its display. */
+  fullscreen: boolean
+  /** Whether a frame waits for the display's refresh: true by default. */
+  vsync: boolean
+  /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
+  offscreen: boolean
+
+  /**
+   * A game of one hook, `draw`, with every setting at its default.
+   *
+   * @param draw called once a frame with the step fraction
+   */
+  constructor(draw: GfxFrameHook) {
+    this.draw = draw
+    this.step = null
+    this.update = null
+    this.stepsPerSecond = 60.0
+    this.maxStepsPerFrame = GFX_MAX_STEPS_PER_FRAME
+    this.framesInFlight = 2
+    this.mode = GFX_RUN_CONTINUOUS
+    this.title = "nish"
+    this.width = 960
+    this.height = 540
+    this.fullscreen = false
+    this.vsync = true
+    this.offscreen = false
+    this.frames = 0
+    this.fakeFrameMs = 0.0
+    this.pixels = []
+    this.framesDrawn = 0
+    this.stepsRun = 0
+    this.waits = 0
+  }
+}
+
+/**
+ * Stores `app`'s settings in `GFX_APP`, where both runners read them.
+ *
+ * @param app the game
+ */
+const gfxStoreSettings = (app: App): void => {
+  GFX_APP[GFX_APP_STEPS_PER_SECOND] = app.stepsPerSecond
+  GFX_APP[GFX_APP_MAX_STEPS] = toF64(app.maxStepsPerFrame)
+  GFX_APP[GFX_APP_FRAMES_IN_FLIGHT] = toF64(gfxFramesInFlight(app))
+  GFX_APP[GFX_APP_MODE] = toF64(app.mode === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS)
+  GFX_APP[GFX_APP_FULLSCREEN] = app.fullscreen ? 1.0 : 0.0
+  GFX_APP[GFX_APP_WIDTH] = toF64(app.width)
+  GFX_APP[GFX_APP_HEIGHT] = toF64(app.height)
+  GFX_APP[GFX_APP_STARTED] = 1.0
+}
+
+/** `app.framesInFlight` held to 1 to `GFX_MAX_FRAMES_IN_FLIGHT`. */
+const gfxFramesInFlight = (app: App): i32 => {
+  if (app.framesInFlight < 1) {
+    return 1
+  }
+  return app.framesInFlight > GFX_MAX_FRAMES_IN_FLIGHT ? GFX_MAX_FRAMES_IN_FLIGHT : app.framesInFlight
+}
+
+/**
+ * Runs one due frame of `app` at `nowMs`: its steps, `update` and `draw`.
+ * `runApp` calls it each frame, and a test with a clock of its own can call
+ * it with no GPU at all.
+ *
+ * @param app the game
+ * @param sched the loop's scheduler, which the frame begins on
+ * @param nowMs the frame's time in milliseconds
+ * @returns how many steps it ran
+ */
+export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
+  const steps = sched.begin(nowMs)
+  const step = app.step
+  for (let i: i32 = 0; i < steps; i++) {
+    if (step !== null) {
+      step()
+    }
+    const ran: i32 = app.stepsRun
+    if (ran >= 0 && ran < GFX_MAX_COUNT) {
+      app.stepsRun = ran + 1
+    }
+  }
+  const update = app.update
+  if (update !== null) {
+    update(sched.clock.frameMs / 1000.0)
+  }
+  gfxBeginFrame()
+  const draw = app.draw
+  draw(sched.clock.alpha)
+  const drawn: i32 = app.framesDrawn
+  if (drawn >= 0 && drawn < GFX_MAX_COUNT) {
+    app.framesDrawn = drawn + 1
+  }
+  return steps
+}
+
+/**
+ * The scheduler `runApp` drives `app` with, for a test that turns the loop
+ * itself with `runFrame`.
+ *
+ * @param app the game, whose rate, cap and mode it takes
+ * @returns a scheduler whose first frame is due
+ */
+export const appScheduler = (app: App): FrameScheduler =>
+  new FrameScheduler(app.stepsPerSecond, app.maxStepsPerFrame, app.mode)
+/**
+ * Runs `app` until its window closes, or offscreen for `app.frames` turns.
+ *
+ * @param app the game
+ * @returns 0 when it ran and closed, `GFX_EXIT_NO_ADAPTER` when no GPU
+ * adapter answers, or 1 when the GPU failed, after printing why
+ */
+export const runApp = (app: App): i32 => {
+  // The page runs the loop once `main` returns: only the settings go to it.
+  gfxStoreSettings(app)
+  return 0
+}

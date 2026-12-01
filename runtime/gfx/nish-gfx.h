@@ -100,9 +100,27 @@ typedef struct NishGfxSampler NishGfxSampler;
 #define NISHGFX_EVENT_WHEEL 7
 /** The window's pixel size changed. */
 #define NISHGFX_EVENT_RESIZED 8
+/** A finger touched the window: `button` is its finger, `x` and `y` where. */
+#define NISHGFX_EVENT_TOUCH_DOWN 9
+/** A finger left the window. */
+#define NISHGFX_EVENT_TOUCH_UP 10
+/** A finger moved on the window. */
+#define NISHGFX_EVENT_TOUCH_MOVE 11
+/** A gamepad button went down: `key` is the pad's slot, `button` an SDL_GamepadButton. */
+#define NISHGFX_EVENT_PAD_DOWN 12
+/** A gamepad button came up. */
+#define NISHGFX_EVENT_PAD_UP 13
+/** A gamepad axis moved: `key` is the pad's slot, `button` an SDL_GamepadAxis, `dx` its value. */
+#define NISHGFX_EVENT_PAD_AXIS 14
+/** A gamepad was connected (`key` is its slot) or, with `button` 1, disconnected. */
+#define NISHGFX_EVENT_PAD_CONNECTED 15
 
 /** The event ring's size, per window. */
 #define NISHGFX_EVENT_RING 64
+/** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height. */
+#define NISHGFX_EVENT_WORDS 10
+/** The gamepads a window tracks at once; a pad past them is not opened. */
+#define NISHGFX_PADS 4
 
 /* Blend modes nishgfx_pipeline_desc_blend() takes. */
 /** The fragment's color replaces the target's. */
@@ -204,6 +222,44 @@ uint32_t nishgfx_event_next(NishGfxWindow *window, NishGfxEvent *out);
  * @returns the count since the window was made, or 0 for a null window
  */
 uint32_t nishgfx_events_dropped(NishGfxWindow *window);
+/**
+ * Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
+ * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
+ * wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
+ * height. It is nishgfx_event_next() for a caller that has no struct layout.
+ *
+ * @param window the window whose ring is drained
+ * @param out where the words are written
+ * @param n how many words `out` holds
+ * @returns the event's kind, 0 when the ring is empty, or -1 when `n` is
+ *   below NISHGFX_EVENT_WORDS or `out` is null, which takes nothing
+ */
+int32_t nishgfx_event_read(NishGfxWindow *window, int32_t *out, size_t n);
+/**
+ * Wait for an SDL event for at most `timeout_ms`, then queue every pending
+ * one as nishgfx_events_poll() does.
+ *
+ * @param window the window whose ring is filled
+ * @param timeout_ms the longest wait in milliseconds; a negative wait has no limit
+ * @returns how many events were queued
+ */
+uint32_t nishgfx_events_wait(NishGfxWindow *window, int32_t timeout_ms);
+/**
+ * Make the window fill its display, or give it back its own size.
+ *
+ * @param window the window
+ * @param on 1 for fullscreen, 0 for a window
+ * @returns 0, or -1 when SDL refuses it or the window is null
+ */
+int32_t nishgfx_window_set_fullscreen(NishGfxWindow *window, int32_t on);
+/**
+ * The refresh rate of the display the window is on.
+ *
+ * @param window the window
+ * @returns the rate in millihertz (60 Hz is 60000), or 0 when SDL does not
+ *   know it or the window is null
+ */
+uint32_t nishgfx_display_refresh_millihz(NishGfxWindow *window);
 
 /**
  * A surface on the window, through Metal, Wayland or X11 as SDL's current
