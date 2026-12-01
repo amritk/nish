@@ -1020,7 +1020,9 @@ export class Compilation {
     checker.ctx.wasm = isWasmBuild(this.opts)
     checker.ctx.wasmFreestanding = isFreestandingWasmBuild(this.opts)
     checker.ctx.pageModule = buildsPageModule(this.opts)
-    checker.ctx.sitePath = isStdModule(this.libraryRoot(), name, path) ? name : relativePath(this.siteRoot, path)
+    checker.ctx.sitePath = isStdModule(this.libraryRoot(), name, path)
+      ? name
+      : relativePath(this.siteRoot, path)
     // WP48: a page module runs on the wasm runtime, whose root traces read
     // each link as a pointer and which reserves no range, so its links stay
     // full pointers, as on wasm32. `NISH_ASAN` is read from the environment,

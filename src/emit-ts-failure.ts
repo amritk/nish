@@ -161,7 +161,12 @@ const instanceCall = (walk: Walk, list: Node, template: string): string => {
   for (let i = 0; i < list.children.length; i++) {
     texts.push(argument(walk, list, i))
   }
-  const cause = template === "newError" ? 1 : template === "failureWrap" ? 0 : -1
+  let cause = -1
+  if (template === "newError") {
+    cause = 1
+  } else if (template === "failureWrap") {
+    cause = 0
+  }
   if (cause >= 0) {
     texts[cause] = `(${texts[cause]}) as unknown as ${walk.failureType("Error")}`
   }
