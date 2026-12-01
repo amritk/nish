@@ -20,7 +20,7 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | File | What it is |
 | --- | --- |
 | `main.ts` | The entry point: it reads the CMD's arguments and calls `arenaMain`. |
-| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, and gRPC's unary `benchmark.BenchmarkService/GetSum` through `nish/net/grpc` and `nish/net/protobuf` on every HTTP/2 carrier, one prefork worker a core in each process the image runs. An h2c port of -1 serves h2c on 8080 beside HTTP/1.1, by its preface; a port of -1 serves h2c alone. |
+| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, and gRPC's unary `benchmark.BenchmarkService/GetSum` through `nish/net/grpc` and `nish/net/protobuf` on every HTTP/2 carrier, the mounted `/data/static` at `/static/*` through `nish/net/static` (its `.br` or `.gz` sibling when the request offers that coding, identity otherwise), one prefork worker a core in each process the image runs. An h2c port of -1 serves h2c on 8080 beside HTTP/1.1, by its preface; a port of -1 serves h2c alone. |
 | `db.ts` | The `/async-db` query, over `nish/net/postgres`, its pool sized from `DATABASE_MAX_CONN`. |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
 | `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18, and a CMD that runs two entries: HTTP/1.1, h2c by preface and TLS on 8080, 8081 and 8443, and h2c alone on 8082. One server holds one h2c carrier, and HttpArena wants h2c on 8080 (`unary-grpc`) and on 8082 (`baseline-h2c`, `json-h2c`). When either exits, the CMD stops the other and exits with its status; on a stop it stops both and exits 0. |
@@ -48,7 +48,13 @@ on ALPN `h2` with that certificate and an RSA signature and answers
 on the cleartext port carries `alt-svc` naming 8443's port, and that a QUIC
 client offering `h3` is sent exactly that certificate, verifies the server's
 CertificateVerify under its key and gets `/baseline2` with random operands
-back as 200 and their sum. Started with no
+back as 200 and their sum. From a static root it writes, it asks HTTP/2
+over TLS for `/static/reset.css` with no `accept-encoding` (the identity
+bytes, `text/css; charset=utf-8`), offering `gzip` (the `.gz` sibling, which
+inflates to the file) and offering `br` and `gzip` (the `.br` sibling), for `app.js` and
+`manifest.json` (their types), and for a missing file and a path that leaves
+the root (404 each), and asks HTTP/3, on a connection of its own, for
+`reset.css` offering `br` (the `.br` sibling, `text/css`). Started with no
 certificate, the server listens for neither and advertises no HTTP/3.
 On 8080's `/ws` it checks the upgrade's 101 and `Sec-WebSocket-Accept` for
 RFC 6455's sample key, a text echo, 256 bytes echoed as binary, 16 messages
