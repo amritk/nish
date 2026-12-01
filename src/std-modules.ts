@@ -140,7 +140,7 @@ export const ERROR_TEXT_LOCAL: string = "Error.text"
  * the code a one-argument `r.context` gives are the library's, never the
  * module's (`tests/cases/failure_core_own_code`).
  */
-export const FAILURE_CODE_LOCAL: string = "FailureCode.library"
+export const FAILURE_CODE_LOCAL: string = "FailureCode#library"
 /** `failureNew`: `Failure.internal(...)` and `Failure.public(...)`. */
 export const FAILURE_NEW_LOCAL: string = "Failure.new"
 /** `failureWrap`: a `Failure` whose cause is an `Error`. */
