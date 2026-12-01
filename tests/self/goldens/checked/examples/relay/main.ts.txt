@@ -51356,59 +51356,59 @@ function serveUntilPoll(relay: Relay, source: RelaySource, key: Secret<u8[]>, gr
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: GrantVerifier.constructor Relay.constructor Relay.shutdown Relay.watchSignals RelayIdentity.constructor RelayOptions.constructor RelayWatch.constructor RelayWatch.mark bindClient nish.httpFieldBytes nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish_alloc_struct nish_arena_mark nish_arena_release nish_signal_fd nish_str_concat nish_str_eq nish_str_from_i32 nish_write nowMs random relayLoadPem relayMintIdentity relayNamed relayOptionsFromEnv relayParseArgs relayQuicConfig relayRenew relaySourceFrom serveUntilPoll wallMs writeCertOut
+  calls: GrantVerifier.constructor Relay.constructor Relay.shutdown Relay.watchSignals RelayIdentity.constructor RelayOptions.constructor RelayWatch.constructor RelayWatch.mark bindClient nish.httpFieldBytes nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish_alloc_struct nish_arena_mark nish_arena_release nish_signal_fd nish_str_concat nish_str_eq nish_str_from_i32 nish_wipe nish_write nowMs random relayLoadPem relayMintIdentity relayNamed relayOptionsFromEnv relayParseArgs relayQuicConfig relayRenew relaySourceFrom serveUntilPoll wallMs writeCertOut
   stackSites=5 stackLocals=5
-  local -98:9 o: RelayOptions (const)
-  callee -98:13 new RelayOptions -> @RelayOptions.constructor
-  callee -97:3 relayOptionsFromEnv -> @relayOptionsFromEnv
-  callee -96:3 relayParseArgs -> @relayParseArgs
-  callee -86:9 relayNamed -> @relayNamed
-  local -78:9 source: RelaySource (const)
-  callee -78:31 relaySourceFrom -> @relaySourceFrom
-  local -69:9 id: RelayIdentity (const)
-  callee -69:14 new RelayIdentity -> @RelayIdentity.constructor
-  local -68:9 first: Secret<u8[]> | null (const)
-  callee -68:51 relayLoadPem -> @relayLoadPem
-  callee -68:78 relayMintIdentity -> @relayMintIdentity
-  callee -68:96 wallMs -> @wallMs
-  local -62:7 key: Secret<u8[]> (let)
-  callee -60:8 writeCertOut -> @writeCertOut
-  callee -59:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local -56:9 watch: RelayWatch (const)
-  callee -56:17 new RelayWatch -> @RelayWatch.constructor
-  callee -54:5 RelayWatch.mark -> @RelayWatch.mark
-  local -44:9 fd: i32 (const)
-  callee -44:19 bindClient -> @bindClient
-  callee -42:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local -39:9 config: RelayConfig (const)
-  local -36:9 resetKey: u8[] | null (const)
-  callee -36:33 random -> @random
-  local -35:9 retryKey: u8[] | null (const)
-  callee -35:33 random -> @random
-  local -34:9 entropy: u8[] | null (const)
-  callee -34:32 random -> @random
-  callee -30:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local -27:9 quicConfig: QuicServerConfig (const)
-  callee -27:22 relayQuicConfig -> @relayQuicConfig
-  local -26:9 relay: Relay (const)
-  callee -26:17 new Relay -> @Relay.constructor
-  callee -26:51 new GrantVerifier -> @GrantVerifier.constructor
-  local -24:9 grantKey: Secret<u8[]> (const)
-  callee -24:34 secret<u8[]> -> @nish.secret$arr.u8
-  callee -24:41 httpFieldBytes -> @nish.httpFieldBytes
-  local -21:9 signals: i32 (const)
-  callee -18:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee -17:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee -14:3 Relay.watchSignals -> @Relay.watchSignals
-  callee -12:10 serveUntilPoll -> @serveUntilPoll
-  local -11:11 fresh: RelayIdentity (const)
-  callee -11:19 new RelayIdentity -> @RelayIdentity.constructor
-  local -10:11 next: Secret<u8[]> | null (const)
-  callee -10:39 relayRenew -> @relayRenew
-  local -5:15 a: i64 (const)
-  callee +1:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +5:7 writeCertOut -> @writeCertOut
-  callee +9:3 Relay.shutdown -> @Relay.shutdown
-  callee +9:18 nowMs -> @nowMs
-  callee +10:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +11:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local -70:9 o: RelayOptions (const)
+  callee -70:13 new RelayOptions -> @RelayOptions.constructor
+  callee -69:3 relayOptionsFromEnv -> @relayOptionsFromEnv
+  callee -68:3 relayParseArgs -> @relayParseArgs
+  callee -58:9 relayNamed -> @relayNamed
+  local -50:9 source: RelaySource (const)
+  callee -50:31 relaySourceFrom -> @relaySourceFrom
+  local -41:9 id: RelayIdentity (const)
+  callee -41:14 new RelayIdentity -> @RelayIdentity.constructor
+  local -40:9 first: Secret<u8[]> | null (const)
+  callee -40:51 relayLoadPem -> @relayLoadPem
+  callee -40:78 relayMintIdentity -> @relayMintIdentity
+  callee -40:96 wallMs -> @wallMs
+  local -34:7 key: Secret<u8[]> (let)
+  callee -32:8 writeCertOut -> @writeCertOut
+  callee -31:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local -28:9 watch: RelayWatch (const)
+  callee -28:17 new RelayWatch -> @RelayWatch.constructor
+  callee -26:5 RelayWatch.mark -> @RelayWatch.mark
+  local -16:9 fd: i32 (const)
+  callee -16:19 bindClient -> @bindClient
+  callee -14:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local -11:9 config: RelayConfig (const)
+  local -8:9 resetKey: u8[] | null (const)
+  callee -8:33 random -> @random
+  local -7:9 retryKey: u8[] | null (const)
+  callee -7:33 random -> @random
+  local -6:9 entropy: u8[] | null (const)
+  callee -6:32 random -> @random
+  callee +8:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +11:9 quicConfig: QuicServerConfig (const)
+  callee +11:22 relayQuicConfig -> @relayQuicConfig
+  local +12:9 relay: Relay (const)
+  callee +12:17 new Relay -> @Relay.constructor
+  callee +12:51 new GrantVerifier -> @GrantVerifier.constructor
+  local +14:9 grantKey: Secret<u8[]> (const)
+  callee +14:34 secret<u8[]> -> @nish.secret$arr.u8
+  callee +14:41 httpFieldBytes -> @nish.httpFieldBytes
+  local +17:9 signals: i32 (const)
+  callee +20:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +21:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +24:3 Relay.watchSignals -> @Relay.watchSignals
+  callee +26:10 serveUntilPoll -> @serveUntilPoll
+  local +27:11 fresh: RelayIdentity (const)
+  callee +27:19 new RelayIdentity -> @RelayIdentity.constructor
+  local +28:11 next: Secret<u8[]> | null (const)
+  callee +28:39 relayRenew -> @relayRenew
+  local +33:15 a: i64 (const)
+  callee +39:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +43:7 writeCertOut -> @writeCertOut
+  callee +47:3 Relay.shutdown -> @Relay.shutdown
+  callee +47:18 nowMs -> @nowMs
+  callee +48:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +49:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
