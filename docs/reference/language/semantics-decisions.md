@@ -1512,13 +1512,13 @@ integer, a `u32` under `--number-mode i32`)
 - *What proves it away:* nothing; `unwrapOr` and `orReturn` are not sites
   (`tests/cases/panics_expect`)
 
-**`io-exit`**: `readFileSync`, `writeFileSync`, `appendFileSync` and
-`crypto.getRandomValues`, which exit inside the runtime on failure
+**`io-exit`**: `readFileSync`, `writeFileSync` and `appendFileSync`, which
+exit inside the runtime on failure
 
 - *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`), and
-  `crypto.tryGetRandomValues` the one that answers `false`
-  (`tests/link/deny_panics_entropy_try`)
+  answers `null` instead (`tests/cases/panics_io_exit`).
+  `crypto.getRandomValues` is not one: it answers a `Result`
+  (`tests/link/deny_panics_entropy`)
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`

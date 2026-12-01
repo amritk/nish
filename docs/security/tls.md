@@ -1446,7 +1446,7 @@ interop server does not.
   time only by the time the machine slept.
 - **Rotation.** The program holds at most two keys, current and previous, in
   locals. `tlsTicketKeyDraw(info, now): Secret<u8[]> | null` draws a fresh
-  id and key with `crypto.tryGetRandomValues`, moves the key into a `Secret`,
+  id and key with `crypto.getRandomValues`, handling its `Err`, moves the key into a `Secret`,
   fills `info` (new id, `now`, a count of 0) and returns the key. When the
   operating system gives no randomness it answers `null` and leaves `info`
   as it was, its id, time and count, so the caller can keep its current key
