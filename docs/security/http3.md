@@ -16,12 +16,12 @@ so that the audit of the protocol stack starts from evidence.
 
 **Result.** Every connection error RFC 9114 and RFC 9204 name is made with the
 code they name, as an application CONNECTION_CLOSE, and every stream error
-resets the one request both ways; none is a panic, and a panic is only ever
-the program's own mistake (a window outside its buffer handed to a frame or
-QPACK reader). A cap out of range makes a connection that is failed from the
-start with H3_INTERNAL_ERROR, its `fault` naming the rule it breaks, and a
-window outside its buffer handed to a connection's or a WebTransport
-session's write or datagram answers H3_INVALID.
+resets the one request both ways; none is a panic. A cap out of range makes a
+connection that is failed from the start with H3_INTERNAL_ERROR, its `fault`
+naming the rule it breaks; a window outside its buffer handed to a
+connection's or a WebTransport session's write or datagram answers
+H3_INVALID, and one handed to a frame reader or a QPACK entry point is
+answered with that reader's failure code (WP88 S3).
 Every cap is a number the program fixes at start-up and is checked against
 the buffer it bounds.
 
@@ -133,8 +133,24 @@ SETTINGS: an identifier twice, or one HTTP/2 used with no HTTP/3 setting (0x00,
 H3_FRAME_ERROR; unknown identifiers are kept for an extension, the first eight,
 and counted past them without being compared. A one-identifier payload of the
 wrong length is -1, H3_FRAME_ERROR's case. The error codes are §8.1's table, in
-order. A window outside its buffer handed to one of these readers panics
-(`net_http3_frame_bad_window`).
+order. A window outside its buffer handed to one of these readers is the
+program's mistake, answered without a read: `h3ReadFrameHeader` answers -1,
+`h3ReadSettings` H3_INTERNAL_ERROR with the settings reset, and
+`h3ReadIdPayload` H3_FRAME_NONE, and a good window after it reads as before
+(`link/net_http3_frame_bad_window: exits with 0 and stdout matches expected.out`,
+which fails without the first two guards, the header read as cut off (0) and
+the settings as some other failure, and no longer compiles with `h3CheckWindow`
+back in any of the three, a `window` panic site in a package held to no panic).
+Untested: deleting `h3ReadIdPayload`'s guard outright changes no answer, since
+`quicVarintRead` refuses a window past its buffer too; the guard keeps the
+payload's end exact rather than narrowed from an overflowed sum.
+QPACK's `QpackDecoder.decode`, `receiveEncoderStream`,
+`QpackEncoder.receiveDecoderStream` and `encodeField` answer
+`QPACK_BAD_WINDOW` (-2) for one, which does not stick
+(`net_qpack_bad_window`, `net_qpack_bad_encoder_stream_window`,
+`net_qpack_bad_decoder_stream_window`, `net_qpack_bad_field_window`,
+`net_qpack_bad_value_window`, each printing 0, -2, then 0 for a good window
+again).
 
 **Every connection error, with its code** (`tests/link/net_http3_errors`,
 `_f64`, 55 checks, each on a fresh connection, each asserting the code of the
@@ -412,12 +428,12 @@ without the sites the prover discharges:
 
 | File | Before | After | What is left |
 | --- | --- | --- | --- |
-| `std/net/http3-frame.ts` | 21 | 4 | `h3CheckWindow`: a window outside the caller's buffer, and the three exported readers' calls of it (`h3ReadFrameHeader`, `h3ReadSettings`, `h3ReadIdPayload`), which each pass the window on to their caller; `std/net/http3.ts` and `std/net/webtransport.ts` prove theirs |
-| `std/net/qpack.ts` | 38 | 6 | `qpackPushStreamCancellation`'s stream ID, and the five public methods that pass `qpackCheckWindow`'s window on to their caller (`QpackDecoder.decode`, `receiveEncoderStream`, `QpackEncoder.receiveDecoderStream`, and `encodeField`'s name and value); a negative `QpackDecoder` limit is refused by every `decode` with `QPACK_REASON_LIMIT` (examples-strict S8c), and `std/net/http3.ts` proves its windows |
+| `std/net/http3-frame.ts` | 21 | 0 | none: the three exported readers answer a failure code for a window outside its buffer (WP88 S3, where they passed it on to their caller as three `window` sites); `h3CheckWindow` stays exported for `examples/relay` and still panics on such a window, a caller's obligation (`obligations` in `tests/std-panics.json`), not a kept `panic` |
+| `std/net/qpack.ts` | 38 | 1 | `qpackPushStreamCancellation`'s stream ID; the five window sites (`QpackDecoder.decode`, `receiveEncoderStream`, `QpackEncoder.receiveDecoderStream`, and `encodeField`'s name and value) answer `QPACK_BAD_WINDOW` since WP88 S3; a negative `QpackDecoder` limit is refused by every `decode` with `QPACK_REASON_LIMIT` (examples-strict S8c) |
 | `std/net/http3.ts` | 248 | 0 | none: a configuration out of range fails the connection and names the rule in `fault` (examples-strict S8c) |
 | `std/net/http3-server.ts` | 153 | 3 | the constructor's three fault contracts, `http3ServerCheckSize(size)`, `http3ServerCheckTimeouts(config)` and, through `new QuicListener`, `quicWorkerCheck` (a fault contract since examples-strict S8c, `quicWorkerFault` its test), each passed on to the constructor's caller; `openHttp3Server` runs `http3ServerTimeoutFault` and `http3ServerSizeFault` first and answers an `Err` for either, and does not run `quicWorkerFault`; the two runtime exits when `crypto.getRandomValues` failed are gone (H3-10) |
 
-Every `panic` left checks an argument the program passes: a window, or a
+Every `panic` left checks an argument the program passes: a stream ID, or a
 server's slot size. None is reached by a byte a peer sends. The compiler counts
 each `nish:net` call that takes a buffer range as a `slice` site, proven or
 not (`src/panics.ts`), so the server's three sends stay on the
@@ -448,8 +464,8 @@ dependency (relay) sees its calls proven or forwarded. The sweep above builds
 each module as the root package, where an exported forwarder keeps its own
 guard call as an unproven `window` site (`link/window_contract_proven`): the
 three in `http3-frame.ts` (`h3ReadFrameHeader`, `h3ReadSettings` and
-`h3ReadIdPayload`), each checking the window its caller passes, as the
-guard's `panic` did before. `Http3Connection.writeStream`, `writeData` and
+`h3ReadIdPayload`) were such sites until WP88 S3, which has each check its
+window inline and answer a failure code. `Http3Connection.writeStream`, `writeData` and
 `writeDataWhole`, and `WebTransport.close`, `write` and `sendDatagram`, do not
 call the guard: a window outside `buf` is a failure their callers already
 handle, so they answer H3_INVALID and count no site
@@ -543,7 +559,7 @@ These changes alter what a caller sees:
   length prefix was checked against it; and `QpackEncoder.encodeLine` writes
   nothing for a name or value window outside its array, and
   `qpackStringLength` answers the raw length for one, both tests kept for the
-  prover though `qpackCheckWindow` ran first. An unset `fault` under a
+  prover though `encodeField` checked both windows first. An unset `fault` under a
   configuration the constructor refuses is H3-12, open.
 
 `Http3Connection` gained one public field, `fault`; no signature changed.

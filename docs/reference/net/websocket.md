@@ -497,7 +497,7 @@ The frame's size in bytes: 2 to 14 bytes of header, then `len`; `WS_REFUSED` for
 
 Whether `buf[off .. off + len)` is well-formed UTF-8: what a whole text
 message's payload, or a close frame's reason, must be (§8.1). A window
-outside `buf` panics.
+outside `buf` is not: it answers false.
 
 ```ts
 const websocketIsUtf8: (
@@ -527,7 +527,8 @@ How many bytes to check; 0 is valid UTF-8.
 
 <scalar-field name="returns" type="boolean">
 
-True when the bytes are UTF-8 with no overlong form, surrogate or code point past U+10FFFF, and no character cut short at the end.
+True when the bytes are UTF-8 with no overlong form, surrogate or code point past U+10FFFF, and no character cut short at the end;
+  false otherwise, and when `off` or `len` is negative or the window runs past `buf.length`.
 
 </scalar-field>
 
@@ -938,7 +939,7 @@ class WsDecoder
 | `expectMasked: boolean` | Whether every frame must be masked, as a server requires of a client. |
 | `maxMessage: i32` | The longest message accepted, in bytes; a longer one is refused with 1009. |
 | `opcode: i32` | The last event's opcode: `WS_OP_TEXT` or `WS_OP_BINARY` for a message, the control opcode otherwise. |
-| `feed(data: u8[], off: i32, len: i32): void` | Appends `data[off .. off + len)` to the input. A window outside `data` panics; after `WS_CLOSE` or `WS_ERROR` the input is dropped. |
+| `feed(data: u8[], off: i32, len: i32): void` | Appends `data[off .. off + len)` to the input. A window outside `data` fails the decoder, so `next()` answers `WS_ERROR` with close code 1011; after `WS_CLOSE` or `WS_ERROR` the input is dropped. |
 | `next(): i32` | The next event the input holds; see the module comment. |
 | `reset(): void` | Puts the decoder back as the constructor left it, for the next connection, keeping the buffers it has grown: a slot that is reused allocates nothing to start over. |
 

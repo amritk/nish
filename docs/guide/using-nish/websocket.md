@@ -28,10 +28,12 @@ The examples on this page build with
 `Sec-WebSocket-Accept` and client key are encoded by `nish/crypto/base64url`,
 which keeps panic sites no proof removes yet, so a call that reaches it is
 refused by default until the standard library is made panic-free.
-`nish/net/websocket` itself answers a malformed frame or handshake with a
-code; it panics only when `WsDecoder.feed` or `websocketIsUtf8` is handed a
-window outside its buffer, a bug in the caller, so the client tests each
-count it feeds against the buffer it read into. It also reaches the panic
+`nish/net/websocket` itself has no panic site: it answers a malformed frame
+or handshake with a code, and a window outside its buffer, a bug in the
+caller, too. `websocketIsUtf8` answers `false` for one, and `WsDecoder.feed`
+fails the decoder, so `next()` answers `WS_ERROR` with close code 1011. The
+client still tests each count it feeds against the buffer it read into. It
+reaches the panic
 sites of the TLS client, which no proof removes yet either. Its calls to
 [`crypto.getRandomValues`](standard-library.md#random-bytes-for-keys-cryptogetrandomvalues)
 never exit: each answers an `Err` when the system has no random bytes to give,
@@ -141,7 +143,7 @@ The client's side is six steps over a connection you opened:
 
 Over TLS, with `tlsConnect`:
 
-<!-- allow-panics: calls `std/net/websocket.ts`, `std/net/tls-tcp.ts` and `std/net/http1-client-codec.ts` code that keeps panic sites, and reaches those of `std/crypto/base64url.ts`, `std/crypto/pki-roots.ts`, `std/crypto/sha256.ts` and `std/crypto/sha512.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/tls-tcp.ts` and `std/net/http1-client-codec.ts` code that keeps panic sites, and reaches those of `std/crypto/base64url.ts`, `std/crypto/pki-roots.ts`, `std/crypto/sha256.ts` and `std/crypto/sha512.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { netAddress } from "nish:net";

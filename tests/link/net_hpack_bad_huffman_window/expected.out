@@ -1,1 +1,9 @@
 a window of 1 byte: 0
+a window before the start: -10
+bytes appended: 0
+the length of 1 byte: 4
+the length of 2 bytes of 1: 2147483647
+encoding 2 bytes of 1: -10, 0 appended
+encoding 1 byte: 0
+a cursor over 1 byte reads: 31
+a cursor over 2 bytes of 1 reads: -1

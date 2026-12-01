@@ -820,15 +820,27 @@ connection is not a WebSocket. After the refused windows `net_http1_server_feed_
 feeds a whole request through a window inside the buffer, and the connection
 takes all 27 bytes and answers `H1_REQUEST`, so a refusal leaves nothing half
 read. `Http1TlsServer.next` feeds the scratch buffer through `feed` a window
-`tls.read` answered, at most the scratch's length, and ends the connection
-with `H1_ERROR` on a negative answer; no test reaches that branch, since the
-read cannot answer past its buffer, and it is recorded untested here.
+`tls.read` answered, and ends the connection with `H1_ERROR` on a negative
+answer. That branch is proven unreachable rather than tested (#2617):
+`next` asks for `want`, which is positive and at most the scratch's length,
+and reads at offset 0; `TlsTcpServer.read` answers what
+`TlsRecordServer.read` answers, unchanged, and that function's only positive
+answer is `n = avail < len ? avail : len`, at most the `len` it was given
+(`std/net/tls/record-server.ts`), every other answer being 0 or negative. So
+`feed` sees `[0, n)` with `0 < n <= want <= scratch.length`, inside the
+scratch, and never answers `H1_INVALID` there. No stub can stand in for
+`tls`, a `TlsTcpServer` field with no interface between them, so the branch
+stays as a guard behind that proof.
 
-**The program's mistakes panic** (one program each): a window outside its
-buffer in `http1WriteChunk`
-(`net_http1_write_chunk_window`), `websocketIsUtf8`
-(`net_websocket_utf8_window`), and the parser's and decoder's own `feed`
-(`net_http1_feed_window`, `net_websocket_feed_window`).
+**The program's mistakes panic or are answered** (one program each): a window
+outside its buffer panics in `http1WriteChunk`
+(`net_http1_write_chunk_window`) and the parser's own `feed`
+(`net_http1_feed_window`). `websocketIsUtf8` answers false for one
+(`link/net_websocket_utf8_window: exits with 0 and stdout matches expected.out`),
+and `WsDecoder.feed` takes none of it and fails the decoder, so `next` answers
+`WS_ERROR` with close code 1011
+(`link/net_websocket_feed_window: exits with 0 and stdout matches expected.out`);
+each read past its buffer, and so panicked, without its guard (WP88 S3).
 `http1WriteChunk` and `http1Chunk` check the window as a caller contract
 (`src/caller-contract.ts`, #2399): a call whose window the caller proves
 reaches no panic, and `link/net_http_direct_strict: exits with 0 and stdout
@@ -864,14 +876,13 @@ among their callers), so checking the config there and refusing it would need
 a nullable answer, a change to a public signature, and panicking there
 instead only moves the panic.
 
-**`websocket.ts` panics only in those two window checks.** Every index,
-overflow, slice and array-length site in the module is proven by a guard, by
-arithmetic worked in `i64`, or by a fixed-size array (`WsAcceptKey`'s
-60-byte input); what is left are the window checks of `WsDecoder.feed` and
-`websocketIsUtf8`, kept entries with their reasons in `tests/std-panics.json`.
-A new site fails
-`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`
-and a kept one that goes fails `std-panics: every kept panic in tests/std-panics.json`.
+**`websocket.ts` has no panic site.** Every index, overflow, slice, window
+and array-length site in the module is proven by a guard, by arithmetic
+worked in `i64`, or by a fixed-size array (`WsAcceptKey`'s 60-byte input);
+the window checks of `WsDecoder.feed` and `websocketIsUtf8` answer instead of
+panicking since WP88 S3, so `tests/std-panics.json` lists no site of the
+module, and a new one fails
+`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`.
 The frame writers answer instead of panicking: `websocketWriteFrame` answers
 `WS_REFUSED` for a payload window outside its buffer, leaving `out` untouched
 (`link/net_websocket_write_window: exits with 0 and stdout matches expected.out`),

@@ -20828,7 +20828,7 @@ function Http1Connection.inputRoom(this: Http1Connection): i32 -> @nish.Http1Con
   callee +10:14 http1ServerSub -> @nish.http1ServerSub
   callee +10:47 Http1Parser.buffered -> @nish.Http1Parser.buffered
 function Http1Connection.feed(this: Http1Connection, buf: u8[], off: i32, len: i32): i32 -> @nish.Http1Connection.feed [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Connection.decoder
   escaping: len off
   calls: nish.Http1Connection.abort nish.Http1Connection.decoder nish.Http1Connection.inputRoom nish.Http1Connection.unpark nish.Http1Parser.tryFeed nish.WsDecoder.feed
@@ -23381,12 +23381,6 @@ function websocketUtf8Run(state: WsUtf8, buf: u8[], off: i32, len: i32): boolean
   local -26:9 stop: i64 (const)
   local -25:12 k: i32 (let)
   local -24:11 b: i32 (const)
-function websocketCheckWindow(what: string, buf: readonly u8[], off: i32, len: i32): void -> @nish.websocketCheckWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
 function websocketUtf8Whole(buf: u8[], off: i32, len: i32): boolean -> @nish.websocketUtf8Whole
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: len off
@@ -23396,13 +23390,12 @@ function websocketUtf8Whole(buf: u8[], off: i32, len: i32): boolean -> @nish.web
   local +0:9 state: WsUtf8 (const)
   callee +1:10 websocketUtf8Run -> @nish.websocketUtf8Run
 function websocketIsUtf8(buf: u8[], off: i32, len: i32): boolean -> @nish.websocketIsUtf8 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: len off
-  calls: nish.websocketCheckWindow nish.websocketUtf8Whole
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.websocketCheckWindow#1 nish.websocketUtf8Whole#0
+  calls: nish.websocketUtf8Whole
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.websocketUtf8Whole#0
   stackSites=0 stackLocals=0
-  callee +0:3 websocketCheckWindow -> @nish.websocketCheckWindow
-  callee +1:10 websocketUtf8Whole -> @nish.websocketUtf8Whole
+  callee +0:10 websocketUtf8Whole -> @nish.websocketUtf8Whole
 function websocketIsSendableCode(code: i32): boolean -> @nish.websocketIsSendableCode
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -23415,14 +23408,14 @@ function WsDecoder.constructor(this: WsDecoder, expectMasked: boolean, maxMessag
   stackSites=0 stackLocals=0
   callee +0:5 WsDecoder.reset -> @nish.WsDecoder.reset
 function WsDecoder.feed(this: WsDecoder, data: u8[], off: i32, len: i32): void -> @nish.WsDecoder.feed [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: len off
-  calls: nish.tryCopyBytes nish.websocketAdd nish.websocketCheckWindow nish.websocketFail nish.websocketReserve
-  pointer this: size=96 writesThrough=true captured=false passedTo=nish.websocketReserve#0 nish.websocketFail#0
-  pointer data: size=0 writesThrough=false captured=false passedTo=nish.websocketCheckWindow#1 nish.tryCopyBytes#2
+  calls: nish.tryCopyBytes nish.websocketAdd nish.websocketFail nish.websocketReserve
+  pointer this: size=96 writesThrough=true captured=false passedTo=nish.websocketFail#0 nish.websocketReserve#0 nish.websocketFail#0
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
-  callee -9:5 websocketCheckWindow -> @nish.websocketCheckWindow
+  callee -8:7 websocketFail -> @nish.websocketFail
   callee -4:10 websocketReserve -> @nish.websocketReserve
   callee -4:42 tryCopyBytes -> @nish.tryCopyBytes
   callee -3:7 websocketFail -> @nish.websocketFail
@@ -46153,7 +46146,7 @@ function httpServerLimit(name: string, value: i32, low: i32, high: i32): void ->
   calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
 function httpServerFeedHead(conn: Http1Connection, buf: u8[], off: i32, end: i32): i32 -> @nish.httpServerFeedHead
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Connection.feed
   escaping: off
   calls: nish.Http1Connection.feed
@@ -49825,8 +49818,8 @@ function Http2Connection.goaway(this: Http2Connection): i32 -> @nish.Http2Connec
   callee +1:12 Http2Connection.sendGoaway -> @nish.Http2Connection.sendGoaway
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 82:10 wrappingAdd from "nish:unsafe"
-unsafe call 1555:26 wrappingAdd (node 5917)
+unsafe import 86:10 wrappingAdd from "nish:unsafe"
+unsafe call 1567:26 wrappingAdd (node 5929)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -49838,6 +49831,7 @@ const HPACK_ERR_TABLE_SIZE: i32 = -6 [exported]
 const HPACK_ERR_SIZE_UPDATE_POSITION: i32 = -7 [exported]
 const HPACK_ERR_SIZE_UPDATE_MISSING: i32 = -8 [exported]
 const HPACK_ERR_COPY_BUDGET: i32 = -9 [exported]
+const HPACK_ERR_WINDOW: i32 = -10 [exported]
 const HPACK_HUFFMAN_TOO_LONG: i32 = 2147483647
 const HPACK_COPY_FACTOR: i32 = 4 [exported]
 const HPACK_INDEX_INCREMENTAL: i32 = 0 [exported]
@@ -49989,20 +49983,6 @@ function hpackWindowEnd(buf: u8[], off: i32, len: i32): i32 -> @nish.hpackWindow
   pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 end: i64 (const)
-function hpackCheckWindow(message: string, buf: u8[], off: i32, len: i32): void -> @nish.hpackCheckWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
-function hpackCheckedWindowEnd(message: string, buf: u8[], off: i32, len: i32): i32 -> @nish.hpackCheckedWindowEnd
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: len message off
-  calls: nish.hpackCheckWindow nish.hpackWindowEnd
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.hpackCheckWindow#1 nish.hpackWindowEnd#0
-  stackSites=0 stackLocals=0
-  callee +0:3 hpackCheckWindow -> @nish.hpackCheckWindow
-  callee +1:10 hpackWindowEnd -> @nish.hpackWindowEnd
 function HpackHuffman.constructor(this: HpackHuffman): void -> @nish.HpackHuffman.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=48 writesThrough=true captured=false
@@ -50023,29 +50003,26 @@ function HpackHuffman.constructor(this: HpackHuffman): void -> @nish.HpackHuffma
   local +59:13 end: u32 (const)
   local +60:13 count: u32 (const)
 function hpackHuffmanLength(h: HpackHuffman, src: u8[], off: i32, len: i32): i32 -> @nish.hpackHuffmanLength [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: len off
-  calls: nish.hpackCheckWindow
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
   pointer h: size=48 writesThrough=false captured=false
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.hpackCheckWindow#1
+  pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:3 hpackCheckWindow -> @nish.hpackCheckWindow
-  local +2:7 bits: u64 (let)
-  local +7:9 end: i64 (const)
-  local +8:12 i: i32 (let)
-  local +9:11 sym: i32 (const)
-  local +15:9 bytes: u64 (const)
-function hpackHuffmanEncode(h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void -> @nish.hpackHuffmanEncode [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  local +0:7 bits: u64 (let)
+  local +5:9 end: i64 (const)
+  local +6:12 i: i32 (let)
+  local +7:11 sym: i32 (const)
+  local +13:9 bytes: u64 (const)
+function hpackHuffmanEncode(h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): i32 -> @nish.hpackHuffmanEncode [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.hpackHuffmanAppend
   escaping: len off
-  calls: nish.hpackCheckWindow nish.hpackHuffmanAppend
+  calls: nish.hpackHuffmanAppend
   pointer h: size=48 writesThrough=false captured=false passedTo=nish.hpackHuffmanAppend#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.hpackCheckWindow#1 nish.hpackHuffmanAppend#1
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.hpackHuffmanAppend#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackHuffmanAppend#4
   stackSites=0 stackLocals=0
-  callee +0:3 hpackCheckWindow -> @nish.hpackCheckWindow
-  callee +1:3 hpackHuffmanAppend -> @nish.hpackHuffmanAppend
+  callee +0:3 hpackHuffmanAppend -> @nish.hpackHuffmanAppend
 function hpackHuffmanAppend(h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): void -> @nish.hpackHuffmanAppend [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -50063,15 +50040,14 @@ function hpackHuffmanAppend(h: HpackHuffman, src: u8[], off: i32, len: i32, out:
   local -5:11 n: u32 (const)
   local +5:11 pad: u32 (const)
 function hpackHuffmanDecode(h: HpackHuffman, src: u8[], off: i32, len: i32, out: u8[]): i32 -> @nish.hpackHuffmanDecode [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  escaping: len off
-  calls: nish.hpackCheckWindow nish_array_grow
+  escaping: off
+  calls: nish_array_grow
   pointer h: size=48 writesThrough=false captured=false
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.hpackCheckWindow#1
+  pointer src: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -37:3 hpackCheckWindow -> @nish.hpackCheckWindow
   local -34:7 code: u32 (let)
   local -33:7 bits: u32 (let)
   local -32:9 end: i64 (const)
@@ -50083,22 +50059,24 @@ function hpackHuffmanDecode(h: HpackHuffman, src: u8[], off: i32, len: i32, out:
   local -8:17 slot: u32 (const)
   local -4:17 sym: i32 (const)
 function HpackCursor.constructor(this: HpackCursor, buf: u8[], off: i32, len: i32): void -> @nish.HpackCursor.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: buf len off
-  calls: nish.hpackCheckedWindowEnd
+  calls: nish.hpackWindowEnd
   pointer this: size=16 writesThrough=true captured=false
-  pointer buf: size=0 writesThrough=true captured=true passedTo=nish.hpackCheckedWindowEnd#1
+  pointer buf: size=0 writesThrough=true captured=true passedTo=nish.hpackWindowEnd#0
   stackSites=0 stackLocals=0
-  callee +0:16 hpackCheckedWindowEnd -> @nish.hpackCheckedWindowEnd
-function HpackCursor.reset(this: HpackCursor, buf: u8[], off: i32, len: i32): void -> @nish.HpackCursor.reset [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  local +0:11 end: i32 (const)
+  callee +0:22 hpackWindowEnd -> @nish.hpackWindowEnd
+function HpackCursor.reset(this: HpackCursor, buf: u8[], off: i32, len: i32): boolean -> @nish.HpackCursor.reset [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: buf len off
-  calls: nish.hpackCheckedWindowEnd
+  calls: nish.hpackWindowEnd
   pointer this: size=16 writesThrough=true captured=false
-  pointer buf: size=0 writesThrough=true captured=true passedTo=nish.hpackCheckedWindowEnd#1
+  pointer buf: size=0 writesThrough=true captured=true passedTo=nish.hpackWindowEnd#0
   stackSites=0 stackLocals=0
-  callee +2:16 hpackCheckedWindowEnd -> @nish.hpackCheckedWindowEnd
+  local -1:11 end: i32 (const)
+  callee -1:22 hpackWindowEnd -> @nish.hpackWindowEnd
 function hpackEncodeInteger(out: u8[], flags: i32, prefixBits: i32, value: i32): void -> @nish.hpackEncodeInteger [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -50337,7 +50315,7 @@ function hpackRepresentationOf(b: i32): i32 -> @nish.hpackRepresentationOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function HpackWork.constructor(this: HpackWork): void -> @nish.HpackWork.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.HpackCursor.constructor nish_alloc_struct
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -50386,7 +50364,7 @@ function HpackDecoder.constructor(this: HpackDecoder, settingsLimit: i32, maxHea
   callee +0:18 new HpackTable -> @nish.HpackTable.constructor
   callee +1:20 new HpackHuffman -> @nish.HpackHuffman.constructor
 function HpackDecoder.working(this: HpackDecoder): HpackWork -> @nish.HpackDecoder.working [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5
   calls: nish.HpackWork.constructor nish_alloc_struct
   pointer this: size=72 writesThrough=true captured=false
@@ -50466,7 +50444,7 @@ function HpackDecoder.hasIndex(this: HpackDecoder, index: i32): boolean -> @nish
   stackSites=0 stackLocals=0
   callee +0:77 HpackTable.count -> @nish.HpackTable.count
 function HpackDecoder.clear(this: HpackDecoder): void -> @nish.HpackDecoder.clear [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.HpackDecoder.working nish.hpackGiveBack
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.HpackDecoder.working#0
@@ -50486,10 +50464,10 @@ function HpackDecoder.decode(this: HpackDecoder, block: u8[], off: i32, len: i32
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.HpackDecoder.clear#0 nish.HpackDecoder.working#0 nish.HpackDecoder.decodeFields#0 nish.HpackDecoder.clear#0
   pointer block: size=0 writesThrough=true captured=true passedTo=nish.HpackCursor.reset#1
   stackSites=0 stackLocals=0
-  callee -8:5 HpackDecoder.clear -> @nish.HpackDecoder.clear
-  local -4:11 cursor: HpackCursor (const)
-  callee -4:33 HpackDecoder.working -> @nish.HpackDecoder.working
-  callee -3:5 HpackCursor.reset -> @nish.HpackCursor.reset
+  callee -12:5 HpackDecoder.clear -> @nish.HpackDecoder.clear
+  local -8:11 cursor: HpackCursor (const)
+  callee -8:33 HpackDecoder.working -> @nish.HpackDecoder.working
+  callee -5:10 HpackCursor.reset -> @nish.HpackCursor.reset
   local -2:11 result: i32 (const)
   callee -2:25 HpackDecoder.decodeFields -> @nish.HpackDecoder.decodeFields
   callee +1:7 HpackDecoder.clear -> @nish.HpackDecoder.clear
@@ -50565,7 +50543,7 @@ function HpackDecoder.decodeFields(this: HpackDecoder, c: HpackCursor): i32 -> @
   local +97:19 nothing: i32 (const)
   callee +98:13 HpackTable.evictTo -> @nish.HpackTable.evictTo
 function HpackDecoder.copyOf(this: HpackDecoder, bytes: u8[]): u8[] -> @nish.HpackDecoder.copyOf [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.HpackDecoder.working nish.HpackWork.take nish_array_grow
   pointer this: size=72 writesThrough=true captured=false passedTo=nish.HpackDecoder.working#0
@@ -52318,7 +52296,7 @@ function Http3Connection.controlStep(this: Http3Connection, k: i32, id: i64): i3
   local +33:15 event: i32 (const)
   callee +33:28 Http3Connection.controlFrame -> @nish.Http3Connection.controlFrame
 function Http3Connection.controlFrame(this: Http3Connection, type: i64): i32 -> @nish.Http3Connection.controlFrame [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http3Connection.fail nish.Http3Connection.stepAgain nish.QuicStreams.slotOf nish.h3ReadIdPayload nish.h3ReadSettings
   pointer this: size=544 writesThrough=true captured=false passedTo=nish.Http3Connection.fail#0 nish.Http3Connection.fail#0 nish.Http3Connection.fail#0 nish.Http3Connection.stepAgain#0 nish.Http3Connection.fail#0 nish.Http3Connection.fail#0 nish.Http3Connection.fail#0 nish.Http3Connection.fail#0
@@ -53008,6 +52986,7 @@ import hpackHuffmanDecode from "nish/net/hpack" -> function @nish.hpackHuffmanDe
 import hpackHuffmanLength from "nish/net/hpack" -> function @nish.hpackHuffmanLength
 const QPACK_OK: i64 = 0 [exported]
 const QPACK_SECTION_TOO_LARGE: i64 = -1 [exported]
+const QPACK_BAD_WINDOW: i64 = -2 [exported]
 const QPACK_DECOMPRESSION_FAILED: i64 = 512 [exported]
 const QPACK_ENCODER_STREAM_ERROR: i64 = 513 [exported]
 const QPACK_DECODER_STREAM_ERROR: i64 = 514 [exported]
@@ -53086,12 +53065,6 @@ function qpackStaticValue(index: i32): string -> @nish.qpackStaticValue
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
   stackSites=0 stackLocals=0
-function qpackCheckWindow(where: string, buf: u8[], off: i32, len: i32): void -> @nish.qpackCheckWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
 function qpackWindowFits(buf: u8[], off: i32, len: i32): boolean -> @nish.qpackWindowFits
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer buf: size=0 writesThrough=false captured=false
@@ -53131,7 +53104,7 @@ function qpackPushInteger(out: u8[], flags: i32, max: i32, value: u64): void -> 
   local -2:9 prefix: u64 (const)
   local +4:7 rest: u64 (let)
 function qpackStringLength(h: HpackHuffman, src: u8[], off: i32, len: i32, huffman: boolean): i32 -> @nish.qpackStringLength
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: len off
   calls: nish.hpackHuffmanLength
   pointer h: size=48 writesThrough=false captured=false passedTo=nish.hpackHuffmanLength#0
@@ -53209,7 +53182,7 @@ function qpackHuffmanFits(h: HpackHuffman, src: u8[], off: i32, len: i32, room: 
   local +9:14 k: i32 (let)
   local +18:15 at: i64 (const)
 function qpackReadString(d: QpackDecoder, src: u8[], huffmanBit: i32, lengthMax: i32): i32 -> @nish.qpackReadString
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: lengthMax
   calls: nish.hpackHuffmanDecode nish.qpackHuffmanFits nish.qpackIntegerReason nish.qpackPeekByte nish.qpackPushBytes nish.qpackReadInteger
@@ -53241,27 +53214,24 @@ function QpackDecoder.constructor(this: QpackDecoder, maxFieldSectionSize: i32):
   stackSites=0 stackLocals=0
   callee +0:20 new HpackHuffman -> @nish.HpackHuffman.constructor
 function QpackDecoder.decode(this: QpackDecoder, section: u8[], off: i32, len: i32): i64 -> @nish.QpackDecoder.decode [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: len off
-  calls: nish.QpackDecoder.clear nish.QpackDecoder.decodeLines nish.qpackCheckWindow
+  escaping: off
+  calls: nish.QpackDecoder.clear nish.QpackDecoder.decodeLines
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.QpackDecoder.clear#0 nish.QpackDecoder.decodeLines#0 nish.QpackDecoder.clear#0
-  pointer section: size=0 writesThrough=false captured=false passedTo=nish.qpackCheckWindow#1 nish.QpackDecoder.decodeLines#1
+  pointer section: size=0 writesThrough=false captured=false passedTo=nish.QpackDecoder.decodeLines#1
   stackSites=0 stackLocals=0
-  callee -5:5 qpackCheckWindow -> @nish.qpackCheckWindow
-  callee -4:5 QpackDecoder.clear -> @nish.QpackDecoder.clear
+  callee -9:5 QpackDecoder.clear -> @nish.QpackDecoder.clear
   local +3:11 result: i64 (const)
   callee +3:25 QpackDecoder.decodeLines -> @nish.QpackDecoder.decodeLines
   callee +5:7 QpackDecoder.clear -> @nish.QpackDecoder.clear
 function QpackDecoder.receiveEncoderStream(this: QpackDecoder, buf: u8[], off: i32, len: i32): i64 -> @nish.QpackDecoder.receiveEncoderStream [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: len off
-  calls: nish.qpackCheckWindow
   pointer this: size=96 writesThrough=true captured=false
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.qpackCheckWindow#1
+  pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee -11:5 qpackCheckWindow -> @nish.qpackCheckWindow
   local -7:9 left: i32 (let)
   local -6:14 i: i32 (let)
   local -4:13 b: i32 (const)
@@ -53308,7 +53278,7 @@ function QpackDecoder.addField(this: QpackDecoder, nameStart: i32, valueStart: i
   pointer this: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function QpackDecoder.decodeLines(this: QpackDecoder, src: u8[]): i64 -> @nish.QpackDecoder.decodeLines [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.QpackDecoder.addField nish.QpackDecoder.refuse nish.QpackDecoder.refuseInteger nish.QpackDecoder.stringResult nish.QpackDecoder.take nish.qpackPeekByte nish.qpackPushText nish.qpackReadInteger nish.qpackReadString nish.qpackStaticName nish.qpackStaticValue
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.QpackDecoder.refuse#0 nish.qpackReadInteger#0 nish.QpackDecoder.refuseInteger#0 nish.QpackDecoder.refuse#0 nish.qpackPeekByte#0 nish.QpackDecoder.refuse#0 nish.qpackReadInteger#0 nish.QpackDecoder.refuseInteger#0 nish.QpackDecoder.refuse#0 nish.qpackPeekByte#0 nish.qpackPeekByte#0 nish.QpackDecoder.refuse#0 nish.qpackReadInteger#0 nish.QpackDecoder.refuseInteger#0 nish.QpackDecoder.refuse#0 nish.QpackDecoder.take#0 nish.QpackDecoder.refuse#0 nish.qpackReadInteger#0 nish.QpackDecoder.refuseInteger#0 nish.QpackDecoder.refuse#0 nish.QpackDecoder.take#0 nish.QpackDecoder.take#0 nish.QpackDecoder.stringResult#0 nish.qpackReadString#0 nish.QpackDecoder.refuse#0 nish.QpackDecoder.stringResult#0 nish.qpackReadString#0 nish.QpackDecoder.addField#0
@@ -53376,21 +53346,21 @@ function QpackEncoder.beginSection(this: QpackEncoder, out: u8[]): void -> @nish
   pointer this: size=48 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function QpackEncoder.encodeField(this: QpackEncoder, out: u8[], name: u8[], nameOff: i32, nameLen: i32, value: u8[], valueOff: i32, valueLen: i32, neverIndexed: boolean, huffman: boolean): void -> @nish.QpackEncoder.encodeField [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function QpackEncoder.encodeField(this: QpackEncoder, out: u8[], name: u8[], nameOff: i32, nameLen: i32, value: u8[], valueOff: i32, valueLen: i32, neverIndexed: boolean, huffman: boolean): i64 -> @nish.QpackEncoder.encodeField [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QpackEncoder.encodeLine
   escaping: huffman nameLen nameOff neverIndexed valueLen valueOff
-  calls: nish.QpackEncoder.encodeLine nish.qpackCheckWindow
+  calls: nish.QpackEncoder.encodeLine nish.qpackWindowFits
   pointer this: size=48 writesThrough=false captured=false passedTo=nish.QpackEncoder.encodeLine#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.QpackEncoder.encodeLine#1
-  pointer name: size=0 writesThrough=false captured=false passedTo=nish.qpackCheckWindow#1 nish.QpackEncoder.encodeLine#2
-  pointer value: size=0 writesThrough=false captured=false passedTo=nish.qpackCheckWindow#1 nish.QpackEncoder.encodeLine#5
+  pointer name: size=0 writesThrough=false captured=false passedTo=nish.qpackWindowFits#0 nish.QpackEncoder.encodeLine#2
+  pointer value: size=0 writesThrough=false captured=false passedTo=nish.qpackWindowFits#0 nish.QpackEncoder.encodeLine#5
   stackSites=0 stackLocals=0
-  callee +0:5 qpackCheckWindow -> @nish.qpackCheckWindow
-  callee +1:5 qpackCheckWindow -> @nish.qpackCheckWindow
-  callee +2:5 QpackEncoder.encodeLine -> @nish.QpackEncoder.encodeLine
+  callee +0:10 qpackWindowFits -> @nish.qpackWindowFits
+  callee +0:54 qpackWindowFits -> @nish.qpackWindowFits
+  callee +3:5 QpackEncoder.encodeLine -> @nish.QpackEncoder.encodeLine
 function QpackEncoder.encodeWholeField(this: QpackEncoder, out: u8[], name: u8[], value: u8[], neverIndexed: boolean, huffman: boolean): void -> @nish.QpackEncoder.encodeWholeField [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QpackEncoder.encodeLine
   escaping: huffman neverIndexed
   calls: nish.QpackEncoder.encodeLine
@@ -53402,7 +53372,7 @@ function QpackEncoder.encodeWholeField(this: QpackEncoder, out: u8[], name: u8[]
   local +0:11 zero: i32 (const)
   callee +1:5 QpackEncoder.encodeLine -> @nish.QpackEncoder.encodeLine
 function QpackEncoder.encodeLine(this: QpackEncoder, out: u8[], name: u8[], nameOff: i32, nameLen: i32, value: u8[], valueOff: i32, valueLen: i32, neverIndexed: boolean, huffman: boolean): void -> @nish.QpackEncoder.encodeLine [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.qpackPushInteger
   escaping: huffman nameLen nameOff valueLen valueOff
   calls: nish.qpackPushInteger nish.qpackPushString nish.qpackSameText nish.qpackStaticName nish.qpackStaticValue nish.qpackStringLength nish.qpackWindowFits
@@ -53428,14 +53398,13 @@ function QpackEncoder.encodeLine(this: QpackEncoder, out: u8[], name: u8[], name
   callee +32:7 qpackPushString -> @nish.qpackPushString
   callee +34:5 qpackPushString -> @nish.qpackPushString
 function QpackEncoder.receiveDecoderStream(this: QpackEncoder, buf: u8[], off: i32, len: i32): i64 -> @nish.QpackEncoder.receiveDecoderStream [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: len off
-  calls: nish.QpackEncoder.cancelled nish.QpackEncoder.refuse nish.qpackCheckWindow
+  calls: nish.QpackEncoder.cancelled nish.QpackEncoder.refuse
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.QpackEncoder.refuse#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.cancelled#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.refuse#0 nish.QpackEncoder.cancelled#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.qpackCheckWindow#1
+  pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee -18:5 qpackCheckWindow -> @nish.qpackCheckWindow
   local -14:9 left: i32 (let)
   local -13:14 i: i32 (let)
   local -11:13 b: i32 (const)
@@ -53626,14 +53595,13 @@ function h3FrameHeaderSize(type: i64, length: i64): i32 -> @nish.h3FrameHeaderSi
   local +1:9 b: i32 (const)
   callee +1:18 quicVarintSize -> @nish.quicVarintSize
 function h3ReadFrameHeader(h: Http3FrameHeader, buf: u8[], off: i32, len: i32): i32 -> @nish.h3ReadFrameHeader [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  escaping: len off
-  calls: nish.h3CheckWindow nish.h3VarintEnd nish.quicVarintRead
+  escaping: off
+  calls: nish.h3VarintEnd nish.quicVarintRead
   pointer h: size=16 writesThrough=true captured=false
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.h3CheckWindow#1 nish.quicVarintRead#0 nish.h3VarintEnd#0 nish.quicVarintRead#0 nish.h3VarintEnd#0
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.quicVarintRead#0 nish.h3VarintEnd#0 nish.quicVarintRead#0 nish.h3VarintEnd#0
   stackSites=0 stackLocals=0
-  callee -12:3 h3CheckWindow -> @nish.h3CheckWindow
   local -11:9 end: i32 (const)
   local -10:9 type: i64 (const)
   callee -10:21 quicVarintRead -> @nish.quicVarintRead
@@ -53662,27 +53630,26 @@ function h3Greased(value: i64): boolean -> @nish.h3Greased [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function h3ReadSettings(s: Http3Settings, buf: u8[], off: i32, len: i32): i64 -> @nish.h3ReadSettings [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http3Settings.reset
-  escaping: len off
-  calls: nish.Http3Settings.reset nish.Http3Settings.take nish.h3CheckWindow nish.h3VarintEnd nish.quicVarintRead
+  escaping: off
+  calls: nish.Http3Settings.reset nish.Http3Settings.take nish.h3VarintEnd nish.quicVarintRead
   pointer s: size=88 writesThrough=true captured=false passedTo=nish.Http3Settings.reset#0 nish.Http3Settings.take#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.h3CheckWindow#1 nish.quicVarintRead#0 nish.h3VarintEnd#0 nish.quicVarintRead#0 nish.h3VarintEnd#0
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.quicVarintRead#0 nish.h3VarintEnd#0 nish.quicVarintRead#0 nish.h3VarintEnd#0
   stackSites=0 stackLocals=0
-  callee +0:3 h3CheckWindow -> @nish.h3CheckWindow
-  local +1:9 end: i32 (const)
-  callee +2:3 Http3Settings.reset -> @nish.Http3Settings.reset
-  local +3:7 at: i32 (let)
-  local +5:11 id: i64 (const)
-  callee +5:21 quicVarintRead -> @nish.quicVarintRead
-  local +6:11 idEnd: i32 (const)
-  callee +6:24 h3VarintEnd -> @nish.h3VarintEnd
-  local +10:11 value: i64 (const)
-  callee +10:24 quicVarintRead -> @nish.quicVarintRead
-  local +11:11 valueEnd: i32 (const)
-  callee +11:27 h3VarintEnd -> @nish.h3VarintEnd
-  local +16:11 result: i64 (const)
-  callee +16:25 Http3Settings.take -> @nish.Http3Settings.take
+  callee +0:3 Http3Settings.reset -> @nish.Http3Settings.reset
+  local +6:9 end: i32 (const)
+  local +7:7 at: i32 (let)
+  local +9:11 id: i64 (const)
+  callee +9:21 quicVarintRead -> @nish.quicVarintRead
+  local +10:11 idEnd: i32 (const)
+  callee +10:24 h3VarintEnd -> @nish.h3VarintEnd
+  local +14:11 value: i64 (const)
+  callee +14:24 quicVarintRead -> @nish.quicVarintRead
+  local +15:11 valueEnd: i32 (const)
+  callee +15:27 h3VarintEnd -> @nish.h3VarintEnd
+  local +20:11 result: i64 (const)
+  callee +20:25 Http3Settings.take -> @nish.Http3Settings.take
 function h3PutSettings(buf: u8[], at: i32, end: i32, ids: i64[], values: i64[]): i32 -> @nish.h3PutSettings [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.h3PutFrameHeader
@@ -53718,16 +53685,15 @@ function h3PutIdFrame(buf: u8[], at: i32, end: i32, type: i64, id: i64): i32 -> 
   callee +4:18 h3PutFrameHeader -> @nish.h3PutFrameHeader
   callee +5:23 h3PutVarint -> @nish.h3PutVarint
 function h3ReadIdPayload(buf: u8[], off: i32, len: i32): i64 -> @nish.h3ReadIdPayload [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: len off
-  calls: nish.h3CheckWindow nish.h3VarintEnd nish.quicVarintRead
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.h3CheckWindow#1 nish.quicVarintRead#0 nish.h3VarintEnd#0
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.h3VarintEnd nish.quicVarintRead
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.quicVarintRead#0 nish.h3VarintEnd#0
   stackSites=0 stackLocals=0
-  callee +0:3 h3CheckWindow -> @nish.h3CheckWindow
-  local +1:9 end: i32 (const)
-  local +2:9 id: i64 (const)
-  callee +2:19 quicVarintRead -> @nish.quicVarintRead
-  callee +3:21 h3VarintEnd -> @nish.h3VarintEnd
+  local +0:9 end: i32 (const)
+  local +1:9 id: i64 (const)
+  callee +1:19 quicVarintRead -> @nish.quicVarintRead
+  callee +2:21 h3VarintEnd -> @nish.h3VarintEnd
 module std/net/quic-packet.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret
 import expose from "nish:secret" -> generic function expose
