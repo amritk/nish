@@ -36,9 +36,9 @@ const ZERO: f64 = 0.0
 const bit = (b: boolean): i32 => (b ? 1 : 0)
 
 /** A window event of ten words, as the native runner reads them. */
-function win(kind: i32, key: i32, button: i32, w: i32, h: i32): i32[] {
+const win = (kind: i32, key: i32, button: i32, w: i32, h: i32): i32[] => {
   return [kind, key, button, 0, 4, 4, 0, 0, w, h]
-}
+};
 
 export const main = (): number => {
   // The ring: 300 key records reach a ring of 256; the rest are refused

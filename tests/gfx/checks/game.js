@@ -615,10 +615,12 @@ const withPads = (list, f) => {
   }
 }
 
+// A pointer event's client position.
+const at = (x, y) => ({ clientX: x, clientY: y })
+
 // What a full ring refuses and nish/page/gfx keeps: each release path and the
 // resize, sent at the next flush; and the pads, read again at the next poll.
 const keptReleaseChecks = (check, canvas) => {
-  const at = (x, y) => ({ clientX: x, clientY: y })
   {
     const r = keptRig(canvas)
     r.input.pointerDown({ pointerType: "mouse", pointerId: 1, button: 0, ...at(3, 4) })
