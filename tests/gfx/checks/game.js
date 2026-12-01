@@ -350,7 +350,7 @@ const SPRITE_PIXELS = [
 const PAGE_SCALE = 8
 
 // Where scripts/fetch-gfx.sh installs SDL3 and wgpu-native, as tests/gfx.js finds it.
-const gfxPrefix = (root) => {
+export const gfxPrefix = (root) => {
   const arch = { x64: "x86_64", arm64: "aarch64" }[os.arch()]
   const system = { linux: "linux", darwin: "macos" }[os.platform()]
   const platform = arch && system ? `${system}-${arch}` : null

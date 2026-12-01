@@ -13080,7 +13080,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 60
+  const EXEMPT_LINES = 61
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -47177,6 +47177,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
+        // idle one with its Xlib driver.
+        "tests/gfx/checks/bench.js",
+        "tests/allow-panics.js",
+        "bench/gfx-sprites/main.ts",
+        "bench/gfx-idle/main.ts",
+        "tests/gfx/idle-x11.c",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -47207,6 +47214,13 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "std/gfx.wasm32.ts",
         "std/gfx/sprite.ts",
         "runtime/page-gfx.mjs",
+        // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
+        // idle one with its Xlib driver.
+        "tests/gfx/checks/bench.js",
+        "tests/allow-panics.js",
+        "bench/gfx-sprites/main.ts",
+        "bench/gfx-idle/main.ts",
+        "tests/gfx/idle-x11.c",
       ],
     },
   }

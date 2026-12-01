@@ -174,6 +174,35 @@ height)` copies a frame of your own there first. Both answer `false`, and
 draw nothing, for a size larger than 960 by 540 or a buffer shorter than the
 size.
 
+## Frame rate and resolution
+
+`app.vsync` (true by default) makes each frame wait for the display's
+refresh, WebGPU's Fifo present mode. With `vsync` false the window presents
+in Mailbox mode where the display offers it, showing the newest frame at
+each refresh and dropping older ones, else Immediate, which may tear, else
+Fifo after all. Once `runApp` has opened the window, `app.presentMode` says
+which it chose: `GFX_PRESENT_FIFO`, `GFX_PRESENT_MAILBOX` or
+`GFX_PRESENT_IMMEDIATE`, or 0 offscreen and in a browser, where the page
+picks.
+
+`frameCpuMs()` answers the last frame's CPU time in milliseconds, measured
+on the loop's thread from the turn's start through `update`, `draw` and the
+sprite upload. The GPU's own time is not in it, nor the wait for the
+display.
+
+With `app.dynamicResolution = true` (false by default) each frame is drawn
+into a target smaller than the window and stretched over it, and the scale
+of each side moves between `app.minScale` (0.5) and `app.maxScale` (1) in
+sixteenths: frames that run over 85% of the refresh interval lower it, and
+frames with room raise it again, one step at a time; `app.scale` is the
+last frame's. The controller is `ScaleController` in `nish/gfx/scale`. It
+reads `frameCpuMs()`, so a scene the GPU is slow to fill while the CPU is
+quick keeps its scale. In a browser the scale stays 1.
+
+`bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
+waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
+their figures.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

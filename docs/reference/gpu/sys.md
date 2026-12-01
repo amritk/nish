@@ -61,6 +61,7 @@ import {
   nishgfx_bind_group_desc_buffer,
   nishgfx_bind_group_desc_new,
   nishgfx_bind_group_new,
+  nishgfx_bind_group_offscreen,
   nishgfx_bind_group_release,
   nishgfx_bind_group_sampler,
   nishgfx_bind_group_texture,
@@ -114,6 +115,7 @@ import {
   nishgfx_surface_create,
   nishgfx_surface_format,
   nishgfx_surface_present,
+  nishgfx_surface_present_mode,
   nishgfx_surface_release,
   nishgfx_texture_create,
   nishgfx_texture_release,
@@ -165,6 +167,12 @@ A bind group builder for group `index` of the pipeline's layout.
 <scalar-card title="nishgfx_​bind_​group_​new" icon="phosphor/regular/function" href="#nishgfx_bind_group_new">
 
 An empty bind group for group `index` of the pipeline's layout, filled by nishgfx_bind_group_buffer(), _texture() and _sampler().
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​bind_​group_​offscreen" icon="phosphor/regular/function" href="#nishgfx_bind_group_offscreen">
+
+Bind an offscreen target's view to `binding` of a group from nishgfx_bind_group_new(), replacing what it bound, so a later pass samples what an earlier one drew.
 
 </scalar-card>
 
@@ -483,6 +491,12 @@ The texture format nishgfx_surface_configure() picked.
 <scalar-card title="nishgfx_​surface_​present" icon="phosphor/regular/function" href="#nishgfx_surface_present">
 
 Present the frame nishgfx_surface_acquire() answered.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​surface_​present_​mode" icon="phosphor/regular/function" href="#nishgfx_surface_present_mode">
+
+The present mode nishgfx_surface_configure() picked: Fifo for vsync, and without it Mailbox where the surface offers it, then Immediate, then Fifo.
 
 </scalar-card>
 
@@ -899,6 +913,47 @@ the group's index in that layout
 
 the group, or null for a null device or pipeline or when memory
 runs out
+
+</scalar-field>
+
+<a id="nishgfx_bind_group_offscreen" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_offscreen
+
+Bind an offscreen target's view to `binding` of a group from
+nishgfx_bind_group_new(), replacing what it bound, so a later pass samples
+what an earlier one drew. It is checked as nishgfx_bind_group_texture() is.
+
+```ts
+const nishgfx_bind_group_offscreen: (
+  group: NishGfxBindGroup,
+  binding: u32,
+  offscreen: NishGfxOffscreen,
+) => i32
+```
+
+<scalar-field name="group" type="NishGfxBindGroup" required>
+
+the group
+
+</scalar-field>
+
+<scalar-field name="binding" type="u32" required>
+
+the binding number
+
+</scalar-field>
+
+<scalar-field name="offscreen" type="NishGfxOffscreen" required>
+
+the target bound
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a group nishgfx_bind_group_create()
+built, or a 17th binding
 
 </scalar-field>
 
@@ -2631,6 +2686,31 @@ const nishgfx_surface_present: (
 <scalar-field name="surface" type="NishGfxSurface" required>
 
 the surface to present
+
+</scalar-field>
+
+<a id="nishgfx_surface_present_mode" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_surface_present_mode
+
+The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
+without it Mailbox where the surface offers it, then Immediate, then Fifo.
+
+```ts
+const nishgfx_surface_present_mode: (
+  surface: NishGfxSurface,
+) => u32
+```
+
+<scalar-field name="surface" type="NishGfxSurface" required>
+
+the surface to ask
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+a WGPUPresentMode, or 0 for a null or unconfigured surface
 
 </scalar-field>
 

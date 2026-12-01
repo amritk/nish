@@ -6,6 +6,12 @@
  * hands it each frame's time in milliseconds, which is how a test feeds it a
  * synthetic load.
  *
+ * **CPU time only.** `nish/gfx` feeds it `frameCpuMs`, the loop thread's
+ * time a frame. GPU timestamp queries, which would time the scene pass
+ * itself, are deferred: a frame the GPU is slow to draw while the CPU is
+ * quick does not lower the scale, so a fill-bound game holds its scale and
+ * misses its refresh instead.
+ *
  * **The rules.** The target `T` is the display's refresh interval (60 Hz
  * when the display reports none), and the budget `B` is `0.85 T`. The frame
  * time is smoothed, `m ← m + 0.1 (t − m)`. When `m > B` for 8 frames running
@@ -66,6 +72,7 @@ const GFX_SCALE_MAX_CHANGES: i32 = 2147483647
  */
 const gfxScaleBound = (x: f64, fallback: f64): f64 => {
   if (!(x >= GFX_SCALE_STEP)) {
+    // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
     return x !== x ? fallback : GFX_SCALE_STEP
   }
   if (x >= 1.0) {

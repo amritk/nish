@@ -243,18 +243,23 @@ int main(void) {
     int again = nishgfx_bind_group_texture(group, 3, tex) == 0;
     int past = (nishgfx_bind_group_sampler(group, 16, sampler) == -1) +
                (nishgfx_bind_group_texture(group, 16, tex) == -1) + (nishgfx_bind_group_buffer(group, 16, vb, 0, 0) == -1);
+    /* An offscreen target's view binds as a texture's does: a 17th binding,
+     * a null target and a null group are refused, and binding 3 again is
+     * taken. */
+    int offs = (nishgfx_bind_group_offscreen(group, 16, off) == -1) + (nishgfx_bind_group_offscreen(group, 3, NULL) == -1) +
+               (nishgfx_bind_group_offscreen(NULL, 3, off) == -1) + (nishgfx_bind_group_offscreen(group, 3, off) == 0);
     nishgfx_bind_group_release(group);
     nishgfx_sampler_release(sampler);
     nishgfx_texture_release(tex);
     char skip[NISHGFX_ERROR_MESSAGE_MAX + 1];
     while (nishgfx_error_next(dev, skip, sizeof skip) != NISHGFX_ERROR_NONE) {
     }
-    if (blends != 2 || steps != 5 || bound != 16 || !again || past != 3) {
-      fprintf(stderr, "triangle: blends %d, steps %d, bound %d, again %d, past %d: not 2, 5, 16, 1, 3\n", blends, steps, bound,
-              again, past);
+    if (blends != 2 || steps != 5 || bound != 16 || !again || past != 3 || offs != 4) {
+      fprintf(stderr, "triangle: blends %d, steps %d, bound %d, again %d, past %d, offscreen %d: not 2, 5, 16, 1, 3, 4\n", blends,
+              steps, bound, again, past, offs);
       return 1;
     }
-    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 2 and steps 0 and 3 are refused, a group takes 16 bindings and refuses the 17th\n");
+    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 2 and steps 0 and 3 are refused, a group takes 16 bindings and refuses the 17th, and an offscreen target binds as a texture does\n");
   }
 
   /* MapRead may only pair with CopyDst: each of these is a validation error. */

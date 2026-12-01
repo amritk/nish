@@ -115,7 +115,7 @@ bound fails the check whose string is in the third column.
 | A pipeline builder takes 16 vertex attributes and a bind group builder 16 entries; the 17th answers -1 | `nishgfx_pipeline_desc_attribute` (`:984`), `nishgfx_bind_group_desc_buffer` (`:1065`) | "gfx: the pipeline and bind group builders take 16 entries each and refuse the 17th" |
 | An offscreen target of 0, or more than 16384, on a side is refused before wgpu-native sees it. That keeps `width * 4 * height` within 2^30 | `nishgfx_offscreen_create` (`:1373`) | "gfx: offscreen_create refuses 0 and 16385 a side and hands 16384 to the device" |
 | `offscreen_read` into fewer than `width * 4 * height` bytes answers -1 and writes nothing | `nishgfx_offscreen_read` (`:1429`) | "gfx: offscreen_read refuses a buffer one byte short and leaves it untouched" |
-| A texture of 0, or more than 16384 (`NISHGFX_TEXTURE_MAX`), on a side is refused before wgpu-native sees it, and a texture write of any length but `width * height * 4` answers -1. A sampler filter other than nearest or linear, a blend other than none or alpha and a vertex step other than vertex or instance are refused. A group from `nishgfx_bind_group_new` takes 16 distinct bindings; setting a binding again replaces its entry, and a 17th distinct one, at any of the three kinds, answers -1 | `nishgfx_texture_create`, `nishgfx_texture_write`, `nishgfx_sampler_create`, `nishgfx_pipeline_desc_blend`, `nishgfx_pipeline_desc_step`, `group_entry` | "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding" |
+| A texture of 0, or more than 16384 (`NISHGFX_TEXTURE_MAX`), on a side is refused before wgpu-native sees it, and a texture write of any length but `width * height * 4` answers -1. A sampler filter other than nearest or linear, a blend other than none or alpha and a vertex step other than vertex or instance are refused. A group from `nishgfx_bind_group_new` takes 16 distinct bindings; setting a binding again replaces its entry, and a 17th distinct one, at any of the four kinds, answers -1. An offscreen target binds as a texture does (S9): `nishgfx_bind_group_offscreen` refuses a null group or target and a 17th binding, and takes a binding given again | `nishgfx_texture_create`, `nishgfx_texture_write`, `nishgfx_sampler_create`, `nishgfx_pipeline_desc_blend`, `nishgfx_pipeline_desc_step`, `group_entry`, `nishgfx_bind_group_offscreen` | "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding, of a texture or an offscreen target" |
 | `nishgfx_buffer_new` builds its descriptor from three scalars and hands it to `nishgfx_buffer_create`, so it adds no route past that function's. A usage wgpu-native refuses is one validation report on the device's error ring, not an abort | `nishgfx_buffer_new` (`:869-873`) | "gfx: nishgfx_buffer_new builds a buffer from scalars that takes a write, and a bad usage is one validation report" |
 | A program that declares no `@nishgfx_` function links none of `runtime/gfx/`, SDL or wgpu-native. A string that names one is not a declaration | `callsGfx` (`src/run-cache.ts:181`), the `nishgfx_` read in `scripts/build.sh` | "gfx: a module that does not declare an @nishgfx_ function (plain\|defined\|after) links without runtime/gfx/ or its libraries" |
 
@@ -276,6 +276,32 @@ natively" and "gfx: examples/game-starter/native.ts links natively" fail on an
 unproven site in any module they reach (both skip when SDL3 and wgpu-native
 are not installed).
 
+## nish/gfx's performance layer (S9)
+
+WP89 S9 adds dynamic resolution (`nish/gfx/scale` and the scene target in
+`std/gfx.ts`), the present mode and the sprite and idle benches. What reaches
+it from outside the program is the window's size, through a resize, which
+sets the scene target's sides, and the clock, whose frame times set the
+scale. `tests/gfx/scale.ts` drives the controller with no GPU and prints one
+line a rule, each its own check, `gfx: nish/gfx/scale: <rule>`
+(`SCALE_LINES` in `tests/gfx/checks/perf.js`); `tests/gfx/scale-offscreen.ts`
+and `tests/gfx/scale-window.ts` draw with it.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| The scale stays between `minScale` and `maxScale`; a NaN bound is its default, a bound below a step is a step and a `minScale` above `maxScale` is `maxScale` | `gfxScaleBound`, `ScaleController` | "gfx: nish/gfx/scale: NaN bounds are the defaults, a minScale above maxScale is maxScale, a bound below a step is a step, a zero rate is 60 Hz" and "gfx: nish/gfx/scale: a load no scale fits stops at minScale and stays" |
+| A frame time of 0 or NaN is not a frame, so it cannot move the scale | `ScaleController.observe` | "gfx: nish/gfx/scale: a zero or NaN frame time is not a frame" |
+| A side drawn at a scale is at least 1, so the scene target is never 0 wide | `ScaleController.side` | "gfx: nish/gfx/scale: a side at a scale rounds down and is at least 1" |
+| A resize remakes the scene target at the new size, so a frame never draws into a target of the old one | `runApp`'s scene target | "gfx: a window resize remakes the dynamic-resolution scene at the new size" |
+| The upscale samples only the drawn part of the scene target, so nothing past it reaches the window | the upscale's texture window in `std/gfx.ts` | "gfx: nish/gfx dynamic resolution: at 0.75 a sprite reaching the scene's edge stays white to the frame's last column and row, with nothing past the scene blended in" |
+| A `GFX_RUN_WAIT_EVENTS` app sleeps in `nishgfx_events_wait` with no timeout: at most 100 ms of CPU over 10 idle seconds. With the timeout set to 0 it spent 9,850 ms | `runApp`'s wait | "gfx: bench/gfx-idle: a waiting app spends at most 100 ms of CPU over 10 idle seconds" |
+| A frame of 10,000 sprites leaves no arena bytes behind, so a long game does not grow its arena a frame at a time | `SpriteBatch.end`, the frame's message buffer | "gfx: bench/gfx-sprites: a frame of 10,000 sprites leaves no arena bytes behind" |
+
+`std/gfx.wasm32.ts` reads none of S9's fields and holds the scale at 1:
+"gfx: std/gfx.wasm32.ts declares dynamicResolution, its bounds, sceneResizes
+and presentMode and never reads them" and "gfx: std/gfx.wasm32.ts holds scale
+at 1". The two bounds read only from the code are GFX-12.
+
 ## nish/page/gfx in the browser
 
 On `wasm32`, `runtime/page-gfx.mjs` takes the browser's input and the
@@ -312,6 +338,7 @@ failed.
 | GFX-9 | Low | `GpuPipelineDesc` validation (`std/gpu/pipeline.wasm32.ts`), `RenderPass.drawFrom` (`std/gpu/frame.wasm32.ts`) | The `wasm32` copies of std/gpu's step and first-vertex/first-instance guards were run by no check. Removing either left the gfx section green, because `nish/page/gpu` refuses the same values with a queued validation error instead of the `GPU_ERROR_USAGE` the native build answers. A program built for `wasm32` would then have read a later device error instead of an `Err` at the call. | **Fixed.** `tests/gfx/web-guards.ts` runs both guards for `wasm32` under Node, through `tests/gfx/web-guards.mjs`'s host, which records every step and first index std/gpu passes and refuses none. "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a pipeline of step 3 and passes no step but 1 and 2 to a host that takes any" fails with the step guard removed, and "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a draw from first vertex or first instance -1 and passes no first past 2^31 to a host that takes any" with the first-index guard removed. |
 | GFX-10 | Low | `event_take`, `nishgfx_event_read`, `nishgfx_events_wait`, `nishgfx_window_set_fullscreen`, `nishgfx_display_refresh_millihz` (`runtime/gfx/nish-gfx.c`) | The pad slots (0 to 3 for SDL's joystick id, a duplicate add, no free slot, a slotted removal), the dropped touch event when `SDL_GetWindowSizeInPixels` fails, the masks on `event_read`'s `out[2]`, `out[3]`, `out[8]` and `out[9]`, and the three functions named are read only from the code ([What reaches the shim from outside](#what-reaches-the-shim-from-outside)). | **Open.** Untested: the bundled SDL has no virtual joysticks, no check makes the size query fail, the four masks see no value wider than they keep, and the triangle has no display mode or wait to drive. |
 | GFX-11 | Low | `startGfx` (`runtime/page-gfx.mjs`) | A canvas whose context, configure or renderer threw after `startGfx` had requested its device left that device open, with no caller holding it. | **Fixed.** `startGfx` destroys the device before the throw is passed on, as `runGpu` does (GFX-8). "gfx: nish/page/gfx's startGfx destroys the device it asked for when the canvas fails before the game runs, and rethrows" fails without it. |
+| GFX-12 | Low | `GfxNative.presentMode` (`std/gfx.ts`), `ScaleController.side` (`std/gfx/scale.ts`) | Two bounds are read only from the code: `presentMode` answers 0 for a mode the shim reports past `GFX_PRESENT_MAILBOX` (4), and `side` holds a surface side past 16384 to 16384, which keeps the scene target within the 16384 `nishgfx_offscreen_create` takes. | **Open.** Untested: wgpu-native configures no mode past Mailbox, and no window here is wider than 16384 pixels. |
 
 ## Trust model
 
@@ -384,7 +411,7 @@ answers.
 - "gfx: surface_create refuses a window on a video driver other than wayland, x11 or cocoa and reports why"
 - "gfx: nish c-import binds every function runtime/gfx/nish-gfx.h declares"
 - "gfx: a Nish program that calls nishgfx_instance_create links runtime/gfx/ with --link and gets an instance"
-- "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding"
+- "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding, of a texture or an offscreen target"
 - "gfx: a finger keeps its id's low 31 bits at its window pixel, a pad event from no open slot or an unopenable pad queues nothing, and event_read refuses 9 words, saturates a place and masks a key's top bit"
 - "gfx: examples/gfx/triangle.ts draws an indexed coloured triangle offscreen that matches its reference pixels"
 - "gfx: tests/gfx/instanced.ts draws instances 2 and 3 of four with drawFrom(6, 2, 0, 2) and leaves 0 and 1 undrawn"
@@ -412,6 +439,12 @@ nish/gfx's staging bounds hold: <rule>`, one for each of the 9 lines of
 checks ("gfx: examples/gfx/sprites.ts links natively", "gfx:
 examples/game-starter/native.ts links natively") also prove nish/gfx's panic
 sites.
+
+`tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
+the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:
+nish/gfx/scale: <rule>`, one for each of the 9 lines of `SCALE_LINES`, `gfx:
+nish/gfx dynamic resolution: <rule>`, the present-mode checks under Xvfb, and
+the sprite and idle budgets.
 
 In section `security-scope`, "security-scope: refuses a file in no record's
 scope (std/net, runtime/gfx) and a listed file a record now covers" checks

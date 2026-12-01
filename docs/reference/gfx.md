@@ -9,9 +9,13 @@ import {
   App,
   GFX_EXIT_NO_ADAPTER,
   GFX_MAX_FRAMES_IN_FLIGHT,
+  GFX_PRESENT_FIFO,
+  GFX_PRESENT_IMMEDIATE,
+  GFX_PRESENT_MAILBOX,
   GfxFrameHook,
   GfxHook,
   appScheduler,
+  frameCpuMs,
   runApp,
   runFrame,
 } from "nish/gfx";
@@ -42,6 +46,12 @@ export const main = (): number => start()
 <scalar-card title="app​Scheduler" icon="phosphor/regular/function" href="#appscheduler">
 
 The scheduler `runApp` drives `app` with, for a test that turns the loop itself with `runFrame`.
+
+</scalar-card>
+
+<scalar-card title="frame​Cpu​Ms" icon="phosphor/regular/function" href="#framecpums">
+
+The last frame's CPU time in milliseconds, measured on the loop's thread: from the turn's start through `update`, `draw` and the upload of the frame's sprites, up to recording its commands.
 
 </scalar-card>
 
@@ -126,6 +136,24 @@ a scheduler whose first frame is due
 
 </scalar-field>
 
+### frameCpuMs
+
+The last frame's CPU time in milliseconds, measured on the loop's thread:
+from the turn's start through `update`, `draw` and the upload of the
+frame's sprites, up to recording its commands. It is the time dynamic
+resolution reads. The GPU's time is not in it, nor the wait for the
+window's next image. Read in a hook, it is the frame before this one's.
+
+```ts
+const frameCpuMs: () => f64
+```
+
+<scalar-field name="returns" type="f64">
+
+the milliseconds, 0 before the first frame
+
+</scalar-field>
+
 ### runApp
 
 Runs `app` until its window closes, or offscreen for `app.frames` turns.
@@ -200,16 +228,22 @@ class App
 | --- | --- |
 | `new App(draw: GfxFrameHook)` | A game of one hook, `draw`, with every setting at its default. |
 | `draw: GfxFrameHook` | Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. |
+| `dynamicResolution: boolean` | Draw each frame into a target of the window's size, at a scale of each side the frame's CPU time sets (`nish/gfx/scale`), then stretch it over the window: false by default. The time is the CPU's alone, so a frame the GPU is slow to draw does not lower the scale. |
 | `fakeFrameMs: f64` | Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. |
 | `frames: i32` | The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts. |
 | `framesDrawn: i32` | The frames drawn so far. |
 | `framesInFlight: i32` | The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. |
 | `fullscreen: boolean` | Whether the window fills its display. |
 | `height: i32` | The window's height in pixels: 540 by default. |
+| `maxScale: f64` | The highest scale dynamic resolution draws at, and the first: 1 by default. |
 | `maxStepsPerFrame: i32` | The most steps one frame runs: 8 by default. |
+| `minScale: f64` | The lowest scale dynamic resolution draws at, a multiple of 0.0625 from 0.0625 to 1: 0.5 by default. |
 | `mode: i32` | `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. |
 | `offscreen: boolean` | Draw with no window, into a target read back into `pixels` after the last frame: for tests. |
 | `pixels: u8[]` | Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. |
+| `presentMode: i32` | How the window presents, once `runApp` has opened it: `GFX_PRESENT_FIFO` with `vsync`; without it `GFX_PRESENT_MAILBOX` where the display offers it, else `GFX_PRESENT_IMMEDIATE`, else Fifo. 0 offscreen. |
+| `scale: f64` | The scale the last frame was drawn at: 1 without dynamic resolution. |
+| `sceneResizes: i32` | The times dynamic resolution remade its target for a new window size. |
 | `step: GfxHook \| null` | Called `stepsPerSecond` times a second, or never when null. |
 | `stepsPerSecond: f64` | The fixed steps a second, 1 to 10000: 60 by default. |
 | `stepsRun: i32` | The steps run so far. |
@@ -249,6 +283,8 @@ The most frames the GPU may have in flight.
 
 ## Constants
 
+<scalar-grid cols="2">
+
 <scalar-card title="77" icon="phosphor/regular/hash">
 
 `GFX_EXIT_NO_ADAPTER: i32`
@@ -256,3 +292,29 @@ The most frames the GPU may have in flight.
 What `runApp` answers when no GPU adapter answers: the exit status a test reads as a skip.
 
 </scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`GFX_PRESENT_FIFO: i32`
+
+`App.presentMode` for a window that waits for each refresh, queueing frames: WebGPU's Fifo.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`GFX_PRESENT_IMMEDIATE: i32`
+
+`App.presentMode` for a window that presents at once and may tear: WebGPU's Immediate.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`GFX_PRESENT_MAILBOX: i32`
+
+`App.presentMode` for a window that shows the newest frame at each refresh, dropping older ones: WebGPU's Mailbox.
+
+</scalar-card>
+
+</scalar-grid>
