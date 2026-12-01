@@ -282,10 +282,11 @@ const panicsHere = (site: PanicSite): boolean => !site.proven && !isAllowed(site
 
 /**
  * The kind a builtin called by `name` panics with, or -1 when it cannot: the
- * name as the attribute pass resolves it (`readFileSync`, `crypto.getRandomValues`,
- * a `nish:` import's builtin). The io builtins exit inside the runtime
- * (`nish_io_fail`, `nish_entropy_fail`), so they have no check in the IR to
- * mirror; their non-exiting twins (`readFileSyncOrNull`) are not sites.
+ * name as the attribute pass resolves it (`readFileSync`, a `nish:` import's
+ * builtin). The file builtins exit inside the runtime (`nish_io_fail`), so they
+ * have no check in the IR to mirror; their non-exiting twins
+ * (`readFileSyncOrNull`) are not sites, nor is `crypto.getRandomValues`, which
+ * answers a `Result`.
  */
 export const builtinPanicKind = (name: string): i32 => {
   if (name === "panic") {
@@ -294,12 +295,7 @@ export const builtinPanicKind = (name: string): i32 => {
   if (name === "misuse") {
     return PANIC_MISUSE
   }
-  if (
-    name === "readFileSync" ||
-    name === "writeFileSync" ||
-    name === "appendFileSync" ||
-    name === "crypto.getRandomValues"
-  ) {
+  if (name === "readFileSync" || name === "writeFileSync" || name === "appendFileSync") {
     return PANIC_IO_EXIT
   }
   if (name === "uncheckedGet" || name === "uncheckedSet") {
@@ -1947,14 +1943,11 @@ const isPrologueSite = (program: CheckedProgram, site: PanicSite): boolean => {
   return false
 }
 
-/** The io builtins exit inside the runtime; two have a twin that answers instead (`null`, `false`). */
+/** The file builtins exit inside the runtime; `readFileSync` has a twin that answers `null` instead. */
 const ioExitAdvice = (program: CheckedProgram, node: Node): string => {
   const name = calledName(program, node)
   if (name === "readFileSync") {
     return "`readFileSync` exits when the file cannot be read: call `readFileSyncOrNull`, which answers `null` instead"
-  }
-  if (name === "crypto.getRandomValues" || name === "getRandomValues") {
-    return "`crypto.getRandomValues` exits when the system cannot supply entropy: call `crypto.tryGetRandomValues`, which answers `false` instead"
   }
   return `\`${name}\` exits when the file cannot be written, and has no twin that answers instead: write it from a module outside the scope`
 }

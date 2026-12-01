@@ -1310,7 +1310,7 @@ export class PgCarrier {
       const deadline: i64 = want >= 0 ? pgCarrierDeadline(this.timeoutNs) : toI64(0)
       while (want >= 0 && want < toI32(sockets.length)) {
         const slot: PgCarrierSlot = sockets[want]
-        if (!crypto.tryGetRandomValues(this.nonce)) {
+        if (crypto.getRandomValues(this.nonce).isErr()) {
           // No randomness for the SCRAM nonce: nothing is dialed this pass,
           // the slot stays wanted and the next pass draws again.
           break
@@ -1687,9 +1687,9 @@ const pgCarrierTlsStart = (name: string): TlsRecordClient | null => {
   const x25519: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
   const p256: u8[] = new Array<u8>(PG_CARRIER_TLS_KEY_BYTES)
   if (
-    !crypto.tryGetRandomValues(random) ||
-    !crypto.tryGetRandomValues(x25519) ||
-    !crypto.tryGetRandomValues(p256)
+    crypto.getRandomValues(random).isErr() ||
+    crypto.getRandomValues(x25519).isErr() ||
+    crypto.getRandomValues(p256).isErr()
   ) {
     secureZero(x25519)
     secureZero(p256)

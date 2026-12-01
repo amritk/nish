@@ -8,7 +8,7 @@
  *     const isZero = (s: u8[]): boolean => timingSafeEqual(s, new Array<u8>(X25519_SIZE))
  *
  *     const raw: u8[] = new Array<u8>(X25519_SIZE)
- *     crypto.getRandomValues(raw)                              // any 32 bytes are a private key
+ *     crypto.getRandomValues(raw).expect("no entropy")         // any 32 bytes are a private key
  *     const mine: Secret<u8[]> = secret(raw)
  *     const myPublic: u8[] | null = x25519Base(mine)           // 32 bytes, sent to the peer
  *     const peerPublic: u8[] = new Array<u8>(X25519_SIZE)      // the peer's 32 bytes, received

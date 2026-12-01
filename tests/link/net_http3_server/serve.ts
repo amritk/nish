@@ -119,7 +119,7 @@ export const serve = (count: i32, port: i32): i32 => {
   limits.maxStreamData = n64(65536);
   limits.maxData = n64(4194304);
   const entropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE);
-  crypto.getRandomValues(entropy);
+  crypto.getRandomValues(entropy).expect("no entropy");
   const server = new Http3Server(h3QuicConfig(limits), new Http3Config(), fd, n32(16), entropy);
   const serving = new H3Serving(server);
   const loop: i32 = pollCreate();

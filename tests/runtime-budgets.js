@@ -536,6 +536,11 @@ const RUNTIME_CROSS_THREADS_TEXT_BUDGET = 1664
  * `nish_random_draw`, which answers false where it called the panic, and
  * `nish_random_try_fill` answers it, +20 between them; the ceiling stands at 1,024,
  * leaving 179.
+ *
+ * **772 bytes** on 2026-12-01 with clang 18.1.3 on linux-x64, all `.text`, 845 before,
+ * once `crypto.getRandomValues` answers a `Result` and its twin is gone: one
+ * `nish_random_fill` answers 0 or a positive errno, and the panic, its `.text.unlikely.`
+ * and `nish_random_try_fill` go, -73; the ceiling stands at 1,024, leaving 252.
  */
 const RUNTIME_HOST_TEXT_BUDGET = 1024
 /**

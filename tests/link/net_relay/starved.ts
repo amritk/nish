@@ -6,7 +6,7 @@
 // and certificate came back, or `null: <id.error>` when none did: with the
 // source answering that is `minted`; with it failing, the null with the
 // error the relay prints before it refuses to start, exit 0. A route that
-// went back to `crypto.getRandomValues` would exit 1 instead.
+// unwrapped the draw with `.expect` would panic instead.
 import { Secret, wipe } from "nish:secret"
 import { RelayIdentity, relayMintIdentity } from "../../../examples/relay/identity"
 

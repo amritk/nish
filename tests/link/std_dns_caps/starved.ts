@@ -7,8 +7,8 @@
 // whether the answer came before half the one-second timeout. With the source
 // answering, the query is sent and waits out its timeout: `-42 true false`
 // (DNS_RESOLVE_NO_ANSWER). With it failing, no query ID is drawn, so no try is
-// sent and the lookup ends at once: `-42 false true`. A route that went back to `crypto.getRandomValues`
-// would exit 1 instead.
+// sent and the lookup ends at once: `-42 false true`. A route that unwrapped the draw with
+// `.expect` would panic instead.
 import { netClose, netLocalPort, udpBind, udpRecvFrom } from "nish:net"
 import { monotonicNanos } from "nish:process"
 import { setU16BE } from "nish/bytes"

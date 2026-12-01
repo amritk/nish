@@ -1446,18 +1446,27 @@ const typedBuffers = () =>
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
 
-/** The changelog words of examples-strict S7e, an entropy builtin that answers instead of exiting. */
-const TRY_RANDOM = "add crypto.tryGetRandomValues"
-const tryRandom = () =>
+/** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
+const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
+const entropyResult = () =>
   [
-    "tests/cases/os_random_try.ts",
-    "docs/cookbook/builtin-host-entropy-try.ts",
-    "tests/link/deny_panics_entropy_try/main.ts",
+    "tests/cases/os_random.ts",
+    "tests/cases/os_random_limit.ts",
+    "tests/cases/panics_io_exit.ts",
+    "docs/cookbook/builtin-host-entropy-result.ts",
+    "docs/cookbook/builtin-host-facts.ts",
+    "bench/httparena/main.ts",
+    "bench/postgres/main.ts",
+    "tests/link/deny_panics_entropy/main.ts",
+    "tests/link/httparena_entry/main.ts",
+    "tests/link/net_tls_ticket/main.ts",
+    "tests/link/net_tls_ticket_f64/main.ts",
+    "tests/link/tfb_entry/main.ts",
   ].map((program) => ({
     program,
     file: "exit",
-    changelog: TRY_RANDOM,
-    why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
+    changelog: ENTROPY_RESULT,
+    why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
   }))
 
 /** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
@@ -16637,7 +16646,7 @@ const DECLARED = [
   ...typedBuffers(),
   ...targetFiles(),
   ...exportedBindings(),
-  ...tryRandom(),
+  ...entropyResult(),
   {
     program: "tests/cases/net_window_guarded_len.ts",
     file: "exit",

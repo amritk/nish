@@ -862,22 +862,13 @@ export class RuntimeTable {
     // piece of work would fold into one; and `willreturn`, one `clock_gettime`.
     this.add(plain("nish_date_now", "declare double @nish_date_now()", EFFECT_WRITE))
     // Writes every byte of the array it is handed and keeps nothing of it, so
-    // `nocapture` without `readonly`. Not `willreturn`: `getrandom` blocks
-    // until the kernel's pool is first seeded, and a failure panics.
+    // `nocapture` without `readonly`, and answers 0 or a positive errno, which
+    // the builtin makes its `Result`. Not `willreturn`: `getrandom` blocks
+    // until the kernel's pool is first seeded.
     this.add(
       new RuntimeFunction(
         "nish_random_fill",
-        "declare void @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture)",
-        attrs1("nounwind"),
-        EFFECT_WRITE
-      )
-    )
-    // Its twin, the same shape, answers whether every byte was filled where
-    // `nish_random_fill` exits; still not `willreturn`, as it blocks the same way.
-    this.add(
-      new RuntimeFunction(
-        "nish_random_try_fill",
-        "declare zeroext i1 @nish_random_try_fill(%struct.nish_array* noundef nonnull align 8 nocapture)",
+        "declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture)",
         attrs1("nounwind"),
         EFFECT_WRITE
       )

@@ -115,19 +115,24 @@ function isArrayWriteMethod(name: string): boolean -> @isArrayWriteMethod [expor
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 function builtinArgumentLetters(program: CheckedProgram, call: Node): string -> @builtinArgumentLetters [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: bufferSignature builtinNameOf dottedName nish_arena_mark nish_arena_release nish_panic_index nish_str_eq receiverIsValue
-  pointer program: size=928 writesThrough=false captured=false passedTo=builtinNameOf#0 receiverIsValue#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=builtinNameOf#1
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: bufferSignature builtinNameOf isRandomFill nish_panic_index nish_str_eq
+  pointer program: size=928 writesThrough=false captured=false passedTo=builtinNameOf#0 isRandomFill#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=builtinNameOf#1 isRandomFill#1
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
   local +7:11 name: string (const)
   callee +7:18 builtinNameOf -> @builtinNameOf
   callee +21:69 bufferSignature -> @bufferSignature
-  local +23:9 dotted: string (const)
-  callee +23:18 dottedName -> @dottedName
-  local +24:9 fills: boolean (const)
-  callee +26:6 receiverIsValue -> @receiverIsValue
+  callee +23:10 isRandomFill -> @isRandomFill
+function isRandomFill(program: CheckedProgram, call: Node): boolean -> @isRandomFill [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_eq receiverIsValue
+  pointer program: size=928 writesThrough=false captured=false passedTo=receiverIsValue#0
+  pointer call: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 callee: Node (const)
+  callee +6:6 receiverIsValue -> @receiverIsValue
 function isWrittenArgument(letters: string, index: i32): boolean -> @isWrittenArgument [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isNetWrittenLetter

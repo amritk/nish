@@ -158,8 +158,8 @@ export class H2Loop {
         this.randomBuffer[k] = toU8(0x40 + this.accepted);
       }
       if (this.serving) {
-        crypto.getRandomValues(this.randomBuffer);
-        crypto.getRandomValues(this.keyBuffer);
+        crypto.getRandomValues(this.randomBuffer).expect("no entropy");
+        crypto.getRandomValues(this.keyBuffer).expect("no entropy");
       }
       const before: i64 = Arena.mark();
       const slot: i32 = this.server.accept(this.randomBuffer, this.keyBuffer);

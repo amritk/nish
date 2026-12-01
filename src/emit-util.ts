@@ -188,8 +188,8 @@ export const isArrayWriteMethod = (name: string): boolean =>
 /**
  * The parameters of the builtin a call reaches, in `netSignature`'s letters,
  * or "" for a call that writes no argument's elements: the argument-side twin
- * of `isArrayWriteMethod`. `crypto.getRandomValues(bytes)` (WP34 N3), its
- * twin `crypto.tryGetRandomValues(bytes)` and `secureZero(bytes)` (#385) are `w`;
+ * of `isArrayWriteMethod`. `crypto.getRandomValues(bytes)` (WP34 N3) and
+ * `secureZero(bytes)` (#385) are `w`;
  * a `nish:net` call (WP34 N5) is its signature, whose `w` arguments are
  * `netAddress`'s `out`, `tcpAccept`'s `peer`, `netRead`'s `buf` and
  * `udpRecvFrom`'s `buf` and `from`, and whose `m` arguments are
@@ -230,11 +230,23 @@ export const builtinArgumentLetters = (program: CheckedProgram, call: Node): str
     }
     return name === "secureZero" || name === "uncheckedSet" ? "w" : bufferSignature(name)
   }
-  const dotted = dottedName(callee)
-  const fills =
-    (dotted === "crypto.getRandomValues" || dotted === "crypto.tryGetRandomValues") &&
+  return isRandomFill(program, call) ? "w" : ""
+}
+
+/**
+ * `crypto.getRandomValues(bytes)`, the builtin and not a method of a value
+ * named `crypto`: it writes every element of `bytes`, and its `Result`'s
+ * `Ok` is `bytes` itself.
+ */
+export const isRandomFill = (program: CheckedProgram, call: Node): boolean => {
+  const callee = call.children[0]
+  return (
+    callee.kind === NodeKind.Member &&
+    callee.text === "getRandomValues" &&
+    callee.children[0].kind === NodeKind.Ident &&
+    callee.children[0].text === "crypto" &&
     !receiverIsValue(program, callee.children[0])
-  return fills ? "w" : ""
+  )
 }
 
 /** Whether argument `index` of a builtin call is an array whose elements it writes (`builtinArgumentLetters`). */

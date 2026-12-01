@@ -454,7 +454,7 @@ const split = (port: i32, request: string, cuts: i32[]): Response => {
 /** A random number in [0, 65536). */
 const random = (): i32 => {
   const b: u8[] = new Array<u8>(2);
-  crypto.getRandomValues(b);
+  crypto.getRandomValues(b).expect("no entropy");
   return (toI32(b[0]) << 8) | toI32(b[1]);
 };
 

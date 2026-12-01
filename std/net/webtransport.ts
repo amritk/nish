@@ -439,7 +439,7 @@ export class WebTransportWaiting {
 
   /**
    * Makes an empty room. Its hash is salted with 4 bytes from
-   * `crypto.tryGetRandomValues`, drawn by the first `add`, so a room that
+   * `crypto.getRandomValues`, drawn by the first `add`, so a room that
    * no stream ever waits in draws nothing; `add` answers false while the
    * source fails.
    * @param size How many streams may wait at once; 0 or less makes room for 1.
@@ -468,7 +468,7 @@ export class WebTransportWaiting {
       return true
     }
     const entropy: u8[] = this.entropy
-    if (!crypto.tryGetRandomValues(entropy)) {
+    if (crypto.getRandomValues(entropy).isErr()) {
       return false
     }
     let salt: i64 = 0
