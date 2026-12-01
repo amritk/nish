@@ -1,6 +1,6 @@
 // Opt-out (`--allow-panics`): relay keeps four deliberate `panic`s its link
 // tests pin (relay.ts, peers.ts), I/O calls that exit on failure
-// (`getRandomValues`, `writeFileSync`), UDP slices the checker cannot yet
+// (`writeFileSync`), UDP slices the checker cannot yet
 // bound, and index and overflow sites in its frame, grant and JSON parsers
 // that need real bounds rather than fallback values; its `std/net` and
 // `std/crypto` calls reach their own sites too. Follow-up: rework those parsers
@@ -75,13 +75,16 @@ const CERT_POLL_INTERVAL: i64 = 60000
 const USAGE: string =
   "usage: relay [--port N] [--bind ADDR] [--path /P] [--secret S] [--cert-out FILE] [--cert PEM --key PEM] [--san NAME]... [--offload]\n"
 
-/** `n` bytes of entropy. */
-const random = (n: i32): u8[] => {
+/** `n` bytes of entropy, or null when the operating system gives none. */
+const random = (n: i32): u8[] | null => {
   const out: u8[] = []
   while (toI32(out.length) < n) {
     out.push(toU8(0))
   }
-  crypto.getRandomValues(out)
+  if (!crypto.tryGetRandomValues(out)) {
+    secureZero(out)
+    return null
+  }
   return out
 }
 
@@ -223,12 +226,27 @@ export const main = (): i32 => {
   const config = new RelayConfig()
   config.path = o.path
   config.offload = o.offload
-  const quicConfig = relayQuicConfig(
-    id.chain,
-    random(QUIC_CONN_STATIC_KEY_SIZE),
-    random(QUIC_CONN_STATIC_KEY_SIZE)
-  )
-  const relay = new Relay(config, quicConfig, fd, new GrantVerifier(), random(QUIC_LISTENER_ENTROPY_SIZE))
+  const resetKey: u8[] | null = random(QUIC_CONN_STATIC_KEY_SIZE)
+  const retryKey: u8[] | null = random(QUIC_CONN_STATIC_KEY_SIZE)
+  const entropy: u8[] | null = random(QUIC_LISTENER_ENTROPY_SIZE)
+  if (resetKey === null || retryKey === null || entropy === null) {
+    // Without randomness the QUIC keys would be guessable: the relay refuses to start.
+    writeError("[relay] the operating system gave no randomness for the QUIC keys: refusing to run\n")
+    // The keys drawn before the refused one go too.
+    if (resetKey !== null) {
+      secureZero(resetKey)
+    }
+    if (retryKey !== null) {
+      secureZero(retryKey)
+    }
+    if (entropy !== null) {
+      secureZero(entropy)
+    }
+    wipe(key)
+    return 1
+  }
+  const quicConfig = relayQuicConfig(id.chain, resetKey, retryKey)
+  const relay = new Relay(config, quicConfig, fd, new GrantVerifier(), entropy)
   // The grant secret's bytes, held from here to the last `wipe` and exposed only to the HMAC.
   const grantKey: Secret<u8[]> = secret(httpFieldBytes(o.secret))
   // Without the signal descriptor SIGINT and SIGTERM would kill the process and no session would be

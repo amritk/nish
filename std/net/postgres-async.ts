@@ -828,7 +828,8 @@ const pgAsyncSlot = (pool: PgAsyncPool, ticket: i32): i32 => {
  * `trust`), which wipes its copy of the password once the proof is made and
  * is then dropped. Call it from `main` or another function that is not a
  * spawned task: it holds the password. A slot that fails stays unconnected;
- * call it again to retry.
+ * call it again to retry. A slot whose SCRAM nonce the operating system
+ * gives no randomness for fails before it dials: no socket is made.
  * @param pool The pool to fill.
  * @param config The startup parameters and caps for the handshake.
  * @param password The role's password as UTF-8 bytes; copied for each
@@ -855,7 +856,10 @@ export const pgAsyncConnect = async (
     if (pool.fds[s] >= 0) {
       continue
     }
-    crypto.getRandomValues(nonce)
+    if (!crypto.tryGetRandomValues(nonce)) {
+      // No randomness for the SCRAM nonce: this slot dials nothing and stays unconnected.
+      continue
+    }
     const conn = new PgConnection(config, password, nonce)
     const fd: i32 = target.unix ? unixConnect(target.path) : tcpConnect(address)
     if (fd < 0) {

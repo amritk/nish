@@ -44729,25 +44729,27 @@ function PgCarrier.serviceTls(this: PgCarrier, slot: PgCarrierSlot, fd: i32, con
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:24
   calls: nish.PgCarrier.advanceTls nish.PgCarrier.fail nish.PgCarrier.failTls nish.TlsRecordClient.abort nish.TlsRecordClient.end nish.TlsRecordClient.receive nish.TlsRecordClient.space nish.pgCarrierTlsStart nish_net_read nish_panic_slice
-  pointer this: size=248 writesThrough=false captured=false passedTo=nish.PgCarrier.fail#0 nish.PgCarrier.failTls#0 nish.PgCarrier.fail#0 nish.PgCarrier.advanceTls#0
-  pointer slot: size=48 writesThrough=true captured=false passedTo=nish.PgCarrier.fail#1 nish.PgCarrier.failTls#1 nish.PgCarrier.fail#1 nish.PgCarrier.advanceTls#1
+  pointer this: size=248 writesThrough=false captured=false passedTo=nish.PgCarrier.fail#0 nish.PgCarrier.fail#0 nish.PgCarrier.failTls#0 nish.PgCarrier.fail#0 nish.PgCarrier.advanceTls#0
+  pointer slot: size=48 writesThrough=true captured=false passedTo=nish.PgCarrier.fail#1 nish.PgCarrier.fail#1 nish.PgCarrier.failTls#1 nish.PgCarrier.fail#1 nish.PgCarrier.advanceTls#1
   pointer conn: size=216 writesThrough=true captured=false passedTo=nish.PgCarrier.advanceTls#3
   stackSites=0 stackLocals=0
   local -1:13 answer: u8[] (const)
   local +0:13 got: i32 (const)
   callee +5:9 PgCarrier.fail -> @nish.PgCarrier.fail
-  callee +7:20 pgCarrierTlsStart -> @nish.pgCarrierTlsStart
-  callee +10:9 PgCarrier.failTls -> @nish.PgCarrier.failTls
-  local +14:11 tls: TlsRecordClient | null (const)
-  local +18:11 input: u8[] (const)
-  local +19:9 room: i32 (let)
-  callee +19:21 TlsRecordClient.space -> @nish.TlsRecordClient.space
-  local +24:13 got: i32 (const)
-  callee +26:9 TlsRecordClient.receive -> @nish.TlsRecordClient.receive
-  callee +28:9 TlsRecordClient.end -> @nish.TlsRecordClient.end
-  callee +30:9 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
-  callee +31:9 PgCarrier.fail -> @nish.PgCarrier.fail
-  callee +35:5 PgCarrier.advanceTls -> @nish.PgCarrier.advanceTls
+  local +7:15 started: TlsRecordClient | null (const)
+  callee +7:49 pgCarrierTlsStart -> @nish.pgCarrierTlsStart
+  callee +11:11 PgCarrier.fail -> @nish.PgCarrier.fail
+  callee +17:9 PgCarrier.failTls -> @nish.PgCarrier.failTls
+  local +21:11 tls: TlsRecordClient | null (const)
+  local +25:11 input: u8[] (const)
+  local +26:9 room: i32 (let)
+  callee +26:21 TlsRecordClient.space -> @nish.TlsRecordClient.space
+  local +31:13 got: i32 (const)
+  callee +33:9 TlsRecordClient.receive -> @nish.TlsRecordClient.receive
+  callee +35:9 TlsRecordClient.end -> @nish.TlsRecordClient.end
+  callee +37:9 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  callee +38:9 PgCarrier.fail -> @nish.PgCarrier.fail
+  callee +42:5 PgCarrier.advanceTls -> @nish.PgCarrier.advanceTls
 function PgCarrier.advanceTls(this: PgCarrier, slot: PgCarrierSlot, tls: TlsRecordClient, conn: PgConnection): boolean -> @nish.PgCarrier.advanceTls [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -44934,8 +44936,8 @@ function PgCarrier.dispatch(this: PgCarrier): i32 -> @nish.PgCarrier.dispatch [e
   callee +53:7 PgCarrier.startDrain -> @nish.PgCarrier.startDrain
 function PgCarrier.connectAndFlush(this: PgCarrier, connect: boolean): boolean -> @nish.PgCarrier.connectAndFlush [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: nish.PgCarrier.advanceTls nish.PgCarrier.fail nish.PgCarrier.flushSlot nish.PgCarrier.pending nish.PgPool.connect nish.PgPool.connection nish.PgPool.wanted nish.TlsRecordClient.abort nish.pgCarrierDeadline nish_poll_add nish_poll_modify nish_random_fill nish_tcp_connect nish_unix_connect
+  sharedWrite: +0:14
+  calls: nish.PgCarrier.advanceTls nish.PgCarrier.fail nish.PgCarrier.flushSlot nish.PgCarrier.pending nish.PgPool.connect nish.PgPool.connection nish.PgPool.wanted nish.TlsRecordClient.abort nish.pgCarrierDeadline nish_poll_add nish_poll_modify nish_random_try_fill nish_tcp_connect nish_unix_connect
   pointer this: size=248 writesThrough=false captured=false passedTo=nish.PgCarrier.fail#0 nish.PgCarrier.fail#0 nish.PgCarrier.advanceTls#0 nish.PgCarrier.flushSlot#0 nish.PgCarrier.fail#0 nish.PgCarrier.pending#0
   stackSites=0 stackLocals=0
   local -7:9 failed: boolean (let)
@@ -44945,24 +44947,24 @@ function PgCarrier.connectAndFlush(this: PgCarrier, connect: boolean): boolean -
   local -3:13 deadline: i64 (const)
   callee -3:41 pgCarrierDeadline -> @nish.pgCarrierDeadline
   local -1:15 slot: PgCarrierSlot (const)
-  callee +1:9 PgPool.connect -> @nish.PgPool.connect
-  local +9:15 fd: i32 (const)
-  callee +12:11 PgCarrier.fail -> @nish.PgCarrier.fail
-  callee +15:11 PgCarrier.fail -> @nish.PgCarrier.fail
-  callee +18:16 PgPool.wanted -> @nish.PgPool.wanted
-  local +21:14 s: i32 (let)
-  local +22:13 slot: PgCarrierSlot (const)
-  local +23:13 fd: i32 (const)
-  local +27:13 conn: PgConnection (const)
-  callee +27:34 PgPool.connection -> @nish.PgPool.connection
-  local +31:13 tls: TlsRecordClient | null (const)
-  callee +32:27 PgCarrier.advanceTls -> @nish.PgCarrier.advanceTls
-  local +40:13 written: i32 (const)
-  callee +40:28 PgCarrier.flushSlot -> @nish.PgCarrier.flushSlot
-  callee +43:11 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
-  callee +45:9 PgCarrier.fail -> @nish.PgCarrier.fail
-  local +49:13 wants: i32 (const)
-  callee +49:26 PgCarrier.pending -> @nish.PgCarrier.pending
+  callee +5:9 PgPool.connect -> @nish.PgPool.connect
+  local +13:15 fd: i32 (const)
+  callee +16:11 PgCarrier.fail -> @nish.PgCarrier.fail
+  callee +19:11 PgCarrier.fail -> @nish.PgCarrier.fail
+  callee +22:16 PgPool.wanted -> @nish.PgPool.wanted
+  local +25:14 s: i32 (let)
+  local +26:13 slot: PgCarrierSlot (const)
+  local +27:13 fd: i32 (const)
+  local +31:13 conn: PgConnection (const)
+  callee +31:34 PgPool.connection -> @nish.PgPool.connection
+  local +35:13 tls: TlsRecordClient | null (const)
+  callee +36:27 PgCarrier.advanceTls -> @nish.PgCarrier.advanceTls
+  local +44:13 written: i32 (const)
+  callee +44:28 PgCarrier.flushSlot -> @nish.PgCarrier.flushSlot
+  callee +47:11 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  callee +49:9 PgCarrier.fail -> @nish.PgCarrier.fail
+  local +53:13 wants: i32 (const)
+  callee +53:26 PgCarrier.pending -> @nish.PgCarrier.pending
 function PgCarrier.pending(this: PgCarrier, slot: PgCarrierSlot, conn: PgConnection): boolean -> @nish.PgCarrier.pending [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.PgConnection.outputEnd nish.PgConnection.outputStart
@@ -45157,19 +45159,19 @@ function pgCarrierTrust(path: string): TlsClientTrust -> @nish.pgCarrierTrust
   callee +0:45 pkiLoadRoots -> @nish.pkiLoadRoots
   callee +0:74 pkiLoadSystemRoots -> @nish.pkiLoadSystemRoots
   callee +4:10 tlsClientTrust -> @nish.tlsClientTrust
-function pgCarrierTlsStart(name: string): TlsRecordClient -> @nish.pgCarrierTlsStart
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=192
-  sharedWrite: via nish_random_fill
+function pgCarrierTlsStart(name: string): TlsRecordClient | null -> @nish.pgCarrierTlsStart
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_random_try_fill
   escaping: name
-  calls: nish.TlsClient.constructor nish.TlsClientConfig.constructor nish.TlsRecordClient.constructor nish_alloc_struct nish_random_fill
+  calls: nish.TlsClient.constructor nish.TlsClientConfig.constructor nish.TlsRecordClient.constructor nish_alloc_struct nish_random_try_fill nish_wipe
   stackSites=0 stackLocals=0
   local +0:9 random: u8[] (const)
   local +1:9 x25519: u8[] (const)
   local +2:9 p256: u8[] (const)
-  local +6:9 config: TlsClientConfig (const)
-  callee +6:18 new TlsClientConfig -> @nish.TlsClientConfig.constructor
-  callee +8:10 new TlsRecordClient -> @nish.TlsRecordClient.constructor
-  callee +8:30 new TlsClient -> @nish.TlsClient.constructor
+  local +12:9 config: TlsClientConfig (const)
+  callee +12:18 new TlsClientConfig -> @nish.TlsClientConfig.constructor
+  callee +14:10 new TlsRecordClient -> @nish.TlsRecordClient.constructor
+  callee +14:30 new TlsClient -> @nish.TlsClient.constructor
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import HandlerLimits from "nish/net/handler" -> struct HandlerLimits
 import HttpHandler from "nish/net/handler" -> struct HttpHandler

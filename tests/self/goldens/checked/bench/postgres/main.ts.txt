@@ -6739,7 +6739,7 @@ function Bench.run(this: Bench, mode: i32, n: i32, depth: i32, fold: boolean): b
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: mode
-  calls: Bench.bind Bench.flush Fold.add Fold.row nish.PgConnection.closed nish.PgConnection.inputBuffer nish.PgConnection.inputEnd nish.PgConnection.inputRoom nish.PgConnection.int nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgConnection.received nish.PgConnection.tagRows nish.PgPool.connect nish.PgPool.connection nish.PgPool.dispatch nish.PgPool.next nish.PgPool.request nish.PgPool.send nish.PgPool.wanted nish_connect_result nish_net_read nish_panic_index nish_panic_overflow nish_panic_slice nish_poll_add nish_poll_modify nish_poll_wait nish_print nish_random_fill nish_str_concat nish_str_eq nish_str_from_i32 nish_tcp_connect nish_unix_connect
+  calls: Bench.bind Bench.flush Fold.add Fold.row nish.PgConnection.closed nish.PgConnection.inputBuffer nish.PgConnection.inputEnd nish.PgConnection.inputRoom nish.PgConnection.int nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgConnection.received nish.PgConnection.tagRows nish.PgPool.connect nish.PgPool.connection nish.PgPool.dispatch nish.PgPool.next nish.PgPool.request nish.PgPool.send nish.PgPool.wanted nish_connect_result nish_net_read nish_panic_index nish_panic_overflow nish_panic_slice nish_poll_add nish_poll_modify nish_poll_wait nish_print nish_random_try_fill nish_str_concat nish_str_eq nish_str_from_i32 nish_tcp_connect nish_unix_connect
   pointer this: size=72 writesThrough=true captured=false passedTo=Bench.bind#0 Bench.flush#0
   stackSites=1 stackLocals=1
   local -1:11 pool: PgPool (const)
@@ -6768,24 +6768,24 @@ function Bench.run(this: Bench, mode: i32, n: i32, depth: i32, fold: boolean): b
   callee +46:16 PgPool.dispatch -> @nish.PgPool.dispatch
   callee +48:11 PgPool.wanted -> @nish.PgPool.wanted
   local +49:15 nonce: u8[] (const)
-  callee +51:9 PgPool.connect -> @nish.PgPool.connect
-  local +61:15 conn: PgConnection (const)
-  callee +61:22 PgPool.connection -> @nish.PgPool.connection
-  callee +62:14 Bench.flush -> @Bench.flush
-  callee +63:11 PgConnection.closed -> @nish.PgConnection.closed
-  local +67:15 wants: i32 (const)
-  callee +67:28 PgConnection.outputEnd -> @nish.PgConnection.outputEnd
-  callee +67:47 PgConnection.outputStart -> @nish.PgConnection.outputStart
-  local +73:13 got: i32 (const)
-  local +78:13 conn: PgConnection (const)
-  callee +78:20 PgPool.connection -> @nish.PgPool.connection
-  callee +84:11 PgConnection.closed -> @nish.PgConnection.closed
-  local +87:15 arrived: i32 (const)
-  callee +87:47 PgConnection.inputBuffer -> @nish.PgConnection.inputBuffer
-  callee +87:67 PgConnection.inputEnd -> @nish.PgConnection.inputEnd
-  callee +87:84 PgConnection.inputRoom -> @nish.PgConnection.inputRoom
-  callee +89:11 PgConnection.closed -> @nish.PgConnection.closed
-  callee +91:11 PgConnection.received -> @nish.PgConnection.received
+  callee +54:9 PgPool.connect -> @nish.PgPool.connect
+  local +64:15 conn: PgConnection (const)
+  callee +64:22 PgPool.connection -> @nish.PgPool.connection
+  callee +65:14 Bench.flush -> @Bench.flush
+  callee +66:11 PgConnection.closed -> @nish.PgConnection.closed
+  local +70:15 wants: i32 (const)
+  callee +70:28 PgConnection.outputEnd -> @nish.PgConnection.outputEnd
+  callee +70:47 PgConnection.outputStart -> @nish.PgConnection.outputStart
+  local +76:13 got: i32 (const)
+  local +81:13 conn: PgConnection (const)
+  callee +81:20 PgPool.connection -> @nish.PgPool.connection
+  callee +87:11 PgConnection.closed -> @nish.PgConnection.closed
+  local +90:15 arrived: i32 (const)
+  callee +90:47 PgConnection.inputBuffer -> @nish.PgConnection.inputBuffer
+  callee +90:67 PgConnection.inputEnd -> @nish.PgConnection.inputEnd
+  callee +90:84 PgConnection.inputRoom -> @nish.PgConnection.inputRoom
+  callee +92:11 PgConnection.closed -> @nish.PgConnection.closed
+  callee +94:11 PgConnection.received -> @nish.PgConnection.received
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
