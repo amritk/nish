@@ -7,8 +7,16 @@
 // checked under that certificate's key.
 import { netAddress, netClose, pollAdd, pollCreate, pollWait, udpBind, udpRecvFrom, udpSendTo } from "nish:net";
 import { QUIC_FRAME_STREAM, QuicFrame, quicParseFrame, quicPushStream } from "nish/net/quic-frame";
-import { H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame";
-import { QpackEncoder } from "nish/net/qpack";
+import {
+  H3_FRAME_DATA,
+  H3_FRAME_HEADERS,
+  H3_STREAM_CONTROL,
+  H3_STREAM_QPACK_DECODER,
+  H3_STREAM_QPACK_ENCODER,
+  Http3FrameHeader,
+  h3ReadFrameHeader,
+} from "nish/net/http3-frame";
+import { QPACK_OK, QpackDecoder, QpackEncoder } from "nish/net/qpack";
 import { TLS_AES_128_GCM_SHA256 } from "nish/net/tls/schedule";
 import { n32, n64 } from "../net_quic_frame/typed";
 import { ClientView, clientFinish } from "../net_tls_common/client";
@@ -66,6 +74,67 @@ export const onlyCertificate = (m: u8[], leaf: u8[]): boolean => {
   return 13 + length + extensions === n && sameBytes(range(m, toI32(11), 11 + length), leaf);
 };
 
+/** One HTTP/3 response as `ArenaQuicClient.ask` read it: its fields, lower-case, and its body. */
+export class H3Response {
+  names: string[];
+  values: string[];
+  body: u8[];
+
+  constructor() {
+    this.names = [];
+    this.values = [];
+    this.body = [];
+  }
+
+  /** The value of the field `name` (lower-case), or `""` when the response has none. */
+  field(name: string): string {
+    for (let k: i32 = 0; k < toI32(this.names.length); k++) {
+      if (this.names[k] === name) {
+        return this.values[k];
+      }
+    }
+    return "";
+  }
+}
+
+/** `n` bytes of `b` from `at` as text, one character a byte. */
+const textAt = (b: u8[], at: i32, n: i32): string => {
+  let out: string = "";
+  for (let k: i32 = at; k < at + n; k++) {
+    out += String.fromCharCode(toI32(b[k]));
+  }
+  return out;
+};
+
+/** The frames stream `r` carried, read as a response: every HEADERS frame's fields and every DATA frame's bytes. */
+const h3Response = (r: Received): H3Response => {
+  const out = new H3Response();
+  const header = new Http3FrameHeader();
+  const dec = new QpackDecoder(n32(4096));
+  let at: i32 = 0;
+  const n: i32 = toI32(r.data.length);
+  while (at < n) {
+    const size: i32 = h3ReadFrameHeader(header, r.data, at, n - at);
+    const length: i32 = toI32(header.length);
+    if (size === 0 || at + size + length > n) {
+      break;
+    }
+    const start: i32 = at + size;
+    if (header.type === H3_FRAME_HEADERS && dec.decode(r.data, start, length) === QPACK_OK) {
+      for (let k: i32 = 0; k < dec.count; k++) {
+        out.names.push(textAt(dec.bytes, dec.nameStart[k], dec.nameLength[k]));
+        out.values.push(textAt(dec.bytes, dec.valueStart[k], dec.valueLength[k]));
+      }
+    } else if (header.type === H3_FRAME_DATA) {
+      for (let k: i32 = start; k < start + length; k++) {
+        out.body.push(r.data[k]);
+      }
+    }
+    at = start + length;
+  }
+  return out;
+};
+
 /** One QUIC client of the entry's HTTP/3 port, on its own UDP socket. */
 export class ArenaQuicClient {
   c: QcClient;
@@ -85,6 +154,8 @@ export class ArenaQuicClient {
   view: ClientView;
   /** Whether the server's Certificate held exactly the RSA-2048 certificate, once `connect` has read it. */
   leafIsRsa: boolean = false;
+  /** Whether the control and QPACK streams are open, which the first request does. */
+  opened: boolean = false;
 
   constructor(port: i32) {
     this.c = new QcClient(TLS_AES_128_GCM_SHA256, fromHex(CLIENT_SCID));
@@ -140,13 +211,38 @@ export class ArenaQuicClient {
    * did not end within five seconds.
    */
   get(path: string): string {
-    this.send(CLIENT_CONTROL, h3Cat([h3Varint(H3_STREAM_CONTROL), h3ClientSettings(n64(-1))]), false);
-    this.send(CLIENT_ENCODER, h3Varint(H3_STREAM_QPACK_ENCODER), false);
-    this.send(CLIENT_DECODER, h3Varint(H3_STREAM_QPACK_DECODER), false);
+    return this.request(n64(0), path, "") ? h3Answer(this.stream(n64(0))) : "";
+  }
+
+  /**
+   * A GET of `path` on request stream `id` (0, 4, 8, ...), with an
+   * `accept-encoding` of `accept` when it is not empty: the response, or an
+   * empty one (no fields) when it did not end within five seconds.
+   */
+  ask(id: i64, path: string, accept: string): H3Response {
+    return this.request(id, path, accept) ? h3Response(this.stream(id)) : new H3Response();
+  }
+
+  /**
+   * Opens the control and QPACK streams on the first call, sends a GET of
+   * `path` on stream `id`, ended, with an `accept-encoding` of `accept` when
+   * it is not empty, and answers whether the response ended within five seconds.
+   */
+  request(id: i64, path: string, accept: string): boolean {
+    if (!this.opened) {
+      this.send(CLIENT_CONTROL, h3Cat([h3Varint(H3_STREAM_CONTROL), h3ClientSettings(n64(-1))]), false);
+      this.send(CLIENT_ENCODER, h3Varint(H3_STREAM_QPACK_ENCODER), false);
+      this.send(CLIENT_DECODER, h3Varint(H3_STREAM_QPACK_DECODER), false);
+      this.opened = true;
+    }
     const names: string[] = [":method", ":scheme", ":authority", ":path"];
     const values: string[] = ["GET", "https", "localhost", path];
-    this.send(n64(0), h3Frame(H3_FRAME_HEADERS, h3Section(new QpackEncoder(), names, values)), true);
-    return this.waitUntil(n64(0)) ? h3Answer(this.stream(n64(0))) : "";
+    if (accept !== "") {
+      names.push("accept-encoding");
+      values.push(accept);
+    }
+    this.send(id, h3Frame(H3_FRAME_HEADERS, h3Section(new QpackEncoder(), names, values)), true);
+    return this.waitUntil(id);
   }
 
   /** Sends `datagram` from the client's socket. */

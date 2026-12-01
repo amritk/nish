@@ -5,7 +5,8 @@
 // runs one process of each (nish.dockerfile). See README.md.
 //
 // Usage: main [port] [h2c port] [host] [slots] [workers] [dataset] [tls port]
-// [certificate] [key] [h2/h3 port]. Each worker prints `listening <port> <h2c
+// [certificate] [key] [h2/h3 port] [static root]. The static root, served at
+// /static/*, is /data/static unless given. Each worker prints `listening <port> <h2c
 // port> <tls port> <h2/h3 port>` (-1 for a port with no listener) once it
 // serves, and serves until SIGINT or SIGTERM, then exits 0.
 import { ArenaServer, arenaMain } from "./server"

@@ -33,6 +33,7 @@ import {
   preforkWorkerCount,
 } from "nish/net/prefork"
 import { Router, RouterLimits } from "nish/net/router"
+import { STATIC_NOT_FOUND, StaticFiles, StaticLimits } from "nish/net/static"
 import { TlsServerConfig } from "nish/net/tls"
 import { TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 } from "nish/net/tls/codec"
 import { WS_CLOSE_INTERNAL_ERROR, WS_CLOSE_NORMAL, WS_OP_CONTINUATION } from "nish/net/websocket"
@@ -52,6 +53,7 @@ const BASELINE2: i32 = 6
 const ECHO: i32 = 7
 const WS: i32 = 8
 const GET_SUM: i32 = 9
+const STATIC: i32 = 10
 
 /** The pooled requests one worker's server holds, an open WebSocket holding one. */
 const REQUESTS: i32 = 65536
@@ -103,6 +105,10 @@ const H3_DATA: i64 = 1048576
 const MIN_SLOTS: i32 = 16384
 /** The most HTTP/1.1 slots one `HttpServer` holds, cleartext and TLS together. */
 const MAX_SLOTS: i32 = 1048576
+/** `/static/*`'s cache entries: HttpArena's 20 files and the 15 with .br and .gz siblings are 50. */
+const STATIC_ENTRIES: i32 = 64
+/** `/static/*`'s cached bytes a worker, above the 300 KiB of its largest file. */
+const STATIC_CACHED_BYTES: i32 = 524288
 
 /** The bytes of an ASCII string. */
 export const arenaBytes = (s: string): u8[] => {
@@ -317,6 +323,8 @@ export class ArenaServer {
   sumIn: ProtoReader
   /** Writes a `SumReply`, reset on each call. */
   sumOut: ProtoWriter
+  /** Serves `/static/*` from the files directory, re-checking each file on disk per request. */
+  files: StaticFiles
   /** How many requests this worker answered, each WebSocket message echoed counted as one. */
   answered: i64 = 0
   /** The HTTP/1.1 listener's connection slots. */
@@ -334,7 +342,8 @@ export class ArenaServer {
    * Serves HTTP/1.1 on `fd1` (when not negative) with `slots` connections,
    * h2c on `fd2` with `h2cSlots` (when negative, h2c by its preface on `fd1`,
    * in `fd1`'s slots), and HTTP/1.1 over TLS on `fd3` with `tlsSlots` when
-   * `tls` is not null, the dataset `data` and the database `db`.
+   * `tls` is not null, the dataset `data`, the database `db` and the files
+   * under `staticRoot` at `/static/*`.
    */
   constructor(
     fd1: i32,
@@ -345,7 +354,8 @@ export class ArenaServer {
     tls: TlsServerConfig | null,
     tlsSlots: i32,
     data: ArenaDataset,
-    db: ArenaDb
+    db: ArenaDb,
+    staticRoot: string
   ) {
     const router = new Router(new RouterLimits())
     router.add("GET", "/baseline11")
@@ -358,6 +368,7 @@ export class ArenaServer {
     router.add("POST", "/echo")
     router.add("GET", "/ws")
     router.add("POST", "/benchmark.BenchmarkService/GetSum")
+    router.add("GET", "/static/*")
     const limits = new HttpServerLimits()
     limits.requests = REQUESTS
     limits.maxBody = MAX_BODY
@@ -394,6 +405,12 @@ export class ArenaServer {
     this.sumIn = new ProtoReader(this.okBody, 0, 0)
     this.sumOut = new ProtoWriter(new Array<u8>(16))
     this.db.attach(this.h)
+    // Room for every file and its .br and .gz siblings, the largest 300 KiB, so
+    // each stays cached; the cache still re-stats the file on every request.
+    const staticLimits = new StaticLimits()
+    staticLimits.maxEntries = STATIC_ENTRIES
+    staticLimits.maxCachedBytes = STATIC_CACHED_BYTES
+    this.files = new StaticFiles(staticRoot, staticLimits)
   }
 
   /** Serves HTTP/2 over TLS on `fd`, a listening TCP socket, with `slots` connections, under `tls`. */
@@ -557,8 +574,27 @@ export class ArenaServer {
       case GET_SUM:
         this.getSum(r)
         break
+      case STATIC:
+        this.serveStatic(r)
+        break
       default:
         this.h.refuse(r)
+    }
+  }
+
+  /**
+   * Answers `/static/*` from the files directory: br or gzip when the request
+   * offers it and the file has that sibling, the file as it is otherwise, and
+   * 404 for a name it does not serve.
+   */
+  serveStatic(r: HttpServerRequest): void {
+    this.answered += 1
+    const start = r.tryParamStart(0)
+    const end = r.tryParamEnd(0)
+    const sent: i32 =
+      start.isErr() || end.isErr() ? STATIC_NOT_FOUND : this.files.serve(this.h, r, start.value, end.value)
+    if (sent === STATIC_NOT_FOUND) {
+      this.h.empty(r, 404)
     }
   }
 
@@ -761,11 +797,12 @@ const arenaArg = (args: string[], k: i32, fallback: string): string =>
 
 /**
  * The entry's program: `args[at ..]` are `[port] [h2c port] [host] [slots]
- * [workers] [dataset] [tls port] [certificate] [key] [h2/h3 port]`,
- * defaulting to 8080, 8082, 0.0.0.0, 0, 0 (one worker a core; `NISH_WORKERS`
- * overrides any but 1), `/data/dataset.json`, 8081, `/certs/server.crt`,
- * `/certs/server.key` and 8443. The last port serves HTTP/2 over TLS on TCP
- * and HTTP/3 on UDP. An h2c port of -1 serves h2c on the main port instead,
+ * [workers] [dataset] [tls port] [certificate] [key] [h2/h3 port] [static
+ * root]`, defaulting to 8080, 8082, 0.0.0.0, 0, 0 (one worker a core;
+ * `NISH_WORKERS` overrides any but 1), `/data/dataset.json`, 8081,
+ * `/certs/server.crt`, `/certs/server.key`, 8443 and `/data/static`. The h2/h3
+ * port serves HTTP/2 over TLS on TCP and HTTP/3 on UDP; every listener serves
+ * the static root's files at `/static/*`. An h2c port of -1 serves h2c on the main port instead,
  * beside HTTP/1.1, told apart by its preface; a main port of -1 serves no
  * HTTP/1.1 and no database, and steers workers by the h2c port. `slots` above 0 is each listener's connections a worker
  * (HTTP/3's at most `H3_SLOTS`); 0 sizes the HTTP/1.1 slots for the fleet
@@ -801,6 +838,7 @@ export const arenaMain = (
   const certPath: string = arenaArg(given, at + 7, "/certs/server.crt")
   const keyPath: string = arenaArg(given, at + 8, "/certs/server.key")
   const securePort: i32 = parseInt(arenaArg(given, at + 9, "8443"))
+  const staticRoot: string = arenaArg(given, at + 10, "/data/static")
   const workers: i32 = asked === 1 ? 1 : preforkWorkerCount(asked, getenv("NISH_WORKERS"))
   if (port < 0 && h2cPort < 0) {
     console.log("no listener: the port and the h2c port are both -1")
@@ -899,7 +937,8 @@ export const arenaMain = (
     tlsFd >= 0 && chain !== null ? arenaTlsConfig(chain, "http/1.1") : null,
     tlsSlots,
     arenaDataset(text),
-    db
+    db,
+    staticRoot
   )
   if (chain !== null && h2Fd >= 0) {
     server.listenH2Tls(h2Fd, arenaTlsConfig(chain, H2_ALPN), tlsSlots)
