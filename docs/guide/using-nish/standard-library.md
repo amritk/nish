@@ -1847,27 +1847,27 @@ makes its own may use it freely; one shared between tasks would be a write
 they all see, and is refused. See [Random numbers](../../reference/language/declarations.md#random-numbers-rng-in-nishrandom)
 in the reference.
 
-<a id="random-bytes-for-keys-cryptotrygetrandomvalues"></a>
+<a id="random-bytes-for-keys-cryptogetrandomvalues"></a>
 
-## Random bytes for keys: `crypto.tryGetRandomValues`
+## Random bytes for keys: `crypto.getRandomValues`
 
 Keys, salts and nonces come from the system's random source, not from
 `nish/random`. `crypto.getRandomValues(bytes)` fills a `u8[]` of at most
-65,536 bytes and stops the program when the source fails, so a program that
-calls it builds only with `--allow-panics`. Its twin
-`crypto.tryGetRandomValues(bytes)` does the same fill and answers `true`, or
-`false` when the source fails or more than 65,536 bytes are asked for, and
-never stops the program: a program built under the default calls it and
-hands the failure on as its own error.
+65,536 bytes and answers a `Result<u8[], i32>`: `Ok` holds the same array,
+filled (not a copy), and `Err` holds an error number, 22 when more than 65,536
+bytes are asked for, or the source's own when it fails. It never stops the
+program, so a program built under the default calls it and hands the failure
+on as its own error. Like every `Result`, the answer must be handled.
 
 <!-- nish:ok -->
 ```ts
 const salt = (): Result<u8[], string> => {
   const bytes = new Array<u8>(16);
-  if (!crypto.tryGetRandomValues(bytes)) {
-    return Err("the system has no random bytes to give");
+  const filled = crypto.getRandomValues(bytes);
+  if (filled.isErr()) {
+    return Err(`the system has no random bytes to give (errno ${filled.error})`);
   }
-  return Ok(bytes);
+  return Ok(filled.value);
 };
 
 export const main = (): i32 => {
@@ -1881,9 +1881,9 @@ export const main = (): i32 => {
 };
 ```
 
-On `false` some of the bytes may already be written: they are not a key, and
-nothing weaker is tried in their place. Neither builtin exists on a wasm32
-build. See [the host](../../reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals)
+On `Err` some of the bytes may already be written: they are not a key, and
+nothing weaker is tried in their place. `crypto.getRandomValues` does not
+exist on a wasm32 build. See [the host](../../reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals)
 in the language reference.
 
 ## `nish/cli`

@@ -149,7 +149,7 @@ class Driver {
     while (want >= 0 && want < toI32(this.sockets.length)) {
       const socket = this.sockets[want]
       const nonce = new Array<u8>(18)
-      if (!crypto.tryGetRandomValues(nonce)) {
+      if (crypto.getRandomValues(nonce).isErr()) {
         console.log("no randomness for a SCRAM nonce")
         return false
       }

@@ -756,6 +756,18 @@ function indexInList(list: Node, node: Node): i32 -> @indexInList
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
+function keepsWrittenArgument(unit: AnalysisUnit, table: TypeTable, call: Node): boolean -> @keepsWrittenArgument
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: ParentTable.parentOf TypeTable.isResult nish_panic_index nish_str_eq
+  pointer unit: size=16 writesThrough=false captured=false
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isResult#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1
+  stackSites=0 stackLocals=0
+  callee +0:8 TypeTable.isResult -> @TypeTable.isResult
+  local +3:9 access: Node | null (const)
+  callee +3:18 ParentTable.parentOf -> @ParentTable.parentOf
+  local +7:9 test: Node | null (const)
+  callee +7:16 ParentTable.parentOf -> @ParentTable.parentOf
 function classifyUse(unit: AnalysisUnit, table: TypeTable, ref: Node): ParamUse -> @classifyUse [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via classifyElementHolder
@@ -911,9 +923,9 @@ function isSpawnedTask(unit: AnalysisUnit, call: Node): boolean -> @isSpawnedTas
   callee +9:17 ParentTable.parentOf -> @ParentTable.parentOf
 function classifyArgumentUse(unit: AnalysisUnit, table: TypeTable, list: Node, node: Node): ParamUse -> @classifyArgumentUse
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  calls: ParentTable.parentOf TypeTable.sharedWithTask argumentUse arrayMethodName builtinArgumentLetters builtinNameOf constructorOf indexInList intrinsicType isPushCall isResultConstructorCall isSimdLoad isSpawnCall isSpawnedTask isWrittenArgument methodReceiver nish_panic_index nish_panic_overflow nish_str_eq resultMethodName storesInlineElements use
-  pointer unit: size=16 writesThrough=false captured=false passedTo=isSpawnedTask#0
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 isPushCall#1 storesInlineElements#1 isResultConstructorCall#1 arrayMethodName#1 resultMethodName#1 constructorOf#1
+  calls: ParentTable.parentOf TypeTable.sharedWithTask argumentUse arrayMethodName builtinArgumentLetters builtinNameOf constructorOf indexInList intrinsicType isPushCall isResultConstructorCall isSimdLoad isSpawnCall isSpawnedTask isWrittenArgument keepsWrittenArgument methodReceiver nish_panic_index nish_panic_overflow nish_str_eq resultMethodName storesInlineElements use
+  pointer unit: size=16 writesThrough=false captured=false passedTo=isSpawnedTask#0 keepsWrittenArgument#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.sharedWithTask#0 isPushCall#1 storesInlineElements#1 isResultConstructorCall#1 keepsWrittenArgument#1 arrayMethodName#1 resultMethodName#1 constructorOf#1
   pointer list: size=40 writesThrough=false captured=false passedTo=ParentTable.parentOf#1 indexInList#0 indexInList#0
   pointer node: size=40 writesThrough=false captured=false passedTo=indexInList#1 indexInList#1
   stackSites=0 stackLocals=0
@@ -939,26 +951,27 @@ function classifyArgumentUse(unit: AnalysisUnit, table: TypeTable, list: Node, n
   callee +39:9 isResultConstructorCall -> @isResultConstructorCall
   callee +39:59 isSpawnCall -> @isSpawnCall
   callee +40:14 use -> @use
-  callee +46:9 isWrittenArgument -> @isWrittenArgument
-  callee +46:27 builtinArgumentLetters -> @builtinArgumentLetters
-  callee +47:14 use -> @use
-  local +54:11 read: string (const)
-  callee +54:18 builtinNameOf -> @builtinNameOf
-  callee +55:52 isSimdLoad -> @isSimdLoad
-  callee +56:14 use -> @use
-  callee +61:9 arrayMethodName -> @arrayMethodName
-  callee +62:14 use -> @use
-  callee +64:12 use -> @use
-  callee +64:16 resultMethodName -> @resultMethodName
-  callee +69:14 use -> @use
-  local +71:11 index: i32 (const)
-  callee +71:19 indexInList -> @indexInList
-  local +72:11 ctor: FunctionSig | null (const)
-  callee +72:18 constructorOf -> @constructorOf
-  callee +72:48 intrinsicType -> @intrinsicType
-  callee +74:14 use -> @use
-  callee +76:12 argumentUse -> @argumentUse
-  callee +78:10 use -> @use
+  callee +47:9 isWrittenArgument -> @isWrittenArgument
+  callee +47:27 builtinArgumentLetters -> @builtinArgumentLetters
+  callee +48:14 use -> @use
+  callee +48:18 keepsWrittenArgument -> @keepsWrittenArgument
+  local +55:11 read: string (const)
+  callee +55:18 builtinNameOf -> @builtinNameOf
+  callee +56:52 isSimdLoad -> @isSimdLoad
+  callee +57:14 use -> @use
+  callee +62:9 arrayMethodName -> @arrayMethodName
+  callee +63:14 use -> @use
+  callee +65:12 use -> @use
+  callee +65:16 resultMethodName -> @resultMethodName
+  callee +70:14 use -> @use
+  local +72:11 index: i32 (const)
+  callee +72:19 indexInList -> @indexInList
+  local +73:11 ctor: FunctionSig | null (const)
+  callee +73:18 constructorOf -> @constructorOf
+  callee +73:48 intrinsicType -> @intrinsicType
+  callee +75:14 use -> @use
+  callee +77:12 argumentUse -> @argumentUse
+  callee +79:10 use -> @use
 function yieldsInteriorPointer(unit: AnalysisUnit, table: TypeTable, access: Node): boolean -> @yieldsInteriorPointer [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: access
@@ -2440,9 +2453,9 @@ function FactCollector.noteWorld(this: FactCollector, node: Node, symbols: strin
 function FactCollector.collectStringFacts(this: FactCollector, node: Node): void -> @FactCollector.collectStringFacts [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: FactCollector.addCallees FactCollector.noteBuiltin FactCollector.noteBuiltinSite FactCollector.noteSite FactCollector.noteWorld FactCollector.noteWrittenArguments StringSet.add builtinCalleesNamed dottedName isStringMethodCall isTemplateExpression nish_panic_index nish_str_eq receiverIsValue stringConstructCallees stringifyCallee templateParts
+  calls: FactCollector.addCallees FactCollector.noteBuiltin FactCollector.noteBuiltinSite FactCollector.noteSite FactCollector.noteWorld FactCollector.noteWrittenArguments FunctionFacts.isStackSite StringSet.add builtinCalleesNamed dottedName isStringMethodCall isTemplateExpression nish_panic_index nish_str_eq receiverIsValue stringConstructCallees stringifyCallee templateParts
   pointer this: size=72 writesThrough=true captured=false passedTo=FactCollector.addCallees#0 FactCollector.noteWorld#0 FactCollector.noteBuiltin#0 FactCollector.noteBuiltinSite#0 FactCollector.noteWrittenArguments#0 FactCollector.addCallees#0 FactCollector.noteSite#0 FactCollector.noteSite#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=builtinCalleesNamed#3 FactCollector.noteWorld#1 FactCollector.noteBuiltin#2 FactCollector.noteBuiltinSite#1 FactCollector.noteWrittenArguments#1 isStringMethodCall#1 FactCollector.noteSite#1 FactCollector.noteSite#1 isTemplateExpression#0 templateParts#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=builtinCalleesNamed#3 FactCollector.noteWorld#1 FactCollector.noteBuiltin#2 FactCollector.noteBuiltinSite#1 FactCollector.noteWrittenArguments#1 FunctionFacts.isStackSite#1 isStringMethodCall#1 FactCollector.noteSite#1 FactCollector.noteSite#1 isTemplateExpression#0 templateParts#0
   stackSites=0 stackLocals=0
   local -6:11 program: CheckedProgram (const)
   local -5:11 table: TypeTable (const)
@@ -2458,23 +2471,25 @@ function FactCollector.collectStringFacts(this: FactCollector, node: Node): void
   callee +19:9 FactCollector.noteBuiltin -> @FactCollector.noteBuiltin
   callee +21:7 FactCollector.noteBuiltinSite -> @FactCollector.noteBuiltinSite
   callee +24:7 FactCollector.noteWrittenArguments -> @FactCollector.noteWrittenArguments
-  local +28:13 op: string (const)
-  callee +30:9 StringSet.add -> @StringSet.add
-  callee +32:9 StringSet.add -> @StringSet.add
-  callee +36:40 isStringMethodCall -> @isStringMethodCall
-  local +40:13 name: string (const)
-  callee +41:7 FactCollector.addCallees -> @FactCollector.addCallees
-  callee +41:23 stringConstructCallees -> @stringConstructCallees
-  callee +43:9 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +45:9 FactCollector.noteSite -> @FactCollector.noteSite
-  callee +53:9 isTemplateExpression -> @isTemplateExpression
-  local +54:13 parts: Node[] (const)
-  callee +54:21 templateParts -> @templateParts
-  callee +56:9 StringSet.add -> @StringSet.add
-  local +58:18 part: Node (const)
-  local +60:17 callee: string (const)
-  callee +60:26 stringifyCallee -> @stringifyCallee
-  callee +62:13 StringSet.add -> @StringSet.add
+  callee +26:49 FunctionFacts.isStackSite -> @FunctionFacts.isStackSite
+  callee +27:9 StringSet.add -> @StringSet.add
+  local +32:13 op: string (const)
+  callee +34:9 StringSet.add -> @StringSet.add
+  callee +36:9 StringSet.add -> @StringSet.add
+  callee +40:40 isStringMethodCall -> @isStringMethodCall
+  local +44:13 name: string (const)
+  callee +45:7 FactCollector.addCallees -> @FactCollector.addCallees
+  callee +45:23 stringConstructCallees -> @stringConstructCallees
+  callee +47:9 FactCollector.noteSite -> @FactCollector.noteSite
+  callee +49:9 FactCollector.noteSite -> @FactCollector.noteSite
+  callee +57:9 isTemplateExpression -> @isTemplateExpression
+  local +58:13 parts: Node[] (const)
+  callee +58:21 templateParts -> @templateParts
+  callee +60:9 StringSet.add -> @StringSet.add
+  local +62:18 part: Node (const)
+  local +64:17 callee: string (const)
+  callee +64:26 stringifyCallee -> @stringifyCallee
+  callee +66:13 StringSet.add -> @StringSet.add
 function FactCollector.collectClassFacts(this: FactCollector, node: Node): void -> @FactCollector.collectClassFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9

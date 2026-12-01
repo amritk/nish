@@ -856,7 +856,7 @@ export const pgAsyncConnect = async (
     if (pool.fds[s] >= 0) {
       continue
     }
-    if (!crypto.tryGetRandomValues(nonce)) {
+    if (crypto.getRandomValues(nonce).isErr()) {
       // No randomness for the SCRAM nonce: this slot dials nothing and stays unconnected.
       continue
     }

@@ -4,6 +4,7 @@
  * of these throws a `NishNoHost`.
  */
 import type { f64, i32, i64, u8 } from "./numbers.js";
+import type { Result } from "./result.js";
 
 /** What an adapter installs: `exit` never returns, and `call` answers the builtin `name`. */
 export interface Host {
@@ -82,8 +83,9 @@ export declare function geteuid(): i64;
 export declare function isExecutableSync(path: string): boolean;
 export declare function isTerminal(fd: i32): boolean;
 export declare function terminalSize(): i32[];
-/** `crypto.getRandomValues(bytes)` for a `u8[]`; a typed array goes straight through. */
-export declare function getRandomValues<T extends u8[] | Uint8Array>(bytes: T): T;
+/** `crypto.getRandomValues(bytes)` for a `u8[]`: `Ok(bytes)`, or `Err(22)` past 65,536 bytes. A typed array goes straight through. */
+export declare function getRandomValues(bytes: u8[]): Result<u8[], i32>;
+export declare function getRandomValues(bytes: Uint8Array): Uint8Array;
 /** These five have no synchronous reading: each throws, naming itself, and is typed as `runtime/nish.d.ts` types it. */
 export declare function spawn(argv: string[]): i32;
 export declare function spawnWithFds(argv: string[], fds: readonly i32[]): i32;

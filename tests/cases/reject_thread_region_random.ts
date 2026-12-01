@@ -16,7 +16,9 @@ export const main = (): i32 => {
   {
     using s = scope();
     s.spawn(sumOf, xs, sums, 0);
-    crypto.getRandomValues(xs);
+    if (crypto.getRandomValues(xs).isErr()) {
+      return -1;
+    }
   }
   return sums[0];
 };

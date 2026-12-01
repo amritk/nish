@@ -13,8 +13,8 @@
 //
 // With the source answering that is `hello waiting`; with it failing,
 // `closed failed`, exit 0: the connection ends with no ClientHello sent and
-// the query fails. A route that went back to `crypto.getRandomValues` would
-// exit 1 instead.
+// the query fails. A route that unwrapped the draw with `.expect`
+// would panic instead.
 import { HandlerLimits, HttpHandler } from "nish/net/handler"
 import { PG_ERR_CLOSED, PG_TLS_REQUIRE, PgConfig, PgPool, pgTarget } from "nish/net/postgres"
 import { PG_CARRIER_FAILED, PG_CARRIER_NONE, PgCarrier, PgCarrierLimits } from "nish/net/postgres-carrier"

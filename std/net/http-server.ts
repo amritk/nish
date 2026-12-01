@@ -1936,7 +1936,7 @@ export class HttpServer {
    * key buffer zeroed: no handshake may start on what was not drawn.
    */
   private drawHandshake(): boolean {
-    if (crypto.tryGetRandomValues(this.rnd) && crypto.tryGetRandomValues(this.keyBuf)) {
+    if (crypto.getRandomValues(this.rnd).isOk() && crypto.getRandomValues(this.keyBuf).isOk()) {
       return true
     }
     secureZero(this.keyBuf)

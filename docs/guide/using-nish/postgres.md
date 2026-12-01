@@ -23,14 +23,15 @@ and executed in one write.
 The examples on this page that connect build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do).
 `nish/net/postgres` keeps panic sites no proof removes yet, so a call to it is
-refused by default until the standard library is made panic-free;
-`crypto.getRandomValues` exits the program when the system has no random bytes
-to give, which nothing proves away. The rest of the first example's own code
+refused by default until the standard library is made panic-free.
+[`crypto.getRandomValues`](standard-library.md#random-bytes-for-keys-cryptogetrandomvalues)
+never exits: it answers an `Err` when the system has no random bytes to give,
+and the example handles it. The rest of the first example's own code
 builds under the default: `flush` and `fill` test the window the connection
 names, and bound the sum that makes its end, before they hand it to `netWrite`
 or `netRead`.
 
-<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away; calls `std/net/postgres.ts` code that keeps panic sites, and reaches those of `std/bytes.ts`, that no proof removes yet -->
+<!-- allow-panics: calls `std/net/postgres.ts` code that keeps panic sites, and reaches those of `std/bytes.ts`, that no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
@@ -94,7 +95,9 @@ export const main = (): i32 => {
   config.user = "app";
   config.database = "app";
   const nonce = new Array<u8>(18);
-  crypto.getRandomValues(nonce);
+  if (crypto.getRandomValues(nonce).isErr()) {
+    return 1; // no random bytes to give
+  }
   const password = secret(bytesOf("app password"));
   const conn = new PgConnection(config, password, nonce);
   wipe(password);
@@ -561,7 +564,9 @@ for (let slot: i32 = pool.dispatch(); slot >= 0; slot = pool.dispatch()) {
 }
 for (let slot: i32 = pool.wanted(); slot >= 0; slot = pool.wanted()) {
   const nonce = new Array<u8>(18);
-  crypto.getRandomValues(nonce); // a fresh nonce for each connect
+  if (crypto.getRandomValues(nonce).isErr()) {
+    break; // no random bytes to give: connect it on a later turn
+  }
   pool.connect(slot, nonce);
   fds[slot] = tcpConnect(addr); // then pollAdd it under a token naming slot
 }

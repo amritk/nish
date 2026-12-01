@@ -34,12 +34,13 @@ for each request. It answers `JWT_OK` or one `JWT_ERR_*` code, and after
 The examples on this page build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/crypto/jwt`
 keeps panic sites no proof removes yet, so a call to it is refused by default
-until the standard library is made panic-free, and `crypto.getRandomValues`
-exits the program when the system has no random bytes to give and has no form
-that answers instead. The rest of the code is checked as usual: the expiry below is summed in `f64`,
+until the standard library is made panic-free.
+[`crypto.getRandomValues`](standard-library.md#random-bytes-for-keys-cryptogetrandomvalues)
+never exits: it answers an `Err` when the system has no random bytes to give,
+and the examples handle it. The rest of the code is checked as usual: the expiry below is summed in `f64`,
 which cannot overflow, rather than as an `i64` nothing bounds.
 
-<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away; calls `std/crypto/jwt.ts` code that keeps or reaches panic sites (in `std/crypto/hmac.ts` and `std/crypto/base64url.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/crypto/jwt.ts` code that keeps or reaches panic sites (in `std/crypto/hmac.ts` and `std/crypto/base64url.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
@@ -57,7 +58,9 @@ import { Secret, secret, wipe } from "nish:secret";
 export const main = (): i32 => {
   // At startup: a 32-byte secret, the key, and one verifier.
   const raw: u8[] = new Array<u8>(32);
-  crypto.getRandomValues(raw);
+  if (crypto.getRandomValues(raw).isErr()) {
+    return 1; // no random bytes to give
+  }
   const shared: Secret<u8[]> = secret(raw);
   const key: JwtKey | null = jwtHmacKey(JWT_ALG_HS256, shared);
   wipe(shared);
@@ -173,7 +176,7 @@ object. Claims outside ASCII are refused too: escape such text in the JSON
 `jwtSignKid(key, kid, bytes)` adds a `kid`. The claims are signed as given,
 so put the `exp` in yourself.
 
-<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away; calls `std/crypto/jwt.ts` code that keeps or reaches panic sites (in `std/crypto/jwt.ts` and `std/crypto/base64url.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/crypto/jwt.ts` code that keeps or reaches panic sites (in `std/crypto/jwt.ts` and `std/crypto/base64url.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { JWT_OK, JWT_MAX_TOKEN, JwtKey, JwtVerifier, jwtEd25519SigningKey, jwtSignKid } from "nish/crypto/jwt";
@@ -190,7 +193,9 @@ const bytesOf = (text: string): u8[] => {
 export const main = (): i32 => {
   // An Ed25519 key from a 32-byte seed you keep secret.
   const raw: u8[] = new Array<u8>(32);
-  crypto.getRandomValues(raw);
+  if (crypto.getRandomValues(raw).isErr()) {
+    return 1; // no random bytes to give
+  }
   const seed: Secret<u8[]> = secret(raw);
   const key: JwtKey | null = jwtEd25519SigningKey(seed);
   wipe(seed);

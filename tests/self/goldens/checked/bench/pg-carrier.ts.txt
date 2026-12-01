@@ -1259,7 +1259,7 @@ function HttpHandler.enqueue(this: HttpHandler, r: HttpRequest): void -> @nish.H
   callee +16:22 handlerRing -> @nish.handlerRing
   callee +19:25 handlerAdd -> @nish.handlerAdd
 function HttpHandler.resume(this: HttpHandler, slot: i32, conn: Http1Connection): void -> @nish.HttpHandler.resume [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.pushPending
   escaping: slot
   calls: nish.HttpHandler.currentOf nish.HttpHandler.finish nish.HttpHandler.pushPending nish.HttpHandler.requestAt
@@ -1272,7 +1272,7 @@ function HttpHandler.resume(this: HttpHandler, slot: i32, conn: Http1Connection)
   callee +7:5 HttpHandler.pushPending -> @nish.HttpHandler.pushPending
   callee +9:7 HttpHandler.finish -> @nish.HttpHandler.finish
 function HttpHandler.pushPending(this: HttpHandler, r: HttpRequest, conn: Http1Connection): void -> @nish.HttpHandler.pushPending [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http1Connection.write nish.handlerAdd
   pointer this: size=304 writesThrough=false captured=false
@@ -5595,12 +5595,6 @@ function http1ServerCheckCap(config: Http1Config): void -> @nish.http1ServerChec
   stackSites=0 stackLocals=0
   local +0:9 fault: string (const)
   callee +0:25 http1ServerConfigFault -> @nish.http1ServerConfigFault
-function http1ServerCheckWindow(what: string, buf: readonly u8[], off: i32, len: i32): void -> @nish.http1ServerCheckWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
 function http1ServerBytes(n: i32): u8[] -> @nish.http1ServerBytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
@@ -5872,22 +5866,21 @@ function Http1Connection.feed(this: Http1Connection, buf: u8[], off: i32, len: i
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Connection.decoder
   escaping: len off
-  calls: nish.Http1Connection.abort nish.Http1Connection.decoder nish.Http1Connection.inputRoom nish.Http1Connection.unpark nish.Http1Parser.tryFeed nish.WsDecoder.feed nish.http1ServerCheckWindow
+  calls: nish.Http1Connection.abort nish.Http1Connection.decoder nish.Http1Connection.inputRoom nish.Http1Connection.unpark nish.Http1Parser.tryFeed nish.WsDecoder.feed
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.inputRoom#0 nish.Http1Connection.decoder#0 nish.Http1Connection.abort#0 nish.Http1Connection.unpark#0 nish.Http1Connection.abort#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1ServerCheckWindow#1 nish.WsDecoder.feed#1 nish.Http1Parser.tryFeed#1
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.WsDecoder.feed#1 nish.Http1Parser.tryFeed#1
   stackSites=0 stackLocals=0
-  callee +0:5 http1ServerCheckWindow -> @nish.http1ServerCheckWindow
-  local +1:11 room: i32 (const)
-  callee +1:23 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
-  local +2:11 n: i32 (const)
-  local +9:13 ws: WsDecoder (const)
-  callee +9:29 Http1Connection.decoder -> @nish.Http1Connection.decoder
-  local +10:13 end: i32 (const)
-  callee +12:9 Http1Connection.abort -> @nish.Http1Connection.abort
-  callee +15:7 WsDecoder.feed -> @nish.WsDecoder.feed
-  callee +17:7 Http1Connection.unpark -> @nish.Http1Connection.unpark
-  callee +20:12 Http1Parser.tryFeed -> @nish.Http1Parser.tryFeed
-  callee +21:9 Http1Connection.abort -> @nish.Http1Connection.abort
+  local +0:11 room: i32 (const)
+  callee +0:23 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
+  local +1:11 n: i32 (const)
+  local +8:13 ws: WsDecoder (const)
+  callee +8:29 Http1Connection.decoder -> @nish.Http1Connection.decoder
+  local +9:13 end: i32 (const)
+  callee +11:9 Http1Connection.abort -> @nish.Http1Connection.abort
+  callee +14:7 WsDecoder.feed -> @nish.WsDecoder.feed
+  callee +16:7 Http1Connection.unpark -> @nish.Http1Connection.unpark
+  callee +19:12 Http1Parser.tryFeed -> @nish.Http1Parser.tryFeed
+  callee +20:9 Http1Connection.abort -> @nish.Http1Connection.abort
 function Http1Connection.endInput(this: Http1Connection): void -> @nish.Http1Connection.endInput [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -6169,14 +6162,13 @@ function Http1Connection.keepHead(this: Http1Connection, start: i32, end: i32, s
   callee +39:25 http1ServerAdd -> @nish.http1ServerAdd
   callee +42:24 HttpDate.formats -> @nish.HttpDate.formats
 function Http1Connection.write(this: Http1Connection, buf: readonly u8[], off: i32, len: i32): i32 -> @nish.Http1Connection.write [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
-  calls: nish.Http1Connection.bodyRoom nish.http1ServerCheckWindow nish.http1ServerCopy nish.http1ServerSub nish.http1TryWriteChunk
+  calls: nish.Http1Connection.bodyRoom nish.http1ServerCopy nish.http1ServerSub nish.http1TryWriteChunk
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1ServerCheckWindow#1 nish.http1TryWriteChunk#2 nish.http1ServerCopy#2
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1TryWriteChunk#2 nish.http1ServerCopy#2
   stackSites=0 stackLocals=0
-  callee -22:5 http1ServerCheckWindow -> @nish.http1ServerCheckWindow
   local -15:11 chunked: boolean (const)
   local -11:11 room: i32 (const)
   callee -11:23 Http1Connection.bodyRoom -> @nish.Http1Connection.bodyRoom
@@ -6191,17 +6183,15 @@ function Http1Connection.sendBody(this: Http1Connection, buf: readonly u8[], off
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
-  calls: nish.Http1Connection.abort nish.Http1Connection.consume nish.Http1Connection.release nish.Http1Connection.write nish.http1ServerAdd nish.http1ServerCheckWindow nish.http1ServerSub nish_monotonic_nanos nish_net_write2 nish_panic_slice
+  calls: nish.Http1Connection.abort nish.Http1Connection.consume nish.Http1Connection.release nish.Http1Connection.write nish.http1ServerAdd nish.http1ServerSub nish_monotonic_nanos nish_net_write2 nish_panic_slice
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.write#0 nish.Http1Connection.abort#0 nish.Http1Connection.abort#0 nish.Http1Connection.consume#0 nish.Http1Connection.write#0 nish.Http1Connection.release#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1ServerCheckWindow#1 nish.Http1Connection.write#1 nish.Http1Connection.write#1
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http1Connection.write#1 nish.Http1Connection.write#1
   stackSites=0 stackLocals=0
-  callee -31:5 http1ServerCheckWindow -> @nish.http1ServerCheckWindow
-  callee -20:14 Http1Connection.write -> @nish.Http1Connection.write
-  local -18:11 start: i32 (const)
-  local -17:11 end: i32 (const)
+  callee -21:14 Http1Connection.write -> @nish.Http1Connection.write
+  local -19:11 start: i32 (const)
+  local -18:11 end: i32 (const)
   callee -12:7 Http1Connection.abort -> @nish.Http1Connection.abort
   local -9:11 pending: i32 (const)
-  callee -9:26 http1ServerSub -> @nish.http1ServerSub
   local -8:11 n: i32 (const)
   callee -6:7 Http1Connection.abort -> @nish.Http1Connection.abort
   local -3:9 sent: i32 (let)
@@ -6341,14 +6331,13 @@ function Http1Connection.acceptStorage(this: Http1Connection): WsAcceptKey -> @n
   local -1:11 fresh: WsAcceptKey (const)
   callee -1:32 new WsAcceptKey -> @nish.WsAcceptKey.constructor
 function Http1Connection.sendFrame(this: Http1Connection, fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32 -> @nish.Http1Connection.sendFrame [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: fin len off opcode
-  calls: nish.Http1Connection.bodyRoom nish.http1ServerCheckWindow nish.websocketFrameSize nish.websocketWriteFrame
+  calls: nish.Http1Connection.bodyRoom nish.websocketFrameSize nish.websocketWriteFrame
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1ServerCheckWindow#1 nish.websocketWriteFrame#4
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.websocketWriteFrame#4
   stackSites=0 stackLocals=0
-  callee -11:5 http1ServerCheckWindow -> @nish.http1ServerCheckWindow
   callee -1:9 websocketFrameSize -> @nish.websocketFrameSize
   callee -1:42 Http1Connection.bodyRoom -> @nish.Http1Connection.bodyRoom
   local +3:11 end: i32 (const)
@@ -6941,7 +6930,7 @@ function Http1TlsServer.next(this: Http1TlsServer, slot: i32): i32 -> @nish.Http
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1TlsServer.refused
   escaping: slot
-  calls: nish.Http1Connection.endInput nish.Http1Connection.feed nish.Http1Connection.inputRoom nish.Http1Connection.next nish.Http1TlsServer.live nish.Http1TlsServer.refused nish.Http1TlsServer.send nish.TlsTcpServer.read
+  calls: nish.Http1Connection.abort nish.Http1Connection.endInput nish.Http1Connection.feed nish.Http1Connection.inputRoom nish.Http1Connection.next nish.Http1TlsServer.live nish.Http1TlsServer.refused nish.Http1TlsServer.send nish.TlsTcpServer.read
   pointer this: size=88 writesThrough=false captured=false passedTo=nish.Http1TlsServer.live#0 nish.Http1TlsServer.refused#0 nish.Http1TlsServer.send#0
   stackSites=0 stackLocals=0
   local +0:11 conn: Http1Connection | null (const)
@@ -6953,9 +6942,10 @@ function Http1TlsServer.next(this: Http1TlsServer, slot: i32): i32 -> @nish.Http
   local +10:13 n: i32 (const)
   callee +10:22 TlsTcpServer.read -> @nish.TlsTcpServer.read
   callee +12:9 Http1Connection.endInput -> @nish.Http1Connection.endInput
-  callee +17:7 Http1Connection.feed -> @nish.Http1Connection.feed
-  callee +21:7 Http1TlsServer.send -> @nish.Http1TlsServer.send
-  callee +23:12 Http1Connection.next -> @nish.Http1Connection.next
+  callee +19:11 Http1Connection.feed -> @nish.Http1Connection.feed
+  callee +20:9 Http1Connection.abort -> @nish.Http1Connection.abort
+  callee +26:7 Http1TlsServer.send -> @nish.Http1TlsServer.send
+  callee +28:12 Http1Connection.next -> @nish.Http1Connection.next
 function Http1TlsServer.flush(this: Http1TlsServer, slot: i32): i32 -> @nish.Http1TlsServer.flush [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1TlsServer.refused
@@ -13674,13 +13664,13 @@ function TlsServer.resumptionPsk(this: TlsServer): boolean -> @nish.TlsServer.re
   callee -9:30 tlsResumptionPskInto -> @nish.tlsResumptionPskInto
 function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean -> @nish.TlsServer.writeTicket [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:10
+  sharedWrite: +0:9
   escaping: now
-  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_panic_index nish_random_try_fill nish_wipe
+  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_panic_index nish_random_fill nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.resumptionPsk#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.tlsTicketSeal#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketSeal#1
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local -1:11 b: u8[] (const)
   local +7:11 issuing: TlsTicketState (const)
   callee +14:10 TlsServer.resumptionPsk -> @nish.TlsServer.resumptionPsk
@@ -23960,9 +23950,9 @@ function tlsTicketKeyDraw(info: TlsTicketKeyInfo, now: i64): Secret<u8[]> | null
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: now
-  calls: nish.secret$arr.u8 nish_random_try_fill
+  calls: nish.secret$arr.u8 nish_random_fill
   pointer info: size=32 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
+  stackSites=2 stackLocals=0
   local -5:9 id: u8[] (const)
   local -4:9 key: u8[] (const)
   callee +3:10 secret<u8[]> -> @nish.secret$arr.u8
@@ -24057,12 +24047,12 @@ function tlsTicketSeal(key: Secret<u8[]>, info: TlsTicketKeyInfo, state: TlsTick
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
-  calls: nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed nish.tlsTicketAdd nish.tlsTicketCopy nish.tlsTicketKeySeals nish.tlsTicketPlainLength nish.tlsTicketPut nish.tlsTicketSize nish_arena_mark nish_arena_release nish_random_try_fill nish_wipe
+  calls: nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed nish.tlsTicketAdd nish.tlsTicketCopy nish.tlsTicketKeySeals nish.tlsTicketPlainLength nish.tlsTicketPut nish.tlsTicketSize nish_arena_mark nish_arena_release nish_random_fill nish_wipe
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketKeySeals#0
   pointer state: size=56 writesThrough=true captured=false passedTo=nish.tlsTicketPlainLength#0 nish.tlsTicketSize#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsTicketCopy#0 nish.tlsTicketCopy#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local -54:9 plainLength: i32 (const)
   callee -54:28 tlsTicketPlainLength -> @nish.tlsTicketPlainLength
   local -53:9 size: i32 (const)
@@ -27260,14 +27250,14 @@ function TlsTcpServer.idle(this: TlsTcpServer, slot: i32, now: i64, limit: i64):
   local +5:11 last: i64 (const)
 function TlsTcpClient.constructor(this: TlsTcpClient, addr: u8[], config: TlsClientConfig, trust: TlsClientTrust): void -> @nish.TlsTcpClient.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish_random_try_fill
+  sharedWrite: via nish_random_fill
   escaping: trust
-  calls: nish.TlsClient.constructor nish.TlsRecordClient.abort nish.TlsRecordClient.constructor nish_alloc_struct nish_random_try_fill nish_tcp_connect
+  calls: nish.TlsClient.constructor nish.TlsRecordClient.abort nish.TlsRecordClient.constructor nish_alloc_struct nish_random_fill nish_tcp_connect
   pointer this: size=40 writesThrough=true captured=false
   pointer addr: size=0 writesThrough=false captured=false
   pointer config: size=40 writesThrough=true captured=true passedTo=nish.TlsClient.constructor#1
   pointer trust: size=8 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
+  stackSites=3 stackLocals=0
   local +0:11 random: u8[] (const)
   local +1:11 x25519: u8[] (const)
   local +2:11 p256: u8[] (const)
@@ -44936,10 +44926,10 @@ function PgCarrier.dispatch(this: PgCarrier): i32 -> @nish.PgCarrier.dispatch [e
   callee +53:7 PgCarrier.startDrain -> @nish.PgCarrier.startDrain
 function PgCarrier.connectAndFlush(this: PgCarrier, connect: boolean): boolean -> @nish.PgCarrier.connectAndFlush [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:14
-  calls: nish.PgCarrier.advanceTls nish.PgCarrier.fail nish.PgCarrier.flushSlot nish.PgCarrier.pending nish.PgPool.connect nish.PgPool.connection nish.PgPool.wanted nish.TlsRecordClient.abort nish.pgCarrierDeadline nish_poll_add nish_poll_modify nish_random_try_fill nish_tcp_connect nish_unix_connect
+  sharedWrite: +0:13
+  calls: nish.PgCarrier.advanceTls nish.PgCarrier.fail nish.PgCarrier.flushSlot nish.PgCarrier.pending nish.PgPool.connect nish.PgPool.connection nish.PgPool.wanted nish.TlsRecordClient.abort nish.pgCarrierDeadline nish_poll_add nish_poll_modify nish_random_fill nish_tcp_connect nish_unix_connect
   pointer this: size=248 writesThrough=false captured=false passedTo=nish.PgCarrier.fail#0 nish.PgCarrier.fail#0 nish.PgCarrier.advanceTls#0 nish.PgCarrier.flushSlot#0 nish.PgCarrier.fail#0 nish.PgCarrier.pending#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local -7:9 failed: boolean (let)
   local -6:11 sockets: PgCarrierSlot[] (const)
   local -4:11 want: i32 (let)
@@ -45161,10 +45151,10 @@ function pgCarrierTrust(path: string): TlsClientTrust -> @nish.pgCarrierTrust
   callee +4:10 tlsClientTrust -> @nish.tlsClientTrust
 function pgCarrierTlsStart(name: string): TlsRecordClient | null -> @nish.pgCarrierTlsStart
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_random_try_fill
+  sharedWrite: via nish_random_fill
   escaping: name
-  calls: nish.TlsClient.constructor nish.TlsClientConfig.constructor nish.TlsRecordClient.constructor nish_alloc_struct nish_random_try_fill nish_wipe
-  stackSites=0 stackLocals=0
+  calls: nish.TlsClient.constructor nish.TlsClientConfig.constructor nish.TlsRecordClient.constructor nish_alloc_struct nish_random_fill nish_wipe
+  stackSites=3 stackLocals=0
   local +0:9 random: u8[] (const)
   local +1:9 x25519: u8[] (const)
   local +2:9 p256: u8[] (const)
