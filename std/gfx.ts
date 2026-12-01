@@ -124,6 +124,16 @@ const GFX_PART_BYTES: i32 = 262208
 // The camera uniform's floats: x, y, zoom and rotation, then the view's
 // width and height, padded to two vec4s.
 const GFX_CAMERA_FLOATS: i32 = 8
+// The records a frame writes to the ring at a time, from one array the loop
+// makes once: `GFX_MAX_SPRITES` is a multiple of it, so the last chunk ends
+// before the part's framebuffer record.
+const GFX_CHUNK_RECORDS: i32 = 256
+// A chunk's floats: `GFX_CHUNK_RECORDS` times `GFX_INSTANCE_FLOATS`.
+const GFX_CHUNK_FLOATS: i32 = 4096
+// Where the ring's last part starts, in bytes.
+const GFX_RING_LAST_PART: i32 = 524416
+// The chunks a part holds: `GFX_MAX_SPRITES` over `GFX_CHUNK_RECORDS`.
+const GFX_CHUNKS: i32 = 16
 // A sprite's quad: two triangles, six vertices, generated in the shader from
 // the vertex index. Typed constants, so `drawFrom` takes them as i32 under
 // `--number-mode f64` too.
@@ -471,6 +481,7 @@ const gfxLoop = (
       .orReturn()
   }
   const event = new Array<i32>(GFX_WINDOW_EVENT_WORDS)
+  const chunk = new Array<f32>(GFX_CHUNK_FLOATS)
 
   if (GFX_FRAME[0] === 0.0 && GFX_FRAME[1] === 0.0 && GFX_FRAME[2] === 0.0 && GFX_FRAME[3] === 0.0) {
     GFX_FRAME[3] = 1.0
@@ -503,7 +514,7 @@ const gfxLoop = (
       table.writeU32(gpu, toI32(0), words).orReturn()
       gfxFillCamera(view)
       cameraBuffer.writeF32(gpu, toI32(0), view).orReturn()
-      const floats = gfxCopyInstances()
+      const records = gfxUsedRecords()
       const drawn: i32 = app.framesDrawn
       let offset: i32 = 0
       if (drawn > 0) {
@@ -512,8 +523,16 @@ const gfxLoop = (
           offset = part * GFX_PART_BYTES
         }
       }
-      if (floats.length > 0) {
-        instances.writeF32(gpu, offset, floats).orReturn()
+      for (let c: i32 = 0; c < GFX_CHUNKS; c++) {
+        const first: i32 = c * GFX_CHUNK_RECORDS
+        if (first >= records) {
+          break
+        }
+        gfxCopyChunk(chunk, first)
+        const at: i32 = first * GFX_INSTANCE_BYTES
+        if (offset >= 0 && offset <= GFX_RING_LAST_PART) {
+          instances.writeF32(gpu, offset + at, chunk).orReturn()
+        }
       }
       gpu.poll()
       {
@@ -675,12 +694,11 @@ const gfxFillCamera = (view: f32[]): void => {
 }
 
 /**
- * The records the frame's runs reach, copied out of `GFX_INSTANCES`,
- * `GFX_INSTANCE_FLOATS` floats each.
+ * How many sprite records the frame's runs reach, 0 to `GFX_MAX_SPRITES`.
  *
- * @returns exactly those floats, none for an empty frame
+ * @returns the records the frame writes to its part of the ring
  */
-const gfxCopyInstances = (): f32[] => {
+const gfxUsedRecords = (): i32 => {
   let n: i32 = 0
   const count = GFX_RUNS[0]
   for (let k: i32 = 0; k < count && k < GFX_MAX_SPRITES; k++) {
@@ -697,15 +715,35 @@ const gfxCopyInstances = (): f32[] => {
       }
     }
   }
-  let used: i32 = 0
-  if (n > 0 && n <= GFX_MAX_SPRITES) {
-    used = n * GFX_INSTANCE_FLOATS
+  return n > 0 && n <= GFX_MAX_SPRITES ? n : toI32(0)
+}
+
+/**
+ * Copies `GFX_CHUNK_RECORDS` records of `GFX_INSTANCES` from record `first`
+ * into `chunk`, the loop's own array made once, so a frame allocates
+ * nothing: a frame writes its records a chunk at a time.
+ *
+ * @param chunk where the records go, `GFX_CHUNK_FLOATS` long
+ * @param first the first record
+ */
+const gfxCopyChunk = (chunk: f32[], first: i32): void => {
+  if (first < 0 || first >= GFX_MAX_SPRITES) {
+    return
   }
-  const floats = new Array<f32>(used)
-  for (let i: i32 = 0; i < used && i < toI32(GFX_INSTANCES.length) && i < toI32(floats.length); i++) {
-    floats[i] = GFX_INSTANCES[i]
+  for (let r: i32 = 0; r < GFX_CHUNK_RECORDS; r++) {
+    const record: i32 = first + r
+    if (record >= GFX_MAX_SPRITES) {
+      return
+    }
+    const src: i32 = record * GFX_INSTANCE_FLOATS
+    const dst: i32 = r * GFX_INSTANCE_FLOATS
+    for (let k: i32 = 0; k < GFX_INSTANCE_FLOATS; k++) {
+      const to: i32 = dst + k
+      if (to < toI32(chunk.length)) {
+        chunk[to] = GFX_INSTANCES[src + k]
+      }
+    }
   }
-  return floats
 }
 
 /**
