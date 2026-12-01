@@ -30,8 +30,8 @@ const start = (loop: i32, tlsConfig: TlsServerConfig): Http2TlsServer => {
 };
 // When the listener's token comes back:
 const admit = (loop: i32, server: Http2TlsServer, random: u8[], key: u8[]): void => {
-  crypto.getRandomValues(random).expect("no entropy");
-  crypto.getRandomValues(key).expect("no entropy");
+  if (crypto.getRandomValues(random).isErr()) { return; } // no entropy: leave it queued
+  if (crypto.getRandomValues(key).isErr()) { return; }
   const slot: i32 = server.accept(random, key);
   if (slot >= 0) { pollAdd(loop, server.fd(slot), 1, slot); }
 };
