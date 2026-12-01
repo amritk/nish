@@ -10,7 +10,7 @@
 // It answers 77 when no GPU adapter answers, which the check reads as a skip.
 import { adapterName, App, frameTimeMs, GFX_EXIT_NO_ADAPTER, runApp } from "nish/gfx"
 import { monotonicNanos } from "nish:process"
-import { demoStat, frameStats, STAT_LOW1_FPS, STAT_MEDIAN_MS, STAT_P99_MS } from "../../../examples/gfx/demos/harness.ts"
+import { demoStat, frameStats, STAT_LOW1_FPS, STAT_MEDIAN_MS, STAT_P99_MS } from "../../examples/gfx/demos/harness.ts"
 
 const TIMES = new Float64Array(300)
 

@@ -49,7 +49,7 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
 - `nishgfx_adapter_name` copies the adapter's device name (its description
   when the name is empty) into the caller's buffer: at most `cap - 1` bytes
   and a NUL, and -1 with nothing written for a null adapter, a null buffer or
-  a cap of 0. `tests/gfx/nish/harness-adapter.c` checks each bound.
+  a cap of 0. `tests/gfx/harness-adapter.c` checks each bound.
 
 The security record is [`docs/security/gfx.md`](../../docs/security/gfx.md).
 

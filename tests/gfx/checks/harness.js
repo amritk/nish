@@ -1,37 +1,31 @@
 // WP89 S12's checks: the demo harness, examples/gfx/demos/harness.ts.
-// tests/gfx/nish/harness-stats.ts pins its statistics over synthetic frame
-// times and adapterName's short buffer; examples/gfx/sprites.ts, which runs
-// on the harness, is then run offscreen and its one --bench line read field
+// tests/gfx/harness-stats.ts pins its statistics over synthetic frame
+// times and adapterName's short buffer; examples/gfx/demos/sprites.ts, the
+// sprites game on the harness, is then run offscreen and its one --bench line read field
 // by field, and once with --bench 1 and no frame limit, which only stopApp
 // ends. Each check reads the line the program prints and its exit status,
 // never a tool's message. docs/security/gfx.md cites each check by its exact
 // name.
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { spawnSync } from "node:child_process";
-import { gfxPrefix } from "./game.js";
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { spawnSync } from "node:child_process"
+import { gfxPrefix } from "./game.js"
 
-// What tests/gfx/nish/harness-stats.ts prints, one line a case.
+// What tests/gfx/harness-stats.ts prints, one line a case.
 const STATS_LINES = [
   [
     "an even count (1 to 100 ms) has the mean of the middle two as its median, the 99th time as its p99, and 1000 over the slowest one as its 1% low",
     "hundred median 50.5 low1 10 p99 99",
   ],
-  [
-    "an odd count out of order has the middle time as its median",
-    "five median 3 low1 200 p99 5",
-  ],
+  ["an odd count out of order has the middle time as its median", "five median 3 low1 200 p99 5"],
   [
     "300 frames with 3 spikes of 40 ms: the 1% low is 1000 over the mean of the 3 slowest, and the p99 by nearest rank is below them",
     "spikes median 10 low1 25 p99 10",
   ],
   ["no frames answer 0 for every statistic", "empty median 0 low1 0 p99 0"],
-  [
-    "a count past the array reads only the array",
-    "past median 10 low1 25 p99 10",
-  ],
-];
+  ["a count past the array reads only the array", "past median 10 low1 25 p99 10"],
+]
 
 // Every field of the --bench line, and its JSON type.
 const BENCH_FIELDS = {
@@ -49,14 +43,14 @@ const BENCH_FIELDS = {
   gpuMsMedian: "object",
   scale: "number",
   allocsPerFrame: "number",
-};
+}
 
 // The frames the offscreen bench run draws, and how long the --bench 1 run
 // may take before the check calls it a loop stopApp never ended.
-const BENCH_FRAMES = 600;
-const STOP_TIMEOUT_MS = 30000;
+const BENCH_FRAMES = 600
+const STOP_TIMEOUT_MS = 30000
 
-// What tests/gfx/nish/harness-adapter.c prints for nishgfx_adapter_name, one
+// What tests/gfx/harness-adapter.c prints for nishgfx_adapter_name, one
 // line a bound.
 const ADAPTER_LINES = [
   ["copies the whole name and a NUL into 256 bytes", "whole ok"],
@@ -69,7 +63,7 @@ const ADAPTER_LINES = [
     "answers -1 and writes nothing for a cap of 0, a null adapter and a null buffer",
     "refused cap0 -1 adapter -1 out -1 untouched 1",
   ],
-];
+]
 
 // What a link of the shim needs beside the two archives: tests/gfx.js's
 // systemLibs, which is scripts/build.sh's `gfx_objects` list.
@@ -89,42 +83,43 @@ const systemLibs = () =>
         "-weak_framework",
         "UniformTypeIdentifiers",
       ]
-    : ["-pthread", "-ldl", "-lm"];
+    : ["-pthread", "-ldl", "-lm"]
 
 /** The one JSON object `stdout` printed on a line of its own, or null. */
 const benchLine = (stdout) => {
-  const lines = stdout.split("\n").filter((l) => l.startsWith("{"));
+  const lines = stdout.split("\n").filter((l) => l.startsWith("{"))
   if (lines.length !== 1) {
-    return null;
+    return null
   }
   try {
-    return JSON.parse(lines[0]);
+    return JSON.parse(lines[0])
   } catch {
-    return null;
+    return null
   }
-};
+}
 
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default ({ check, skip, shown, nish, root, buildDir }) => {
-  const prefix = gfxPrefix(root);
+  const prefix = gfxPrefix(root)
   if (prefix === null) {
     skip(
-      "gfx: SDL3 and wgpu-native are not installed, so the demo harness is not built: run scripts/fetch-gfx.sh",
-    );
-    return;
+      "gfx: SDL3 and wgpu-native are not installed, so the demo harness is not built: run scripts/fetch-gfx.sh"
+    )
+    return
   }
-  const dir = path.join(buildDir, "gfx-harness");
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
+  const dir = path.join(buildDir, "gfx-harness")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
   const linked = (file, out) =>
     spawnSync(nish, [file, "--link", out], {
       cwd: root,
       encoding: "utf8",
       env: { ...process.env, NISH_GFX_PREFIX: prefix },
-    });
+    })
 
   // The shim's nishgfx_adapter_name, in C, as tests/gfx.js builds the triangle.
-  const gfxDir = path.join(root, "runtime", "gfx");
-  const adapterExe = path.join(dir, "harness-adapter");
+  const gfxDir = path.join(root, "runtime", "gfx")
+  const adapterExe = path.join(dir, "harness-adapter")
   const adapterCc = spawnSync(
     "clang",
     [
@@ -133,7 +128,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
       gfxDir,
       "-I",
       path.join(prefix, "include"),
-      path.join(root, "tests", "gfx", "nish", "harness-adapter.c"),
+      path.join(root, "tests", "gfx", "harness-adapter.c"),
       path.join(gfxDir, "nish-gfx.c"),
       "-L",
       path.join(prefix, "lib"),
@@ -143,186 +138,136 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
       "-o",
       adapterExe,
     ],
-    { encoding: "utf8" },
-  );
-  check(
-    "gfx: tests/gfx/nish/harness-adapter.c builds against the shim",
-    adapterCc.status === 0,
-    shown(adapterCc),
-  );
+    { encoding: "utf8" }
+  )
+  check("gfx: tests/gfx/harness-adapter.c builds against the shim", adapterCc.status === 0, shown(adapterCc))
   if (adapterCc.status === 0) {
     const named = spawnSync(adapterExe, [], {
       encoding: "utf8",
       timeout: 120000,
-    });
+    })
     if (named.status === 77) {
-      skip(
-        `gfx: no GPU adapter answered (${named.stdout.trim()}), so nishgfx_adapter_name is not run`,
-      );
+      skip(`gfx: no GPU adapter answered (${named.stdout.trim()}), so nishgfx_adapter_name is not run`)
     } else {
-      check(
-        "gfx: tests/gfx/nish/harness-adapter.c runs to 0",
-        named.status === 0,
-        shown(named),
-      );
-      const namedLines = named.stdout.split("\n");
+      check("gfx: tests/gfx/harness-adapter.c runs to 0", named.status === 0, shown(named))
+      const namedLines = named.stdout.split("\n")
       for (const [name, want] of ADAPTER_LINES) {
-        check(
-          `gfx: nishgfx_adapter_name ${name}`,
-          namedLines.includes(want),
-          named.stdout,
-        );
+        check(`gfx: nishgfx_adapter_name ${name}`, namedLines.includes(want), named.stdout)
       }
     }
   }
 
-  const statsExe = path.join(dir, "harness-stats");
-  const statsBuilt = linked(
-    path.join("tests", "gfx", "nish", "harness-stats.ts"),
-    statsExe,
-  );
-  check(
-    "gfx: tests/gfx/nish/harness-stats.ts links natively",
-    statsBuilt.status === 0,
-    shown(statsBuilt),
-  );
+  const statsExe = path.join(dir, "harness-stats")
+  const statsBuilt = linked(path.join("tests", "gfx", "harness-stats.ts"), statsExe)
+  check("gfx: tests/gfx/harness-stats.ts links natively", statsBuilt.status === 0, shown(statsBuilt))
   if (statsBuilt.status !== 0) {
-    return;
+    return
   }
-  const stats = spawnSync(statsExe, [], { encoding: "utf8", timeout: 120000 });
-  const statLines = stats.stdout.split("\n");
+  const stats = spawnSync(statsExe, [], { encoding: "utf8", timeout: 120000 })
+  const statLines = stats.stdout.split("\n")
   for (const [name, want] of STATS_LINES) {
-    check(
-      `gfx: the demo harness's statistics: ${name}`,
-      statLines.includes(want),
-      stats.stdout,
-    );
+    check(`gfx: the demo harness's statistics: ${name}`, statLines.includes(want), stats.stdout)
   }
   if (stats.status === 77) {
     skip(
-      `gfx: no GPU adapter answered (${stats.stderr.trim()}), so adapterName and examples/gfx/sprites.ts's bench line are not run`,
-    );
-    return;
+      `gfx: no GPU adapter answered (${stats.stderr.trim()}), so adapterName and examples/gfx/demos/sprites.ts's bench line are not run`
+    )
+    return
   }
-  check(
-    "gfx: tests/gfx/nish/harness-stats.ts runs to 0",
-    stats.status === 0,
-    shown(stats),
-  );
+  check("gfx: tests/gfx/harness-stats.ts runs to 0", stats.status === 0, shown(stats))
   check(
     "gfx: adapterName copies a name of 5 to 256 bytes whole, and only its first 4 bytes into a 4-byte buffer",
     statLines.includes("adapter whole fits short 4 prefix true"),
-    stats.stdout,
-  );
+    stats.stdout
+  )
   check(
     "gfx: frameTimeMs answers 0 on the first frame, and more than 250 after a frame stalled 300 ms: the loop's clamp does not reach it",
     statLines.includes("frame time first 0 stalled over 250 drawn 3"),
-    stats.stdout,
-  );
+    stats.stdout
+  )
 
-  const exe = path.join(dir, "sprites");
-  const built = linked(path.join("examples", "gfx", "sprites.ts"), exe);
+  const exe = path.join(dir, "sprites")
+  const built = linked(path.join("examples", "gfx", "demos", "sprites.ts"), exe)
   check(
-    "gfx: examples/gfx/sprites.ts links natively on the demo harness",
+    "gfx: examples/gfx/demos/sprites.ts links natively on the demo harness",
     built.status === 0,
-    shown(built),
-  );
+    shown(built)
+  )
   if (built.status !== 0) {
-    return;
+    return
   }
-  const ran = spawnSync(
-    exe,
-    ["--offscreen", "--frames", `${BENCH_FRAMES}`, "--bench", "0", "--hud"],
-    {
-      encoding: "utf8",
-      timeout: 120000,
-    },
-  );
+  const ran = spawnSync(exe, ["--offscreen", "--frames", `${BENCH_FRAMES}`, "--bench", "0", "--hud"], {
+    encoding: "utf8",
+    timeout: 120000,
+  })
   check(
-    "gfx: examples/gfx/sprites.ts --offscreen --frames 600 --bench 0 --hud runs to 0",
+    "gfx: examples/gfx/demos/sprites.ts --offscreen --frames 600 --bench 0 --hud runs to 0",
     ran.status === 0,
-    shown(ran),
-  );
-  const line = benchLine(ran.stdout);
-  check(
-    "gfx: the --bench line is one JSON object on a line of its own",
-    line !== null,
-    ran.stdout,
-  );
+    shown(ran)
+  )
+  const line = benchLine(ran.stdout)
+  check("gfx: the --bench line is one JSON object on a line of its own", line !== null, ran.stdout)
   if (line === null) {
-    return;
+    return
   }
   const missing = Object.entries(BENCH_FIELDS)
     .filter(([key, type]) => !(key in line) || typeof line[key] !== type)
-    .map(([key]) => key);
+    .map(([key]) => key)
   check(
     "gfx: the --bench line has every field, each of its type, and no other",
-    missing.length === 0 &&
-      Object.keys(line).length === Object.keys(BENCH_FIELDS).length,
-    `missing or mistyped: ${missing.join(", ")}\n${ran.stdout}`,
-  );
+    missing.length === 0 && Object.keys(line).length === Object.keys(BENCH_FIELDS).length,
+    `missing or mistyped: ${missing.join(", ")}\n${ran.stdout}`
+  )
   check(
     "gfx: the --bench line names the demo, offscreen presents in no mode, and the target is the demo's 512 by 512",
-    line.demo === "sprites" &&
-      line.presentMode === "none" &&
-      line.width === 512 &&
-      line.height === 512,
-    ran.stdout,
-  );
+    line.demo === "sprites" && line.presentMode === "none" && line.width === 512 && line.height === 512,
+    ran.stdout
+  )
   check(
     "gfx: the --bench line counts the 600 frames drawn, and its statistics are positive and finite",
     line.frames === BENCH_FRAMES &&
-      [line.fpsMedian, line.fpsLow1, line.frameP99Ms].every(
-        (v) => Number.isFinite(v) && v > 0,
-      ) &&
+      [line.fpsMedian, line.fpsLow1, line.frameP99Ms].every((v) => Number.isFinite(v) && v > 0) &&
       Number.isFinite(line.cpuMsMedian) &&
       line.cpuMsMedian >= 0 &&
       line.fpsLow1 <= line.fpsMedian,
-    ran.stdout,
-  );
+    ran.stdout
+  )
   check(
     "gfx: the --bench line's gpuMsMedian is null: no timestamp query is read",
     line.gpuMsMedian === null,
-    ran.stdout,
-  );
+    ran.stdout
+  )
   check(
-    "gfx: a frame of examples/gfx/sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
+    "gfx: a frame of examples/gfx/demos/sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
     line.allocsPerFrame === 0,
-    ran.stdout,
-  );
+    ran.stdout
+  )
   check(
     "gfx: a real native run's frameScale is in (0, 1] and its adapter's name is not empty",
     line.scale > 0 && line.scale <= 1 && line.adapter.length > 0,
-    ran.stdout,
-  );
+    ran.stdout
+  )
 
-  const sized = spawnSync(
-    exe,
-    ["--offscreen", "--frames", "10", "--bench", "0", "--size", "320x200"],
-    {
-      encoding: "utf8",
-      timeout: 120000,
-    },
-  );
-  const sizedLine = benchLine(sized.stdout);
+  const sized = spawnSync(exe, ["--offscreen", "--frames", "10", "--bench", "0", "--size", "320x200"], {
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const sizedLine = benchLine(sized.stdout)
   check(
     "gfx: --size 320x200 sizes the offscreen target, and the --bench line reports it",
-    sized.status === 0 &&
-      sizedLine !== null &&
-      sizedLine.width === 320 &&
-      sizedLine.height === 200,
-    shown(sized),
-  );
+    sized.status === 0 && sizedLine !== null && sizedLine.width === 320 && sizedLine.height === 200,
+    shown(sized)
+  )
 
   // No --frames: only the harness's stopApp after a second of frames ends it.
   const stopped = spawnSync(exe, ["--offscreen", "--bench", "1"], {
     encoding: "utf8",
     timeout: STOP_TIMEOUT_MS,
-  });
-  const stoppedLine = benchLine(stopped.stdout);
+  })
+  const stoppedLine = benchLine(stopped.stdout)
   check(
     "gfx: --bench 1 with no frame limit ends the loop through stopApp, runs to 0 within 30 s and prints its line",
     stopped.status === 0 && stoppedLine !== null && stoppedLine.frames > 0,
-    shown(stopped),
-  );
-};
+    shown(stopped)
+  )
+}

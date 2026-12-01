@@ -222,7 +222,7 @@ nothing: the page runs the loop.
 ## Measuring a demo
 
 `examples/gfx/demos/harness.ts` is the harness the `examples/gfx` demos share
-(`examples/gfx/sprites.ts` runs on it). By default a demo runs borderless
+(`examples/gfx/demos/sprites.ts` runs the sprites game on it; `examples/gfx/sprites.ts` stays the page module, since a wasm32 build has no arguments or standard output for the harness to read and print). By default a demo runs borderless
 fullscreen at the display's size with vsync off, and prints the present mode
 it got. Its flags:
 
@@ -238,6 +238,7 @@ it got. Its flags:
 | `--hud` | Start with the HUD shown; F1 toggles it. |
 
 ```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/sprites.ts --link sprites
 ./sprites --offscreen --frames 600 --bench 0
 ```
 

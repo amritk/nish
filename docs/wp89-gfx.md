@@ -735,8 +735,10 @@ Open questions:
 
 Every demo under `examples/gfx/` runs on `examples/gfx/demos/harness.ts`,
 which owns the flags, the frame timing and the one line `--bench` prints, and
-`examples/gfx/demos/hud.ts`, the overlay F1 shows. `examples/gfx/sprites.ts`
-is the first on it.
+`examples/gfx/demos/hud.ts`, the overlay F1 shows. `examples/gfx/demos/sprites.ts`,
+the sprites game's native entry, is the first on it; `examples/gfx/sprites.ts`
+stays the page module, because a wasm32 build has no argv or stdout for the
+harness.
 
 - **Default.** Borderless fullscreen at the display's size, vsync off. The
   present mode the surface gave is reported, never assumed: `framePresentMode`
@@ -773,8 +775,8 @@ is the first on it.
   `adapterName` 0. `frameTimeMs` is the one getter both targets answer from
   the loop.
 - **The checks.** `tests/gfx/checks/harness.js`: the statistics over
-  synthetic times (`tests/gfx/nish/harness-stats.ts`), the shim's bounds in C
-  (`tests/gfx/nish/harness-adapter.c`), the bench line field by field from an
+  synthetic times (`tests/gfx/harness-stats.ts`), the shim's bounds in C
+  (`tests/gfx/harness-adapter.c`), the bench line field by field from an
   offscreen run of 600 frames with the HUD shown, `--size`, and
   `--bench 1` with no frame limit, which only `stopApp` ends.
 

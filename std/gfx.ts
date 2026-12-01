@@ -263,7 +263,11 @@ export const frameRefreshHz = (): f64 => GFX_STATUS[GFX_STATUS_REFRESH]
 export const adapterName = (out: u8[]): i32 => {
   const length: i32 = GFX_ADAPTER_LENGTH[0]
   let n: i32 = 0
-  for (let i: i32 = 0; i < GFX_ADAPTER_BYTES && i < toI32(GFX_ADAPTER.length) && i < toI32(out.length) && i < length; i++) {
+  for (
+    let i: i32 = 0;
+    i < GFX_ADAPTER_BYTES && i < toI32(GFX_ADAPTER.length) && i < toI32(out.length) && i < length;
+    i++
+  ) {
     out[i] = toU8(GFX_ADAPTER[i])
     n = i + 1
   }
@@ -460,6 +464,8 @@ export class App {
   stepsPerSecond: f64
   /** The window's title. */
   title: string
+  /** The name of the GPU adapter `runApp` opened: "" until it opens one. */
+  adapter: string
   /** Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. */
   fakeFrameMs: f64
   /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
@@ -522,8 +528,6 @@ export class App {
    * is 0. 0 offscreen and where the display reports no rate.
    */
   refreshHz: f64
-  /** The name of the GPU adapter `runApp` opened: "" until it opens one. */
-  adapter: string
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -669,7 +673,11 @@ const gfxTakeAdapter = (app: App, native: GfxNative, gpu: GpuContext): void => {
   const name = new Array<u8>(GFX_ADAPTER_BYTES)
   const n = native.adapterName(gpu, name)
   let copied: i32 = 0
-  for (let i: i32 = 0; i < GFX_ADAPTER_BYTES && i < toI32(GFX_ADAPTER.length) && i < toI32(name.length) && i < n; i++) {
+  for (
+    let i: i32 = 0;
+    i < GFX_ADAPTER_BYTES && i < toI32(GFX_ADAPTER.length) && i < toI32(name.length) && i < n;
+    i++
+  ) {
     GFX_ADAPTER[i] = toI32(name[i])
     copied = i + 1
   }
@@ -1242,7 +1250,7 @@ class GfxNative {
    */
   adapterName(gpu: GpuContext, out: u8[]): i32 {
     const a = gpu.adapter
-    if (a === null || out.length < 1) {
+    if (a === null || out.length === 0) {
       return 0
     }
     const n = nishgfx_adapter_name(a, out, toU64(out.length))

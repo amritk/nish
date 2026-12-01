@@ -29,7 +29,15 @@
 // the textures' first use.
 // The times are std/gfx's frameTimeMs, the loop's own unclamped clock, so
 // the harness calls no clock itself and builds for wasm32 too.
-import { adapterName, frameCpuMs, framePresentMode, frameRefreshHz, frameScale, frameTimeMs, stopApp } from "nish/gfx"
+import {
+  adapterName,
+  frameCpuMs,
+  framePresentMode,
+  frameRefreshHz,
+  frameScale,
+  frameTimeMs,
+  stopApp,
+} from "nish/gfx"
 import { GFX_PRESENT_FIFO, GFX_PRESENT_IMMEDIATE, GFX_PRESENT_MAILBOX } from "nish/gfx"
 import { GfxInput } from "nish/gfx/input"
 import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE } from "nish/term"
@@ -84,6 +92,7 @@ const NOT_GIVEN: f64 = -1.0
 /** The value `--size` and the other numbers read, or -1 when `text` is no number. */
 const numberOf = (text: string): f64 => {
   const n = Number(text)
+  // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
   return n === n ? n : NOT_GIVEN
 }
 
@@ -443,7 +452,7 @@ const jsonString = (text: string): string => {
 }
 
 /** `n` for JSON: a finite number, or 0. */
-const jsonNumber = (n: f64): string => (n === n && n < 1.0e300 && n > -1.0e300 ? `${n}` : "0")
+const jsonNumber = (n: f64): string => (n < 1.0e300 && n > -1.0e300 ? `${n}` : "0")
 
 /**
  * The adapter's name as `adapterName` copies it.

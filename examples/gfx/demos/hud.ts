@@ -16,7 +16,7 @@ import { GfxInput } from "nish/gfx/input"
 import { Sprite, SpriteBatch } from "nish/gfx/sprite"
 import { gfxAddTexture } from "nish/gfx/texture"
 import { ACTION_PRESS, EVENT_KEY, KEY_F1 } from "nish/term"
-import { demoFrameCount, demoFrameMs, demoHeight, demoWidth, presentModeName } from "./harness.ts"
+import { demoFrameCount, demoFrameMs, demoWidth, presentModeName } from "./harness.ts"
 
 // The glyphs of the bytes 32 to 95, drawn for this file: a glyph's 7 rows
 // from the top, 5 bits a row with the top row highest and a row's left pixel
@@ -197,10 +197,10 @@ const glyph = (batch: SpriteBatch, s: Sprite, c: i32, x: f64, y: f64): f64 => {
   const col: i32 = g % FONT_COLUMNS
   const row: i32 = toI32(Math.floor(toF64(g) / toF64(FONT_COLUMNS)))
   const u = VIEW[VIEW_UNIT]
-  s.u0 = toF64(col) * toF64(CELL_W) / toF64(FONT_W)
-  s.v0 = toF64(row) * toF64(CELL_H) / toF64(FONT_H)
-  s.u1 = (toF64(col) + 1.0) * toF64(CELL_W) / toF64(FONT_W)
-  s.v1 = (toF64(row) + 1.0) * toF64(CELL_H) / toF64(FONT_H)
+  s.u0 = (toF64(col) * toF64(CELL_W)) / toF64(FONT_W)
+  s.v0 = (toF64(row) * toF64(CELL_H)) / toF64(FONT_H)
+  s.u1 = ((toF64(col) + 1.0) * toF64(CELL_W)) / toF64(FONT_W)
+  s.v1 = ((toF64(row) + 1.0) * toF64(CELL_H)) / toF64(FONT_H)
   s.x = VIEW[VIEW_LEFT] + x * u
   s.y = VIEW[VIEW_TOP] + y * u
   s.width = toF64(CELL_W) * PIXEL * u
@@ -221,7 +221,7 @@ const text = (batch: SpriteBatch, s: Sprite, words: string, x: f64, y: f64): f64
 /** `value` with `decimals` places, from window pixels `x`, `y`; answers the `x` after it. */
 const number = (batch: SpriteBatch, s: Sprite, value: f64, decimals: i32, x: f64, y: f64): f64 => {
   let at: f64 = x
-  let v: f64 = value === value && value > 0.0 ? value : 0.0
+  let v: f64 = value > 0.0 ? value : 0.0
   if (v > 999999.0) {
     v = 999999.0
   }

@@ -116,7 +116,9 @@ export const adapterName = (out: u8[]): i32 => {
  * no way in from here, so in the browser it does nothing and the page keeps
  * drawing.
  */
-export const stopApp = (): void => {}
+export const stopApp = (): void => {
+  // The page's loop is the browser's: nothing here can end it.
+}
 
 // Where a counter the loop keeps stops: it saturates rather than wraps.
 const GFX_MAX_COUNT: i32 = 2147483647
@@ -130,6 +132,8 @@ export class App {
   stepsPerSecond: f64
   /** The window's title. */
   title: string
+  /** The name of the GPU adapter: always "" in the browser, where the page names none. */
+  adapter: string
   /** Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. */
   fakeFrameMs: f64
   /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
@@ -182,8 +186,6 @@ export class App {
   presentMode: i32
   /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
   refreshHz: f64
-  /** The name of the GPU adapter: always "" in the browser, where the page names none. */
-  adapter: string
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
