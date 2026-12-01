@@ -57,12 +57,13 @@ const instantText = (i: i32): string =>
   `${dateText(i)}T${two(i % 24)}:${two((i * 7) % 60)}:00.5+0${i % 10}:30`
 
 /** The i-th input zoned date-time in an offset zone or UTC: no file is read. */
-const zonedFixedText = (i: i32): string =>
-  `${dateTimeText(i)}${i % 2 === 0 ? "[UTC]" : `[+0${i % 10}:30]`}`
+const zonedFixedText = (i: i32): string => `${dateTimeText(i)}${i % 2 === 0 ? "[UTC]" : `[+0${i % 10}:30]`}`
+
+/** The IANA zones the named workloads cycle through. */
+const ZONES: string[] = ["America/New_York", "Europe/Berlin", "Australia/Lord_Howe"]
 
 /** The i-th input zoned date-time in one of three IANA zones, read from the zoneinfo directory. */
-const zonedNamedText = (i: i32): string =>
-  `${dateTimeText(i)}[${i % 3 === 0 ? "America/New_York" : i % 3 === 1 ? "Europe/Berlin" : "Australia/Lord_Howe"}]`
+const zonedNamedText = (i: i32): string => `${dateTimeText(i)}[${ZONES[i % 3]}]`
 
 /** The i-th input duration. */
 const durationText = (i: i32): string =>
