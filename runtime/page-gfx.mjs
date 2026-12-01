@@ -722,11 +722,13 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     held.delete(id);
     keep(`k:${id}`, [EVENT_KEY, words[0], words[1], modifiers(e), ACTION_RELEASE, 0, 0]);
   };
-  // A free touch id is one no finger holds and no kept release still owes.
+  // A free touch id is one no finger holds. An id whose release a full ring
+  // refused can be given again: its press goes through push, which sends
+  // every kept release first, so the release still comes before it.
   const freeTouch = () => {
     const taken = new Set(touchIds.values());
     for (let id = 0; id < TOUCHES; id++) {
-      if (!taken.has(id) && !pending.has(`t:${id}`)) {
+      if (!taken.has(id)) {
         return id;
       }
     }

@@ -110,15 +110,15 @@ export const main = (): number => {
   }
   const held =
     `${bit(gfxPushWindowEvent(win(3, 97, 0, 0, 0)) !== 0)}${bit(gfxPushWindowEvent(win(6, 0, 1, 0, 0)) !== 0)}` +
-    `${bit(gfxPushWindowEvent(win(10, 0, 7, 0, 0)) !== 0)}${bit(gfxPushWindowEvent(win(13, 2, 0, 0, 0)) !== 0)}` +
-    `${bit(gfxPushWindowEvent(win(15, 2, 1, 0, 0)) !== 0)}`
+    `${bit(gfxPushWindowEvent(win(10, 0, 7, 0, 0)) !== 0)}${bit(gfxPushWindowEvent(win(13, 2, 0, 0, 0)) !== 0)}`
   gfxPushWindowEvent(win(1, 0, 0, 0, 0))
   gfxPushWindowEvent(win(8, 0, 0, 320, 200))
   const fullRing = gfxReadInput()
   console.log(
     `full ring quit ${bit(fullRing.quit)} size ${fullRing.width}x${fullRing.height} kept ${held} still down ${bit(fullRing.isDown(KEY_CHAR, 97))}${fullRing.touchCount()}`
   )
-  // The next read takes the releases the full ring refused.
+  // The next read takes the releases the full ring refused; pad 2 stays
+  // connected, so its button reads up only if its release was kept.
   const after = gfxReadInput()
   let mouseUp: i32 = 0
   for (let i: i32 = 0; i < toI32(after.step.events.length); i++) {
@@ -132,6 +132,28 @@ export const main = (): number => {
   console.log(
     `released key ${bit(!after.isDown(KEY_CHAR, 97))} mouse ${mouseUp} touches ${after.touchCount()} pad ${padLeft}`
   )
+  // With the ring full again, pad 2 is unplugged and plugged in: both are
+  // kept, the connect replacing the disconnect, so it reads connected.
+  for (let i: i32 = 0; i < GFX_INPUT_EVENTS; i++) {
+    gfxPushInput(EVENT_KEY, KEY_CHAR, 98, 0, ACTION_PRESS, 0, 0)
+  }
+  const replugKept = `${bit(gfxPushWindowEvent(win(15, 2, 1, 0, 0)) !== 0)}${bit(gfxPushWindowEvent(win(15, 2, 0, 0, 0)) !== 0)}`
+  gfxReadInput()
+  const replugged = gfxReadInput().pad(2)
+  const replug = replugged === null ? "none" : `${bit(replugged.connected)}${replugged.buttons}`
+  // Then, with the ring full, it is unplugged: the read after reads it gone.
+  gfxPushWindowEvent(win(12, 2, 3, 0, 0))
+  gfxReadInput()
+  for (let i: i32 = 0; i < GFX_INPUT_EVENTS; i++) {
+    gfxPushInput(EVENT_KEY, KEY_CHAR, 98, 0, ACTION_PRESS, 0, 0)
+  }
+  const unplugKept = bit(gfxPushWindowEvent(win(15, 2, 1, 0, 0)) !== 0)
+  const stillIn = gfxReadInput().pad(2)
+  const gone = gfxReadInput().pad(2)
+  const unplug =
+    `${stillIn === null ? "none" : `${bit(stillIn.connected)}${stillIn.buttons}`} ` +
+    `${gone === null ? "none" : `${bit(gone.connected)}${gone.buttons}`}`
+  console.log(`replug kept ${replugKept} pad ${replug} unplug kept ${unplugKept} pad ${unplug}`)
   // SDL's repeat flag on a key down reads as a repeat.
   gfxPushWindowEvent(win(2, 99, 0, 0, 0))
   gfxPushWindowEvent(win(2, 99, 1, 0, 0))

@@ -522,12 +522,16 @@ const BOUNDS_LINES = [
     "pads connected 1 buttons 16384 axis 1",
   ],
   [
-    "with the input ring full, a window quit and resize still reach the next read, and the key, mouse, touch, pad button and pad disconnect releases the ring refuses are kept",
-    "full ring quit 1 size 320x200 kept 11111 still down 11",
+    "with the input ring full, a window quit and resize still reach the next read, and the key, mouse, touch and pad button releases the ring refuses are kept",
+    "full ring quit 1 size 320x200 kept 1111 still down 11",
   ],
   [
-    "the releases a full ring refused arrive at the read after it: the key is up, the mouse release is an event, the finger and the pad are gone",
-    "released key 1 mouse 1 touches 0 pad 00",
+    "the releases a full ring refused arrive at the read after it: the key is up, the mouse release is an event, the finger is gone and the still-connected pad's button is up",
+    "released key 1 mouse 1 touches 0 pad 10",
+  ],
+  [
+    "a pad unplugged and plugged in on a full ring reads connected after the next read, and one unplugged on a full ring reads connected with its button down, then gone",
+    "replug kept 11 pad 10 unplug kept 1 pad 18 00",
   ],
   ["a native key down SDL marks as a repeat reads ACTION_REPEAT, and a first one ACTION_PRESS", "repeat 11"],
   [
@@ -673,6 +677,21 @@ const keptReleaseChecks = (check, canvas) => {
     check(
       "gfx: nish/page/gfx gives a finger its touch id only once its press is in the ring",
       JSON.stringify(got) === JSON.stringify(["16,0,0,0,1,3,3"]),
+      JSON.stringify(got)
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    r.input.pointerDown({ pointerType: "touch", pointerId: 4, ...at(1, 1) })
+    r.drain()
+    r.full()
+    r.input.pointerUp({ pointerType: "touch", pointerId: 4, ...at(2, 2) })
+    r.drain()
+    r.input.pointerDown({ pointerType: "touch", pointerId: 6, ...at(5, 5) })
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx sends a touch release a full ring refused before a second finger's press takes the freed id",
+      JSON.stringify(got) === JSON.stringify(["16,0,0,0,3,2,2", "16,0,0,0,1,5,5"]),
       JSON.stringify(got)
     )
   }

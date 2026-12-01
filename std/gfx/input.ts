@@ -358,16 +358,26 @@ export const gfxPushInput = (
   return true
 }
 
-// The releases a full ring refused (key, mouse button and touch), which
-// gfxReadInput pushes again once it has emptied the ring, so a release is
-// late rather than lost: word 0 is the count, then GFX_EVENT_WORDS words a
-// record. A second release of the same key, button or finger replaces the
-// first; past GFX_UNRELEASED_MAX distinct ones the release is dropped.
+// The releases a full ring refused (key, mouse button, touch, pad button and
+// pad disconnect) and the pad connects it refused, which gfxReadInput pushes
+// again once it has emptied the ring, so each is late rather than lost: word
+// 0 is the count, then GFX_EVENT_WORDS words a record. A second record of
+// the same key, button, finger or pad replaces the first, so a pad unplugged
+// and plugged in again reads connected; past GFX_UNRELEASED_MAX distinct
+// ones the record is dropped.
 const GFX_UNRELEASED_MAX: i32 = 64
 const GFX_UNRELEASED = new Int32Array(449) // 1 + GFX_EVENT_WORDS * GFX_UNRELEASED_MAX
 
-/** Keeps a release the ring refused for `gfxReadInput` to push again; false when 64 are kept. */
-const gfxHoldRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32, y: i32): boolean => {
+/** Keeps a record the ring refused for `gfxReadInput` to push again; false when 64 are kept. */
+const gfxHoldRecord = (
+  type: i32,
+  what: i32,
+  code: i32,
+  modifiers: i32,
+  action: i32,
+  x: i32,
+  y: i32
+): boolean => {
   let n: i32 = GFX_UNRELEASED[0]
   if (n < 0 || n > GFX_UNRELEASED_MAX) {
     n = 0
@@ -398,13 +408,13 @@ const gfxHoldRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32,
   GFX_UNRELEASED[base + 1] = what
   GFX_UNRELEASED[base + 2] = code
   GFX_UNRELEASED[base + 3] = modifiers
-  GFX_UNRELEASED[base + 4] = ACTION_RELEASE
+  GFX_UNRELEASED[base + 4] = action
   GFX_UNRELEASED[base + 5] = x
   GFX_UNRELEASED[base + 6] = y
   return true
 }
 
-/** Pushes the releases `gfxHoldRelease` kept, in order, keeping any the ring still refuses. */
+/** Pushes the records `gfxHoldRecord` kept, in order, keeping any the ring still refuses. */
 const gfxPushHeldReleases = (): void => {
   let n: i32 = GFX_UNRELEASED[0]
   if (n < 0 || n > GFX_UNRELEASED_MAX) {
@@ -417,15 +427,16 @@ const gfxPushHeldReleases = (): void => {
     const what = GFX_UNRELEASED[base + 1]
     const code = GFX_UNRELEASED[base + 2]
     const modifiers = GFX_UNRELEASED[base + 3]
+    const action = GFX_UNRELEASED[base + 4]
     const x = GFX_UNRELEASED[base + 5]
     const y = GFX_UNRELEASED[base + 6]
-    if (!gfxPushInput(type, what, code, modifiers, ACTION_RELEASE, x, y) && kept < GFX_UNRELEASED_MAX) {
+    if (!gfxPushInput(type, what, code, modifiers, action, x, y) && kept < GFX_UNRELEASED_MAX) {
       const to: i32 = 7 * kept + 1
       GFX_UNRELEASED[to] = type
       GFX_UNRELEASED[to + 1] = what
       GFX_UNRELEASED[to + 2] = code
       GFX_UNRELEASED[to + 3] = modifiers
-      GFX_UNRELEASED[to + 4] = ACTION_RELEASE
+      GFX_UNRELEASED[to + 4] = action
       GFX_UNRELEASED[to + 5] = x
       GFX_UNRELEASED[to + 6] = y
       kept++
@@ -437,7 +448,7 @@ const gfxPushHeldReleases = (): void => {
 /** Pushes a release, keeping it for the next read when the ring is full; false only when that fails too. */
 const gfxPushRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32, y: i32): boolean =>
   gfxPushInput(type, what, code, modifiers, ACTION_RELEASE, x, y) ||
-  gfxHoldRelease(type, what, code, modifiers, x, y)
+  gfxHoldRecord(type, what, code, modifiers, ACTION_RELEASE, x, y)
 
 /** Applies a touch record to `input`'s slots. */
 const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
@@ -850,7 +861,8 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   } else if (kind === 15) {
     pushed =
       button === 0
-        ? gfxPushInput(GFX_EVENT_PAD_CONNECTED, key, 0, 0, ACTION_PRESS, 0, 0)
+        ? gfxPushInput(GFX_EVENT_PAD_CONNECTED, key, 0, 0, ACTION_PRESS, 0, 0) ||
+          gfxHoldRecord(GFX_EVENT_PAD_CONNECTED, key, 0, 0, ACTION_PRESS, 0, 0)
         : gfxPushRelease(GFX_EVENT_PAD_CONNECTED, key, 0, 0, 0, 0)
   }
   return pushed ? GFX_WINDOW_PUSHED : 0
