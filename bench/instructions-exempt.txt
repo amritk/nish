@@ -13,6 +13,13 @@ std/cli-flags.ts: pure flag parsing a program does once at start; no counted pro
 std/crypto/bcrypt-batch.ts: runs its batches on std/threads tasks, one per core, so its count depends on the scheduler
 std/crypto/bcrypt.ts: pure password hashing, but no counted crypto family in bench/crypto runs a bcrypt kernel
 std/crypto/x509-random.ts: draws its key and serial from the operating system's CSPRNG, so no two runs count the same
+std/gfx.ts: runs a game in a window or offscreen through std/gpu and the runtime/gfx binding, which needs a GPU device to run
+std/gfx.wasm32.ts: the wasm32 twin of std/gfx.ts, built only for --target wasm32 and driven by nish/page/gfx's WebGPU, which a native counted run cannot load
+std/gfx/clock.ts: pure frame clock and step accumulator; no counted program runs a game loop, and tests/gfx/clock.ts pins its rules under tests/gfx.js
+std/gfx/framebuffer.ts: pure pixel staging for a std/gfx runner to upload; no counted program presents a frame
+std/gfx/input.ts: pure window, key, touch and gamepad event queues a std/gfx runner fills; no counted program reads a window's input
+std/gfx/sprite.ts: pure sprite, atlas and camera staging for a std/gfx runner to draw; no counted program draws sprites
+std/gfx/texture.ts: pure texel staging for a std/gfx runner to upload; no counted program adds a texture
 std/gpu/buffer.ts: uploads its bytes to a GPU buffer through the runtime/gfx binding, which needs a GPU device to run
 std/gpu/buffer.wasm32.ts: the wasm32 twin of std/gpu/buffer.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
 std/gpu/context.ts: opens a window, adapter and device through the runtime/gfx binding, which needs a GPU device to run

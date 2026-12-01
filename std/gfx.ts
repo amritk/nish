@@ -124,6 +124,12 @@ const GFX_PART_BYTES: i32 = 262208
 // The camera uniform's floats: x, y, zoom and rotation, then the view's
 // width and height, padded to two vec4s.
 const GFX_CAMERA_FLOATS: i32 = 8
+// A sprite's quad: two triangles, six vertices, generated in the shader from
+// the vertex index. Typed constants, so `drawFrom` takes them as i32 under
+// `--number-mode f64` too.
+const GFX_QUAD_VERTICES: i32 = 6
+const GFX_ONE_INSTANCE: i32 = 1
+const GFX_NO_VERTEX: i32 = 0
 // The first of GFX_FRAME's camera slots, which `SpriteBatch.end` writes.
 const GFX_FRAME_CAMERA: i32 = 8
 // The atlas's RGBA bytes, GFX_MAX_TEXELS * 4.
@@ -807,7 +813,7 @@ class GfxNative {
       return
     }
     nishgfx_pass_set_vertex_buffer(p, 0, b, toU64(offset), toU64(partBytes))
-    if (framebuffer && pass.drawFrom(6, 1, 0, GFX_MAX_SPRITES).isErr()) {
+    if (framebuffer && pass.drawFrom(GFX_QUAD_VERTICES, GFX_ONE_INSTANCE, GFX_NO_VERTEX, GFX_MAX_SPRITES).isErr()) {
       return
     }
     const count = GFX_RUNS[0]
@@ -825,7 +831,7 @@ class GfxNative {
           first <= GFX_MAX_SPRITES &&
           n <= GFX_MAX_SPRITES &&
           first + n <= GFX_MAX_SPRITES &&
-          pass.drawFrom(6, n, 0, first).isErr()
+          pass.drawFrom(GFX_QUAD_VERTICES, n, GFX_NO_VERTEX, first).isErr()
         ) {
           return
         }

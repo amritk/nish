@@ -225,7 +225,7 @@ export const GFX_APP_HEIGHT: i32 = 8
 /**
  * An app's settings, where both runners read them: `runApp` writes them, and
  * natively reads them back itself, while in the browser `nish/page/gfx` reads
- * them once `main` returns. The slots are the `GFX_APP_` constants.
+ * them once `start` returns. The slots are the `GFX_APP_` constants.
  */
 export const GFX_APP = new Float64Array(16)
 

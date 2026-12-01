@@ -638,10 +638,18 @@ const STD_WASM_ARGS = ["--target", "wasm32", ...STD_HOST_MODULES.flatMap((host) 
 const stdSpecifier = (module) =>
   `nish/${module.slice("std/".length, -(isStdTwin(module) ? STD_TWIN_SUFFIX : ".ts").length)}`
 
-/** Whether a `--json` compile was refused, and only for an entry export that names a handle class (NL2827). */
-const refusedForHandleExport = (result) => {
+/**
+ * Whether a `--json` compile was refused, and only for what its entry
+ * exports: every error is NL2827 (an export names a handle class, which no
+ * code outside the program may hold) or NL2733 (an export holds a function
+ * reference, a tag only this program's dispatcher reads, which a host could
+ * hand back unknown).
+ * Both refuse a module only as the program's root, so a program that imports
+ * it compiles and reports the module's own sites.
+ */
+const refusedOnlyAsRoot = (result) => {
   const errors = diagnosticsOf(result.stdout).filter((d) => d.severity === "error")
-  return result.status !== 0 && errors.length > 0 && errors.every((d) => d.code === "NL2827")
+  return result.status !== 0 && errors.length > 0 && errors.every((d) => d.code === "NL2827" || d.code === "NL2733")
 }
 
 /**
@@ -7177,7 +7185,7 @@ if (dealtHere("performance")) {
       return compile(stdImporter(source, path.join(out, "importer.ts")))
     }
     const direct = await compile(source)
-    if (!source.startsWith("std/") || !refusedForHandleExport(direct)) {
+    if (!source.startsWith("std/") || !refusedOnlyAsRoot(direct)) {
       return direct
     }
     fs.mkdirSync(out, { recursive: true })
@@ -7596,9 +7604,10 @@ if (dealtHere("stdPanics")) {
       return compile(stdImporter(module, path.join(out, "importer.ts")))
     }
     const direct = await compile(module)
-    // A module whose exports name a handle class cannot be the entry (NL2827);
-    // a program that imports its exports reports the module's own sites.
-    return refusedForHandleExport(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
+    // A module whose exports name a handle class (NL2827) or hold a
+    // function reference (NL2733) cannot be the entry; a program that imports its
+    // exports reports the module's own sites.
+    return refusedOnlyAsRoot(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
   })
   const unreported = []
   const reports = []
@@ -13033,8 +13042,9 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   const COVERAGE_REQUIRED = ["std/regex.ts", "std/collections.ts"]
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
-  // and its wasm32 twins and host module, which a native run never loads) raises it with its line.
-  const EXEMPT_LINES = 53
+  // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
+  // which run on std/gpu or stage what a runner draws) raises it with its line.
+  const EXEMPT_LINES = 60
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -46197,6 +46207,11 @@ if (selects("ci-scope", "ci.yml")) {
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
   }
+  // std/gfx and nish/page/gfx are the Metal row's own paths too: their
+  // sprites example draws there.
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs"].filter(
+    (f) => on([f]).lanes.gfx_macos !== true
+  )
   const ownPathWrong = Object.entries(ownPath).filter(
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
   )
@@ -46208,6 +46223,7 @@ if (selects("ci-scope", "ci.yml")) {
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
+      gfxOwn.length === 0 &&
       simdOnly.lanes.postgres === false &&
       simdOnly.lanes.gfx_macos === false &&
       ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
@@ -46217,7 +46233,7 @@ if (selects("ci-scope", "ci.yml")) {
       ciScope.otherPlatformRow("nish-cmp elision (aarch64-linux)") &&
       !ciScope.otherPlatformRow("bootstrap (x86_64-linux)") &&
       !ciScope.otherPlatformRow("nish-cmp (aarch64-linux)"),
-    JSON.stringify({ deferred, srcByReads, ownPathWrong, simdOnly })
+    JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, simdOnly })
   )
 
   const docsOnly = on(["docs/guide/index.md", "README.md"])
@@ -47115,6 +47131,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page.mjs",
         "runtime/runtime-wasm.c",
         "std/gpu/web.ts",
+        // tests/gfx/checks/game.js builds examples/gfx/sprites.ts on both
+        // backends: std/gfx and nish/page/gfx.
+        "tests/gfx/checks/game.js",
+        "examples/gfx/sprites.ts",
+        "std/gfx.ts",
+        "std/gfx.wasm32.ts",
+        "std/gfx/sprite.ts",
+        "runtime/page-gfx.mjs",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -47137,6 +47161,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page.mjs",
         "runtime/runtime-wasm.c",
         "std/gpu/web.ts",
+        // tests/gfx/checks/game.js builds examples/gfx/sprites.ts on both
+        // backends: std/gfx and nish/page/gfx.
+        "tests/gfx/checks/game.js",
+        "examples/gfx/sprites.ts",
+        "std/gfx.ts",
+        "std/gfx.wasm32.ts",
+        "std/gfx/sprite.ts",
+        "runtime/page-gfx.mjs",
       ],
     },
   }
