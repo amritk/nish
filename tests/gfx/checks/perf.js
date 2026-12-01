@@ -36,6 +36,10 @@ const SCALE_LINES = [
     "bounds nan 0.5 1 16.666666666666668 tight 0.6875 0.6875 tiny 0.0625 4.166666666666667",
   ],
   ["a zero or NaN frame time is not a frame", "ignored primed false scale 1"],
+  [
+    "a display reporting 0 mHz is budgeted at 60 Hz, one reporting 144000 at 144 Hz, and the 144 Hz budget is the tighter",
+    "refresh none 60 fast 144 tighter true",
+  ],
   ["a side at a scale rounds down and is at least 1", "side 720 405 1 1"],
 ]
 

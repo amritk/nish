@@ -18,8 +18,32 @@ import {
   GFX_SCALE_STEP,
   GFX_SCALE_UNDER_FRAMES,
   ScaleController,
+  gfxScaleBudgetMs,
+  gfxScaleRefreshHz,
 } from "nish/gfx/scale";
 ```
+
+<scalar-grid cols="2">
+
+<scalar-card title="gfx​Scale​Budget​Ms" icon="phosphor/regular/function" href="#gfxscalebudgetms">
+
+The frame time above which a controller aiming at `hz` drops its scale: `GFX_SCALE_BUDGET` of the refresh interval, the interval taken at 60 Hz for a rate that is not a positive number.
+
+</scalar-card>
+
+<scalar-card title="gfx​Scale​Refresh​Hz" icon="phosphor/regular/function" href="#gfxscalerefreshhz">
+
+The refresh rate a controller aims at for a display that reports `millihz` thousandths of a hertz, as `nishgfx_display_refresh_millihz` does: the rate in hertz held to 1 to 1000, or `GFX_SCALE_FALLBACK_HZ` where the display reports none (0).
+
+</scalar-card>
+
+<scalar-card title="Scale​Controller" icon="phosphor/regular/cube" href="#scalecontroller">
+
+The scale a game draws at: fed each frame's time, it lowers the scale while frames run over budget and raises it again once they have room.
+
+</scalar-card>
+
+</scalar-grid>
 
 <scalar-callout type="info">
 
@@ -54,6 +78,53 @@ the band and the hold keep it from oscillating. The scale stays between
 </scalar-detail>
 
 Feeding it a frame allocates nothing.
+
+## Functions
+
+### gfxScaleBudgetMs
+
+The frame time above which a controller aiming at `hz` drops its scale:
+`GFX_SCALE_BUDGET` of the refresh interval, the interval taken at 60 Hz
+for a rate that is not a positive number.
+
+```ts
+const gfxScaleBudgetMs: (hz: f64) => f64
+```
+
+<scalar-field name="hz" type="f64" required>
+
+the refresh rate in hertz
+
+</scalar-field>
+
+<scalar-field name="returns" type="f64">
+
+the budget in milliseconds
+
+</scalar-field>
+
+### gfxScaleRefreshHz
+
+The refresh rate a controller aims at for a display that reports
+`millihz` thousandths of a hertz, as `nishgfx_display_refresh_millihz`
+does: the rate in hertz held to 1 to 1000, or `GFX_SCALE_FALLBACK_HZ`
+where the display reports none (0).
+
+```ts
+const gfxScaleRefreshHz: (millihz: u32) => f64
+```
+
+<scalar-field name="millihz" type="u32" required>
+
+the display's refresh rate in thousandths of a hertz, 0 for none
+
+</scalar-field>
+
+<scalar-field name="returns" type="f64">
+
+the rate in hertz to pass to `ScaleController.setRefresh`
+
+</scalar-field>
 
 ## Classes
 

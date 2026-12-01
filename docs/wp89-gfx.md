@@ -631,8 +631,10 @@ lands in a buffer of `GFX_MESSAGE_BYTES` (256) made once. The figures, on a
 The CI `gfx (macos-latest, Metal)` job runs the same bench on GitHub's 3-core
 macOS VM, whose Metal is paravirtualized. One run measured a median of
 1.44 ms with a p90 of 3.05 ms, so there `tests/gfx/checks/bench.js` pins the
-median at 4 ms (about 2.8x). The 1 ms bound holds under lavapipe. On real
-hardware it is the owner's run in `docs/BENCHMARKS.md`.
+median at 4 ms (about 2.8x). That figure is a single run on GitHub's
+paravirtualized Metal and is not a claim about any Mac's hardware. The 1 ms
+bound holds under lavapipe. On real hardware it is the owner's run in
+`docs/BENCHMARKS.md`.
 
 The cap on a frame's sprites rose from 4,096 to `GFX_MAX_SPRITES` 16,384 so
 that 10,000 fit. The cost is staging memory: each part of the instance

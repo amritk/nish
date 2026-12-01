@@ -3125,7 +3125,8 @@ exit 77 when no GPU adapter answers.
   Measured on a 4-core container under lavapipe, three runs: medians 0.398,
   0.437 and 0.466 ms, p90 at most 0.598 ms, 0 bytes a frame. On CI's macOS
   VM (paravirtualized Metal) one run measured a median of 1.44 ms (p90
-  3.05 ms), and the check there pins 4 ms.
+  3.05 ms), and the check there pins 4 ms. That is a single run on GitHub's
+  paravirtualized Metal, not a claim about Mac hardware.
 - `gfx-idle/`: a `GFX_RUN_WAIT_EVENTS` app with one button, driven under Xvfb
   by `tests/gfx/idle-x11.c` (`node bench/gfx-idle/run.mjs [--runs N]
   [--seconds N]`, Linux only). The helper reads the app's CPU time from

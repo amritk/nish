@@ -82,6 +82,38 @@ const gfxScaleBound = (x: f64, fallback: f64): f64 => {
 }
 
 /**
+ * `hz` held to 1 to 1000; a rate that is not a positive number is
+ * `GFX_SCALE_FALLBACK_HZ`.
+ */
+const gfxScaleRate = (hz: f64): f64 => {
+  if (hz > GFX_SCALE_HIGHEST_HZ) {
+    return GFX_SCALE_HIGHEST_HZ
+  }
+  return hz >= GFX_SCALE_LOWEST_HZ ? hz : GFX_SCALE_FALLBACK_HZ
+}
+
+/**
+ * The refresh rate a controller aims at for a display that reports
+ * `millihz` thousandths of a hertz, as `nishgfx_display_refresh_millihz`
+ * does: the rate in hertz held to 1 to 1000, or `GFX_SCALE_FALLBACK_HZ`
+ * where the display reports none (0).
+ *
+ * @param millihz the display's refresh rate in thousandths of a hertz, 0 for none
+ * @returns the rate in hertz to pass to `ScaleController.setRefresh`
+ */
+export const gfxScaleRefreshHz = (millihz: u32): f64 => gfxScaleRate(toF64(millihz) / 1000.0)
+
+/**
+ * The frame time above which a controller aiming at `hz` drops its scale:
+ * `GFX_SCALE_BUDGET` of the refresh interval, the interval taken at 60 Hz
+ * for a rate that is not a positive number.
+ *
+ * @param hz the refresh rate in hertz
+ * @returns the budget in milliseconds
+ */
+export const gfxScaleBudgetMs = (hz: f64): f64 => (1000.0 / gfxScaleRate(hz)) * GFX_SCALE_BUDGET
+
+/**
  * The scale a game draws at: fed each frame's time, it lowers the scale
  * while frames run over budget and raises it again once they have room.
  */
@@ -140,13 +172,7 @@ export class ScaleController {
    * @param hz the refresh rate in hertz
    */
   setRefresh(hz: f64): void {
-    let rate: f64 = GFX_SCALE_FALLBACK_HZ
-    if (hz > GFX_SCALE_HIGHEST_HZ) {
-      rate = GFX_SCALE_HIGHEST_HZ
-    } else if (hz >= GFX_SCALE_LOWEST_HZ) {
-      rate = hz
-    }
-    this.targetMs = 1000.0 / rate
+    this.targetMs = 1000.0 / gfxScaleRate(hz)
   }
 
   /**

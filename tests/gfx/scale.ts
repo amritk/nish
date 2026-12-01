@@ -2,7 +2,7 @@
 // which tests/gfx/checks/perf.js checks. It reads no clock and opens no GPU:
 // a frame's time is a load times the scale squared, as a frame's pixel cost
 // goes, and the load steps up and then down.
-import { GFX_SCALE_HOLD_FRAMES, ScaleController } from "nish/gfx/scale"
+import { GFX_SCALE_HOLD_FRAMES, ScaleController, gfxScaleBudgetMs, gfxScaleRefreshHz } from "nish/gfx/scale"
 
 const HZ: f64 = 60.0
 const LIGHT: f64 = 8.0
@@ -127,6 +127,12 @@ export const main = (): i32 => {
   idle.observe(ZERO)
   idle.observe(nan)
   console.log(`ignored primed ${idle.primed} scale ${idle.scale}`)
+
+  // A display's rate in thousandths of a hertz: 0 is none, so 60 Hz, and a
+  // faster display gets a tighter budget.
+  const fast = gfxScaleRefreshHz(toU32(144000))
+  const slow = gfxScaleRefreshHz(toU32(0))
+  console.log(`refresh none ${slow} fast ${fast} tighter ${gfxScaleBudgetMs(fast) < gfxScaleBudgetMs(slow)}`)
 
   // A side at a scale, rounded down and at least 1.
   const sides = new ScaleController(0.75, 0.75, HZ)

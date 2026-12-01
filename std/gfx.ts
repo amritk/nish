@@ -120,7 +120,7 @@ import {
   nishgfx_texture_write,
   nishgfx_window_set_fullscreen,
 } from "nish/gpu/sys"
-import { GFX_SCALE_FALLBACK_HZ, ScaleController } from "nish/gfx/scale"
+import { GFX_SCALE_FALLBACK_HZ, ScaleController, gfxScaleRefreshHz } from "nish/gfx/scale"
 import {
   FrameScheduler,
   GFX_APP,
@@ -566,6 +566,16 @@ export const runApp = (app: App): i32 => {
   return r.unwrapOr(toI32(1))
 }
 
+/**
+ * Records the rate a display reports, in thousandths of a hertz, as
+ * `app.refreshHz` (0 where it reports none) and aims `controller` at it,
+ * or at `GFX_SCALE_FALLBACK_HZ` for 0.
+ */
+const gfxTakeRefresh = (app: App, controller: ScaleController, millihz: u32): void => {
+  app.refreshHz = toF64(millihz) / 1000.0
+  controller.setRefresh(gfxScaleRefreshHz(millihz))
+}
+
 /** Opens the GPU for `app` and runs its loop. */
 const gfxRun = (app: App): Result<i32, GpuError> => {
   const width = app.width < 1 ? toI32(1) : app.width
@@ -645,8 +655,7 @@ const gfxLoop = (
   using upPipeline = createRenderPipeline(gpu, upShader, upLayout).orReturn()
   using sampler = createSampler(gpu, GPU_FILTER_LINEAR).orReturn()
   const controller = new ScaleController(app.minScale, app.maxScale, GFX_SCALE_FALLBACK_HZ)
-  app.refreshHz = native.refreshHz(gpu)
-  controller.setRefresh(app.refreshHz)
+  gfxTakeRefresh(app, controller, native.refreshMillihz(gpu))
 
   const atlasBytes = new Array<u8>(GFX_ATLAS_BYTES)
   atlas.write(gpu, atlasBytes).orReturn()
@@ -713,8 +722,7 @@ const gfxLoop = (
         running = false
       }
       if (native.takeDisplayChanged()) {
-        app.refreshHz = native.refreshHz(gpu)
-        controller.setRefresh(app.refreshHz)
+        gfxTakeRefresh(app, controller, native.refreshMillihz(gpu))
       }
       // A resize drained just now leaves the scene target at the old size:
       // the frame waits, still due, for the next outer turn to remake it.
@@ -1067,14 +1075,14 @@ class GfxNative {
    * The refresh rate of the display `gpu`'s window is on.
    *
    * @param gpu the context
-   * @returns the rate in hertz, or 0 offscreen and where the display reports none
+   * @returns the rate in thousandths of a hertz, or 0 offscreen and where the display reports none
    */
-  refreshHz(gpu: GpuContext): f64 {
+  refreshMillihz(gpu: GpuContext): u32 {
     const w = gpu.window
     if (w === null) {
-      return 0.0
+      return toU32(0)
     }
-    return toF64(nishgfx_display_refresh_millihz(w)) / 1000.0
+    return nishgfx_display_refresh_millihz(w)
   }
 
   /**
