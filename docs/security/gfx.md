@@ -137,8 +137,8 @@ was mutated out and its check failed.
 | A vertex or index range lies inside its buffer, and an index format is u16 or u32 | `gpuPassSetVertexBuffer`, `gpuPassSetIndexBuffer` | "gfx: nish/page/gpu refuses a vertex or index range past its buffer, an unknown index format and a bind group index past 3"; "gfx: nish/page/gpu refuses a vertex or index range of a negative or fractional size" |
 | A handle no table holds throws a `RangeError` instead of reaching the browser as `undefined` | `opt`, over `HostTable#get` | "gfx: nish/page/gpu throws a RangeError for a handle no table holds"; "gfx: nish/page/gpu throws a RangeError for a stale or unknown handle a host function reads", which passes stale, unknown, negative and fractional handles through `opt` in `gpuBufferWriteF32`, `gpuPassSetPipeline`, `gpuPassSetVertexBuffer` and `gpuTextureWrite` |
 | Releasing a buffer destroys it; the device belongs to the page, so `gpuDeviceRelease` takes the handle and leaves the device to `runGpu`'s `close` | `gpuBufferDestroy`, `gpuDeviceRelease` | "gfx: nish/page/gpu destroys a buffer on release and leaves the device to the page" |
-| A 0 handle, std/gpu's "none", answers the function's refusal (0, and -1 from `gpuSurfaceConfigure`, whose answer is a status) and calls nothing: no device or canvas call, no queued error, no table change | `opt` and each host function | "gfx: nish/page/gpu answers its refusal for a 0 handle from every host function, and calls nothing", which calls every function `createGpuHost` returns with all arguments 0, except `gpuInstance` and `gpuWindowOpen`, which take no handle (42 functions), and fails when the count differs |
-| `runGpu` destroys the device when the load, the entry or the wait for submitted work throws, since no caller holds it yet | `runGpu` | "gfx: nish/page/gpu's runGpu destroys the device when the load or the entry throws" |
+| A 0 handle, std/gpu's "none", answers the function's refusal (0, and -1 from `gpuSurfaceConfigure`, whose answer is a status) and calls nothing: no device call, no canvas call or size change, no queued error, no table change | `opt` and each host function | "gfx: nish/page/gpu answers its refusal for a 0 handle from every host function, and calls nothing", which calls every function `createGpuHost` returns with all arguments 0, except `gpuInstance` and `gpuWindowOpen`, which take no handle. It asserts the host has 44 functions, one per declaration in `std/gpu/web.ts`, so it fails when one is added without the count, and it starts the stand-in canvas at 7 x 5 so a write of the 0 it passes shows |
+| `runGpu` destroys the device when the load, the entry or the wait for submitted work throws, since no caller holds it yet | `runGpu` | "gfx: nish/page/gpu's runGpu destroys the device when the load, the entry or the wait throws" |
 
 A few guards are read from the code, because a later guard refuses the same
 input and no check fails without them alone. In `gpuTextureWrite`, a negative
@@ -179,5 +179,99 @@ canvas by any check.
 | GFX-4 | Low | `gfxFingerprint` (`src/run-cache.ts:575`) | The run cache keys a graphics build by the shim's sources, the prefix path and its `.fetched` stamp, not by the archives' bytes. A prefix whose `libSDL3.a` or `libwgpu_native.a` is replaced without a new stamp keeps the cached binary linked against the old ones. | **Open.** Hashing the archives costs tens of megabytes a run. `scripts/fetch-gfx.sh` always writes a new install and stamp, so this needs a prefix edited by hand. |
 | GFX-5 | Low | `nishgfx_device_release` (`:658-665`), the callbacks' userdata (`:628-632`) | The device-lost and uncaptured-error callbacks hold the device struct, and `nishgfx_device_release` frees it after one round of events. wgpu-native keeps the device alive while any object made from it lives, so a buffer, pipeline or pass used after its device is released can fire a callback into freed memory. `nish-gfx.h` tells the program to release a device's objects first, a surface before its window and the instance last (`nish-gfx.h:141-143`, `:105`, `:92-93`); nothing enforces any of it. In std/gpu, `GpuContext` closes its surface, device, adapter, instance and window in that order, and a handle opened with `using` after its context in one scope closes before it. But the compiler does not tie a handle to the context it was opened on: a function that opens a `GpuContext` with `using` and returns `createBuffer(gpu, …)` compiles, and its caller holds a `Buffer` whose device is released. | **Open.** Untested: no check uses an object after its device. Counting a device's live objects, or giving the callbacks a block that release only disconnects, would close it at the shim; a compiler rule that a handle opened from another's field may not outlive it would close it for std/gpu. |
 | GFX-6 | Low | `GpuContext.endFrame`, `GpuContext.lost` and the factories (`std/gpu/*.ts`), `nishgfx_device_lost` | A lost device is meant to reach a std/gpu program as an `Err` of kind `GPU_ERROR_DEVICE_LOST`, and every factory refuses to open on it. Nothing here loses a device, so neither path has run. | **Open.** Untested: lavapipe does not lose a device on request, and wgpu-native v29 has no call that forces a loss. |
-| GFX-7 | Low | `HostTable` (`runtime/page.mjs`), every `nish/page/gpu` table | A freed slot is reused with no generation tag, so a handle the program kept after releasing its object names whatever object takes the slot next, of the same kind, instead of throwing. A std/gpu program cannot keep such a handle (its handle classes are closed with `using`), but a module that declares the host functions itself can. | **Open.** Untested: no check reuses a slot through a stale handle. `runtime/page.mjs` is shared with `nish/page` and outside this stage; a generation in the handle's high bits would close it. |
-| GFX-8 | Low | `runGpu` (`runtime/page-gpu.mjs`) | A load, entry or wait that threw left the device `runGpu` had requested open: no caller held it, so nothing could destroy it. | **Fixed.** `runGpu` destroys the device before the throw is passed on. "gfx: nish/page/gpu's runGpu destroys the device when the load or the entry throws" fails before the fix and passes after it. |
+| GFX-7 | Low | `HostTable` (`runtime/page.mjs`), every `nish/page/gpu` table | A freed slot is reused with no generation tag, so a handle the program kept after releasing its object names whatever object takes the slot next, of the same kind, instead of throwing. Read from the code, not checked: std/gpu's handle classes close with `using`, which ends the binding that holds the handle, so a std/gpu program keeps one only through a path no check covers; a module that declares the host functions itself can keep one freely. | **Open.** Untested: no check reuses a slot through a stale handle. `runtime/page.mjs` is shared with `nish/page` and outside this stage; a generation in the handle's high bits would close it. |
+| GFX-8 | Low | `runGpu` (`runtime/page-gpu.mjs`) | A load, entry or wait that threw left the device `runGpu` had requested open: no caller held it, so nothing could destroy it. | **Fixed.** `runGpu` destroys the device before the throw is passed on. "gfx: nish/page/gpu's runGpu destroys the device when the load, the entry or the wait throws" fails before the fix and passes after it. |
+
+## Trust model
+
+- **The libraries.** `scripts/fetch-gfx.sh` downloads wgpu-native's release
+  zip and SDL's source tarball over HTTPS. Before it reads either one, it
+  checks the download against the sha256 the script pins (`fetch`,
+  `scripts/fetch-gfx.sh:100-107`). It builds into a staging directory inside
+  `build/gfx/` (`:114`). It renames an existing `build/gfx/<platform>/` aside
+  into that directory, which the exit trap removes, instead of deleting it in
+  place, then renames the new install in and writes the `.fetched` stamp last
+  (`:152-154`). Both renames are on one filesystem. An interrupted fetch
+  therefore leaves the old install with its stamp, nothing, or the new install
+  without a stamp. The script reports an install as already there only when
+  the stamp names the pinned versions and all five files `scripts/build.sh`
+  requires are present (`installed`, `:76-82`), so anything less is fetched
+  again: "gfx: scripts/fetch-gfx.sh fetches again over a stamped install that
+  lacks include/ or any header, and accepts a whole one" fails when the header
+  requirement is dropped. The rename order itself is read from the code: no
+  check interrupts a fetch. `NISH_GFX_PREFIX` names an
+  install made some other way, and `scripts/build.sh` trusts it as given:
+  whoever sets it chooses the code that is linked.
+- **The program.** A length the program passes is its contract.
+  `nishgfx_queue_write` (`nish-gfx.c:711`) checks only for NULL; `data` must
+  hold `len` bytes. The binding `nish c-import` writes takes the array and
+  `len` as two arguments, so a Nish caller that passes a `len` past its
+  array's length hands wgpu-native a read past it.
+- **Threads.** The error ring is locked (`:66`, `:81`), because wgpu-native
+  may call its callbacks on its own threads. The event ring is not locked:
+  SDL delivers events on the thread that polls, and a window is the program's
+  to poll from one thread.
+- **The window system.** On Linux, SDL `dlopen`s the Wayland or X11 client
+  libraries at run time, and `nishgfx_surface_create` (`:354`) reads the
+  display and surface pointers SDL hands back. It makes a surface only for
+  the `wayland`, `x11` and macOS `cocoa` drivers, and refuses any other
+  driver with a reported error (`:384-390`; "gfx: surface_create refuses a
+  window on a video driver other than wayland, x11 or cocoa and reports
+  why", on the offscreen driver).
+  The window is made with an external graphics context (`:258`), so SDL
+  loads no GL for it. When the swapchain is outdated or lost,
+  `nishgfx_surface_acquire` reconfigures it at the window's pixel size and
+  skips the frame while that size is 0 (`:484`), and
+  `nishgfx_surface_configure` refuses a 0 side with a reported error
+  (`:434`). Both are untested: CI has no window system to make a surface on.
+- **Wasm.** A module that declares an `@nishgfx_` function is refused under
+  `--profile wasm`, `wasm-host` and `wasi` ("gfx: a module that declares an
+  @nishgfx_ function is refused under --profile wasm|wasm-host|wasi").
+
+## Tests
+
+In `tests/run.js`, section `gfx` (`tests/gfx.js`). The triangle checks run on
+any Vulkan, lavapipe included, and are skipped with a reason when no adapter
+answers.
+
+- "gfx: a module that does not declare an @nishgfx_ function (plain|defined|after) links without runtime/gfx/ or its libraries"
+- "gfx: a module that declares an @nishgfx_ function, with no SDL3 or wgpu-native installed, is refused naming scripts/fetch-gfx.sh"
+- "gfx: scripts/fetch-gfx.sh fetches again over a stamped install that lacks include/ or any header, and accepts a whole one"
+- "gfx: a module that declares an @nishgfx_ function is refused under --profile wasm|wasm-host|wasi"
+- "gfx: scripts/build.sh and src/run-cache.ts callsGfx select the shim by the same declare prefix". It reads both rules out of their source text, build.sh's `grep -Eq` pattern and run-cache.ts's `declaresPrefixed` with its type annotations dropped, and runs each on the same IR samples (the three modules above that declare no `@nishgfx_` function, and one that does), so it fails when an edit to either one changes an answer, or when it can no longer find a rule in the text.
+- "gfx: every C symbol runtime/gfx/nish-gfx.c calls, less SDL's and wgpu-native's, is one src/c-symbols.ts reserves"
+- "gfx: tests/gfx/triangle.c draws a red triangle on a blue clear offscreen and reads it back"
+- "gfx: offscreen_read refuses a buffer one byte short and leaves it untouched"
+- "gfx: the device's error ring keeps 16 reports and counts the 4 past it as dropped"
+- "gfx: a window's event ring keeps the first 64 events in order and counts the 6 past it as dropped"
+- "gfx: an error message is kept to 255 bytes and drained to the caller's cap less its NUL"
+- "gfx: the pipeline and bind group builders take 16 entries each and refuse the 17th"
+- "gfx: a bind group entry of size 0 binds the rest of the buffer instead of aborting the process"
+- "gfx: nishgfx_buffer_new builds a buffer from scalars that takes a write, and a bad usage is one validation report"
+- "gfx: offscreen_create refuses 0 and 16385 a side and hands 16384 to the device"
+- "gfx: a resize SDL reports below zero reaches the program as 0"
+- "gfx: surface_create refuses a window on a video driver other than wayland, x11 or cocoa and reports why"
+- "gfx: nish c-import binds every function runtime/gfx/nish-gfx.h declares"
+- "gfx: a Nish program that calls nishgfx_instance_create links runtime/gfx/ with --link and gets an instance"
+- "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter or blend, and a 17th binding"
+- "gfx: examples/gfx/triangle.ts draws an indexed coloured triangle offscreen that matches its reference pixels"
+- "gfx: tests/gfx/errors.ts links and runs to its end"
+- `gfx: std/gpu answers "<line>"`, one check for each of the 53 lines of `GPU_ERROR_LINES"
+
+`tests/gfx/checks/web.js` adds the checks the [nish/page/gpu
+section](#nishpagegpu-in-the-browser) names, among them "gfx: nish/page/gpu
+throws a RangeError for a stale or unknown handle a host function reads", "gfx:
+nish/page/gpu refuses a buffer write whose window has a negative or fractional
+at or n", "gfx: nish/page/gpu refuses a texture write whose window has a
+negative or fractional at", "gfx: nish/page/gpu refuses a pipeline whose
+attribute window has a negative or fractional at or n", "gfx: nish/page/gpu refuses a buffer write at a
+negative offset", "gfx: nish/page/gpu refuses a vertex or index range of a
+negative or fractional size", "gfx: nish/page/gpu answers its refusal for a 0
+handle from every host function, and calls nothing" and "gfx: nish/page/gpu's
+runGpu destroys the device when the load, the entry or the wait throws", and "gfx: an i64 host import (a
+BigInt per call) costs less than a ring command, scaled by the i32 import
+measured beside it".
+
+In section `security-scope`, "security-scope: refuses a file in no record's
+scope (std/net, runtime/gfx) and a listed file a record now covers" checks
+that a new `runtime/gfx/*.c` with no record row is refused.

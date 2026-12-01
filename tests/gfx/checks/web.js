@@ -125,6 +125,9 @@ const drain = (host, d, n = 512) => {
 /** The host functions that take no handle: `gpuInstance` and `gpuWindowOpen`. */
 const NO_HANDLE = ["gpuInstance", "gpuWindowOpen"]
 
+/** The host functions `createGpuHost` returns: one per declaration in std/gpu/web.ts. */
+const HOST_FUNCTIONS = 44
+
 /** The host functions whose refusal is -1, not 0: their callers read a status. */
 const REFUSES_NEGATIVE = ["gpuSurfaceConfigure"]
 
@@ -434,9 +437,10 @@ const boundChecks = (check) => {
     // every other argument 0: the list comes from the host object, so a new
     // host function is driven here as soon as it exists.
     const calls = []
+    // The canvas starts at 7 x 5, so a write of the 0 the call passed shows.
     const canvas = {
-      width: 0,
-      height: 0,
+      width: 7,
+      height: 5,
       setAttribute: (...a) => calls.push(["setAttribute", ...a]),
       getContext: (...a) => {
         calls.push(["getContext", ...a])
@@ -463,7 +467,10 @@ const boundChecks = (check) => {
     check(
       `${p} answers its refusal for a 0 handle from every host function, and calls nothing`,
       NO_HANDLE.every((name) => typeof host[name] === "function") &&
-        Object.keys(answers).length === Object.keys(host).length - NO_HANDLE.length &&
+        Object.keys(host).length === HOST_FUNCTIONS &&
+        Object.keys(answers).length === HOST_FUNCTIONS - NO_HANDLE.length &&
+        canvas.width === 7 &&
+        canvas.height === 5 &&
         wrong.length === 0 &&
         device.log.length === logged &&
         calls.length === 0 &&
@@ -474,7 +481,8 @@ const boundChecks = (check) => {
         log: device.log.slice(logged),
         calls,
         errors: errors.entries,
-        functions: Object.keys(answers).length,
+        functions: Object.keys(host).length,
+        canvas: [canvas.width, canvas.height],
       })
     )
   }
@@ -600,17 +608,18 @@ const boundChecks = (check) => {
   }
   {
     // runGpu is async and these checks are not, so a child Node runs it over
-    // a stand-in navigator.gpu whose load, or whose entry, throws, and prints
-    // what each run ended with.
+    // a stand-in navigator.gpu whose load, whose entry, or whose wait for
+    // submitted work throws, and prints what each run ended with.
     const script = `
       import { runGpu } from ${JSON.stringify(pageGpuUrl)}
       const ends = []
-      for (const fails of ["load", "entry"]) {
-        const device = { destroyed: false, destroy() { this.destroyed = true }, addEventListener() {}, lost: new Promise(() => {}) }
+      for (const fails of ["load", "entry", "wait"]) {
+        const queue = { onSubmittedWorkDone: async () => { if (fails === "wait") throw new Error("wait failed") } }
+        const device = { destroyed: false, destroy() { this.destroyed = true }, addEventListener() {}, lost: new Promise(() => {}), queue }
         const gpu = { requestAdapter: async () => ({ requestDevice: async () => device }) }
         const load = async () => {
           if (fails === "load") throw new Error("load failed")
-          return { run: () => { throw new Error("entry failed") } }
+          return { run: () => { if (fails === "entry") throw new Error("entry failed"); return 0 } }
         }
         ends.push(await runGpu(load, new Uint8Array(0), { gpu }).then(
           () => ({ fails, rejected: false, destroyed: device.destroyed }),
@@ -618,7 +627,10 @@ const boundChecks = (check) => {
       }
       process.stdout.write(JSON.stringify(ends))
     `
-    const ran = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" })
+    const ran = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+      encoding: "utf8",
+      timeout: 30000,
+    })
     let answers = null
     try {
       answers = JSON.parse(ran.stdout)
@@ -626,10 +638,10 @@ const boundChecks = (check) => {
       answers = null
     }
     check(
-      `${p}'s runGpu destroys the device when the load or the entry throws`,
+      `${p}'s runGpu destroys the device when the load, the entry or the wait throws`,
       ran.status === 0 &&
         Array.isArray(answers) &&
-        answers.length === 2 &&
+        JSON.stringify(answers.map((a) => a.fails)) === '["load","entry","wait"]' &&
         answers.every((a) => a.rejected !== false && a.destroyed),
       JSON.stringify({ status: ran.status, answers, stderr: ran.stderr })
     )
