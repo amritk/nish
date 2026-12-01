@@ -501,6 +501,10 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
       ],
       ["gfx: a resize SDL reports below zero reaches the program as 0", "a resize to -5 x 7 reads 0 x 7"],
       [
+        "gfx: a finger keeps its id's low 31 bits at its window pixel, a pad event from no open slot or an unopenable pad queues nothing, and event_read refuses 9 words, saturates a place and masks a key's top bit",
+        "finger 5 at 32,16; a stray pad button, axis and add queue nothing; a 9-word read is refused, a place past an int32 saturates and a key's top bit is masked",
+      ],
+      [
         "gfx: surface_create refuses a window on a video driver other than wayland, x11 or cocoa and reports why",
         "the offscreen driver gets no surface, and the instance is told why",
       ],

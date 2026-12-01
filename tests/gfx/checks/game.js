@@ -503,10 +503,70 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   }
 }
 
+// What tests/gfx/bounds.ts prints, one line a staging bound.
+const BOUNDS_LINES = [
+  [
+    "the input ring takes 256 of 300 key records, refusing the rest whole, and one read empties it",
+    "ring taken 256 read 256 again 0",
+  ],
+  ["gfxPushWindowEvent refuses a window record shorter than 10 words", "window short 0"],
+  [
+    "GfxInput.touch and GfxInput.pad answer null below 0 and past the last slot, and a slot in range",
+    "slots touch 111 pad 111",
+  ],
+  ["eleven fingers down fill the 10 touch slots and the eleventh is not kept", "touches down 10"],
+  [
+    "a pad record naming pad 4 or -1, button 15 or -1, or axis 6 is dropped, and one in range is kept",
+    "pads connected 1 buttons 16384 axis 1",
+  ],
+  [
+    "gfxAddTexture refuses a side of 0 or 4097 and a byte count not width*height*4, gives ids 1 to 255, and refuses the 257th texture",
+    "textures refused -1 -1 -1 first 1 last 255 full -1",
+  ],
+  ["gfxUpdateTexture refuses id 0, id 256 and bytes of another size", "update 1000"],
+  [
+    "gfxPresent and gfxPresentPixels refuse a size past 960x540, a side of 0 and a buffer shorter than the size",
+    "present 100010",
+  ],
+  [
+    "a SpriteBatch stages 4096 sprites and drops the 4097th, and drops a sprite of texture -1 or 256",
+    "sprites staged 4096 dropped 1 texture 00 count 0",
+  ],
+]
+
+/** tests/gfx/bounds.ts: std/gfx's staging bounds, with no GPU and no window. */
+const boundsChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  if (!has("clang")) {
+    skip(
+      "gfx: clang is not on PATH, so tests/gfx/bounds.ts is not built and std/gfx's staging bounds are not checked"
+    )
+    return
+  }
+  const dir = path.join(buildDir, "gfx-bounds")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const exe = path.join(dir, "bounds")
+  const linked = spawnSync(nish, [path.join("tests", "gfx", "bounds.ts"), "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  const ran = linked.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 30000 }) : linked
+  check("gfx: tests/gfx/bounds.ts links and runs to 0", ran.status === 0, shown(ran))
+  const lines = (ran.stdout ?? "").split("\n")
+  for (const [rule, line] of BOUNDS_LINES) {
+    check(
+      `gfx: nish/gfx's staging bounds hold: ${rule}`,
+      lines.includes(line),
+      `want ${line}\ngot: ${lines.join(" | ")}`
+    )
+  }
+}
+
 /** WP89 S8: `runGfxChecks` calls this with tests/run.js's helpers. */
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   clockChecks(helpers)
+  boundsChecks(helpers)
   loopChecks(helpers.check)
   typeChecks(helpers)
   nativeChecks(helpers)

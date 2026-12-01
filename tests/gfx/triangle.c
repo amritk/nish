@@ -324,6 +324,67 @@ int main(void) {
     printf("triangle: a resize to -5 x 7 reads 0 x 7\n");
   }
 
+  /* Touch and gamepads from outside: a finger's id keeps its low 31 bits and
+   * its place is scaled to the window's 64 x 64 pixels; a pad button or axis
+   * from a joystick in no slot, and an added pad that cannot be opened, queue
+   * nothing. nishgfx_event_read refuses 9 words and saturates a place past an
+   * int32 and masks a key's top bit. */
+  {
+    while (nishgfx_event_next(win, &ev) != NISHGFX_EVENT_NONE) {
+    }
+    SDL_Event in;
+    SDL_zero(in);
+    in.type = SDL_EVENT_FINGER_DOWN;
+    in.tfinger.fingerID = (SDL_FingerID)0x180000005ull;
+    in.tfinger.x = 0.5f;
+    in.tfinger.y = 0.25f;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed finger");
+    nishgfx_events_poll(win);
+    uint32_t kind = nishgfx_event_next(win, &ev);
+    int finger = kind == NISHGFX_EVENT_TOUCH_DOWN && ev.button == 5 && ev.x == 32.0f && ev.y == 16.0f;
+    int strays = 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    in.gbutton.which = (SDL_JoystickID)999;
+    in.gbutton.button = 0;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+    in.gaxis.which = (SDL_JoystickID)999;
+    in.gaxis.value = 100;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_ADDED;
+    in.gdevice.which = (SDL_JoystickID)999;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    uint32_t queued = nishgfx_events_poll(win);
+    int32_t words[NISHGFX_EVENT_WORDS];
+    SDL_zero(in);
+    in.type = SDL_EVENT_MOUSE_MOTION;
+    in.motion.x = 1e10f;
+    in.motion.y = -1e10f;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed motion");
+    SDL_zero(in);
+    in.type = SDL_EVENT_KEY_DOWN;
+    in.key.key = (SDL_Keycode)0xffffffffu;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed key");
+    nishgfx_events_poll(win);
+    int32_t short_read = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS - 1);
+    int32_t moved = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int saturated = moved == NISHGFX_EVENT_MOUSE_MOVE && words[4] == INT32_MAX && words[5] == INT32_MIN;
+    int32_t keyed = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int masked = keyed == NISHGFX_EVENT_KEY_DOWN && words[1] == INT32_MAX;
+    if (!finger || strays != 3 || queued != 0 || short_read != -1 || !saturated || !masked) {
+      fprintf(stderr,
+              "triangle: finger %d (kind %u button %u at %g,%g), strays pushed %d queued %u, short read %d, "
+              "saturated %d, masked %d\n",
+              finger, kind, ev.button, (double)ev.x, (double)ev.y, strays, queued, short_read, saturated, masked);
+      return 1;
+    }
+    printf("triangle: finger 5 at 32,16; a stray pad button, axis and add queue nothing; a 9-word read is refused, "
+           "a place past an int32 saturates and a key's top bit is masked\n");
+  }
+
   /* The offscreen driver is none of wayland, x11 or cocoa, so there is no
    * WebGPU surface to make on its window: surface_create answers null and
    * reports why on the instance's ring. */

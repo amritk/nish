@@ -260,14 +260,21 @@ export const step = (): void => { /* one fixed step: physics, input */ };
 export const update = (dt: f64): void => { /* once a frame, dt in seconds */ };
 export const draw = (alpha: f64): void => { /* once a frame */ };
 
-export const main = (): void => {
+export const start = (): i32 => {
   const app = new App(draw);
   app.step = step;
   app.update = update;
   app.stepsPerSecond = 60;
-  runApp(app);
+  return runApp(app);
 };
+
+export const main = (): number => start();
 ```
+
+`start` is the entry both targets share: natively `main` calls it, and
+`runApp` runs the loop until the window closes and answers the exit code (77,
+`GFX_EXIT_NO_ADAPTER`, when no GPU adapter answers); in the browser a wasm32
+module's loader does not export `main`, so the page calls `start` itself.
 
 **Natively** the hooks are function references
 ([LANGUAGE.md](LANGUAGE.md#function-references), WP51 S1/S2), held in the
@@ -312,6 +319,21 @@ in module storage, where the page reads them from the module's `layout`,
 and returns. That is why the hooks must be exported: S8's
 `nish/page/gfx` (`runtime/page-gfx.mjs`) refuses to start a module with no `draw` export.
 
+**Drawing** is one instanced draw a texture. `SpriteBatch` (`std/gfx/sprite.ts`)
+collects a frame's sprites; `end()` stable-sorts them by texture and writes
+one 64-byte record a sprite (16 `f32`: world position, turn and texture;
+its rectangle about its origin; its rectangle of the texture; its tint) into `GFX_INSTANCES`, with a run list of
+`(texture, firstInstance, count)`. The runner owns one `perInstance()`
+pipeline and an instance ring of `framesInFlight` parts, writes the frame's
+part with one `queue_write`, and issues `drawFrom(6, count, 0, firstInstance)`
+a run, so `firstInstance` is the run's offset in the part. `Camera2D` is a
+uniform of 8 floats at binding 3 (position, zoom, rotation, the view's
+size), not a transform applied to each record. `nish/page/gfx` reads the same
+records from the module's memory and draws them with the same layout, one
+`pass.draw(6, n, 0, first)` a run; `nish/gfx/framebuffer`'s pixels are a
+record naming texture 256, a quad over the whole window, kept as the last
+record of each part and drawn first, under the sprites.
+
 `nish/page/game` is left as it is. A `nish/page/game` game exports
 `init(seed)`, `step(nowMs)` and `draw(alpha, frameMs)`
 ([browser-games.md](guide/using-nish/browser-games.md#the-three-exports));
@@ -319,7 +341,7 @@ and returns. That is why the hooks must be exported: S8's
 
 | `nish/page/game` | `nish/page/gfx` |
 | --- | --- |
-| `init(seed)` once | `main()` once, after the adapter and device are awaited; a seed is the program's own (`nish/random`'s `Rng`) |
+| `init(seed)` once | `start()` once, after the adapter and device are awaited; a seed is the program's own (`nish/random`'s `Rng`) |
 | `step(nowMs)` per fixed step | `step()`: the step's time is its count times the interval, so it is not passed |
 | — | `update(dt)` once per frame, `dt` the clamped frame time in seconds |
 | `draw(alpha, frameMs)` per frame | `draw(alpha)`; the frame time is `update`'s `dt` |

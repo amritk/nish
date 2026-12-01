@@ -391,6 +391,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gpu" }]
                 }
               },
+              "/gfx-games": {
+                "type": "page",
+                "title": "Games with nish/gfx",
+                "filepath": "docs/guide/using-nish/gfx-games.md",
+                "head": {
+                  "title": "Games with nish/gfx · Nish",
+                  "meta": [{ "property": "og:title", "content": "Games with nish/gfx" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
+                }
+              },
               "/networking": {
                 "type": "page",
                 "title": "Networking",
