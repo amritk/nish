@@ -827,8 +827,10 @@ export const arenaMain = (
     return 1
   }
   const h1: i32 = port >= 0 ? listener : -1
-  const h2c: i32 =
-    port < 0 ? listener : h2cPort >= 0 ? tcpListenFlags(host, h2cPort, BACKLOG, REUSEPORT | NODELAY) : -1
+  let h2c: i32 = listener
+  if (port >= 0) {
+    h2c = h2cPort >= 0 ? tcpListenFlags(host, h2cPort, BACKLOG, REUSEPORT | NODELAY) : -1
+  }
   if (h2cPort >= 0 && h2c < 0) {
     console.log(`h2c listen failed ${h2c}`)
     return 1
