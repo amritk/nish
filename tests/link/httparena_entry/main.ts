@@ -967,14 +967,14 @@ export const main = (): i32 => {
     `${CERTS}/missing.crt`,
     `${CERTS}/missing.key`,
   ]);
-  const plain: string[] = message(fd, udp, 5000);
-  const served: boolean = plain.length === 5 && plain[0] === "ready" && parseInt(plain[1]) > 0;
+  const bareUp: string[] = message(fd, udp, 5000);
+  const served: boolean = bareUp.length === 5 && bareUp[0] === "ready" && parseInt(bareUp[1]) > 0;
   t.ok("with no certificate the entry still starts", served);
-  t.eqI32("and serves no TLS", served ? parseInt(plain[3]) : ZERO, toI32(-1));
+  t.eqI32("and serves no TLS", served ? parseInt(bareUp[3]) : ZERO, toI32(-1));
   if (served) {
-    const still: Response = once(parseInt(plain[1]), get(`/baseline11?a=${a}&b=${b}`));
+    const still: Response = once(parseInt(bareUp[1]), get(`/baseline11?a=${a}&b=${b}`));
     t.eqStr("while GET /baseline11 still answers", still.text(), `${a + b}`);
-    kill(parseInt(plain[4]), 15);
+    kill(parseInt(bareUp[4]), 15);
   }
   const quit: string[] = message(fd, udp, 5000);
   const tallied: boolean = quit.length === 5 && quit[0] === "done";
