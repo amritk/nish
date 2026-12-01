@@ -46,6 +46,9 @@ import { assignInto, checkExpression, linkedParent, templateFix } from "./expres
 import {
   checkNewError,
   checkWrapCall,
+  ERROR_OBJECT,
+  errorKind,
+  errorLiteralMessage,
   isNewError,
   isNewFailure,
   isWrapCall,
@@ -1080,6 +1083,11 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
       expr,
       `\`declare class ${info.name}\` is built with \`new ${info.name}()\`, which zero-fills it: an object literal cannot lay out a C struct`
     )
+  }
+  // WP67: an error is built by its constructor, `new Error` or a `Failure`
+  // factory; under Node a literal would be no `Error` at all.
+  if (errorKind(ctx, target) === ERROR_OBJECT) {
+    return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
   }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The

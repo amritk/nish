@@ -1,0 +1,5 @@
+{"file":"tests/link/failure_arity/main.ts","line":10,"column":13,"endLine":10,"endColumn":39,"severity":"error","code":"NL2836","message":"`Failure.internal` takes a code and a message"}
+{"file":"tests/link/failure_arity/main.ts","line":11,"column":13,"endLine":11,"endColumn":48,"severity":"error","code":"NL2837","message":"`Failure.from` takes the error it wraps, a code and a message"}
+{"file":"tests/link/failure_arity/main.ts","line":12,"column":13,"endLine":12,"endColumn":27,"severity":"error","code":"NL2838","message":"`Failure` has no static `create`: build one with `Failure.internal`, `Failure.public` or `Failure.from`"}
+{"file":"tests/link/failure_arity/main.ts","line":13,"column":13,"endLine":13,"endColumn":34,"severity":"error","code":"NL2836","message":"`wrap` takes a code and a message"}
+{"file":"tests/link/failure_arity/main.ts","line":14,"column":13,"endLine":14,"endColumn":29,"severity":"error","code":"NL2839","message":"`context` takes a message, or a code and a message"}

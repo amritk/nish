@@ -84,6 +84,10 @@ export const isNewFailure = (ctx: CheckContext, expr: Node, scope: Scope): boole
 export const newFailureMessage = (): string =>
   "`new Failure(...)` is not how a `Failure` is built: write `Failure.internal(code, message)`, `Failure.public(code, message)` or `Failure.from(e, code, message)`, which record the call site"
 
+/** The refusal of an object literal or spread typed as the error type `name`. */
+export const errorLiteralMessage = (name: string): string =>
+  `\`${name}\` is an error type, and an error is built by \`new\`, by \`new Error(message)\` or by a \`Failure\` factory, never by an object literal or spread: under Node a literal is a plain object, not an \`Error\`, and has no stack`
+
 /** Which kind of error type `type` is (`ERROR_TEXT`, `ERROR_OBJECT`), or `ERROR_NONE`. */
 export const errorKind = (ctx: CheckContext, type: i32): i32 => {
   if (type === T_STRING || ctx.table.enumBase(type) >= 0) {
@@ -174,7 +178,7 @@ export const checkNewError = (ctx: CheckContext, expr: Node, scope: Scope): i32 
     }
     const kind = errorKind(ctx, type)
     if (kind === ERROR_NONE) {
-      return ctx.errorType(cause, notErrorMessage(ctx, "the cause", type))
+      return ctx.errorType(cause, notErrorMessage(ctx, "The cause", type))
     }
     if (kind === ERROR_TEXT) {
       cause = textOf(ctx, cause, type)
@@ -316,7 +320,7 @@ const wrapCall = (
   }
   const kind = errorKind(ctx, type)
   if (kind === ERROR_NONE) {
-    return ctx.errorType(cause, notErrorMessage(ctx, "the cause", type))
+    return ctx.errorType(cause, notErrorMessage(ctx, "The cause", type))
   }
   if (!checkCode(ctx, code, scope)) {
     return T_ERROR
@@ -383,7 +387,7 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
   const error = ctx.table.errOf(receiver)
   const kind = errorKind(ctx, error)
   if (kind === ERROR_NONE) {
-    return ctx.errorType(access.children[0], notErrorMessage(ctx, "the error", error))
+    return ctx.errorType(access.children[0], notErrorMessage(ctx, "The error", error))
   }
   const program = ctx.program
   let code = args.children[0]

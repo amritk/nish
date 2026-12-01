@@ -1,0 +1,1 @@
+main.ts:3:7: error: Class `DbError` does not implement `Error`: field 1 is `name: string` in `Error` but `message: string` in `DbError` (the interface's fields must be the class's first fields, in order)
