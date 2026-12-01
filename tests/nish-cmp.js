@@ -1481,6 +1481,29 @@ const failureCore = () =>
     why: "the program names the Error base, `new Error`, `Failure` or `r.context`, which are new in this release, so the reference refuses it",
   }))
 
+/**
+ * The compiler modules WP67 S1 adds as corpus programs, whose IR the callee
+ * exit facts (#2560) move as they move every other `src/` program's.
+ */
+const failureCoreExitFacts = () =>
+  Object.entries({
+    "src/emit-ts-failure.ts": [
+      "bounds.ll",
+      "emit-ts-control.ll",
+      "emit-ts-edits.ll",
+      "parallel.ll",
+      ...EXIT_FACTS_SRC,
+    ],
+    "src/failure.ts": ["bounds.ll", "parallel.ll", ...EXIT_FACTS_SRC],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: EXIT_FACTS,
+      why: "a compiler module new with WP67 S1, in which a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+    }))
+  )
+
 /** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
 const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
 const entropyResult = () =>
@@ -16680,6 +16703,7 @@ const DECLARED = [
   ...protoClasses(),
   ...typedBuffers(),
   ...failureCore(),
+  ...failureCoreExitFacts(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
