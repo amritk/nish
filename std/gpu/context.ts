@@ -46,6 +46,15 @@ export const GPU_ERROR_USAGE: i32 = 5
 /** The WGPUTextureFormat an offscreen target draws in: RGBA8Unorm. */
 export const GPU_FORMAT_RGBA8: i32 = 0x16
 
+// Each handle's type, named so the wasm32 twin (context.wasm32.ts), which
+// holds a page's HostHandle where this holds a shim pointer, spells every
+// field the same: an importer reads one class on both targets.
+type GpuWindowRef = NishGfxWindow | null
+type GpuInstanceRef = NishGfxInstance | null
+type GpuAdapterRef = NishGfxAdapter | null
+type GpuDeviceRef = NishGfxDevice | null
+type GpuSurfaceRef = NishGfxSurface | null
+
 /** The bytes an error message is drained into: NISHGFX_ERROR_MESSAGE_MAX and its NUL. */
 const MESSAGE_CAP: number = 256
 
@@ -84,15 +93,15 @@ const messageOf = (msg: u8[]): string => {
  */
 export class GpuContext {
   /** @internal Read by std/gpu. The window, or null offscreen. */
-  readonly window: NishGfxWindow | null
+  readonly window: GpuWindowRef
   /** @internal Read by std/gpu. */
-  readonly instance: NishGfxInstance | null
+  readonly instance: GpuInstanceRef
   /** @internal Read by std/gpu. */
-  readonly adapter: NishGfxAdapter | null
+  readonly adapter: GpuAdapterRef
   /** @internal Read by std/gpu. */
-  readonly device: NishGfxDevice | null
+  readonly device: GpuDeviceRef
   /** @internal Read by std/gpu. The window's surface, or null offscreen. */
-  readonly surface: NishGfxSurface | null
+  readonly surface: GpuSurfaceRef
   /** The width in pixels a frame is drawn at. */
   width: u32
   /** The height in pixels a frame is drawn at. */

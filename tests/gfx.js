@@ -14,6 +14,21 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
+import { pathToFileURL } from "node:url"
+
+// Every `tests/gfx/checks/*.js` module, in name order: each exports a default
+// function that `runGfxChecks` calls with the helpers it was given, so a later
+// stage adds its checks as a file there rather than an edit here.
+const CHECKS_DIR = path.join(import.meta.dirname, "gfx", "checks")
+const CHECKS = await Promise.all(
+  (fs.existsSync(CHECKS_DIR) ? fs.readdirSync(CHECKS_DIR) : [])
+    .filter((f) => f.endsWith(".js"))
+    .sort()
+    .map(async (f) => ({
+      name: f,
+      run: (await import(pathToFileURL(path.join(CHECKS_DIR, f)).href)).default,
+    }))
+)
 
 // The files scripts/build.sh requires under a prefix before it links the shim.
 const PREFIX_FILES = [
@@ -113,10 +128,32 @@ const systemLibs = () =>
  * Runs the checks, each under `tests/run.js`'s filter: `only`, when set, is
  * matched against a group's name as `tests/run.js` matches its own sections.
  */
-export const runGfxChecks = ({ only, has, check, skip, shown, nish, root, buildDir }) => {
+export const runGfxChecks = (helpers) => {
+  const { only, check } = helpers
   if (only && !"gfx checks".includes(only)) {
     return
   }
+  // A module that does not export a function is a check that never ran.
+  for (const { name, run } of CHECKS) {
+    check(
+      `gfx: tests/gfx/checks/${name} exports the function runGfxChecks calls`,
+      typeof run === "function",
+      ""
+    )
+  }
+  try {
+    runShimChecks(helpers)
+  } finally {
+    for (const { run } of CHECKS) {
+      if (typeof run === "function") {
+        run(helpers)
+      }
+    }
+  }
+}
+
+/** The shim's own checks: what S3 to S5 added, before the per-stage files. */
+const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   if (!has("clang")) {
     skip("gfx: clang not on PATH, so nothing can be linked")
     return

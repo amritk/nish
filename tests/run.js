@@ -610,9 +610,33 @@ const stdValueExports = (module) =>
  */
 const stdImporter = (module, file) => {
   const names = stdValueExports(module)
-  fs.writeFileSync(file, `import { ${names.join(", ")} } from "nish/${module.slice("std/".length, -".ts".length)}"\nexport const main = (): void => {}\n`)
+  fs.writeFileSync(file, `import { ${names.join(", ")} } from "${stdSpecifier(module)}"\nexport const main = (): void => {}\n`)
   return file
 }
+
+/** The file suffix of a wasm32 twin, the module a `--target wasm32` build reads in place of its sibling `.ts`. */
+const STD_TWIN_SUFFIX = ".wasm32.ts"
+
+/** Whether `module` (`std/<path>`) is a wasm32 twin (`std/gpu/buffer.wasm32.ts` stands in for `std/gpu/buffer.ts`). */
+const isStdTwin = (module) => module.endsWith(STD_TWIN_SUFFIX)
+
+/**
+ * The std/ host modules: each declares, for `--host`, the functions a page
+ * gives a wasm32 program, and is read only for its signatures, never compiled
+ * as a body. A twin imports one; no native module may. A host module left off
+ * this list is still caught: the gates build it natively, and that build fails.
+ */
+const STD_HOST_MODULES = ["std/gpu/web.ts"]
+
+/** Whether `module` builds only for wasm32: a twin, or a host module the twins import. */
+const stdWasmOnly = (module) => isStdTwin(module) || STD_HOST_MODULES.includes(module)
+
+/** The flags a wasm-only std/ module is built with: the wasm32 target, with every host module's signatures. */
+const STD_WASM_ARGS = ["--target", "wasm32", ...STD_HOST_MODULES.flatMap((host) => ["--host", host])]
+
+/** The specifier a program imports `module` by: a twin is imported by its sibling's (`nish/gpu/buffer`). */
+const stdSpecifier = (module) =>
+  `nish/${module.slice("std/".length, -(isStdTwin(module) ? STD_TWIN_SUFFIX : ".ts").length)}`
 
 /** Whether a `--json` compile was refused, and only for an entry export that names a handle class (NL2827). */
 const refusedForHandleExport = (result) => {
@@ -1790,6 +1814,7 @@ const LINK_READ_LATER = [
   "par_map_join_small",
   "par_map_reclaim",
   "par_map_release",
+  "range_exit_export",
   "range_export",
   "range_export_dts",
   "range_export_foreign",
@@ -5487,6 +5512,69 @@ if (dealtHere("tlsClient")) {
   }
 }
 
+// ---- A guarded local length proves a net-call window (WP88 S1) ------------------------
+// A guard refusing `len > buf.length - off` leaves `off + len <= buf.length`,
+// and `provesWindow` (src/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
+// under --deny-panics the guarded read compiles. The same read refuses with the
+// guard taken out or missing `off < 0`, and with a store to the length, to the
+// offset or to the buffer, or a call that may grow or shrink the buffer,
+// between the guard and the read, since each of those drops the fact. `net_window_guarded_len` is the golden.
+if (!only || "net_window_ bounds".includes(only)) {
+  const windowRead = (name, guard, between, low = "off < 0 || ") => {
+    const src = path.join(buildDir, `net_window_${name}.ts`)
+    fs.writeFileSync(
+      src,
+      [
+        "const touch = (b: u8[]): void => {",
+        "  b.push(1);",
+        "};",
+        "const read = (fd: i32, src: u8[], other: u8[], at: i32, want: i32): i32 => {",
+        "  let buf = src;",
+        "  let off = at;",
+        "  let len = want;",
+        `  if (${low}off > buf.length || len < 0${guard}) {`,
+        "    return -1;",
+        "  }",
+        `  ${between}`,
+        "  return netRead(fd, buf, off, len);",
+        "};",
+        "export const main = (): number => {",
+        "  const b: u8[] = [1, 2, 3];",
+        "  touch(b);",
+        "  console.log(read(-1, b, b, 0, 1));",
+        "  return 0;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    return spawnNish([src, "-o", path.join(buildDir, `net_window_${name}.ll`), "--deny-panics"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+  }
+  const guard = " || len > buf.length - off"
+  const refusesWindow = (r) => r.status === 1 && /`netRead` panics when `\[off, off \+ len\)` is outside `buf`/.test(r.stderr)
+  const guarded = windowRead("guarded", guard, "")
+  check(
+    "net_window: a read whose length a guard holds to `buf.length - off` compiles under --deny-panics",
+    guarded.status === 0,
+    guarded.stderr
+  )
+  for (const [what, g, between, low] of [
+    ["with the guard taken out", "", ""],
+    ["with no `off < 0` in the guard", guard, "", ""],
+    ["with a store to the length after the guard", guard, "len = 2;"],
+    ["with a store to the offset after the guard", guard, "off = 1;"],
+    ["with `off += 1` after the guard", guard, "off += 1;"],
+    ["with `len++` after the guard", guard, "len++;"],
+    ["with a store to the buffer after the guard", guard, "buf = other;"],
+    ["with a call taking the buffer after the guard", guard, "touch(buf);"],
+  ]) {
+    const r = windowRead(what.replace(/\W+/g, "_"), g, between, low)
+    check(`net_window: the same read refuses ${what}`, refusesWindow(r), `exit ${r.status}\n${r.stderr}`)
+  }
+}
+
 // ---- A `nish:` import is the same builtin, not another one -----------------------
 // The whole claim a builtin module makes: importing a name *renames* a builtin
 // rather than introducing one, so the program that imports and the program that
@@ -6652,6 +6740,45 @@ if (dealtHere("performance")) {
     )
   }
 
+  // Router perf S3 (WP15 §2.4, #2223): a private method or module-local
+  // function whose every return leaves a fact on a field or parameter it
+  // writes or tests hands that fact to its caller. `Window.at` takes `fits`'s
+  // `true` side, `Window.third` takes `grow`'s fact on every exit, and `pick`
+  // takes `inRange`'s `true` side; the seed keeps all three checks.
+  // arr_bounds_exit_fact_exported's `Window` is exported: a private method's
+  // sig is then marked exported, and its facts still reach `Window.at`.
+  for (const [name, fn] of [
+    ["arr_bounds_exit_fact", "Window.at"],
+    ["arr_bounds_exit_fact", "Window.third"],
+    ["arr_bounds_exit_fact", "pick"],
+    ["arr_bounds_exit_fact_exported", "Window.at"],
+    ["arr_bounds_exit_fact_recursive", "pick"],
+  ]) {
+    const sites = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
+  }
+  // Each guard has its case: a return path that leaves no fact (an unguarded
+  // `true`, an early return, a `||` that answers true untested, an
+  // `orReturn()` as a statement or inside a `return`, a recursive return that
+  // alone carries the bound), a callee that is public or exported or has
+  // `private` only in a comment, and a call through a function reference.
+  // Every access keeps its check.
+  for (const [name, fn, sites] of [
+    ["arr_bounds_exit_fact_broken", "Window.at", "index 36:14"],
+    ["arr_bounds_exit_fact_broken", "Window.third", "index 46:12"],
+    ["arr_bounds_exit_fact_broken", "pick", "index 54:12"],
+    ["arr_bounds_exit_fact_orreturn", "use", "call 21:13,overflow 22:10,index 22:10"],
+    ["arr_bounds_exit_fact_orreturn", "pick", "call 30:13,overflow 31:10,index 31:10"],
+    ["arr_bounds_exit_fact_public", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_public", "pick", "index 33:12"],
+    ["arr_bounds_exit_fact_recursive", "reach", "index 34:12"],
+    ["arr_bounds_exit_fact_refs", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_refs", "pick<inRange>", "index 33:12"],
+  ]) {
+    const found = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps its bounds check`, found === sites, found)
+  }
+
   // WP15 §4/§8: a `substring` bound the proof could not place in [0, s.length]
   // keeps JavaScript's clamp, and is reported once per bound -- so the one call
   // here, with neither end proven, warns twice and names each bound.
@@ -7029,6 +7156,32 @@ if (dealtHere("performance")) {
       `found ${JSON.stringify(found)}, wanted ${JSON.stringify(want)}`
     )
   }
+  // The wasm-only modules the gate builds for wasm32 are found by their
+  // suffix and by STD_HOST_MODULES. A twin with no sibling would be a module
+  // no native program has, and a host module a native module imported, or no
+  // twin imported, would mean the list no longer says which modules are
+  // wasm-only; the native build of a host module the list missed fails the
+  // gate below.
+  {
+    const files = stdModuleFiles()
+    const importsOf = (module) =>
+      [...fs.readFileSync(path.join(root, module), "utf8").matchAll(/^import[^"]*"(nish\/[^"]+)"/gm)].map((m) => m[1])
+    const orphans = files.filter((f) => isStdTwin(f) && !files.includes(f.slice(0, -STD_TWIN_SUFFIX.length) + ".ts"))
+    const hostIssues = STD_HOST_MODULES.flatMap((host) => {
+      const spec = stdSpecifier(host)
+      const importers = files.filter((f) => f !== host && importsOf(f).includes(spec))
+      return [
+        ...(files.includes(host) ? [] : [`${host} is not a std/ module`]),
+        ...(importers.some(isStdTwin) ? [] : [`no twin imports ${host}`]),
+        ...importers.filter((f) => !stdWasmOnly(f)).map((f) => `native ${f} imports ${host}`),
+      ]
+    })
+    check(
+      "performance gate: every std/ wasm32 twin has a sibling, and every host module is imported by a twin and by no native module",
+      orphans.length === 0 && hostIssues.length === 0,
+      [...orphans.map((f) => `${f} has no sibling .ts`), ...hostIssues].join("\n")
+    )
+  }
   const gateSources = [
     ...stdModuleFiles(),
     // The corpus's own discovery, which already reads a directory with a
@@ -7042,14 +7195,23 @@ if (dealtHere("performance")) {
   // the gate builds it as that line does, and every other one strict.
   // A std/ module whose exports name a handle class cannot be the entry
   // (NL2827), so it is gated through a program that imports its exports, and
-  // its own warnings are still the ones read.
+  // its own warnings are still the ones read. A wasm-only module (a twin, or
+  // a host module) is built for wasm32, as the programs that reach it are,
+  // and always through an importer: a twin is reached by its sibling's
+  // specifier, and a host module is read only under `--host`.
   const gateResults = await pool(gateRuns, defaultJobs(), async ({ source, mode }) => {
     const out = path.join(buildDir, "perf_gate", mode, source.replace(/[/.]/g, "_"))
+    const target = stdWasmOnly(source) ? STD_WASM_ARGS : []
     const compile = (entry) =>
-      spawnAsync(NISH, withAllowPanics(NISH, [entry, ...optOutArgs(source), "-o", `${out}/`, "--number-mode", mode, "--json"]), {
-        cwd: root,
-        encoding: "utf8",
-      })
+      spawnAsync(
+        NISH,
+        withAllowPanics(NISH, [entry, ...optOutArgs(source), ...target, "-o", `${out}/`, "--number-mode", mode, "--json"]),
+        { cwd: root, encoding: "utf8" }
+      )
+    if (stdWasmOnly(source)) {
+      fs.mkdirSync(out, { recursive: true })
+      return compile(stdImporter(source, path.join(out, "importer.ts")))
+    }
     const direct = await compile(source)
     if (!source.startsWith("std/") || !refusedForHandleExport(direct)) {
       return direct
@@ -7456,12 +7618,19 @@ if (dealtHere("stdPanics")) {
   const runs = await pool(modules, defaultJobs(), async (module, at) => {
     const out = path.join(sweepDir, String(at))
     fs.mkdirSync(out, { recursive: true })
-    // --allow-panics: the sweep counts sites, so it must build the module that has them
+    // --allow-panics: the sweep counts sites, so it must build the module that has them.
+    // A wasm-only module (a twin, or a host module) is built for wasm32, the one
+    // target that reaches it, and always through an importer.
+    const target = stdWasmOnly(module) ? STD_WASM_ARGS : []
     const compile = (entry) =>
-      spawnAsync(NISH, withAllowPanics(NISH, [entry, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`, "--json"]), {
-        cwd: root,
-        encoding: "utf8",
-      })
+      spawnAsync(
+        NISH,
+        withAllowPanics(NISH, [entry, ...target, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`, "--json"]),
+        { cwd: root, encoding: "utf8" }
+      )
+    if (stdWasmOnly(module)) {
+      return compile(stdImporter(module, path.join(out, "importer.ts")))
+    }
     const direct = await compile(module)
     // A module whose exports name a handle class cannot be the entry (NL2827);
     // a program that imports its exports reports the module's own sites.
@@ -7748,14 +7917,16 @@ if (dealtHere("stdPanics")) {
       return { module, at, main, names }
     })
     const builds = wrappers.flatMap((w) => ["open", "closed"].map((mode) => ({ ...w, mode })))
-    const built = await pool(builds, defaultJobs(), ({ at, main, mode, names }) => {
+    const built = await pool(builds, defaultJobs(), ({ module, at, main, mode, names }) => {
       if (names.length === 0) {
         return Promise.resolve({ status: "no value export", stdout: "", stderr: "" })
       }
       const out = path.join(closedDir, `${at}-${mode}`)
       const link = mode === "closed" ? ["--link", path.join(out, "exe")] : []
+      // A wasm-only module links for wasm32, the one target that reaches it.
+      const target = stdWasmOnly(module) ? STD_WASM_ARGS : []
       // --allow-panics: the sweep counts sites, so it must build the module that has them
-      return spawnAsync(NISH, withAllowPanics(NISH, [main, "--emit-panics", `${out}.panics.json`, "-o", `${out}/`, ...link]), {
+      return spawnAsync(NISH, withAllowPanics(NISH, [main, ...target, "--emit-panics", `${out}.panics.json`, "-o", `${out}/`, ...link]), {
         cwd: root,
         encoding: "utf8",
         timeout: 600_000,
@@ -9812,9 +9983,12 @@ if (dealtHere("selfHosting")) {
   // depth and not to the list would be one the "not part of the standard
   // library" diagnostic leaves out, and no golden triggers that by chance.
   // Each module is listed by its specifier tail, `std/crypto/sha256.ts` as
-  // `crypto/sha256`.
+  // `crypto/sha256`. A wasm32 twin (`gpu/buffer.wasm32.ts`) is not a module
+  // of its own: it is its sibling's, under the same name, and the gate above
+  // fails on a twin with no sibling.
   {
     const actual = stdModuleFiles()
+      .filter((f) => !isStdTwin(f))
       .map((f) => f.slice("std/".length, -".ts".length))
       .sort()
       .join(", ")
@@ -9845,14 +10019,17 @@ if (dealtHere("selfHosting")) {
     // (an assignment fails the step under `bash -e`; `for f in $(...)` would
     // not), loop over `$std`, and spell no std module itself, so the script is
     // the one list. Its answer must be every module, a nested one
-    // (`std/crypto/sha256.ts`) included.
+    // (`std/crypto/sha256.ts`) included. A wasm32 twin ships with the `std/`
+    // tree it is staged in, and the gates name each module by its sibling.
     const releaseYmlLines = fs.readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8").split("\n")
     const gateAt = releaseYmlLines.flatMap((l, i) => (/^\s*for f in \S+ /.test(l) ? [i] : []))
     const scriptPaths = spawnSync("node", [path.join(root, "scripts", "std-module-paths.mjs")], {
       cwd: root,
       encoding: "utf8",
     })
-    const expectedPaths = stdModuleFiles().join("\n")
+    const expectedPaths = stdModuleFiles()
+      .filter((f) => !isStdTwin(f))
+      .join("\n")
     const printedPaths = scriptPaths.stdout.trim().split("\n").sort().join("\n")
     const assign = 'std="$(node scripts/std-module-paths.mjs)"'
     const faults = [
@@ -12891,8 +13068,9 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // The modules a counted program must reach itself, never by an exemption.
   const COVERAGE_REQUIRED = ["std/regex.ts", "std/collections.ts"]
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
-  // A new module no counted run can reach (std/gpu's, which need a GPU device) raises it with its line.
-  const EXEMPT_LINES = 47
+  // A new module no counted run can reach (std/gpu's, which need a GPU device,
+  // and its wasm32 twins and host module, which a native run never loads) raises it with its line.
+  const EXEMPT_LINES = 53
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -46967,6 +47145,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/gfx/nish-gfx.h",
         "runtime/gfx/nish-gfx.overrides.json",
         "tests/gfx/triangle.c",
+        // tests/gfx.js imports tests/gfx/checks/*.js by reading the directory.
+        "tests/gfx/checks/web.js",
+        "tests/gfx/chromium.js",
+        "tests/gfx/web-triangle.ts",
+        "runtime/page-gpu.mjs",
+        "runtime/page.mjs",
+        "runtime/runtime-wasm.c",
+        "std/gpu/web.ts",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -46981,6 +47167,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/gfx/nish-gfx.h",
         "runtime/gfx/nish-gfx.overrides.json",
         "tests/gfx/triangle.c",
+        // tests/gfx.js imports tests/gfx/checks/*.js by reading the directory.
+        "tests/gfx/checks/web.js",
+        "tests/gfx/chromium.js",
+        "tests/gfx/web-triangle.ts",
+        "runtime/page-gpu.mjs",
+        "runtime/page.mjs",
+        "runtime/runtime-wasm.c",
+        "std/gpu/web.ts",
       ],
     },
   }
@@ -52121,6 +52315,20 @@ if (!only || "range_export".includes(only) || only.startsWith("range_export") ||
     "range_export: `--target wasm32-unknown-unknown` leaves `Permute.swap` 2 bounds checks",
     target.checks === 2,
     `found ${target.checks}\n${target.stderr}`
+  )
+}
+// WP15 §2.4: an exit fact (#2223) never crosses a module. `inRange` in
+// `tests/link/range_exit_export/fits.ts` leaves `0 <= i < xs.length` on every
+// return that answers true, but it is exported and lives in another module, so
+// `pick` in `main.ts` takes nothing from it and keeps its check. Removing the
+// exported/own-module guards in `takesExitFacts` (src/ranges.ts) drops it to 0.
+if (!only || "range_exit_export".includes(only) || only.startsWith("range_exit_export")) {
+  const ir = path.join(buildDir, "link", "range_exit_export", "main.ll")
+  const got = fs.existsSync(ir) ? panicCount(fs.readFileSync(ir, "utf8"), "pick") : -1
+  check(
+    "link/range_exit_export: an exported callee in another module gives `pick` no exit fact, so it keeps 1 bounds check",
+    got === 1,
+    got === -1 ? `${ir} was not built` : `found ${got}`
   )
 }
 

@@ -41,6 +41,11 @@ export const GPU_BLEND_ALPHA: i32 = 1
 /** The most vertex attributes a pipeline takes: the shim's NISHGFX_MAX_ATTRIBUTES. */
 export const GPU_MAX_ATTRIBUTES: i32 = 16
 
+// Each handle's type, named so the wasm32 twin (pipeline.wasm32.ts), which
+// holds a page's HostHandle, spells every field the same.
+type GpuShaderRef = NishGfxShader | null
+type GpuPipelineRef = NishGfxPipeline | null
+
 /** The longest vertex stride `createRenderPipeline` takes: WebGPU's `maxVertexBufferArrayStride`. */
 const MAX_STRIDE: i32 = 2048
 
@@ -54,7 +59,7 @@ const isEntryName = (s: string): boolean => s.length > 0 && s.indexOf("\u0000") 
  */
 export class ShaderModule {
   /** @internal Read by std/gpu. */
-  readonly shader: NishGfxShader | null
+  readonly shader: GpuShaderRef
 
   /**
    * Compiles `wgsl` on `gpu`'s device. `createShaderModule` calls it once it
@@ -227,7 +232,7 @@ const builderProblem = (b: RenderPipelineBuilder): string => {
  */
 export class RenderPipeline {
   /** @internal Read by std/gpu. */
-  readonly pipeline: NishGfxPipeline | null
+  readonly pipeline: GpuPipelineRef
 
   /**
    * Builds the pipeline `b` describes from `shader` on `gpu`'s device.

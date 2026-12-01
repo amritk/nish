@@ -1,0 +1,7 @@
+{"functions":[
+{"name":"fits","symbol":"fits","module":"tests/cases/arr_bounds_exit_fact_recursive.ts","line":8,"panics":[{"kind":"overflow","line":13,"column":24,"proven":true}]},
+{"name":"pick","symbol":"pick","module":"tests/cases/arr_bounds_exit_fact_recursive.ts","line":18,"panics":[{"kind":"index","line":20,"column":12,"proven":true}]},
+{"name":"deep","symbol":"deep","module":"tests/cases/arr_bounds_exit_fact_recursive.ts","line":25,"panics":[{"kind":"overflow","line":27,"column":24,"proven":true}]},
+{"name":"reach","symbol":"reach","module":"tests/cases/arr_bounds_exit_fact_recursive.ts","line":32,"panics":[{"kind":"index","line":34,"column":12,"proven":false}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/arr_bounds_exit_fact_recursive.ts","line":39,"panics":[{"kind":"oom","line":41,"column":15,"allowed":true},{"kind":"oom","line":42,"column":15,"allowed":true},{"kind":"call","line":42,"column":18,"callee":"reach","via":"index"},{"kind":"call","line":42,"column":37,"callee":"reach","via":"index"},{"kind":"call","line":42,"column":56,"callee":"reach","via":"index"}]}
+]}
