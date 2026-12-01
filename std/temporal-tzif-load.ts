@@ -26,10 +26,17 @@ import { TzifZone, tzifParse } from "nish/temporal-tzif"
 
 /** Whether `b` may stand in a zone id: `A-Z a-z 0-9 _ + - .`. */
 const tzifLoadIdByte = (b: i32): boolean =>
-  (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b === 95 || b === 43 || b === 45 || b === 46
+  (b >= 65 && b <= 90) ||
+  (b >= 97 && b <= 122) ||
+  (b >= 48 && b <= 57) ||
+  b === 95 ||
+  b === 43 ||
+  b === 45 ||
+  b === 46
 
 /** The byte at `s[i]`, or 0 past either end. */
-const tzifLoadCharAt = (s: string, i: i32): i32 => (i >= 0 && i < toI32(s.length) ? toI32(s.charCodeAt(i)) : 0)
+const tzifLoadCharAt = (s: string, i: i32): i32 =>
+  i >= 0 && i < toI32(s.length) ? toI32(s.charCodeAt(i)) : 0
 
 /**
  * The file a zone id names under the zoneinfo directory: `$TZDIR`, or
