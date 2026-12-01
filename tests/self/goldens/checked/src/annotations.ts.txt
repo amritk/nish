@@ -266,12 +266,12 @@ function resolveReference(node: Node, ctx: CheckContext): i32 -> @resolveReferen
   pointer node: size=40 writesThrough=true captured=true passedTo=resolveResult#0 resolveTemporalType#0 resolveEnumMemberType#0 resolveRanged#0 resolveHostHandle#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateWritten#3 deferInstantiation#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateWritten#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
   pointer ctx: size=448 writesThrough=true captured=true passedTo=resolveResult#3 resolveTemporalType#3 resolveEnumMemberType#4 resolveRanged#3 resolveHostHandle#3 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 namesRegion#0 CheckContext.errorType#0 resolveType#1 instantiateWritten#0 deferInstantiation#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.errorType#0 CheckContext.errorType#0 instantiateWritten#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
   stackSites=0 stackLocals=0
-  local -103:9 name: string (const)
-  local -102:9 args: Node (const)
-  local -101:9 argc: i32 (const)
-  callee -98:12 resolveResult -> @resolveResult
-  local -93:9 dot: i32 (const)
-  callee -90:65 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
+  local -107:9 name: string (const)
+  local -106:9 args: Node (const)
+  local -105:9 argc: i32 (const)
+  callee -102:12 resolveResult -> @resolveResult
+  local -97:9 dot: i32 (const)
+  callee -91:5 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
   callee -89:12 resolveTemporalType -> @resolveTemporalType
   callee -86:12 resolveEnumMemberType -> @resolveEnumMemberType
   callee -79:12 resolveRanged -> @resolveRanged

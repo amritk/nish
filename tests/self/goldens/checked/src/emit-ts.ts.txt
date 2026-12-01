@@ -12,6 +12,7 @@ import emitModule from "./emit-ts-edits" -> function @emitModule
 import HOST_HANDLE_ALIAS from "./emit-ts-edits" -> const HOST_HANDLE_ALIAS
 import REGION_REFUSAL from "./emit-ts-edits" -> const REGION_REFUSAL
 import SIGNAL_REFUSAL from "./emit-ts-edits" -> const SIGNAL_REFUSAL
+import usesTemporalGlobal from "./emit-ts-edits" -> function @usesTemporalGlobal
 import Walk from "./emit-ts-edits" -> struct Walk
 import STORAGE_FILE from "./emit-ts-storage" -> const STORAGE_FILE
 import STORAGE_NAMESPACE from "./emit-ts-storage" -> const STORAGE_NAMESPACE
@@ -28,6 +29,7 @@ import FLAG_EXPORTED from "./nodes" -> const FLAG_EXPORTED
 import FLAG_SCRIPT from "./nodes" -> const FLAG_SCRIPT
 import Node from "./nodes" -> struct Node
 import ROOT_PACKAGE from "./packages" -> const ROOT_PACKAGE
+import CheckedProgram from "./program" -> struct CheckedProgram
 import dirname from "./paths" -> function @dirname
 import joinPath from "./paths" -> function @joinPath
 import normalizePath from "./paths" -> function @normalizePath
@@ -35,6 +37,8 @@ import relativePath from "./paths" -> function @relativePath
 import resolvePath from "./paths" -> function @resolvePath
 import isMathModule from "./std-modules" -> function @isMathModule
 import StringBuilder from "./strings" -> struct StringBuilder
+import TEMPORAL_GLOBAL from "./temporal-global" -> const TEMPORAL_GLOBAL
+import TEMPORAL_SPECIFIER from "./temporal-global" -> const TEMPORAL_SPECIFIER
 const RUNTIME: string = "nish/runtime"
 const ENTRY_FILE: string = "entry.ts"
 const NET_SPECIFIER: string = "nish:net"
@@ -155,6 +159,27 @@ function mathImport(out: string, outputs: string[], modules: ModuleUnit[], names
   callee +7:24 braceList -> @braceList
   callee +7:50 relativeSpecifier -> @relativeSpecifier
   callee +11:3 noMathModule -> @noMathModule
+function temporalImport(out: string, outputs: string[], unit: ModuleUnit, program: CheckedProgram, json: boolean): string -> @temporalImport
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via noTemporalModule
+  escaping: json out
+  calls: StringMap.get nish_str_concat noTemporalModule relativeSpecifier usesTemporalGlobal
+  pointer outputs: size=0 writesThrough=true captured=false
+  pointer unit: size=96 writesThrough=false captured=false
+  pointer program: size=928 writesThrough=false captured=false passedTo=usesTemporalGlobal#0
+  stackSites=0 stackLocals=0
+  callee +0:8 usesTemporalGlobal -> @usesTemporalGlobal
+  local +3:9 target: i32 (const)
+  callee +3:18 StringMap.get -> @StringMap.get
+  callee +5:5 noTemporalModule -> @noTemporalModule
+  callee +8:50 relativeSpecifier -> @relativeSpecifier
+function noTemporalModule(json: boolean): void -> @noTemporalModule
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_exit
+  escaping: json
+  calls: internalErrorFor nish_exit
+  stackSites=0 stackLocals=0
+  callee +0:5 internalErrorFor -> @internalErrorFor
 function noMathModule(json: boolean): void -> @noMathModule
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
@@ -209,7 +234,7 @@ function emitTypeScript(compilation: Compilation): EmittedProgram -> @emitTypeSc
 function emitModules(compilation: Compilation): EmittedProgram -> @emitModules
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via storageLayouts
-  calls: CheckContext.compatAllows Compilation.entry Compilation.isUnusedArrayModule DiagnosticSink.report DiagnosticSink.reportPortability Edit.constructor EmittedFile.constructor EmittedProgram.constructor StringMap.get StringSet.size Walk.constructor Walk.refuse applyModuleEdits commonDirectory dirname emitModule hasAsync holds importOffset isBuiltinSpecifier isModule joinPath launcher mathImport nish_alloc_struct nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq normalizePath outputPathOf relativeSpecifier resolvePath runtimeImport scriptMain storageFileText storageImport storageLayouts
+  calls: CheckContext.compatAllows Compilation.entry Compilation.isUnusedArrayModule DiagnosticSink.report DiagnosticSink.reportPortability Edit.constructor EmittedFile.constructor EmittedProgram.constructor StringMap.get StringSet.size Walk.constructor Walk.refuse applyModuleEdits commonDirectory dirname emitModule hasAsync holds importOffset isBuiltinSpecifier isModule joinPath launcher mathImport nish_alloc_struct nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq normalizePath outputPathOf relativeSpecifier resolvePath runtimeImport scriptMain storageFileText storageImport storageLayouts temporalImport usesTemporalGlobal
   pointer compilation: size=264 writesThrough=false captured=false passedTo=Compilation.entry#0 Compilation.isUnusedArrayModule#0 storageLayouts#0
   stackSites=3 stackLocals=2
   local +0:9 result: EmittedProgram (const)
@@ -269,25 +294,27 @@ function emitModules(compilation: Compilation): EmittedProgram -> @emitModules
   callee +139:7 StringSet.size -> @StringSet.size
   callee +140:7 StringSet.size -> @StringSet.size
   callee +141:7 StringSet.size -> @StringSet.size
-  callee +142:8 isModule -> @isModule
-  local +143:11 header: string (const)
-  callee +144:7 runtimeImport -> @runtimeImport
+  callee +142:8 usesTemporalGlobal -> @usesTemporalGlobal
+  callee +143:8 isModule -> @isModule
+  local +144:11 header: string (const)
   callee +145:7 runtimeImport -> @runtimeImport
-  callee +146:7 mathImport -> @mathImport
-  local +151:13 at: i32 (const)
-  callee +151:18 importOffset -> @importOffset
-  local +154:13 ordered: Edit[] (const)
-  local +155:11 placed: boolean (let)
-  local +156:18 edit: Edit (const)
-  callee +158:24 new Edit -> @Edit.constructor
-  callee +164:22 new Edit -> @Edit.constructor
-  local +168:11 text: string (const)
-  callee +168:18 applyModuleEdits -> @applyModuleEdits
-  callee +173:23 new EmittedFile -> @EmittedFile.constructor
-  local +179:7 entryOut: string (let)
-  local +180:7 script: boolean (let)
-  callee +185:16 scriptMain -> @scriptMain
-  callee +189:21 new EmittedFile -> @EmittedFile.constructor
-  callee +189:49 launcher -> @launcher
-  callee +191:23 new EmittedFile -> @EmittedFile.constructor
-  callee +191:53 storageFileText -> @storageFileText
+  callee +146:7 runtimeImport -> @runtimeImport
+  callee +147:7 mathImport -> @mathImport
+  callee +148:7 temporalImport -> @temporalImport
+  local +153:13 at: i32 (const)
+  callee +153:18 importOffset -> @importOffset
+  local +156:13 ordered: Edit[] (const)
+  local +157:11 placed: boolean (let)
+  local +158:18 edit: Edit (const)
+  callee +160:24 new Edit -> @Edit.constructor
+  callee +166:22 new Edit -> @Edit.constructor
+  local +170:11 text: string (const)
+  callee +170:18 applyModuleEdits -> @applyModuleEdits
+  callee +175:23 new EmittedFile -> @EmittedFile.constructor
+  local +181:7 entryOut: string (let)
+  local +182:7 script: boolean (let)
+  callee +187:16 scriptMain -> @scriptMain
+  callee +191:21 new EmittedFile -> @EmittedFile.constructor
+  callee +191:49 launcher -> @launcher
+  callee +193:23 new EmittedFile -> @EmittedFile.constructor
+  callee +193:53 storageFileText -> @storageFileText
