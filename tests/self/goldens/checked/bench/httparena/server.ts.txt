@@ -438,14 +438,14 @@ function arenaMain<(worker, port, h2cPort, tlsPort) => ..., (worker, server) => 
   local +57:9 db: ArenaDb (const)
   callee +57:14 new ArenaDb -> @ArenaDb.constructor
   local +58:9 h2cSlots: i32 (const)
-  local +59:9 tlsSlots: i32 (const)
-  local +61:7 h1Slots: i32 (let)
-  callee +61:22 arenaSlots -> @arenaSlots
-  local +65:9 server: ArenaServer (const)
-  callee +65:18 new ArenaServer -> @ArenaServer.constructor
-  callee +73:5 arenaDataset -> @arenaDataset
-  callee +76:3 HttpServer.watch -> @nish.HttpServer.watch
-  callee +77:3 (worker, port, h2cPort, tlsPort) => ... -> @nish_main$arrow0
-  callee +78:10 ArenaServer.turn -> @ArenaServer.turn
-  callee +81:3 (worker, server) => ... -> @nish_main$arrow1
-  callee +83:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +60:7 tlsSlots: i32 (let)
+  local +65:7 h1Slots: i32 (let)
+  callee +65:22 arenaSlots -> @arenaSlots
+  local +69:9 server: ArenaServer (const)
+  callee +69:18 new ArenaServer -> @ArenaServer.constructor
+  callee +77:5 arenaDataset -> @arenaDataset
+  callee +80:3 HttpServer.watch -> @nish.HttpServer.watch
+  callee +81:3 (worker, port, h2cPort, tlsPort) => ... -> @nish_main$arrow0
+  callee +82:10 ArenaServer.turn -> @ArenaServer.turn
+  callee +85:3 (worker, server) => ... -> @nish_main$arrow1
+  callee +87:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
