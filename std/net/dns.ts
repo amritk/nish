@@ -592,6 +592,9 @@ const dnsClientReadDatagrams = (c: DnsClient, q: i32, fd: i32, nowNanos: i64): v
     if (q < 0 || q >= toI32(fds.length) || fds[q] !== fd) {
       return
     }
+    if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {
+      return // never taken: `c.buf` is allocated at `DNS_UDP_MAX_REPLY` and never replaced
+    }
     const n: i32 = udpRecvFrom(fd, c.buf, 0, DNS_UDP_MAX_REPLY, c.from, c.recvMeta)
     if (n < 0) {
       return
@@ -675,6 +678,10 @@ const dnsClientReadStream = (c: DnsClient, q: i32, fd: i32, hungUp: boolean, now
       return // never taken: `ready` bounds `q` by the per-query arrays
     }
     if (fds[q] !== fd || fdState[q] !== DNS_FD_TCP_READ) {
+      return
+    }
+    if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {
+      dnsClientFail(c, q, nowNanos) // never taken: `c.buf` is allocated at `DNS_UDP_MAX_REPLY`
       return
     }
     const n: i32 = netRead(fd, c.buf, 0, DNS_UDP_MAX_REPLY)
