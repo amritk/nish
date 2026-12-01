@@ -4,6 +4,7 @@
 
 ```ts
 import {
+  ComputePipeline,
   GPU_BLEND_ALPHA,
   GPU_BLEND_NONE,
   GPU_MAX_ATTRIBUTES,
@@ -19,12 +20,19 @@ import {
   RenderPipeline,
   RenderPipelineBuilder,
   ShaderModule,
+  createComputePipeline,
   createRenderPipeline,
   createShaderModule,
 } from "nish/gpu/pipeline";
 ```
 
 <scalar-grid cols="2">
+
+<scalar-card title="create​Compute​Pipeline" icon="phosphor/regular/function" href="#createcomputepipeline">
+
+Builds a compute pipeline from the `@compute` function `entry` in `shader`.
+
+</scalar-card>
 
 <scalar-card title="create​Render​Pipeline" icon="phosphor/regular/function" href="#createrenderpipeline">
 
@@ -35,6 +43,12 @@ Builds a render pipeline from `shader` as `b` describes it, drawing into `gpu`'s
 <scalar-card title="create​Shader​Module" icon="phosphor/regular/function" href="#createshadermodule">
 
 Compiles a WGSL module on `gpu`'s device.
+
+</scalar-card>
+
+<scalar-card title="Compute​Pipeline" icon="phosphor/regular/cube" href="#computepipeline">
+
+A compute pipeline: one `@compute` entry point of a shader module, with the layout the device reads from it.
 
 </scalar-card>
 
@@ -59,6 +73,43 @@ A WGSL module compiled on a device.
 </scalar-grid>
 
 ## Functions
+
+### createComputePipeline
+
+Builds a compute pipeline from the `@compute` function `entry` in `shader`.
+
+```ts
+const createComputePipeline: (
+  gpu: GpuContext,
+  shader: ShaderModule,
+  entry: string,
+) => Result<ComputePipeline, GpuError>
+```
+
+<scalar-field name="gpu" type="GpuContext" required>
+
+the context whose device builds it
+
+</scalar-field>
+
+<scalar-field name="shader" type="ShaderModule" required>
+
+the module its entry point is in
+
+</scalar-field>
+
+<scalar-field name="entry" type="string" required>
+
+the `@compute` function's name
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;ComputePipeline, GpuError&gt;">
+
+the pipeline, or an Err for a lost device, a module that did not
+compile or an entry name that is empty or holds a NUL byte
+
+</scalar-field>
 
 ### createRenderPipeline
 
@@ -128,6 +179,22 @@ the module, or an Err for a lost device or a NUL in the text
 </scalar-field>
 
 ## Classes
+
+### ComputePipeline
+
+A compute pipeline: one `@compute` entry point of a shader module, with the
+layout the device reads from it. Open one with `createComputePipeline` and
+`using`, after the context and the module.
+
+```ts
+class ComputePipeline
+```
+
+| Member | |
+| --- | --- |
+| `new ComputePipeline(gpu: GpuContext, shader: ShaderModule, entry: string)` | Builds the pipeline from `entry` in `shader` on `gpu`'s device. `createComputePipeline` calls it once it has checked the name. |
+| `[Symbol.dispose](): void` | Releases the pipeline: what `using` calls when the block ends. |
+| `ready(): boolean` | Whether the device gave it a pipeline. |
 
 ### RenderPipeline
 

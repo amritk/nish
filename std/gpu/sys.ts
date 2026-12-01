@@ -54,6 +54,12 @@ export declare class NishGfxTexture {}
 /** A texture sampler: its filter, clamped to the texture's edge. */
 export declare class NishGfxSampler {}
 
+/** A compute pipeline: one WGSL entry point and the layout derived from it. */
+export declare class NishGfxComputePipeline {}
+
+/** A compute pass being recorded on an encoder. */
+export declare class NishGfxComputePass {}
+
 /** One input or window event. Fields a kind does not use are zero. */
 declare class NishGfxEvent {
   kind: u32
@@ -143,6 +149,18 @@ export const NISHGFX_FILTER_NEAREST: i32 = 0
 export const NISHGFX_FILTER_LINEAR: i32 = 1
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 export const NISHGFX_TEXTURE_MAX: i32 = 16384
+/** nishgfx_buffer_read: a null device, buffer or dst. */
+export const NISHGFX_READ_NULL: i32 = -1
+/** nishgfx_buffer_read: the map failed or the device is lost (an error is queued). */
+export const NISHGFX_READ_FAILED: i32 = -2
+/** nishgfx_buffer_read: offset or bytes is not a multiple of 4, or bytes is 0. */
+export const NISHGFX_READ_ALIGN: i32 = -3
+/** nishgfx_buffer_read: offset + bytes runs past the buffer's size. */
+export const NISHGFX_READ_PAST_BUFFER: i32 = -4
+/** nishgfx_buffer_read: bytes is more than dst holds. */
+export const NISHGFX_READ_PAST_DST: i32 = -5
+/** nishgfx_buffer_read: the buffer was made without WGPUBufferUsage_CopySrc (0x04). */
+export const NISHGFX_READ_NOT_COPY_SRC: i32 = -6
 
 /**
  * A WebGPU instance.
@@ -795,6 +813,100 @@ export declare function nishgfx_offscreen_view(offscreen: NishGfxOffscreen): Nis
  * map fails (an error is queued on the device)
  */
 export declare function nishgfx_offscreen_read(offscreen: NishGfxOffscreen, dst: u8[], cap: u64): i32
+/**
+ * A compute pipeline running `entry` of `shader`, with the bind group layout
+ * derived from the shader ("auto").
+ *
+ * @param device the device it lives on
+ * @param shader the module holding the entry point
+ * @param entry the `@compute` entry point's name
+ * @returns the pipeline, or null for a null argument or when the device
+ * answers none; a pipeline the device refuses is reported through the
+ * device's error ring
+ */
+export declare function nishgfx_compute_pipeline_create(device: NishGfxDevice, shader: NishGfxShader, entry: string): NishGfxComputePipeline | null
+/**
+ * Release a compute pipeline.
+ *
+ * @param pipeline the pipeline to release
+ */
+export declare function nishgfx_compute_pipeline_release(pipeline: NishGfxComputePipeline): void
+/**
+ * A bind group over group `index` of a compute pipeline's layout, filled by
+ * `nishgfx_bind_group_buffer` and released with `nishgfx_bind_group_release`.
+ *
+ * @param device the device it lives on
+ * @param pipeline the compute pipeline whose layout it follows
+ * @param index the group's index, 0 to 3
+ * @returns the group, or null for a null argument
+ */
+export declare function nishgfx_bind_group_new_compute(device: NishGfxDevice, pipeline: NishGfxComputePipeline, index: u32): NishGfxBindGroup | null
+/**
+ * Begin a compute pass on `encoder`.
+ *
+ * @param encoder the encoder recording the pass
+ * @returns the pass, or null for a null encoder
+ */
+export declare function nishgfx_compute_pass_begin(encoder: NishGfxEncoder): NishGfxComputePass | null
+/**
+ * Set the pipeline the pass's dispatches run.
+ *
+ * @param pass the pass
+ * @param pipeline the compute pipeline
+ */
+export declare function nishgfx_compute_pass_set_pipeline(pass: NishGfxComputePass, pipeline: NishGfxComputePipeline): void
+/**
+ * Bind `group` at `index` for the pass's dispatches; a null group is ignored.
+ *
+ * @param pass the pass
+ * @param index the group's index, 0 to 3
+ * @param group the group
+ */
+export declare function nishgfx_compute_pass_set_bind_group(pass: NishGfxComputePass, index: u32, group: NishGfxBindGroup | null): void
+/**
+ * Dispatch x * y * z workgroups of the pass's pipeline.
+ *
+ * @param pass the pass
+ * @param x workgroups along x
+ * @param y workgroups along y
+ * @param z workgroups along z
+ */
+export declare function nishgfx_compute_pass_dispatch(pass: NishGfxComputePass, x: u32, y: u32, z: u32): void
+/**
+ * End the pass and free it.
+ *
+ * @param pass the pass, freed by this call
+ */
+export declare function nishgfx_compute_pass_end(pass: NishGfxComputePass): void
+/**
+ * Copy `bytes` of `buffer` from `offset` into dst: through a map-read staging
+ * buffer, waiting for the map with the shim's bounded event loop. Refuses
+ * before any GPU work when the range runs past the buffer or past dst.
+ *
+ * @param device the device the buffer lives on
+ * @param buffer the buffer to read, made with WGPUBufferUsage_CopySrc
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param dst the memory the bytes are copied into
+ * @param cap the bytes dst holds
+ * @param bytes how many bytes to copy, a positive multiple of 4
+ * @returns 0; NISHGFX_READ_NULL, _ALIGN, _PAST_BUFFER, _PAST_DST or
+ * _NOT_COPY_SRC (dst untouched); NISHGFX_READ_FAILED when the map fails
+ */
+export declare function nishgfx_buffer_read(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, dst: u8[], cap: u64, bytes: u64): i32
+/**
+ * Copy `count` f32 values of `buffer` from `offset` into dst, as
+ * `nishgfx_buffer_read` copies count * 4 bytes.
+ *
+ * @param device the device the buffer lives on
+ * @param buffer the buffer to read, made with WGPUBufferUsage_CopySrc
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param dst the values are copied into
+ * @param cap the values dst holds
+ * @param count how many values to copy, at least 1
+ * @returns 0, or a NISHGFX_READ_ code as `nishgfx_buffer_read` answers;
+ * _PAST_DST when count > cap
+ */
+export declare function nishgfx_buffer_read_f32(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, dst: f32[], cap: u64, count: u64): i32
 
 /* Not bound:
  *   NISH_GFX_H: an empty macro

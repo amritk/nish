@@ -8,7 +8,7 @@
 // context, which WebGPU requires.
 //
 // `readCanvas` is the export later stages import. Run as a script,
-// `node tests/gfx/chromium.js <dir> [entry | --gfx]` prints its answer as JSON, so a
+// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx]` prints its answer as JSON, so a
 // synchronous check in tests/gfx/checks/ can spawn it.
 import fs from "node:fs"
 import http from "node:http"
@@ -128,7 +128,7 @@ const readFrameSource = `const readFrame = async ({ texture, format, device }) =
  * so the host functions run over Chromium's own device, queue and objects;
  * only the canvas, its context and its presentation are stand-ins.
  */
-const pageOf = (entry, side) => `<!doctype html>
+const pageOf = (entry, side, after) => `<!doctype html>
 <meta charset="utf-8">
 <script type="module">
 import { runGpu } from "/runtime/page-gpu.mjs";
@@ -138,12 +138,12 @@ ${readFrameSource}
 window.__done = (async () => {
   const { canvas, frame } = standIn(${side});
   const bytes = await (await fetch("/app/main.wasm")).arrayBuffer();
-  const run = await runGpu(load, bytes, { canvas, entry: ${JSON.stringify(entry)} });
+  const run = await runGpu(load, bytes, { canvas, entry: ${JSON.stringify(entry)}${after === null ? "" : `, after: ${JSON.stringify(after)}`} });
   const errors = run.host.errors.entries.map((e) => ({ kind: e.kind, message: e.message }));
   const adapter = run.device !== null;
   const read = frame.texture === null ? { width: 0, height: 0, pixels: [] } : await readFrame(frame);
   run.close();
-  return { result: run.result, adapter, label: canvas.label, format: frame.format, ...read, errors };
+  return { result: run.result, answered: run.answered, adapter, label: canvas.label, format: frame.format, ...read, errors };
 })().catch((error) => ({ error: String((error && error.stack) || error) }));
 </script>
 `
@@ -263,7 +263,8 @@ const connect = async (url) => {
  * Runs `dir/main.wasm` (over the loader `dir/main.mjs` that `nish
  * --emit-dts` wrote) on a `side` x `side` canvas in headless Chromium, calls
  * `entry` through runtime/page-gpu.mjs's `runGpu`, and reads the frame
- * back. Answers `{ result, adapter, label, format, width, height, pixels, errors }`
+ * back; with `after`, `runGpu` calls that export once every read it started
+ * has landed and `answered` is its answer. Answers `{ result, answered, adapter, label, format, width, height, pixels, errors }`
  * (pixels as RGBA bytes, row by row), `{ skip }` when no Chromium is
  * installed, or `{ error }`. With `page` "gfx" it starts the module as a
  * `nish/gfx` game through runtime/page-gfx.mjs instead, waits for `frames`
@@ -273,6 +274,7 @@ const connect = async (url) => {
 export const readCanvas = async ({
   dir,
   entry = "run",
+  after = null,
   side = 32,
   page = "gpu",
   frames = 3,
@@ -283,7 +285,7 @@ export const readCanvas = async ({
     return { skip: "no Chromium found (NISH_CHROMIUM, google-chrome or chromium)" }
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "nish-chromium-"))
-  const { server, origin } = await serve(dir, page === "gfx" ? gfxPageOf(frames) : pageOf(entry, side))
+  const { server, origin } = await serve(dir, page === "gfx" ? gfxPageOf(frames) : pageOf(entry, side, after))
   const browser = spawn(
     chromium,
     [
@@ -366,12 +368,12 @@ export const readCanvas = async ({
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [dir, entry = "run"] = process.argv.slice(2)
+  const [dir, entry = "run", flag, after] = process.argv.slice(2)
   // `<dir> --gfx` starts the module as a nish/gfx game through runtime/page-gfx.mjs.
   const answer =
     entry === "--gfx"
       ? await readCanvas({ dir: path.resolve(dir), page: "gfx" })
-      : await readCanvas({ dir: path.resolve(dir), entry })
+      : await readCanvas({ dir: path.resolve(dir), entry, after: flag === "--after" ? after : null })
   // Exit once the answer is flushed: a piped stdout is written asynchronously,
   // and a frame's pixels are megabytes of it.
   process.stdout.write(`${JSON.stringify(answer)}\n`, () => process.exit(0))
