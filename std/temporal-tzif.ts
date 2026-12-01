@@ -670,6 +670,11 @@ export class TzifZone {
     const n: integer<0, 1048576> = tzifCount(this.times)
     for (let i: i32 = tzifCountUpTo(this.times, at); i < n; i += 1) {
       const when: i64 = tzifAt(this.times, i)
+      // `changesAt` clamps, so a transition past the range would answer for
+      // the one at its end: no change after `at` is in range.
+      if (when > TZIF_MAX_SECOND) {
+        return at
+      }
       if (this.changesAt(when)) {
         return when
       }
@@ -852,7 +857,7 @@ class TzifHeader {
  */
 const tzifReadHeader = (b: u8[], at: i32, timeSize: integer<4, 8>): TzifHeader | null => {
   const n: i32 = toI32(b.length)
-  if (at < 0 || at > 1048576 || n < 0 || n > 1048576 || at + 44 > n) {
+  if (at < 0 || at > 1048576 || n < 0 || at + 44 > n) {
     return null
   }
   if (tzifByte(b, at) !== 84 || tzifByte(b, at + 1) !== 90 || tzifByte(b, at + 2) !== 105) {

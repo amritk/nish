@@ -796,7 +796,7 @@ const STD_COUNTED = [
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
     name: "temporal-tzif",
-    what: "tzifParse of three zic-built zones and an edited file, and each zone's offsets, transitions and candidates",
+    what: "tzifParse of three zic builds of two zones and an edited file, and each zone's offsets, transitions and candidates",
   },
 ]
 

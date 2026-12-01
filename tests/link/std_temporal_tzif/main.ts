@@ -74,6 +74,67 @@ const zoneLines = (name: string, z: TzifZone): string[] => {
   return out
 }
 
+/** Pushes `v`, at least 0, to `out` as four big-endian bytes. */
+const pushU32 = (out: u8[], v: i32): void => {
+  out.push(toU8((v >> 24) & 255))
+  out.push(toU8((v >> 16) & 255))
+  out.push(toU8((v >> 8) & 255))
+  out.push(toU8(v & 255))
+}
+
+/** A version 2 header with the counts isut, isstd, leap, time, type and chars. */
+const pushHeader = (out: u8[], counts: readonly i32[]): void => {
+  out.push(84)
+  out.push(90)
+  out.push(105)
+  out.push(102)
+  out.push(50)
+  for (let i: i32 = 0; i < 15; i += 1) {
+    out.push(0)
+  }
+  for (const c of counts) {
+    pushU32(out, c)
+  }
+}
+
+/** The transition count and padding that make `capFile(0)` exactly `TZIF_MAX_BYTES` long. */
+const CAP_TIMES: i32 = 116495
+const CAP_PAD: i32 = 7
+
+/**
+ * A valid version 2 file of UTC, `TZIF_MAX_BYTES + extra` bytes long: 116,495
+ * transitions that keep the offset, and designations padded with NULs.
+ */
+const capFile = (extra: i32): u8[] => {
+  const out: u8[] = []
+  pushHeader(out, [0, 0, 0, 0, 1, 4])
+  for (const c of [0, 0, 0, 0, 0, 0, 85, 84, 67, 0]) {
+    out.push(toU8(c))
+  }
+  pushHeader(out, [0, 0, 0, CAP_TIMES, 1, 4 + CAP_PAD + extra])
+  for (let i: i32 = 0; i < CAP_TIMES; i += 1) {
+    pushU32(out, 0)
+    pushU32(out, i * 60)
+  }
+  for (let i: i32 = 0; i < CAP_TIMES; i += 1) {
+    out.push(0)
+  }
+  for (const c of [0, 0, 0, 0, 0, 0, 85, 84, 67, 0]) {
+    out.push(toU8(c))
+  }
+  for (let i: i32 = 0; i < CAP_PAD + extra; i += 1) {
+    out.push(0)
+  }
+  for (const c of [10, 85, 84, 67, 48, 10]) {
+    out.push(toU8(c))
+  }
+  return out
+}
+
+/** A version 2 file whose offset changes at 8640000000000, Temporal's last instant, and back 100 s later. */
+const EDGE: string =
+  "545a69663200000000000000000000000000000000000000000000000000000000000000000000010000000400000000000055544300545a696632000000000000000000000000000000000000000000000000000000000000020000000200000004000007dba8218000000007dba8218064010000000000000000000e100000555443000a0a"
+
 export const main = (): i32 => {
   let fat: string[] = []
   for (const f of tzifFixtures()) {
@@ -103,10 +164,17 @@ export const main = (): i32 => {
     console.log(`path [${id}]: ${ok ? "ok" : path === null ? "refused" : `wrong path ${path}`}`)
   }
   console.log(`load ../etc/passwd: ${tzifLoad("../etc/passwd") === null ? "null" : "a zone"}`)
-  const big: u8[] = []
-  for (let i: i32 = 0; i <= TZIF_MAX_BYTES; i += 1) {
-    big.push(0)
+  const exact: u8[] = capFile(0)
+  const length: string = toI32(exact.length) === TZIF_MAX_BYTES ? "TZIF_MAX_BYTES" : `${exact.length}`
+  console.log(`at the cap (${length} bytes): ${tzifParse(exact) === null ? "null" : "a zone"}`)
+  // Changes at Temporal's last instant and 100 s past it: the second is out of range.
+  const edge: TzifZone | null = tzifParse(unhex(EDGE))
+  if (edge !== null) {
+    const end: i64 = 8640000000000
+    console.log(`past the range: next after 8640000000000 = ${edge.nextTransition(end)}, after 8639999999999 = ${edge.nextTransition(end - 1)}`)
+  } else {
+    console.log("past the range: refused")
   }
-  console.log(`oversize: ${tzifParse(big) === null ? "null" : "a zone"}`)
+  console.log(`oversize: ${tzifParse(capFile(1)) === null ? "null" : "a zone"}`)
   return 0
 }

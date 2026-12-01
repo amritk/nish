@@ -42,6 +42,20 @@ const probe = (z: TzifZone, t: i64): void => {
   if (prev < t && (!z.changesAt(prev) || z.offsetAt(prev) !== here)) {
     panic("tzif: previousTransition answered an instant that is not the last change")
   }
+  // Each answers from the other's: a change skipped between `t` and either
+  // answer is found by the other walk, which starts on its far side.
+  if (next > t) {
+    const back: i64 = z.previousTransition(next - 1)
+    if (back !== prev && !(back === next - 1 && prev === t && !z.changesAt(t) && !z.changesAt(back))) {
+      panic("tzif: a change between an instant and its nextTransition")
+    }
+  }
+  if (prev < t) {
+    const fwd: i64 = z.nextTransition(prev)
+    if (next > t ? fwd !== next : fwd !== prev) {
+      panic("tzif: a change between an instant's previousTransition and the instant")
+    }
+  }
   const local: i64 = t + here
   let last: i64 = 0
   let first: boolean = true

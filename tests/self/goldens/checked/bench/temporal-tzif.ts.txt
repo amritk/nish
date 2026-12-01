@@ -446,13 +446,13 @@ function TzifZone.nextTransition(this: TzifZone, t: i64): i64 -> @nish.TzifZone.
   callee +2:23 tzifCountUpTo -> @nish.tzifCountUpTo
   local +3:13 when: i64 (const)
   callee +3:25 tzifAt -> @nish.tzifAt
-  callee +4:11 TzifZone.changesAt -> @nish.TzifZone.changesAt
-  local +8:11 rule: TzifRule | null (const)
-  local +12:11 last: i64 (const)
-  callee +12:31 tzifAt -> @nish.tzifAt
-  local +13:11 from: i64 (const)
-  local +14:11 next: i64 (const)
-  callee +14:23 tzifRuleChange -> @nish.tzifRuleChange
+  callee +9:11 TzifZone.changesAt -> @nish.TzifZone.changesAt
+  local +13:11 rule: TzifRule | null (const)
+  local +17:11 last: i64 (const)
+  callee +17:31 tzifAt -> @nish.tzifAt
+  local +18:11 from: i64 (const)
+  local +19:11 next: i64 (const)
+  callee +19:23 tzifRuleChange -> @nish.tzifRuleChange
 function TzifZone.previousTransition(this: TzifZone, t: i64): i64 -> @nish.TzifZone.previousTransition [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t

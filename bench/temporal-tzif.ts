@@ -4,8 +4,8 @@
 // tests/link/std_temporal_tzif's Test/North and Test/South), refuse a copy
 // with its magic edited, and ask each zone for its offset, its next and
 // previous transitions and the candidate offsets of a wall-clock time at 256
-// instants from 1900 to 2100, half inside the transitions and half under the
-// footer's rule. A fix to the reader's header, block or footer checks, or to
+// instants from 1900 to 2100, those inside each file's transitions and those
+// past them under the footer's rule. A fix to the reader's header, block or footer checks, or to
 // the rule's arithmetic, shows here as a count that holds or falls. It prints
 // a wrapped sum of the answers, a checksum.
 import { TzifZone, tzifParse } from "nish/temporal-tzif"
