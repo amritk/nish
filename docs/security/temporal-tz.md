@@ -85,7 +85,7 @@ builds giving the same answers (`tests/link/std_temporal_tzif/regen.mjs` writes
 | A zone id names a file under the zoneinfo directory only: it is 1 to 255 bytes of `A-Z a-z 0-9 _ + - . /`, neither starts nor ends with `/`, and has no empty, `.` or `..` component. | `std/temporal-tzif-load.ts:49` | the 29 `path […]` lines, among them `path [../etc/passwd]: refused`, `path [America/../../etc/passwd]: refused` and `path [/etc/passwd]: refused`, `load ../etc/passwd: null` and `load ../zoneinfo/UTC: null`; the directory's own `UTC` loads (`load UTC: a zone, offset 0`) |
 | No transition answers past Temporal's range: `nextTransition` stops at the first one after it. | `:690` | `past the range: next after 8640000000000 = 8640000000000, after 8639999999999 = 8640000000000` |
 | The module holds no panic site. | the whole file | "std-panics: no std/ module gains its first panic site" and "std-panics: under --link, no std/ module gains its first panic site" |
-| A parsed zone keeps its promises: every offset is in range, `nextTransition` and `previousTransition` answer the nearest instant where the offset changes, and each of `candidates`'s offsets `o` has `offsetAt(local - o) === o`, at rising instants. | `:657`–`:744` | the `tzif` fuzz target's checks (below), replayed by "fuzz: tzif builds and replays its corpus and regressions without a crash"; on the fixtures, the link case's transition lines against zdump |
+| A parsed zone keeps its promises: every offset is in range, `nextTransition` and `previousTransition` answer the nearest instant where the offset changes, and `candidates` answers at most one more offset than the zone has transitions in `[local - 93600, local + 93600]`, each `o` with `offsetAt(local - o) === o`, at strictly rising instants `local - o`. | `:657`–`:744` | the `tzif` fuzz target's checks (below), replayed by "fuzz: tzif builds and replays its corpus and regressions without a crash"; on the fixtures, the link case's transition lines against zdump |
 
 ## Fuzzing
 
@@ -93,15 +93,22 @@ Fuzzed by `tests/fuzz/targets/tzif.ts`.
 
 | Target | What it drives | Executions |
 | --- | --- | ---: |
-| `tzif` | `tzifParse` over the whole input as one file; on a zone, `offsetAt`, `changesAt`, `nextTransition`, `previousTransition` and `candidates` at the first four transitions, the instant before each, the last, and an instant the input's last eight bytes spell, each held to the promises above, and cross-checked: no change lies between an instant and its `nextTransition`, or between its `previousTransition` and it | 11,328,025 |
+| `tzif` | `tzifParse` over the whole input as one file; on a zone, `offsetAt`, `changesAt`, `nextTransition`, `previousTransition` and `candidates` at the first four transitions, the instant before each, the last, an instant the input's last eight bytes spell, and, under a footer rule, 1, 3, 9 and 27 years past the last transition and the rule's first two changes after it with the second either side of each, each held to the promises above, and cross-checked: no change lies between an instant and its `nextTransition`, or between its `previousTransition` and it, and `candidates` answers no more than one plus the transitions in its 52-hour window | 9,881,438 |
 
-The target ran for 120 seconds (`build/fuzz/bin/tzif -max_total_time=120
--seed=7` over a scratch copy of its corpus and regressions, one libFuzzer
-process in the session that wrote this record) from its 18-file seed corpus in
+The target ran for 120 seconds (`build/fuzz/bin/tzif -timeout=1
+-rss_limit_mb=2048 -max_total_time=120 -seed=7 -print_final_stats=1` over a
+scratch copy of its corpus and regressions, one libFuzzer process in the
+session that wrote this record) from its 41-file seed corpus in
 `tests/fuzz/corpus/tzif/` and its regression, built by `bash scripts/fuzz.sh
---build tzif` with `-fsanitize=fuzzer,address,undefined`. An earlier run found
+--build tzif` with `-fsanitize=fuzzer,address,undefined`. The corpus has a
+seed cut inside each field of the version 1 and version 2 headers, a count
+past the file's end, a transition type index past `typecnt`, a 64 KiB footer,
+a month 13 rule and a version 3 rule at hour 168; the 64 KiB seed raises
+libFuzzer's default `-max_len` to 65,671 bytes. It went from `cov: 337 ft: 718`
+at start to `cov: 423 ft: 1491` (332 inputs) at the end. An earlier run found
 TZ-1, and a 300-second run after its fix, before the cross-checks were added,
-made 27,864,817 executions with no crash. This run, with the cross-checks,
+made 27,864,817 executions with no crash; a 120-second run with them and
+without the rule probes and the `candidates` bound made 11,328,025. This run
 found **no** crash, sanitizer report, timeout or OOM.
 The weekly `fuzz.yml` campaign picks the target up from
 `tests/fuzz/targets/`; it has not run on it yet.

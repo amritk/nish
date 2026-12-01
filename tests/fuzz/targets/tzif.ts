@@ -4,13 +4,15 @@
 //
 // The whole input is one TZif file, with no framing: a seed is a file as zic
 // writes it. A file that parses is held to what the reader promises, at its
-// first four transitions, its last, and the instant its last eight bytes
-// spell, each kept within 2^42 seconds of the epoch, inside the range the
-// reader clamps to: every offset is inside RFC 9636's (-25 h, 26 h);
-// `nextTransition` and `previousTransition` answer an instant where the offset
-// changes, with the offset constant between it and the probe; and each of
-// `candidates`'s offsets `o` has `offsetAt(local - o) === o`, at instants
-// that rise.
+// first four transitions, its last, the instant its last eight bytes spell,
+// and instants its footer rule decides (whole years past the last transition,
+// and the rule's first two changes there with a second either side), each
+// kept within 2^42 seconds of the epoch, inside the range the reader clamps
+// to: every offset is inside RFC 9636's (-25 h, 26 h); `nextTransition` and
+// `previousTransition` answer an instant where the offset changes, with the
+// offset constant between it and the probe; and `candidates` answers at most
+// one more offset than the zone has transitions within 26 h of the wall time,
+// each `o` with `offsetAt(local - o) === o`, at instants that rise strictly.
 import { TzifZone, tzifParse } from "nish/temporal-tzif"
 
 /** Panics unless `o` is inside the offsets RFC 9636 §3.2 allows. */
@@ -45,8 +47,15 @@ const probe = (z: TzifZone, t: i64): void => {
   // Each answers from the other's: a change skipped between `t` and either
   // answer is found by the other walk, which starts on its far side.
   if (next > t) {
+    // `previousTransition(x)` answers `x` itself both for a change at `x` and
+    // for "no change at or before `x`", so the two walks differ in value and
+    // agree in meaning only when both say "none": `prev` is `t`, `back` is
+    // `next - 1`, and the offset changes at neither. Then no change lies at or
+    // before `next - 1`, which is what `prev` said of `t`. An answer that is a
+    // real change has `changesAt` true, and the two must then be equal.
     const back: i64 = z.previousTransition(next - 1)
-    if (back !== prev && !(back === next - 1 && prev === t && !z.changesAt(t) && !z.changesAt(back))) {
+    const bothNone: boolean = back === next - 1 && prev === t && !z.changesAt(t) && !z.changesAt(back)
+    if (back !== prev && !bothNone) {
       panic("tzif: a change between an instant and its nextTransition")
     }
   }
@@ -57,18 +66,62 @@ const probe = (z: TzifZone, t: i64): void => {
     }
   }
   const local: i64 = t + here
+  const found: i64[] = z.candidates(local)
+  if (toI64(found.length) > windowTransitions(z, local - 93600, local + 93600) + 1) {
+    panic("tzif: more candidates than one plus the transitions in [local - 93600, local + 93600]")
+  }
   let last: i64 = 0
   let first: boolean = true
-  for (const o of z.candidates(local)) {
+  for (const o of found) {
     inRange(o)
     if (z.offsetAt(local - o) !== o) {
       panic("tzif: a candidate offset the zone does not have at its instant")
     }
     if (!first && local - o <= last) {
-      panic("tzif: candidates out of instant order")
+      panic("tzif: candidate instants local - o that do not rise strictly")
     }
     last = local - o
     first = false
+  }
+}
+
+/**
+ * How many transitions the zone has in `[lo, hi]`: the file's own, counted
+ * from `times` whether or not the offset changes at them, and the footer
+ * rule's changes after the last of them, walked with `nextTransition`.
+ */
+const windowTransitions = (z: TzifZone, lo: i64, hi: i64): i64 => {
+  let count: i64 = toI64(z.countUpTo(hi) - z.countUpTo(lo - 1))
+  const n: i32 = toI32(z.times.length)
+  let at: i64 = n > 0 && z.times[n - 1] > lo ? z.times[n - 1] : lo
+  let next: i64 = z.nextTransition(at)
+  while (next > at && next <= hi) {
+    count += 1
+    at = next
+    next = z.nextTransition(at)
+  }
+  return count
+}
+
+/**
+ * Probes the instants the footer rule decides: whole years after `last`, the
+ * last transition (or the epoch in a file with none), and the rule's first two
+ * changes after it, with the second either side of each.
+ */
+const probeRule = (z: TzifZone, last: i64): void => {
+  for (let k: i64 = 1; k <= 50; k *= 3) {
+    probe(z, last + k * 31556952)
+  }
+  let at: i64 = last
+  for (let i: i32 = 0; i < 2; i += 1) {
+    const next: i64 = z.nextTransition(at)
+    if (next <= at) {
+      return
+    }
+    probe(z, next - 1)
+    probe(z, next)
+    probe(z, next + 1)
+    at = next
   }
 }
 
@@ -97,4 +150,7 @@ export const fuzzOne = (data: u8[]): void => {
     probe(z, z.times[n - 1])
   }
   probe(z, tailInstant(data))
+  if (z.rule !== null) {
+    probeRule(z, n > 0 ? z.times[n - 1] : 0)
+  }
 }
