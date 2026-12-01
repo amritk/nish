@@ -317,7 +317,7 @@ export const main = (): i32 => {
 ```
 
 This prints `BAD_PORT: bad port` and `  caused by: cannot parse '80x'` on
-stderr. A string or enum error becomes an `Error` link whose message is its
+stderr. A string or string-enum error becomes an `Error` link whose message is its
 text, so nothing is lost.
 
 You can also build a `Failure` directly:

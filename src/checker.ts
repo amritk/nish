@@ -564,6 +564,7 @@ export class Checker {
     }
     const at = this.program.file
     const types = ["Error", "Failure", "FailureCode", "FailureField"]
+    const ownFailure = this.nameTaken("Failure") || this.importsLocal("Failure")
     for (const name of types) {
       const own = this.nameTaken(name) || this.importsLocal(name)
       if (!own || name === "FailureCode") {
@@ -575,7 +576,7 @@ export class Checker {
         }
       }
     }
-    if (!this.nameTaken("Failure") && !this.importsLocal("Failure")) {
+    if (!ownFailure) {
       defaultFailureCode(this.program, at)
       this.program.grewNodes()
     }

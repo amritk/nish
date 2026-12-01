@@ -759,7 +759,7 @@ const diagnosticRules = (): string[] => [
   "NL2689",
   "` is generic, and a wasm import is one function with one signature: write it once per type it takes",
   "NL2662",
-  "` is not an error type: an error is a `string`, an enum, `Error` or a class that `implements Error`",
+  "` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`",
   "NL2830",
   "`??` cannot default an element read: past the end of the array, JavaScript answers the default and ",
   "NL2489",

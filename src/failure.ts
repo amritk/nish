@@ -53,7 +53,7 @@ export const ERROR_OBJECT: i32 = 2
  * cause or a `context` receiver whose type is not an error type.
  */
 const NOT_ERROR_TYPE: string =
-  "is not an error type: an error is a `string`, an enum, `Error` or a class that `implements Error`"
+  "is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`"
 
 /** The `Error` interface this module was given by `std/failure.ts`, or `null` where it names its own `Error` or none. */
 export const failureError = (ctx: CheckContext): StructInfo | null => {
@@ -93,7 +93,8 @@ export const errorLiteralMessage = (name: string): string =>
 
 /** Which kind of error type `type` is (`ERROR_TEXT`, `ERROR_OBJECT`), or `ERROR_NONE`. */
 export const errorKind = (ctx: CheckContext, type: i32): i32 => {
-  if (type === T_STRING || ctx.table.enumBase(type) >= 0) {
+  // Only a string enum has a text (`String(member)`); a numeric one has none.
+  if (type === T_STRING || ctx.table.enumStrings(type) !== null) {
     return ERROR_TEXT
   }
   const error = failureError(ctx)
