@@ -122,7 +122,8 @@ const textError = (text: string): Error => new PlainError(text, null)
  * @param cause - the string error it wraps, or an enum error's text
  * @returns a new `Error` named `"Error"` whose cause is a link with the cause's text
  */
-export const newErrorText = (message: string, cause: string): Error => new PlainError(message, textError(cause))
+export const newErrorText = (message: string, cause: string): Error =>
+  new PlainError(message, textError(cause))
 
 /**
  * `Failure.internal(code, message)` and `Failure.public(code, message)`.
@@ -174,3 +175,76 @@ export const failureWrapText = <C>(
   shown: boolean,
   location: string
 ): Failure<C> => new Failure<C>(code, message, textError(cause), shown, location)
+
+/**
+ * `r.context(code, message)` on a `Result` whose error is an `Error`: the
+ * same value on `Ok`, and on `Err` a new head whose cause is the error.
+ *
+ * @param r - the result
+ * @param code - the new head's code
+ * @param message - the new head's message
+ * @param shown - whether the message may be shown to a caller outside the program
+ * @param location - the call site, `file:line:col`
+ * @returns `r`'s value, or a `Failure` wrapping its error
+ */
+export const resultContext = <T, E, C>(
+  r: Result<T, E>,
+  code: C,
+  message: string,
+  shown: boolean,
+  location: string
+): Result<T, Failure<C>> => {
+  if (r.ok) {
+    return Ok(r.value)
+  }
+  // @ts-expect-error The checker routes here only an `E` that is `Error` or implements it; Nish checks each instantiation.
+  return Err(new Failure<C>(code, message, r.error, shown, location))
+}
+
+/**
+ * `resultContext` on a `Result` whose error is a `string`, which becomes a
+ * `new Error` link with its text as the message.
+ *
+ * @param r - the result
+ * @param code - the new head's code
+ * @param message - the new head's message
+ * @param shown - whether the message may be shown to a caller outside the program
+ * @param location - the call site, `file:line:col`
+ * @returns `r`'s value, or a `Failure` wrapping its error's text
+ */
+export const resultContextText = <T, C>(
+  r: Result<T, string>,
+  code: C,
+  message: string,
+  shown: boolean,
+  location: string
+): Result<T, Failure<C>> => {
+  if (r.ok) {
+    return Ok(r.value)
+  }
+  return Err(new Failure<C>(code, message, textError(r.error), shown, location))
+}
+
+/**
+ * `resultContext` on a `Result` whose error is an enum, which becomes a
+ * `new Error` link with the member's text as the message.
+ *
+ * @param r - the result
+ * @param code - the new head's code
+ * @param message - the new head's message
+ * @param shown - whether the message may be shown to a caller outside the program
+ * @param location - the call site, `file:line:col`
+ * @returns `r`'s value, or a `Failure` wrapping its error's text
+ */
+export const resultContextEnum = <T, E, C>(
+  r: Result<T, E>,
+  code: C,
+  message: string,
+  shown: boolean,
+  location: string
+): Result<T, Failure<C>> => {
+  if (r.ok) {
+    return Ok(r.value)
+  }
+  return Err(new Failure<C>(code, message, textError(String(r.error)), shown, location))
+}

@@ -33,6 +33,9 @@ import {
   FAILURE_WRAP_LOCAL,
   FAILURE_WRAP_TEXT_LOCAL,
   FAILURE_SPECIFIER,
+  RESULT_CONTEXT_ENUM_LOCAL,
+  RESULT_CONTEXT_LOCAL,
+  RESULT_CONTEXT_TEXT_LOCAL,
 } from "./std-modules"
 import { Scope } from "./symbols"
 import { T_ERROR, T_STRING } from "./types"
@@ -363,4 +366,37 @@ const rewrite = (
   args.children = moved
   expr.children[0] = name
   return callTemplate(ctx, expr, local, scope)
+}
+
+/**
+ * `r.context(message)` and `r.context(code, message)` on a `Result` of type
+ * `receiver`: the call of `resultContext` (or its text or enum form) with the
+ * receiver first, `FailureCode.Internal` where no code is written, then
+ * `false` for the message's visibility and the call site.
+ */
+export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32, scope: Scope): i32 => {
+  const access = call.children[0]
+  const args = call.children[1]
+  if (args.children.length !== 1 && args.children.length !== 2) {
+    return ctx.errorType(call, "`context` takes a message, or a code and a message")
+  }
+  const error = ctx.table.errOf(receiver)
+  const kind = errorKind(ctx, error)
+  if (kind === ERROR_NONE) {
+    return ctx.errorType(access.children[0], notErrorMessage(ctx, "the error", error))
+  }
+  const program = ctx.program
+  let code = args.children[0]
+  if (args.children.length === 1) {
+    const enumName = program.newNode(NodeKind.Ident, call.end, call.end, "FailureCode", none())
+    code = program.newNode(NodeKind.Member, call.end, call.end, "Internal", [enumName])
+  } else if (!checkCode(ctx, code, scope)) {
+    return T_ERROR
+  }
+  const message = args.children[args.children.length - 1]
+  let local = RESULT_CONTEXT_LOCAL
+  if (kind === ERROR_TEXT) {
+    local = error === T_STRING ? RESULT_CONTEXT_TEXT_LOCAL : RESULT_CONTEXT_ENUM_LOCAL
+  }
+  return rewrite(ctx, call, access, local, [access.children[0], code, message], false, scope)
 }

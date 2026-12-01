@@ -90,6 +90,9 @@ import {
   FAILURE_SPECIFIER,
   FAILURE_WRAP_LOCAL,
   FAILURE_WRAP_TEXT_LOCAL,
+  RESULT_CONTEXT_ENUM_LOCAL,
+  RESULT_CONTEXT_LOCAL,
+  RESULT_CONTEXT_TEXT_LOCAL,
   FLOAT_REM_LOCAL,
   MATH_SPECIFIER,
   routedBuiltinLocal,
@@ -563,6 +566,9 @@ export class Checker {
     this.importFailureCall(FAILURE_NEW_LOCAL, "failureNew")
     this.importFailureCall(FAILURE_WRAP_LOCAL, "failureWrap")
     this.importFailureCall(FAILURE_WRAP_TEXT_LOCAL, "failureWrapText")
+    this.importFailureCall(RESULT_CONTEXT_LOCAL, "resultContext")
+    this.importFailureCall(RESULT_CONTEXT_TEXT_LOCAL, "resultContextText")
+    this.importFailureCall(RESULT_CONTEXT_ENUM_LOCAL, "resultContextEnum")
   }
 
   importFailureCall(local: string, exported: string): void {

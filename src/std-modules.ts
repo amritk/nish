@@ -141,6 +141,13 @@ export const FAILURE_WRAP_LOCAL: string = "Failure.wrap"
 /** `failureWrapText`: a `Failure` whose cause is a string or string enum. */
 export const FAILURE_WRAP_TEXT_LOCAL: string = "Failure.wrapText"
 
+/** `resultContext`: `r.context(...)` on a `Result` whose error is an `Error`. */
+export const RESULT_CONTEXT_LOCAL: string = "Result.context"
+/** `resultContextText`: `r.context(...)` on a `Result` whose error is a `string`. */
+export const RESULT_CONTEXT_TEXT_LOCAL: string = "Result.contextText"
+/** `resultContextEnum`: `r.context(...)` on a `Result` whose error is an enum. */
+export const RESULT_CONTEXT_ENUM_LOCAL: string = "Result.contextEnum"
+
 /** Whether a module is the standard library's `std/failure.ts`: the package is part of the test, as for `isCollectionsModule`. */
 export const isFailureModule = (packageName: string, name: string): boolean =>
   packageName === CLI && name === stdModuleName(FAILURE_SPECIFIER)
