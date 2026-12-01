@@ -2,9 +2,10 @@
 // entry's 8443/UDP, which runs in another process. It is net_tls_rsa_server's
 // `RsaQuicClient` with the server's turn replaced by a wait on the client's
 // own socket, so the handshake keys and packets come from `net_quic_conn`'s
-// client and the server's CertificateVerify is checked under the RSA-2048
-// key the driver handed the entry.
-import { netAddress, pollAdd, pollCreate, pollWait, udpBind, udpRecvFrom, udpSendTo } from "nish:net";
+// client, the Certificate the server sent must be exactly the RSA-2048
+// certificate the driver handed the entry, and its CertificateVerify is
+// checked under that certificate's key.
+import { netAddress, netClose, pollAdd, pollCreate, pollWait, udpBind, udpRecvFrom, udpSendTo } from "nish:net";
 import { QUIC_FRAME_STREAM, QuicFrame, quicParseFrame, quicPushStream } from "nish/net/quic-frame";
 import { H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame";
 import { QpackEncoder } from "nish/net/qpack";
@@ -36,12 +37,34 @@ import {
   h3Varint,
 } from "../net_http3/peer";
 import { Received, h3Answer } from "../net_tls_rsa_server/h3";
-import { rsaPublicKey } from "../net_tls_rsa_server/fixtures";
+import { rsaCertificate, rsaPublicKey } from "../net_tls_rsa_server/fixtures";
 import { ZERO, range } from "../net_tls_record_common/bytes";
-import { fromHex } from "../crypto_x509/hex";
+import { fromHex, sameBytes } from "../crypto_x509/hex";
 
 /** The most waits one exchange takes, at up to 5 ms each: five seconds. */
 const WAITS: i32 = 1000;
+
+/** A 24-bit big-endian length at `at` of `m`. */
+const u24 = (m: u8[], at: i32): i32 => (toI32(m[at]) << 16) | (toI32(m[at + 1]) << 8) | toI32(m[at + 2]);
+
+/**
+ * Whether the Certificate handshake message `m` (RFC 8446 §4.4.2, header
+ * included) carries exactly one entry, byte-equal to `leaf`: an empty request
+ * context, a list holding that one certificate and its extensions, and
+ * nothing after it.
+ */
+export const onlyCertificate = (m: u8[], leaf: u8[]): boolean => {
+  const n: i32 = toI32(m.length);
+  if (n < 13 || toI32(m[0]) !== 11 || u24(m, 1) !== n - 4 || toI32(m[4]) !== 0 || u24(m, 5) !== n - 8) {
+    return false;
+  }
+  const length: i32 = u24(m, 8);
+  if (11 + length + 2 > n) {
+    return false;
+  }
+  const extensions: i32 = (toI32(m[11 + length]) << 8) | toI32(m[12 + length]);
+  return 13 + length + extensions === n && sameBytes(range(m, toI32(11), 11 + length), leaf);
+};
 
 /** One QUIC client of the entry's HTTP/3 port, on its own UDP socket. */
 export class ArenaQuicClient {
@@ -60,6 +83,8 @@ export class ArenaQuicClient {
   seen: i32 = 0;
   /** The handshake as the client read it, verified under the RSA-2048 key. */
   view: ClientView;
+  /** Whether the server's Certificate held exactly the RSA-2048 certificate, once `connect` has read it. */
+  leafIsRsa: boolean = false;
 
   constructor(port: i32) {
     this.c = new QcClient(TLS_AES_128_GCM_SHA256, fromHex(CLIENT_SCID));
@@ -80,10 +105,11 @@ export class ArenaQuicClient {
   }
 
   /**
-   * The handshake, offering `h3`, then the server's flight checked under the
-   * RSA-2048 public key. `qcReadFlight` derives the keys whatever its own
-   * P-256 check answers, so its verdict is not read: `view` holds the one
-   * under the RSA key.
+   * The handshake, offering `h3`, then the server's flight checked: its
+   * Certificate must hold exactly the RSA-2048 certificate, and its
+   * CertificateVerify must verify under that key. `qcReadFlight` derives the
+   * keys whatever its own P-256 check answers, so its verdict is not read:
+   * `view` holds the one under the RSA key.
    */
   connect(): boolean {
     const hello: u8[] = qcHello([TLS_AES_128_GCM_SHA256], "h3", h3ClientParams(new H3Limits()));
@@ -93,12 +119,19 @@ export class ArenaQuicClient {
     this.waitUntil(n64(-1));
     qcReadFlight(this.c, from, n32(0));
     this.view = clientFinish(this.c.hashLength, this.c.before, this.c.cryptoInitial, this.c.cryptoHandshake, rsaPublicKey());
-    if (!this.view.signatureVerifies || !this.view.serverFinishedVerifies) {
+    this.leafIsRsa = toI32(this.view.messages.length) === 4 && onlyCertificate(this.view.messages[1], rsaCertificate());
+    if (!this.leafIsRsa || !this.view.signatureVerifies || !this.view.serverFinishedVerifies) {
       return false;
     }
     this.transmit(qcFinishedPacket(this.c));
     this.waitUntil(n64(-1));
     return true;
+  }
+
+  /** Closes the client's UDP socket and its poll loop. */
+  close(): void {
+    netClose(this.fd);
+    netClose(this.loop);
   }
 
   /**

@@ -49,12 +49,14 @@
 //      chunked 100 KB body and a 1 KB `Content-Length` body byte for byte,
 //      `application/octet-stream`, and an empty body with 200 and nothing.
 //  12. baseline-h2 and baseline-h3, on the fourth port with the same pair:
-//      over TCP the handshake offers `h2` and settles on it, the chain and
-//      signature are checked as in 11, and /baseline2 answers `:status` 200
-//      and the sum; an HTTP/1.1 answer carries `alt-svc: h3=":<that
-//      port>"; ma=86400`; and over QUIC on the same port's UDP the handshake
-//      completes with the RSA-PSS signature verified and /baseline2 answers
-//      200 and the sum.
+//      over TCP the handshake offers `h2` and settles on it with a TLS 1.3
+//      suite, the chain and signature are checked as in 11, and /baseline2
+//      answers `:status` 200 and the sum; an HTTP/1.1 answer carries
+//      `alt-svc: h3=":<that port>"; ma=86400`; and over QUIC on the same
+//      port's UDP the handshake completes, the server's Certificate holds
+//      exactly that certificate, its RSA-PSS signature verifies under its
+//      key, and /baseline2 answers 200 and the sum (not asked when the
+//      handshake failed).
 //  13. echo-ws, echo-ws-pipeline and echo-ws-limited, as validate-ws.py
 //      checks them: GET /ws with RFC 6455's sample key upgrades with 101 and
 //      the key's accept; a masked text `hello` comes back as one unmasked
@@ -1081,6 +1083,7 @@ export const main = (): i32 => {
   const h2Session: TlsPipe = h2s.secure(toI32(2), "h2");
   t.ok("the TLS 1.3 handshake on the secure port completes", h2Session.open());
   t.eqStr("settling on the h2 it offered", h2Session.alpn(), "h2");
+  t.ok("with a TLS 1.3 suite there", h2Session.suite() >= SUITE_FIRST && h2Session.suite() <= SUITE_LAST);
   t.ok("the server's chain there is the RSA-2048 certificate", h2Session.leafIsRsa);
   t.ok("and its rsa_pss_rsae_sha256 signature verifies", h2Session.signed);
   h2s.send(h2Get("/baseline2?a=19&b=23", true));
@@ -1091,8 +1094,13 @@ export const main = (): i32 => {
   const advert: string = `h3=":${securePort}"; ma=86400`;
   t.eqStr("an HTTP/1.1 answer advertises HTTP/3 on the secure port", once(port, get("/baseline11?a=1&b=2")).field("alt-svc"), advert);
   const q = new ArenaQuicClient(securePort);
-  t.ok("the HTTP/3 handshake on the secure port's UDP completes, its RSA-PSS signature verified", q.connect());
-  t.eqStr("HTTP/3 /baseline2 answers 200 and the sum", q.get(`/baseline2?a=${a}&b=${b}`), `200 ${a + b}`);
+  const quic: boolean = q.connect();
+  t.ok("the HTTP/3 handshake on the secure port's UDP completes", quic);
+  t.ok("the server's QUIC Certificate is exactly the RSA-2048 certificate", q.leafIsRsa);
+  t.ok("and its RSA-PSS signature verifies under that key", q.view.signatureVerifies);
+  // A GET after a refused handshake would seal with no keys and wait out its five seconds.
+  t.eqStr("HTTP/3 /baseline2 answers 200 and the sum", quic ? q.get(`/baseline2?a=${a}&b=${b}`) : "", `200 ${a + b}`);
+  q.close();
 
   // --- 13. WebSocket echo ----------------------------------------------------------------------
   const ws = new Conn(port);

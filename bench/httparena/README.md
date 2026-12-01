@@ -43,9 +43,10 @@ certificate and signed with `rsa_pss_rsae_sha256` under its key, and then
 On 8443, under the same RSA-2048 leaf, it checks that HTTP/2 over TLS settles
 on ALPN `h2` with that certificate and an RSA signature and answers
 `/baseline2?a=19&b=23` with 200 `42`. It also checks that an HTTP/1.1 answer
-carries `alt-svc` naming that port, and that a QUIC client offering `h3`
-verifies the server's CertificateVerify under the RSA key and gets
-`/baseline2` with random operands back as 200 and their sum. Started with no
+on the cleartext port carries `alt-svc` naming 8443's port, and that a QUIC
+client offering `h3` is sent exactly that certificate, verifies the server's
+CertificateVerify under its key and gets `/baseline2` with random operands
+back as 200 and their sum. Started with no
 certificate, the server listens for neither and advertises no HTTP/3.
 On 8080's `/ws` it checks the upgrade's 101 and `Sec-WebSocket-Accept` for
 RFC 6455's sample key, a text echo, 256 bytes echoed as binary, 16 messages
@@ -60,9 +61,11 @@ answered; no test fills the output to reach that path.
 HTTP/3 listens on 8443's UDP port through a socket each worker binds with
 `SO_REUSEPORT`, so the kernel picks a connection's worker by its address
 hash; prefork's steered UDP listener serves only the main port. With the
-`/certs` pair mounted, every HTTP/1.1 and HTTP/2-over-TLS answer carries
-`alt-svc: h3=":8443"; ma=86400`, which `nish/net/http-server` adds once an
-HTTP/3 listener is up.
+`/certs` pair mounted, `nish/net/http-server` adds the field line
+`alt-svc: h3=":8443"; ma=86400` and its CRLF, 31 bytes, to every HTTP/1.1
+answer, cleartext 8080's and TLS 8081's alike, and to every HTTP/2-over-TLS
+answer on 8443. Only h2c on 8082 and HTTP/3 answers go without it. With no
+pair, no answer carries it.
 
 The server listens with `tcpListenFlags` flag 0 for nodelay only, on the poll
 loop, not io_uring (flag 8): WP71 S3's rings lost to it on CPU per request
