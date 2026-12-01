@@ -401,7 +401,8 @@ and authenticates each on a `PgConnection` (startup, then SCRAM-SHA-256 or
 `trust`), which wipes its copy of the password once the proof is made and
 is then dropped. Call it from `main` or another function that is not a
 spawned task: it holds the password. A slot that fails stays unconnected;
-call it again to retry.
+call it again to retry. A slot whose SCRAM nonce the operating system
+gives no randomness for fails before it dials: no socket is made.
 
 ```ts
 const pgAsyncConnect: (

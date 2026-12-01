@@ -5,7 +5,7 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 448,
+  "total": 440,
   "explicit": {
     "kept": 205,
     "toFix": 7
@@ -57,7 +57,6 @@
     },
     "std/net/http-server.ts": {
       "array-length": 3,
-      "io-exit": 4,
       "panic": 44,
       "slice": 1,
       "window": 2
@@ -87,12 +86,10 @@
       "slice": 2
     },
     "std/net/postgres-async.ts": {
-      "io-exit": 1,
       "panic": 9,
-      "slice": 9
+      "slice": 10
     },
     "std/net/postgres-carrier.ts": {
-      "io-exit": 4,
       "panic": 12,
       "slice": 5
     },
@@ -958,7 +955,7 @@
       "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
       "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
     ],
-    "total": 379,
+    "total": 371,
     "modules": {
       "std/cli-flags.ts": {
         "panic": 9
@@ -997,7 +994,6 @@
       },
       "std/net/http-server.ts": {
         "array-length": 3,
-        "io-exit": 4,
         "panic": 44,
         "slice": 1,
         "window": 2
@@ -1024,12 +1020,10 @@
         "slice": 2
       },
       "std/net/postgres-async.ts": {
-        "io-exit": 1,
         "panic": 9,
-        "slice": 9
+        "slice": 10
       },
       "std/net/postgres-carrier.ts": {
-        "io-exit": 4,
         "panic": 12,
         "slice": 5
       },
