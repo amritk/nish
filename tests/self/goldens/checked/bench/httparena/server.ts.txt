@@ -594,38 +594,38 @@ function arenaMain<(worker, port, h2cPort, tlsPort, securePort) => ..., (worker,
   callee +27:14 preforkWith -> @nish.preforkWith
   callee +31:16 preforkListener -> @nish.preforkListener
   local +39:9 h1: i32 (const)
-  local +40:9 h2c: i32 (const)
-  local +48:9 certPem: string | null (const)
-  local +49:9 keyPem: string | null (const)
-  local +50:9 chain: u8[][] | null (const)
-  callee +50:58 arenaChain -> @arenaChain
-  local +51:9 key: Secret<u8[]> | null (const)
-  callee +51:61 x509ParseRsaPrivateKey -> @nish.x509ParseRsaPrivateKey
-  local +52:7 tlsFd: i32 (let)
-  local +53:7 h2Fd: i32 (let)
-  local +54:7 h3Fd: i32 (let)
-  local +55:7 quic: QuicServerConfig | null (let)
-  local +56:7 entropy: u8[] | null (let)
-  callee +66:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +69:12 arenaQuicConfig -> @arenaQuicConfig
-  callee +70:15 arenaRandom -> @arenaRandom
-  callee +78:9 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local +84:9 text: string (const)
-  local +85:9 db: ArenaDb (const)
-  callee +85:14 new ArenaDb -> @ArenaDb.constructor
-  local +86:9 h2cSlots: i32 (const)
-  local +89:7 tlsSlots: i32 (let)
-  local +94:7 h1Slots: i32 (let)
-  callee +94:22 arenaSlots -> @arenaSlots
-  local +98:9 server: ArenaServer (const)
-  callee +98:18 new ArenaServer -> @ArenaServer.constructor
-  callee +104:36 arenaTlsConfig -> @arenaTlsConfig
-  callee +106:5 arenaDataset -> @arenaDataset
-  callee +110:5 ArenaServer.listenH2Tls -> @ArenaServer.listenH2Tls
-  callee +110:30 arenaTlsConfig -> @arenaTlsConfig
-  callee +113:5 ArenaServer.listenH3 -> @ArenaServer.listenH3
-  callee +115:3 HttpServer.watch -> @nish.HttpServer.watch
-  callee +116:3 (worker, port, h2cPort, tlsPort, securePort) => ... -> @nish_main$arrow0
-  callee +123:10 ArenaServer.turn -> @ArenaServer.turn
-  callee +126:3 (worker, server) => ... -> @nish_main$arrow1
-  callee +128:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +40:7 h2c: i32 (let)
+  local +50:9 certPem: string | null (const)
+  local +51:9 keyPem: string | null (const)
+  local +52:9 chain: u8[][] | null (const)
+  callee +52:58 arenaChain -> @arenaChain
+  local +53:9 key: Secret<u8[]> | null (const)
+  callee +53:61 x509ParseRsaPrivateKey -> @nish.x509ParseRsaPrivateKey
+  local +54:7 tlsFd: i32 (let)
+  local +55:7 h2Fd: i32 (let)
+  local +56:7 h3Fd: i32 (let)
+  local +57:7 quic: QuicServerConfig | null (let)
+  local +58:7 entropy: u8[] | null (let)
+  callee +68:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +71:12 arenaQuicConfig -> @arenaQuicConfig
+  callee +72:15 arenaRandom -> @arenaRandom
+  callee +80:9 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +86:9 text: string (const)
+  local +87:9 db: ArenaDb (const)
+  callee +87:14 new ArenaDb -> @ArenaDb.constructor
+  local +88:9 h2cSlots: i32 (const)
+  local +91:7 tlsSlots: i32 (let)
+  local +96:7 h1Slots: i32 (let)
+  callee +96:22 arenaSlots -> @arenaSlots
+  local +100:9 server: ArenaServer (const)
+  callee +100:18 new ArenaServer -> @ArenaServer.constructor
+  callee +106:36 arenaTlsConfig -> @arenaTlsConfig
+  callee +108:5 arenaDataset -> @arenaDataset
+  callee +112:5 ArenaServer.listenH2Tls -> @ArenaServer.listenH2Tls
+  callee +112:30 arenaTlsConfig -> @arenaTlsConfig
+  callee +115:5 ArenaServer.listenH3 -> @ArenaServer.listenH3
+  callee +117:3 HttpServer.watch -> @nish.HttpServer.watch
+  callee +118:3 (worker, port, h2cPort, tlsPort, securePort) => ... -> @nish_main$arrow0
+  callee +125:10 ArenaServer.turn -> @ArenaServer.turn
+  callee +128:3 (worker, server) => ... -> @nish_main$arrow1
+  callee +130:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
