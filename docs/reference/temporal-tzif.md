@@ -8,19 +8,19 @@ A time zone read from a TZif file (RFC 9636): the offset from UTC at an instant,
 import {
   TZIF_MAX_BYTES,
   TzifZone,
-  tzifLoad,
   tzifParse,
-  tzifPathFor,
 } from "nish/temporal-tzif";
 ```
 
 <scalar-code-group>
 
 ```ts example.ts
-import { TzifZone, tzifLoad } from "nish/temporal-tzif";
+import { TzifZone, tzifParse } from "nish/temporal-tzif";
 
 export const main = (): i32 => {
-  const zone: TzifZone | null = tzifLoad("America/New_York");
+  const bytes: u8[] | null = readFileBytesSync("/usr/share/zoneinfo/America/New_York");
+  if (bytes === null) return 1;
+  const zone: TzifZone | null = tzifParse(bytes);
   if (zone === null) return 1;
   console.log(`${zone.offsetAt(1710054000)}`);   // -14400: EDT
   return 0;
@@ -31,21 +31,9 @@ export const main = (): i32 => {
 
 <scalar-grid cols="2">
 
-<scalar-card title="tzif​Load" icon="phosphor/regular/function" href="#tzifload">
-
-Reads and parses the TZif file for a zone id (`tzifPathFor`'s path).
-
-</scalar-card>
-
 <scalar-card title="tzif​Parse" icon="phosphor/regular/function" href="#tzifparse">
 
 Parses a TZif file (RFC 9636): version 1, 2, 3 or 4.
-
-</scalar-card>
-
-<scalar-card title="tzif​Path​For" icon="phosphor/regular/function" href="#tzifpathfor">
-
-The file a zone id names under the zoneinfo directory: `$TZDIR`, or `/usr/share/zoneinfo` when it is unset.
 
 </scalar-card>
 
@@ -56,6 +44,14 @@ A time zone read from a TZif file: its transitions, the offset in effect after e
 </scalar-card>
 
 </scalar-grid>
+
+<scalar-callout type="info">
+
+The module reads no file and no environment, so it builds for `wasm32` too;
+`nish/temporal-tzif-load`'s `tzifLoad` finds a zone by its id under the
+system's zoneinfo directory.
+
+</scalar-callout>
 
 <scalar-detail title="What is read">
 
@@ -96,27 +92,6 @@ importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
 
 ## Functions
 
-### tzifLoad
-
-Reads and parses the TZif file for a zone id (`tzifPathFor`'s path).
-
-```ts
-const tzifLoad: (id: string) => TzifZone | null
-```
-
-<scalar-field name="id" type="string" required>
-
-A zone id such as `America/New_York`.
-
-</scalar-field>
-
-<scalar-field name="returns" type="TzifZone | null">
-
-The zone, or `null` when the id is refused, the file cannot be
-read, or `tzifParse` refuses it.
-
-</scalar-field>
-
 ### tzifParse
 
 Parses a TZif file (RFC 9636): version 1, 2, 3 or 4.
@@ -135,29 +110,6 @@ The file's bytes, at most `TZIF_MAX_BYTES`.
 
 The zone, or `null` when the file is longer than the cap or breaks
 any rule of RFC 9636 §3 this module checks (the module's doc lists them).
-
-</scalar-field>
-
-### tzifPathFor
-
-The file a zone id names under the zoneinfo directory: `$TZDIR`, or
-`/usr/share/zoneinfo` when it is unset.
-
-```ts
-const tzifPathFor: (id: string) => string | null
-```
-
-<scalar-field name="id" type="string" required>
-
-A zone id such as `America/New_York`.
-
-</scalar-field>
-
-<scalar-field name="returns" type="string | null">
-
-The path, or `null` when the id is empty, longer than 255 bytes,
-starts or ends with `/`, or has an empty, `.` or `..` component, or a byte
-outside `A-Z a-z 0-9 _ + - . /`.
 
 </scalar-field>
 
@@ -180,7 +132,7 @@ class TzifZone
 | `rule: TzifRule \| null` | The footer's rule, or `null` when the footer is empty or the file is version 1. |
 | `times: i64[]` | The transition instants, in POSIX seconds, rising strictly. |
 | `version: i32` | The file's version: 1, 2, 3 or 4. |
-| `candidates(local: i64): i64[]` | The offsets a wall-clock time can stand for: none in a gap, two in a fold, one otherwise. |
+| `candidates(local: i64): i64[]` | The offsets a wall-clock time can stand for: none in a gap, two in a fold, one otherwise. A file whose offset changes more than once within 26 hours of `local` can give more: at most one more than its transitions in `[local - 93600, local + 93600]`, the bound the fuzz target asserts. |
 | `changesAt(when: i64): boolean` | Whether the offset changes at transition instant `when`. |
 | `countUpTo(t: i64): i32` | How many transitions are at or before `t`. |
 | `nextTransition(t: i64): i64` | The first instant after `t` at which the offset changes. |

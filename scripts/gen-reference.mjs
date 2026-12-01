@@ -1376,7 +1376,7 @@ const AREAS = [
     about: "Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner",
     key: "/core/..",
     icon: "atom",
-    names: ["array", "base64", "bytes", "math", "pair", "random", "sort", "temporal", "testing"],
+    names: ["array", "base64", "bytes", "math", "pair", "random", "sort", "temporal*", "testing"],
   },
   {
     title: "Collections",
