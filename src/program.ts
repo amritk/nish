@@ -2165,6 +2165,12 @@ export class CheckedProgram {
   /** `isFailure()`, decided once, as `collectionsLibrary` is. */
   failureLibrary: boolean
   /**
+   * The local `Checker.importFailure` bound `std/failure.ts`'s `FailureCode`
+   * by: its own name, or `FAILURE_CODE_LOCAL` where the module has a
+   * `FailureCode` of its own.
+   */
+  failureCodeLocal: string
+  /**
    * `nish/math`'s `fmodF64`, when a page module imported it for its float `%`
    * (`Checker.importMath`), and `null` everywhere else: there `%` stays `frem`.
    */
@@ -2410,6 +2416,7 @@ export class CheckedProgram {
     this.newTypeArguments = []
     this.collectionsLibrary = isCollectionsModule(packageName, source.path)
     this.failureLibrary = isFailureModule(packageName, source.path)
+    this.failureCodeLocal = "FailureCode"
     this.mapExtrasLibrary = isMapExtrasModule(packageName, source.path)
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
     this.secretLibrary = isSecretModule(packageName, source.path)

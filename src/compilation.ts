@@ -719,25 +719,6 @@ export class Compilation {
   }
 
   /**
-   * Load `path` and everything it imports. Answers false when a file could not
-   * be read or a module failed to parse or Phase 0. A module's own errors are
-   * in the sink; a *root* that could not be opened is in `unreadableRoot`,
-   * because it has no span and no importer to report it against.
-   *
-   * Call it once per root: the second and later ones are modules nothing
-   * imports, and a path already loaded answers true without reparsing.
-   *
-   * Three steps, each over every module the root brings in before the next
-   * starts. `discover` parses the import graph, sweeps each module with Phase 0
-   * and declares its names (pass 1a); `bindTypeImports` binds the enums and
-   * aliases each one imports; then pass 1 collects the signatures. Pass 1 used
-   * to run as each module was parsed, before anything it imports had been
-   * read, so a name it imported was resolved provisionally as a class — which
-   * an enum or an alias, having no layout, cannot stand in for. A module an
-   * earlier root loaded is already through all three, so a later root's
-   * modules may bind to it.
-   */
-  /**
    * Pass 1 of `std/failure.ts`, when this load brought it in: it declares the
    * `Error` every implementer's `implements Error` reads (`bindTypeImports`
    * binds that interface before pass 1, the one import that may be
@@ -766,6 +747,25 @@ export class Compilation {
     }
   }
 
+  /**
+   * Load `path` and everything it imports. Answers false when a file could not
+   * be read or a module failed to parse or Phase 0. A module's own errors are
+   * in the sink; a *root* that could not be opened is in `unreadableRoot`,
+   * because it has no span and no importer to report it against.
+   *
+   * Call it once per root: the second and later ones are modules nothing
+   * imports, and a path already loaded answers true without reparsing.
+   *
+   * Three steps, each over every module the root brings in before the next
+   * starts. `discover` parses the import graph, sweeps each module with Phase 0
+   * and declares its names (pass 1a); `bindTypeImports` binds the enums and
+   * aliases each one imports; then pass 1 collects the signatures. Pass 1 used
+   * to run as each module was parsed, before anything it imports had been
+   * read, so a name it imported was resolved provisionally as a class — which
+   * an enum or an alias, having no layout, cannot stand in for. A module an
+   * earlier root loaded is already through all three, so a later root's
+   * modules may bind to it.
+   */
   load(path: string, name: string, packageOverride: string): boolean {
     const first = this.modules.length
     if (first === 0) {

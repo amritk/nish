@@ -85,6 +85,7 @@ import {
   FOR_EACH_VALUE,
   COLLECTIONS_SPECIFIER,
   ERROR_NEW_LOCAL,
+  FAILURE_CODE_LOCAL,
   ERROR_TEXT_LOCAL,
   FAILURE_NEW_LOCAL,
   FAILURE_SPECIFIER,
@@ -564,14 +565,19 @@ export class Checker {
     const at = this.program.file
     const types = ["Error", "Failure", "FailureCode", "FailureField"]
     for (const name of types) {
-      if (!this.nameTaken(name) && !this.importsLocal(name)) {
-        this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, name, name, at, at))
-        this.program.typeNames.add(name)
-        if (name === "Failure") {
-          defaultFailureCode(this.program, at)
-          this.program.grewNodes()
+      const own = this.nameTaken(name) || this.importsLocal(name)
+      if (!own || name === "FailureCode") {
+        const local = own ? FAILURE_CODE_LOCAL : name
+        this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, name, local, at, at))
+        this.program.typeNames.add(local)
+        if (name === "FailureCode") {
+          this.program.failureCodeLocal = local
         }
       }
+    }
+    if (!this.nameTaken("Failure") && !this.importsLocal("Failure")) {
+      defaultFailureCode(this.program, at)
+      this.program.grewNodes()
     }
     this.importFailureCall(ERROR_NEW_LOCAL, "newError")
     this.importFailureCall(ERROR_TEXT_LOCAL, "newErrorText")
@@ -3834,6 +3840,7 @@ const scanMathCalls = (
  * position a type is resolved in reads the default with no case of its own.
  */
 const defaultFailureCode = (program: CheckedProgram, node: Node): void => {
+  const code = program.failureCodeLocal
   if (
     node.kind === NodeKind.TypeRef &&
     node.text === "Failure" &&
@@ -3843,7 +3850,7 @@ const defaultFailureCode = (program: CheckedProgram, node: Node): void => {
     const empty: Node[] = []
     const args = program.newNode(NodeKind.List, node.end, node.end, "", empty)
     node.children[0].children.push(
-      program.newNode(NodeKind.TypeRef, node.start, node.end, "FailureCode", [args])
+      program.newNode(NodeKind.TypeRef, node.start, node.end, code, [args])
     )
     return
   }

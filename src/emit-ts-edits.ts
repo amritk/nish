@@ -515,6 +515,17 @@ export class Walk {
     return name
   }
 
+  /**
+   * Ask for `nish/failure`'s `FailureCode`, and answer the name to write it
+   * by: its own where the checker bound it so, else an alias past the
+   * module's own `FailureCode` (`FAILURE_CODE_LOCAL`).
+   */
+  failureCode(): string {
+    return this.failureTypes.has("FailureCode")
+      ? this.failureType("FailureCode")
+      : this.importName(this.failureNames, "FailureCode")
+  }
+
   /** Add `name` to `list`, aliased past the names the module binds, and answer the name to call it by. */
   importName(list: StringSet, name: string): string {
     if (!this.names.has(name)) {
@@ -1031,14 +1042,14 @@ const stubText = (walk: Walk, node: Node): string => {
   if (node.kind === NodeKind.Field) {
     // A field's initializer: a thrown error is a `never`, which any field type takes.
     const init = node.children[2]
-    return `${text.substring(node.start, init.start)}(() => {\n    throw new Error("--emit-ts: a generic no instance reaches")\n  })()${text.substring(init.end, node.end)}`
+    return `${text.substring(node.start, init.start)}(() => {\n    throw new globalThis.Error("--emit-ts: a generic no instance reaches")\n  })()${text.substring(init.end, node.end)}`
   }
   const at = bodyIndex(node)
   if (at < 0) {
     return ""
   }
   const body = node.children[at]
-  return `${text.substring(node.start, body.start)}{\n    throw new Error("--emit-ts: a generic no instance reaches")\n  }${text.substring(body.end, node.end)}`
+  return `${text.substring(node.start, body.start)}{\n    throw new globalThis.Error("--emit-ts: a generic no instance reaches")\n  }${text.substring(body.end, node.end)}`
 }
 
 /** Whether two answers of `changedText` agree: both unchanged, or the same text. */

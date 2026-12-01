@@ -76,11 +76,17 @@ const argument = (walk: Walk, list: Node, i: i32): string => {
       return jsonQuote(arg.text)
     }
     if (arg.kind === NodeKind.Member) {
-      return `${walk.failureType("FailureCode")}.${arg.text}`
+      return `${walk.failureCode()}.${arg.text}`
     }
   }
   const last = walk.lastOperands
-  return last !== null && last.node === list ? last.at(i) : walk.spanOf(arg)
+  const text = last !== null && last.node === list ? last.at(i) : walk.spanOf(arg)
+  // An enum cause, which the checker wrapped in a `String(...)` whose callee
+  // spans nothing (`textOf`): the call spans only the cause.
+  if (arg.kind === NodeKind.Call && arg.children[0].start === arg.children[0].end) {
+    return `String(${text})`
+  }
+  return text
 }
 
 /**
@@ -154,5 +160,5 @@ export const failureTypeRow = (walk: Walk, node: Node): string | null => {
   ) {
     return null
   }
-  return `${walk.failureType("Failure")}<${walk.failureType("FailureCode")}>`
+  return `${walk.failureType("Failure")}<${walk.failureCode()}>`
 }

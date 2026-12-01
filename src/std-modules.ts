@@ -134,6 +134,13 @@ export const FAILURE_SPECIFIER: string = "nish/failure"
 export const ERROR_NEW_LOCAL: string = "Error.new"
 /** `newErrorText`: `new Error(message, { cause })` with a string or enum cause. */
 export const ERROR_TEXT_LOCAL: string = "Error.text"
+/**
+ * The local `std/failure.ts`'s `FailureCode` is bound by in a module that
+ * declares or imports a `FailureCode` of its own: bare `Failure`'s default and
+ * the code a one-argument `r.context` gives are the library's, never the
+ * module's (`tests/cases/failure_core_own_code`).
+ */
+export const FAILURE_CODE_LOCAL: string = "FailureCode.library"
 /** `failureNew`: `Failure.internal(...)` and `Failure.public(...)`. */
 export const FAILURE_NEW_LOCAL: string = "Failure.new"
 /** `failureWrap`: a `Failure` whose cause is an `Error`. */

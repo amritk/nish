@@ -395,7 +395,7 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
   const program = ctx.program
   let code = args.children[0]
   if (args.children.length === 1) {
-    const enumName = program.newNode(NodeKind.Ident, call.end, call.end, "FailureCode", none())
+    const enumName = program.newNode(NodeKind.Ident, call.end, call.end, program.failureCodeLocal, none())
     code = program.newNode(NodeKind.Member, call.end, call.end, "Internal", [enumName])
   } else if (!checkCode(ctx, code, scope)) {
     return T_ERROR
