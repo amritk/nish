@@ -22,6 +22,10 @@ export const GPU_BUFFER_UNIFORM: i32 = 0x40
 /** The largest buffer `createBuffer` opens: WebGPU's default `maxBufferSize`, 256 MiB. */
 export const GPU_BUFFER_MAX: i32 = 268435456
 
+// The buffer's handle type, named so the wasm32 twin (buffer.wasm32.ts),
+// which holds a page's HostHandle, spells the field the same.
+type GpuBufferRef = NishGfxBuffer | null
+
 /** WGPUBufferUsage_CopyDst, which every buffer gets so that it can be written. */
 const COPY_DST: i32 = 8
 
@@ -34,7 +38,7 @@ const USES: i32 = 0x70
  */
 export class Buffer {
   /** @internal Read by std/gpu. */
-  readonly buffer: NishGfxBuffer | null
+  readonly buffer: GpuBufferRef
   /** Its size in bytes, a multiple of 4. */
   size: u64
 

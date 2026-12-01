@@ -1507,6 +1507,21 @@
                               ]
                             }
                           },
+                          "/buffer.wasm32": {
+                            "type": "page",
+                            "title": "buffer.wasm32",
+                            "filepath": "docs/reference/gpu/buffer.wasm32.md",
+                            "head": {
+                              "title": "buffer.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "buffer.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/buffer.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/context": {
                             "type": "page",
                             "title": "context",
@@ -1518,6 +1533,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gpu/context"
+                                }
+                              ]
+                            }
+                          },
+                          "/context.wasm32": {
+                            "type": "page",
+                            "title": "context.wasm32",
+                            "filepath": "docs/reference/gpu/context.wasm32.md",
+                            "head": {
+                              "title": "context.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "context.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/context.wasm32"
                                 }
                               ]
                             }
@@ -1537,6 +1567,21 @@
                               ]
                             }
                           },
+                          "/frame.wasm32": {
+                            "type": "page",
+                            "title": "frame.wasm32",
+                            "filepath": "docs/reference/gpu/frame.wasm32.md",
+                            "head": {
+                              "title": "frame.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "frame.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/frame.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/pipeline": {
                             "type": "page",
                             "title": "pipeline",
@@ -1548,6 +1593,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gpu/pipeline"
+                                }
+                              ]
+                            }
+                          },
+                          "/pipeline.wasm32": {
+                            "type": "page",
+                            "title": "pipeline.wasm32",
+                            "filepath": "docs/reference/gpu/pipeline.wasm32.md",
+                            "head": {
+                              "title": "pipeline.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "pipeline.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/pipeline.wasm32"
                                 }
                               ]
                             }
@@ -1578,6 +1638,36 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gpu/texture"
+                                }
+                              ]
+                            }
+                          },
+                          "/texture.wasm32": {
+                            "type": "page",
+                            "title": "texture.wasm32",
+                            "filepath": "docs/reference/gpu/texture.wasm32.md",
+                            "head": {
+                              "title": "texture.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "texture.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/texture.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/web": {
+                            "type": "page",
+                            "title": "web",
+                            "filepath": "docs/reference/gpu/web.md",
+                            "head": {
+                              "title": "web · Nish",
+                              "meta": [{ "property": "og:title", "content": "web" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/web"
                                 }
                               ]
                             }
