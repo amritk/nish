@@ -3,7 +3,8 @@
 // a version 1 file, and edited files), answered by the module and printed
 // as regen.mjs prints zdump's answer into expected.out. A zic pair is held
 // to one answer: the slim file's lines must equal the fat file's.
-import { TZIF_MAX_BYTES, TzifZone, tzifLoad, tzifParse, tzifPathFor } from "nish/temporal-tzif"
+import { TZIF_MAX_BYTES, TzifZone, tzifParse } from "nish/temporal-tzif"
+import { tzifLoad, tzifPathFor } from "nish/temporal-tzif-load"
 import { tzifFixtures, tzifPathIds } from "./fixtures"
 
 /** The value of one lowercase hex digit. */

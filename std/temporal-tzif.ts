@@ -3,14 +3,20 @@
  * offset from UTC at an instant, the instants where it changes, and the
  * offsets a wall-clock time can stand for.
  *
- *     import { TzifZone, tzifLoad } from "nish/temporal-tzif";
+ *     import { TzifZone, tzifParse } from "nish/temporal-tzif";
  *
  *     export const main = (): i32 => {
- *       const zone: TzifZone | null = tzifLoad("America/New_York");
+ *       const bytes: u8[] | null = readFileBytesSync("/usr/share/zoneinfo/America/New_York");
+ *       if (bytes === null) return 1;
+ *       const zone: TzifZone | null = tzifParse(bytes);
  *       if (zone === null) return 1;
  *       console.log(`${zone.offsetAt(1710054000)}`);   // -14400: EDT
  *       return 0;
  *     };
+ *
+ * The module reads no file and no environment, so it builds for `wasm32` too;
+ * `nish/temporal-tzif-load`'s `tzifLoad` finds a zone by its id under the
+ * system's zoneinfo directory.
  *
  * **What is read.** `tzifParse` takes the bytes of a version 1, 2, 3 or 4
  * TZif file. In a version 2 or later file it skips the version 1 block, as
@@ -391,19 +397,26 @@ const tzifReadName = (c: TzifCursor): boolean => {
   return true
 }
 
-/** Reads one to `most` (at most 3) digits as a number, or -1 when there is none. */
-const tzifReadNumber = (c: TzifCursor, most: i32): i64 => {
-  let n: i32 = -1
+/**
+ * Reads `least` to `most` (at most 3) digits as a number, or -1 when there
+ * are fewer than `least`.
+ */
+const tzifReadNumber = (c: TzifCursor, least: i32, most: i32): i64 => {
+  let n: i32 = 0
+  let digits: i32 = 0
   for (let i: i32 = 0; i < most && i < 3; i += 1) {
     const b: i32 = tzifPeek(c)
-    if (!tzifIsDigit(b)) {
-      return toI64(n)
+    if (b < 48 || b > 57) {
+      break
     }
     tzifStep(c)
     const v: integer<0, 99> = n >= 0 && n <= 99 ? n : 0
-    n = v * 10 + b - 48
+    const k: i32 = b - 48
+    const d: integer<0, 9> = k >= 0 && k <= 9 ? k : 0
+    n = v * 10 + d
+    digits += 1
   }
-  return toI64(n)
+  return digits < least ? -1 : toI64(n)
 }
 
 /**
@@ -411,7 +424,9 @@ const tzifReadNumber = (c: TzifCursor, most: i32): i64 => {
  * seconds, or -1 when it is malformed.
  */
 const tzifReadClock = (c: TzifCursor, maxHours: i64): i64 => {
-  const h: i64 = tzifReadNumber(c, 3)
+  // POSIX hours are one or two digits; RFC 9636 §3.3.1 lets a rule's time
+  // reach 167, three. Minutes and seconds are always two.
+  const h: i64 = tzifReadNumber(c, 1, maxHours > 99 ? 3 : 2)
   if (h < 0 || h > maxHours || h > 167) {
     return -1
   }
@@ -419,7 +434,7 @@ const tzifReadClock = (c: TzifCursor, maxHours: i64): i64 => {
     return h * 3600
   }
   tzifStep(c)
-  const m: i64 = tzifReadNumber(c, 2)
+  const m: i64 = tzifReadNumber(c, 2, 2)
   if (m < 0 || m > 59) {
     return -1
   }
@@ -427,7 +442,7 @@ const tzifReadClock = (c: TzifCursor, maxHours: i64): i64 => {
     return h * 3600 + m * 60
   }
   tzifStep(c)
-  const s: i64 = tzifReadNumber(c, 2)
+  const s: i64 = tzifReadNumber(c, 2, 2)
   if (s < 0 || s > 59) {
     return -1
   }
@@ -473,29 +488,29 @@ const tzifReadRuleDate = (c: TzifCursor): TzifRuleDate | null => {
   if (b === 74) {
     tzifStep(c)
     kind = 0
-    a = tzifReadNumber(c, 3)
+    a = tzifReadNumber(c, 1, 3)
     if (a < 1 || a > 365) {
       return null
     }
   } else if (b === 77) {
     tzifStep(c)
     kind = 2
-    a = tzifReadNumber(c, 2)
+    a = tzifReadNumber(c, 1, 2)
     if (a < 1 || a > 12 || tzifPeek(c) !== 46) {
       return null
     }
     tzifStep(c)
-    w = tzifReadNumber(c, 1)
+    w = tzifReadNumber(c, 1, 1)
     if (w < 1 || w > 5 || tzifPeek(c) !== 46) {
       return null
     }
     tzifStep(c)
-    d = tzifReadNumber(c, 1)
+    d = tzifReadNumber(c, 1, 1)
     if (d < 0 || d > 6) {
       return null
     }
   } else {
-    a = tzifReadNumber(c, 3)
+    a = tzifReadNumber(c, 1, 3)
     if (a < 0 || a > 365) {
       return null
     }
@@ -598,14 +613,14 @@ const tzifRuleChange = (rule: TzifRule, t: i64, forward: boolean): i64 => {
  * after each, and the rule from its footer for the instants after the last.
  */
 export class TzifZone {
+  /** The offset before the first transition: local time type 0's. */
+  initial: i64
   /** The file's version: 1, 2, 3 or 4. */
   version: i32
   /** The transition instants, in POSIX seconds, rising strictly. */
   times: i64[]
   /** The offset from UTC, in seconds east, from each transition on. */
   offsets: i64[]
-  /** The offset before the first transition: local time type 0's. */
-  initial: i64
   /** The footer's rule, or `null` when the footer is empty or the file is version 1. */
   rule: TzifRule | null
 
@@ -719,7 +734,9 @@ export class TzifZone {
 
   /**
    * The offsets a wall-clock time can stand for: none in a gap, two in a
-   * fold, one otherwise.
+   * fold, one otherwise. A file whose offset changes more than once within
+   * 26 hours of `local` can give more: at most one more than its transitions
+   * in `[local - 93600, local + 93600]`, the bound the fuzz target asserts.
    * @param local The wall-clock time as seconds since 1970-01-01T00:00 local.
    * @returns Each offset `o` with `offsetAt(local - o) === o`, in the order of
    * the instants `local - o`.
@@ -1027,6 +1044,10 @@ export const tzifParse = (bytes: u8[]): TzifZone | null => {
   }
   const version: i32 = tzifVersion(bytes, 0)
   if (version === 1) {
+    // A version 1 file is its one block: a byte after it is not TZif.
+    if (v1.end !== n) {
+      return null
+    }
     return tzifReadData(bytes, v1, 4, 1, null)
   }
   const v2: TzifHeader | null = tzifReadHeader(bytes, v1.end, 8)
@@ -1057,60 +1078,4 @@ export const tzifParse = (bytes: u8[]): TzifZone | null => {
     }
   }
   return tzifReadData(bytes, v2, 8, version, rule)
-}
-
-/** The byte at `s[i]`, or 0 past either end. */
-const tzifCharAt = (s: string, i: i32): i32 => (i >= 0 && i < toI32(s.length) ? s.charCodeAt(i) : 0)
-
-/**
- * The file a zone id names under the zoneinfo directory: `$TZDIR`, or
- * `/usr/share/zoneinfo` when it is unset.
- * @param id A zone id such as `America/New_York`.
- * @returns The path, or `null` when the id is empty, longer than 255 bytes,
- * starts or ends with `/`, or has an empty, `.` or `..` component, or a byte
- * outside `A-Z a-z 0-9 _ + - . /`.
- */
-export const tzifPathFor = (id: string): string | null => {
-  const n: i32 = toI32(id.length)
-  if (n <= 0 || n > 255) {
-    return null
-  }
-  let start: integer<0, 256> = 0
-  for (let i: i32 = 0; i <= n; i += 1) {
-    const b: i32 = i < n ? tzifCharAt(id, i) : 47
-    if (b === 47) {
-      const len: i32 = i - start
-      const dots: boolean =
-        len <= 2 &&
-        (len === 0 || tzifCharAt(id, start) === 46) &&
-        (len < 2 || tzifCharAt(id, start + 1) === 46)
-      if (dots) {
-        return null
-      }
-      const next: i32 = i + 1
-      start = next >= 0 && next <= 256 ? next : 0
-    } else if (!tzifIsAlpha(b) && !tzifIsDigit(b) && b !== 95 && b !== 43 && b !== 45 && b !== 46) {
-      return null
-    }
-  }
-  const dir: string | null = getenv("TZDIR")
-  return `${dir === null || dir.length === 0 ? "/usr/share/zoneinfo" : dir}/${id}`
-}
-
-/**
- * Reads and parses the TZif file for a zone id (`tzifPathFor`'s path).
- * @param id A zone id such as `America/New_York`.
- * @returns The zone, or `null` when the id is refused, the file cannot be
- * read, or `tzifParse` refuses it.
- */
-export const tzifLoad = (id: string): TzifZone | null => {
-  const path: string | null = tzifPathFor(id)
-  if (path === null) {
-    return null
-  }
-  const bytes: u8[] | null = readFileBytesSync(path)
-  if (bytes === null) {
-    return null
-  }
-  return tzifParse(bytes)
 }
