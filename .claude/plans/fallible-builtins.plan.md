@@ -24,7 +24,6 @@ stages:
     title: Make readFileSync, writeFileSync and appendFileSync return a Result
     goal: readFileSync returns Result<string, i32> and writeFileSync and appendFileSync return Result<void, i32> (a positive errno), a discarded result is refused, the io-exit kind has no site left, and every caller, test and doc uses the new shape
     after: [exit-sites-visible]
-    labels: [needs-decision]
     verification: node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
     issue: 2591
     todos:
@@ -38,7 +37,27 @@ stages:
         content: Rewrite every caller in std, examples, bench, tests and docs to the Result shape — see Make readFileSync, writeFileSync and appendFileSync return a Result
         status: pending
       - id: fb-tests-docs
-        content: Add the round trip, the failure check and the discarded-result negative, and update runtime/nish.d.ts, docs/LANGUAGE.md, semantics-decisions.md, the guide, docs/AI.md, the cookbook and nish-cmp DECLARED entries — see Make readFileSync, writeFileSync and appendFileSync return a Result
+        content: Add the round trip, the failure check and the discarded-result negative, mark the four answering twins @deprecated, and update runtime/nish.d.ts, docs/LANGUAGE.md, semantics-decisions.md, the guide, docs/AI.md, the cookbook and nish-cmp DECLARED entries — see Make readFileSync, writeFileSync and appendFileSync return a Result
+        status: pending
+  - id: remove-file-twins
+    title: Remove the deprecated file twins once the seed ships the Result-shaped file builtins
+    goal: readFileSyncOrNull, readFileBytesSync, writeFileBytesSync and writeFileSyncMode are gone from runtime/nish.d.ts and src/builtins.ts, src/ and every remaining caller use the Result-shaped readFileSync, writeFileSync and appendFileSync, and the seed still builds src/
+    after: [file-builtins-result]
+    labels: [deferred]
+    verification: node tests/run.js os_ && node tests/run.js fs && node tests/run.js panics && node tests/run.js std-panics && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js && node tests/nish-cmp.js --no-sidecars && node bench/run.mjs --instructions --check
+    issue: 2604
+    todos:
+      - id: rt-seed
+        content: Confirm the seed (build/seed, after fetch-seed.sh --force) is a release that ships the Result-shaped file builtins, and stop if it is not — see Remove the deprecated file twins
+        status: pending
+      - id: rt-src
+        content: Move every src/ call of the four twins to the Result-shaped builtins and check it with a seed build of src/ — see Remove the deprecated file twins
+        status: pending
+      - id: rt-remove
+        content: Remove the four twins from src/builtins.ts, the runtime and runtime/nish.d.ts, and move every remaining caller in std, examples, bench, tests and docs — see Remove the deprecated file twins
+        status: pending
+      - id: rt-docs
+        content: Update docs/LANGUAGE.md, the guide, docs/AI.md, the cookbook, docs/reference and the nish-cmp DECLARED entries — see Remove the deprecated file twins
         status: pending
   - id: thread-start-result
     title: Report a sized thread scope that cannot start its threads as a Result
@@ -73,18 +92,17 @@ stages:
         content: Add a check that provokes each failure and reads exit status and stdout, and update docs/security/async.md and the async guide page — see Fail the waiting I/O with an error when the nish:async poller fails
         status: pending
   - id: map-seed-startup
-    title: Decide and record what a Map startup seed failure does
-    goal: A getentropy failure while seeding the Map hash key before main does what the owner decided, and the decision is recorded in docs/security/runtime.md and docs/LANGUAGE.md with the check that provokes it
+    title: Fail closed and record a Map startup seed failure
+    goal: A getentropy failure while seeding the Map hash key before main still exits before main, with its own panic kind, and is recorded as failing closed in docs/security/runtime.md and docs/LANGUAGE.md with the check that provokes it; the Map and Set APIs do not change
     after: [async-poller-result]
-    labels: [needs-decision]
     verification: node tests/run.js map && node tests/run.js panics && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
     issue: 2594
     todos:
       - id: ms-decided
-        content: Build the option the owner chose for the seed failure — see Decide and record what a Map startup seed failure does
+        content: Keep the exit before main under the seed-failure panic kind from stage exit-sites-visible, with its message — see Fail closed and record a Map startup seed failure
         status: pending
       - id: ms-tests-docs
-        content: Add a check that refuses getentropy before main and reads the exit status, and record the behaviour in docs/security/runtime.md and docs/LANGUAGE.md — see Decide and record what a Map startup seed failure does
+        content: Add a check that refuses getentropy before main and reads the exit status, and record the behaviour in docs/security/runtime.md and docs/LANGUAGE.md — see Fail closed and record a Map startup seed failure
         status: pending
   - id: std-kept-sweep
     title: Turn the std panics that are input or environment errors into results
@@ -120,7 +138,7 @@ A sweep of `runtime/nish.d.ts`, `src/panics.ts`, `runtime/*.c` and `tests/std-pa
 | `readFileSync`, `writeFileSync`, `appendFileSync`              | `nish_io_fail` (`runtime/runtime-os.c`), `io-exit`; `docs/reference/language/semantics-decisions.md` calls it by design                                                | stage `file-builtins-result`               |
 | `scopeWithStack` scopes                                        | `nish_stack_fail` (`runtime/runtime-parallel.c`, `nish_jobs_run_sized`) on `pthread_attr_init`, `pthread_attr_setstacksize` or `pthread_create` failure; no panic kind | stage `thread-start-result`                |
 | `nish:async` I/O waits                                         | `nish_async_die(NISH_ASYNC_POLLER)` and `(NISH_ASYNC_WAIT)` (`runtime/runtime-async.c`); no panic kind                                                                 | stage `async-poller-result`                |
-| `Map` / `Set` hash seed                                        | `getentropy` failure before `main` calls `nish_panic` (`seedHashKey`, `src/emit-map.ts`); no caller exists to answer                                                   | stage `map-seed-startup` (decision needed) |
+| `Map` / `Set` hash seed                                        | `getentropy` failure before `main` calls `nish_panic` (`seedHashKey`, `src/emit-map.ts`); no caller exists to answer                                                   | stage `map-seed-startup` (decided: fail closed) |
 | std explicit panics in `explicit.toFix` (7) and the 205 `kept` | `tests/std-panics.json`                                                                                                                                                | stage `std-kept-sweep`                     |
 
 The thread, async and Map-seed exits have no `src/panics.ts` kind today, so `--emit-panics` cannot see them and no ratchet counts them. Stage `exit-sites-visible` fixes that first, so each later stage removes counted sites and a missed site fails `node tests/run.js std-panics` (CLAUDE.md: "A sweep of every site lands with a check that fails on a missed one").
@@ -152,15 +170,22 @@ Owns: `runtime/**`, `src/**`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `
 - **Checker and emit:** `readFileSync(path)` returns `Result<string, i32>`, and `writeFileSync` and `appendFileSync` return `Result<void, i32>`. The runtime answers 0 or a positive errno, and the emit branches on it into `allocateResult`. A bare call statement is refused by must-use. `--emit-ts` wraps Node's call in `runtime/core/result.mjs`, which departs from Node's own shape; say so in `docs/LANGUAGE.md` and `docs/AI.md`.
 - **Callers:** about 115 files in `tests/`, `bench/`, `examples/` and `docs/` call the three builtins. Rewrite them mechanically, using `.orReturn()` or an explicit `isErr()` where the test reads the failure.
 - **Tests:** a round trip per builtin with expected stdout, a check that reads a missing path and an unwritable path and gets `Err(2)` and `Err(13)` with exit 0, a discarded-result negative, the `file: "exit"` and IR `DECLARED` entries in `tests/nish-cmp.js`, and the runtime budget and `docs/wp7-runtime.md` row if `.text` moves.
-- **Docs:** `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/reference/language/semantics-decisions.md` (the "by design" paragraph), the guide's file pages, `docs/AI.md`, the cookbook and `docs/reference/`.
+- **Docs:** `runtime/nish.d.ts` (with the four twins marked `@deprecated`, per the decision below), `docs/LANGUAGE.md`, `docs/reference/language/semantics-decisions.md` (the "by design" paragraph), the guide's file pages, `docs/AI.md`, the cookbook and `docs/reference/`.
 
-### Decision needed
+### Decided: deprecate, then remove
 
-What happens to the answering twins `readFileSyncOrNull`, `readFileBytesSync`, `writeFileBytesSync` and `writeFileSyncMode` once the three builtins return a `Result`? `tryGetRandomValues` was removed for the same reason. But `src/` needs a twin that compiles under the seed until a release with the new shape ships, so the twins cannot all go in this stage.
+The owner decided on #2591: the answering twins `readFileSyncOrNull`, `readFileBytesSync`, `writeFileBytesSync` and `writeFileSyncMode` stay in this stage, marked deprecated in `runtime/nish.d.ts` (a `@deprecated` tag naming the Result-shaped builtin to use instead). `src/` keeps calling them, because the seed does not yet know the Result shape. Stage `remove-file-twins` removes them once a release that ships the Result shape is the seed.
 
-- **(a) Recommended:** keep them in this stage, mark them deprecated in `runtime/nish.d.ts`, and remove them in a follow-up stage once a release that ships the Result shape is the seed and `src/` has moved to it.
-- **(b)** Keep them permanently, as the byte and mode variants they also are.
-- **(c)** Give the byte and mode variants a `Result` shape too, in the same follow-up, and remove only `readFileSyncOrNull`.
+## Remove the deprecated file twins once the seed ships the Result-shaped file builtins
+
+Owns: `src/**` (the twins' call sites and `src/builtins.ts`), `runtime/**`, `runtime/nish.d.ts`, `std/**`, `examples/**`, `bench/**`, `tests/**`, `docs/LANGUAGE.md`, `docs/AI.md`, `docs/guide/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `scalar.config.json`
+
+- **Gate:** this stage is labelled `deferred` until a release that ships the Result-shaped `readFileSync`, `writeFileSync` and `appendFileSync` is the seed. Its first step is `bash scripts/fetch-seed.sh --force` and a check that the seed accepts the Result shape; if it does not, the stage stops.
+- **`src/` first:** move every `src/` call of the four twins (the `writeFileSyncMode` and `writeFileBytesSync` calls that stage `file-builtins-result` introduced, and any earlier ones) to the Result-shaped builtins, and build `src/` with the seed, as the `bootstrap` job does.
+- **Remove:** drop the four twins from `src/builtins.ts`, their runtime entry points if nothing else calls them, and their `runtime/nish.d.ts` declarations. The byte and mode cases the twins served get a Result-shaped form only if a caller still needs one; the PR says which.
+- **Callers:** rewrite every remaining caller in `std/`, `examples/`, `bench/`, `tests/` and the docs. A program that calls a twin is now refused, so add the `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each corpus program it flips.
+- **Docs:** `runtime/nish.d.ts`, `docs/LANGUAGE.md`, the guide's file pages, `docs/AI.md`, the cookbook and `docs/reference/`. Grep `docs/wp*.md`, `docs/MASTER_PLAN.md` and `tests/**` comments for the twins' names.
+- **Tests:** a negative that calls a removed twin and reads the diagnostic, and the `bootstrap` job green on the PR head.
 
 ## Report a sized thread scope that cannot start its threads as a Result
 
@@ -181,16 +206,15 @@ Owns: `runtime/runtime-async.c`, `runtime/nish.h`, `std/async*.ts`, `std/net/**`
 - List every await in `nish:async` and `std/net` that receives the errno, and confirm that each returns it through its existing error route (a failed read, write, accept or connect). Put the list in the PR body and in `docs/security/async.md`.
 - Tests: a check per failure that runs a built helper under a seccomp filter refusing `epoll_create1` or `epoll_wait` (skipped where the kernel takes no filter) and reads the exit status and the program's own stdout.
 
-## Decide and record what a Map startup seed failure does
+## Fail closed and record a Map startup seed failure
 
-Owns: `src/emit-map.ts`, `src/panics.ts`, `runtime/**` (option b only), `std/**` (option b only), `tests/**`, `docs/LANGUAGE.md`, `docs/guide/**/maps-and-sets.md`, `docs/security/runtime.md`, `docs/security/README.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
+Owns: `src/emit-map.ts`, `src/panics.ts`, `tests/**`, `docs/LANGUAGE.md`, `docs/guide/**/maps-and-sets.md`, `docs/security/runtime.md`, `docs/security/README.md`, `docs/reference/**`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`
 
 The hash key for `Map` and `Set` is filled by a constructor that runs before `main` (`seedHashKey`). When `getentropy` fails there, no program code is running yet, so there is no caller to hand a `Result` to. There is no time-seeded fallback, by entropy-result's rule.
 
-### Decision needed
+### Decided: fail closed at startup
 
-- **(a) Recommended:** keep the exit before `main`. Give it its own panic kind (from stage 1), and record it in `docs/security/runtime.md` as failing closed: a program whose hash key cannot be secret does not start. Add a check that refuses `getentropy` before `main` and reads exit status 1 and the message.
-- **(b)** Seed lazily, on the first insert into any `Map` or `Set`. This makes every insert fallible (`Result<void, i32>`), changes every `Map` and `Set` API and caller, and adds a load and a branch to every insert.
+The owner decided on #2594: a seed failure keeps exiting before `main`. It gets its own panic kind (from stage `exit-sites-visible`), and `docs/security/runtime.md` records it as failing closed: a program whose hash key cannot be secret does not start. A check refuses `getentropy` before `main` and reads exit status 1 and the message. There is no lazy seeding, and the `Map` and `Set` APIs do not change.
 
 ## Turn the std panics that are input or environment errors into results
 
@@ -228,7 +252,8 @@ Each stage's `verification` line, then CI's nine `test` shards, `lint`, `example
 4. `tests/std-panics.json` and the `--emit-panics` output of every `tests/link` program list no `io-exit` site.
 5. A `scopeWithStack` scope whose thread cannot be created answers `Err` with a positive errno, and the program exits 0. Shown by a check that reads the exit status and stdout.
 6. With the poller's create or wait refused, each waiting I/O call returns its error, and the program exits 0.
-7. A `getentropy` failure before `main` does what the owner decided on stage `map-seed-startup`, and `docs/security/runtime.md` records it with the check that provokes it.
+7. A `getentropy` failure before `main` exits with status 1 and the seed-failure panic kind's message, and `docs/security/runtime.md` records it as failing closed, citing the check that provokes it.
 8. `tests/std-panics.json` has `explicit.toFix` 0, and every remaining `kept` entry checks the caller's own argument.
 9. `runtime/nish.d.ts`, `docs/LANGUAGE.md`, the guide, `docs/AI.md` and the cookbook describe the Result shapes and no longer say these builtins exit.
 10. The `bootstrap` job is green: the seed still builds `src/`.
+11. Once stage `remove-file-twins` merges, no file calls `readFileSyncOrNull`, `readFileBytesSync`, `writeFileBytesSync` or `writeFileSyncMode`, and `runtime/nish.d.ts` no longer declares them.
