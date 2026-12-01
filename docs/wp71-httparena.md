@@ -145,11 +145,12 @@ and its §4 stage.
 So 9 of the 21 scored profiles could be entered on what was built at
 `c5265f9c`, `json-comp` with gzip alone, and S2a entered `json-tls` and
 `8gbit` once WP39 G7's TLS on the façade and RSA had landed, and S2b the
-WebSocket trio once the façade's `acceptWebSocket` had. The other 7 wait on
-their §4 stages: the six rows once marked RSA (`connections-1m-tls`, the
+WebSocket trio once the façade's `acceptWebSocket` had. The other 7 waited
+on their §4 stages: the six rows once marked RSA (`connections-1m-tls`, the
 HTTP/2 and HTTP/3 pairs, `unary-grpc-tls`), and `unary-grpc` on WP39 G7's h2c
-by preface. S2f entered `baseline-h2` and `baseline-h3`, and S2c the gRPC
-pair, through the façade. WP73's Brotli would
+by preface. S2f has since entered `baseline-h2` and `baseline-h3`, and S2c the
+gRPC pair, through the façade, so `connections-1m-tls`, `static-h2` and
+`static-h3` are the 3 still waiting. WP73's Brotli would
 shrink `json-comp`'s body.
 
 The other boards:

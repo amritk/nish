@@ -43,6 +43,6 @@ EXPOSE 8080 8081 8082 8443 8443/udp
 # pair HttpArena mounts at /certs. That mount is there only for a TLS profile;
 # without it the entry serves no TLS and no HTTP/3. The second serves h2c
 # alone on 8082 (no HTTP/1.1 port, -1) and no TLS (no certificate at "none").
-# bash waits for either and stops both when one ends or the container is
-# stopped.
-CMD ["bash", "-c", "trap 'kill $(jobs -p) 2>/dev/null' TERM INT; ./entry 8080 -1 0.0.0.0 0 0 /data/dataset.json 8081 /certs/server.crt /certs/server.key 8443 & ./entry -1 8082 0.0.0.0 0 0 /data/dataset.json 8081 none none 8443 & wait -n; status=$?; kill $(jobs -p) 2>/dev/null; wait; exit $status"]
+# bash waits for either and stops both when one ends, exiting with its
+# status, or when the container is stopped, exiting 0.
+CMD ["bash", "-c", "trap 'kill $(jobs -p) 2>/dev/null; wait; exit 0' TERM INT; ./entry 8080 -1 0.0.0.0 0 0 /data/dataset.json 8081 /certs/server.crt /certs/server.key 8443 & ./entry -1 8082 0.0.0.0 0 0 /data/dataset.json 8081 none none 8443 & wait -n; status=$?; kill $(jobs -p) 2>/dev/null; wait; exit $status"]

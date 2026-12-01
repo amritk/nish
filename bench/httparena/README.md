@@ -20,10 +20,10 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | File | What it is |
 | --- | --- |
 | `main.ts` | The entry point: it reads the CMD's arguments and calls `arenaMain`. |
-| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, and gRPC's unary `benchmark.BenchmarkService/GetSum` through `nish/net/grpc` and `nish/net/protobuf` on every HTTP/2 carrier, one prefork worker a core. An h2c port of -1 serves h2c on 8080 beside HTTP/1.1, by its preface; a port of -1 serves h2c alone. |
+| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, and gRPC's unary `benchmark.BenchmarkService/GetSum` through `nish/net/grpc` and `nish/net/protobuf` on every HTTP/2 carrier, one prefork worker a core in each process the image runs. An h2c port of -1 serves h2c on 8080 beside HTTP/1.1, by its preface; a port of -1 serves h2c alone. |
 | `db.ts` | The `/async-db` query, over `nish/net/postgres`, its pool sized from `DATABASE_MAX_CONN`. |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
-| `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18, and a CMD that runs two entries: HTTP/1.1, h2c by preface and TLS on 8080, 8081 and 8443, and h2c alone on 8082. One server holds one h2c carrier, and HttpArena wants h2c on 8080 (`unary-grpc`) and on 8082 (`baseline-h2c`, `json-h2c`). When either exits, the CMD stops the other and exits with its status. |
+| `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18, and a CMD that runs two entries: HTTP/1.1, h2c by preface and TLS on 8080, 8081 and 8443, and h2c alone on 8082. One server holds one h2c carrier, and HttpArena wants h2c on 8080 (`unary-grpc`) and on 8082 (`baseline-h2c`, `json-h2c`). When either exits, the CMD stops the other and exits with its status; on a stop it stops both and exits 0. |
 
 `tests/link/httparena_entry` builds `server.ts` and drives every route through
 one worker: split and chunked requests, a lower-case `content-length`, random
@@ -34,7 +34,9 @@ rows, and refuses it. It serves on `0.0.0.0`, as HttpArena runs it, and asks
 for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, and holds 200
 keep-alive connections idle for 6 s. It starts the server with `slots` 0, as
 the CMD does, and checks the slots that gave each listener. It runs one worker,
-so the prefork path that starts a worker a core is not tested there.
+so the prefork path that starts a worker a core is not tested there, nor
+steering by the h2c port when the port is -1, which only the image's second
+process reaches.
 Over TLS on 8081, with an RSA-2048 pair it writes, it checks the handshake,
 that the server chose `http/1.1` and an AEAD suite, sent exactly that
 certificate and signed with `rsa_pss_rsae_sha256` under its key, and then
