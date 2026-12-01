@@ -40,9 +40,17 @@
 //      share of the million with headroom, between 16384 and 1048576, and a
 //      `slots` above 0 as given; no workers counts as one, a share rounds up,
 //      and each clamp is checked on both sides of its edge.
-//  11. SIGTERM stops the server and it exits 0, and the server, started with
-//      `slots` 0 as the CMD starts it, had 1048576 HTTP/1.1 slots and 16384
-//      h2c.
+//  11. json-tls and 8gbit, over TLS 1.3 on the third port with the RSA-2048
+//      pair the driver hands the entry, as HttpArena mounts /certs: the
+//      handshake offers `http/1.1` and settles on it with an AEAD suite, the
+//      server's chain is that one certificate and its RSA-PSS signature
+//      verifies under its key; /json/2?m=3 is the exact body,
+//      `application/json`; POST /echo answers a chunked 10 KB body, a
+//      chunked 100 KB body and a 1 KB `Content-Length` body byte for byte,
+//      `application/octet-stream`, and an empty body with 200 and nothing.
+//  12. SIGTERM stops the server and it exits 0, and the server, started with
+//      `slots` 0 as the CMD starts it and TLS on, had 1048576 slots less the
+//      16384 for TLS for HTTP/1.1, 16384 for h2c and 16384 for TLS.
 //
 // Every wait is bounded: five seconds without a wake is a failure, never a
 // hang; section 10's 6 s idle is a pause, not a wait. The driver kills and
@@ -65,16 +73,25 @@ import {
   udpRecvFrom,
   udpSendTo,
 } from "nish:net";
+import { mkdirSync, writeFileSync } from "nish:fs";
 import { kill, platform, spawn, waitPid } from "nish:process";
 import { gzipDecompress } from "nish/compress/gzip";
 import { preforkArgs } from "nish/net/prefork";
 import { Suite } from "nish/testing";
 import { ARENA_FLEET, ArenaServer, arenaMain, arenaSlots } from "../../../bench/httparena/server";
+import { sameBytes } from "../crypto_x509/hex";
 import { ZERO, ascii } from "../net_tls_record_common/bytes";
+import { rsaCertPem, rsaKeyPkcs8 } from "../net_tls_rsa_server/fixtures";
 import { pgStandIn } from "./pg";
+import { TlsPipe } from "./tls";
 
 const WOULD_BLOCK: i32 = -11;
 const DATASET: string = "tests/link/httparena_entry/dataset.json";
+/** Where the driver writes the RSA-2048 pair the entry serves TLS with, as HttpArena mounts /certs. */
+const CERTS: string = "build/httparena-entry-certs";
+/** The TLS 1.3 suites, all AEADs: TLS_AES_128_GCM_SHA256 .. TLS_CHACHA20_POLY1305_SHA256. */
+const AEAD_FIRST: i32 = 0x1301;
+const AEAD_LAST: i32 = 0x1303;
 /** /json/2?m=3 over the dataset's first two items. */
 const JSON_BODY: string =
   '{"items":[{"id":1,"name":"Alpha Widget","category":"electronics","price":328,"quantity":15,"active":true,' +
@@ -194,6 +211,8 @@ class Conn {
   ended: boolean = false;
   buf: u8[];
   ready: i32[];
+  /** The TLS 1.3 session `send` and `fill` go through, once `secure` has opened one. */
+  tls: TlsPipe | null = null;
 
   constructor(port: i32, host: string = "127.0.0.1") {
     this.got = [];
@@ -214,8 +233,25 @@ class Conn {
     pollModify(this.loop, this.fd, 1, ZERO);
   }
 
+  /** Runs a TLS 1.3 handshake on the connection, which then carries `send` and `fill`; the session, opened or not. */
+  secure(seed: i32): TlsPipe {
+    const pipe = new TlsPipe(this.fd, this.loop, seed);
+    this.tls = pipe;
+    if (this.ended || !pipe.handshake()) {
+      this.ended = true;
+    }
+    return pipe;
+  }
+
   /** Writes every byte of `bytes`, waiting while the socket is full. */
   send(bytes: u8[]): void {
+    const pipe: TlsPipe | null = this.tls;
+    if (pipe !== null) {
+      if (this.ended || !pipe.send(bytes)) {
+        this.ended = true;
+      }
+      return;
+    }
     let sent: i32 = 0;
     while (sent < toI32(bytes.length) && !this.ended) {
       const w: i32 = netWrite(this.fd, bytes, sent, toI32(bytes.length) - sent);
@@ -248,6 +284,19 @@ class Conn {
   fill(): boolean {
     if (this.ended) {
       return false;
+    }
+    const pipe: TlsPipe | null = this.tls;
+    if (pipe !== null) {
+      // Plaintext the session read while sending counts as arrived.
+      if (pipe.plain.length === 0 && !pipe.fill()) {
+        this.ended = true;
+        return false;
+      }
+      for (const b of pipe.plain) {
+        this.got.push(b);
+      }
+      pipe.plain = [];
+      return true;
     }
     if (pollWait(this.loop, this.ready, 5000) <= 0) {
       this.ended = true;
@@ -347,6 +396,47 @@ class Conn {
 }
 
 const get = (path: string): u8[] => ascii(`GET ${path} HTTP/1.1\r\nHost: arena\r\n\r\n`);
+
+/** `size` bytes that repeat only every 251, so a dropped or doubled run shows. */
+const pattern = (size: i32): u8[] => {
+  const out: u8[] = new Array<u8>(size);
+  for (let k: i32 = 0; k < size; k++) {
+    out[k] = toU8(k % 251);
+  }
+  return out;
+};
+
+/** `n` in hexadecimal, as a chunk size is written. */
+const hex = (n: i32): string => {
+  const digits: string = "0123456789abcdef";
+  let out: string = "";
+  let v: i32 = n;
+  do {
+    out = `${digits.substring(v & 15, (v & 15) + 1)}${out}`;
+    v = v >> 4;
+  } while (v > 0);
+  return out;
+};
+
+/** A POST /echo of `body` in chunks of 4000 bytes, the last one shorter, as validate.sh's curl sends with chunked set. */
+const chunkedEcho = (body: u8[]): u8[] => {
+  const out: u8[] = ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nTransfer-Encoding: chunked\r\n\r\n");
+  for (let at: i32 = 0; at < toI32(body.length); at = at + 4000) {
+    const end: i32 = at + 4000 < toI32(body.length) ? at + 4000 : toI32(body.length);
+    for (const x of ascii(`${hex(end - at)}\r\n`)) {
+      out.push(x);
+    }
+    for (let k: i32 = at; k < end; k++) {
+      out.push(body[k]);
+    }
+    out.push(toU8(13));
+    out.push(toU8(10));
+  }
+  for (const x of ascii("0\r\n\r\n")) {
+    out.push(x);
+  }
+  return out;
+};
 
 /** The one response `request` gets on a connection of its own. */
 const once = (port: i32, request: u8[]): Response => {
@@ -523,9 +613,10 @@ const exitStatus = (pid: i32, ms: i32): i32 => {
 };
 
 /**
- * `serve <udp port> <port> <h2c port> <host> <slots> <workers> <dataset>`:
- * main.ts's program, telling the driver `ready <port> <h2c port> <pid>` once
- * it listens and `done <answered> <HTTP/1.1 slots> <h2c slots>` once SIGTERM
+ * `serve <udp port> <port> <h2c port> <host> <slots> <workers> <dataset>
+ * <tls port> <cert> <key>`: main.ts's program, telling the driver
+ * `ready <port> <h2c port> <tls port> <pid>` once it listens and
+ * `done <answered> <HTTP/1.1 slots> <h2c slots> <TLS slots>` once SIGTERM
  * stops it.
  */
 const serve = (argv: string[]): i32 => {
@@ -533,11 +624,11 @@ const serve = (argv: string[]): i32 => {
   return arenaMain(
     argv,
     3,
-    (worker: i32, port: i32, h2cPort: i32): void => {
-      tell(driver, `ready ${port} ${h2cPort} ${selfPid()}`);
+    (worker: i32, port: i32, h2cPort: i32, tlsPort: i32): void => {
+      tell(driver, `ready ${port} ${h2cPort} ${tlsPort} ${selfPid()}`);
     },
     (worker: i32, server: ArenaServer): void => {
-      tell(driver, `done ${server.answered} ${server.h1Slots} ${server.h2cSlots}`);
+      tell(driver, `done ${server.answered} ${server.h1Slots} ${server.h2cSlots} ${server.tlsSlots}`);
     }
   );
 };
@@ -565,6 +656,9 @@ export const main = (): i32 => {
     exitStatus(pg, 0);
     return t.done();
   }
+  mkdirSync(CERTS);
+  writeFileSync(`${CERTS}/server.crt`, rsaCertPem());
+  writeFileSync(`${CERTS}/server.key`, rsaKeyPkcs8());
   const sup: i32 = spawn([
     "env",
     `DATABASE_URL=postgres://bench:bench@127.0.0.1:${db[1]}/benchmark`,
@@ -577,10 +671,13 @@ export const main = (): i32 => {
     "0",
     "1",
     DATASET,
+    "0",
+    `${CERTS}/server.crt`,
+    `${CERTS}/server.key`,
   ]);
   const up: string[] = message(fd, udp, 5000);
-  const started: boolean = up.length === 4 && up[0] === "ready";
-  t.ok("the entry starts and listens on both ports", started);
+  const started: boolean = up.length === 5 && up[0] === "ready" && parseInt(up[3]) > 0;
+  t.ok("the entry starts and listens on all three ports", started);
   if (!started) {
     exitStatus(sup, 0);
     exitStatus(pg, 0);
@@ -588,7 +685,8 @@ export const main = (): i32 => {
   }
   const port: i32 = parseInt(up[1]);
   const h2c: i32 = parseInt(up[2]);
-  const pid: i32 = parseInt(up[3]);
+  const tlsPort: i32 = parseInt(up[3]);
+  const pid: i32 = parseInt(up[4]);
 
   // --- 1. baseline11 --------------------------------------------------------------------------
   const a: i32 = random();
@@ -800,12 +898,52 @@ export const main = (): i32 => {
   t.eqI32("245 workers' is raised to it", arenaSlots(ZERO, toI32(245)), toI32(16384));
   t.eqI32("and slots above 0 are as given", arenaSlots(toI32(256), toI32(64)), toI32(256));
 
-  // --- 11. SIGTERM -------------------------------------------------------------------------------
+  // --- 11. json-tls and 8gbit --------------------------------------------------------------------
+  const s = new Conn(tlsPort);
+  const session: TlsPipe = s.secure(toI32(1));
+  t.ok("the TLS 1.3 handshake on the TLS port completes", session.open());
+  t.eqStr("settling on the http/1.1 it offered", session.alpn(), "http/1.1");
+  t.ok("with an AEAD suite", session.suite() >= AEAD_FIRST && session.suite() <= AEAD_LAST);
+  t.ok("the server's chain is the RSA-2048 certificate it was given", session.leafIsRsa);
+  t.ok("and its rsa_pss_rsae_sha256 signature verifies under that key", session.signed);
+  s.send(get("/json/2?m=3"));
+  const secret: Response = s.response();
+  t.eqI32("/json/2?m=3 over TLS answers 200", secret.status, toI32(200));
+  t.eqStr("with the exact body", secret.text(), JSON_BODY);
+  t.eqStr("as application/json", secret.field("Content-Type"), "application/json");
+  for (const size of [10240, 102400]) {
+    const sent: u8[] = pattern(size);
+    s.send(chunkedEcho(sent));
+    const back: Response = s.response();
+    t.eqI32(`a chunked ${size}-byte POST /echo over TLS answers 200`, back.status, toI32(200));
+    t.ok("with its body byte for byte", sameBytes(back.body, sent));
+    t.eqStr("as application/octet-stream", back.field("Content-Type"), "application/octet-stream");
+  }
+  const kb: u8[] = pattern(toI32(1024));
+  const sized: u8[] = ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nContent-Length: 1024\r\n\r\n");
+  for (const x of kb) {
+    sized.push(x);
+  }
+  s.send(sized);
+  t.ok("a 1024-byte Content-Length POST /echo comes back byte for byte", sameBytes(s.response().body, kb));
+  s.send(ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nContent-Length: 0\r\n\r\n"));
+  const empty: Response = s.response();
+  t.eqI32("an empty POST /echo answers 200", empty.status, toI32(200));
+  t.eqI32("with an empty body", toI32(empty.body.length), ZERO);
+  s.close();
+
+  // --- 12. SIGTERM -------------------------------------------------------------------------------
   kill(pid, 15);
   const done: string[] = message(fd, udp, 5000);
-  t.ok("SIGTERM stops the server", done.length === 4 && done[0] === "done" && parseInt(done[1]) > 0);
-  t.eqI32("slots 0 gave its one worker the most HTTP/1.1 slots", done.length === 4 ? parseInt(done[2]) : ZERO, toI32(1048576));
-  t.eqI32("and h2c 16384", done.length === 4 ? parseInt(done[3]) : ZERO, toI32(16384));
+  const counted: boolean = done.length === 5;
+  t.ok("SIGTERM stops the server", counted && done[0] === "done" && parseInt(done[1]) > 0);
+  t.eqI32(
+    "slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1",
+    counted ? parseInt(done[2]) : ZERO,
+    toI32(1048576 - 16384)
+  );
+  t.eqI32("and h2c 16384", counted ? parseInt(done[3]) : ZERO, toI32(16384));
+  t.eqI32("and TLS 16384", counted ? parseInt(done[4]) : ZERO, toI32(16384));
   t.eqI32("and it exits 0", exitStatus(sup, 5000), ZERO);
   exitStatus(pg, 0);
   netClose(udp);

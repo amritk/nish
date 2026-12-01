@@ -20,7 +20,7 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | File | What it is |
 | --- | --- |
 | `main.ts` | The entry point: it reads the CMD's arguments and calls `arenaMain`. |
-| `server.ts` | The routes, over `nish/net/http-server` on 8080 and h2c on 8082, one prefork worker a core. |
+| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082 and HTTP/1.1 over TLS 1.3 on 8081 (with the mounted `/certs` pair; off when they are missing), one prefork worker a core. |
 | `db.ts` | The `/async-db` query, over `nish/net/postgres`, its pool sized from `DATABASE_MAX_CONN`. |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
 | `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18. |
@@ -35,6 +35,11 @@ for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, and holds 200
 keep-alive connections idle for 6 s. It starts the server with `slots` 0, as
 the CMD does, and checks the slots that gave each listener. It runs one worker,
 so the prefork path that starts a worker a core is not tested there.
+Over TLS on 8081, with an RSA-2048 pair it writes, it checks the handshake,
+that the server chose `http/1.1` and an AEAD suite, sent exactly that
+certificate and signed with `rsa_pss_rsae_sha256` under its key, and then
+`/json/:count` and byte-exact `POST /echo` answers for chunked 10 KB and
+100 KB bodies, a 1 KB `Content-Length` body and an empty one.
 
 The server listens with `tcpListenFlags` flag 0 for nodelay only, on the poll
 loop, not io_uring (flag 8): WP71 S3's rings lost to it on CPU per request
