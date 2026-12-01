@@ -94,6 +94,7 @@ import { preforkArgs } from "nish/net/prefork";
 import { Suite } from "nish/testing";
 import { ARENA_FLEET, ArenaServer, arenaMain, arenaSlots } from "../../../bench/httparena/server";
 import { http1Chunk, http1LastChunk } from "nish/net/http1-codec";
+import { WS_OP_BINARY, WS_OP_CLOSE, WS_OP_CONTINUATION, WS_OP_TEXT } from "nish/net/websocket";
 import { sameBytes } from "../crypto_x509/hex";
 import { ZERO, ascii } from "../net_tls_record_common/bytes";
 import { rsaCertPem, rsaKeyPkcs8 } from "../net_tls_rsa_server/fixtures";
@@ -104,11 +105,6 @@ const WOULD_BLOCK: i32 = -11;
 /** RFC 6455's sample Sec-WebSocket-Key (section 1.3) and the accept it gives. */
 const WS_KEY: string = "dGhlIHNhbXBsZSBub25jZQ==";
 const WS_ACCEPT: string = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
-/** The WebSocket opcodes the test sends and reads. */
-const WS_CONTINUATION: i32 = 0;
-const WS_TEXT: i32 = 1;
-const WS_BINARY: i32 = 2;
-const WS_CLOSE: i32 = 8;
 const DATASET: string = "tests/link/httparena_entry/dataset.json";
 /** Where the driver writes the RSA-2048 pair the entry serves TLS with, as HttpArena mounts /certs. */
 const CERTS: string = "build/httparena-entry-certs";
@@ -444,7 +440,7 @@ class Conn {
     const m = new WsFrame();
     for (let k: i32 = 0; k < 64; k++) {
       const f: WsFrame = this.wsFrame();
-      if (f.opcode < 0 || (k === 0) !== (f.opcode !== WS_CONTINUATION)) {
+      if (f.opcode < 0 || (k === 0) !== (f.opcode !== WS_OP_CONTINUATION)) {
         m.opcode = -1;
         return m;
       }
@@ -1070,19 +1066,19 @@ export const main = (): i32 => {
   t.eqI32("GET /ws with a WebSocket key answers 101", switched.status, toI32(101));
   t.eqStr("upgrading to websocket", lower(switched.field("Upgrade")), "websocket");
   t.eqStr("with the key's Sec-WebSocket-Accept", switched.field("Sec-WebSocket-Accept"), WS_ACCEPT);
-  ws.send(wsClientFrame(WS_TEXT, ascii("hello")));
+  ws.send(wsClientFrame(WS_OP_TEXT, ascii("hello")));
   const hello: WsFrame = ws.wsFrame();
-  t.ok("a masked text hello comes back as one final text frame", hello.fin && hello.opcode === WS_TEXT);
+  t.ok("a masked text hello comes back as one final text frame", hello.fin && hello.opcode === WS_OP_TEXT);
   t.eqStr("saying hello", text(hello.data, ZERO, toI32(hello.data.length)), "hello");
   const random256: u8[] = new Array<u8>(256);
   crypto.getRandomValues(random256);
-  ws.send(wsClientFrame(WS_BINARY, random256));
+  ws.send(wsClientFrame(WS_OP_BINARY, random256));
   const binary: WsFrame = ws.wsFrame();
-  t.ok("256 random bytes come back as one final binary frame", binary.fin && binary.opcode === WS_BINARY);
+  t.ok("256 random bytes come back as one final binary frame", binary.fin && binary.opcode === WS_OP_BINARY);
   t.ok("byte for byte", sameBytes(binary.data, random256));
   const train: u8[] = [];
   for (let k: i32 = 0; k < 16; k++) {
-    for (const x of wsClientFrame(WS_TEXT, ascii(`message ${k}`))) {
+    for (const x of wsClientFrame(WS_OP_TEXT, ascii(`message ${k}`))) {
       train.push(x);
     }
   }
@@ -1090,21 +1086,21 @@ export const main = (): i32 => {
   let inOrder: i32 = 0;
   for (let k: i32 = 0; k < 16; k++) {
     const m: WsFrame = ws.wsFrame();
-    if (m.fin && m.opcode === WS_TEXT && text(m.data, ZERO, toI32(m.data.length)) === `message ${k}`) {
+    if (m.fin && m.opcode === WS_OP_TEXT && text(m.data, ZERO, toI32(m.data.length)) === `message ${k}`) {
       inOrder = inOrder + 1;
     }
   }
   t.eqI32("16 text messages in one write come back in the order sent", inOrder, toI32(16));
   const large: u8[] = pattern(toI32(40000));
-  ws.send(wsClientFrame(WS_BINARY, large));
+  ws.send(wsClientFrame(WS_OP_BINARY, large));
   const joined: WsFrame = ws.wsMessage();
-  t.ok("a 40000-byte message comes back as binary", joined.fin && joined.opcode === WS_BINARY);
+  t.ok("a 40000-byte message comes back as binary", joined.fin && joined.opcode === WS_OP_BINARY);
   t.ok("whole, byte for byte", sameBytes(joined.data, large));
   t.eqI32("in 3 frames", joined.frames, toI32(3));
   t.eqI32("none over 16384 bytes", joined.biggest, toI32(16384));
-  ws.send(wsClientFrame(WS_CLOSE, [toU8(0x03), toU8(0xe8)]));
+  ws.send(wsClientFrame(WS_OP_CLOSE, [toU8(0x03), toU8(0xe8)]));
   const bye: WsFrame = ws.wsFrame();
-  t.ok("a close with 1000 is answered with a close", bye.fin && bye.opcode === WS_CLOSE);
+  t.ok("a close with 1000 is answered with a close", bye.fin && bye.opcode === WS_OP_CLOSE);
   ws.close();
   let limited: i32 = 0;
   for (let round: i32 = 0; round < 3; round++) {
@@ -1113,14 +1109,14 @@ export const main = (): i32 => {
       continue;
     }
     for (let k: i32 = 0; k < 10; k++) {
-      c.send(wsClientFrame(WS_TEXT, ascii("hello")));
+      c.send(wsClientFrame(WS_OP_TEXT, ascii("hello")));
       const m: WsFrame = c.wsFrame();
-      if (m.opcode === WS_TEXT && text(m.data, ZERO, toI32(m.data.length)) === "hello") {
+      if (m.opcode === WS_OP_TEXT && text(m.data, ZERO, toI32(m.data.length)) === "hello") {
         limited = limited + 1;
       }
     }
-    c.send(wsClientFrame(WS_CLOSE, [toU8(0x03), toU8(0xe8)]));
-    if (c.wsFrame().opcode === WS_CLOSE) {
+    c.send(wsClientFrame(WS_OP_CLOSE, [toU8(0x03), toU8(0xe8)]));
+    if (c.wsFrame().opcode === WS_OP_CLOSE) {
       limited = limited + 1;
     }
     c.close();

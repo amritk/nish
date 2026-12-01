@@ -237,7 +237,7 @@ export class ArenaServer {
   jsonNames: u8[][]
   jsonValues: u8[][]
   okBody: u8[]
-  /** How much of the message each WebSocket holds has gone back, by request index; -1 between messages. */
+  /** How much of the message each WebSocket holds has gone back, by request index; 0 between messages. */
   wsSent: i32[]
   /** How many requests this worker answered, each WebSocket message echoed counted as one. */
   answered: i64 = 0
@@ -302,7 +302,6 @@ export class ArenaServer {
     this.jsonValues = [arenaBytes("application/json")]
     this.okBody = arenaBytes("ok")
     this.wsSent = new Array<i32>(REQUESTS)
-    this.wsSent.fill(-1)
     this.db.attach(this.h)
   }
 
@@ -457,15 +456,12 @@ export class ArenaServer {
   /** A WebSocket came out again: it closed, holds a message to echo, or has room for the rest of one. */
   socket(r: HttpServerRequest): void {
     if (r.closed) {
-      this.wsSent[r.index] = -1
+      this.wsSent[r.index] = 0
       this.h.closeWebSocket(r, WS_CLOSE_NORMAL)
       return
     }
     if (!r.message) {
       return
-    }
-    if (this.wsSent[r.index] < 0) {
-      this.wsSent[r.index] = 0
     }
     this.pump(r)
   }
@@ -477,27 +473,27 @@ export class ArenaServer {
    * next pipelined one comes out.
    */
   pump(r: HttpServerRequest): void {
-    while (this.wsSent[r.index] >= 0) {
+    while (true) {
       const done: i32 = this.wsSent[r.index]
       const left: i32 = r.messageLength - done
-      const n: i32 = left < WS_FRAGMENT ? left : WS_FRAGMENT
+      const last: boolean = left <= WS_FRAGMENT
+      const n: i32 = last ? left : WS_FRAGMENT
       const opcode: i32 = done === 0 ? r.opcode : WS_OP_CONTINUATION
-      const result: i32 = this.h.sendFrame(r, n === left, opcode, r.messageData, r.messageStart + done, n)
+      const result: i32 = this.h.sendFrame(r, last, opcode, r.messageData, r.messageStart + done, n)
       if (result === H1_AGAIN) {
         return
       }
+      this.wsSent[r.index] = 0
       if (result !== 0) {
-        this.wsSent[r.index] = -1
         this.h.closeWebSocket(r, WS_CLOSE_INTERNAL_ERROR)
         return
       }
-      if (n === left) {
-        this.wsSent[r.index] = -1
+      if (last) {
         this.answered += 1
         this.h.received(r)
-      } else {
-        this.wsSent[r.index] = done + n
+        return
       }
+      this.wsSent[r.index] = done + n
     }
   }
 
