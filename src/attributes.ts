@@ -120,6 +120,7 @@ import {
   isGuardedAccess,
   isLockMethod,
   isRegionEntry,
+  isSizedScope,
   isSpawnEntry,
   isThreadsModule,
   isVoidSpawn,
@@ -178,6 +179,7 @@ import {
   isMapRoute,
   mapIntrinsicOf,
   routeCalleesOf,
+  seedsHashKey,
   valueReaderOf,
   walkMethodsOf,
 } from "./emit-map"
@@ -185,6 +187,7 @@ import { isCollectionStruct } from "./generics"
 import { isSimdAccess, isSimdLoad } from "./simd"
 import {
   builtinPanicKind,
+  builtinTwinKind,
   PANIC_ARRAY_LENGTH,
   PANIC_CALL,
   PANIC_DIVIDE,
@@ -193,6 +196,7 @@ import {
   PANIC_FFI_NUL,
   PANIC_FFI_NULL,
   PANIC_INDEX,
+  PANIC_MAP_SEED,
   PANIC_OVERFLOW,
   PANIC_PARALLEL_LENGTH,
   PANIC_POP,
@@ -200,6 +204,7 @@ import {
   PANIC_REGION,
   PANIC_SLICE,
   PANIC_SPAWN_SLOT,
+  PANIC_THREAD_STACK,
   PANIC_CONTRACT,
   PANIC_FAULT,
   PANIC_WINDOW,
@@ -2299,6 +2304,16 @@ class FactCollector {
     }
     if (isAtomicArrayMethod(callee)) {
       this.noteSite(node, PANIC_INDEX, proven, "")
+    }
+    // A sized scope's join exits when a thread cannot have its stack
+    // (`nish_stack_fail`); the call that sizes the scope is the site.
+    if (isSizedScope(callee)) {
+      this.noteSite(node, PANIC_THREAD_STACK, false, "")
+    }
+    // A key the process's secret hashes is seeded before `main`, which exits
+    // when the entropy source fails (`seedHashKey`).
+    if (seedsHashKey(this.table, callee)) {
+      this.noteSite(node, PANIC_MAP_SEED, false, "")
     }
     // A window contract's check (#2296), proven where the window is, and at a
     // forwarding method's own call into its guard, whose callers hold it.
@@ -4525,6 +4540,10 @@ class FactCollector {
     if (kind >= 0) {
       const checked = isSimdAccess(name) || kind === PANIC_SLICE
       this.noteSite(call, kind, checked && this.unit.program.nodeProvenIndex[call.id], "")
+      const twin = builtinTwinKind(kind)
+      if (twin >= 0) {
+        this.noteSite(call, twin, false, "")
+      }
     }
   }
 
@@ -4582,6 +4601,7 @@ class FactCollector {
     if (isExecutorCall(imported)) {
       this.facts.effect = EFFECT_WRITE
       this.facts.willReturn = false
+      this.noteBuiltinSite(node, imported)
       return
     }
     this.noteBuiltinSite(node, imported.length > 0 ? imported : node.children[0].text)

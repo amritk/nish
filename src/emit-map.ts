@@ -77,6 +77,20 @@ export const mapIntrinsicOf = (sig: FunctionSig): i32 => {
  * A call of `hashKey` or `sameKey`, lowered in place: `values` are the lowered
  * arguments. The key type is the instantiation's one type argument.
  */
+/**
+ * Whether `sig` is a `hashKey` instance whose key the process's secret hashes
+ * (`hashOf`): a string, an integer, a `boolean` or an enum, each seeded before
+ * `main` (`seedHashKey`). A float or a class key hashes its bits unkeyed.
+ */
+export const seedsHashKey = (table: TypeTable, sig: FunctionSig): boolean => {
+  const instance = sig.instance
+  if (instance === null || instance.mapIntrinsic !== MAP_HASH_KEY || instance.typeArgs.length !== 1) {
+    return false
+  }
+  const key = instance.typeArgs[0]
+  return key === T_STRING || (!isFloat(key) && !table.isStruct(key))
+}
+
 export const emitMapIntrinsic = (emitter: Emitter, sig: FunctionSig, values: string[]): string => {
   if (isMapRoute(sig)) {
     return emitMapRoute(emitter, sig, values)
