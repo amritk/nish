@@ -1126,6 +1126,21 @@
                           ]
                         }
                       },
+                      "/temporal-tzif": {
+                        "type": "page",
+                        "title": "temporal-tzif",
+                        "filepath": "docs/reference/temporal-tzif.md",
+                        "head": {
+                          "title": "temporal-tzif · Nish",
+                          "meta": [{ "property": "og:title", "content": "temporal-tzif" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/temporal-tzif"
+                            }
+                          ]
+                        }
+                      },
                       "/testing": {
                         "type": "page",
                         "title": "testing",
