@@ -131,6 +131,10 @@ export const NISHGFX_PADS: i32 = 4
 export const NISHGFX_BLEND_NONE: i32 = 0
 /** Straight alpha: src * srcAlpha + dst * (1 - srcAlpha). */
 export const NISHGFX_BLEND_ALPHA: i32 = 1
+/** The vertex buffer advances once a vertex. */
+export const NISHGFX_STEP_VERTEX: i32 = 1
+/** The vertex buffer advances once an instance. */
+export const NISHGFX_STEP_INSTANCE: i32 = 2
 /** The nearest texel. */
 export const NISHGFX_FILTER_NEAREST: i32 = 0
 /** The four nearest texels, weighted. */
@@ -473,6 +477,14 @@ export declare function nishgfx_pipeline_desc_topology(desc: NishGfxPipelineDesc
  * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
  */
 export declare function nishgfx_pipeline_desc_blend(desc: NishGfxPipelineDesc, mode: u32): i32
+/**
+ * Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_STEP_VERTEX or NISHGFX_STEP_INSTANCE
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_step(desc: NishGfxPipelineDesc, mode: u32): i32
 /**
  * Build the pipeline and free the builder, either way.
  *

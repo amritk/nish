@@ -106,6 +106,15 @@ triangles and no blend. `createRenderPipeline(gpu, shader, builder)` checks the
 whole description before the device sees it, so a stride that is not a
 multiple of 4 or an attribute that runs past its vertex answers an `Err`.
 
+A pipeline reads its buffer one record a vertex. Call `perInstance()` on the
+builder to read one record an instance instead, and draw with
+`pass.drawFrom(vertices, instances, firstVertex, firstInstance)`: each
+instance reads the record at its own index, starting from `firstInstance`, and
+the shader takes a vertex's corner from `@builtin(vertex_index)`. That draws
+many quads from one buffer in one call, which is what `nish/gfx`'s
+`SpriteBatch` does. A negative count or first index answers an `Err`, and
+`draw(vertices, instances)` is `drawFrom` from 0.
+
 ## Textures, samplers and bind groups
 
 `createTexture(gpu, width, height)` opens an RGBA image, one byte a channel,

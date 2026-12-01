@@ -128,6 +128,12 @@ typedef struct NishGfxSampler NishGfxSampler;
 /** Straight alpha: src * srcAlpha + dst * (1 - srcAlpha). */
 #define NISHGFX_BLEND_ALPHA 1
 
+/* Step modes nishgfx_pipeline_desc_step() takes: WGPUVertexStepMode's values. */
+/** The vertex buffer advances once a vertex. */
+#define NISHGFX_STEP_VERTEX 1
+/** The vertex buffer advances once an instance. */
+#define NISHGFX_STEP_INSTANCE 2
+
 /* Filters nishgfx_sampler_create() takes. */
 /** The nearest texel. */
 #define NISHGFX_FILTER_NEAREST 0
@@ -509,6 +515,14 @@ void nishgfx_pipeline_desc_topology(NishGfxPipelineDesc *desc, uint32_t topology
  * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
  */
 int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *desc, uint32_t mode);
+/**
+ * Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_STEP_VERTEX or NISHGFX_STEP_INSTANCE
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+int32_t nishgfx_pipeline_desc_step(NishGfxPipelineDesc *desc, uint32_t mode);
 /**
  * Build the pipeline and free the builder, either way.
  *

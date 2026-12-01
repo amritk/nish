@@ -229,6 +229,10 @@ int main(void) {
     NishGfxPipelineDesc *blended = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
     if (blended == NULL) return fail("no pipeline builder");
     int blends = (nishgfx_pipeline_desc_blend(blended, 2) == -1) + (nishgfx_pipeline_desc_blend(blended, 1) == 0);
+    int steps = (nishgfx_pipeline_desc_step(blended, 0) == -1) + (nishgfx_pipeline_desc_step(blended, 3) == -1) +
+                (nishgfx_pipeline_desc_step(NULL, NISHGFX_STEP_INSTANCE) == -1) +
+                (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_INSTANCE) == 0) +
+                (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_VERTEX) == 0);
     nishgfx_pipeline_release(nishgfx_pipeline_create(dev, blended));
     NishGfxBindGroup *group = nishgfx_bind_group_new(dev, pipeline, 0);
     if (group == NULL) return fail("no bind group");
@@ -244,8 +248,9 @@ int main(void) {
     char skip[NISHGFX_ERROR_MESSAGE_MAX + 1];
     while (nishgfx_error_next(dev, skip, sizeof skip) != NISHGFX_ERROR_NONE) {
     }
-    if (blends != 2 || bound != 16 || !again || past != 3) {
-      fprintf(stderr, "triangle: blends %d, bound %d, again %d, past %d: not 2, 16, 1, 3\n", blends, bound, again, past);
+    if (blends != 2 || steps != 5 || bound != 16 || !again || past != 3) {
+      fprintf(stderr, "triangle: blends %d, steps %d, bound %d, again %d, past %d: not 2, 5, 16, 1, 3\n", blends, steps, bound,
+              again, past);
       return 1;
     }
     printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2 and blend 2 are refused, a group takes 16 bindings and refuses the 17th\n");

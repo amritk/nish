@@ -64,6 +64,7 @@ const GPU_ERROR_LINES = [
   "pipeline stride 2052: 5 a stride is a multiple of 4 from 0 to 2048",
   "pipeline topology 3: 5 a topology is a GPU_TOPOLOGY_* value",
   "pipeline blend 2: 5 a blend is a GPU_BLEND_* value",
+  "pipeline step 3: 5 a step is a GPU_STEP_* value",
   "pipeline 17 attributes: 5 a pipeline takes at most GPU_MAX_ATTRIBUTES attributes",
   "pipeline format 0: 5 an attribute's format is a GPU_VERTEX_* value",
   "pipeline f32x2 at 4 of 8: 5 an attribute lies inside its vertex, at a multiple of 4",
@@ -86,6 +87,9 @@ const GPU_ERROR_LINES = [
   "setBindGroup 4: 5 a bind group's index is 0 to 3",
   "setBindGroup -1: 5 a bind group's index is 0 to 3",
   "draw -1 vertices: 5 a draw's counts are 0 or above",
+  "drawFrom -1 instances: 5 a draw's counts are 0 or above",
+  "drawFrom first vertex -1: 5 a draw's first vertex and first instance are 0 or above",
+  "drawFrom first instance -1: 5 a draw's first vertex and first instance are 0 or above",
   "drawIndexed -1 instances: 5 a draw's counts are 0 or above",
   "endFrame of a clean frame: ok",
   "read 16 bytes of an 8x8 target: 5 a read takes width * height * 4 bytes",
@@ -619,6 +623,28 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
         drawnNish.stdout.endsWith("matches the reference pixels\n") &&
         !drawnNish.stdout.includes("does not match"),
       shown(drawnNish)
+    )
+  }
+
+  // tests/gfx/instanced.ts: a perInstance() pipeline and drawFrom(6, 2, 0, 2)
+  // over four instance records. Records 0 and 1 sit before firstInstance and
+  // stay black; 2 and 3 are drawn in their own colours. A pipeline built per
+  // vertex, or a first instance dropped on the way to the device, moves a colour.
+  const instancedExe = path.join(dir, "gpu-instanced")
+  const instancedLinked = nishLinked(path.join(root, "tests", "gfx", "instanced.ts"), instancedExe)
+  const instanced =
+    instancedLinked.status === 0
+      ? spawnSync(instancedExe, [], { encoding: "utf8", timeout: 120000 })
+      : instancedLinked
+  if (instancedLinked.status === 0 && instanced.status === 77) {
+    skip(`gfx: no GPU adapter answered (${instanced.stdout.trim()}), so tests/gfx/instanced.ts is not drawn`)
+  } else {
+    check(
+      "gfx: tests/gfx/instanced.ts draws instances 2 and 3 of four with drawFrom(6, 2, 0, 2) and leaves 0 and 1 undrawn",
+      instanced.status === 0 &&
+        instanced.stdout ===
+          "instance 0 0,0,0,255\ninstance 1 0,0,0,255\ninstance 2 0,0,255,255\ninstance 3 255,255,255,255\n",
+      shown(instanced)
     )
   }
 

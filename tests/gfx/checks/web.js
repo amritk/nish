@@ -17,6 +17,8 @@ const RGBA8 = 0x16
 const F32X2 = 0x1d
 const F32X3 = 0x1e
 const TRIANGLES = 4
+const STEP_VERTEX = 1
+const STEP_INSTANCE = 2
 const INDEX_U16 = 1
 
 /**
@@ -244,7 +246,7 @@ const boundChecks = (check) => {
   {
     const { host, device, d } = opened()
     const s = host.gpuShaderCreate(d, "")
-    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, new Uint32Array(0), 0, 0)
+    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, STEP_VERTEX, new Uint32Array(0), 0, 0)
     const g = host.gpuBindGroupCreate(d, q, 0)
     const sampler = host.gpuSamplerCreate(d, 0)
     const answers = []
@@ -354,6 +356,7 @@ const boundChecks = (check) => {
         stride,
         topology,
         blend,
+        STEP_VERTEX,
         layout(words),
         0,
         words.length
@@ -364,12 +367,69 @@ const boundChecks = (check) => {
         JSON.stringify(device.log.slice(before))
       )
     }
-    const window = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, layout(ok), 4, 6)
-    const made = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 1, layout(ok), 0, 6)
+    const window = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, STEP_VERTEX, layout(ok), 4, 6)
+    const made = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 1, STEP_VERTEX, layout(ok), 0, 6)
     check(
       `${p} refuses a pipeline whose attribute window runs past the module's memory, and makes one in range`,
       window === 0 && made !== 0,
       JSON.stringify({ window, made })
+    )
+    // The step mode: only GPU_STEP_VERTEX and GPU_STEP_INSTANCE reach the
+    // device, and each as the WebGPU step mode it names.
+    drain(host, d)
+    const stepsBefore = device.log.length
+    const badSteps = [0, 3, -1, 1.5].map((step) =>
+      host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, step, layout(ok), 0, 6)
+    )
+    const refusedSteps = drain(host, d).length
+    const stepsMade = device.log.length - stepsBefore
+    const perVertex = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, STEP_VERTEX, layout(ok), 0, 6)
+    const perInstance = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, STEP_INSTANCE, layout(ok), 0, 6)
+    const modes = device.log
+      .filter(([k]) => k === "createRenderPipeline")
+      .slice(-2)
+      .map(([, desc]) => desc.vertex.buffers[0].stepMode)
+    check(
+      `${p} refuses a pipeline whose step is neither vertex nor instance, and passes each step through as its WebGPU mode`,
+      badSteps.every((q) => q === 0) &&
+        refusedSteps === 4 &&
+        stepsMade === 0 &&
+        perVertex !== 0 &&
+        perInstance !== 0 &&
+        JSON.stringify(modes) === '["vertex","instance"]',
+      JSON.stringify({ badSteps, refusedSteps, stepsMade, modes })
+    )
+  }
+  {
+    // A draw's first vertex and first instance: whole numbers from 0 to the
+    // largest u32 reach the pass; anything else is refused before it.
+    const { host, tables, d } = opened()
+    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, host.gpuOffscreenCreate(d, 4, 4), 0, 0, 0, 1)
+    const bad = [
+      [-1, 0],
+      [0, -1],
+      [0.5, 0],
+      [0, 2.5],
+      [0x100000000, 0],
+      [0, 0x100000000],
+    ]
+    for (const [firstVertex, firstInstance] of bad) {
+      host.gpuPassDraw(pass, 6, 2, firstVertex, firstInstance)
+    }
+    const refused = drain(host, d).length
+    const before = tables.passes.get(pass).calls.length
+    host.gpuPassDraw(pass, 6, 2, 0, 0)
+    host.gpuPassDraw(pass, 6, 2, 3, 0xffffffff)
+    const calls = tables.passes.get(pass).calls
+    check(
+      `${p} refuses a draw whose first vertex or first instance is negative, fractional or past a u32, and passes both through in range`,
+      refused === bad.length &&
+        before === 0 &&
+        JSON.stringify(calls) === JSON.stringify([
+          ["draw", 6, 2, 0, 0],
+          ["draw", 6, 2, 3, 0xffffffff],
+        ]),
+      JSON.stringify({ refused, calls })
     )
   }
   {
@@ -395,7 +455,7 @@ const boundChecks = (check) => {
     const { host, tables, device, d } = opened()
     const b = host.gpuBufferCreate(d, 8, 0x30)
     const s = host.gpuShaderCreate(d, "")
-    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, new Uint32Array(0), 0, 0)
+    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, STEP_VERTEX, new Uint32Array(0), 0, 0)
     const t = host.gpuOffscreenCreate(d, 4, 4)
     const e = host.gpuEncoderCreate(d)
     const pass = host.gpuPassBegin(e, 0, t, 0, 0, 0, 1)
@@ -492,7 +552,7 @@ const boundChecks = (check) => {
     const { host, d } = opened()
     const b = host.gpuBufferCreate(d, 16, 0x20)
     const s = host.gpuShaderCreate(d, "")
-    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, new Uint32Array(0), 0, 0)
+    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, STEP_VERTEX, new Uint32Array(0), 0, 0)
     const t = host.gpuOffscreenCreate(d, 4, 4)
     const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, t, 0, 0, 0, 1)
     host.gpuBufferDestroy(b)
@@ -577,7 +637,7 @@ const boundChecks = (check) => {
     const pipelineMissed = []
     for (const [why, at, n] of pipelineCases) {
       const made = device.log.filter(([k]) => k === "createRenderPipeline").length
-      const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, words, at, n)
+      const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, STEP_VERTEX, words, at, n)
       const queued = drain(host, d)
       if (
         q !== 0 ||

@@ -144,6 +144,9 @@ const pipelines = (gpu: GpuContext): Result<boolean, GpuError> => {
   const blend = layout()
   blend.blend = 2
   say("pipeline blend 2", errOf(tryPipeline(gpu, shader, blend)))
+  const step = layout()
+  step.step = 3
+  say("pipeline step 3", errOf(tryPipeline(gpu, shader, step)))
   const many = new RenderPipelineBuilder("vs", "fs", 8)
   for (let i = 0; i < 17; i++) {
     many.attribute(GPU_VERTEX_F32X2, 0, i % 16)
@@ -206,6 +209,9 @@ const frames = (gpu: GpuContext): Result<boolean, GpuError> => {
     say("setBindGroup 4", errOf(pass.setBindGroup(4, group)))
     say("setBindGroup -1", errOf(pass.setBindGroup(-1, group)))
     say("draw -1 vertices", errOf(pass.draw(-1, 1)))
+    say("drawFrom -1 instances", errOf(pass.drawFrom(3, -1, 0, 0)))
+    say("drawFrom first vertex -1", errOf(pass.drawFrom(3, 1, -1, 0)))
+    say("drawFrom first instance -1", errOf(pass.drawFrom(3, 1, 0, -1)))
     say("drawIndexed -1 instances", errOf(pass.drawIndexed(3, -1)))
   }
   say("endFrame of a clean frame", errOf(gpu.endFrame()))

@@ -150,6 +150,7 @@ struct NishGfxPipelineDesc {
   uint64_t stride;
   WGPUPrimitiveTopology topology;
   uint32_t blend;
+  uint32_t step;
   size_t attribute_count;
   WGPUVertexAttribute attributes[NISHGFX_MAX_ATTRIBUTES];
 };
@@ -953,6 +954,7 @@ NishGfxPipelineDesc *nishgfx_pipeline_desc_new(NishGfxShader *shader, const char
   d->stride = stride;
   d->topology = WGPUPrimitiveTopology_TriangleList;
   d->blend = NISHGFX_BLEND_NONE;
+  d->step = NISHGFX_STEP_VERTEX;
   return d;
 }
 
@@ -963,6 +965,12 @@ void nishgfx_pipeline_desc_topology(NishGfxPipelineDesc *d, uint32_t topology) {
 int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *d, uint32_t mode) {
   if (d == NULL || (mode != NISHGFX_BLEND_NONE && mode != NISHGFX_BLEND_ALPHA)) return -1;
   d->blend = mode;
+  return 0;
+}
+
+int32_t nishgfx_pipeline_desc_step(NishGfxPipelineDesc *d, uint32_t mode) {
+  if (d == NULL || (mode != NISHGFX_STEP_VERTEX && mode != NISHGFX_STEP_INSTANCE)) return -1;
+  d->step = mode;
   return 0;
 }
 
@@ -992,7 +1000,7 @@ NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc
     return NULL;
   }
   WGPUVertexBufferLayout layout = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
-  layout.stepMode = WGPUVertexStepMode_Vertex;
+  layout.stepMode = d->step == NISHGFX_STEP_INSTANCE ? WGPUVertexStepMode_Instance : WGPUVertexStepMode_Vertex;
   layout.arrayStride = d->stride;
   layout.attributeCount = d->attribute_count;
   layout.attributes = d->attributes;
