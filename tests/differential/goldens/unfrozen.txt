@@ -299,6 +299,7 @@ cases/failure_core_from_failure added after R6: no rewriter to freeze it with
 cases/failure_core_from_string added after R6: no rewriter to freeze it with
 cases/failure_core_internal added after R6: no rewriter to freeze it with
 cases/failure_core_location added after R6: no rewriter to freeze it with
+cases/failure_core_own_code added after R6: no rewriter to freeze it with
 cases/failure_core_public added after R6: no rewriter to freeze it with
 cases/failure_core_wrap added after R6: no rewriter to freeze it with
 cases/ffi_buffer_call_sites added after R6: no rewriter to freeze it with

@@ -230,7 +230,7 @@ interface Error {
   `name` of `Error` `` (`tests/cases/error_base_readonly`). An implementer may
   keep its own `message` writable.
 - **`new Error(message)` and `new Error(message, { cause })`** build an
-  `Error` named `"Error"`; `cause` is an error type, and a string or enum
+  `Error` named `"Error"`; `cause` is an error type, and a string or string enum
   cause becomes a `new Error` link whose message is its text
   (`error_base_new`, `error_base_new_cause`, `error_base_cause_string`). Any
   other argument list is refused: `` `new Error` takes a message and,
@@ -243,10 +243,10 @@ interface Error {
 
 **The error-type rule.** An *error type* is `Error`, a class that implements
 it, or `Failure<C>`. Where WP67's builtins take an error (the cause of
-`new Error`, `Failure.from`, `r.context`), a `string` or an enum error is
+`new Error`, `Failure.from`, `r.context`), a `string` or a string-enum error is
 accepted too and becomes a `new Error` link whose message is its text. Any
 other type is refused: `` The cause `i32` is not an error type: an error is a
-`string`, an enum, `Error` or a class that `implements Error` ``
+`string`, a string enum, `Error` or a class that `implements Error` ``
 (`tests/link/failure_not_error_type`). The `E` of a plain `Result<T, E>` is
 not restricted: the rule applies where a cause is kept.
 
@@ -281,7 +281,7 @@ string enum member or a `string`, not `i32` `` (`tests/link/failure_code`).
 | --- | --- | --- |
 | `Failure.internal(code, message)` | a `Failure` with no cause, `public` false | `failure_core_internal` |
 | `Failure.public(code, message)` | the same, `public` true | `failure_core_public` |
-| `Failure.from(e, code, message)` | a `Failure` whose cause is `e`, an error type, a `string` or an enum | `failure_core_from_class`, `failure_core_from_failure`, `failure_core_from_string`, `failure_core_from_enum` |
+| `Failure.from(e, code, message)` | a `Failure` whose cause is `e`, an error type, a `string` or a string enum | `failure_core_from_class`, `failure_core_from_failure`, `failure_core_from_string`, `failure_core_from_enum` |
 | `e.wrap(code, message)`, `e.wrapPublic(code, message)` | a `Failure` whose cause is `e`; `wrapPublic`'s is `public` | `failure_core_wrap` |
 | `r.context(code, message)` | on a `Result`, the same wrap of its error ([the surface](#the-surface)) | `res_context_*` |
 

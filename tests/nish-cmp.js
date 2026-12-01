@@ -1462,6 +1462,7 @@ const failureCore = () =>
     "tests/cases/failure_core_from_string.ts",
     "tests/cases/failure_core_internal.ts",
     "tests/cases/failure_core_location.ts",
+    "tests/cases/failure_core_own_code.ts",
     "tests/cases/failure_core_public.ts",
     "tests/cases/failure_core_wrap.ts",
     "tests/cases/res_context_class.ts",
@@ -1472,6 +1473,7 @@ const failureCore = () =>
     "tests/cases/res_context_string.ts",
     "docs/cookbook/err-error-base.ts",
     "docs/cookbook/err-failure-context.ts",
+    "tests/link/error_cross_module/main.ts",
   ].map((program) => ({
     program,
     file: "exit",

@@ -15935,7 +15935,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` is not an error type: an error is a `string`, an enum, `Error` or a class that `implements Error`
+` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`
 ```
 
 ## NL2831

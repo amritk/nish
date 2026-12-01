@@ -15,9 +15,9 @@ const load = (text: string): Result<i32, Failure> => parse(text).context("load f
 export const main = (): i32 => {
   const r = load("");
   if (!r.ok) {
-    console.log(`${r.error.message} (${r.error.code}) <- ${r.error.cause?.message ?? ""}`);
+    console.log(`${r.error.message} (${String(r.error.code)}) <- ${r.error.cause?.message ?? ""}`);
   }
-  const own: string = FailureCode.Mine;
+  const own: string = String(FailureCode.Mine);
   console.log(own);
   return 0;
 };
