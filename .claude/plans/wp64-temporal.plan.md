@@ -160,7 +160,7 @@ Derived from the stages' goals (the run started from this plan, not from free te
 The checker binds `Temporal.PlainDate.from(...)`, `new Temporal.PlainDate(...)`, `Temporal.Now.instant()` and the rest to `nish/temporal`, as it binds `Math.atan2`; a dotted type reference is accepted where only an enum member may be named with a dot today; `runtime/nish.d.ts` declares the subset; a call outside the subset gets a diagnostic naming the supported spelling; the differential corpus runs under Node's real `Temporal`. Ships the LANGUAGE.md rule, cookbook entry and guide page. Run `wasi` and `performance` since it touches `src/`.
 Likely files: `src/` builtin binding, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/guide/`.
 
-**Owns:** `src/**`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/cookbook/**`, `docs/guide/using-nish/dates-and-times.md`, `tests/cases/temporal_global*`, `tests/link/temporal_global*/**`, `tests/differential/**`, `tests/nish-cmp.js`, `docs/wp64-temporal.md`
+**Owns:** `src/**`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/cookbook/**`, `docs/guide/using-nish/dates-and-times.md`, `tests/cases/temporal_global*`, `tests/link/temporal_global*/**`, `tests/differential/**`, `tests/nish-cmp.js`, `tests/run.js`, `docs/wp64-temporal.md`
 
 ## Time zones (S3): approach
 S3 was one stage; it is now three PRs, landed in order, because the zone reader is attacker-facing and is reviewed on its own, `ZonedDateTime` is the bulk of the API, and the local-zone lookup is what adds `env` to a program. What the research settled:
@@ -191,7 +191,7 @@ The bytes-to-zone half, with no `ZonedDateTime` yet; it lands first and alone.
 - **Fuzz**: `tests/fuzz/targets/tzif.ts` (`fuzzOne` parses, then queries `offsetAt` and `candidates` at the file's own transitions and checks they agree), a seed corpus of the fixtures, and malformed seeds (truncated at each header field, counts past the end, unsorted transitions, an index past `typecnt`, a footer of 64 KB, `M13.5.0`, hour 168).
 - **Spec first**: RFC 9636 is implemented here, so its vector spec lands before the code (`contracts/README.md`): `contracts/rfc9636-tzif.json`, `specs/rfc9636-tzif.md` and `.xml`, and `test/spec/rfc9636-tzif.ts`, so `node scripts/rfc-specs.mjs` passes.
 
-**Owns:** `std/temporal-tzif.ts`, `tests/link/std_temporal_tzif*/**`, `tests/fuzz/targets/tzif.ts`, `tests/fuzz/corpus/tzif/**`, `tests/fuzz/regressions/tzif/**`, `contracts/rfc9636*`, `specs/rfc9636*`, `test/spec/rfc9636*`, `scripts/rfc-unspecified.txt`, `docs/security/temporal-tz.md`, `docs/security/README.md`, `scripts/security-scope.mjs`, `THIRD_PARTY_NOTICES.md`
+**Owns:** `std/temporal-tzif.ts`, `tests/link/std_temporal_tzif*/**`, `tests/fuzz/targets/tzif.ts`, `tests/fuzz/corpus/tzif/**`, `tests/fuzz/regressions/tzif/**`, `contracts/rfc9636*`, `specs/rfc9636*`, `test/spec/rfc9636*`, `scripts/rfc-unspecified.txt`, `docs/security/temporal-tz.md`, `docs/security/README.md`, `scripts/security-scope.mjs`, `THIRD_PARTY_NOTICES.md`, `bench/run.mjs`, `bench/temporal-tzif*.ts`, `bench/instructions.json`, `tests/std-panics.json`. A new `std/` module must be reached by a counted bench program (`tests/run.js` → "instruction-coverage"; `bench/instructions-exempt.txt` only shrinks) and joins the `tests/std-panics.json` sweep; the stage's checks are `tests/link` cases, since S2 owns `tests/run.js` while both run
 
 ## WP64 S3b — ZonedDateTime over UTC, offset and IANA zones
 The decisions shared by S3a, S3b and S3c (module layout, zone paths, `$TZ` forms, the test oracle, wasm32) are in the plan's [Time zones (S3): approach](https://github.com/amritk/nish/blob/main/.claude/plans/wp64-temporal.plan.md#time-zones-s3-approach) section.
@@ -214,7 +214,7 @@ The decisions shared by S3a, S3b and S3c (module layout, zone paths, `$TZ` forms
 - **Bench**: `bench/temporal.ts` gains `zonedDateTimeFrom`, `ZonedDateTime.add` across a transition and `offsetAt`; S1's workloads keep their medians (design note §7).
 - **Docs**: the `@param`/`@returns` doc comments `gen-reference.mjs --check` needs, and `docs/reference/` regenerated. A user of Nish sees `ZonedDateTime`, so the guide page gains its section here (`CLAUDE.md`: the user guide moves with the language); S3c adds the local-zone and `Now` parts.
 
-**Owns:** `std/temporal.ts`, `tests/link/std_temporal_zoned/**`, `tests/link/std_temporal/**`, `bench/temporal.ts`, `bench/instructions.json`, `tests/run.js`, `tests/nish-cmp.js`, `THIRD_PARTY_NOTICES.md`, `docs/guide/using-nish/dates-and-times.md`, `docs/security/temporal-tz.md`, `scripts/undocumented.txt`
+**Owns:** `std/temporal.ts`, `tests/link/std_temporal_zoned/**`, `tests/link/std_temporal/**`, `bench/temporal.ts`, `bench/instructions.json`, `tests/run.js`, `tests/nish-cmp.js`, `THIRD_PARTY_NOTICES.md`, `docs/guide/using-nish/dates-and-times.md`, `docs/security/temporal-tz.md`, `scripts/undocumented.txt`, `bench/run.mjs`, `tests/std-panics.json`
 
 ## WP64 S3c — the local time zone, Temporal.Now and the docs
 The decisions shared by S3a, S3b and S3c (module layout, zone paths, `$TZ` forms, the test oracle, wasm32) are in the plan's [Time zones (S3): approach](https://github.com/amritk/nish/blob/main/.claude/plans/wp64-temporal.plan.md#time-zones-s3-approach) section.
@@ -225,7 +225,7 @@ The decisions shared by S3a, S3b and S3c (module layout, zone paths, `$TZ` forms
 - **Tests**: a `tests/run.js` check runs a `nowTimeZoneId` program with `TZ` unset, `TZ=America/New_York`, `TZ=:Europe/Paris`, `TZ=/etc/passwd`, `TZ=EST5EDT` and `TZ=../../etc/passwd` and holds each answer; the path forms must answer the `/etc/localtime` fallback, and the check fails if the path guard is removed.
 - **Docs**: [`docs/guide/using-nish/dates-and-times.md`](../../docs/guide/using-nish/dates-and-times.md) gets a "Time zones" section (replacing the "no zone but UTC" bullet at line 168), the [`std/README.md`](../../std/README.md) `temporal.ts` row and a `temporal-tzif.ts` row, [`docs/wp64-temporal.md`](../../docs/wp64-temporal.md) §6 marks S3 built and §8 drops `ZonedDateTime` from "Missing", and the security record adds the `$TZ` and `/etc/localtime` rules with their checks.
 
-**Owns:** `std/temporal.ts`, `tests/link/caps_temporal_*/**`, `tests/link/std_temporal*/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/guide/using-nish/dates-and-times.md`, `std/README.md`, `docs/wp64-temporal.md`, `docs/security/temporal-tz.md`, `docs/security/README.md`, `scripts/undocumented.txt`
+**Owns:** `std/temporal.ts`, `tests/link/caps_temporal_*/**`, `tests/link/std_temporal*/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/guide/using-nish/dates-and-times.md`, `std/README.md`, `docs/wp64-temporal.md`, `docs/security/temporal-tz.md`, `docs/security/README.md`, `scripts/undocumented.txt`, `bench/run.mjs`, `tests/std-panics.json`
 
 ## Out of scope for S3
 Option bags on any S3 method (S4), the global `Temporal.ZonedDateTime` spelling (S2), an embedded tz database and IANA zones on wasm32 (S6), `ZonedDateTime.round` and `with` (S4), `epochNanoseconds` (OQ4), and localized zone names (ICU).
@@ -236,12 +236,12 @@ Option bags on any S3 method (S4), the global `Temporal.ZonedDateTime` spelling 
 ### Decision (OQ1, #1977, 2026-11-21)
 Optional-field literals: an interface field with an initializer may be left out of an object literal and takes its default, which gives Temporal's `{ largestUnit: "year" }` a layout. The spelling stays portable to Node's `Temporal` and serves every `std/` options type. It ships as a new construct with the full checklist (`docs/ARCHITECTURE.md` → "How to add a construct"): a `docs/LANGUAGE.md` rule, a golden `.ll`, an `llvm-as` pass, a native round trip, negatives, a cookbook entry and a guide page. OQ3 and OQ5 were not part of this answer: `Duration`'s fields and the `RangeError` panics with their `…OrNull` twins stay as S1 built them, and this stage does not change them. The construct may not be *used* in `src/` until a release ships it (the rolling freeze); `std/` uses it.
 
-**Owns:** `src/**`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/cookbook/**`, `docs/guide/**`, `scalar.config.json`, `std/temporal.ts`, `tests/cases/**`, `tests/link/**`, `tests/differential/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/temporal.ts`, `bench/instructions.json`, `docs/wp64-temporal.md`, `scripts/undocumented.txt`
+**Owns:** `src/**`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/cookbook/**`, `docs/guide/**`, `scalar.config.json`, `std/temporal.ts`, `tests/cases/**`, `tests/link/**`, `tests/differential/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/temporal.ts`, `bench/instructions.json`, `docs/wp64-temporal.md`, `scripts/undocumented.txt`, `bench/run.mjs`, `tests/std-panics.json`
 
 ## WP64 S5 — PlainYearMonth, PlainMonthDay and toLocaleString as toString
 The two remaining plain types, and `toLocaleString` answering as `toString` since localization needs ICU data.
 
-**Owns:** `std/temporal.ts`, `tests/link/std_temporal*/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/temporal.ts`, `bench/instructions.json`, `docs/guide/using-nish/dates-and-times.md`, `docs/wp64-temporal.md`, `scripts/undocumented.txt`
+**Owns:** `std/temporal.ts`, `tests/link/std_temporal*/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/temporal.ts`, `bench/instructions.json`, `docs/guide/using-nish/dates-and-times.md`, `docs/wp64-temporal.md`, `scripts/undocumented.txt`, `bench/run.mjs`, `tests/std-panics.json`
 
 ## WP64 S6 — the wasm profile and an embedded time zone database
 The wasm profile and an embedded database.
@@ -250,5 +250,5 @@ The wasm profile and an embedded database.
 - **OQ2, the tz database: embed on request**, as Go, Jiff and temporal_rs do. A build flag embeds slim TZif data for every zone (about 200 KB) or only for the zones the program names. Native builds read the host's files by default. A `--deterministic` or wasm build without the flag refuses IANA zones, with a message naming the flag.
 - **OQ4, `epochNanoseconds`: an `i64` field, `epochNanosecondsI64`.** It is exact and cheap and covers ±292 years from 1970 (1678–2262); an `Instant` outside that range has no value there. It crosses to JavaScript hosts as a `bigint`. Nish has no `i128` type.
 
-**Owns:** `src/**`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/guide/**`, `scalar.config.json`, `std/temporal.ts`, `std/temporal-tzif.ts`, `std/temporal-tzdata*`, `tests/link/**`, `tests/cases/**`, `tests/differential/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/security/temporal-tz.md`, `docs/security/README.md`, `THIRD_PARTY_NOTICES.md`, `docs/wp64-temporal.md`, `scripts/undocumented.txt`
+**Owns:** `src/**`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/guide/**`, `scalar.config.json`, `std/temporal.ts`, `std/temporal-tzif.ts`, `std/temporal-tzdata*`, `tests/link/**`, `tests/cases/**`, `tests/differential/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/instructions.json`, `docs/security/temporal-tz.md`, `docs/security/README.md`, `THIRD_PARTY_NOTICES.md`, `docs/wp64-temporal.md`, `scripts/undocumented.txt`, `bench/run.mjs`, `tests/std-panics.json`
 
