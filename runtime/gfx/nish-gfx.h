@@ -307,6 +307,14 @@ int32_t nishgfx_surface_configure(NishGfxSurface *surface, NishGfxAdapter *adapt
  */
 uint32_t nishgfx_surface_format(NishGfxSurface *surface);
 /**
+ * The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
+ * without it Mailbox where the surface offers it, then Immediate, then Fifo.
+ *
+ * @param surface the surface to ask
+ * @returns a WGPUPresentMode, or 0 for a null or unconfigured surface
+ */
+uint32_t nishgfx_surface_present_mode(NishGfxSurface *surface);
+/**
  * The next frame's view, which lives until nishgfx_surface_present().
  *
  * @param surface the configured surface
@@ -613,6 +621,18 @@ int32_t nishgfx_bind_group_buffer(NishGfxBindGroup *group, uint32_t binding, Nis
  *   built, or a 17th binding
  */
 int32_t nishgfx_bind_group_texture(NishGfxBindGroup *group, uint32_t binding, NishGfxTexture *texture);
+/**
+ * Bind an offscreen target's view to `binding` of a group from
+ * nishgfx_bind_group_new(), replacing what it bound, so a later pass samples
+ * what an earlier one drew. It is checked as nishgfx_bind_group_texture() is.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param offscreen the target bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ *   built, or a 17th binding
+ */
+int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *group, uint32_t binding, NishGfxOffscreen *offscreen);
 /**
  * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
  * replacing what it bound.

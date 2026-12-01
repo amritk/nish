@@ -623,6 +623,8 @@ int32_t nishgfx_surface_configure(NishGfxSurface *s, NishGfxAdapter *adapter, Ni
 
 uint32_t nishgfx_surface_format(NishGfxSurface *s) { return s == NULL ? 0 : (uint32_t)s->config.format; }
 
+uint32_t nishgfx_surface_present_mode(NishGfxSurface *s) { return s == NULL ? 0 : (uint32_t)s->config.presentMode; }
+
 NishGfxView *nishgfx_surface_acquire(NishGfxSurface *s) {
   if (s == NULL || s->config.device == NULL) return NULL;
   surface_drop_frame(s);
@@ -1162,6 +1164,15 @@ int32_t nishgfx_bind_group_texture(NishGfxBindGroup *g, uint32_t binding, NishGf
   return 0;
 }
 
+int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *g, uint32_t binding, NishGfxOffscreen *o) {
+  if (g == NULL || o == NULL) return -1;
+  WGPUBindGroupEntry *e = group_entry(g, binding);
+  if (e == NULL) return -1;
+  wgpuTextureViewAddRef(o->view.view);
+  e->textureView = o->view.view;
+  return 0;
+}
+
 int32_t nishgfx_bind_group_sampler(NishGfxBindGroup *g, uint32_t binding, NishGfxSampler *s) {
   if (g == NULL || s == NULL) return -1;
   WGPUBindGroupEntry *e = group_entry(g, binding);
@@ -1379,7 +1390,7 @@ NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *dev, uint32_t width, u
   o->height = height;
   o->padded_row = (width * 4 + 255) / 256 * 256;
   WGPUTextureDescriptor tex = WGPU_TEXTURE_DESCRIPTOR_INIT;
-  tex.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc;
+  tex.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_CopySrc | WGPUTextureUsage_TextureBinding;
   tex.dimension = WGPUTextureDimension_2D;
   tex.size.width = width;
   tex.size.height = height;
