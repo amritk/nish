@@ -17,6 +17,7 @@ import { addAtlas, drawInto, SIZE, step } from "../sprites-game.ts"
 import {
   demoArgs,
   demoFrame,
+  demoFrameEnd,
   demoFrames,
   demoFullscreen,
   demoHeight,
@@ -48,11 +49,16 @@ const frame = (alpha: f64): void => {
   drawInto(batch, demoTime() < 0.0 ? alpha : 0.0)
   hudDraw(batch)
   batch.end()
+  demoFrameEnd()
 }
 
 /** Runs the game on the harness: its flags, then the loop, then the --bench line. */
 export const main = (): i32 => {
-  demoArgs(argv)
+  const bad = demoArgs(argv)
+  if (bad !== "") {
+    console.error(bad)
+    return 2
+  }
   addAtlas()
   hudSetup(demoHud())
   const app = new App(frame)

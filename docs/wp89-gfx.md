@@ -748,8 +748,9 @@ harness.
   ([the guide's table](guide/using-nish/gfx-games.md#measuring-a-demo)).
 - **The ring.** The last 4,096 frame times and each frame's `frameCpuMs`, in
   module storage allocated before the first frame: a hook reaches no object
-  made outside it. The first frame is left out; it holds the pipelines' and
-  the textures' first use. The times are `frameTimeMs`, which `runFrame`
+  made outside it. The first two draws are left out: the first has no frame
+  before it, and the second times the first frame, which holds the
+  pipelines' and the textures' first use. A run of N frames has N - 2. The times are `frameTimeMs`, which `runFrame`
   (and the page's loop on `wasm32`, where `monotonicNanos` is refused) sets
   from the loop's own clock: 0 on the first frame, and unclamped, so a stall
   past the steps' 250 ms limit reads as itself.
@@ -759,9 +760,15 @@ harness.
   `allocsPerFrame`. `fpsLow1` is 1000 over the mean of the slowest 1% (at
   least one frame), `frameP99Ms` the 99th percentile by nearest rank.
   `gpuMsMedian` is `null`: no timestamp query is read back.
-  `allocsPerFrame` is the arena bytes a frame leaves behind, the difference
-  of `Arena.mark` between the second draw and the last over the draws
-  between; it is 0 for `sprites.ts` with the HUD shown.
+  `allocsPerFrame` is the arena bytes a timed draw allocates: `Arena.mark`
+  at `demoFrameEnd`, which a demo calls last in `draw`, less the mark at
+  `demoFrame`, read inside the draw before its scope frees them, as
+  `bench/gfx-sprites` reads its `draw` figure. It is 536 for `sprites.ts`
+  with the HUD shown, the ceiling `tests/gfx/checks/harness.js` pins.
+- **Bad flags.** A missing value and one out of range (a flag in its place
+  reads as not a number; `--bench` or `--time` below 0 or not a number,
+  `--frames` not whole, a `--size` side not a whole 1 to 16384) answer a line on stderr from
+  `demoArgs`, and the demo exits 2 before it opens the GPU.
 - **Ending a run.** `--bench` ends a run with `stopApp`, which `runApp`'s loop
   reads after the turn's present. The wasm32 twin's `stopApp` does nothing:
   the browser's loop is the page's, so `--bench` ends a run only natively.

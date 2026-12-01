@@ -229,8 +229,11 @@ const number = (batch: SpriteBatch, s: Sprite, value: f64, decimals: i32, x: f64
   for (let i: i32 = 0; i < decimals; i++) {
     scale = scale * 10.0
   }
-  const whole: f64 = Math.floor(v)
-  const part: f64 = Math.floor((v - whole) * scale + 0.5)
+  // Rounded once, then split, so a carry reaches the whole part: 0.996 at
+  // 2 places is 1.00.
+  const rounded: f64 = Math.floor(v * scale + 0.5)
+  const whole: f64 = Math.floor(rounded / scale)
+  const part: f64 = rounded - whole * scale
   // The whole part's digits, the highest first.
   let place: f64 = 1.0
   while (place * 10.0 <= whole) {

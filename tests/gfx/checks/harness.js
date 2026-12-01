@@ -48,6 +48,13 @@ const BENCH_FIELDS = {
 // The frames the offscreen bench run draws, and how long the --bench 1 run
 // may take before the check calls it a loop stopApp never ended.
 const BENCH_FRAMES = 600
+// The arena bytes one draw of examples/gfx/demos/sprites.ts --hud allocates,
+// measured at 536: the objects that live into the draw's own scope (the
+// batch and its camera, the game's atlas and sprites), which it frees on
+// return. A callee's temporary that dies with the callee is freed by the
+// callee's own scope first and is not counted. A rise fails; lower it when
+// a draw sheds one.
+const DRAW_ARENA_BYTES = 536
 const STOP_TIMEOUT_MS = 30000
 
 // What tests/gfx/harness-adapter.c prints for nishgfx_adapter_name, one
@@ -238,14 +245,37 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ran.stdout
   )
   check(
-    "gfx: a frame of examples/gfx/demos/sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
-    line.allocsPerFrame === 0,
+    `gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown allocates at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd`,
+    line.allocsPerFrame >= 0 && line.allocsPerFrame <= DRAW_ARENA_BYTES,
     ran.stdout
   )
   check(
     "gfx: a real native run's frameScale is in (0, 1] and its adapter's name is not empty",
     line.scale > 0 && line.scale <= 1 && line.adapter.length > 0,
     ran.stdout
+  )
+
+  // A malformed value is refused before any GPU work: exit 2, nothing on
+  // stdout, a line on stderr. The status is the proof, not the message.
+  const BAD_FLAGS = [
+    ["--bench", "abc"],
+    ["--bench", "-1"],
+    ["--bench", "--hud"],
+    ["--bench"],
+    ["--time", "-1"],
+    ["--frames", "2.5"],
+    ["--size", "320X200"],
+    ["--size", "0x0"],
+    ["--size", "16385x10"],
+  ]
+  const accepted = BAD_FLAGS.map((flags) => ({
+    flags,
+    run: spawnSync(exe, ["--offscreen", "--frames", "3", ...flags], { encoding: "utf8", timeout: 60000 }),
+  })).filter(({ run }) => !(run.status === 2 && run.stdout === "" && run.stderr.trim().length > 0))
+  check(
+    "gfx: a malformed --bench, --time, --frames or --size value (NaN, negative, a flag, missing, 320X200, 0x0, a side past 16384) exits 2 with a line on stderr",
+    accepted.length === 0,
+    accepted.map(({ flags, run }) => `${flags.join(" ")}: ${shown(run)}`).join("\n")
   )
 
   const sized = spawnSync(exe, ["--offscreen", "--frames", "10", "--bench", "0", "--size", "320x200"], {

@@ -237,22 +237,31 @@ it got. Its flags:
 | `--frames N` | Stop after `N` turns of the loop. |
 | `--hud` | Start with the HUD shown; F1 toggles it. |
 
+A flag that takes a value refuses a missing one and one out of range
+(a flag in its place, a negative or non-numeric `--bench` or `--time`, a
+`--frames` that is not a whole number, a `--size` side that is not a whole
+number from 1 to 16384): the demo prints one line to stderr and exits 2
+before it opens the GPU.
+
 ```sh
 NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/sprites.ts --link sprites
 ./sprites --offscreen --frames 600 --bench 0
 ```
 
 ```json
-{"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"scale":1,"allocsPerFrame":0}
+{"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"scale":1,"allocsPerFrame":...}
 ```
 
 The statistics cover the last 4,096 frame times, read from `frameTimeMs()`,
-with the first frame left out: `fpsMedian` is 1000 over the median frame time, `fpsLow1` is 1000 over
+with the first two draws left out (the first has no frame before it, and
+the second times the first frame, which holds the pipelines' and the
+textures' first use), so a run of `N` frames has `N - 2`: `fpsMedian` is 1000 over the median frame time, `fpsLow1` is 1000 over
 the mean of the slowest 1% (at least one frame), `frameP99Ms` is the 99th
 percentile by nearest rank, and `cpuMsMedian` is the median of
 `frameCpuMs()`. `gpuMsMedian` is `null`: no GPU timestamp is read.
-`allocsPerFrame` is the arena bytes a frame leaves behind, read with
-`Arena.mark`. The HUD shows the frame rate, a graph of the last 240 frames,
+`allocsPerFrame` is the arena bytes a timed draw allocates, the mean of
+`Arena.mark` at `demoFrameEnd` less `Arena.mark` at `demoFrame`; the draw's
+scope frees them when it returns. The HUD shows the frame rate, a graph of the last 240 frames,
 the CPU time, the scale, the present mode and the adapter, in a bitmap font
 drawn with `SpriteBatch`.
 

@@ -1,8 +1,8 @@
 // The demo harness (WP89 S12): the flags, frame timing and benchmark line
 // every nish/gfx demo shares. A demo's `main` hands `argv` to `demoArgs`,
 // calls `demoStart` and sets its App from the harness's getters, calls `demoFrame` first thing in `draw`
-// and `demoInput` once a step, and prints `demoReport` once `runApp`
-// returns. A hook reaches no object made outside it, so everything the
+// and `demoFrameEnd` last, `demoInput` once a step, and prints `demoReport`
+// once `runApp` returns. A hook reaches no object made outside it, so everything the
 // harness keeps is module storage, allocated before the first frame: the
 // ring of the last 4,096 frame times among it.
 //
@@ -23,10 +23,12 @@
 //   frameP99Ms  the 99th percentile frame time, by nearest rank
 //   cpuMsMedian the median of frameCpuMs, the loop thread's work a frame
 //   gpuMsMedian null: no timestamp query is read back
-//   allocsPerFrame the arena bytes a frame leaves behind, read with Arena.mark
-//                  at the start of each draw from the second on
-// The first frame's time is not in the ring: it holds the pipelines' and
-// the textures' first use.
+//   allocsPerFrame the arena bytes a draw allocates, the mean over the timed
+//                  draws: Arena.mark at demoFrame and again at demoFrameEnd,
+//                  inside the draw's scope, as bench/gfx-sprites reads it
+// The first two draws are not in the ring: the first has no frame before it
+// (its time is 0), and the second's time is the first frame's, which holds
+// the pipelines' and the textures' first use. A run of N frames has N - 2.
 // The times are std/gfx's frameTimeMs, the loop's own unclamped clock, so
 // the harness calls no clock itself and builds for wasm32 too.
 import {
@@ -65,18 +67,21 @@ const SORTED = new Float64Array(4096)
 
 // What the frames left: [RUN_DRAWS] the draws so far, [RUN_ELAPSED] the
 // milliseconds since the first draw, [RUN_COUNT] the times
-// in the ring, [RUN_HEAD] where the next goes, [RUN_MARK0] the arena mark at
-// the second draw, [RUN_MARK] at the latest, [RUN_WIDTH] [RUN_HEIGHT] the
-// window's size from its last resize, 0 until one.
-const RUN = new Float64Array(8)
+// in the ring, [RUN_HEAD] where the next goes, [RUN_ALLOC] the arena bytes
+// the timed draws allocated, [RUN_START] the arena mark at this draw's
+// demoFrame (-1 when the draw is not timed), [RUN_WIDTH] [RUN_HEIGHT] the
+// window's size from its last resize, 0 until one, [RUN_ALLOCATED] the draws
+// RUN_ALLOC sums.
+const RUN = new Float64Array(9)
 const RUN_DRAWS: i32 = 0
 const RUN_ELAPSED: i32 = 1
 const RUN_COUNT: i32 = 2
 const RUN_HEAD: i32 = 3
-const RUN_MARK0: i32 = 4
-const RUN_MARK: i32 = 5
+const RUN_ALLOC: i32 = 4
+const RUN_START: i32 = 5
 const RUN_WIDTH: i32 = 6
 const RUN_HEIGHT: i32 = 7
+const RUN_ALLOCATED: i32 = 8
 
 // The statistics frameStats answers: median ms, the 1% low in fps, p99 ms.
 const STATS = new Float64Array(3)
@@ -96,13 +101,25 @@ const numberOf = (text: string): f64 => {
   return n === n ? n : NOT_GIVEN
 }
 
+/** The largest `--size` side, the largest target `nishgfx_offscreen_create` takes. */
+const SIDE_MAX: f64 = 16384.0
+
+/** Whether `n` is a whole number from `low` to `high`. */
+const whole = (n: f64, low: f64, high: f64): boolean => n >= low && n <= high && Math.floor(n) === n
+
 /**
  * Reads the demo flags. A flag it does not know is skipped, so a demo may
  * add its own. `main` calls it with `argv`; a test with a list of its own.
+ * A flag that takes a value refuses a missing one and one out of its range
+ * (a flag in its place is not a number, so it is out of range): `--bench`
+ * and `--time` take 0 or more, `--frames` a whole number of 0 or more,
+ * `--size` two whole sides of 1 to 16384 around an `x`.
  *
  * @param args the command line, `args[0]` the program
+ * @returns "" when every flag read, else a line for stderr naming the flag
+ *   and its value: the demo exits 2
  */
-export const demoArgs = (args: string[]): void => {
+export const demoArgs = (args: string[]): string => {
   OPT[OPT_BENCH] = NOT_GIVEN
   OPT[OPT_VSYNC] = 0.0
   OPT[OPT_WINDOWED] = 0.0
@@ -122,6 +139,10 @@ export const demoArgs = (args: string[]): void => {
     }
     const flag = args[i]
     const value = i + 1 < args.length ? args[i + 1] : ""
+    const takes: boolean = flag === "--bench" || flag === "--time" || flag === "--frames" || flag === "--size"
+    if (takes && i + 1 >= n) {
+      return `${flag} needs a value`
+    }
     if (flag === "--vsync") {
       OPT[OPT_VSYNC] = 1.0
     } else if (flag === "--windowed") {
@@ -130,24 +151,37 @@ export const demoArgs = (args: string[]): void => {
       OPT[OPT_OFFSCREEN] = 1.0
     } else if (flag === "--hud") {
       OPT[OPT_HUD] = 1.0
-    } else if (flag === "--bench" && i + 1 < n) {
+    } else if (flag === "--bench") {
       OPT[OPT_BENCH] = numberOf(value)
+      if (OPT[OPT_BENCH] < 0.0) {
+        return `--bench takes seconds, 0 or more, not \`${value}\``
+      }
       skip = true
-    } else if (flag === "--time" && i + 1 < n) {
+    } else if (flag === "--time") {
       OPT[OPT_TIME] = numberOf(value)
+      if (OPT[OPT_TIME] < 0.0) {
+        return `--time takes seconds, 0 or more, not \`${value}\``
+      }
       skip = true
-    } else if (flag === "--frames" && i + 1 < n) {
+    } else if (flag === "--frames") {
       OPT[OPT_FRAMES] = numberOf(value)
+      if (!whole(OPT[OPT_FRAMES], 0.0, 2147483647.0)) {
+        return `--frames takes a whole number, 0 or more, not \`${value}\``
+      }
       skip = true
-    } else if (flag === "--size" && i + 1 < n) {
+    } else if (flag === "--size") {
       const x = value.indexOf("x")
-      if (x > 0 && x < 32 && x < value.length) {
+      if (x > 0 && x < value.length) {
         OPT[OPT_WIDTH] = numberOf(value.substring(0, x))
         OPT[OPT_HEIGHT] = numberOf(value.substring(x + 1))
+      }
+      if (x <= 0 || !whole(OPT[OPT_WIDTH], 1.0, SIDE_MAX) || !whole(OPT[OPT_HEIGHT], 1.0, SIDE_MAX)) {
+        return `--size takes WxH, each side a whole number from 1 to 16384, not \`${value}\``
       }
       skip = true
     }
   }
+  return ""
 }
 
 /**
@@ -161,11 +195,15 @@ export const demoArgs = (args: string[]): void => {
  * @param height the window's height without `--size`, in pixels
  */
 export const demoStart = (width: i32, height: i32): void => {
-  for (let i: i32 = 0; i < 8 && i < RUN.length; i++) {
+  for (let i: i32 = 0; i < RUN.length; i++) {
     RUN[i] = 0.0
   }
+  RUN[RUN_START] = -1.0
   const sized: boolean =
-    OPT[OPT_WIDTH] >= 1.0 && OPT[OPT_HEIGHT] >= 1.0 && OPT[OPT_WIDTH] <= 16384.0 && OPT[OPT_HEIGHT] <= 16384.0
+    OPT[OPT_WIDTH] >= 1.0 &&
+    OPT[OPT_HEIGHT] >= 1.0 &&
+    OPT[OPT_WIDTH] <= SIDE_MAX &&
+    OPT[OPT_HEIGHT] <= SIDE_MAX
   RUN[RUN_WIDTH] = sized ? Math.floor(OPT[OPT_WIDTH]) : toF64(width)
   RUN[RUN_HEIGHT] = sized ? Math.floor(OPT[OPT_HEIGHT]) : toF64(height)
 }
@@ -260,24 +298,23 @@ export const demoWidth = (): f64 => RUN[RUN_WIDTH]
 export const demoHeight = (): f64 => RUN[RUN_HEIGHT]
 
 /**
- * Times the frame: call it first thing in `draw`. It records the time since
- * the last draw and the last frame's CPU time in the rings, reads the arena's
- * mark, and under `--bench SECONDS` stops the loop once the seconds are up.
- * It allocates nothing.
+ * Times the frame: call it first thing in `draw`, and `demoFrameEnd` last.
+ * It records the time since the last draw and the last frame's CPU time in
+ * the rings, reads the arena's mark for `demoFrameEnd`, and under
+ * `--bench SECONDS` stops the loop once the seconds are up. It allocates
+ * nothing.
  */
 export const demoFrame = (): void => {
   const mark = Arena.mark()
   const frameMs: f64 = frameTimeMs()
   const draws: f64 = RUN[RUN_DRAWS]
+  RUN[RUN_START] = -1.0
   if (draws === 0.0) {
     RUN[RUN_ELAPSED] = 0.0
   } else {
     RUN[RUN_ELAPSED] = RUN[RUN_ELAPSED] + frameMs
-    if (draws === 1.0) {
-      RUN[RUN_MARK0] = toF64(mark)
-    }
-    RUN[RUN_MARK] = toF64(mark)
     if (draws >= 2.0) {
+      RUN[RUN_START] = toF64(mark)
       const head: i32 = toI32(RUN[RUN_HEAD])
       if (head >= 0 && head < DEMO_RING) {
         TIMES[head] = frameMs
@@ -295,6 +332,23 @@ export const demoFrame = (): void => {
   const bench: f64 = OPT[OPT_BENCH]
   if (bench > 0.0 && RUN[RUN_ELAPSED] / 1000.0 >= bench) {
     stopApp()
+  }
+}
+
+/**
+ * Closes the frame's measurement: call it last in `draw`, after the batch
+ * has ended. For a timed draw it adds the arena bytes allocated since
+ * `demoFrame` to the run's sum, read before the draw's scope frees them, so
+ * a draw that allocates nothing adds 0. A callee's temporary that dies with
+ * the callee is freed by its own scope first and is not counted. It
+ * allocates nothing.
+ */
+export const demoFrameEnd = (): void => {
+  const start: f64 = RUN[RUN_START]
+  if (start >= 0.0) {
+    RUN[RUN_ALLOC] = RUN[RUN_ALLOC] + (toF64(Arena.mark()) - start)
+    RUN[RUN_ALLOCATED] = RUN[RUN_ALLOCATED] + 1.0
+    RUN[RUN_START] = -1.0
   }
 }
 
@@ -455,7 +509,9 @@ const jsonString = (text: string): string => {
 const jsonNumber = (n: f64): string => (n < 1.0e300 && n > -1.0e300 ? `${n}` : "0")
 
 /**
- * The adapter's name as `adapterName` copies it.
+ * The adapter's name as `adapterName` copies it. Each byte becomes the
+ * character of that code, Latin-1 style: a non-ASCII name comes out
+ * garbled, and the 255-byte cut can split a UTF-8 sequence.
  *
  * @returns the name, "" when no adapter was opened
  */
@@ -489,8 +545,8 @@ export const demoReport = (demo: string): void => {
   }
   sortScratch(count)
   const cpu: f64 = sortedMedian(count)
-  const draws: f64 = RUN[RUN_DRAWS]
-  const allocs: f64 = draws > 2.0 ? (RUN[RUN_MARK] - RUN[RUN_MARK0]) / (draws - 2.0) : 0.0
+  const measured: f64 = RUN[RUN_ALLOCATED]
+  const allocs: f64 = measured > 0.0 ? RUN[RUN_ALLOC] / measured : 0.0
   const fields: string[] = [
     `"demo":${jsonString(demo)}`,
     `"adapter":${jsonString(demoAdapter())}`,
