@@ -1,0 +1,112 @@
+// `nish/temporal-tzif` against zdump: every fixture of fixtures.ts (zic's
+// fat and slim builds of zones.zi, TZif files carrying only a POSIX TZ footer,
+// a version 1 file, and edited files), answered by the module and printed
+// as regen.mjs prints zdump's answer into expected.out. A zic pair is held
+// to one answer: the slim file's lines must equal the fat file's.
+import { TZIF_MAX_BYTES, TzifZone, tzifLoad, tzifParse, tzifPathFor } from "nish/temporal-tzif"
+import { tzifFixtures, tzifPathIds } from "./fixtures"
+
+/** The value of one lowercase hex digit. */
+const nibble = (code: i32): i32 => (code <= 57 ? code - 48 : code - 87)
+
+/** The bytes `hex` spells, two digits a byte. */
+const unhex = (hex: string): u8[] => {
+  const out: u8[] = []
+  const length: i32 = toI32(hex.length)
+  for (let i: i32 = 1; i < length; i = i + 2) {
+    const at: i32 = i - 1
+    if (at >= 0) {
+      out.push(toU8(nibble(toI32(hex.charCodeAt(at))) * 16 + nibble(toI32(hex.charCodeAt(i)))))
+    }
+  }
+  return out
+}
+
+/** The instants every zone's offset is printed at (regen.mjs's PROBES). */
+const PROBES: readonly i64[] = [1719792000, 1735687800, 2147483648, 4102446600]
+
+/** `a + b`, or `a` alone when either is too wide for the sum to be proven to fit. */
+const add = (a: i64, b: i64): i64 => {
+  if ((a << 1) >> 1 === a && (b << 1) >> 1 === b) {
+    return ((a << 1) >> 1) + ((b << 1) >> 1)
+  }
+  return a
+}
+
+/** One transition's line: the offsets either side, the neighbours' answers, and the candidates at the wall clock it skips or repeats. */
+const transitionLine = (name: string, z: TzifZone, t: i64): string => {
+  if (t < 0 || t > 10000000000) {
+    return `${name} ${t}: outside the windows`
+  }
+  const before: i64 = z.offsetAt(t - 1)
+  const after: i64 = z.offsetAt(t)
+  const local: i64 = add(t, before < after ? before : after)
+  const candidates: string[] = []
+  for (const o of z.candidates(local)) {
+    candidates.push(`${o}`)
+  }
+  return `${name} ${t} ${before} ${after} next=${z.nextTransition(t - 1)} prev=${z.previousTransition(t)} at ${local}: [${candidates.join(",")}]`
+}
+
+/** Appends to `out` the line of each transition at or after `lo` and before `hi`. */
+const windowLines = (out: string[], name: string, z: TzifZone, lo: i64, hi: i64): void => {
+  let t: i64 = z.nextTransition(add(lo, -1))
+  while (t >= lo && t < hi) {
+    out.push(transitionLine(name, z, t))
+    const next: i64 = z.nextTransition(t)
+    // `nextTransition` answers `t` itself when the offset never changes again.
+    if (next <= t) {
+      return
+    }
+    t = next
+  }
+}
+
+/** A zone's lines: its offset at each probe, then each transition in regen.mjs's WINDOWS. */
+const zoneLines = (name: string, z: TzifZone): string[] => {
+  const offsets: string[] = []
+  for (const p of PROBES) {
+    offsets.push(`${z.offsetAt(p)}`)
+  }
+  const out: string[] = [`${name} offsets ${offsets.join(" ")}`]
+  windowLines(out, name, z, 1577836800, 2240611200)
+  windowLines(out, name, z, 4070908800, 4133980800)
+  return out
+}
+
+export const main = (): i32 => {
+  let fat: string[] = []
+  for (const f of tzifFixtures()) {
+    if (toI32(f.length) !== 3) {
+      continue
+    }
+    const name: string = f[0]
+    const z: TzifZone | null = tzifParse(unhex(f[2]))
+    if (f[1] === "bad") {
+      console.log(`edited ${name}: ${z === null ? "refused" : "accepted"}`)
+    } else if (z === null) {
+      console.log(`${name} (${f[1]}): refused`)
+    } else if (f[1] === "slim") {
+      if (zoneLines(name, z).join("\n") !== fat.join("\n")) {
+        console.log(`${name}: the slim file answers otherwise than the fat`)
+      }
+    } else {
+      fat = zoneLines(name, z)
+      for (const line of fat) {
+        console.log(line)
+      }
+    }
+  }
+  for (const id of tzifPathIds()) {
+    const path: string | null = tzifPathFor(id)
+    const ok: boolean = path !== null && path.endsWith(`/${id}`)
+    console.log(`path [${id}]: ${ok ? "ok" : path === null ? "refused" : `wrong path ${path}`}`)
+  }
+  console.log(`load ../etc/passwd: ${tzifLoad("../etc/passwd") === null ? "null" : "a zone"}`)
+  const big: u8[] = []
+  for (let i: i32 = 0; i <= TZIF_MAX_BYTES; i += 1) {
+    big.push(0)
+  }
+  console.log(`oversize: ${tzifParse(big) === null ? "null" : "a zone"}`)
+  return 0
+}

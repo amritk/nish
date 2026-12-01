@@ -21,10 +21,10 @@
  *
  * **It fails closed.** Every count in the header is checked against the bytes
  * left before anything is read, the file is at most `TZIF_MAX_BYTES` and has at
- * most 256 local time types, transitions must rise strictly, every index must
- * name a type or a designation that exists, every offset must be inside
- * RFC 9636's (-25 h, 26 h), and a footer the POSIX rule grammar does not
- * accept refuses the whole file: `tzifParse` answers `null`, never a partial
+ * most 256 local time types, transitions must rise strictly from no earlier
+ * than -2^59, every index must name a type or a designation that exists,
+ * every offset must be inside RFC 9636's (-25 h, 26 h), and a footer the POSIX
+ * rule grammar does not accept refuses the whole file: `tzifParse` answers `null`, never a partial
  * zone. The record is `docs/security/temporal-tz.md`.
  *
  * **Instants are seconds**, clamped to Temporal's range of ±10^8 days
@@ -41,6 +41,8 @@ const TZIF_MAX_FOOTER: i32 = 255
 const TZIF_MIN_UTOFF: i64 = -89999
 const TZIF_MAX_UTOFF: i64 = 93599
 const TZIF_MIN_SECOND: i64 = -8640000000000
+// The earliest transition time RFC 9636 §3.2 allows: -2^59.
+const TZIF_MIN_TIME: i64 = -536870912 * 1073741824
 const TZIF_MAX_SECOND: i64 = 8640000000000
 // Wider than any offset a zone may have (RFC 9636 §3.2: under 26 h).
 const TZIF_WINDOW: i64 = 93600
@@ -282,7 +284,12 @@ const tzifRuleEnd = (rule: TzifRule, ys: i32): i64 => tzifRuleInstant(rule.end, 
 
 /**
  * Whether daylight time is in effect at `t`: the last start or end at or
- * before it, over the year around it, decides. A year whose start and end are
+ * before it decides. A date names a day of its year and a time up to 167
+ * hours either side of it, so each year's events fall within ten days of
+ * that year, and each kind of event moves later from one year to the next:
+ * the five years from two before `t`'s year to two after hold the
+ * last of each kind at or before `t` and the first after it, even when a
+ * year's end spills past the next year's start. A year whose start and end are
  * one instant has no daylight time; one whose end is the next year's start
  * (`J365/25` against `0/0`) is daylight time all year.
  */
@@ -290,9 +297,9 @@ const tzifRuleIsDst = (rule: TzifRule, t: i64): boolean => {
   const ys: integer<0, 800000> = tzifYearOfDay(tzifDayOfInstant(t))
   let best: i64 = -9000000000000000
   let dst: boolean = false
-  for (let k: i32 = 0; k < 3; k += 1) {
-    const s: i64 = tzifRuleStart(rule, ys + k - 1)
-    const e: i64 = tzifRuleEnd(rule, ys + k - 1)
+  for (let k: i32 = 0; k < 5; k += 1) {
+    const s: i64 = tzifRuleStart(rule, ys + k - 2)
+    const e: i64 = tzifRuleEnd(rule, ys + k - 2)
     if (s !== e) {
       if (s <= t && s >= best) {
         best = s
@@ -563,9 +570,10 @@ const tzifRuleChange = (rule: TzifRule, t: i64, forward: boolean): i64 => {
   for (let step: i32 = 0; step < 16; step += 1) {
     const ys: integer<0, 800000> = tzifYearOfDay(tzifDayOfInstant(at))
     let best: i64 = at
-    for (let k: i32 = 0; k < 3; k += 1) {
-      const s: i64 = tzifRuleStart(rule, ys + k - 1)
-      const e: i64 = tzifRuleEnd(rule, ys + k - 1)
+    // The same five years as `tzifRuleIsDst`'s.
+    for (let k: i32 = 0; k < 5; k += 1) {
+      const s: i64 = tzifRuleStart(rule, ys + k - 2)
+      const e: i64 = tzifRuleEnd(rule, ys + k - 2)
       if (forward) {
         best = s > at && (best === at || s < best) ? s : best
         best = e > at && (best === at || e < best) ? e : best
@@ -935,7 +943,7 @@ const tzifReadData = (
   let prev: i64 = 0
   for (let i: i32 = 0; i < timecnt; i += 1) {
     const t: i64 = tzifTime(b, data + i * size, size)
-    if (i > 0 && t <= prev) {
+    if (t < TZIF_MIN_TIME || (i > 0 && t <= prev)) {
       return null
     }
     times.push(t)
