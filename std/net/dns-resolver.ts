@@ -22,12 +22,12 @@
  *     const to: u8[] = new Array<u8>(DNS_ADDRESS_BYTES)
  *     const meta: i32[] = new Array<i32>(2)
  *     const idBytes: u8[] = new Array<u8>(2)
- *     crypto.getRandomValues(idBytes)                      // a fresh, random 16-bit ID per send
+ *     crypto.getRandomValues(idBytes).expect("no entropy") // a fresh, random 16-bit ID per send
  *     let q: i32 = resolver.nextOutgoing(out, to, meta, (toI32(idBytes[0]) << 8) | toI32(idBytes[1]))
  *     while (q >= 0) {
  *       // meta[0] DNS_SEND_UDP or DNS_SEND_TCP: close q's old socket, send out[0, meta[1]) to `to`
  *       // meta[0] DNS_CLOSE: close q's socket
- *       crypto.getRandomValues(idBytes)
+ *       crypto.getRandomValues(idBytes).expect("no entropy")
  *       q = resolver.nextOutgoing(out, to, meta, (toI32(idBytes[0]) << 8) | toI32(idBytes[1]))
  *     }
  *     // a datagram for q:  resolver.receive(q, buf, len, from, now)

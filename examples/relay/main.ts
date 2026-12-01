@@ -81,7 +81,7 @@ const random = (n: i32): u8[] | null => {
   while (toI32(out.length) < n) {
     out.push(toU8(0))
   }
-  if (!crypto.tryGetRandomValues(out)) {
+  if (crypto.getRandomValues(out).isErr()) {
     secureZero(out)
     return null
   }

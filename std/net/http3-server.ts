@@ -743,7 +743,7 @@ export class Http3Server {
   private from: u8[]
   private meta: i32[]
   /**
-   * `QUIC_CONN_ENTROPY_SIZE` bytes of scratch, filled from `crypto.tryGetRandomValues` for each
+   * `QUIC_CONN_ENTROPY_SIZE` bytes of scratch, filled from `crypto.getRandomValues` for each
    * connection accepted and zeroed by the connection that copies it, so it holds zeros between
    * accepts; `stop` zeroes it too.
    */
@@ -795,8 +795,8 @@ export class Http3Server {
   /** Initials dropped because no slot was free, saturating at 2^31 - 1. */
   refused: i32 = 0
   /**
-   * Initials dropped because the entropy source failed (`crypto.tryGetRandomValues`
-   * answered false) before a slot was taken, saturating at 2^31 - 1; the slot stays free.
+   * Initials dropped because the entropy source failed (`crypto.getRandomValues`
+   * answered an `Err`) before a slot was taken, saturating at 2^31 - 1; the slot stays free.
    */
   starved: i32 = 0
   /** Datagrams no slot owns dropped past the answer budget before the listener read them, saturating. */
@@ -1228,7 +1228,7 @@ export class Http3Server {
     const signatures: i64[] = this.signatures
     // A source that fails drops the Initial before the slot is taken; the peer may send it again.
     // The fill may have written a prefix, which is zeroed with the rest.
-    if (!crypto.tryGetRandomValues(this.entropy)) {
+    if (crypto.getRandomValues(this.entropy).isErr()) {
       secureZero(this.entropy)
       this.starved = h3Count(this.starved)
       return

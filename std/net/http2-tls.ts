@@ -21,8 +21,8 @@
  *     };
  *     // When the listener's token comes back:
  *     const admit = (loop: i32, server: Http2TlsServer, random: u8[], key: u8[]): void => {
- *       crypto.getRandomValues(random);
- *       crypto.getRandomValues(key);
+ *       crypto.getRandomValues(random).expect("no entropy");
+ *       crypto.getRandomValues(key).expect("no entropy");
  *       const slot: i32 = server.accept(random, key);
  *       if (slot >= 0) { pollAdd(loop, server.fd(slot), 1, slot); }
  *     };

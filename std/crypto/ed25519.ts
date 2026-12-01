@@ -5,7 +5,7 @@
  *     import { Secret, secret, wipe } from "nish:secret";
  *
  *     const raw: u8[] = new Array<u8>(ED25519_SEED_SIZE)
- *     crypto.getRandomValues(raw)                              // any 32 bytes are a seed
+ *     crypto.getRandomValues(raw).expect("no entropy")         // any 32 bytes are a seed
  *     const seed: Secret<u8[]> = secret(raw)
  *     const message: u8[] = [104, 105]
  *     const pub: u8[] | null = ed25519PublicKey(seed)          // 32 bytes
