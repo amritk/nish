@@ -45,6 +45,7 @@
 import { isSortInstance } from "./arrays"
 import { isOptionalChain } from "./emit-util"
 import { Operands, splice, Walk } from "./emit-ts-edits"
+import { failureCallRow, failureTypeRow } from "./emit-ts-failure"
 import {
   FLAG_GATHERED,
   FLAG_OPTIONAL,
@@ -336,6 +337,10 @@ const arrayMethodRow = (walk: Walk, node: Node, method: string): string | null =
 
 /** The rewrite of a builtin array method call — `pop`, `push` of a record, `set` — or `null`. */
 const recordCallRow = (walk: Walk, node: Node, operands: Operands): string | null => {
+  const failure = failureCallRow(walk, node)
+  if (failure !== null) {
+    return failure
+  }
   const callee = node.children[0]
   const arrayMethod = callee.kind === NodeKind.Ident ? arrayMethodOfLocal(callee.text) : ""
   if (arrayMethod !== "") {
@@ -652,6 +657,8 @@ export const recordsRow = (walk: Walk, node: Node, operands: Operands): string |
       return checkedPattern(walk, node, operands)
     case NodeKind.ForOf:
       return checkedPatternHead(walk, node, operands)
+    case NodeKind.TypeRef:
+      return failureTypeRow(walk, node)
     default:
       return null
   }

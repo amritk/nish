@@ -63,8 +63,9 @@ import { stringsRow } from "./emit-ts-strings"
 import { StringSet } from "./map"
 import { isBuiltinSpecifier, isExecutorCall, isNetExport, nishExport, PANIC_SPECIFIER } from "./nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "./nodes"
-import { CheckedProgram, Instantiation, STRUCT_INTERFACE } from "./program"
+import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "./program"
 import { sourceOrder } from "./script"
+import { FAILURE_SPECIFIER } from "./std-modules"
 import { StringBuilder } from "./strings"
 import { isInteger, TypeTable } from "./types"
 
@@ -149,6 +150,13 @@ const UNTYPED_REFUSAL: string =
 const FOREIGN_REFUSAL: string =
   "--emit-ts cannot write a module that declares C functions; keep it native and import it through --emit-napi"
 
+/** Add `imp` to `types` when it is one of the types `importFailure` bound under its own name. */
+const addFailureType = (types: StringSet, imp: ImportBinding): void => {
+  if (imp.specifier === FAILURE_SPECIFIER && imp.localName === imp.importedName) {
+    types.add(imp.localName)
+  }
+}
+
 /**
  * One module's walk: the tables the hooks read, and what the walk learns on
  * the way that the driver needs once it is over (the helpers to import, the
@@ -201,6 +209,13 @@ export class Walk {
   optionalChaining: boolean
   /** Every name the emitted module must import from `nish/math`, in first-use order. */
   mathNames: StringSet
+  /**
+   * Every name the emitted module must import from `nish/failure`, in
+   * first-use order: a type as `type Error`, a value as itself.
+   */
+  failureNames: StringSet
+  /** The failure types the checker imported for this module because it declares none of them (`importFailure`). */
+  failureTypes: StringSet
   /** Every width type the module spells, in first-use order. */
   widths: StringSet
   /** Every identifier the module spells but an ambient call's callee: the names a helper must not be imported as. */
@@ -327,6 +342,15 @@ export class Walk {
     this.deterministic = false
     this.optionalChaining = false
     this.mathNames = new StringSet()
+    this.failureNames = new StringSet()
+    this.failureTypes = new StringSet()
+    for (const imp of program.imports) {
+      addFailureType(this.failureTypes, imp)
+    }
+    // `FailureCode` is an enum, which binding moves to `typeImports`.
+    for (const imp of program.typeImports) {
+      addFailureType(this.failureTypes, imp)
+    }
     this.widths = new StringSet()
     this.hostHandle = false
     this.names = new StringSet()
@@ -476,6 +500,21 @@ export class Walk {
     return this.importName(this.mathNames, name)
   }
 
+  /** `helperName` for a `nish/failure` template function, which goes on its own import line. */
+  failureName(name: string): string {
+    return this.importName(this.failureNames, name)
+  }
+
+  /**
+   * Ask for one of the failure types the checker imported implicitly, and
+   * answer the name to write it by: its own, since the module declares none
+   * of that name. `FailureCode` is a value too, as an enum is.
+   */
+  failureType(name: string): string {
+    this.failureNames.add(name === "FailureCode" ? name : `type ${name}`)
+    return name
+  }
+
   /** Add `name` to `list`, aliased past the names the module binds, and answer the name to call it by. */
   importName(list: StringSet, name: string): string {
     if (!this.names.has(name)) {
@@ -614,6 +653,10 @@ const ambientCallee = (walk: Walk, node: Node): string => {
 const observe = (walk: Walk, node: Node): string => {
   if (node.kind === NodeKind.TypeRef && listedWord(WIDTH_TYPES, node.text)) {
     walk.widths.add(node.text)
+    return ""
+  }
+  if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && walk.failureTypes.has(node.text)) {
+    walk.failureType(node.text)
     return ""
   }
   if (node.kind === NodeKind.TypeRef && node.text === "HostHandle") {

@@ -4301,16 +4301,14 @@ const isFailureTypeName = (name: string): boolean =>
   name === "FailureField";
 
 /**
- * Whether `node` names a WP67 type, writes `new Error` or a `Failure.*` call,
- * or calls a method named `wrap`, `wrapPublic` or `context`.
+ * Whether `node` names a WP67 type or `FailureCode`'s value, writes
+ * `new Error` or a `Failure.*` call, or calls a method named `wrap`,
+ * `wrapPublic` or `context`.
  */
 const usesFailure = (node: Node): boolean => {
-  if (node.kind === NodeKind.TypeRef && isFailureTypeName(node.text)) {
-    return true;
-  }
   if (
-    node.kind === NodeKind.Ident &&
-    (node.text === "Error" || node.text === "Failure")
+    (node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) &&
+    isFailureTypeName(node.text)
   ) {
     return true;
   }
