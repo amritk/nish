@@ -713,7 +713,7 @@ memory for the stack, the program ends with exit 1 and
 `nish: cannot start a thread for scopeWithStack: out of threads or of memory for its stack`.
 That exit is a `thread-stack` panic site at the call, so a program that opens
 a sized scope builds with `--allow-panics` until the thread start answers a
-`Result` ([panic sites](../language/errors.md#when-failure-is-not-an-option-panic)).
+`Result`, on `wasm32` too, where the size has no effect ([panic sites](../language/errors.md#when-failure-is-not-an-option-panic)).
 The smallest size is 131072 bytes (128 KiB). Below it,
 a number written at the call is refused ([below](#a-stack-below-the-minimum)),
 and a computed one is checked while the program runs and, under

@@ -2287,7 +2287,9 @@ class FactCollector {
    * method's index, proven by the guard or loop test around the call
    * (`PANIC_INDEX`, #2206). A window contract's check is one more
    * (`PANIC_WINDOW`, #2296), a fault contract's (`PANIC_FAULT`), and a
-   * caller contract's leading tests (`PANIC_CONTRACT`).
+   * caller contract's leading tests (`PANIC_CONTRACT`). Two calls are sites
+   * no caller proves: a sized scope's (`PANIC_THREAD_STACK`) and a seeded
+   * `hashKey` instance's (`PANIC_MAP_SEED`).
    */
   noteCall(node: Node, callee: FunctionSig): void {
     const proven = this.unit.program.nodeProvenIndex[node.id]

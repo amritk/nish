@@ -295,11 +295,12 @@ of a function like `daysIn` below.
 
 A few calls end the process when the system under them fails, and the default
 refuses them the same way: a `scopeWithStack` call from `nish/threads`, whose
-threads exit when the system cannot give one its stack, and a `readable` or
-`writable` wait from `nish:async`, which exits when the system's poller cannot
-be made or its wait fails. No proof removes those, so such a program builds
+threads exit when the system cannot give one its stack, and a descriptor wait
+from `nish:async` (`readable`, `writable`, `readableWithin` or
+`writableWithin`), which exits when the system's poller cannot be made or its
+wait fails. No proof removes those, so such a program builds
 only with `--allow-panics` for now; a later release makes each failure one the
-program handles. A `Map` or `Set` keyed by a string or an integer draws a
+program handles. A `Map` or `Set` keyed by a string, an integer, a `boolean` or an enum draws a
 secret from the system's entropy before `main` and stops the program at
 startup when it cannot; that ending is allowed, like running out of memory.
 

@@ -17025,7 +17025,9 @@ exit inside the runtime on failure
 
 **`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
 scope's join exits inside the runtime when the system cannot give a task's
-thread the stack it asks for. `scope()` asks for none and is not a site
+thread the stack it asks for. `scope()` asks for none and is not a site. The
+site is the call's on every target, `wasm32` included, where the size has no
+effect and the exit cannot happen
 
 - *What proves it away:* nothing yet; a later release has the thread start
   answer a `Result` (`tests/link/panics_thread_stack`,
@@ -17053,7 +17055,8 @@ also an `async-wait` site, at the same place as its `async-poller` one
 `Set` key the process's secret hashes: a `string`, an integer, a `boolean` or
 an enum. The secret is drawn from the system's entropy source before `main`,
 and a program whose source fails exits there. An `f64`, `f32` or class key
-hashes without it and is not a site
+hashes without it and is not a site. Every seeded key type shares the one
+call in `std/collections.ts`, so `tests/std-panics.json` counts it once
 
 - *What proves it away:* nothing, and nothing needs to: the program fails
   closed at startup, before any of its code runs, so no caller has an error to

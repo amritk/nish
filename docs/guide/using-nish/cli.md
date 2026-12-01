@@ -837,8 +837,9 @@ leaves the IR unchanged.
   `readCString` or `readStruct` from `nish:unsafe` is refused there: each
   tests its pointer and panics with `ffi-null` on `NULL`, a check no proof
   removes. So is a `scopeWithStack` call, whose threads exit when the
-  system cannot give one its stack, and a `readable` or `writable` wait from
-  `nish:async`, which exits when the system's poller fails
+  system cannot give one its stack, and a descriptor wait from `nish:async`
+  (`readable`, `writable` and their `Within` forms), which exits when the
+  system's poller fails
   ([Errors and Result](../language/errors.md#when-failure-is-not-an-option-panic)).
   The standard library is not yet panic-free, so a call to `Map`,
   `Set`, `split` or a `JSON` read is refused too, for now

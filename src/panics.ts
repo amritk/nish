@@ -313,12 +313,6 @@ export class PanicSite {
 /** Whether `site` is a call whose site-ness is the callee's to decide. */
 const isCallSite = (site: PanicSite): boolean => site.kind === PANIC_CALL
 
-/**
- * Whether `site` is listed but never counts: out of memory, which no guard
- * removes, an `unchecked` access, which its module's `nish:unsafe` import
- * opted into, and a `misuse` call, which its module's `nish:panic` import
- * opted into (unless `--deny-misuse`, which makes it `PANIC_MISUSE_DENIED`).
- */
 /** Whether `name`, a builtin's canonical name, is a `nish:async` wait on a descriptor. */
 const isDescriptorWait = (name: string): boolean =>
   name === "async.readable" ||
@@ -333,6 +327,14 @@ const isDescriptorWait = (name: string): boolean =>
  */
 export const builtinTwinKind = (kind: i32): i32 => (kind === PANIC_ASYNC_POLLER ? PANIC_ASYNC_WAIT : -1)
 
+/**
+ * Whether `site` is listed but never counts: out of memory, which no guard
+ * removes, an `unchecked` access, which its module's `nish:unsafe` import
+ * opted into, and a `misuse` call, which its module's `nish:panic` import
+ * opted into (unless `--deny-misuse`, which makes it `PANIC_MISUSE_DENIED`),
+ * and a `map-seed` call, whose program exits at startup before any of its code
+ * runs.
+ */
 const isAllowed = (site: PanicSite): boolean =>
   site.kind === PANIC_OOM ||
   site.kind === PANIC_UNCHECKED ||
