@@ -48,7 +48,7 @@ const forwardInput = (): void => {
 /** One fixed step of game.ts, on its own clock. */
 const nativeStep = (): void => {
   forwardInput()
-  if (CLOCK.length >= 1) {
+  if (CLOCK.length > 0) {
     CLOCK[0] = CLOCK[0] + STEP_MS
     step(CLOCK[0])
   }

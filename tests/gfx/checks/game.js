@@ -124,7 +124,7 @@ const APP_STARTED = 5
  * count, and a requestAnimationFrame that only queues: `tick(nowMs)` runs the
  * queued callback, if any, and answers whether one was queued.
  */
-const fakeGame = ({ mode = GFX_RUN_CONTINUOUS, maxSteps = 8, onDraw = () => {} } = {}) => {
+const fakeGame = ({ mode = GFX_RUN_CONTINUOUS, maxSteps = 8, onDraw = () => undefined } = {}) => {
   const app = new Float64Array(16)
   app[APP_STEPS_PER_SECOND] = RATE
   app[APP_MAX_STEPS] = maxSteps
@@ -586,7 +586,14 @@ const pageBoundsChecks = (check) => {
   const short = frameRuns(shortRuns)
   check(
     "gfx: nish/page/gfx's frameRuns keeps a run only with a texture 0 to 255, a first of 0 or above, a count above 0 and an end within 4096, and reads no word past its array",
-    JSON.stringify(kept) === JSON.stringify({ runs: [[0, 0, 1], [1, 4095, 1]], instances: 4096 }) &&
+    JSON.stringify(kept) ===
+      JSON.stringify({
+        runs: [
+          [0, 0, 1],
+          [1, 4095, 1],
+        ],
+        instances: 4096,
+      }) &&
       JSON.stringify(short) === JSON.stringify({ runs: [[0, 0, 1]], instances: 1 }) &&
       past === 0,
     `${JSON.stringify(kept)} ${JSON.stringify(short)} past ${past}`
@@ -598,7 +605,7 @@ const pageBoundsChecks = (check) => {
   const ring = { free: () => cap - words.length, push: (w) => words.push(w) }
   const canvas = {
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 360 }),
-    setPointerCapture: () => {},
+    setPointerCapture: () => undefined,
   }
   const input = createGfxInput({ ring, canvas, size: () => [640, 360] })
   input.keyDown({ key: "a", code: "KeyA" })
@@ -664,6 +671,7 @@ const pageBoundsChecks = (check) => {
   )
 }
 
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   clockChecks(helpers)
   boundsChecks(helpers)

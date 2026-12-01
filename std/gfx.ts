@@ -466,7 +466,9 @@ const gfxLoop = (
     framebufferRecord[textureSlot] = toF32(toF64(GFX_FRAMEBUFFER_ENTRY))
   }
   for (let part: i32 = 0; part < inFlight && part < GFX_MAX_FRAMES_IN_FLIGHT; part++) {
-    instances.writeF32(gpu, part * GFX_PART_BYTES + GFX_MAX_SPRITES * GFX_INSTANCE_BYTES, framebufferRecord).orReturn()
+    instances
+      .writeF32(gpu, part * GFX_PART_BYTES + GFX_MAX_SPRITES * GFX_INSTANCE_BYTES, framebufferRecord)
+      .orReturn()
   }
   const event = new Array<i32>(GFX_WINDOW_EVENT_WORDS)
 
@@ -813,7 +815,10 @@ class GfxNative {
       return
     }
     nishgfx_pass_set_vertex_buffer(p, 0, b, toU64(offset), toU64(partBytes))
-    if (framebuffer && pass.drawFrom(GFX_QUAD_VERTICES, GFX_ONE_INSTANCE, GFX_NO_VERTEX, GFX_MAX_SPRITES).isErr()) {
+    if (
+      framebuffer &&
+      pass.drawFrom(GFX_QUAD_VERTICES, GFX_ONE_INSTANCE, GFX_NO_VERTEX, GFX_MAX_SPRITES).isErr()
+    ) {
       return
     }
     const count = GFX_RUNS[0]

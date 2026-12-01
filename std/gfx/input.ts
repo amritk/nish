@@ -386,7 +386,10 @@ const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void =
 /** An axis's raw value as -1 to 1. */
 const gfxAxisOf = (raw: i32): f64 => {
   const v = toF64(raw) / 32767.0
-  return v < -1.0 ? -1.0 : v > 1.0 ? 1.0 : v
+  if (v < -1.0) {
+    return -1.0
+  }
+  return v > 1.0 ? 1.0 : v
 }
 
 /** Applies a gamepad record to `input`'s pads; one naming a pad out of range is dropped. */
@@ -715,7 +718,8 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   let pushed = false
   if (kind === 1) {
     return gfxPushInput(EVENT_QUIT, 0, 0, 0, 0, 0, 0) ? GFX_WINDOW_QUIT : 0
-  } else if (kind === 2 || kind === 3) {
+  }
+  if (kind === 2 || kind === 3) {
     const what = gfxSdlKey(key)
     const code: i32 = what === KEY_CHAR ? gfxSdlChar(key, mods) : 0
     pushed = gfxPushInput(EVENT_KEY, what, code, mods, kind === 2 ? ACTION_PRESS : ACTION_RELEASE, 0, 0)
