@@ -11,6 +11,6 @@ export const main = (): i32 => {
   const three: i32 = 3;
   console.log(`a window of 2 bytes: ${dec.decode(block, 0, 2)}`);
   console.log(`a window of 3 bytes: ${dec.decode(block, zero, three)}`);
-  console.log(`the 2 bytes again: ${dec.decode(block, 0, 2)}, ${dec.count()} fields`);
+  console.log(`the 2 bytes again: ${dec.decode(block, 0, 2)}, ${dec.names.length} fields`);
   return 0;
 };
