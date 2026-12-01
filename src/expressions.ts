@@ -100,6 +100,7 @@ import {
 } from "./fnrefs"
 import { ParentTable } from "./parents"
 import { cArrayField, isOptionalChain, unwrapParens } from "./emit-util"
+import { temporalDotted, temporalFromMessage, temporalOutsideMessage } from "./temporal-global"
 import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from "./program"
 import { coercesTo } from "./structs"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
@@ -173,7 +174,8 @@ export const refuseExpressionForm = (ctx: CheckContext, node: Node): void => {
       }
       break
     case NodeKind.New:
-      if (node.children[0].kind !== NodeKind.Ident) {
+      // WP64 S2: `new Temporal.PlainTime(13, 5)` is answered by `checkNew`.
+      if (node.children[0].kind !== NodeKind.Ident && temporalDotted(node.children[0]) === "") {
         ctx.error(node.children[0], "`new` requires a class name")
       }
       break
@@ -4196,6 +4198,12 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
     if (promised !== "") {
       return ctx.errorType(expr, promised)
     }
+    // WP64 S2: `Temporal.PlainDate.from(s)` is the function `importTemporal`
+    // bound under that spelling, unless the module has a `Temporal` of its own.
+    const temporal = temporalDotted(callee)
+    if (temporal !== "" && !isValueReceiver(ctx, temporalRoot(callee), scope)) {
+      return checkTemporalCall(ctx, expr, temporal, scope)
+    }
     // `value.method(...)` dispatches on the receiver's type; `console.log(...)`
     // is a dotted builtin, told apart by whether the receiver is a value.
     if (isValueReceiver(ctx, callee.children[0], scope)) {
@@ -4397,6 +4405,38 @@ const refuseForeignNullable = (
  * body wrote it; the call that chose the callee already held it to the
  * parameter's function type, so a mistake here is the template's.
  */
+/** The identifier a member chain starts at: `Temporal` in `Temporal.PlainDate.from`. */
+const temporalRoot = (expr: Node): Node => {
+  let root = expr
+  while (root.kind === NodeKind.Member) {
+    root = root.children[0]
+  }
+  return root
+}
+
+/**
+ * WP64 S2: a static of the global `Temporal`. One in the subset is an ordinary
+ * call of the `nish/temporal` function bound under its dotted spelling; a `from`
+ * takes exactly one ISO 8601 string, so a property bag or an options bag is
+ * refused with the spelling that works, as is a name outside the subset.
+ */
+const checkTemporalCall = (ctx: CheckContext, expr: Node, dotted: string, scope: Scope): i32 => {
+  const sig = ctx.signature(dotted)
+  if (sig === null) {
+    return ctx.errorType(expr.children[0], temporalOutsideMessage(dotted))
+  }
+  const args = expr.children[1].children
+  if (dotted.endsWith(".from")) {
+    if (args.length > 1) {
+      return ctx.errorType(args[1], temporalFromMessage(dotted, "an options argument"))
+    }
+    if (args.length === 1 && unwrapParens(args[0]).kind === NodeKind.Object) {
+      return ctx.errorType(args[0], temporalFromMessage(dotted, "an object"))
+    }
+  }
+  return checkDirectCall(ctx, expr, sig, dotted, scope)
+}
+
 const checkDirectCall = (
   ctx: CheckContext,
   expr: Node,

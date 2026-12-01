@@ -9,6 +9,13 @@
 // checker and its method checker agree about what it owns — is a thing to
 // keep in mind rather than something the shape enforces.
 
+import {
+  isTemporalClassName,
+  TEMPORAL_GLOBAL,
+  temporalDotted,
+  temporalNewInstantMessage,
+  temporalOutsideMessage
+} from "./temporal-global"
 import { checkOverloadCall } from "./overloads"
 import {
   ARRAY_LEVEL,
@@ -664,12 +671,38 @@ const opaqueMemberMessage = (name: string, member: string): string =>
   `\`${name}\` is an opaque \`declare class\`, so it has no member \`${member}\`: C keeps its fields, and only a \`declare function\` can read or change them`
 
 /** `new C(...)`, `new Array<T>(n)`, `new Int32Array(n)`. */
+/**
+ * WP64 S2: the class `new Temporal.PlainDate(...)` names, under the dotted
+ * spelling `importTemporal` bound it as; "" when the callee is not a member
+ * chain of the global `Temporal`, and "-" when it is one this version refuses,
+ * which has been reported.
+ */
+const temporalClassOf = (ctx: CheckContext, expr: Node, scope: Scope): string => {
+  const dotted = temporalDotted(expr.children[0])
+  if (dotted === "" || scope.lookup(TEMPORAL_GLOBAL) !== null) {
+    return ""
+  }
+  if (dotted === "Temporal.Instant") {
+    ctx.error(expr, temporalNewInstantMessage())
+    return "-"
+  }
+  if (!isTemporalClassName(dotted) || ctx.program.struct(dotted) === null) {
+    ctx.error(expr.children[0], temporalOutsideMessage(dotted))
+    return "-"
+  }
+  return dotted
+}
+
 export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   const callee = expr.children[0]
-  if (callee.kind !== NodeKind.Ident) {
+  const temporal = callee.kind === NodeKind.Member ? temporalClassOf(ctx, expr, scope) : ""
+  if (callee.kind !== NodeKind.Ident && temporal === "") {
     return ctx.errorType(callee, "`new` requires a class name")
   }
-  const name = callee.text
+  if (temporal === "-") {
+    return T_ERROR
+  }
+  const name = temporal !== "" ? temporal : callee.text
   const args = expr.children[2]
   const arrayType = checkNewArray(ctx, expr, name, scope)
   if (arrayType !== -1) {

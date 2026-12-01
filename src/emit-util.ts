@@ -108,6 +108,37 @@ export const receiverIsValue = (program: CheckedProgram, receiver: Node): boolea
   program.nodeTypes[receiver.id] >= 0
 
 /**
+ * Whether `call` is a static the checker bound to a `std/` function through
+ * a global's import, `Math.atan2(y, x)` or `Temporal.PlainDate.from(s)`
+ * (`Checker.importMath`, `Checker.importTemporal`): the emitter lowers it as
+ * an ordinary call to its signature, though its receiver is no value.
+ */
+export const isBoundStaticCall = (program: CheckedProgram, call: Node): boolean => {
+  const callee = call.children[0]
+  return (
+    isTemporalStaticCall(program, call) ||
+    (callee.kind === NodeKind.Member &&
+      callee.children[0].kind === NodeKind.Ident &&
+      callee.children[0].text === "Math" &&
+      program.nodeCallees[call.id] !== null)
+  )
+}
+
+/**
+ * Whether `call` is `Temporal.PlainDate.from(s)` or another static of the
+ * global `Temporal` the checker bound (WP64 S2). It has no builtin row at
+ * all, so every pass reads it as the ordinary call it is.
+ */
+export const isTemporalStaticCall = (program: CheckedProgram, call: Node): boolean => {
+  const callee = call.children[0]
+  if (callee.kind !== NodeKind.Member || program.nodeCallees[call.id] === null) {
+    return false
+  }
+  const root = callee.children[0]
+  return root.kind === NodeKind.Member && root.children[0].kind === NodeKind.Ident && root.children[0].text === "Temporal"
+}
+
+/**
  * The type an expression produces *before* the coercion recorded on it
  * (class -> interface): `nodeTypes` holds the converted
  * type, but `new C(...)` still allocates and constructs a `C`.

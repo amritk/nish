@@ -24,6 +24,7 @@ import { layoutClass, rejectOpaque } from "./structs"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { deferInstantiation, instantiateWritten } from "./generics"
 import { REGION_SPECIFIER, SIMD_SPECIFIER, simdMaskWidth } from "./nish-modules"
+import { TEMPORAL_GLOBAL, temporalExport, temporalOutsideMessage } from "./temporal-global"
 import { FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_READONLY, FLAG_REST, FLAG_STATIC, Node, NodeKind } from "./nodes"
 import {
   CPTR_NAME,
@@ -475,6 +476,11 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   // `Kind.Array`, which the parser keeps as the dotted text of the reference.
   // Nothing declared can spell a dot, so it is answered before every name.
   const dot = name.indexOf(".")
+  // WP64 S2: `Temporal.PlainDate` is the class `importTemporal` bound under
+  // that spelling, unless the module declares an enum of its own named so.
+  if (dot >= 0 && name.substring(0, dot) === TEMPORAL_GLOBAL && ctx.program.enumNamed(TEMPORAL_GLOBAL) === null) {
+    return resolveTemporalType(node, name, argc, ctx)
+  }
   if (dot >= 0) {
     return resolveEnumMemberType(node, name.substring(0, dot), name.substring(dot + 1), argc, ctx)
   }
@@ -646,6 +652,26 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   }
 
   return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
+}
+
+/**
+ * A class of the global `Temporal`, `Temporal.PlainDate`, which `importTemporal`
+ * bound under its dotted spelling when the subset has it.
+ */
+const resolveTemporalType = (node: Node, name: string, argc: i32, ctx: CheckContext): i32 => {
+  if (!ctx.program.typeNames.has(name)) {
+    return ctx.errorType(node, temporalOutsideMessage(name))
+  }
+  if (argc > 0) {
+    return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
+  }
+  const struct = ctx.program.struct(name)
+  if (struct !== null) {
+    return struct.type
+  }
+  // Provisionally the class's own name, which the bound struct's type carries.
+  ctx.program.importsUsedAsTypes.add(name)
+  return ctx.table.structOf(temporalExport(name))
 }
 
 /**
