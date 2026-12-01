@@ -8,12 +8,18 @@
 // page's classes here, as the wasm32 build does.
 import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "./context.wasm32"
 import { Buffer } from "./buffer.wasm32"
-import { RenderPipeline } from "./pipeline.wasm32"
-import { BindGroup } from "./texture.wasm32"
+import { ComputePipeline, RenderPipeline } from "./pipeline.wasm32"
+import { BindGroup, ComputeBindGroup } from "./texture.wasm32"
 import {
+  GpuHostComputePass,
   GpuHostEncoder,
   GpuHostPass,
   GpuHostTexture,
+  gpuComputePassBegin,
+  gpuComputePassDispatch,
+  gpuComputePassEnd,
+  gpuComputePassSetBindGroup,
+  gpuComputePassSetPipeline,
   gpuEncoderCreate,
   gpuEncoderFinish,
   gpuOffscreenCreate,
@@ -32,11 +38,15 @@ import {
 type GpuOffscreenRef = GpuHostTexture
 type GpuEncoderRef = GpuHostEncoder
 type GpuPassRef = GpuHostPass
+type GpuComputePassRef = GpuHostComputePass
 
 /** An index buffer holds u16s (WGPUIndexFormat_Uint16). */
 export const GPU_INDEX_U16: i32 = 1
 /** An index buffer holds u32s (WGPUIndexFormat_Uint32). */
 export const GPU_INDEX_U32: i32 = 2
+
+/** The most workgroups a dispatch runs along one side: WebGPU's `maxComputeWorkgroupsPerDimension`. */
+export const GPU_MAX_WORKGROUPS: i32 = 65535
 
 /**
  * What a frame draws into: windowed, the context's surface; offscreen, an
@@ -328,4 +338,121 @@ export const beginFrame = (
     return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
   }
   return Ok(new RenderPass(gpu, target, r, g, b, a))
+}
+
+/**
+ * One batch of compute dispatches, submitted when it closes. A `Buffer.readInto`
+ * after the block sees what its dispatches wrote. Open one with
+ * `beginCompute` and `using`, after the context and everything it runs with.
+ */
+export class ComputePass {
+  /** @internal The encoder the pass records into, submitted at close. */
+  readonly encoder: GpuEncoderRef
+  /** @internal The pass, ended at close before its encoder is submitted. */
+  readonly pass: GpuComputePassRef
+
+  /**
+   * Begins a compute pass on a new encoder. `beginCompute` calls it.
+   *
+   * @param gpu the context whose device records it
+   */
+  constructor(gpu: GpuContext) {
+    // The page answers 0 for a device of 0, and a pass of 0 for an encoder of 0.
+    this.encoder = gpuEncoderCreate(gpu.device)
+    this.pass = gpuComputePassBegin(this.encoder)
+  }
+
+  /**
+   * Whether the pass began: false when the device refused its encoder, and
+   * every dispatch is then skipped.
+   *
+   * @returns true when the pass began
+   */
+  ready(): boolean {
+    const p = this.pass
+    return p !== 0
+  }
+
+  /**
+   * Runs `pipeline` from here on.
+   *
+   * @param pipeline the pipeline
+   */
+  setPipeline(pipeline: ComputePipeline): void {
+    const p = this.pass
+    const cp = pipeline.pipeline
+    if (p !== 0 && cp !== 0) {
+      gpuComputePassSetPipeline(p, cp)
+    }
+  }
+
+  /**
+   * Lends `group` to the pipeline's shader as group `index` from here on.
+   *
+   * @param index the group's index in the pipeline's layout, 0 to 3
+   * @param group the group, opened with `createComputeBindGroup`
+   * @returns Ok, or an Err for an index out of range
+   */
+  setBindGroup(index: i32, group: ComputeBindGroup): Result<boolean, GpuError> {
+    if (index < 0 || index > 3) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a bind group's index is 0 to 3"))
+    }
+    const p = this.pass
+    const g = group.group
+    if (p !== 0 && g !== 0) {
+      gpuComputePassSetBindGroup(p, toU32(index), g)
+    }
+    return Ok(true)
+  }
+
+  /**
+   * Runs `x` by `y` by `z` workgroups of the pipeline's shader.
+   *
+   * @param x the workgroups along x, 0 to `GPU_MAX_WORKGROUPS`
+   * @param y the workgroups along y, 0 to `GPU_MAX_WORKGROUPS`, 1 for one row
+   * @param z the workgroups along z, 0 to `GPU_MAX_WORKGROUPS`, 1 for one layer
+   * @returns Ok, or an Err for a count out of range
+   */
+  dispatch(x: i32, y: i32, z: i32): Result<boolean, GpuError> {
+    if (
+      x < 0 ||
+      y < 0 ||
+      z < 0 ||
+      x > GPU_MAX_WORKGROUPS ||
+      y > GPU_MAX_WORKGROUPS ||
+      z > GPU_MAX_WORKGROUPS
+    ) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a dispatch's counts are 0 to GPU_MAX_WORKGROUPS"))
+    }
+    const p = this.pass
+    if (p !== 0) {
+      gpuComputePassDispatch(p, toU32(x), toU32(y), toU32(z))
+    }
+    return Ok(true)
+  }
+
+  /** Ends the pass and submits it: what `using` calls when the block ends. */
+  [Symbol.dispose](): void {
+    const p = this.pass
+    if (p !== 0) {
+      gpuComputePassEnd(p)
+    }
+    const e = this.encoder
+    if (e !== 0) {
+      gpuEncoderFinish(e)
+    }
+  }
+}
+
+/**
+ * Begins a batch of compute dispatches on `gpu`'s device.
+ *
+ * @param gpu the context whose device records it
+ * @returns the pass, or an Err for a lost device
+ */
+export const beginCompute = (gpu: GpuContext): Result<ComputePass, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  return Ok(new ComputePass(gpu))
 }

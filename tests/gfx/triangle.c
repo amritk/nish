@@ -194,6 +194,75 @@ int main(void) {
     printf("triangle: buffer_new from scalars takes a write, and a bad usage is one validation report\n");
   }
 
+  /* nishgfx_buffer_read refuses, before any GPU work and with dst untouched,
+   * a NULL device, buffer or dst, an offset or length off a multiple of 4 or
+   * of 0, a range past the buffer (one whose offset + bytes wraps too), a
+   * length past dst's cap and a buffer made without CopySrc; an in-range read
+   * copies exactly the bytes asked for. dst holds 4 floats however small the
+   * cap passed, so a dropped cap guard writes inside it and shows as a 0
+   * answer, not as a stray write. */
+  {
+    drain(dev);
+    NishGfxBuffer *src = nishgfx_buffer_new(dev, 16, 0x8 /* CopyDst */ | 0x4 /* CopySrc */, 0, "readable");
+    NishGfxBuffer *sealed = nishgfx_buffer_new(dev, 16, 0x8 /* CopyDst */ | 0x80 /* Storage */, 0, "sealed");
+    if (src == NULL || sealed == NULL) return fail("the read buffers were not made");
+    const float four[4] = {1, 2, 3, 4};
+    nishgfx_queue_write(dev, src, 0, four, sizeof four);
+    nishgfx_queue_write(dev, sealed, 0, four, sizeof four);
+    float dst[4] = {9, 9, 9, 9};
+    struct {
+      const char *what;
+      NishGfxBuffer *buffer;
+      uint64_t offset;
+      void *dst;
+      size_t cap;
+      uint64_t bytes;
+      int32_t want;
+    } refused[] = {
+        {"a NULL buffer", NULL, 0, dst, sizeof dst, 16, NISHGFX_READ_NULL},
+        {"a NULL dst", src, 0, NULL, sizeof dst, 16, NISHGFX_READ_NULL},
+        {"0 bytes", src, 0, dst, sizeof dst, 0, NISHGFX_READ_ALIGN},
+        {"an offset of 2", src, 2, dst, sizeof dst, 4, NISHGFX_READ_ALIGN},
+        {"6 bytes", src, 0, dst, sizeof dst, 6, NISHGFX_READ_ALIGN},
+        {"12 bytes at 8", src, 8, dst, sizeof dst, 12, NISHGFX_READ_PAST_BUFFER},
+        {"4 bytes at 20", src, 20, dst, sizeof dst, 4, NISHGFX_READ_PAST_BUFFER},
+        {"2^64-4 bytes at 8", src, 8, dst, sizeof dst, UINT64_MAX - 3, NISHGFX_READ_PAST_BUFFER},
+        {"16 bytes into a cap of 8", src, 0, dst, 8, 16, NISHGFX_READ_PAST_DST},
+        {"a buffer without CopySrc", sealed, 0, dst, sizeof dst, 16, NISHGFX_READ_NOT_COPY_SRC},
+    };
+    if (nishgfx_buffer_read(NULL, src, 0, dst, sizeof dst, 16) != NISHGFX_READ_NULL)
+      return fail("nishgfx_buffer_read did not refuse a NULL device");
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+      int32_t got = nishgfx_buffer_read(dev, refused[i].buffer, refused[i].offset, refused[i].dst, refused[i].cap,
+                                        refused[i].bytes);
+      if (got != refused[i].want) {
+        fprintf(stderr, "triangle: a read of %s answered %d, not %d\n", refused[i].what, got, refused[i].want);
+        return 1;
+      }
+    }
+    if (nishgfx_buffer_read_f32(dev, src, 0, dst, 2, 4) != NISHGFX_READ_PAST_DST ||
+        nishgfx_buffer_read_f32(dev, src, 0, dst, 4, UINT64_MAX / 4 + 1) != NISHGFX_READ_PAST_BUFFER ||
+        nishgfx_buffer_read_f32(dev, NULL, 0, dst, 4, 4) != NISHGFX_READ_NULL)
+      return fail("nishgfx_buffer_read_f32 did not refuse a count past its cap, past 2^62 or a NULL buffer");
+    for (int i = 0; i < 4; i++)
+      if (dst[i] != 9) return fail("a refused read wrote dst");
+    if (drain(dev) != 0) return fail("a refused read reached the device");
+    if (nishgfx_buffer_read(dev, src, 8, dst, sizeof dst, 8) != 0 || dst[0] != 3 || dst[1] != 4 || dst[2] != 9)
+      return fail("8 bytes at 8 did not read 3, 4 and leave the rest of dst");
+    if (nishgfx_buffer_read_f32(dev, src, 0, dst, 4, 4) != 0 || dst[0] != 1 || dst[3] != 4)
+      return fail("nishgfx_buffer_read_f32 did not read 1 to 4");
+    /* A cap of 2^62 floats is 2^64 bytes, which saturates rather than wrap
+     * to 0 and refuse an in-range read as past dst. */
+    dst[0] = 9;
+    if (nishgfx_buffer_read_f32(dev, src, 0, dst, (size_t)1 << 62, 4) != 0 || dst[0] != 1)
+      return fail("nishgfx_buffer_read_f32 did not saturate a cap of 2^62 floats and read 1 to 4");
+    nishgfx_buffer_release(src);
+    nishgfx_buffer_release(sealed);
+    if (drain(dev) != 0) return fail("an in-range read was reported");
+    printf("triangle: buffer_read refuses NULL, 0 or unaligned lengths, ranges past the buffer or dst and a buffer "
+           "without CopySrc, untouched, and reads an in-range one\n");
+  }
+
   /* The shim refuses 0 and anything past 16384 a side before wgpu-native sees
    * it. 16384 itself reaches the device, which may hold a lower limit
    * (Metal's default is 8192): that is a reported error, never an abort. */

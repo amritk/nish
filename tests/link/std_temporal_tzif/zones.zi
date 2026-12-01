@@ -1,0 +1,23 @@
+# The zones regen.mjs builds with zic, fat and slim. Test/North has the US
+# rules, changed in 2007; Test/South a southern year, its DST across the new
+# year, with rules at standard time (`s`); Test/Fixed no transitions; and
+# Test/Moved a base offset that changes after the last rule, so its footer
+# disagrees with its last 32-bit transition.
+Rule N 1970 2006 - Apr lastSun 2:00 1:00 D
+Rule N 1970 2006 - Oct lastSun 2:00 0 S
+Rule N 2007 max - Mar Sun>=8 2:00 1:00 D
+Rule N 2007 max - Nov Sun>=1 2:00 0 S
+Zone Test/North -4:56:02 - LMT 1883 Nov 18 12:03:58
+ -5:00 N E%sT
+
+Rule S 2008 max - Apr Sun>=1 2:00s 0 S
+Rule S 2008 max - Oct Sun>=1 2:00s 1:00 D
+Zone Test/South 10:04:52 - LMT 1895 Feb
+ 10:00 S AE%sT
+
+Zone Test/Fixed 5:30 - +0530
+
+Rule M 2000 2035 - Mar lastSun 1:00u 1:00 S
+Rule M 2000 2035 - Oct lastSun 1:00u 0 -
+Zone Test/Moved 1:00 M CE%sT 2036 Jan 1
+ 2:00 - EET

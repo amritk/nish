@@ -51,6 +51,10 @@ export type GpuHostBindGroup = HostHandle<"GPUBindGroup">
 export type GpuHostEncoder = HostHandle<"GPUCommandEncoder">
 /** A `GPURenderPassEncoder`. */
 export type GpuHostPass = HostHandle<"GPURenderPassEncoder">
+/** A compute pipeline the page holds. */
+export type GpuHostComputePipeline = HostHandle<"GPUComputePipeline">
+/** A compute pass the page holds. */
+export type GpuHostComputePass = HostHandle<"GPUComputePassEncoder">
 
 /** What every body here answers: the page's function is the one that runs. */
 const unbound = (...args: unknown[]): never => {
@@ -242,6 +246,36 @@ export function gpuBufferWriteF32(
 }
 
 /**
+ * Starts copying `n` floats from `buffer` at byte `offset` back to the page.
+ * The page copies through a staging buffer it maps; the floats land once the
+ * map resolves, after the export that asked returns, and `gpuReadTake` takes
+ * them, oldest read first.
+ *
+ * @param device the device whose queue copies it
+ * @param buffer the buffer, opened with `GPU_BUFFER_STORAGE` or another use
+ * @param offset the byte offset, a multiple of 4
+ * @param n how many floats are read
+ * @returns 0 when the read started, or -1 when the page refused its range
+ */
+export function gpuBufferRead(device: GpuHostDevice, buffer: GpuHostBuffer, offset: u32, n: u32): i32 {
+  return unbound(device, buffer, offset, n)
+}
+
+/**
+ * Copies the oldest read `gpuBufferRead` started, once it has landed, into
+ * `dst[at, at + n)`, and forgets it.
+ *
+ * @param dst the floats filled
+ * @param at the first one filled
+ * @param n how many are filled: the oldest read's count
+ * @returns 1 when `dst` was filled, 0 when no read has landed yet, or -1
+ * when the read failed, its count is not `n`, or the window runs past memory
+ */
+export function gpuReadTake(dst: f32[], at: u32, n: u32): i32 {
+  return unbound(dst, at, n)
+}
+
+/**
  * Copies `data[at, at + n)` into `buffer` at byte `offset`.
  *
  * @param device the device whose queue copies it
@@ -373,6 +407,32 @@ export function gpuPipelineRelease(pipeline: GpuHostPipeline): void {
 }
 
 /**
+ * Builds a compute pipeline from the `@compute` function `entry` in `shader`,
+ * with the layout the device reads from it.
+ *
+ * @param device the device
+ * @param shader the module its entry point is in
+ * @param entry the entry point's name
+ * @returns the pipeline, or 0 when the page refused it
+ */
+export function gpuComputePipelineCreate(
+  device: GpuHostDevice,
+  shader: GpuHostShader,
+  entry: string
+): GpuHostComputePipeline {
+  return unbound(device, shader, entry)
+}
+
+/**
+ * Drops the page's hold on a compute pipeline.
+ *
+ * @param pipeline the pipeline
+ */
+export function gpuComputePipelineRelease(pipeline: GpuHostComputePipeline): void {
+  unbound(pipeline)
+}
+
+/**
  * Creates an RGBA8 texture a shader samples.
  *
  * @param device the device
@@ -457,6 +517,23 @@ export function gpuSamplerRelease(sampler: GpuHostSampler): void {
 export function gpuBindGroupCreate(
   device: GpuHostDevice,
   pipeline: GpuHostPipeline,
+  index: u32
+): GpuHostBindGroup {
+  return unbound(device, pipeline, index)
+}
+
+/**
+ * Starts the entries of a bind group that follows group `index` of a compute
+ * `pipeline`'s layout. The page makes the `GPUBindGroup` when a pass sets it.
+ *
+ * @param device the device
+ * @param pipeline the compute pipeline whose layout it follows
+ * @param index the group's index, 0 to 3
+ * @returns the group's entries
+ */
+export function gpuComputeBindGroupCreate(
+  device: GpuHostDevice,
+  pipeline: GpuHostComputePipeline,
   index: u32
 ): GpuHostBindGroup {
   return unbound(device, pipeline, index)
@@ -629,6 +706,63 @@ export function gpuPassDrawIndexed(pass: GpuHostPass, indices: u32, instances: u
  * @param pass the pass
  */
 export function gpuPassEnd(pass: GpuHostPass): void {
+  unbound(pass)
+}
+
+/**
+ * Begins a compute pass on `encoder`.
+ *
+ * @param encoder the encoder
+ * @returns the pass
+ */
+export function gpuComputePassBegin(encoder: GpuHostEncoder): GpuHostComputePass {
+  return unbound(encoder)
+}
+
+/**
+ * Sets the compute pipeline the pass's dispatches run.
+ *
+ * @param pass the pass
+ * @param pipeline the pipeline
+ */
+export function gpuComputePassSetPipeline(pass: GpuHostComputePass, pipeline: GpuHostComputePipeline): void {
+  unbound(pass, pipeline)
+}
+
+/**
+ * Sets bind group `index` for the pass's dispatches, making its
+ * `GPUBindGroup` if its entries changed since the last set.
+ *
+ * @param pass the pass
+ * @param index the group's index, 0 to 3
+ * @param group the group
+ */
+export function gpuComputePassSetBindGroup(
+  pass: GpuHostComputePass,
+  index: u32,
+  group: GpuHostBindGroup
+): void {
+  unbound(pass, index, group)
+}
+
+/**
+ * Dispatches `x` by `y` by `z` workgroups.
+ *
+ * @param pass the pass
+ * @param x the workgroups along x
+ * @param y the workgroups along y
+ * @param z the workgroups along z
+ */
+export function gpuComputePassDispatch(pass: GpuHostComputePass, x: u32, y: u32, z: u32): void {
+  unbound(pass, x, y, z)
+}
+
+/**
+ * Ends a compute pass and drops the page's hold on it.
+ *
+ * @param pass the pass
+ */
+export function gpuComputePassEnd(pass: GpuHostComputePass): void {
   unbound(pass)
 }
 

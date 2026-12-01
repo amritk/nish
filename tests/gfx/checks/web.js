@@ -26,7 +26,7 @@ const INDEX_U16 = 1
  * object, `queue` logs writes and submits, and `fire(error)` raises an
  * uncaptured error as the browser would.
  */
-const fakeDevice = () => {
+export const fakeDevice = () => {
   const log = []
   const listeners = []
   const record =
@@ -115,7 +115,7 @@ const opened = ({ format = "rgba8unorm", canvas = null } = {}) => {
 }
 
 /** Reads every queued error out of `host` with a `n`-byte window. */
-const drain = (host, d, n = 512) => {
+export const drain = (host, d, n = 512) => {
   const out = []
   const view = new Uint8Array(n)
   for (let kind = host.gpuErrorNext(d, view, 0, n); kind !== 0; kind = host.gpuErrorNext(d, view, 0, n)) {
@@ -124,14 +124,18 @@ const drain = (host, d, n = 512) => {
   return out
 }
 
-/** The host functions that take no handle: `gpuInstance` and `gpuWindowOpen`. */
-const NO_HANDLE = ["gpuInstance", "gpuWindowOpen"]
+/**
+ * The host functions that take no handle: `gpuInstance`, `gpuWindowOpen` and
+ * `gpuReadTake`, whose 0-length take is a refusal tests/gfx/checks/compute.js
+ * checks.
+ */
+const NO_HANDLE = ["gpuInstance", "gpuWindowOpen", "gpuReadTake"]
 
 /** The host functions `createGpuHost` returns: one per declaration in std/gpu/web.ts. */
-const HOST_FUNCTIONS = 44
+const HOST_FUNCTIONS = 54
 
 /** The host functions whose refusal is -1, not 0: their callers read a status. */
-const REFUSES_NEGATIVE = ["gpuSurfaceConfigure"]
+const REFUSES_NEGATIVE = ["gpuSurfaceConfigure", "gpuBufferRead"]
 
 /** What `f` threw, or null. */
 const thrown = (f) => {
@@ -324,8 +328,8 @@ const boundChecks = (check) => {
     const b = host.gpuBufferCreate(d, 8, 0xffffffff)
     const made = device.log.filter(([k]) => k === "createBuffer")
     check(
-      `${p} creates no buffer of size 0 or off a multiple of 4, and grants only vertex, index, uniform and copy-dst use`,
-      zero === 0 && odd === 0 && b !== 0 && made.length === 1 && made[0][1].usage === 0x78,
+      `${p} creates no buffer of size 0 or off a multiple of 4, and grants only vertex, index, uniform, storage, copy-src and copy-dst use`,
+      zero === 0 && odd === 0 && b !== 0 && made.length === 1 && made[0][1].usage === 0xfc,
       JSON.stringify(made)
     )
   }
@@ -990,7 +994,7 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
  * Builds `file` for wasm32 over `--host std/gpu/web.ts` into `dir`, with its
  * loader: the spawn that answered last, whose status is 0 when both ran.
  */
-const buildWasm = ({ nish, root }, file, dir) => {
+export const buildWasm = ({ nish, root }, file, dir) => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const compiled = spawnSync(
@@ -1080,11 +1084,88 @@ const wasmGuardChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   )
 }
 
+/**
+ * std/gpu's wasm32 compute and readback guards (WP89 S11), run under
+ * Node by tests/gfx/web-compute-guards.mjs over a host that records what
+ * std/gpu passes and refuses nothing.
+ */
+const wasmComputeGuardChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/web-compute-guards.ts is not built")
+    return
+  }
+  const dir = path.join(buildDir, "gfx-web-compute-guards")
+  const linked = buildWasm({ nish, root }, path.join("tests", "gfx", "web-compute-guards.ts"), dir)
+  check(
+    "gfx: tests/gfx/web-compute-guards.ts builds for wasm32 over --host std/gpu/web.ts",
+    linked.status === 0 && fs.existsSync(path.join(dir, "main.wasm")),
+    shown(linked)
+  )
+  if (linked.status !== 0) {
+    return
+  }
+  const ran = spawnSync(process.execPath, [path.join(root, "tests", "gfx", "web-compute-guards.mjs"), dir], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  let answer = null
+  try {
+    answer = JSON.parse(ran.stdout)
+  } catch {
+    answer = {
+      result: null,
+      entries: [],
+      groups: [],
+      bindings: [],
+      sets: [],
+      dispatches: [],
+      reads: [],
+      takes: [],
+    }
+    answer.errors = [shown(ran)]
+  }
+  const { result, entries, groups, bindings, sets, dispatches, reads, takes } = answer
+  const detail = JSON.stringify(answer)
+  const bits = (mask) =>
+    typeof result === "number" && result >= 0 && result < 1024 && (result & mask) === mask
+  check(
+    "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for an empty compute entry point and passes none to a host that takes any",
+    bits(1) && entries.length === 1 && entries.every((e) => typeof e === "string" && e.length > 0),
+    detail
+  )
+  check(
+    "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a compute bind group at index 4, at binding -1 and a pass's group at index 4, and passes no index past 3 or binding past 2^31 to a host that takes any",
+    bits(2 | 4 | 8) &&
+      groups.length === 1 &&
+      groups.every((i) => i <= 3) &&
+      bindings.length === 1 &&
+      bindings.every((b) => b <= 0x7fffffff) &&
+      sets.length === 1 &&
+      sets.every((i) => i <= 3),
+    detail
+  )
+  check(
+    "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a dispatch of -1 or 65536 workgroups and passes no count past 65535 to a host that takes any",
+    bits(16 | 32) && dispatches.length === 1 && dispatches.every((xyz) => xyz.every((n) => n <= 65535)),
+    detail
+  )
+  check(
+    "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a read of 0 floats, at offset 2 or past the buffer's end and a take of 0 floats, and passes none of them to a host that takes any",
+    bits(64 | 128 | 256 | 512) &&
+      reads.length === 1 &&
+      reads.every(([offset, n]) => n > 0 && offset % 4 === 0 && offset + n * 4 <= 16) &&
+      takes.every((n) => n > 0),
+    detail
+  )
+}
+
 /** WP89 S7: `runGfxChecks` calls this with tests/run.js's helpers. */
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   boundChecks(helpers.check)
   importCost(helpers.check)
   wasmGuardChecks(helpers)
+  wasmComputeGuardChecks(helpers)
   browserChecks(helpers)
 }

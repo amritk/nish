@@ -50,7 +50,6 @@ import {
   H3_WT_SESSION_GONE,
   Http3FrameHeader,
   Http3Settings,
-  h3CheckWindow,
   h3Count,
   h3FrameHeaderSize,
   h3Greased,
@@ -86,12 +85,6 @@ const at: i32 = h3PutFrameHeader(out, 0, toI32(out.length), H3_FRAME_DATA, toI64
 </scalar-code-group>
 
 <scalar-grid cols="2">
-
-<scalar-card title="h3​Check​Window" icon="phosphor/regular/function" href="#h3checkwindow">
-
-Panics unless `[off, off + len)` lies inside `buf`: a window outside its buffer is the program's mistake.
-
-</scalar-card>
 
 <scalar-card title="h3​Count" icon="phosphor/regular/function" href="#h3count">
 
@@ -250,45 +243,6 @@ module's private functions share the importing program's flat symbol
 namespace (`docs/wp26-stdlib.md` §3e).
 
 ## Functions
-
-### h3CheckWindow
-
-Panics unless `[off, off + len)` lies inside `buf`: a window outside its buffer is the program's mistake.
-A window guard (`docs/LANGUAGE.md`, `window`), so a caller that proves the window in range removes the
-panic site, and a function whose first statement hands it its own window passes that proof to its callers.
-
-```ts
-const h3CheckWindow: (
-  what: string,
-  buf: u8[],
-  off: i32,
-  len: i32,
-) => void
-```
-
-<scalar-field name="what" type="string" required>
-
-The caller's name, which starts the panic message.
-
-</scalar-field>
-
-<scalar-field name="buf" type="u8[]" required>
-
-The buffer the window is meant to lie in.
-
-</scalar-field>
-
-<scalar-field name="off" type="i32" required>
-
-The window's first byte offset; negative panics.
-
-</scalar-field>
-
-<scalar-field name="len" type="i32" required>
-
-The window's length in bytes; negative panics, and so does an end past `buf.length`.
-
-</scalar-field>
 
 ### h3Count
 
