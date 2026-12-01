@@ -28,8 +28,9 @@
  * `draw` fills a `SpriteBatch` (`nish/gfx/sprite`) or paints the framebuffer
  * (`nish/gfx/framebuffer`), and the loop draws what it left: the framebuffer
  * stretched over the window with nearest sampling, then the sprites, one
- * draw a run of one texture, from a vertex buffer of `framesInFlight` parts
- * so a frame never writes the part the GPU may still read. Input is
+ * instanced draw a run of one texture, from an instance buffer of
+ * `framesInFlight` parts so a frame never writes the part the GPU may still
+ * read. Input is
  * `gfxReadInput()` (`nish/gfx/input`).
  *
  * **The run mode.** `GFX_RUN_CONTINUOUS`, the default, draws every display
@@ -47,7 +48,6 @@ import { GpuContext, GpuError, openGpu, openOffscreenGpu } from "nish/gpu/contex
 import { GPU_BUFFER_UNIFORM, GPU_BUFFER_VERTEX, Buffer, createBuffer } from "nish/gpu/buffer"
 import {
   GPU_BLEND_ALPHA,
-  GPU_VERTEX_F32X2,
   GPU_VERTEX_F32X4,
   RenderPipelineBuilder,
   createRenderPipeline,
@@ -59,7 +59,6 @@ import {
   nishgfx_event_read,
   nishgfx_events_poll,
   nishgfx_events_wait,
-  nishgfx_pass_draw,
   nishgfx_pass_set_vertex_buffer,
   nishgfx_window_set_fullscreen,
 } from "nish/gpu/sys"
@@ -81,10 +80,11 @@ import {
 } from "nish/gfx/clock"
 import {
   GFX_FRAME,
+  GFX_INSTANCES,
+  GFX_INSTANCE_FLOATS,
   GFX_MAX_SPRITES,
   GFX_MAX_TEXTURES,
   GFX_RUNS,
-  GFX_VERTICES,
   gfxBeginFrame,
 } from "nish/gfx/sprite"
 import { GFX_MAX_TEXELS, GFX_TEXELS, GFX_TEXTURES } from "nish/gfx/texture"
@@ -112,16 +112,20 @@ export const GFX_EXIT_NO_ADAPTER: i32 = 77
 // after row: GFX_MAX_TEXELS is its area.
 const GFX_ATLAS_SIDE: i32 = 1024
 // The table entry, past the textures', that describes the framebuffer, and
-// the instance index a draw of it carries.
+// the texture its instance record names.
 const GFX_FRAMEBUFFER_ENTRY: i32 = 256
 // The uniform table: 257 entries of four u32, padded to 258.
 const GFX_TABLE_WORDS: i32 = 1032
-// The bytes of one vertex: 8 floats.
-const GFX_VERTEX_BYTES: i32 = 32
-// The vertices one frame writes at most: six a sprite.
-const GFX_FRAME_VERTICES: i32 = 24576
-// One frame's part of the vertex ring, GFX_FRAME_VERTICES * GFX_VERTEX_BYTES.
-const GFX_PART_BYTES: i32 = 786432
+// The bytes of one instance record: GFX_INSTANCE_FLOATS floats.
+const GFX_INSTANCE_BYTES: i32 = 64
+// One frame's part of the instance ring: a record a sprite, then the
+// framebuffer's, (GFX_MAX_SPRITES + 1) * GFX_INSTANCE_BYTES.
+const GFX_PART_BYTES: i32 = 262208
+// The camera uniform's floats: x, y, zoom and rotation, then the view's
+// width and height, padded to two vec4s.
+const GFX_CAMERA_FLOATS: i32 = 8
+// The first of GFX_FRAME's camera slots, which `SpriteBatch.end` writes.
+const GFX_FRAME_CAMERA: i32 = 8
 // The atlas's RGBA bytes, GFX_MAX_TEXELS * 4.
 const GFX_ATLAS_BYTES: i32 = 4194304
 // The framebuffer texture's pixels, GFX_FRAMEBUFFER_MAX_WIDTH * GFX_FRAMEBUFFER_MAX_HEIGHT.
@@ -137,17 +141,21 @@ const GFX_MAX_COUNT: i32 = 2147483647
 const GFX_SEEN_WORDS: i32 = 257
 const GFX_SEEN = new Int32Array(257)
 
-// One shader draws everything. A vertex's instance index is its texture's
-// number, so each run's draw names its texture with no bind group of its
-// own: the table entry gives the texture's first texel in the atlas and its
+// One shader draws everything, a quad an instance: the corners come from
+// the vertex index, and the instance record places, turns, sizes and tints
+// them and names the texture. A run's draw needs no bind group of its own:
+// the table entry gives the texture's first texel in the atlas and its
 // size, and the fragment loads its texel by nearest sampling. Entry 0, the
-// white texture, has no size and samples white. Instance 256 is the
-// framebuffer, a quad over the whole window made from the vertex index.
+// white texture, has no size and samples white. A record naming texture 256
+// is the framebuffer, a quad over the whole window. The camera uniform moves
+// every sprite from the world to clip space.
 const GFX_WGSL: string = `
 struct Table { e: array<vec4<u32>, 258> }
 @group(0) @binding(0) var<uniform> table: Table;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @group(0) @binding(2) var frame: texture_2d<f32>;
+struct Camera { a: vec4<f32>, b: vec4<f32> }
+@group(0) @binding(3) var<uniform> camera: Camera;
 
 struct V {
   @builtin(position) p: vec4<f32>,
@@ -158,23 +166,34 @@ struct V {
 }
 
 @vertex
-fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32,
-      @location(0) pos: vec2<f32>, @location(1) uv: vec2<f32>, @location(2) color: vec4<f32>) -> V {
+fn vs(@builtin(vertex_index) vi: u32, @location(0) place: vec4<f32>, @location(1) rect: vec4<f32>,
+      @location(2) tex: vec4<f32>, @location(3) tint: vec4<f32>) -> V {
   var o: V;
-  if (ii == 256u) {
-    var c = array<vec2<f32>, 6>(vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
-                                vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0));
-    let q = c[vi % 6u];
+  var c = array<vec2<f32>, 6>(vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+                              vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0));
+  let q = c[vi % 6u];
+  let t = u32(clamp(place.w, 0.0, 256.0));
+  if (t == 256u) {
     o.p = vec4<f32>(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.0, 1.0);
     o.uv = q;
     o.color = vec4<f32>(1.0, 1.0, 1.0, 1.0);
     o.entry = table.e[256];
     o.which = 1u;
   } else {
-    o.p = vec4<f32>(pos, 0.0, 1.0);
-    o.uv = uv;
-    o.color = color;
-    o.entry = table.e[min(ii, 255u)];
+    let lx = rect.x + q.x * rect.z;
+    let ly = rect.y + q.y * rect.w;
+    let sc = cos(place.z);
+    let sn = sin(place.z);
+    let dx = place.x + lx * sc - ly * sn - camera.a.x;
+    let dy = place.y + lx * sn + ly * sc - camera.a.y;
+    let cc = cos(camera.a.w);
+    let cn = sin(camera.a.w);
+    let rx = dx * cc + dy * cn;
+    let ry = dy * cc - dx * cn;
+    o.p = vec4<f32>(rx * camera.a.z * 2.0 / camera.b.x, -ry * camera.a.z * 2.0 / camera.b.y, 0.0, 1.0);
+    o.uv = vec2<f32>(mix(tex.x, tex.z, q.x), mix(tex.y, tex.w, q.y));
+    o.color = tint;
+    o.entry = table.e[t];
     o.which = 0u;
   }
   return o;
@@ -404,21 +423,25 @@ const gfxLoop = (
     return Ok(toI32(1))
   }
   const partBytes: i32 = GFX_PART_BYTES
-  using vertices = createBuffer(gpu, partBytes * inFlight, GPU_BUFFER_VERTEX).orReturn()
+  using instances = createBuffer(gpu, partBytes * inFlight, GPU_BUFFER_VERTEX).orReturn()
   using table = createBuffer(gpu, GFX_TABLE_WORDS * 4, GPU_BUFFER_UNIFORM).orReturn()
+  using cameraBuffer = createBuffer(gpu, GFX_CAMERA_FLOATS * 4, GPU_BUFFER_UNIFORM).orReturn()
   using atlas = createTexture(gpu, GFX_ATLAS_SIDE, GFX_ATLAS_SIDE).orReturn()
   using frame = createTexture(gpu, GFX_FRAMEBUFFER_MAX_WIDTH, GFX_FRAMEBUFFER_MAX_HEIGHT).orReturn()
   using shader = createShaderModule(gpu, GFX_WGSL).orReturn()
-  const layout = new RenderPipelineBuilder("vs", "fs", GFX_VERTEX_BYTES)
-  layout.attribute(GPU_VERTEX_F32X2, toI32(0), toI32(0))
-  layout.attribute(GPU_VERTEX_F32X2, toI32(8), toI32(1))
-  layout.attribute(GPU_VERTEX_F32X4, toI32(16), toI32(2))
+  const layout = new RenderPipelineBuilder("vs", "fs", GFX_INSTANCE_BYTES)
+  layout.attribute(GPU_VERTEX_F32X4, toI32(0), toI32(0))
+  layout.attribute(GPU_VERTEX_F32X4, toI32(16), toI32(1))
+  layout.attribute(GPU_VERTEX_F32X4, toI32(32), toI32(2))
+  layout.attribute(GPU_VERTEX_F32X4, toI32(48), toI32(3))
+  layout.perInstance()
   layout.blend = GPU_BLEND_ALPHA
   using pipeline = createRenderPipeline(gpu, shader, layout).orReturn()
   using group = createBindGroup(gpu, pipeline, 0).orReturn()
   group.bindBuffer(toI32(0), table).orReturn()
   group.bindTexture(toI32(1), atlas).orReturn()
   group.bindTexture(toI32(2), frame).orReturn()
+  group.bindBuffer(toI32(3), cameraBuffer).orReturn()
   using target = createRenderTarget(gpu).orReturn()
 
   const atlasBytes = new Array<u8>(GFX_ATLAS_BYTES)
@@ -429,6 +452,16 @@ const gfxLoop = (
     GFX_SEEN[i] = 0
   }
   const words = new Array<u32>(GFX_TABLE_WORDS)
+  const view = new Array<f32>(GFX_CAMERA_FLOATS)
+  // Each part's last record is the framebuffer's: texture 256, written once.
+  const framebufferRecord = new Array<f32>(GFX_INSTANCE_FLOATS)
+  const textureSlot: i32 = 3
+  if (textureSlot < toI32(framebufferRecord.length)) {
+    framebufferRecord[textureSlot] = toF32(toF64(GFX_FRAMEBUFFER_ENTRY))
+  }
+  for (let part: i32 = 0; part < inFlight && part < GFX_MAX_FRAMES_IN_FLIGHT; part++) {
+    instances.writeF32(gpu, part * GFX_PART_BYTES + GFX_MAX_SPRITES * GFX_INSTANCE_BYTES, framebufferRecord).orReturn()
+  }
   const event = new Array<i32>(GFX_WINDOW_EVENT_WORDS)
 
   if (GFX_FRAME[0] === 0.0 && GFX_FRAME[1] === 0.0 && GFX_FRAME[2] === 0.0 && GFX_FRAME[3] === 0.0) {
@@ -460,7 +493,9 @@ const gfxLoop = (
       }
       gfxFillTable(words, fbw, fbh)
       table.writeU32(gpu, toI32(0), words).orReturn()
-      const floats = gfxCopyVertices()
+      gfxFillCamera(view)
+      cameraBuffer.writeF32(gpu, toI32(0), view).orReturn()
+      const floats = gfxCopyInstances()
       const drawn: i32 = app.framesDrawn
       let offset: i32 = 0
       if (drawn > 0) {
@@ -470,7 +505,7 @@ const gfxLoop = (
         }
       }
       if (floats.length > 0) {
-        vertices.writeF32(gpu, offset, floats).orReturn()
+        instances.writeF32(gpu, offset, floats).orReturn()
       }
       gpu.poll()
       {
@@ -484,7 +519,7 @@ const gfxLoop = (
         ).orReturn()
         pass.setPipeline(pipeline)
         pass.setBindGroup(toI32(0), group).orReturn()
-        native.drawRuns(pass, vertices, offset, partBytes, fbw > 0 && fbh > 0)
+        native.drawRuns(pass, instances, offset, partBytes, fbw > 0 && fbh > 0)
       }
       gpu.endFrame().orReturn()
     } else if (running) {
@@ -614,12 +649,30 @@ const gfxFillTable = (words: u32[], fbw: i32, fbh: i32): void => {
 }
 
 /**
- * The vertices the frame's runs reach, copied out of `GFX_VERTICES`, 8 floats
- * each.
+ * Writes the camera uniform from the camera slots of `GFX_FRAME`: x, y, zoom
+ * and rotation, then the view's width and height, a side not above 0 taken
+ * as 1 so no sprite divides by it.
+ */
+const gfxFillCamera = (view: f32[]): void => {
+  const at: i32 = GFX_FRAME_CAMERA
+  if (toI32(view.length) < GFX_CAMERA_FLOATS || at + 5 >= toI32(GFX_FRAME.length)) {
+    return
+  }
+  view[0] = toF32(GFX_FRAME[at])
+  view[1] = toF32(GFX_FRAME[at + 1])
+  view[2] = toF32(GFX_FRAME[at + 2])
+  view[3] = toF32(GFX_FRAME[at + 3])
+  view[4] = toF32(GFX_FRAME[at + 4] > 0.0 ? GFX_FRAME[at + 4] : toF64(1))
+  view[5] = toF32(GFX_FRAME[at + 5] > 0.0 ? GFX_FRAME[at + 5] : toF64(1))
+}
+
+/**
+ * The records the frame's runs reach, copied out of `GFX_INSTANCES`,
+ * `GFX_INSTANCE_FLOATS` floats each.
  *
  * @returns exactly those floats, none for an empty frame
  */
-const gfxCopyVertices = (): f32[] => {
+const gfxCopyInstances = (): f32[] => {
   let n: i32 = 0
   const count = GFX_RUNS[0]
   for (let k: i32 = 0; k < count && k < GFX_MAX_SPRITES; k++) {
@@ -628,21 +681,21 @@ const gfxCopyVertices = (): f32[] => {
     if (last < toI32(GFX_RUNS.length)) {
       const first = GFX_RUNS[last - 1]
       const length = GFX_RUNS[last]
-      if (first >= 0 && length >= 0 && first <= GFX_FRAME_VERTICES && length <= GFX_FRAME_VERTICES) {
+      if (first >= 0 && length >= 0 && first <= GFX_MAX_SPRITES && length <= GFX_MAX_SPRITES) {
         const end: i32 = first + length
-        if (end > n && end <= GFX_FRAME_VERTICES) {
+        if (end > n && end <= GFX_MAX_SPRITES) {
           n = end
         }
       }
     }
   }
   let used: i32 = 0
-  if (n > 0 && n <= GFX_FRAME_VERTICES) {
-    used = n * 8
+  if (n > 0 && n <= GFX_MAX_SPRITES) {
+    used = n * GFX_INSTANCE_FLOATS
   }
   const floats = new Array<f32>(used)
-  for (let i: i32 = 0; i < used && i < toI32(GFX_VERTICES.length) && i < toI32(floats.length); i++) {
-    floats[i] = GFX_VERTICES[i]
+  for (let i: i32 = 0; i < used && i < toI32(GFX_INSTANCES.length) && i < toI32(floats.length); i++) {
+    floats[i] = GFX_INSTANCES[i]
   }
   return floats
 }
@@ -739,23 +792,23 @@ class GfxNative {
 
   /**
    * Records the frame's draws on `pass`: the framebuffer first when one is
-   * presented, then one draw a run, its texture its instance index.
+   * presented, then one instanced draw a run.
    *
    * @param pass the frame's pass
-   * @param vertices the ring buffer
+   * @param instances the ring buffer
    * @param offset the byte offset of this frame's part
    * @param partBytes the bytes of one part
    * @param framebuffer whether the frame presents the framebuffer
    */
-  drawRuns(pass: RenderPass, vertices: Buffer, offset: i32, partBytes: i32, framebuffer: boolean): void {
+  drawRuns(pass: RenderPass, instances: Buffer, offset: i32, partBytes: i32, framebuffer: boolean): void {
     const p = pass.pass
-    const b = vertices.buffer
+    const b = instances.buffer
     if (p === null || b === null || offset < 0 || partBytes < 1) {
       return
     }
     nishgfx_pass_set_vertex_buffer(p, 0, b, toU64(offset), toU64(partBytes))
-    if (framebuffer) {
-      nishgfx_pass_draw(p, 6, 1, 0, toU32(GFX_FRAMEBUFFER_ENTRY))
+    if (framebuffer && pass.drawFrom(6, 1, 0, GFX_MAX_SPRITES).isErr()) {
+      return
     }
     const count = GFX_RUNS[0]
     for (let k: i32 = 0; k < count && k < GFX_MAX_SPRITES; k++) {
@@ -769,11 +822,12 @@ class GfxNative {
           texture < GFX_MAX_TEXTURES &&
           first >= 0 &&
           n > 0 &&
-          first <= GFX_FRAME_VERTICES &&
-          n <= GFX_FRAME_VERTICES &&
-          first + n <= GFX_FRAME_VERTICES
+          first <= GFX_MAX_SPRITES &&
+          n <= GFX_MAX_SPRITES &&
+          first + n <= GFX_MAX_SPRITES &&
+          pass.drawFrom(6, n, 0, first).isErr()
         ) {
-          nishgfx_pass_draw(p, toU32(n), 1, toU32(first), toU32(texture))
+          return
         }
       }
     }

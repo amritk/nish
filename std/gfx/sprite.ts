@@ -11,11 +11,13 @@
  *     }
  *
  * A module constant cannot hold an object, so the batch does not outlive its
- * frame: `end` writes what it drew to module storage, `GFX_VERTICES` and
- * `GFX_RUNS`, and the runner draws that. Each sprite is two triangles, six
- * vertices of `GFX_VERTEX_FLOATS` floats: the clip-space position, the
- * texture coordinate and the RGBA tint. A run is one draw: its texture, its
- * first vertex and its vertex count. With `sortByTexture` (the default) the
+ * frame: `end` writes what it drew to module storage, `GFX_INSTANCES`,
+ * `GFX_RUNS` and the camera's slots of `GFX_FRAME`, and the runner draws
+ * that. Each sprite is one instance record of `GFX_INSTANCE_FLOATS` floats
+ * (its place, turn, rectangle, texture rectangle and tint), drawn as a quad
+ * whose corners the shader makes from the vertex index and moves through the
+ * camera. A run is one instanced draw: its texture, its first instance and
+ * its instance count. With `sortByTexture` (the default) the
  * sprites are grouped by texture, keeping their order within a texture, so a
  * frame makes one draw per texture; without it they draw in the order given,
  * one draw per change of texture.
@@ -25,8 +27,14 @@
  * others. The module is pure: no capability, no I/O.
  */
 
-/** The floats of one vertex: x, y in clip space, u, v, then red, green, blue, alpha. */
-export const GFX_VERTEX_FLOATS: i32 = 8
+/**
+ * The floats of one sprite's instance record, four groups of four: its
+ * world x and y, its turn in radians and its texture; the left, top, width
+ * and height of its rectangle about its origin, in world units, scaled; the
+ * left, top, right and bottom of its rectangle of the texture, 0 to 1; and
+ * its tint's red, green, blue and alpha.
+ */
+export const GFX_INSTANCE_FLOATS: i32 = 16
 
 /** The sprites one frame draws at most; a further one is dropped and counted. */
 export const GFX_MAX_SPRITES: i32 = 4096
@@ -37,25 +45,30 @@ export const GFX_MAX_TEXTURES: i32 = 256
 /** The texture of one white pixel, which every runner opens first. */
 export const GFX_TEXTURE_WHITE: i32 = 0
 
-/** The frame's vertices, `GFX_VERTEX_FLOATS` floats each, six a sprite. */
-export const GFX_VERTICES = new Float32Array(4096 * 6 * 8)
+/**
+ * The frame's instance records, `GFX_INSTANCE_FLOATS` floats a sprite, then
+ * one more past the last sprite's slot that the runner keeps for the
+ * framebuffer.
+ */
+export const GFX_INSTANCES = new Float32Array(4097 * 16)
 
-/** The frame's draws: slot 0 the count, then each run's texture, first vertex and vertex count. */
+/** The frame's draws: slot 0 the count, then each run's texture, first instance and instance count. */
 export const GFX_RUNS = new Int32Array(1 + 3 * 4096)
 
 /**
  * The frame's settings the runner reads: slots 0 to 3 the clear colour's red,
- * green, blue and alpha, 0 to 1, and slots 4 and 5 the width and height of
- * the framebuffer `nish/gfx/framebuffer` presented this frame, 0 for none.
+ * green, blue and alpha, 0 to 1; slots 4 and 5 the width and height of the
+ * framebuffer `nish/gfx/framebuffer` presented this frame, 0 for none; and
+ * slots 8 to 13 the last ended batch's camera: its x, y, zoom, rotation,
+ * view width and view height.
  */
-export const GFX_FRAME = new Float64Array(8)
+export const GFX_FRAME = new Float64Array(16)
 
-// The floats of `GFX_VERTICES` and of the stage: six vertices a sprite.
-const GFX_SPRITE_FLOATS: i32 = 48
-const GFX_STAGE_FLOATS: i32 = 196608
+// The first of GFX_FRAME's camera slots.
+const GFX_FRAME_CAMERA: i32 = 8
 
-// The vertices one frame draws at most: six a sprite.
-const GFX_MAX_VERTICES: i32 = 24576
+// The floats of the stage: one record a sprite.
+const GFX_STAGE_FLOATS: i32 = 65536
 
 // The dropped sprites a batch counts at most; it stops counting there.
 const GFX_MAX_DROPPED: i32 = 2147483647
@@ -64,8 +77,8 @@ const GFX_MAX_DROPPED: i32 = 2147483647
 const GFX_MAX_ATLAS_RECTS: i32 = 16777216
 
 // What a batch drew, in the order given, before `end` groups it: the
-// vertices, and each sprite's texture.
-const GFX_STAGE = new Float32Array(4096 * 6 * 8)
+// records, and each sprite's texture.
+const GFX_STAGE = new Float32Array(4096 * 16)
 const GFX_STAGE_TEXTURES = new Int32Array(4096)
 
 /**
@@ -297,73 +310,49 @@ export class TextureAtlas {
   }
 }
 
-/** Writes one vertex at float `at` of the stage, through `camera`. */
-const gfxVertex = (at: i32, camera: Camera2D, wx: f64, wy: f64, u: f64, v: f64, s: Sprite): void => {
-  if (at < 0 || at > GFX_STAGE_FLOATS - GFX_VERTEX_FLOATS) {
+/** Stages sprite `s` as record `index` of the stage. */
+const gfxStage = (index: i32, s: Sprite): void => {
+  if (index < 0 || index >= GFX_MAX_SPRITES) {
     return
   }
-  const cx = wx - camera.x
-  const cy = wy - camera.y
-  const c = Math.cos(camera.rotation)
-  const n = Math.sin(camera.rotation)
-  const rx = cx * c + cy * n
-  const ry = cy * c - cx * n
-  GFX_STAGE[at] = toF32((rx * camera.zoom * 2.0) / camera.viewWidth)
-  GFX_STAGE[at + 1] = toF32((-ry * camera.zoom * 2.0) / camera.viewHeight)
-  GFX_STAGE[at + 2] = toF32(u)
-  GFX_STAGE[at + 3] = toF32(v)
-  GFX_STAGE[at + 4] = toF32(s.r)
-  GFX_STAGE[at + 5] = toF32(s.g)
-  GFX_STAGE[at + 6] = toF32(s.b)
-  GFX_STAGE[at + 7] = toF32(s.a)
-}
-
-/** Stages sprite `s` as sprite `index`'s six vertices. */
-const gfxStage = (index: i32, camera: Camera2D, s: Sprite): void => {
-  if (index < 0 || index >= GFX_MAX_SPRITES) {
+  const at: i32 = index * GFX_INSTANCE_FLOATS
+  if (at < 0 || at > GFX_STAGE_FLOATS - GFX_INSTANCE_FLOATS) {
     return
   }
   const w = s.width * s.scaleX
   const h = s.height * s.scaleY
-  const left = -s.originX * w
-  const top = -s.originY * h
-  const right = left + w
-  const bottom = top + h
-  const c = Math.cos(s.rotation)
-  const n = Math.sin(s.rotation)
-  // The corners, turned about the origin and placed: top-left, top-right,
-  // bottom-left, bottom-right.
-  const tlx = s.x + left * c - top * n
-  const tly = s.y + left * n + top * c
-  const trx = s.x + right * c - top * n
-  const try = s.y + right * n + top * c
-  const blx = s.x + left * c - bottom * n
-  const bly = s.y + left * n + bottom * c
-  const brx = s.x + right * c - bottom * n
-  const bry = s.y + right * n + bottom * c
-  const at: i32 = index * GFX_SPRITE_FLOATS
-  gfxVertex(at, camera, tlx, tly, s.u0, s.v0, s)
-  gfxVertex(at + 8, camera, trx, try, s.u1, s.v0, s)
-  gfxVertex(at + 16, camera, blx, bly, s.u0, s.v1, s)
-  gfxVertex(at + 24, camera, trx, try, s.u1, s.v0, s)
-  gfxVertex(at + 32, camera, brx, bry, s.u1, s.v1, s)
-  gfxVertex(at + 40, camera, blx, bly, s.u0, s.v1, s)
+  GFX_STAGE[at] = toF32(s.x)
+  GFX_STAGE[at + 1] = toF32(s.y)
+  GFX_STAGE[at + 2] = toF32(s.rotation)
+  GFX_STAGE[at + 3] = toF32(toF64(s.texture))
+  GFX_STAGE[at + 4] = toF32(-s.originX * w)
+  GFX_STAGE[at + 5] = toF32(-s.originY * h)
+  GFX_STAGE[at + 6] = toF32(w)
+  GFX_STAGE[at + 7] = toF32(h)
+  GFX_STAGE[at + 8] = toF32(s.u0)
+  GFX_STAGE[at + 9] = toF32(s.v0)
+  GFX_STAGE[at + 10] = toF32(s.u1)
+  GFX_STAGE[at + 11] = toF32(s.v1)
+  GFX_STAGE[at + 12] = toF32(s.r)
+  GFX_STAGE[at + 13] = toF32(s.g)
+  GFX_STAGE[at + 14] = toF32(s.b)
+  GFX_STAGE[at + 15] = toF32(s.a)
 }
 
-/** Copies staged sprite `from`'s vertices to sprite slot `to` of `GFX_VERTICES`. */
+/** Copies staged record `from` to sprite slot `to` of `GFX_INSTANCES`. */
 const gfxCopySprite = (from: i32, to: i32): void => {
   if (from < 0 || from >= GFX_MAX_SPRITES || to < 0 || to >= GFX_MAX_SPRITES) {
     return
   }
-  const src: i32 = from * GFX_SPRITE_FLOATS
-  const dst: i32 = to * GFX_SPRITE_FLOATS
-  for (let k: i32 = 0; k < GFX_SPRITE_FLOATS; k++) {
-    GFX_VERTICES[dst + k] = GFX_STAGE[src + k]
+  const src: i32 = from * GFX_INSTANCE_FLOATS
+  const dst: i32 = to * GFX_INSTANCE_FLOATS
+  for (let k: i32 = 0; k < GFX_INSTANCE_FLOATS; k++) {
+    GFX_INSTANCES[dst + k] = GFX_STAGE[src + k]
   }
 }
 
-/** Appends a run of `vertices` vertices of `texture` from vertex `first` to `GFX_RUNS`. */
-const gfxPutRun = (texture: i32, first: i32, vertices: i32): void => {
+/** Appends a run of `count` instances of `texture` from instance `first` to `GFX_RUNS`. */
+const gfxPutRun = (texture: i32, first: i32, count: i32): void => {
   const n: i32 = GFX_RUNS[0]
   if (n < 0 || n >= GFX_MAX_SPRITES) {
     return
@@ -371,7 +360,7 @@ const gfxPutRun = (texture: i32, first: i32, vertices: i32): void => {
   const at: i32 = toI32(1) + toI32(3) * n
   GFX_RUNS[at] = texture
   GFX_RUNS[at + 1] = first
-  GFX_RUNS[at + 2] = vertices
+  GFX_RUNS[at + 2] = count
   GFX_RUNS[0] = n + 1
 }
 
@@ -380,20 +369,19 @@ const gfxAddRun = (texture: i32, slot: i32): void => {
   if (slot < 0 || slot >= GFX_MAX_SPRITES) {
     return
   }
-  const first: i32 = slot * 6
   const n: i32 = GFX_RUNS[0]
   if (n >= 1 && n <= GFX_MAX_SPRITES) {
     const last: i32 = toI32(3) * n - toI32(2)
-    const vertices: i32 = GFX_RUNS[last + 2]
-    if (GFX_RUNS[last] === texture && vertices >= 0 && vertices < GFX_MAX_VERTICES) {
-      GFX_RUNS[last + 2] = vertices + 6
+    const count: i32 = GFX_RUNS[last + 2]
+    if (GFX_RUNS[last] === texture && count >= 0 && count < GFX_MAX_SPRITES) {
+      GFX_RUNS[last + 2] = count + 1
       return
     }
   }
-  gfxPutRun(texture, first, 6)
+  gfxPutRun(texture, slot, 1)
 }
 
-/** Groups the first `count` staged sprites by texture, in order within each, into `GFX_VERTICES` and `GFX_RUNS`. */
+/** Groups the first `count` staged sprites by texture, in order within each, into `GFX_INSTANCES` and `GFX_RUNS`. */
 const gfxWriteSorted = (count: i32): void => {
   if (count < 0 || count > GFX_MAX_SPRITES) {
     return
@@ -423,7 +411,7 @@ const gfxWriteSorted = (count: i32): void => {
     const from: i32 = starts[t]
     const to: i32 = starts[t + 1]
     if (from >= 0 && from < GFX_MAX_SPRITES && to > from && to >= 1 && to <= GFX_MAX_SPRITES) {
-      gfxPutRun(t, from * 6, (to - from) * 6)
+      gfxPutRun(t, from, to - from)
     }
   }
   for (let i: i32 = 0; i < count; i++) {
@@ -438,7 +426,7 @@ const gfxWriteSorted = (count: i32): void => {
   }
 }
 
-/** Writes the first `count` staged sprites in the order given into `GFX_VERTICES` and `GFX_RUNS`. */
+/** Writes the first `count` staged sprites in the order given into `GFX_INSTANCES` and `GFX_RUNS`. */
 const gfxWriteInOrder = (count: i32): void => {
   if (count < 0 || count > GFX_MAX_SPRITES) {
     return
@@ -507,7 +495,7 @@ export class SpriteBatch {
       }
       return false
     }
-    gfxStage(count, this.camera, s)
+    gfxStage(count, s)
     GFX_STAGE_TEXTURES[count] = s.texture
     this.count = count + 1
     return true
@@ -541,11 +529,18 @@ export class SpriteBatch {
   }
 
   /**
-   * Hands the frame's sprites to the runner, grouped by texture when
-   * `sortByTexture` is set. The batch may be drawn into again and ended
+   * Hands the frame's sprites and its camera to the runner, grouped by
+   * texture when `sortByTexture` is set. The batch may be drawn into again and ended
    * again; each `end` replaces what the last one handed over.
    */
   end(): void {
+    const camera = this.camera
+    GFX_FRAME[GFX_FRAME_CAMERA] = camera.x
+    GFX_FRAME[GFX_FRAME_CAMERA + 1] = camera.y
+    GFX_FRAME[GFX_FRAME_CAMERA + 2] = camera.zoom
+    GFX_FRAME[GFX_FRAME_CAMERA + 3] = camera.rotation
+    GFX_FRAME[GFX_FRAME_CAMERA + 4] = camera.viewWidth
+    GFX_FRAME[GFX_FRAME_CAMERA + 5] = camera.viewHeight
     GFX_RUNS[0] = 0
     if (this.sortByTexture) {
       gfxWriteSorted(this.count)

@@ -214,12 +214,12 @@ export interface GfxLoop {
  */
 export declare function createGfxLoop(options: GfxLoopOptions): GfxLoop;
 
-/** The frame's draws: the runs worth a draw and the vertices they reach. */
+/** The frame's draws: the runs worth a draw and the instance records they reach. */
 export interface GfxFrameRuns {
   /** Each `[texture, first, count]` with its texture and range in bounds. */
   readonly runs: readonly (readonly [number, number, number])[];
-  /** One past the last vertex a run reaches. */
-  readonly vertices: number;
+  /** One past the last instance record a run reaches. */
+  readonly instances: number;
 }
 
 /**

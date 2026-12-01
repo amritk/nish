@@ -4,7 +4,7 @@
 // app's settings in GFX_APP (std/gfx.wasm32.ts); this page then runs the loop
 // natively `runApp` runs: the exports `step`, `update` and `draw` by name on
 // the clock of std/gfx/clock.ts, mirrored here, and what `draw` left in
-// GFX_VERTICES, GFX_RUNS, GFX_FRAME, GFX_TEXELS, GFX_TEXTURES and
+// GFX_INSTANCES, GFX_RUNS, GFX_FRAME, GFX_TEXELS, GFX_TEXTURES and
 // GFX_FRAMEBUFFER drawn with the page's WebGPU and the shader std/gfx.ts
 // draws with. Key, pointer, touch and gamepad input goes into the GFX_INPUT
 // ring as std/gfx/input.ts's records. Plain ECMAScript importing only its
@@ -46,7 +46,7 @@ const APP_HEIGHT = 8;
 // GFX_FRAMEBUFFER and GFX_INPUT are kept only by a game that imports
 // nish/gfx/framebuffer or nish/gfx/input; without them the page presents no
 // raster and drops input.
-const STORAGE = ["GFX_APP", "GFX_VERTICES", "GFX_RUNS", "GFX_FRAME", "GFX_TEXELS", "GFX_TEXTURES"];
+const STORAGE = ["GFX_APP", "GFX_INSTANCES", "GFX_RUNS", "GFX_FRAME", "GFX_TEXELS", "GFX_TEXTURES"];
 
 // The input ring of a game that reads no input: every event is dropped.
 const NO_RING = { free: () => 0, push: () => {} };
@@ -57,10 +57,13 @@ const FRAME_WIDTH = 960;
 const FRAME_HEIGHT = 540;
 const FRAMEBUFFER_ENTRY = 256;
 const TABLE_WORDS = 1032;
-const VERTEX_BYTES = 32;
-const FRAME_VERTICES = 24576;
-const PART_BYTES = FRAME_VERTICES * VERTEX_BYTES;
 const MAX_SPRITES = 4096;
+// One sprite's instance record: 16 floats. Each part of the instance ring
+// holds a record a sprite, then the framebuffer's.
+const INSTANCE_BYTES = 64;
+const PART_BYTES = (MAX_SPRITES + 1) * INSTANCE_BYTES;
+// GFX_FRAME's camera slots: x, y, zoom, rotation, view width, view height.
+const FRAME_CAMERA = 8;
 const MAX_TEXTURES = 256;
 
 // nish/term's and std/gfx/input.ts's record constants.
@@ -360,6 +363,8 @@ struct Table { e: array<vec4<u32>, 258> }
 @group(0) @binding(0) var<uniform> table: Table;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @group(0) @binding(2) var frame: texture_2d<f32>;
+struct Camera { a: vec4<f32>, b: vec4<f32> }
+@group(0) @binding(3) var<uniform> camera: Camera;
 
 struct V {
   @builtin(position) p: vec4<f32>,
@@ -370,23 +375,34 @@ struct V {
 }
 
 @vertex
-fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32,
-      @location(0) pos: vec2<f32>, @location(1) uv: vec2<f32>, @location(2) color: vec4<f32>) -> V {
+fn vs(@builtin(vertex_index) vi: u32, @location(0) place: vec4<f32>, @location(1) rect: vec4<f32>,
+      @location(2) tex: vec4<f32>, @location(3) tint: vec4<f32>) -> V {
   var o: V;
-  if (ii == 256u) {
-    var c = array<vec2<f32>, 6>(vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
-                                vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0));
-    let q = c[vi % 6u];
+  var c = array<vec2<f32>, 6>(vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(0.0, 1.0),
+                              vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0));
+  let q = c[vi % 6u];
+  let t = u32(clamp(place.w, 0.0, 256.0));
+  if (t == 256u) {
     o.p = vec4<f32>(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.0, 1.0);
     o.uv = q;
     o.color = vec4<f32>(1.0, 1.0, 1.0, 1.0);
     o.entry = table.e[256];
     o.which = 1u;
   } else {
-    o.p = vec4<f32>(pos, 0.0, 1.0);
-    o.uv = uv;
-    o.color = color;
-    o.entry = table.e[min(ii, 255u)];
+    let lx = rect.x + q.x * rect.z;
+    let ly = rect.y + q.y * rect.w;
+    let sc = cos(place.z);
+    let sn = sin(place.z);
+    let dx = place.x + lx * sc - ly * sn - camera.a.x;
+    let dy = place.y + lx * sn + ly * sc - camera.a.y;
+    let cc = cos(camera.a.w);
+    let cn = sin(camera.a.w);
+    let rx = dx * cc + dy * cn;
+    let ry = dy * cc - dx * cn;
+    o.p = vec4<f32>(rx * camera.a.z * 2.0 / camera.b.x, -ry * camera.a.z * 2.0 / camera.b.y, 0.0, 1.0);
+    o.uv = vec2<f32>(mix(tex.x, tex.z, q.x), mix(tex.y, tex.w, q.y));
+    o.color = tint;
+    o.entry = table.e[t];
     o.which = 0u;
   }
   return o;
@@ -416,12 +432,12 @@ fn fs(i: V) -> @location(0) vec4<f32> {
 const side = (v, max) => (!(v >= 1) ? 0 : v > max ? max : Math.floor(v));
 
 /**
- * The vertices the frame's runs reach, and the runs worth a draw: each
- * `[texture, first, count]` with its texture and range in bounds.
+ * The instance records the frame's runs reach, and the runs worth a draw:
+ * each `[texture, first, count]` with its texture and range in bounds.
  */
 export const frameRuns = (runs) => {
   const out = [];
-  let vertices = 0;
+  let instances = 0;
   const count = runs[0];
   for (let k = 0; k < count && k < MAX_SPRITES; k++) {
     const at = 1 + 3 * k;
@@ -431,12 +447,12 @@ export const frameRuns = (runs) => {
     const texture = runs[at];
     const first = runs[at + 1];
     const n = runs[at + 2];
-    if (texture >= 0 && texture < MAX_TEXTURES && first >= 0 && n > 0 && first + n <= FRAME_VERTICES) {
+    if (texture >= 0 && texture < MAX_TEXTURES && first >= 0 && n > 0 && first + n <= MAX_SPRITES) {
       out.push([texture, first, n]);
-      vertices = Math.max(vertices, first + n);
+      instances = Math.max(instances, first + n);
     }
   }
-  return { runs: out, vertices };
+  return { runs: out, instances };
 };
 
 /**
@@ -448,8 +464,15 @@ export const createGfxRenderer = ({ device, context, format, memory, layout, fra
   const usage = globalThis.GPUBufferUsage ?? { VERTEX: 0x20, UNIFORM: 0x40, COPY_DST: 0x8 };
   const tex = globalThis.GPUTextureUsage ?? { TEXTURE_BINDING: 0x4, COPY_DST: 0x2 };
   const parts = Math.max(1, Math.min(GFX_MAX_FRAMES_IN_FLIGHT, framesInFlight));
-  const vertices = device.createBuffer({ size: PART_BYTES * parts, usage: usage.VERTEX | usage.COPY_DST });
+  const instances = device.createBuffer({ size: PART_BYTES * parts, usage: usage.VERTEX | usage.COPY_DST });
   const table = device.createBuffer({ size: TABLE_WORDS * 4, usage: usage.UNIFORM | usage.COPY_DST });
+  const cameraBuffer = device.createBuffer({ size: 32, usage: usage.UNIFORM | usage.COPY_DST });
+  // Each part's last record is the framebuffer's: texture 256, written once.
+  const framebufferRecord = new Float32Array(16);
+  framebufferRecord[3] = FRAMEBUFFER_ENTRY;
+  for (let part = 0; part < parts; part++) {
+    device.queue.writeBuffer(instances, part * PART_BYTES + MAX_SPRITES * INSTANCE_BYTES, framebufferRecord);
+  }
   const atlas = device.createTexture({
     size: [ATLAS_SIDE, ATLAS_SIDE],
     format: "rgba8unorm",
@@ -468,11 +491,13 @@ export const createGfxRenderer = ({ device, context, format, memory, layout, fra
       entryPoint: "vs",
       buffers: [
         {
-          arrayStride: VERTEX_BYTES,
+          arrayStride: INSTANCE_BYTES,
+          stepMode: "instance",
           attributes: [
-            { shaderLocation: 0, offset: 0, format: "float32x2" },
-            { shaderLocation: 1, offset: 8, format: "float32x2" },
-            { shaderLocation: 2, offset: 16, format: "float32x4" },
+            { shaderLocation: 0, offset: 0, format: "float32x4" },
+            { shaderLocation: 1, offset: 16, format: "float32x4" },
+            { shaderLocation: 2, offset: 32, format: "float32x4" },
+            { shaderLocation: 3, offset: 48, format: "float32x4" },
           ],
         },
       ],
@@ -498,9 +523,11 @@ export const createGfxRenderer = ({ device, context, format, memory, layout, fra
       { binding: 0, resource: { buffer: table } },
       { binding: 1, resource: atlas.createView() },
       { binding: 2, resource: frame.createView() },
+      { binding: 3, resource: { buffer: cameraBuffer } },
     ],
   });
   const words = new Uint32Array(TABLE_WORDS);
+  const view = new Float32Array(8);
   // What GFX_TEXTURES said at the last upload: the count, then each id's version.
   const seen = new Int32Array(1 + MAX_TEXTURES);
   let firstFrame = true;
@@ -548,12 +575,19 @@ export const createGfxRenderer = ({ device, context, format, memory, layout, fra
     words[4 * FRAMEBUFFER_ENTRY + 1] = fbw;
     words[4 * FRAMEBUFFER_ENTRY + 2] = fbh;
     device.queue.writeBuffer(table, 0, words);
-    const { runs, vertices: used } = frameRuns(s.GFX_RUNS);
+    const f = s.GFX_FRAME;
+    // The camera uniform, a view side not above 0 taken as 1 as std/gfx.ts takes it.
+    for (let k = 0; k < 4; k++) {
+      view[k] = f[FRAME_CAMERA + k];
+    }
+    view[4] = f[FRAME_CAMERA + 4] > 0 ? f[FRAME_CAMERA + 4] : 1;
+    view[5] = f[FRAME_CAMERA + 5] > 0 ? f[FRAME_CAMERA + 5] : 1;
+    device.queue.writeBuffer(cameraBuffer, 0, view);
+    const { runs, instances: used } = frameRuns(s.GFX_RUNS);
     const offset = (part % parts) * PART_BYTES;
     if (used > 0) {
-      device.queue.writeBuffer(vertices, offset, memory.buffer, layout.GFX_VERTICES.at, used * VERTEX_BYTES);
+      device.queue.writeBuffer(instances, offset, memory.buffer, layout.GFX_INSTANCES.at, used * INSTANCE_BYTES);
     }
-    const f = s.GFX_FRAME;
     if (firstFrame && f[0] === 0 && f[1] === 0 && f[2] === 0 && f[3] === 0) {
       f[3] = 1;
     }
@@ -571,19 +605,20 @@ export const createGfxRenderer = ({ device, context, format, memory, layout, fra
     });
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
-    pass.setVertexBuffer(0, vertices, offset, PART_BYTES);
+    pass.setVertexBuffer(0, instances, offset, PART_BYTES);
     if (fbw > 0 && fbh > 0) {
-      pass.draw(6, 1, 0, FRAMEBUFFER_ENTRY);
+      pass.draw(6, 1, 0, MAX_SPRITES);
     }
-    for (const [texture, first, n] of runs) {
-      pass.draw(n, 1, first, texture);
+    for (const [, first, n] of runs) {
+      pass.draw(6, n, 0, first);
     }
     pass.end();
     device.queue.submit([encoder.finish()]);
   };
   const destroy = () => {
-    vertices.destroy();
+    instances.destroy();
     table.destroy();
+    cameraBuffer.destroy();
     atlas.destroy();
     frame.destroy();
   };
