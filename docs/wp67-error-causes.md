@@ -1,9 +1,10 @@
 # WP67: Error as the base, Failure for applications, and every error keeps its cause
 
-**Status: proposed, design only (S0).** The stages are in §10 and on
+**Status: S1 built** (the `Error` base, the error-type rule, the `Failure`
+core and `r.context`); S2 to S8 proposed. The stages are in §10 and on
 [the tracking issue](https://github.com/amritk/nish/issues/2576).
-[LANGUAGE.md](LANGUAGE.md#result-and-error-handling) stays normative until S1
-changes it.
+[LANGUAGE.md](LANGUAGE.md#the-error-base-and-failure) is normative for what S1
+built.
 
 Every claim about today's code is anchored at commit `39662e98`, on `main`,
 and was checked against the released 0.53.0 compiler (`build/seed`) on x86-64
@@ -558,6 +559,15 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   Q1 (P1) is S1's to settle. **Added by the tag (§6):** `Error`'s `name` is
   `readonly`, and an object literal or spread typed as `Error` or an
   implementer is refused, each with a negative.
+  **As built:** the bodies are `std/failure.ts`, an `@internal` module copied
+  into each module that names `Error` or `Failure` (as `std/math.ts` is), so it
+  writes no `.ll` of its own. `r.context` lowers through templates there, one
+  per error kind (an error type, a string, an enum) and one set for a
+  `Result<void, E>`, not through `src/emit-result.ts`. Under `--emit-ts`,
+  `new Error` is the platform's and every other call is the template it became,
+  imported from the emitted `nish/failure` module, so `runtime/nish.mjs` gains
+  nothing. A `Failure`'s `location` uses the path a panic message names. A
+  union of implementers is refused with NL2523 (`tests/link/error_union`).
 - **S2 — the class tag and enrichment.** Uses option (b) (§6), with tag
   constants emitted without `unnamed_addr`. **Added:** an implementer's
   `name` is assigned nowhere but its own initialiser; a generic implementer
@@ -615,8 +625,12 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
 
 ## 12. Open questions
 
-- **Q1 (S1).** Keep lib's `Error` unredeclared and write every walk through
-  builtins (recommended), or drop `es2022.error` from `tsconfig.json`'s lib
-  and declare `cause: Error | null` in `runtime/nish.d.ts` (P1).
+- **Q1 (S1), decided.** lib's `Error` stays unredeclared: `runtime/nish.d.ts`
+  declares `Failure`, `FailureCode` and `FailureField` and leaves `Error` to
+  `lib: ["ES2022"]`, whose `cause?: unknown` accepts an implementer's own
+  `cause: Error | null`. Every walk is a builtin or a class's own `cause`
+  field (P1). `nish` takes `e.wrap` and `e.wrapPublic` on any error, where
+  `tsc` knows them only on a `Failure`, because lib's `Error` cannot gain a
+  method; `Failure.from(e, code, message)` is the spelling both accept.
 - **Q2 (S2, S3).** `findCause`'s spelling: the class from the declared type
   (recommended) or an exception that admits `findCause<C>(e)` (P11).

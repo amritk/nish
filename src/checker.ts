@@ -3859,9 +3859,13 @@ const isFailureTypeName = (name: string): boolean =>
 /**
  * Whether `node` names a WP67 type or `FailureCode`'s value, writes
  * `new Error` or a `Failure.*` call, or calls a method named `wrap`,
- * `wrapPublic` or `context`.
+ * `wrapPublic` or `context`. An enum member's own name is not a use: an
+ * `Error` member, as `NodeKind.Error` is, names no type.
  */
 const usesFailure = (node: Node): boolean => {
+  if (node.kind === NodeKind.EnumMember) {
+    return usesFailure(node.children[1])
+  }
   if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && isFailureTypeName(node.text)) {
     return true
   }

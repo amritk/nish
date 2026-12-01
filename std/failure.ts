@@ -22,10 +22,9 @@
  * **The `Error` prefix.** `Error` is an interface whose three fields, `name`,
  * `message` and `cause`, are the first fields of every class that implements
  * it, so a `Failure` or a library's own error class widens to `Error` with no
- * copy and a walk of the chain reads only the prefix. Under Node and `tsc`
- * `Error` is the platform's, `new Error` is the native constructor, and
- * `runtime/nish.mjs` defines `Failure` as its subclass, so nothing here runs
- * there.
+ * copy and a walk of the chain reads only the prefix. Under `--emit-ts`
+ * `Error` is the platform's and `new Error` is the native constructor; the
+ * rest of this module is emitted as `nish/failure` and runs as written.
  *
  * Its public surface is documented where a program sees it, in
  * `runtime/nish.d.ts`, so the reference has no page for this module.

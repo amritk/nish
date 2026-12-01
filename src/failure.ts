@@ -44,8 +44,8 @@ import { Scope } from "./symbols"
 import { T_ERROR, T_STRING, T_VOID } from "./types"
 
 /** What kind of error type a type is: not one, a string or enum, or an `Error` object. */
-export const ERROR_NONE: i32 = 0
-export const ERROR_TEXT: i32 = 1
+const ERROR_NONE: i32 = 0
+const ERROR_TEXT: i32 = 1
 export const ERROR_OBJECT: i32 = 2
 
 /**
@@ -104,7 +104,7 @@ export const errorKind = (ctx: CheckContext, type: i32): i32 => {
 }
 
 /** The refusal of a value of type `type` where an error is wanted; `what` names the place. */
-export const notErrorMessage = (ctx: CheckContext, what: string, type: i32): string =>
+const notErrorMessage = (ctx: CheckContext, what: string, type: i32): string =>
   `${what} \`${ctx.table.typeName(type)}\` ${NOT_ERROR_TYPE}`
 
 /** A node of the call `at` that no source text spells: a `true`, `false`, `null` or string argument. */
@@ -128,7 +128,7 @@ const textOf = (ctx: CheckContext, cause: Node, type: i32): Node => {
 }
 
 /** A failure's `location`: the module's path as a panic message names it, and the line and column of `at`. */
-export const siteOf = (ctx: CheckContext, at: Node): string => {
+const siteOf = (ctx: CheckContext, at: Node): string => {
   const source = ctx.program.source
   return `${source.path}:${source.lineOf(at.start)}:${source.columnOf(at.start)}`
 }
