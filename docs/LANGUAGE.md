@@ -16947,6 +16947,13 @@ are not all in `[0, length)`; and the second check of a compound store
   `reject_deny_panics_window_rewritten` stay refused;
   `deny_panics_window` builds)
 
+  A `len` that is a local proves its window when a guard that exits refuses
+  `len > buf.length - off` (or `toI32(buf.length) - off`) with `len >= 0`
+  and `0 <= off <= buf.length` known, on the same buffer, offset and
+  length: `off + len <= buf.length` holds until a store to any of the
+  three, or a call or `await` while the buffer is an array
+  (`tests/cases/net_window_guarded_len`).
+
 **`divide`**: integer `/`, `%`, `/=` and `%=`: a zero divisor, or `MIN / -1`
 when signed
 

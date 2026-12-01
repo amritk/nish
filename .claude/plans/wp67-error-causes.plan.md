@@ -7,25 +7,25 @@ issue: 2576
 stages:
   - id: s0-proposal
     title: WP67 S0 — the proposal (docs only)
-    goal: docs/wp67-error-causes.md and docs/roadmap/wp67-error-causes.md exist, every claim checked against main, the std and guard-hit inventories recorded, preconditions P1 to P12 answered, decisions D1 to D14 recorded.
+    goal: docs/wp67-error-causes.md exists and is listed in docs/MASTER_PLAN.md and docs/README.md, every claim checked against main, the std and guard-hit inventories recorded, preconditions P1 to P12 answered, decisions D1 to D14 recorded.
     verification: npm run lint && node docs/check-links.mjs
     issue: 2577
     todos:
       - id: inventory-sites
-        content: Inventory all 54 std Err( lines (8 files) plus the null-fault sites, each as pass-through, conversion that keeps, flattens or drops — see WP67 S0 — the proposal (docs only)
-        status: pending
+        content: Inventory all std Err( lines (159 in 22 files at S0) plus the null-fault sites, each as pass-through, conversion that keeps, flattens or drops — see WP67 S0 — the proposal (docs only)
+        status: done
       - id: inventory-guard-hits
         content: Count where the S6 guard would fire in std/, examples/, tests/cases, tests/link and the docs/guide snippets — see WP67 S0 — the proposal (docs only)
-        status: pending
+        status: done
       - id: check-preconditions
         content: Answer preconditions P1 to P12, choose the class tag's form for P3, and name the stage that lifts any that fail — see WP67 S0 — the proposal (docs only)
-        status: pending
+        status: done
       - id: design-note
         content: Write docs/wp67-error-causes.md with the Error base, the error-type rule, the Failure surface, the TypeScript-sketch mapping table, the class tag, the chain rendering, the expect format, the guard, std adoption, the compiler stage and D1 to D14 — see WP67 S0 — the proposal (docs only)
-        status: pending
+        status: done
       - id: roadmap-page
-        content: Write docs/roadmap/wp67-error-causes.md (stages S1 to S8 unticked) plus its docs/roadmap/index.md rows, scalar.config.json route and docs/MASTER_PLAN.md and docs/README.md rows — see WP67 S0 — the proposal (docs only)
-        status: pending
+        content: Add the design note's docs/MASTER_PLAN.md row (WP67) and docs/README.md row. No docs/roadmap/ page — main retired those in #1998, and the sub-issues of #2576 track the stages — see WP67 S0 — the proposal (docs only)
+        status: done
   - id: s1-failure-core
     title: WP67 S1 — the Error base, the error-type rule and the Failure core
     goal: Error is a built-in interface (name, message, cause) that classes implement and new Error builds; the error-type rule is enforced with two new codes; Failure implements Error with readonly code, visibility and location; Failure.internal, Failure.public, Failure.from, wrap, wrapPublic and r.context build one and keep the original as the cause.
@@ -78,7 +78,7 @@ stages:
     issue: 2579
     todos:
       - id: error-tag
-        content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-class.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see WP67 S2 — the class tag, context, timestamp and chain queries
+        content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-classes.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: with-context
         content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see WP67 S2 — the class tag, context, timestamp and chain queries
@@ -172,7 +172,7 @@ stages:
         status: pending
   - id: s7-guide
     title: WP67 S7 — the user guide and the agents' idiom
-    goal: docs/guide/language/errors.md teaches Error and implements for library errors, Failure for applications, the chain, logging and the client form, and the guard, and its ConfigError.BadPort example keeps its cause.
+    goal: docs/guide/language/errors.md teaches Error and implements for library errors, Failure for applications, the chain, logging and the client form, and the guard, and its ConfigError.BadPort example keeps its cause; docs/wp67-error-causes.md and its docs/README.md row say what landed.
     verification: node tests/run.js guide && node docs/check-links.mjs && npm run lint
     issue: 2584
     todos:
@@ -180,7 +180,7 @@ stages:
         content: Rewrite Passing a failure up in docs/guide/language/errors.md, add Error and Failure sections and the docs/AI.md idiom — see WP67 S7 — the user guide and the agents' idiom
         status: pending
       - id: roadmap-tick
-        content: Tick each stage on docs/roadmap/wp67-error-causes.md in the PR that lands it — see WP67 S7 — the user guide and the agents' idiom
+        content: Mark in docs/wp67-error-causes.md and its docs/README.md row which stages landed (no docs/roadmap/ page, #1998) — see WP67 S7 — the user guide and the agents' idiom
         status: pending
   - id: s8-self
     title: WP67 S8 — the compiler keeps its own causes
@@ -365,10 +365,12 @@ The walk reads only the `Error` prefix and the class tag, so it is direct code, 
 
 ## WP67 S0 — the proposal (docs only)
 
-This stage is one PR and changes docs only, the way WP62 and WP66 began. It writes [`docs/wp67-error-causes.md`](../../docs/wp67-error-causes.md) and [`docs/roadmap/wp67-error-causes.md`](../../docs/roadmap/wp67-error-causes.md), and registers them in `docs/roadmap/index.md`, `scalar.config.json`, `docs/MASTER_PLAN.md` and `docs/README.md`. The design note carries the Approach's mapping table, with every row checked against main.
+**Owns:** `docs/wp67-error-causes.md` (new), `docs/MASTER_PLAN.md`, `docs/README.md`, the plan file (S0's todos and the P1 to P12 answers it records). Probe programs that answer a precondition are run locally and cited, never committed.
+
+This stage is one PR and changes docs only, the way WP62 and WP66 began. It writes [`docs/wp67-error-causes.md`](../../docs/wp67-error-causes.md) and registers it in `docs/MASTER_PLAN.md` and `docs/README.md`, as `docs/wp66-c-headers.md` is. There is no `docs/roadmap/` page: `main` retired those in #1998, and the sub-issues of #2576 track the stages. The design note carries the Approach's mapping table, with every row checked against main.
 
 **Inventories.**
-- **std sites.** A grep finds 54 `Err(` lines in 8 std files: bcrypt 26, bcrypt-batch 7, regex 4, sqlite 5, ring 4, term-io 4, shm 3, fetch 1. Postgres has none. The inventory sorts each one, and each null-fault site such as fetch's, into one of four kinds: pass-through, conversion that keeps the cause, conversion that flattens it, or conversion that drops it. S5 and S6 are measured against this list.
+- **std sites.** The plan's first grep found 54 `Err(` lines in 8 std files; S0's inventory (`docs/wp67-error-causes.md` §4.1) counts 159 lines in 22 files. The inventory sorts each one, and each null-fault site such as fetch's, into one of four kinds: pass-through, conversion that keeps the cause, conversion that flattens it, or conversion that drops it. S5 and S6 are measured against this list.
 - **Guard hits.** Count where the S6 guard would fire in `std/`, `examples/`, `tests/cases`, `tests/link` and the guide's `nish:ok` snippets. That count sizes S6.
 
 **Preconditions.** Each is answered with a test or a citation:
@@ -405,6 +407,10 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 - **D14, decided.** The base is TypeScript's own `Error`, reached by `implements`, not `extends`. `implements` is WP25's prefix check, so every error shares `name`, `message` and `cause` at the same offsets and widens to `Error` with no copy. The class tag (P3) recovers the class behind a link. `extends`, `super` and overriding stay removed; inheritance is revisited only after WP60 lands dynamic dispatch, in its own WP.
 
 ## WP67 S1 — the Error base, the error-type rule and the Failure core
+
+**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_base_*`, `tests/cases/failure_core_*` and `tests/cases/res_context_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
+**Depends on:** S0 merged (it answers P1, P2, P4, P6 to P9 and P12, which this stage builds on).
 
 **The `Error` base.**
 - `Error` is a built-in interface in the checker with the prefix `name: string`, `message: string`, `cause: Error | null` (P1). It is TypeScript's lib `Error` as Nish sees it: `stack` is not modelled, and `runtime/nish.d.ts` does not redeclare it.
@@ -454,6 +460,10 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 
 ## WP67 S2 — the class tag, context, timestamp and chain queries
 
+**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_tag_*`, `tests/cases/failure_context_*`, `tests/cases/failure_query_*` and `tests/cases/failure_time_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, the guide's capability page, `docs/cookbook/**`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
+**Depends on:** S1 merged.
+
 - **The class tag.** Every object of a class that implements `Error`, `new Error` and `Failure` included, carries the tag P3 chose. A class that does not implement `Error` is unchanged, byte for byte. A class that implements `Error` and other interfaces keeps every prefix, shown by a case that widens it both ways. Under `--emit-ts` the tag is the JS class itself.
 - **`withContext`.** `e.withContext(key, value)` returns a new `Failure` with the same head and cause, and the context array copied with the pair appended. `location` stays the original creation site.
 - **`withTime`.** `e.withTime()` returns a new `Failure` with `time` set from `Date.now()` (D9). It is the only `Failure` member that reads the clock, so `CAP_CLOCK` is recorded for the programs that call it in `src/capabilities.ts`, the `tests/link/*/expected.caps.json` goldens that move, and the guide's capability page.
@@ -462,6 +472,10 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 - Both walks use D4's cycle check and 64-link cap.
 
 ## WP67 S3 — rendering a failure for people, logs and clients
+
+**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/err_chain_*` and `tests/cases/failure_render_*`, new `tests/link/err_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, a new `docs/security/` record for the chain rendering and its `docs/security/README.md` row, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
+**Depends on:** S2 merged (a `Failure` link is found by its tag).
 
 **`errorChain` and `errorText`.**
 - `errorChain<E>(e: E): string[]` and `errorText<E>(e: E): string` are free-function builtins:
@@ -495,6 +509,10 @@ Each bound cites the check that fails without it. `node scripts/security-scope.m
 
 ## WP67 S4 — expect prints the error and every cause
 
+**Owns:** `src/**`, `runtime/runtime.c`, `runtime/runtime-wasm.c`, `runtime/nish.h`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md` (its runtime rows), new `tests/cases/res_expect_chain*`, the `.ll` and `--emit-panics` goldens of existing `tests/cases/*` whose `expect` IR moves, `docs/guide/language/errors.md`, `docs/LANGUAGE.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, the S3 security record, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
+**Depends on:** S3 merged (each link renders as S3 does).
+
 `r.expect(m)` on an Err writes `m: <link 0>`, then one `caused by: <link n>` line per further link, rendered as S3 does. The first-panic claim, `NISH_FUZZ_ABORT` and exit 1 are all unchanged.
 
 A joined string would need a heap allocation, and `panics_oom` must still be able to panic. So the runtime gains a panic that writes in pieces (P5):
@@ -507,6 +525,10 @@ It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `s
 `panic(message)` does not change. `tests/cases/res_expect_chain` asserts the stderr text and exit status, and `panics_expect` and `panics_oom` keep passing. Every `expect` site's IR moves, so the goldens, the `--emit-panics` goldens and the `DECLARED` entries in `tests/nish-cmp.js` move with it.
 
 ## WP67 S5 — std keeps every cause
+
+**Owns:** `std/net/fetch.ts`, `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts`, `std/regex.ts`, `std/sqlite.ts`, `std/net/postgres*.ts`, `std/sync/shm.ts`, `std/sync/ring.ts`, `std/term-io.ts`, the `docs/security/*.md` records whose scope names those files and their `docs/security/README.md` rows, the `docs/guide/` pages that quote those modules' error text, new `tests/cases/` and `tests/link/` cases for each module's chain, the `std/<file>.ts:LINE:COL` pins in `tests/` and `docs/` that its line moves shift, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`, `bench/instructions.json` (its own rows, and only a fall). Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
+**Depends on:** S3 merged (its cases reach the original through `findCause` or `errorChain`).
 
 Per D12, std keeps its typed classes and each one `implements Error`.
 
@@ -521,6 +543,10 @@ Per D12, std keeps its typed classes and each one `implements Error`.
 Moving fields to make room for the `Error` prefix, or turning a string error into a class or a `Failure`, is a breaking API change on 0.x (`feat(...)!`). Its release-note words go into `DECLARED`, and the squash subject carries them. Each touched file's `docs/security/` record and its README row are updated, and any `std/*.ts:LINE:COL` pins that move are regenerated.
 
 ## WP67 S6 — the guard against a dropped cause
+
+**Owns:** `src/**`, new `tests/link/` negatives and positives for the guard, every file under `examples/`, `tests/cases/`, `tests/link/` and `docs/guide/` that S0's guard-hit inventory names, `docs/LANGUAGE.md`, `docs/wp67-error-causes.md`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
+**Depends on:** S5 merged (std lands clean first).
 
 **What it checks.** Inside a branch where `r` is narrowed to its error arm (`isErr()`, `!r.ok`, or the else of `isOk()`), a `return Err(x)` is a compile error (D2) unless the original is *kept*. Kept means exactly one of:
 - `x` is `r.error` itself;
@@ -543,6 +569,10 @@ Writing `return r.context(...)` in place of the branch is the shortest kept form
 
 ## WP67 S7 — the user guide and the agents' idiom
 
+**Owns:** `docs/guide/**`, `docs/AI.md`, `docs/wp67-error-causes.md`, `docs/README.md`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
+**Depends on:** S6 merged.
+
 [`docs/guide/language/errors.md`](../../docs/guide/language/errors.md) gains an `Error` section, a `Failure` section and a rewritten "Passing a failure up".
 
 The `Error` section covers `new Error(message, { cause })`, writing a class that `implements Error` with its own fields, why it is `implements` and not `extends` (a short pointer to WP25), and `findCause<C>`.
@@ -563,6 +593,10 @@ The page also covers the rest:
 - Every page that shows `expect` output, an old std error message or the old "Unsupported type reference `Error`" refusal is grepped and updated, along with the `docs/AI.md` idiom.
 
 ## WP67 S8 — the compiler keeps its own causes
+
+**Owns:** `src/**`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+
+**Depends on:** S1 to S6 merged and shipped in a release that is the seed in `build/seed/` (the rolling freeze). Not buildable before that release.
 
 Per D6, the compiler adopts causes for its own errors once the rolling freeze allows it. `src/` may not use `Error`, `Failure`, `context`, `findCause`, the chain builtins or a guarded `cause` until a release ships them and that release is the seed. S8:
 1. waits for that release;

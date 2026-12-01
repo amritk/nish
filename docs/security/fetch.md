@@ -424,6 +424,20 @@ HTTP_E_TLS`, `and the error names the alert the server sent`), and a server
 silent through the handshake is a read timeout, not a TLS failure (`a server
 that never answers the handshake is HTTP_E_READ_TIMEOUT`).
 
+A handshake whose client random or key shares the operating system cannot
+draw is `HTTP_E_TLS`, "the operating system gave no randomness for the TLS
+handshake", from `fetchSync` and the async `fetch` alike, rather than the
+process exiting (#2559). The TCP connection is made before the draw, so the
+server sees a connection, but no ClientHello is written to it: no byte
+reaches it. `tests/run.js`, "net_tls_resume: with getrandom refused,
+TlsRecordServer.issue answers false with nothing sealed or sent,
+TlsTcpClient fails with TLS_TCP_NO_ENTROPY and dials nothing, and fetchSync
+and fetch fail with HTTP_E_TLS having sent no byte, exit 0", accepts every
+connection its listener holds after both fetches and reads each once: fed,
+both fetches' connections carry bytes; starved, neither does. It fails with
+the draw's check in `httpClientTlsStart` removed (both fetches then write a
+ClientHello).
+
 A redirect from https to http is refused even
 when cross-origin hops are allowed (`a redirect from https to http is refused
 even with crossOriginRedirects`), and https through a proxy is a `CONNECT`

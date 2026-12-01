@@ -62,21 +62,22 @@ function relayMintIdentity(wall: i64, id: RelayIdentity): Secret<u8[]> | null ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: wall
-  calls: nish.p256PublicKey nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish.x509CertificateHash nish.x509MintSelfSigned nish_panic_index nish_panic_overflow nish_random_fill relayDottedHex
+  calls: nish.p256PublicKey nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish.x509CertificateHash nish.x509MintSelfSigned nish_panic_index nish_panic_overflow nish_random_try_fill nish_wipe relayDottedHex
   pointer id: size=40 writesThrough=true captured=false
   stackSites=1 stackLocals=1
-  local -15:12 attempt: i32 (let)
-  local -14:11 raw: u8[] (const)
-  local -12:11 key: Secret<u8[]> (const)
-  callee -12:31 secret<u8[]> -> @nish.secret$arr.u8
-  callee -10:9 p256PublicKey -> @nish.p256PublicKey
-  callee -9:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local -6:11 serial: u8[] (const)
-  local -3:11 der: u8[] | null (const)
-  callee -3:30 x509MintSelfSigned -> @nish.x509MintSelfSigned
-  callee -1:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +5:15 relayDottedHex -> @relayDottedHex
-  callee +5:30 x509CertificateHash -> @nish.x509CertificateHash
+  local -4:12 attempt: i32 (let)
+  local -3:11 raw: u8[] (const)
+  local +3:11 key: Secret<u8[]> (const)
+  callee +3:31 secret<u8[]> -> @nish.secret$arr.u8
+  callee +5:9 p256PublicKey -> @nish.p256PublicKey
+  callee +6:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +9:11 serial: u8[] (const)
+  callee +11:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +16:11 der: u8[] | null (const)
+  callee +16:30 x509MintSelfSigned -> @nish.x509MintSelfSigned
+  callee +18:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +24:15 relayDottedHex -> @relayDottedHex
+  callee +24:30 x509CertificateHash -> @nish.x509CertificateHash
 function relayLoadPem(source: RelaySource, id: RelayIdentity): Secret<u8[]> | null -> @relayLoadPem [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

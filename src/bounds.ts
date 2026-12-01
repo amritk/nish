@@ -209,6 +209,7 @@ const FACT_MIN_VALUE: i32 = 5
 const FACT_EXCLUDES: i32 = 6
 const FACT_ORDERED: i32 = 7
 const FACT_PRODUCT: i32 = 8
+const FACT_WINDOW: i32 = 9
 
 /**
  * One fact. `v` is the index variable for every kind but `minLength`, whose `v`
@@ -220,20 +221,31 @@ const FACT_PRODUCT: i32 = 8
  * is the literal of the three constant families, and the reach of a `below`:
  * `v + n < w.length`, 0 for the plain `v < w.length`. An `ordered` fact is
  * `v <= w` between two index locals, and its `n` is 0. A `product` fact is
- * `toI64(v) * toI64(w) <= n` between two index locals (`productFacts`).
+ * `toI64(v) * toI64(w) <= n` between two index locals (`productFacts`). A
+ * `window` fact is `u + v <= w.length`, the offset `u` and the length `v`
+ * index locals (`windowFact`); `u` is null for every other kind.
  */
 class Fact {
   kind: i32
   v: Local
   w: Local | null
   n: i32
+  u: Local | null
 
   constructor(kind: i32, v: Local, w: Local | null, n: i32) {
     this.kind = kind
     this.v = v
     this.w = w
     this.n = n
+    this.u = null
   }
+}
+
+/** `off + len <= w.length`, a `window` fact. */
+const windowFact = (off: Local, len: Local, w: Local): Fact => {
+  const fact = new Fact(FACT_WINDOW, len, w, 0)
+  fact.u = off
+  return fact
 }
 
 /** What a condition proves where it holds, and where it does not. */
@@ -300,6 +312,15 @@ export class State {
   productLeft: Local[]
   productRight: Local[]
   productCap: i32[]
+  /**
+   * `off + len <= w.length`, two index locals and a holder, recorded by a
+   * guard `len > w.length - off` that exits (`orderFacts`): the window
+   * `[off, off + len)` a buffer call checks (`provesWindow`). Any write to
+   * any of the three drops it, and a call drops it with an array's length.
+   */
+  windowOff: Local[]
+  windowLen: Local[]
+  windowHolder: Local[]
 
   constructor(table: TypeTable) {
     this.table = table
@@ -322,6 +343,9 @@ export class State {
     this.productLeft = []
     this.productRight = []
     this.productCap = []
+    this.windowOff = []
+    this.windowLen = []
+    this.windowHolder = []
   }
 }
 
@@ -380,6 +404,13 @@ const cloneState = (s: State): State => {
     out.productCap.push(s.productCap[k])
     k = k + 1
   }
+  k = 0
+  while (k < s.windowOff.length) {
+    out.windowOff.push(s.windowOff[k])
+    out.windowLen.push(s.windowLen[k])
+    out.windowHolder.push(s.windowHolder[k])
+    k = k + 1
+  }
   return out
 }
 
@@ -409,6 +440,9 @@ const copyInto = (into: State, from: State): void => {
   into.productLeft = from.productLeft
   into.productRight = from.productRight
   into.productCap = from.productCap
+  into.windowOff = from.windowOff
+  into.windowLen = from.windowLen
+  into.windowHolder = from.windowHolder
 }
 
 // ---- Reading the state ------------------------------------------------------------
@@ -604,7 +638,29 @@ const knownProductCap = (state: State, v: Local, w: Local): i32 => {
   return best
 }
 
+/** `off + len <= w.length`: a `window` fact the state holds. */
+const knownWindow = (state: State, off: Local, len: Local, w: Local): boolean => {
+  let k = 0
+  while (k < state.windowOff.length) {
+    if (state.windowOff[k] === off && state.windowLen[k] === len && state.windowHolder[k] === w) {
+      return true
+    }
+    k = k + 1
+  }
+  return false
+}
+
 const addFact = (state: State, fact: Fact): void => {
+  if (fact.kind === FACT_WINDOW) {
+    const off = fact.u
+    const w = fact.w
+    if (off !== null && w !== null && !knownWindow(state, off, fact.v, w)) {
+      state.windowOff.push(off)
+      state.windowLen.push(fact.v)
+      state.windowHolder.push(w)
+    }
+    return
+  }
   if (fact.kind === FACT_PRODUCT) {
     const right = fact.w
     if (right !== null) {
@@ -741,7 +797,38 @@ const mentions = (state: State, v: Local): boolean => {
       return true
     }
   }
-  return mentionsOrdered(state, v) || mentionsProduct(state, v)
+  return mentionsOrdered(state, v) || mentionsProduct(state, v) || mentionsWindow(state, v)
+}
+
+/** Whether a `window` fact names `v` as its offset, its length or its holder. */
+const mentionsWindow = (state: State, v: Local): boolean => {
+  let k = 0
+  while (k < state.windowOff.length) {
+    if (state.windowOff[k] === v || state.windowLen[k] === v || state.windowHolder[k] === v) {
+      return true
+    }
+    k = k + 1
+  }
+  return false
+}
+
+/** Drop every `window` fact that names `v`: any write to any of the three may move the window past the length. */
+const forgetWindows = (state: State, v: Local): void => {
+  const offs: Local[] = []
+  const lens: Local[] = []
+  const holders: Local[] = []
+  let k = 0
+  while (k < state.windowOff.length) {
+    if (state.windowOff[k] !== v && state.windowLen[k] !== v && state.windowHolder[k] !== v) {
+      offs.push(state.windowOff[k])
+      lens.push(state.windowLen[k])
+      holders.push(state.windowHolder[k])
+    }
+    k = k + 1
+  }
+  state.windowOff = offs
+  state.windowLen = lens
+  state.windowHolder = holders
 }
 
 /** Whether a `product` fact names `v` as either factor. */
@@ -872,6 +959,7 @@ const forgetUpperBounds = (state: State, v: Local): void => {
   forgetExcluded(state, v)
   forgetOrdered(state, v, true)
   forgetProduct(state, v)
+  forgetWindows(state, v)
 }
 
 /**
@@ -974,6 +1062,7 @@ const forgetLowerBounds = (state: State, v: Local): void => {
   forgetExcluded(state, v)
   forgetOrdered(state, v, false)
   forgetProduct(state, v)
+  forgetWindows(state, v)
 }
 
 /**
@@ -982,7 +1071,12 @@ const forgetLowerBounds = (state: State, v: Local): void => {
  * operation at all, so only rebinding the variable can change `s.length`.
  */
 const forgetArrayLengths = (ctx: CheckContext, state: State): void => {
-  if (state.belowHolder.length === 0 && state.atMostHolder.length === 0 && state.minLengthVar.length === 0) {
+  if (
+    state.belowHolder.length === 0 &&
+    state.atMostHolder.length === 0 &&
+    state.minLengthVar.length === 0 &&
+    state.windowHolder.length === 0
+  ) {
     return
   }
   const index: Local[] = []
@@ -1024,6 +1118,21 @@ const forgetArrayLengths = (ctx: CheckContext, state: State): void => {
   }
   state.minLengthVar = lengthVar
   state.minLengthValue = lengthValue
+  const offs: Local[] = []
+  const lens: Local[] = []
+  const holders: Local[] = []
+  k = 0
+  while (k < state.windowOff.length) {
+    if (!ctx.table.isArray(state.windowHolder[k].type)) {
+      offs.push(state.windowOff[k])
+      lens.push(state.windowLen[k])
+      holders.push(state.windowHolder[k])
+    }
+    k = k + 1
+  }
+  state.windowOff = offs
+  state.windowLen = lens
+  state.windowHolder = holders
 }
 
 /**
@@ -1110,6 +1219,15 @@ const intersect = (a: State, b: State): State => {
       out.productLeft.push(a.productLeft[k])
       out.productRight.push(a.productRight[k])
       out.productCap.push(other > a.productCap[k] ? other : a.productCap[k])
+    }
+    k = k + 1
+  }
+  k = 0
+  while (k < a.windowOff.length) {
+    if (knownWindow(b, a.windowOff[k], a.windowLen[k], a.windowHolder[k])) {
+      out.windowOff.push(a.windowOff[k])
+      out.windowLen.push(a.windowLen[k])
+      out.windowHolder.push(a.windowHolder[k])
     }
     k = k + 1
   }
@@ -2069,6 +2187,31 @@ const orderFacts = (walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
       }
     }
   }
+  // `len <= w.length - off` (or `<`), with `n` a hoisted length serving for
+  // `w.length`: `off + len <= w.length`, the window `[off, off + len)` a
+  // buffer call checks (`provesWindow`). The difference is exact
+  // (`checksOverflow`), so the sum is too once both are non-negative.
+  const hiRest = unwrapBoundsParens(hi)
+  if (
+    loVar !== null &&
+    hiRest.kind === NodeKind.Binary &&
+    hiRest.text === "-" &&
+    checksOverflow(ctx.program, ctx.table, hiRest)
+  ) {
+    const off = indexLocal(ctx, hiRest.children[1])
+    if (off !== null) {
+      const length = lengthOf(walk, hiRest.children[0])
+      if (length !== null) {
+        out.push(windowFact(off, loVar, length))
+      }
+      const n = indexLocal(ctx, hiRest.children[0])
+      if (n !== null) {
+        for (const above of holdersAbove(state, n)) {
+          out.push(windowFact(off, loVar, above))
+        }
+      }
+    }
+  }
   // `toU32(i) < toU32(w.length)`: the same fact, for the unsigned index that
   // cannot be compared with the `i32` length as it is.
   const unsignedVar = unsignedIndexOf(ctx, lo)
@@ -2366,6 +2509,11 @@ const factsOf = (state: State): Fact[] => {
   k = 0
   while (k < state.productLeft.length) {
     out.push(new Fact(FACT_PRODUCT, state.productLeft[k], state.productRight[k], state.productCap[k]))
+    k = k + 1
+  }
+  k = 0
+  while (k < state.windowOff.length) {
+    out.push(windowFact(state.windowOff[k], state.windowLen[k], state.windowHolder[k]))
     k = k + 1
   }
   return out
@@ -3549,7 +3697,8 @@ const provesCount = (walk: BoundsWalk, state: State, w: Local, off: Node, count:
  * `0 <= off` and `off + len <= w.length` with `len >= 0`, the window
  * `[off, off + len)` a buffer call checks (`emitNetCall`): `off` is 0 and
  * `len` within the length, `len` is a literal `off` reaches that far below
- * the length, or `len` is `end - off` for an `end` the range `[off, end)`
+ * the length, `len` is a local a guard left `len <= w.length - off`
+ * (`FACT_WINDOW`), or `len` is `end - off` for an `end` the range `[off, end)`
  * of `w` holds (`provesRange`), the rest of the buffer `w.length - off`
  * among them.
  */
@@ -3566,12 +3715,16 @@ const provesWindow = (walk: BoundsWalk, state: State, w: Local, off: Node, len: 
   if (count >= 0) {
     return provesCount(walk, state, w, off, count)
   }
+  const v = indexLocal(ctx, off)
+  const local = indexLocal(ctx, len)
+  if (v !== null && local !== null && knownWindow(state, v, local, w)) {
+    return impliesNonNegative(walk, state, len)
+  }
   const rest = unwrapBoundsParens(len)
   if (rest.kind !== NodeKind.Binary || rest.text !== "-" || !checksOverflow(ctx.program, ctx.table, rest)) {
     return false
   }
   // The difference is exact (`checksOverflow`), so `off + len` is `end`.
-  const v = indexLocal(ctx, off)
   const end = rest.children[0]
   return (
     v !== null &&

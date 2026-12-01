@@ -1539,6 +1539,26 @@ const s1bHeld = () => [
     why: "the program proves its copyBytes range and imports nish/compress/gzip, whose own copyBytes calls nothing proves; the candidate holds the contract per call and compiles it, and the reference, whose one unproven call takes the contract from every caller, refuses it",
   },
 ]
+/** The changelog words of entropy-result's TLS, x509, DNS and fetch stage, whose callers answer a failed draw. */
+const ROUTES_TLS_CLIENTS = "a failure route for a failed entropy draw"
+const routesTlsClients = () =>
+  ["tests/link/net_http_direct_strict/main.ts", "tests/link/net_quic_reset_token_window/main.ts"]
+    .map((program) => ({
+      program,
+      file: "tls.ll",
+      changelog: ROUTES_TLS_CLIENTS,
+      why: "TlsRecordServer.issue draws its ticket age-add with crypto.tryGetRandomValues before it seals and answers false when the draw fails, so tls.ll declares nish_random_try_fill in place of nish_random_fill and gains the branch",
+    }))
+    .concat(
+      ["tests/link/std_dns/main.ts", "tests/link/std_dns_caps/main.ts", "tests/link/std_dns_soak/main.ts"].map(
+        (program) => ({
+          program,
+          file: "main.h",
+          changelog: ROUTES_TLS_CLIENTS,
+          why: "DnsClient gains the `idDrawn` flag that records whether its query id draw succeeded, so the header laying it out has one more field and renumbers the ones after it",
+        })
+      )
+    )
 /** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
 const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
 const s8bEntropy = () =>
@@ -16568,10 +16588,40 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...tryRandom(),
+  {
+    program: "tests/cases/net_window_guarded_len.ts",
+    file: "exit",
+    changelog: "prove a net-call window whose length is a guarded local",
+    why: "the case reads and writes a window whose length is a local a guard bounds by `buf.length - off`, which the reference's prover does not read, so under `--deny-panics` only the candidate compiles it (WP88 S1)",
+  },
+  // WP88 S1: pgAsyncRead refuses a `want` past the buffer's room before its
+  // netRead, which the prover reads as the read's window, so the read's
+  // window check and panic block leave postgres-async.ll and the guard's
+  // compare and early return join it.
+  ...byFinding("prove a net-call window whose length is a guarded local")(
+    "pgAsyncRead guards its read's length against the buffer's room, which proves the netRead window, so its window check and panic block leave the IR and the guard's compare and return join it",
+    {
+      "tests/link/net_serve_pg/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_cancel/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_caps_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_depth_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_double_release_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_flat/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_pipeline/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_release_closed_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_release_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_seat_statement_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_seat_ticket_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_size_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/tfb_async_db/main.ts": ["postgres-async.ll"],
+    }
+  ),
   ...deflateWindow(),
   ...s1Contracts(),
   ...s1bHeld(),
   ...s8bEntropy(),
+  ...routesTlsClients(),
   ...misusePanic(),
   ...gzipWindow(),
   ...cliArgsMisuse(),
