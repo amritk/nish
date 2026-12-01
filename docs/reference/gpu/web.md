@@ -202,7 +202,7 @@ Begins a pass that clears to (r, g, b, a) and draws into the surface's current t
 
 <scalar-card title="gpu​Pass​Draw" icon="phosphor/regular/function" href="#gpupassdraw">
 
-Draws `vertices` vertices, `instances` times.
+Draws `vertices` vertices, `instances` times, from vertex `firstVertex` and instance `firstInstance`.
 
 </scalar-card>
 
@@ -1026,13 +1026,16 @@ the pass, or 0 when there is nothing to draw into
 
 ### gpuPassDraw
 
-Draws `vertices` vertices, `instances` times.
+Draws `vertices` vertices, `instances` times, from vertex `firstVertex` and
+instance `firstInstance`.
 
 ```ts
 const gpuPassDraw: (
   pass: GpuHostPass,
   vertices: u32,
   instances: u32,
+  firstVertex: u32,
+  firstInstance: u32,
 ) => void
 ```
 
@@ -1051,6 +1054,18 @@ how many vertices
 <scalar-field name="instances" type="u32" required>
 
 how many instances
+
+</scalar-field>
+
+<scalar-field name="firstVertex" type="u32" required>
+
+the first vertex's index
+
+</scalar-field>
+
+<scalar-field name="firstInstance" type="u32" required>
+
+the first instance's index
 
 </scalar-field>
 
@@ -1234,6 +1249,7 @@ const gpuPipelineCreate: (
   stride: u32,
   topology: u32,
   blend: u32,
+  step: u32,
   attributes: i32[],
   at: u32,
   n: u32,
@@ -1285,6 +1301,13 @@ a `GPU_TOPOLOGY_*` value
 <scalar-field name="blend" type="u32" required>
 
 a `GPU_BLEND_*` value
+
+</scalar-field>
+
+<scalar-field name="step" type="u32" required>
+
+a `GPU_STEP_*` value: whether the vertex buffer advances once a
+vertex or once an instance
 
 </scalar-field>
 

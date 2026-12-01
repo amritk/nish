@@ -17,6 +17,8 @@ const RGBA8 = 0x16
 const F32X2 = 0x1d
 const F32X3 = 0x1e
 const TRIANGLES = 4
+const STEP_VERTEX = 1
+const STEP_INSTANCE = 2
 const INDEX_U16 = 1
 
 /**
@@ -244,7 +246,20 @@ const boundChecks = (check) => {
   {
     const { host, device, d } = opened()
     const s = host.gpuShaderCreate(d, "")
-    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, new Uint32Array(0), 0, 0)
+    const q = host.gpuPipelineCreate(
+      d,
+      s,
+      "vs",
+      "fs",
+      RGBA8,
+      0,
+      TRIANGLES,
+      0,
+      STEP_VERTEX,
+      new Uint32Array(0),
+      0,
+      0
+    )
     const g = host.gpuBindGroupCreate(d, q, 0)
     const sampler = host.gpuSamplerCreate(d, 0)
     const answers = []
@@ -354,6 +369,7 @@ const boundChecks = (check) => {
         stride,
         topology,
         blend,
+        STEP_VERTEX,
         layout(words),
         0,
         words.length
@@ -364,12 +380,122 @@ const boundChecks = (check) => {
         JSON.stringify(device.log.slice(before))
       )
     }
-    const window = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, layout(ok), 4, 6)
-    const made = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 1, layout(ok), 0, 6)
+    const window = host.gpuPipelineCreate(
+      d,
+      s,
+      "vs",
+      "fs",
+      RGBA8,
+      20,
+      TRIANGLES,
+      0,
+      STEP_VERTEX,
+      layout(ok),
+      4,
+      6
+    )
+    const made = host.gpuPipelineCreate(
+      d,
+      s,
+      "vs",
+      "fs",
+      RGBA8,
+      20,
+      TRIANGLES,
+      1,
+      STEP_VERTEX,
+      layout(ok),
+      0,
+      6
+    )
     check(
       `${p} refuses a pipeline whose attribute window runs past the module's memory, and makes one in range`,
       window === 0 && made !== 0,
       JSON.stringify({ window, made })
+    )
+    // The step mode: only GPU_STEP_VERTEX and GPU_STEP_INSTANCE reach the
+    // device, and each as the WebGPU step mode it names.
+    drain(host, d)
+    const stepsBefore = device.log.length
+    const badSteps = [0, 3, -1, 1.5].map((step) =>
+      host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, step, layout(ok), 0, 6)
+    )
+    const refusedSteps = drain(host, d).length
+    const stepsMade = device.log.length - stepsBefore
+    const perVertex = host.gpuPipelineCreate(
+      d,
+      s,
+      "vs",
+      "fs",
+      RGBA8,
+      20,
+      TRIANGLES,
+      0,
+      STEP_VERTEX,
+      layout(ok),
+      0,
+      6
+    )
+    const perInstance = host.gpuPipelineCreate(
+      d,
+      s,
+      "vs",
+      "fs",
+      RGBA8,
+      20,
+      TRIANGLES,
+      0,
+      STEP_INSTANCE,
+      layout(ok),
+      0,
+      6
+    )
+    const modes = device.log
+      .filter(([k]) => k === "createRenderPipeline")
+      .slice(-2)
+      .map(([, desc]) => desc.vertex.buffers[0].stepMode)
+    check(
+      `${p} refuses a pipeline whose step is neither vertex nor instance, and passes each step through as its WebGPU mode`,
+      badSteps.every((q) => q === 0) &&
+        refusedSteps === 4 &&
+        stepsMade === 0 &&
+        perVertex !== 0 &&
+        perInstance !== 0 &&
+        JSON.stringify(modes) === '["vertex","instance"]',
+      JSON.stringify({ badSteps, refusedSteps, stepsMade, modes })
+    )
+  }
+  {
+    // A draw's first vertex and first instance: whole numbers from 0 to the
+    // largest u32 reach the pass; anything else is refused before it.
+    const { host, tables, d } = opened()
+    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, host.gpuOffscreenCreate(d, 4, 4), 0, 0, 0, 1)
+    const bad = [
+      [-1, 0],
+      [0, -1],
+      [0.5, 0],
+      [0, 2.5],
+      [0x100000000, 0],
+      [0, 0x100000000],
+    ]
+    for (const [firstVertex, firstInstance] of bad) {
+      host.gpuPassDraw(pass, 6, 2, firstVertex, firstInstance)
+    }
+    const refused = drain(host, d).length
+    const before = tables.passes.get(pass).calls.length
+    host.gpuPassDraw(pass, 6, 2, 0, 0)
+    host.gpuPassDraw(pass, 6, 2, 3, 0xffffffff)
+    const calls = tables.passes.get(pass).calls
+    check(
+      `${p} refuses a draw whose first vertex or first instance is negative, fractional or past a u32, and passes both through in range`,
+      refused === bad.length &&
+        before === 0 &&
+        JSON.stringify(calls) ===
+          JSON.stringify([
+            ["draw", 6, 2, 0, 0],
+            ["draw", 6, 2, 3, 0xffffffff],
+          ]),
+      JSON.stringify({ refused, calls })
     )
   }
   {
@@ -395,7 +521,20 @@ const boundChecks = (check) => {
     const { host, tables, device, d } = opened()
     const b = host.gpuBufferCreate(d, 8, 0x30)
     const s = host.gpuShaderCreate(d, "")
-    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, new Uint32Array(0), 0, 0)
+    const q = host.gpuPipelineCreate(
+      d,
+      s,
+      "vs",
+      "fs",
+      RGBA8,
+      0,
+      TRIANGLES,
+      0,
+      STEP_VERTEX,
+      new Uint32Array(0),
+      0,
+      0
+    )
     const t = host.gpuOffscreenCreate(d, 4, 4)
     const e = host.gpuEncoderCreate(d)
     const pass = host.gpuPassBegin(e, 0, t, 0, 0, 0, 1)
@@ -492,7 +631,20 @@ const boundChecks = (check) => {
     const { host, d } = opened()
     const b = host.gpuBufferCreate(d, 16, 0x20)
     const s = host.gpuShaderCreate(d, "")
-    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, new Uint32Array(0), 0, 0)
+    const q = host.gpuPipelineCreate(
+      d,
+      s,
+      "vs",
+      "fs",
+      RGBA8,
+      0,
+      TRIANGLES,
+      0,
+      STEP_VERTEX,
+      new Uint32Array(0),
+      0,
+      0
+    )
     const t = host.gpuOffscreenCreate(d, 4, 4)
     const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, t, 0, 0, 0, 1)
     host.gpuBufferDestroy(b)
@@ -577,7 +729,7 @@ const boundChecks = (check) => {
     const pipelineMissed = []
     for (const [why, at, n] of pipelineCases) {
       const made = device.log.filter(([k]) => k === "createRenderPipeline").length
-      const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, words, at, n)
+      const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, STEP_VERTEX, words, at, n)
       const queued = drain(host, d)
       if (
         q !== 0 ||
@@ -834,10 +986,105 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   )
 }
 
+/**
+ * Builds `file` for wasm32 over `--host std/gpu/web.ts` into `dir`, with its
+ * loader: the spawn that answered last, whose status is 0 when both ran.
+ */
+const buildWasm = ({ nish, root }, file, dir) => {
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const compiled = spawnSync(
+    nish,
+    [
+      file,
+      "--target",
+      "wasm32",
+      "--host",
+      path.join("std", "gpu", "web.ts"),
+      "--emit-dts",
+      path.join(dir, "main.d.ts"),
+      "-o",
+      `${dir}${path.sep}`,
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  if (compiled.status !== 0) {
+    return compiled
+  }
+  const lls = fs.readdirSync(dir).filter((f) => f.endsWith(".ll"))
+  return spawnSync(
+    "bash",
+    [
+      path.join(root, "scripts", "build.sh"),
+      ...lls.map((f) => path.join(dir, f)),
+      path.join(root, "runtime", "runtime-wasm.c"),
+      "-o",
+      path.join(dir, "main.wasm"),
+      "--profile",
+      "wasm-host",
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+}
+
+/**
+ * GFX-9: std/gpu's wasm32 step and first-index guards, run under Node by
+ * tests/gfx/web-guards.mjs over a host that records what std/gpu passes and
+ * refuses nothing: a guard std/gpu drops shows as a value the record holds and
+ * as an Ok where the program wanted an Err.
+ */
+const wasmGuardChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/web-guards.ts is not built")
+    return
+  }
+  const dir = path.join(buildDir, "gfx-web-guards")
+  const linked = buildWasm({ nish, root }, path.join("tests", "gfx", "web-guards.ts"), dir)
+  check(
+    "gfx: tests/gfx/web-guards.ts builds for wasm32 over --host std/gpu/web.ts",
+    linked.status === 0 && fs.existsSync(path.join(dir, "main.wasm")),
+    shown(linked)
+  )
+  if (linked.status !== 0) {
+    return
+  }
+  const ran = spawnSync(process.execPath, [path.join(root, "tests", "gfx", "web-guards.mjs"), dir], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  let answer = null
+  try {
+    answer = JSON.parse(ran.stdout)
+  } catch {
+    answer = { result: null, steps: [], firsts: [], errors: [shown(ran)] }
+  }
+  const { result, steps, firsts } = answer
+  const detail = JSON.stringify(answer)
+  check(
+    "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a pipeline of step 3 and passes no step but 1 and 2 to a host that takes any",
+    typeof result === "number" &&
+      (result & 1) === 1 &&
+      steps.length > 0 &&
+      steps.every((s) => s === STEP_VERTEX || s === STEP_INSTANCE),
+    detail
+  )
+  check(
+    "gfx: wasm32 std/gpu answers GPU_ERROR_USAGE for a draw from first vertex or first instance -1 and passes no first past 2^31 to a host that takes any",
+    typeof result === "number" &&
+      (result & 6) === 6 &&
+      result < 8 &&
+      firsts.length === 1 &&
+      firsts.every(([v, i]) => v <= 0x7fffffff && i <= 0x7fffffff),
+    detail
+  )
+}
+
 /** WP89 S7: `runGfxChecks` calls this with tests/run.js's helpers. */
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   boundChecks(helpers.check)
   importCost(helpers.check)
+  wasmGuardChecks(helpers)
   browserChecks(helpers)
 }

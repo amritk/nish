@@ -82,9 +82,9 @@ the record that found it. The notes below the table name each such finding.
 | Header import, `nish c-import` | [c-import.md](c-import.md) | `src/c-import.ts`, `src/c-import-model.ts`, `src/c-import-json.ts`; the NL3062 data-model refusal in `src/compilation.ts` | 0 / 0 / 3 / 5 | 0 / 0 / 0 / 1 ³¹ |
 | Protobuf wire format | [protobuf.md](https://github.com/amritk/nish/blob/main/docs/security/protobuf.md) | `std/net/protobuf.ts`; `src/proto-lex.ts`, `src/proto-parse.ts`, `src/proto-emit.ts`, `src/proto-cli.ts` and the `decode` methods they write | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 |
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
-| Graphics shim over wgpu-native and SDL3, and `nish/page/gpu` in the browser | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs` | 0 / 0 / 0 / 2 | 0 / 0 / 0 / 6 ³⁴ |
+| Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 7 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
-| **Total** ⁸ | | | **3 / 19 / 111 / 233** | **0 / 0 / 2 / 54** |
+| **Total** ⁸ | | | **3 / 19 / 111 / 235** | **0 / 0 / 2 / 55** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -507,7 +507,12 @@ the record that found it. The notes below the table name each such finding.
     provoke: open +1 Low. WP89 S7 (`nish/page/gpu`) added GFX-7 (Low,
     open), a freed host-table slot reused with no generation tag, and fixed
     GFX-8 (Low), a device `runGpu` left open on a throw: fixed +1 Low, open
-    +1 Low.
+    +1 Low. WP89 S8 (`nish/gfx`, `nish/page/gfx`) found GFX-9 (Low),
+    std/gpu's `wasm32` step and first-vertex guards that no check ran, and
+    fixed it with a check that runs them: fixed +1 Low. It also fixed GFX-11
+    (Low), a device `startGfx` left open when the canvas failed before the
+    game ran, and recorded GFX-10 (Low, open), the shim's input paths no
+    check reaches: fixed +1 Low, open +1 Low.
 35. MP-11 (Medium), a repeated-parameter check that was quadratic in a header
     line, and MP-12 (Low), a body cut after a CR refused as malformed, were
     fixed in the stage that wrote the record. MP-13 (Low) is open. MP-1 to
@@ -549,7 +554,7 @@ building the runtime for the harness, not by a target.
 ## Not yet audited
 
 Files of the attacker-facing surface (`std/net/**/*.ts`, `std/crypto/*.ts`,
-`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`) that no record's `## Scope` table names
+`runtime/*.c`, `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`) that no record's `## Scope` table names
 yet.
 `node scripts/security-scope.mjs` (run by `npm test` and CI) fails on a file
 of that surface that is in no scope and not listed here, and on a row here

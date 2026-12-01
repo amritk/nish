@@ -17,6 +17,9 @@ copy that directory to start your own. The rules for module storage and the
 [LANGUAGE.md](../../reference/language.md);
 [Calling Nish from other languages](interop.md#in-a-browser) covers wasm in a
 browser in general.
+A game that draws sprites on the GPU, and runs in a window of its own as
+well as in a page, is written over `nish/gfx` instead:
+[Games with `nish/gfx`](gfx-games.md).
 
 ## Install
 

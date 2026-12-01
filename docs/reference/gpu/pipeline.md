@@ -7,6 +7,8 @@ import {
   GPU_BLEND_ALPHA,
   GPU_BLEND_NONE,
   GPU_MAX_ATTRIBUTES,
+  GPU_STEP_INSTANCE,
+  GPU_STEP_VERTEX,
   GPU_TOPOLOGY_LINES,
   GPU_TOPOLOGY_POINTS,
   GPU_TOPOLOGY_TRIANGLES,
@@ -92,7 +94,7 @@ what it draws with
 <scalar-field name="returns" type="Result&lt;RenderPipeline, GpuError&gt;">
 
 the pipeline, or an Err for a lost device or a builder whose
-entry names, stride, topology, blend or attributes are out of range
+entry names, stride, topology, blend, step or attributes are out of range
 
 </scalar-field>
 
@@ -158,10 +160,12 @@ class RenderPipelineBuilder
 | `new RenderPipelineBuilder(vertexEntry: string, fragmentEntry: string, stride: i32)` | A pipeline of the two entry points that draws triangles with no blend, from vertices `stride` bytes apart with no attributes yet. |
 | `blend: i32` | The `GPU_BLEND_*` value it writes with. |
 | `fragmentEntry: string` | The fragment stage's entry point in the module. |
+| `step: i32` | The `GPU_STEP_*` value its vertex buffer advances by. |
 | `stride: i32` | The bytes from one vertex to the next. |
 | `topology: i32` | The `GPU_TOPOLOGY_*` value it draws with. |
 | `vertexEntry: string` | The vertex stage's entry point in the module. |
 | `attribute(format: i32, offset: i32, location: i32): void` | Adds a vertex attribute. |
+| `perInstance(): void` | Makes the vertex buffer advance once an instance rather than once a vertex: each instance reads the next record, and every vertex of that instance reads the same one. The vertex stage tells its vertices apart by `@builtin(vertex_index)`. |
 
 ### ShaderModule
 
@@ -206,6 +210,22 @@ A pipeline blends its colour over what is there by its alpha.
 `GPU_BLEND_NONE: i32`
 
 A pipeline writes its colour over what is there, the default.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`GPU_STEP_INSTANCE: i32`
+
+A pipeline's vertex buffer advances once an instance: what `perInstance()` sets.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`GPU_STEP_VERTEX: i32`
+
+A pipeline's vertex buffer advances once a vertex, the default.
 
 </scalar-card>
 

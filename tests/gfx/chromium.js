@@ -8,7 +8,7 @@
 // context, which WebGPU requires.
 //
 // `readCanvas` is the export later stages import. Run as a script,
-// `node tests/gfx/chromium.js <dir> [entry]` prints its answer as JSON, so a
+// `node tests/gfx/chromium.js <dir> [entry | --gfx]` prints its answer as JSON, so a
 // synchronous check in tests/gfx/checks/ can spawn it.
 import fs from "node:fs"
 import http from "node:http"
@@ -65,24 +65,8 @@ const TYPES = {
   ".json": "application/json",
 }
 
-/**
- * The page: loads `/app/main.wasm` over `/app/main.mjs`, runs `entry`, and
- * reads the frame back into `window.__done`. The program draws into a
- * stand-in canvas whose `webgpu` context presents into a texture the page
- * owns: in a container, Chromium's SwiftShader loses the device as soon as a
- * real canvas context is configured ("A valid external Instance reference no
- * longer exists"), while offscreen textures draw and map. The stand-in takes
- * the calls runtime/page-gpu.mjs makes on a canvas (`width`, `height`,
- * `setAttribute`, `getContext("webgpu")`, `configure`, `getCurrentTexture`),
- * so the host functions run over Chromium's own device, queue and objects;
- * only the canvas, its context and its presentation are stand-ins.
- */
-const pageOf = (entry, side) => `<!doctype html>
-<meta charset="utf-8">
-<script type="module">
-import { runGpu } from "/runtime/page-gpu.mjs";
-import { load } from "/app/main.mjs";
-const standIn = () => {
+// The stand-in canvas and the frame read-back both pages share, as source.
+const standInSource = `const standIn = (side) => {
   const frame = { texture: null, format: null };
   const context = {
     configure({ device, format }) {
@@ -98,15 +82,19 @@ const standIn = () => {
     getCurrentTexture: () => frame.texture,
   };
   const canvas = {
-    width: ${side},
-    height: ${side},
+    width: side,
+    height: side,
     label: "",
     setAttribute(name, value) { if (name === "aria-label") canvas.label = value; },
     getContext: (kind) => (kind === "webgpu" ? context : null),
+    tabIndex: 0,
+    addEventListener() {},
+    removeEventListener() {},
+    focus() {},
   };
   return { canvas, frame };
-};
-const readFrame = async ({ texture, format, device }) => {
+};`
+const readFrameSource = `const readFrame = async ({ texture, format, device }) => {
   const width = texture.width;
   const height = texture.height;
   const row = Math.ceil((width * 4) / 256) * 256;
@@ -126,9 +114,29 @@ const readFrame = async ({ texture, format, device }) => {
   }
   buffer.unmap();
   return { width, height, pixels };
-};
+};`
+
+/**
+ * The page: loads `/app/main.wasm` over `/app/main.mjs`, runs `entry`, and
+ * reads the frame back into `window.__done`. The program draws into a
+ * stand-in canvas whose `webgpu` context presents into a texture the page
+ * owns: in a container, Chromium's SwiftShader loses the device as soon as a
+ * real canvas context is configured ("A valid external Instance reference no
+ * longer exists"), while offscreen textures draw and map. The stand-in takes
+ * the calls runtime/page-gpu.mjs makes on a canvas (`width`, `height`,
+ * `setAttribute`, `getContext("webgpu")`, `configure`, `getCurrentTexture`),
+ * so the host functions run over Chromium's own device, queue and objects;
+ * only the canvas, its context and its presentation are stand-ins.
+ */
+const pageOf = (entry, side) => `<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+import { runGpu } from "/runtime/page-gpu.mjs";
+import { load } from "/app/main.mjs";
+${standInSource}
+${readFrameSource}
 window.__done = (async () => {
-  const { canvas, frame } = standIn();
+  const { canvas, frame } = standIn(${side});
   const bytes = await (await fetch("/app/main.wasm")).arrayBuffer();
   const run = await runGpu(load, bytes, { canvas, entry: ${JSON.stringify(entry)} });
   const errors = run.host.errors.entries.map((e) => ({ kind: e.kind, message: e.message }));
@@ -140,14 +148,54 @@ window.__done = (async () => {
 </script>
 `
 
+/**
+ * The page of a game over `nish/gfx` (WP89 S8): starts `/app/main.wasm` with
+ * runtime/page-gfx.mjs's `startGfx` on the same stand-in canvas, lets the
+ * loop draw `frames` frames, reads the last one back and stops the game.
+ * The stand-in also takes the listener and focus calls `startGfx` makes, and
+ * the page has no `ResizeObserver`, which observes only a real element.
+ */
+const gfxPageOf = (frames) => `<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+import { startGfx } from "/runtime/page-gfx.mjs";
+import * as loader from "/app/main.mjs";
+${standInSource}
+${readFrameSource}
+globalThis.ResizeObserver = undefined;
+window.__done = (async () => {
+  const { canvas, frame } = standIn(1);
+  const failures = [];
+  let game;
+  try {
+    game = await startGfx(canvas, "/app/main.wasm", { loader, onError: (e) => failures.push(String(e)) });
+  } catch (e) {
+    if (e && e.code === "no-adapter") return { adapter: false };
+    throw e;
+  }
+  const errors = [];
+  game.device.addEventListener("uncapturederror", (e) => errors.push(String(e.error.message)));
+  const deadline = performance.now() + 20000;
+  while (game.stats.frames < ${frames} && game.running && performance.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const stats = { ...game.stats };
+  const running = game.running;
+  const read = frame.texture === null ? { width: 0, height: 0, pixels: [] } : await readFrame(frame);
+  game.stop();
+  return { adapter: true, running, stats, settings: game.settings, format: frame.format, ...read, errors, failures };
+})().catch((error) => ({ error: String((error && error.stack) || error) }));
+</script>
+`
+
 /** Serves the page, `runtime/` and the files of `dir` on 127.0.0.1; answers the server and its origin. */
-const serve = async (dir, entry, side) => {
+const serve = async (dir, html) => {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1")
     let file = null
     if (url.pathname === "/" || url.pathname === "/index.html") {
       res.writeHead(200, { "content-type": "text/html" })
-      res.end(pageOf(entry, side))
+      res.end(html)
       return
     }
     const name = path.basename(url.pathname)
@@ -217,12 +265,17 @@ const connect = async (url) => {
  * `entry` through runtime/page-gpu.mjs's `runGpu`, and reads the frame
  * back. Answers `{ result, adapter, label, format, width, height, pixels, errors }`
  * (pixels as RGBA bytes, row by row), `{ skip }` when no Chromium is
- * installed, or `{ error }`.
+ * installed, or `{ error }`. With `page` "gfx" it starts the module as a
+ * `nish/gfx` game through runtime/page-gfx.mjs instead, waits for `frames`
+ * frames and answers `{ adapter, running, stats, settings, format, width,
+ * height, pixels, errors, failures }`, or `{ adapter: false }`.
  */
 export const readCanvas = async ({
   dir,
   entry = "run",
   side = 32,
+  page = "gpu",
+  frames = 3,
   timeoutMs = 60000,
   chromium = findChromium(),
 }) => {
@@ -230,7 +283,7 @@ export const readCanvas = async ({
     return { skip: "no Chromium found (NISH_CHROMIUM, google-chrome or chromium)" }
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "nish-chromium-"))
-  const { server, origin } = await serve(dir, entry, side)
+  const { server, origin } = await serve(dir, page === "gfx" ? gfxPageOf(frames) : pageOf(entry, side))
   const browser = spawn(
     chromium,
     [
@@ -314,7 +367,12 @@ export const readCanvas = async ({
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [dir, entry = "run"] = process.argv.slice(2)
-  const answer = await readCanvas({ dir: path.resolve(dir), entry })
-  process.stdout.write(`${JSON.stringify(answer)}\n`)
-  process.exit(0)
+  // `<dir> --gfx` starts the module as a nish/gfx game through runtime/page-gfx.mjs.
+  const answer =
+    entry === "--gfx"
+      ? await readCanvas({ dir: path.resolve(dir), page: "gfx" })
+      : await readCanvas({ dir: path.resolve(dir), entry })
+  // Exit once the answer is flushed: a piped stdout is written asynchronously,
+  // and a frame's pixels are megabytes of it.
+  process.stdout.write(`${JSON.stringify(answer)}\n`, () => process.exit(0))
 }

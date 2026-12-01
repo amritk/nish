@@ -32,6 +32,13 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
 - Errors are queued, never called back into Nish: each device and instance
   keeps a ring of 16 reports of at most 255 bytes, and counts the ones that
   found it full.
+- Input reaches Nish as words, never as a struct: `nishgfx_event_read`
+  writes one event as `NISHGFX_EVENT_WORDS` (10) integers into a buffer whose
+  length it checks first. Keys, the mouse, touches (`NISHGFX_EVENT_TOUCH_*`)
+  and gamepads (`NISHGFX_EVENT_PAD_*`, up to `NISHGFX_PADS` (4)
+  connected at once) arrive this way; `nishgfx_events_wait` sleeps for one.
+- A pipeline's vertex buffer steps per vertex or per instance
+  (`nishgfx_pipeline_desc_step`); any other step is refused.
 - Offscreen targets read back through rows padded to 256 bytes and copy only
   the unpadded rows into a buffer whose length is checked first.
 

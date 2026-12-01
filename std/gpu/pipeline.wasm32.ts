@@ -35,6 +35,11 @@ export const GPU_BLEND_NONE: i32 = 0
 /** A pipeline blends its colour over what is there by its alpha. */
 export const GPU_BLEND_ALPHA: i32 = 1
 
+/** A pipeline's vertex buffer advances once a vertex, the default. */
+export const GPU_STEP_VERTEX: i32 = 1
+/** A pipeline's vertex buffer advances once an instance: what `perInstance()` sets. */
+export const GPU_STEP_INSTANCE: i32 = 2
+
 /** The most vertex attributes a pipeline takes: the shim's NISHGFX_MAX_ATTRIBUTES. */
 export const GPU_MAX_ATTRIBUTES: i32 = 16
 
@@ -123,6 +128,8 @@ export class RenderPipelineBuilder {
   topology: i32
   /** The `GPU_BLEND_*` value it writes with. */
   blend: i32
+  /** The `GPU_STEP_*` value its vertex buffer advances by. */
+  step: i32
   /** @internal Each attribute's `GPU_VERTEX_*` format. */
   formats: i32[]
   /** @internal Each attribute's byte offset in a vertex. */
@@ -144,6 +151,7 @@ export class RenderPipelineBuilder {
     this.stride = stride
     this.topology = GPU_TOPOLOGY_TRIANGLES
     this.blend = GPU_BLEND_NONE
+    this.step = GPU_STEP_VERTEX
     this.formats = []
     this.offsets = []
     this.locations = []
@@ -160,6 +168,16 @@ export class RenderPipelineBuilder {
     this.formats.push(format)
     this.offsets.push(offset)
     this.locations.push(location)
+  }
+
+  /**
+   * Makes the vertex buffer advance once an instance rather than once a
+   * vertex: each instance reads the next record, and every vertex of that
+   * instance reads the same one. The vertex stage tells its vertices apart by
+   * `@builtin(vertex_index)`.
+   */
+  perInstance(): void {
+    this.step = GPU_STEP_INSTANCE
   }
 }
 
@@ -196,6 +214,9 @@ const builderProblem = (b: RenderPipelineBuilder): string => {
   }
   if (b.blend !== GPU_BLEND_NONE && b.blend !== GPU_BLEND_ALPHA) {
     return "a blend is a GPU_BLEND_* value"
+  }
+  if (b.step !== GPU_STEP_VERTEX && b.step !== GPU_STEP_INSTANCE) {
+    return "a step is a GPU_STEP_* value"
   }
   const n: i32 = toI32(b.formats.length)
   if (n > GPU_MAX_ATTRIBUTES || toI32(b.offsets.length) !== n || toI32(b.locations.length) !== n) {
@@ -252,7 +273,7 @@ export class RenderPipeline {
       words.push(loc)
     }
     // The page answers 0 for a device or shader of 0, and for an entry name,
-    // stride, topology, blend or attribute it would refuse.
+    // stride, topology, blend, step or attribute it would refuse.
     const d = gpu.device
     const s = shader.shader
     this.pipeline = gpuPipelineCreate(
@@ -264,6 +285,7 @@ export class RenderPipeline {
       toU32(b.stride),
       toU32(b.topology),
       toU32(b.blend),
+      toU32(b.step),
       words,
       0,
       toU32(words.length)
@@ -297,7 +319,7 @@ export class RenderPipeline {
  * @param shader the module its stages are in
  * @param b what it draws with
  * @returns the pipeline, or an Err for a lost device or a builder whose
- * entry names, stride, topology, blend or attributes are out of range
+ * entry names, stride, topology, blend, step or attributes are out of range
  */
 export const createRenderPipeline = (
   gpu: GpuContext,

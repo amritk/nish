@@ -8,11 +8,12 @@
  * short, an error message past 255 bytes and a drain into 8, 20 validation
  * errors into the 16-entry error ring, a 17th vertex attribute and bind group
  * entry, offscreen sizes of 0 and past 16384, 70 key presses into the 64-entry
- * event ring of a window on SDL's offscreen video driver, and a resize to a
- * negative width.
+ * event ring of a window on SDL's offscreen video driver, a resize to a
+ * negative width, a key repeat, a NaN place and a null read.
  */
 #include "nish-gfx.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -229,6 +230,10 @@ int main(void) {
     NishGfxPipelineDesc *blended = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
     if (blended == NULL) return fail("no pipeline builder");
     int blends = (nishgfx_pipeline_desc_blend(blended, 2) == -1) + (nishgfx_pipeline_desc_blend(blended, 1) == 0);
+    int steps = (nishgfx_pipeline_desc_step(blended, 0) == -1) + (nishgfx_pipeline_desc_step(blended, 3) == -1) +
+                (nishgfx_pipeline_desc_step(NULL, NISHGFX_STEP_INSTANCE) == -1) +
+                (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_INSTANCE) == 0) +
+                (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_VERTEX) == 0);
     nishgfx_pipeline_release(nishgfx_pipeline_create(dev, blended));
     NishGfxBindGroup *group = nishgfx_bind_group_new(dev, pipeline, 0);
     if (group == NULL) return fail("no bind group");
@@ -244,11 +249,12 @@ int main(void) {
     char skip[NISHGFX_ERROR_MESSAGE_MAX + 1];
     while (nishgfx_error_next(dev, skip, sizeof skip) != NISHGFX_ERROR_NONE) {
     }
-    if (blends != 2 || bound != 16 || !again || past != 3) {
-      fprintf(stderr, "triangle: blends %d, bound %d, again %d, past %d: not 2, 16, 1, 3\n", blends, bound, again, past);
+    if (blends != 2 || steps != 5 || bound != 16 || !again || past != 3) {
+      fprintf(stderr, "triangle: blends %d, steps %d, bound %d, again %d, past %d: not 2, 5, 16, 1, 3\n", blends, steps, bound,
+              again, past);
       return 1;
     }
-    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2 and blend 2 are refused, a group takes 16 bindings and refuses the 17th\n");
+    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 2 and steps 0 and 3 are refused, a group takes 16 bindings and refuses the 17th\n");
   }
 
   /* MapRead may only pair with CopyDst: each of these is a validation error. */
@@ -265,7 +271,8 @@ int main(void) {
   printf("triangle: error ring kept 16, dropped 4\n");
 
   /* SDL's offscreen video driver: a window with no display. 70 key presses
-   * reach a 64-entry ring, which keeps the first 64 and counts 6 dropped. */
+   * reach a 64-entry ring: a poll stops at the 64th and leaves the other 6
+   * in SDL's queue, so none is dropped and the next poll takes them. */
   SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
   NishGfxWindow *win = nishgfx_window_create("triangle", 64, 64);
   if (win == NULL) {
@@ -284,18 +291,57 @@ int main(void) {
     key.key.key = (SDL_Keycode)('a' + i % 26);
     if (!SDL_PushEvent(&key)) return fail("SDL refused a pushed key");
   }
-  nishgfx_events_poll(win);
+  uint32_t first_poll = nishgfx_events_poll(win);
   int keys = 0, ordered = 1;
   while (nishgfx_event_next(win, &ev) == NISHGFX_EVENT_KEY_DOWN) {
     if (ev.key != (uint32_t)('a' + keys % 26)) ordered = 0;
     keys++;
   }
+  uint32_t second_poll = nishgfx_events_poll(win);
+  int rest = 0;
+  while (nishgfx_event_next(win, &ev) == NISHGFX_EVENT_KEY_DOWN) {
+    if (ev.key != (uint32_t)('a' + (keys + rest) % 26)) ordered = 0;
+    rest++;
+  }
   unsigned lost = nishgfx_events_dropped(win) - before;
-  if (keys != NISHGFX_EVENT_RING || lost != 6 || !ordered) {
-    fprintf(stderr, "triangle: event ring kept %d (ordered %d) and dropped %u, not 64 and 6\n", keys, ordered, lost);
+  if (first_poll != 64 || keys != NISHGFX_EVENT_RING || second_poll != 6 || rest != 6 || lost != 0 || !ordered) {
+    fprintf(stderr,
+            "triangle: a full ring took %u then %u (read %d then %d, ordered %d) and dropped %u, not 64, 6 and 0\n",
+            first_poll, second_poll, keys, rest, ordered, lost);
     return 1;
   }
-  printf("triangle: event ring kept 64 in order, dropped 6\n");
+  printf("triangle: event ring took 64 in order, left 6 with SDL for the next poll, dropped 0\n");
+
+  /* A key SDL marks as a repeat reaches the ring with button 1, a first
+   * press with 0; a NaN place reads 0; a read into NULL is refused. */
+  {
+    SDL_Event in;
+    SDL_zero(in);
+    in.type = SDL_EVENT_KEY_DOWN;
+    in.key.key = (SDL_Keycode)'q';
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed key");
+    in.key.repeat = true;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed repeat");
+    SDL_zero(in);
+    in.type = SDL_EVENT_MOUSE_MOTION;
+    in.motion.x = NAN;
+    in.motion.y = NAN;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed motion");
+    nishgfx_events_poll(win);
+    int32_t words[NISHGFX_EVENT_WORDS];
+    int32_t pressed = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int first = pressed == NISHGFX_EVENT_KEY_DOWN && words[2] == 0;
+    int32_t repeated = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int again = repeated == NISHGFX_EVENT_KEY_DOWN && words[2] == 1;
+    int32_t moved = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int nan_zero = moved == NISHGFX_EVENT_MOUSE_MOVE && words[4] == 0 && words[5] == 0;
+    int32_t null_read = nishgfx_event_read(win, NULL, NISHGFX_EVENT_WORDS);
+    if (!first || !again || !nan_zero || null_read != -1) {
+      fprintf(stderr, "triangle: press %d repeat %d nan %d null read %d\n", first, again, nan_zero, null_read);
+      return 1;
+    }
+    printf("triangle: a repeat key reads button 1 and a press 0, a NaN place reads 0, a read into NULL is -1\n");
+  }
 
   /* A pixel size SDL reports below zero reaches the program as 0. */
   {
@@ -317,6 +363,71 @@ int main(void) {
       return 1;
     }
     printf("triangle: a resize to -5 x 7 reads 0 x 7\n");
+  }
+
+  /* Touch and gamepads from outside: a finger's id keeps its low 31 bits and
+   * its place is scaled to the window's 64 x 64 pixels; a pad button or axis
+   * from a joystick in no slot, an added pad that cannot be opened and a
+   * removed one in no slot queue nothing. nishgfx_event_read refuses 9 words and saturates a place past an
+   * int32 and masks a key's top bit. */
+  {
+    while (nishgfx_event_next(win, &ev) != NISHGFX_EVENT_NONE) {
+    }
+    SDL_Event in;
+    SDL_zero(in);
+    in.type = SDL_EVENT_FINGER_DOWN;
+    in.tfinger.fingerID = (SDL_FingerID)0x180000005ull;
+    in.tfinger.x = 0.5f;
+    in.tfinger.y = 0.25f;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed finger");
+    nishgfx_events_poll(win);
+    uint32_t kind = nishgfx_event_next(win, &ev);
+    int finger = kind == NISHGFX_EVENT_TOUCH_DOWN && ev.button == 5 && ev.x == 32.0f && ev.y == 16.0f;
+    int strays = 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    in.gbutton.which = (SDL_JoystickID)999;
+    in.gbutton.button = 0;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+    in.gaxis.which = (SDL_JoystickID)999;
+    in.gaxis.value = 100;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_ADDED;
+    in.gdevice.which = (SDL_JoystickID)999;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    SDL_zero(in);
+    in.type = SDL_EVENT_GAMEPAD_REMOVED;
+    in.gdevice.which = (SDL_JoystickID)999;
+    strays += SDL_PushEvent(&in) ? 1 : 0;
+    uint32_t queued = nishgfx_events_poll(win);
+    int32_t words[NISHGFX_EVENT_WORDS];
+    SDL_zero(in);
+    in.type = SDL_EVENT_MOUSE_MOTION;
+    in.motion.x = 1e10f;
+    in.motion.y = -1e10f;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed motion");
+    SDL_zero(in);
+    in.type = SDL_EVENT_KEY_DOWN;
+    in.key.key = (SDL_Keycode)0xffffffffu;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed key");
+    nishgfx_events_poll(win);
+    int32_t short_read = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS - 1);
+    int32_t moved = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int saturated = moved == NISHGFX_EVENT_MOUSE_MOVE && words[4] == INT32_MAX && words[5] == INT32_MIN;
+    int32_t keyed = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int masked = keyed == NISHGFX_EVENT_KEY_DOWN && words[1] == INT32_MAX;
+    if (!finger || strays != 4 || queued != 0 || short_read != -1 || !saturated || !masked) {
+      fprintf(stderr,
+              "triangle: finger %d (kind %u button %u at %g,%g), strays pushed %d queued %u, short read %d, "
+              "saturated %d, masked %d\n",
+              finger, kind, ev.button, (double)ev.x, (double)ev.y, strays, queued, short_read, saturated, masked);
+      return 1;
+    }
+    printf("triangle: finger 5 at 32,16; a stray pad button, axis, add and remove queue nothing; a 9-word read is refused, "
+           "a place past an int32 saturates and a key's top bit is masked\n");
   }
 
   /* The offscreen driver is none of wayland, x11 or cocoa, so there is no
