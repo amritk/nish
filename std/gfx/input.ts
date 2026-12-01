@@ -374,7 +374,7 @@ const gfxHoldRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32,
   }
   let at: i32 = -1
   for (let i: i32 = 0; i < n && i < GFX_UNRELEASED_MAX; i++) {
-    const base: i32 = 1 + 7 * i
+    const base: i32 = 7 * i + 1
     if (
       GFX_UNRELEASED[base] === type &&
       GFX_UNRELEASED[base + 1] === what &&
@@ -393,7 +393,7 @@ const gfxHoldRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32,
   if (at < 0 || at >= GFX_UNRELEASED_MAX) {
     return false
   }
-  const base: i32 = 1 + 7 * at
+  const base: i32 = 7 * at + 1
   GFX_UNRELEASED[base] = type
   GFX_UNRELEASED[base + 1] = what
   GFX_UNRELEASED[base + 2] = code
@@ -412,7 +412,7 @@ const gfxPushHeldReleases = (): void => {
   }
   let kept: i32 = 0
   for (let i: i32 = 0; i < n && i < GFX_UNRELEASED_MAX; i++) {
-    const base: i32 = 1 + 7 * i
+    const base: i32 = 7 * i + 1
     const type = GFX_UNRELEASED[base]
     const what = GFX_UNRELEASED[base + 1]
     const code = GFX_UNRELEASED[base + 2]
@@ -420,7 +420,7 @@ const gfxPushHeldReleases = (): void => {
     const x = GFX_UNRELEASED[base + 5]
     const y = GFX_UNRELEASED[base + 6]
     if (!gfxPushInput(type, what, code, modifiers, ACTION_RELEASE, x, y) && kept < GFX_UNRELEASED_MAX) {
-      const to: i32 = 1 + 7 * kept
+      const to: i32 = 7 * kept + 1
       GFX_UNRELEASED[to] = type
       GFX_UNRELEASED[to + 1] = what
       GFX_UNRELEASED[to + 2] = code
