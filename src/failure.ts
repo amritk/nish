@@ -1,0 +1,366 @@
+// WP67 S1: the checker's side of the `Error` base and the `Failure` core.
+//
+// Every call this file accepts is rewritten in place into a call of a template
+// of `std/failure.ts`, imported under a dotted local no declaration can take
+// (`Checker.importFailure`), and then checked as that call, as `xs.sort(f)`
+// becomes `sort(xs, f)` (`src/arrays.ts`). Nothing below lowers anything: the
+// templates are ordinary Nish, so the emitter, the escape pass and the
+// attribute pass see ordinary calls.
+//
+// - `new Error(m)` and `new Error(m, { cause })` call `newError(m, cause)`, or
+//   `newErrorText(m, cause)` for a string or enum cause, which becomes a link
+//   with its text as the message.
+// - `Failure.internal(c, m)` and `Failure.public(c, m)` call `failureNew`.
+// - `Failure.from(e, c, m)`, `e.wrap(c, m)` and `e.wrapPublic(c, m)` call
+//   `failureWrap`, or `failureWrapText` for a string or enum `e`.
+//
+// The arguments the templates take beyond the written ones, whether the
+// message is public and the call site, are nodes this file makes with an empty
+// span at the call's end: `--emit-ts` writes each of these calls from its own
+// arguments (`failureCallText`), never from the source span the new nodes do
+// not have.
+
+import { CheckContext } from "./context"
+import { checkExpression } from "./expressions"
+import { checkGenericCall } from "./generics"
+import { Node, NodeKind } from "./nodes"
+import { CheckedProgram, StructInfo } from "./program"
+import { coercesTo } from "./structs"
+import {
+  ERROR_NEW_LOCAL,
+  ERROR_TEXT_LOCAL,
+  FAILURE_NEW_LOCAL,
+  FAILURE_WRAP_LOCAL,
+  FAILURE_WRAP_TEXT_LOCAL,
+  FAILURE_SPECIFIER,
+} from "./std-modules"
+import { Scope } from "./symbols"
+import { T_ERROR, T_STRING } from "./types"
+
+/** What kind of error type a type is: not one, a string or enum, or an `Error` object. */
+export const ERROR_NONE: i32 = 0
+export const ERROR_TEXT: i32 = 1
+export const ERROR_OBJECT: i32 = 2
+
+/**
+ * The registry fragment of the one rule this stage adds (`src/codes.ts`): a
+ * cause or a `context` receiver whose type is not an error type.
+ */
+const NOT_ERROR_TYPE: string =
+  "is not an error type: an error is a `string`, an enum, `Error` or a class that `implements Error`"
+
+/** The `Error` interface this module was given by `std/failure.ts`, or `null` where it names its own `Error` or none. */
+export const failureError = (ctx: CheckContext): StructInfo | null => {
+  for (const imp of ctx.program.imports) {
+    if (imp.localName === "Error" && imp.specifier === FAILURE_SPECIFIER) {
+      return imp.struct
+    }
+  }
+  return null
+}
+
+/** Whether `Failure` in this module is `std/failure.ts`'s class template, unshadowed by a local of `scope`. */
+const namesFailure = (ctx: CheckContext, receiver: Node, scope: Scope): boolean => {
+  if (
+    ctx.program.isFailure() ||
+    receiver.kind !== NodeKind.Ident ||
+    receiver.text !== "Failure" ||
+    scope.lookup("Failure") !== null
+  ) {
+    return false
+  }
+  const template = ctx.program.structTemplate("Failure")
+  return template !== null && template.home.program.isFailure()
+}
+
+/** Whether the `new` at `expr` is `new Failure(...)` of `std/failure.ts`'s `Failure`, which is refused. */
+export const isNewFailure = (ctx: CheckContext, expr: Node, scope: Scope): boolean =>
+  namesFailure(ctx, expr.children[0], scope)
+
+/** The refusal of `new Failure(...)`: a head is built by a factory, which records its call site. */
+export const newFailureMessage = (): string =>
+  "`new Failure(...)` is not how a `Failure` is built: write `Failure.internal(code, message)`, `Failure.public(code, message)` or `Failure.from(e, code, message)`, which record the call site"
+
+/** Which kind of error type `type` is (`ERROR_TEXT`, `ERROR_OBJECT`), or `ERROR_NONE`. */
+export const errorKind = (ctx: CheckContext, type: i32): i32 => {
+  if (type === T_STRING || ctx.table.enumBase(type) >= 0) {
+    return ERROR_TEXT
+  }
+  const error = failureError(ctx)
+  if (error === null || !ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
+    return ERROR_NONE
+  }
+  return type === error.type || coercesTo(ctx, type, error.type) ? ERROR_OBJECT : ERROR_NONE
+}
+
+/** The refusal of a value of type `type` where an error is wanted; `what` names the place. */
+export const notErrorMessage = (ctx: CheckContext, what: string, type: i32): string =>
+  `${what} \`${ctx.table.typeName(type)}\` ${NOT_ERROR_TYPE}`
+
+/** A node of the call `at` that no source text spells: a `true`, `false`, `null` or string argument. */
+const madeNode = (program: CheckedProgram, at: Node, kind: NodeKind, text: string): Node =>
+  program.newNode(kind, at.end, at.end, text, none())
+
+const none = (): Node[] => []
+
+/**
+ * A string or enum error `cause` of type `type` as the text the templates
+ * take: a string as it is, an enum member as `String(cause)`.
+ */
+const textOf = (ctx: CheckContext, cause: Node, type: i32): Node => {
+  if (type === T_STRING) {
+    return cause
+  }
+  const program = ctx.program
+  const callee = program.newNode(NodeKind.Ident, cause.start, cause.start, "String", none())
+  const args = program.newNode(NodeKind.List, cause.start, cause.end, "", [cause])
+  return program.newNode(NodeKind.Call, cause.start, cause.end, "", [callee, args])
+}
+
+/** A failure's `location`: the module's path as a panic message names it, and the line and column of `at`. */
+export const siteOf = (ctx: CheckContext, at: Node): string => {
+  const source = ctx.program.source
+  return `${source.path}:${source.lineOf(at.start)}:${source.columnOf(at.start)}`
+}
+
+/** Whether the `new` at `expr` is `new Error(...)` of the `Error` this module was given. */
+export const isNewError = (ctx: CheckContext, expr: Node): boolean => {
+  const callee = expr.children[0]
+  if (callee.kind !== NodeKind.Ident || callee.text !== "Error") {
+    return false
+  }
+  return failureError(ctx) !== null
+}
+
+/**
+ * `new Error(message)` and `new Error(message, { cause })`, turned into the
+ * call `newError(message, cause)` or `newErrorText(message, cause)` in place.
+ */
+export const checkNewError = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
+  const callee = expr.children[0]
+  const args = expr.children[2]
+  if (expr.children[1].children.length > 0) {
+    return ctx.errorType(expr.children[1], "`new Error` takes no type arguments")
+  }
+  if (args.children.length === 0 || args.children.length > 2) {
+    return ctx.errorType(
+      expr,
+      "`new Error` takes a message and, optionally, `{ cause }`: write `new Error(message)` or `new Error(message, { cause: e })`"
+    )
+  }
+  const program = ctx.program
+  let cause = madeNode(program, expr, NodeKind.Null, "")
+  let local = ERROR_NEW_LOCAL
+  if (args.children.length === 2) {
+    const options = args.children[1]
+    if (
+      options.kind !== NodeKind.Object ||
+      options.children.length !== 1 ||
+      options.children[0].kind !== NodeKind.Property ||
+      options.children[0].text !== "cause"
+    ) {
+      return ctx.errorType(
+        options,
+        "`new Error`'s options are `{ cause }` alone: write `new Error(message, { cause: e })`"
+      )
+    }
+    cause = options.children[0].children[0]
+    const type = checkExpression(ctx, cause, scope, -1)
+    if (type === T_ERROR) {
+      return T_ERROR
+    }
+    const kind = errorKind(ctx, type)
+    if (kind === ERROR_NONE) {
+      return ctx.errorType(cause, notErrorMessage(ctx, "the cause", type))
+    }
+    if (kind === ERROR_TEXT) {
+      cause = textOf(ctx, cause, type)
+      local = ERROR_TEXT_LOCAL
+    }
+  }
+  const name = new Node(NodeKind.Ident, callee.start, callee.end)
+  name.id = callee.id
+  name.text = local
+  args.children = [args.children[0], cause]
+  program.grewNodes()
+  expr.kind = NodeKind.Call
+  expr.children = [name, args]
+  return callTemplate(ctx, expr, local, scope)
+}
+
+/** Check the rewritten `call` as a call of the function or template imported under `local`. */
+const callTemplate = (ctx: CheckContext, call: Node, local: string, scope: Scope): i32 => {
+  const template = ctx.template(local)
+  // `newError` is the one target that is not generic: an imported function,
+  // which the call's ordinary path binds by its local.
+  return template === null
+    ? checkExpression(ctx, call, scope, -1)
+    : checkGenericCall(ctx, call, template, scope)
+}
+
+/** Whether the `Failure` code argument `code`'s type is a string enum or `string`, refusing it if not. */
+const checkCode = (ctx: CheckContext, code: Node, scope: Scope): boolean => {
+  const type = checkExpression(ctx, code, scope, -1)
+  if (type === T_ERROR) {
+    return false
+  }
+  if (type !== T_STRING && ctx.table.enumStrings(type) === null) {
+    ctx.errorType(
+      code,
+      `A \`Failure\`'s code is a string enum member or a \`string\`, not \`${ctx.table.typeName(type)}\``
+    )
+    return false
+  }
+  return true
+}
+
+/**
+ * Whether `expr` is `Failure.internal(...)`, `Failure.public(...)` or
+ * `Failure.from(...)` of `std/failure.ts`'s `Failure`, which
+ * `checkFailureStatic` checks.
+ */
+export const isFailureStatic = (ctx: CheckContext, expr: Node, scope: Scope): boolean => {
+  const callee = expr.children[0]
+  return callee.kind === NodeKind.Member && namesFailure(ctx, callee.children[0], scope)
+}
+
+/** `Failure.internal(c, m)`, `Failure.public(c, m)` and `Failure.from(e, c, m)`, rewritten and checked. */
+export const checkFailureStatic = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
+  const access = expr.children[0]
+  const args = expr.children[1]
+  const method = access.text
+  if (method === "internal" || method === "public") {
+    if (args.children.length !== 2) {
+      return ctx.errorType(expr, `\`Failure.${method}\` takes a code and a message`)
+    }
+    if (!checkCode(ctx, args.children[0], scope)) {
+      return T_ERROR
+    }
+    return rewrite(
+      ctx,
+      expr,
+      access,
+      FAILURE_NEW_LOCAL,
+      [args.children[0], args.children[1]],
+      method === "public",
+      scope
+    )
+  }
+  if (method === "from") {
+    if (args.children.length !== 3) {
+      return ctx.errorType(expr, "`Failure.from` takes the error it wraps, a code and a message")
+    }
+    return wrapCall(ctx, expr, access, args.children[0], args.children[1], args.children[2], false, scope)
+  }
+  return ctx.errorType(
+    access,
+    `\`Failure\` has no static \`${method}\`: build one with \`Failure.internal\`, \`Failure.public\` or \`Failure.from\``
+  )
+}
+
+/**
+ * Whether `expr`, a method call on a value of type `receiver`, is
+ * `e.wrap(c, m)` or `e.wrapPublic(c, m)` on an error type with no method of
+ * that name of its own.
+ */
+export const isWrapCall = (ctx: CheckContext, expr: Node, receiver: i32): boolean => {
+  const access = expr.children[0]
+  if (access.text !== "wrap" && access.text !== "wrapPublic") {
+    return false
+  }
+  if (ctx.table.isStruct(receiver)) {
+    const info = ctx.program.struct(ctx.table.nameOf(receiver))
+    if (info !== null && (info.method(access.text) !== null || info.methodTemplate(access.text) !== null)) {
+      return false
+    }
+  }
+  return errorKind(ctx, receiver) !== ERROR_NONE
+}
+
+/** `e.wrap(c, m)` and `e.wrapPublic(c, m)`, rewritten and checked. */
+export const checkWrapCall = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
+  const access = expr.children[0]
+  const args = expr.children[1]
+  if (args.children.length !== 2) {
+    return ctx.errorType(expr, `\`${access.text}\` takes a code and a message`)
+  }
+  return wrapCall(
+    ctx,
+    expr,
+    access,
+    access.children[0],
+    args.children[0],
+    args.children[1],
+    access.text === "wrapPublic",
+    scope
+  )
+}
+
+/** A new head with code `code` and message `message` whose cause is `cause`. */
+const wrapCall = (
+  ctx: CheckContext,
+  expr: Node,
+  access: Node,
+  cause: Node,
+  code: Node,
+  message: Node,
+  shown: boolean,
+  scope: Scope
+): i32 => {
+  const type = checkExpression(ctx, cause, scope, -1)
+  if (type === T_ERROR) {
+    return T_ERROR
+  }
+  const kind = errorKind(ctx, type)
+  if (kind === ERROR_NONE) {
+    return ctx.errorType(cause, notErrorMessage(ctx, "the cause", type))
+  }
+  if (!checkCode(ctx, code, scope)) {
+    return T_ERROR
+  }
+  const text = kind === ERROR_TEXT
+  return rewrite(
+    ctx,
+    expr,
+    access,
+    text ? FAILURE_WRAP_TEXT_LOCAL : FAILURE_WRAP_LOCAL,
+    [text ? textOf(ctx, cause, type) : cause, code, message],
+    shown,
+    scope
+  )
+}
+
+/**
+ * `expr` rewritten in place into the call of the template under `local` with
+ * `written`, then whether the message is public and the call site.
+ */
+const rewrite = (
+  ctx: CheckContext,
+  expr: Node,
+  access: Node,
+  local: string,
+  written: Node[],
+  shown: boolean,
+  scope: Scope
+): i32 => {
+  const program = ctx.program
+  const name = new Node(NodeKind.Ident, access.start, access.end)
+  name.id = access.id
+  name.text = local
+  const args = expr.children[1]
+  const moved: Node[] = []
+  for (const arg of written) {
+    moved.push(arg)
+  }
+  moved.push(madeNode(program, expr, shown ? NodeKind.True : NodeKind.False, ""))
+  moved.push(madeNode(program, expr, NodeKind.String, siteOf(ctx, expr)))
+  program.grewNodes()
+  // The arguments may now begin with the receiver, so their span does too
+  // (`checkAsTemplateCall` in `src/arrays.ts`).
+  if (written.length > 0 && written[0].start < args.start) {
+    args.start = written[0].start
+  }
+  args.children = moved
+  expr.children[0] = name
+  return callTemplate(ctx, expr, local, scope)
+}

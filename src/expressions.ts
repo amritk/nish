@@ -104,6 +104,7 @@ import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from
 import { coercesTo } from "./structs"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
 import { simdCompareMessage, simdImportMessage } from "./simd"
+import { checkFailureStatic, isFailureStatic } from "./failure"
 import { Local, NARROWED_NONE, STORAGE_LOCAL, STORAGE_PARAM, Scope, sourceLocal } from "./symbols"
 import {
   intBits,
@@ -4195,6 +4196,9 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
     const promised = promiseMethodMessage(ctx, callee, scope)
     if (promised !== "") {
       return ctx.errorType(expr, promised)
+    }
+    if (isFailureStatic(ctx, expr, scope)) {
+      return checkFailureStatic(ctx, expr, scope) // WP67: `Failure.public(code, message)`
     }
     // `value.method(...)` dispatches on the receiver's type; `console.log(...)`
     // is a dotted builtin, told apart by whether the receiver is a value.

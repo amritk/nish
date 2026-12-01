@@ -559,7 +559,7 @@ export class Checker {
       }
     }
     this.importFailureCall(ERROR_NEW_LOCAL, "newError")
-    this.importFailureCall(ERROR_TEXT_LOCAL, "textError")
+    this.importFailureCall(ERROR_TEXT_LOCAL, "newErrorText")
     this.importFailureCall(FAILURE_NEW_LOCAL, "failureNew")
     this.importFailureCall(FAILURE_WRAP_LOCAL, "failureWrap")
     this.importFailureCall(FAILURE_WRAP_TEXT_LOCAL, "failureWrapText")

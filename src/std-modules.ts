@@ -132,7 +132,7 @@ export const FAILURE_SPECIFIER: string = "nish/failure"
 
 /** The local `new Error(...)` is checked as a call to: `std/failure.ts`'s `newError`. */
 export const ERROR_NEW_LOCAL: string = "Error.new"
-/** `textError`, the `Error` link a string or enum cause becomes. */
+/** `newErrorText`: `new Error(message, { cause })` with a string or enum cause. */
 export const ERROR_TEXT_LOCAL: string = "Error.text"
 /** `failureNew`: `Failure.internal(...)` and `Failure.public(...)`. */
 export const FAILURE_NEW_LOCAL: string = "Failure.new"
