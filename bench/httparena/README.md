@@ -40,6 +40,13 @@ that the server chose `http/1.1` and an AEAD suite, sent exactly that
 certificate and signed with `rsa_pss_rsae_sha256` under its key, and then
 `/json/:count` and byte-exact `POST /echo` answers for chunked 10 KB and
 100 KB bodies, a 1 KB `Content-Length` body and an empty one.
+On 8443, under the same RSA-2048 leaf, it checks that HTTP/2 over TLS settles
+on ALPN `h2` with that certificate and an RSA signature and answers
+`/baseline2?a=19&b=23` with 200 `42`. It also checks that an HTTP/1.1 answer
+carries `alt-svc` naming that port, and that a QUIC client offering `h3`
+verifies the server's CertificateVerify under the RSA key and gets
+`/baseline2` with random operands back as 200 and their sum. Started with no
+certificate, the server listens for neither and advertises no HTTP/3.
 On 8080's `/ws` it checks the upgrade's 101 and `Sec-WebSocket-Accept` for
 RFC 6455's sample key, a text echo, 256 bytes echoed as binary, 16 messages
 sent in one write and echoed in order, a 40,000-byte message echoed in frames
