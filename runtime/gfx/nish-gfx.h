@@ -853,6 +853,21 @@ NishGfxView *nishgfx_offscreen_view(NishGfxOffscreen *offscreen);
  */
 int32_t nishgfx_offscreen_read(NishGfxOffscreen *offscreen, void *dst, size_t cap);
 
+/* ---- adapter name ------------------------------------------------------ */
+
+/**
+ * Copy the adapter's name, the device name wgpu reports (its description when
+ * the device name is empty), into out as NUL-terminated UTF-8. A name longer
+ * than cap - 1 bytes is cut to cap - 1.
+ *
+ * @param adapter the adapter to name
+ * @param out the buffer the name is copied into
+ * @param cap the bytes out holds
+ * @returns the name's bytes copied, not counting the NUL; -1 (out untouched)
+ *   when adapter or out is null, cap is 0, or wgpu answers no information
+ */
+int32_t nishgfx_adapter_name(NishGfxAdapter *adapter, void *out, size_t cap);
+
 #ifdef __cplusplus
 }
 #endif

@@ -117,6 +117,7 @@ import {
   nishgfx_surface_acquire,
   nishgfx_surface_present,
   nishgfx_surface_present_mode,
+  nishgfx_adapter_name,
   nishgfx_texture_write,
   nishgfx_window_set_fullscreen,
 } from "nish/gpu/sys"
@@ -189,6 +190,69 @@ const GFX_CPU = new Float64Array(1)
  * @returns the milliseconds, 0 before the first frame
  */
 export const frameCpuMs = (): f64 => GFX_CPU[0]
+
+// Non-zero once a hook called stopApp: the loop ends after the turn it is in.
+const GFX_STOP = new Float64Array(1)
+
+/**
+ * Ends the running loop after the frame being drawn: that frame is recorded
+ * and presented, then `runApp` returns 0, as it does when the window closes.
+ * A hook calls it, for a game's own quit key or a timed benchmark.
+ */
+export const stopApp = (): void => {
+  GFX_STOP[0] = 1.0
+}
+
+// What the loop last set as its App's scale, presentMode and refreshHz, at
+// the statements that set them, so a hook that holds no App reads the same.
+const GFX_STATUS = new Float64Array(3)
+const GFX_STATUS_SCALE: i32 = 0
+const GFX_STATUS_PRESENT: i32 = 1
+const GFX_STATUS_REFRESH: i32 = 2
+// The bytes of the adapter's name the shim may fill, its NUL included.
+const GFX_ADAPTER_BYTES: i32 = 256
+// The adapter's name, which adapterName copies out, and its length.
+const GFX_ADAPTER = new Int32Array(256)
+const GFX_ADAPTER_LENGTH = new Int32Array(1)
+
+/**
+ * The scale the last frame was drawn at, as `App.scale` holds it: 1 without
+ * dynamic resolution and before the first frame.
+ *
+ * @returns the scale, from `App.minScale` to `App.maxScale`
+ */
+export const frameScale = (): f64 => (GFX_STATUS[GFX_STATUS_SCALE] > 0.0 ? GFX_STATUS[GFX_STATUS_SCALE] : 1.0)
+
+/**
+ * How the running window presents, as `App.presentMode` holds it.
+ *
+ * @returns a `GFX_PRESENT_*` mode, or 0 offscreen and before `runApp` opens the window
+ */
+export const framePresentMode = (): i32 => toI32(GFX_STATUS[GFX_STATUS_PRESENT])
+
+/**
+ * The refresh rate of the window's display, as `App.refreshHz` holds it.
+ *
+ * @returns the rate in hertz, or 0 offscreen and where the display reports none
+ */
+export const frameRefreshHz = (): f64 => GFX_STATUS[GFX_STATUS_REFRESH]
+
+/**
+ * Copies the name of the GPU adapter `runApp` opened, the bytes of
+ * `App.adapter`, into `out`. A name longer than `out` is cut to its length.
+ *
+ * @param out the bytes the name is copied into, from index 0
+ * @returns the bytes copied: 0 before `runApp` opens the GPU
+ */
+export const adapterName = (out: u8[]): i32 => {
+  const length: i32 = GFX_ADAPTER_LENGTH[0]
+  let n: i32 = 0
+  for (let i: i32 = 0; i < GFX_ADAPTER_BYTES && i < toI32(GFX_ADAPTER.length) && i < toI32(out.length) && i < length; i++) {
+    out[i] = toU8(GFX_ADAPTER[i])
+    n = i + 1
+  }
+  return n
+}
 
 // The side of the atlas texture every added texture is packed into, row
 // after row: GFX_MAX_TEXELS is its area.
@@ -442,6 +506,8 @@ export class App {
    * is 0. 0 offscreen and where the display reports no rate.
    */
   refreshHz: f64
+  /** The name of the GPU adapter `runApp` opened: "" until it opens one. */
+  adapter: string
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -469,6 +535,7 @@ export class App {
     this.sceneResizes = 0
     this.presentMode = 0
     this.refreshHz = 0.0
+    this.adapter = ""
     this.frames = 0
     this.fakeFrameMs = 0.0
     this.pixels = []
@@ -573,11 +640,30 @@ export const runApp = (app: App): i32 => {
  */
 const gfxTakeRefresh = (app: App, controller: ScaleController, millihz: u32): void => {
   app.refreshHz = toF64(millihz) / 1000.0
+  GFX_STATUS[GFX_STATUS_REFRESH] = app.refreshHz
   controller.setRefresh(gfxScaleRefreshHz(millihz))
+}
+
+/** Records the name of `gpu`'s adapter as `app.adapter` and in `GFX_ADAPTER`. */
+const gfxTakeAdapter = (app: App, native: GfxNative, gpu: GpuContext): void => {
+  const name = new Array<u8>(GFX_ADAPTER_BYTES)
+  const n = native.adapterName(gpu, name)
+  let copied: i32 = 0
+  for (let i: i32 = 0; i < GFX_ADAPTER_BYTES && i < toI32(GFX_ADAPTER.length) && i < toI32(name.length) && i < n; i++) {
+    GFX_ADAPTER[i] = toI32(name[i])
+    copied = i + 1
+  }
+  GFX_ADAPTER_LENGTH[0] = copied
+  app.adapter = gfxMessageOf(name)
 }
 
 /** Opens the GPU for `app` and runs its loop. */
 const gfxRun = (app: App): Result<i32, GpuError> => {
+  GFX_STOP[0] = 0.0
+  GFX_STATUS[GFX_STATUS_SCALE] = app.scale
+  GFX_STATUS[GFX_STATUS_PRESENT] = toF64(app.presentMode)
+  GFX_STATUS[GFX_STATUS_REFRESH] = app.refreshHz
+  GFX_ADAPTER_LENGTH[0] = 0
   const width = app.width < 1 ? toI32(1) : app.width
   const height = app.height < 1 ? toI32(1) : app.height
   using gpu = (
@@ -593,7 +679,9 @@ const gfxRun = (app: App): Result<i32, GpuError> => {
     return Ok(toI32(1))
   }
   const native = new GfxNative()
+  gfxTakeAdapter(app, native, gpu)
   app.presentMode = native.presentMode(gpu)
+  GFX_STATUS[GFX_STATUS_PRESENT] = toF64(app.presentMode)
   if (app.fullscreen) {
     native.fullscreen(gpu)
   }
@@ -762,6 +850,7 @@ const gfxLoop = (
         const sy: f64 =
           scaled && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
         app.scale = scaled ? controller.scale : 1.0
+        GFX_STATUS[GFX_STATUS_SCALE] = app.scale
         gfxFillCamera(view, sx, sy)
         const viewed = native.writeF32(gpu, cameraBuffer, toI32(0), view)
         if (viewed !== null) {
@@ -840,6 +929,11 @@ const gfxLoop = (
       // back is drawn on the next one, against the target at the new size.
       if (!stale && turn < GFX_MAX_COUNT) {
         turn = turn + 1
+      }
+      // A hook's stopApp ends the loop here, after the turn's frame was
+      // presented, so no encoder is left half recorded.
+      if (GFX_STOP[0] !== 0.0) {
+        running = false
       }
     }
   }
@@ -1116,6 +1210,22 @@ class GfxNative {
     }
     const mode = nishgfx_surface_present_mode(s)
     return mode <= toU32(GFX_PRESENT_MAILBOX) ? toI32(mode) : toI32(0)
+  }
+
+  /**
+   * Copies the name of `gpu`'s adapter into `out`, NUL-terminated.
+   *
+   * @param gpu the context
+   * @param out the bytes the name is copied into
+   * @returns the name's bytes, or 0 when there is no adapter or it answers none
+   */
+  adapterName(gpu: GpuContext, out: u8[]): i32 {
+    const a = gpu.adapter
+    if (a === null || out.length < 1) {
+      return 0
+    }
+    const n = nishgfx_adapter_name(a, out, toU64(out.length))
+    return n < 0 ? toI32(0) : n
   }
 
   /**

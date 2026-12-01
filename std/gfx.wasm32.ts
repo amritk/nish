@@ -58,6 +58,46 @@ export const GFX_PRESENT_MAILBOX: i32 = 4
  */
 export const frameCpuMs = (): f64 => 0.0
 
+/**
+ * The scale the last frame was drawn at: the page always draws at the
+ * canvas's size, so in the browser it is always 1, as `App.scale` is.
+ *
+ * @returns 1
+ */
+export const frameScale = (): f64 => 1.0
+
+/**
+ * How the window presents: the canvas presents itself, so in the browser it
+ * is always 0, as `App.presentMode` is.
+ *
+ * @returns 0
+ */
+export const framePresentMode = (): i32 => 0
+
+/**
+ * The display's refresh rate: the page reports none, so in the browser it is
+ * always 0, as `App.refreshHz` is.
+ *
+ * @returns 0
+ */
+export const frameRefreshHz = (): f64 => 0.0
+
+/**
+ * Copies the GPU adapter's name into `out`: the page names none, so in the
+ * browser it copies nothing, as `App.adapter` is "".
+ *
+ * @param out the bytes the name would be copied into
+ * @returns 0
+ */
+export const adapterName = (out: u8[]): i32 => 0
+
+/**
+ * Ends the running loop natively. The page runs the browser's loop and has
+ * no way in from here, so in the browser it does nothing and the page keeps
+ * drawing.
+ */
+export const stopApp = (): void => {}
+
 // Where a counter the loop keeps stops: it saturates rather than wraps.
 const GFX_MAX_COUNT: i32 = 2147483647
 
@@ -122,6 +162,8 @@ export class App {
   presentMode: i32
   /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
   refreshHz: f64
+  /** The name of the GPU adapter: always "" in the browser, where the page names none. */
+  adapter: string
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -155,6 +197,7 @@ export class App {
     this.sceneResizes = 0
     this.presentMode = 0
     this.refreshHz = 0.0
+    this.adapter = ""
   }
 }
 

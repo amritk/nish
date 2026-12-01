@@ -32,6 +32,18 @@ export const step = (): void => {
  */
 export const draw = (alpha: f64): void => {
   const batch = new SpriteBatch(new Camera2D(toF64(SIZE), toF64(SIZE)))
+  drawInto(batch, alpha)
+  batch.end()
+}
+
+/**
+ * Draws the scene into `batch`, which the caller ends: what `draw` draws, for
+ * a caller that draws more over it, as examples/gfx/sprites.ts's HUD does.
+ *
+ * @param batch the frame's batch, its camera `SIZE` units square
+ * @param alpha how far the frame lies past the last step
+ */
+export const drawInto = (batch: SpriteBatch, alpha: f64): void => {
   batch.clear(NONE, NONE, DARK)
   batch.rect(NONE, NONE, TILE, TILE, FULL, FULL, FULL, FULL)
   const atlas = new TextureAtlas(toI32(STATE[ATLAS]), 2, 1)
@@ -63,7 +75,6 @@ export const draw = (alpha: f64): void => {
     c.b = 1.0
     batch.draw(c)
   }
-  batch.end()
 }
 
 /** Adds the atlas's texture, red then green: call it once before `runApp`. */

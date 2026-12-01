@@ -1496,3 +1496,26 @@ int32_t nishgfx_offscreen_read(NishGfxOffscreen *o, void *dst, size_t cap) {
   wgpuBufferUnmap(o->readback);
   return 0;
 }
+
+/* ---- adapter name ------------------------------------------------------ */
+
+static size_t view_length(WGPUStringView v) {
+  if (v.data == NULL) return 0;
+  return v.length == WGPU_STRLEN ? strlen(v.data) : v.length;
+}
+
+int32_t nishgfx_adapter_name(NishGfxAdapter *a, void *out, size_t cap) {
+  if (a == NULL || out == NULL || cap == 0) return -1;
+  WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
+  if (wgpuAdapterGetInfo(a->adapter, &info) != WGPUStatus_Success) return -1;
+  WGPUStringView name = info.device;
+  if (view_length(name) == 0) name = info.description;
+  size_t len = view_length(name);
+  /* At most cap - 1 bytes and the NUL, so the copy ends inside out. */
+  if (len > cap - 1) len = cap - 1;
+  if (len > INT32_MAX) len = INT32_MAX;
+  if (len > 0) memcpy(out, name.data, len);
+  ((char *)out)[len] = '\0';
+  wgpuAdapterInfoFreeMembers(info);
+  return (int32_t)len;
+}
