@@ -11,9 +11,11 @@
  *
  *     // Both come from the kernel's CSPRNG; a predictable key or serial is the caller's bug.
  *     // A wasm32 program is handed them instead, and passes them in as they are passed here.
- *     const priv: Secret<u8[]> = x509DrawP256Key();
- *     const der: u8[] | null = x509MintSelfSigned(priv, "localhost", toI64(Date.now()), 14, x509DrawSerial());
- *     wipe(priv);
+ *     // Each answers null when the source fails; that is no key and no certificate.
+ *     const priv: Secret<u8[]> | null = x509DrawP256Key();
+ *     const serial: u8[] | null = x509DrawSerial();
+ *     const der: u8[] | null = priv === null || serial === null ? null : x509MintSelfSigned(priv, "localhost", toI64(Date.now()), 14, serial);
+ *     if (priv !== null) wipe(priv);
  *     // x509CertificateHash(der) is what serverCertificateHashes names;
  *     // derToPem(der, "CERTIFICATE") is the file a TLS stack loads.
  *
@@ -77,7 +79,7 @@
  *  docs/security/crypto-x509.md). The key, the serial and the time are
  *  parameters so the golden certificate is deterministic; a caller passes
  *  `Date.now()` and, for the key and the serial, bytes from
- *  `crypto.getRandomValues`. This module does not draw them itself, because a
+ *  `crypto.tryGetRandomValues`. This module does not draw them itself, because a
  *  call to the operating system would stop it compiling for wasm32;
  *  `nish/crypto/x509-random`, which this module does not import, draws both for
  *  a native program (X509-6).

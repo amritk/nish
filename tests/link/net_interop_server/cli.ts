@@ -119,17 +119,25 @@ const run = (args: ServeArgs, chain: u8[][], key: Secret<u8[]>): i32 => {
   console.log(server.ports());
   console.log(`sha256 ${hash}`);
   server.h2.enableTickets();
-  let current: Secret<u8[]> = tlsTicketKeyDraw(server.h2.currentInfo, monotonicNanos());
+  const first: Secret<u8[]> | null = tlsTicketKeyDraw(server.h2.currentInfo, monotonicNanos());
+  if (first === null) {
+    console.log("ticket key: the operating system gave no randomness");
+    return 1;
+  }
+  let current: Secret<u8[]> = first;
   server.h2.previousInfo.copyFrom(server.h2.currentInfo);
   let previous: Secret<u8[]> | null = null;
   while (!server.stopped) {
     const now: i64 = monotonicNanos();
     if (tlsTicketKeyDue(server.h2.currentInfo, now)) {
-      if (previous !== null) {
-        wipe(previous);
+      const next: Secret<u8[]> | null = server.h2.rotateTickets(now);
+      if (next !== null) {
+        if (previous !== null) {
+          wipe(previous);
+        }
+        previous = current;
+        current = next;
       }
-      previous = current;
-      current = server.h2.rotateTickets(now);
     }
     if (previous === null) {
       server.step(toI32(1000), key, current, current);

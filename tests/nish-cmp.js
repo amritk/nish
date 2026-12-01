@@ -1539,6 +1539,26 @@ const s1bHeld = () => [
     why: "the program proves its copyBytes range and imports nish/compress/gzip, whose own copyBytes calls nothing proves; the candidate holds the contract per call and compiles it, and the reference, whose one unproven call takes the contract from every caller, refuses it",
   },
 ]
+/** The changelog words of entropy-result's TLS, x509, DNS and fetch stage, whose callers answer a failed draw. */
+const ROUTES_TLS_CLIENTS = "a failure route for a failed entropy draw"
+const routesTlsClients = () =>
+  ["tests/link/net_http_direct_strict/main.ts", "tests/link/net_quic_reset_token_window/main.ts"]
+    .map((program) => ({
+      program,
+      file: "tls.ll",
+      changelog: ROUTES_TLS_CLIENTS,
+      why: "TlsRecordServer.issue draws its ticket age-add with crypto.tryGetRandomValues before it seals and answers false when the draw fails, so tls.ll declares nish_random_try_fill in place of nish_random_fill and gains the branch",
+    }))
+    .concat(
+      ["tests/link/std_dns/main.ts", "tests/link/std_dns_caps/main.ts", "tests/link/std_dns_soak/main.ts"].map(
+        (program) => ({
+          program,
+          file: "main.h",
+          changelog: ROUTES_TLS_CLIENTS,
+          why: "DnsClient gains the `idDrawn` flag that records whether its query id draw succeeded, so the header laying it out has one more field and renumbers the ones after it",
+        })
+      )
+    )
 /** The changelog words of examples-strict S8b, whose Http3Server counts the Initials a failed entropy draw drops. */
 const S8B_ENTROPY = "draw HTTP/3 and WebTransport entropy with crypto.tryGetRandomValues"
 const s8bEntropy = () =>
@@ -16616,6 +16636,7 @@ const DECLARED = [
   ...s1Contracts(),
   ...s1bHeld(),
   ...s8bEntropy(),
+  ...routesTlsClients(),
   ...misusePanic(),
   ...gzipWindow(),
   ...cliArgsMisuse(),
