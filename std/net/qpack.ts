@@ -63,12 +63,18 @@
  * stops there, nothing is kept, and the next section decodes normally. HTTP/3
  * answers it with a 431, not by closing the connection.
  *
+ * A window outside its buffer, passed to `decode`, `receiveEncoderStream`,
+ * `encodeField` or `receiveDecoderStream`, answers `QPACK_BAD_WINDOW`: the
+ * caller's mistake rather than the peer's, so nothing is read, nothing is
+ * written, and nothing sticks.
+ *
  * **Byte windows, and nothing allocated per section.** Names and values go in
  * as windows `(buf, off, len)` and come out as windows into the decoder's own
  * `bytes`, which holds every name and value of the last section back to back.
  * The decoder's arrays are emptied with `pop`, which keeps their storage, so a
  * connection's decoder stops allocating once it has seen its largest section
- * (WP34 N9). A window outside its buffer is the program's mistake and panics.
+ * (WP34 N9). A window outside its buffer is the program's mistake and answers
+ * `QPACK_BAD_WINDOW`.
  *
  * The Huffman code is RFC 7541 Appendix B's, which §4.1.2 uses unmodified, and
  * comes from `nish/net/hpack` rather than a copy. The integers are this
@@ -95,6 +101,13 @@ export const QPACK_OK: i64 = 0
  * and not fatal: HTTP/3 answers the request with a 431.
  */
 export const QPACK_SECTION_TOO_LARGE: i64 = -1
+
+/**
+ * A window outside its buffer: the caller's mistake, not the peer's. Negative because it is not
+ * one of the RFC's codes; nothing was read, and it does not stick, so the next call with a good
+ * window works.
+ */
+export const QPACK_BAD_WINDOW: i64 = -2
 
 /** The decoder could not interpret a field section (§6). */
 export const QPACK_DECOMPRESSION_FAILED: i64 = 0x0200
@@ -516,18 +529,7 @@ const qpackStaticValue = (index: i32): string => {
       return ""
   }
 }
-/**
- * Panics unless `buf[off, off + len)` lies inside `buf`. In the window contract's shape
- * (`src/window-contract.ts`), so a caller that proved the window has proved this.
- */
-const qpackCheckWindow = (where: string, buf: u8[], off: i32, len: i32): void => {
-  const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(`${where}: the window [${off}, ${off} + ${len}) is outside a buffer of ${size} bytes`)
-  }
-}
-
-/** Whether `buf[off, off + len)` lies inside `buf`: the test `qpackCheckWindow` panics on. */
+/** Whether `buf[off, off + len)` lies inside `buf`: anything else answers `QPACK_BAD_WINDOW`. */
 const qpackWindowFits = (buf: u8[], off: i32, len: i32): boolean => {
   const size: i32 = toI32(buf.length)
   return off >= 0 && len >= 0 && off <= size && len <= size - off
@@ -920,14 +922,19 @@ export class QpackDecoder {
    * @param section The buffer holding the section; only read, and its names and values are
    *   copied into `bytes`, so it may be reused once the call returns.
    * @param off Where the section starts in `section`.
-   * @param len How many bytes the section has; a window outside `section` panics.
+   * @param len How many bytes the section has.
    * @returns `QPACK_OK` with `count` fields; `QPACK_SECTION_TOO_LARGE`, which does not stick;
+   *   `QPACK_BAD_WINDOW`, without reading anything, for a window outside `section`;
    *   QPACK_DECOMPRESSION_FAILED, which sticks; or, without reading anything, the
    *   QPACK_DECOMPRESSION_FAILED or QPACK_ENCODER_STREAM_ERROR an earlier call met.
    */
   decode(section: u8[], off: i32, len: i32): i64 {
-    qpackCheckWindow("QpackDecoder.decode", section, off, len)
     this.clear()
+    // A window outside `section` is the caller's mistake, answered rather than read
+    // short; spelled inline so the prover keeps `off + len <= section.length`.
+    if (off < 0 || len < 0 || off > toI32(section.length) || len > toI32(section.length) - off) {
+      return QPACK_BAD_WINDOW
+    }
     if (this.failed !== QPACK_OK) {
       return this.failed
     }
@@ -953,13 +960,18 @@ export class QpackDecoder {
    * already say which instruction it begins, and none of them can be valid.
    * @param buf The bytes the encoder stream carried; only read, nothing is kept.
    * @param off Where they start in `buf`.
-   * @param len How many there are; zero is accepted, and a window outside `buf` panics.
+   * @param len How many there are; zero is accepted, and a window outside `buf` answers
+   *   `QPACK_BAD_WINDOW` without reading anything.
    * @returns `QPACK_OK` when every byte was a Set Dynamic Table Capacity 0; QPACK_ENCODER_STREAM_ERROR,
    *   which sticks, at the first byte that is not; or, without reading anything, the
    *   QPACK_DECOMPRESSION_FAILED or QPACK_ENCODER_STREAM_ERROR an earlier call met.
    */
   receiveEncoderStream(buf: u8[], off: i32, len: i32): i64 {
-    qpackCheckWindow("QpackDecoder.receiveEncoderStream", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than read
+    // short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return QPACK_BAD_WINDOW
+    }
     if (this.failed !== QPACK_OK) {
       return this.failed
     }
@@ -1225,7 +1237,7 @@ export class QpackEncoder {
    * when the static table holds it, so that an intermediary re-encoding it
    * keeps it out of every dynamic table downstream (§4.5.4, §7.1.3).
    *
-   * A window outside its buffer panics.
+   * A window outside its buffer answers `QPACK_BAD_WINDOW` and writes nothing.
    * @param out The buffer the section is being written to; the field line goes after what it holds.
    * @param name The buffer holding the name; only read. It matches a static entry only byte for
    *   byte, so it should already be lowercase (RFC 9114 §4.2).
@@ -1236,6 +1248,8 @@ export class QpackEncoder {
    * @param valueLen How many bytes the value has.
    * @param neverIndexed Whether to send the field as a literal with the N bit set.
    * @param huffman Whether a string may be Huffman-coded; it is only when that is shorter.
+   * @returns `QPACK_OK` once the field line is in `out`, or `QPACK_BAD_WINDOW`, with nothing
+   *   written, for a name or value window outside its buffer.
    */
   encodeField(
     out: u8[],
@@ -1247,15 +1261,17 @@ export class QpackEncoder {
     valueLen: i32,
     neverIndexed: boolean,
     huffman: boolean
-  ): void {
-    qpackCheckWindow("QpackEncoder.encodeField", name, nameOff, nameLen)
-    qpackCheckWindow("QpackEncoder.encodeField", value, valueOff, valueLen)
+  ): i64 {
+    if (!qpackWindowFits(name, nameOff, nameLen) || !qpackWindowFits(value, valueOff, valueLen)) {
+      return QPACK_BAD_WINDOW
+    }
     this.encodeLine(out, name, nameOff, nameLen, value, valueOff, valueLen, neverIndexed, huffman)
+    return QPACK_OK
   }
 
   /**
    * `encodeField` for a field whose name and value are each a whole array,
-   * which has no window to check and so cannot panic.
+   * which has no window to check and so cannot answer `QPACK_BAD_WINDOW`.
    * @param out The buffer the section is being written to; the field line goes after what it holds.
    * @param name The name, all of it; only read, and lowercase to match a static entry.
    * @param value The value, all of it; only read.
@@ -1335,14 +1351,19 @@ export class QpackEncoder {
    * acknowledging and inserted nothing to count.
    * @param buf The bytes the decoder stream carried; only read, nothing is kept.
    * @param off Where they start in `buf`.
-   * @param len How many there are; zero is accepted, and a window outside `buf` panics.
+   * @param len How many there are; zero is accepted, and a window outside `buf` answers
+   *   `QPACK_BAD_WINDOW` without reading anything.
    * @returns `QPACK_OK` when every byte belonged to a Stream Cancellation, finished or not;
    *   QPACK_DECODER_STREAM_ERROR, which sticks, for a Section Acknowledgment, an Insert Count
    *   Increment, a stream ID past 2^62 - 1, or one whose encoding runs past ten bytes; or that
    *   same error again, without reading anything, once an earlier call met it.
    */
   receiveDecoderStream(buf: u8[], off: i32, len: i32): i64 {
-    qpackCheckWindow("QpackEncoder.receiveDecoderStream", buf, off, len)
+    // A window outside `buf` is the caller's mistake, answered rather than read
+    // short; spelled inline so the prover keeps `off + len <= buf.length`.
+    if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+      return QPACK_BAD_WINDOW
+    }
     if (this.failed !== QPACK_OK) {
       return this.failed
     }

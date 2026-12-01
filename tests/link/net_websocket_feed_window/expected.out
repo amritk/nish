@@ -1,1 +1,2 @@
 feeding 3 bytes of a 2-byte array
+next: WS_ERROR, close code 1011
