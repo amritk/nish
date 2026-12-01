@@ -40,7 +40,6 @@ stages:
     title: WP71 S2a — json-tls and 8gbit, HTTP/1.1 over TLS on port 8081, after WP39 G7's TLS on the façade and RSA certificates
     goal: The entry serves json-tls and 8gbit on port 8081 through the façade's HTTP/1.1-over-TLS listener and passes validate.sh for both.
     verification: node tests/run.js httparena_entry passes with the TLS routes; validate.sh nish passes with both profiles in meta.json
-    labels: [deferred]
     issue: 2021
     todos:
       - id: tls-routes
@@ -53,7 +52,6 @@ stages:
     title: WP71 S2b — echo-ws, echo-ws-pipeline and echo-ws-limited, after WP39 G7's WebSocket on the façade
     goal: The entry upgrades /ws on port 8080 through the façade's WebSocket, echoes text, and passes validate.sh for the three echo profiles.
     verification: node tests/run.js httparena_entry passes with the WebSocket route; validate.sh nish passes with the three profiles in meta.json
-    labels: [deferred]
     issue: 2022
     todos:
       - id: ws-route
@@ -66,7 +64,6 @@ stages:
     title: WP71 S2c — unary-grpc and unary-grpc-tls, after WP39 G7's h2c by preface and RSA certificates
     goal: The entry answers BenchmarkService/GetSum over TLS on 8443 and over cleartext h2c on 8080 beside HTTP/1.1, and passes validate.sh for both.
     verification: node tests/run.js httparena_entry passes with the gRPC calls; validate.sh nish passes with both profiles in meta.json
-    labels: [deferred]
     issue: 2024
     todos:
       - id: grpc-tls
@@ -82,7 +79,6 @@ stages:
     title: WP71 S2d — static-h2 and static-h3 on 8443, after RSA certificates on the TLS server
     goal: The entry serves the 20 files of /data/static/ over HTTP/2 and HTTP/3 through nish/net/static, with br or gzip when offered, and passes validate.sh for both.
     verification: node tests/run.js httparena_entry passes with the static routes; validate.sh nish passes with both profiles in meta.json
-    labels: [deferred]
     issue: 2025
     todos:
       - id: static-routes
@@ -108,7 +104,6 @@ stages:
     title: WP71 S2f — baseline-h2 and baseline-h3 on 8443, after RSA certificates on the TLS server
     goal: The entry serves /baseline2 over HTTP/2 on TLS and over HTTP/3 on 8443 under HttpArena's mounted RSA-2048 certificate, and passes validate.sh, its TLS posture probe included, for both.
     verification: node tests/run.js httparena_entry passes with the 8443 routes; validate.sh nish passes with both profiles in meta.json
-    labels: [deferred]
     issue: 2312
     todos:
       - id: tls-baseline-routes
@@ -213,6 +208,24 @@ The spec's decisions are taken as written:
 
 **The S2 stages wait on other packages.** Each opens with a **Waits on** line naming the package (its issue where one exists, else its design note) and is labelled `deferred` so no agent builds it early. When that dependency closes, the label comes off and the stage is ready. The dependency most of them share is **RSA certificates on the TLS server** ([`tls-rsa-server.plan.md`](tls-rsa-server.plan.md), #481): HttpArena mounts an RSA-2048 pair and `validate.sh` fails a TLS listener that serves any other certificate, and the TLS server signs only with ECDSA P-256 today.
 
+## Run order (2026-12-01)
+
+Every blocker of S2a, S2b, S2c, S2d and S2f has closed (#481, #2010, #2011, #2012) and the owner undeferred them (#2015, 2026-11-30). The five share `bench/httparena/server.ts` (its router, its dispatch and its listeners), `meta.json`, `README.md`, `nish.dockerfile` and `tests/link/httparena_entry`, so they run one at a time and each starts from `main` after the one before it merges: **S2a, S2b, S2f, S2c, S2d**. S2f moves ahead of S2c and S2d because it opens the 8443 listeners (HTTP/2 over TLS and HTTP/3 under the mounted RSA-2048 certificate) that `unary-grpc-tls`, `static-h2` and `static-h3` serve on; whichever of S2a and S2f comes first writes the certificate loading the other reuses. Each stage moves `nish.dockerfile`'s `NISH_VERSION` to a release that carries what it uses (0.53.0 carries all four blockers), and exposes and starts the ports it adds. `validate.sh` needs a Docker daemon: in a cloud session, `sudo dockerd` starts one, and the sandbox changes `bench/httparena/README.md` records under "Validation" may be needed again.
+
+## Acceptance criteria (S2a, S2b, S2c, S2d, S2f)
+
+1. `bench/httparena/meta.json` lists `json-tls`, `8gbit`, `echo-ws`, `echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc`, `unary-grpc-tls`, `static-h2`, `static-h3`, `baseline-h2` and `baseline-h3`, beside the 11 profiles it lists today.
+2. Port 8081 serves the `json-comp` JSON and `POST /echo` over HTTP/1.1 on TLS, and `tests/link/httparena_entry` checks the JSON and echoes of a chunked 10 KB, a chunked 100 KB and an empty body, byte for byte.
+3. `/ws` on 8080 upgrades through the façade's WebSocket and echoes text frames, pipelined frames included, and the link test checks the echo.
+4. `BenchmarkService/GetSum` answers the sum over TLS on 8443 and over h2c on 8080 beside HTTP/1.1, and the link test checks both calls.
+5. A file of the static directory is served over HTTP/2 on TLS and over HTTP/3 on 8443, br or gzip when the request offers it and identity when it does not, and the link test checks both versions and a coding.
+6. `/baseline2` answers over HTTP/2 on TLS and over HTTP/3 on 8443, and the link test checks both.
+7. Every TLS listener the entry opens (8081, 8443 over TCP, and 8443 over QUIC) serves the certificate and key it is given at `/certs/server.crt` and `/certs/server.key`, an RSA-2048 leaf, and settles on TLS 1.3; the link test serves an RSA-2048 leaf and checks that the peer receives that certificate.
+8. `nish.dockerfile` installs a released Nish that carries what the entry uses, copies every source file the entry imports, exposes 8080, 8081, 8082 and 8443, and its `CMD` starts every listener.
+9. `scripts/validate.sh nish` passes with every profile in `meta.json`, TLS posture probe included, and `bench/httparena/README.md` records the HttpArena commit, the counts it printed and any sandbox change it needed.
+10. `docs/wp71-httparena.md` §3 shows each joined profile as built, through the façade.
+11. `node tests/run.js httparena_entry` passes on `main` after the last merge, and CI on `main` is green there.
+
 ## WP71 S1 — bench/httparena/ on what is built, the 8 plaintext scored profiles and async-db, passing validate.sh
 
 Nine of the 21 profiles on HttpArena's overall board wait on no other package ([§3](../../docs/wp71-httparena.md#3-the-profiles-against-what-is-built)), all of them plaintext. This stage joins the eight that need only their routes; the ninth, `connections-1m`, asks for capacity and is S2g. `bench/httparena/` serves them on [`std/net/http-server.ts`](../../std/net/http-server.ts) (`nish/net/http-server`) under [`std/net/prefork.ts`](../../std/net/prefork.ts):
@@ -235,6 +248,8 @@ Also `async-db` on the database board (D4): a range query a request on `nish/net
 
 **Waits on** [WP39](../../docs/wp39-http-server.md) G7's HTTP/1.1 over TLS on the `nish/net/http-server` façade (#2010; [F2](../../docs/http-one-handler.md#42-finding-f2-one-tls-port-for-http11-and-http2) puts `Http1TlsServer` outside it today), and RSA certificates on the TLS server (#481).
 
+**Owns:** `bench/httparena/**`, `tests/link/httparena_entry/**`, `docs/wp71-httparena.md` (the §3 rows of the profiles this stage joins), and `tests/nish-cmp.js` (only entries naming `bench/httparena/*` or `tests/link/httparena_entry/*`). Generated, regenerated with the repo's tooling: `tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`. **Merge order:** first (see Run order).
+
 - `json-tls`: the `json-comp` JSON over HTTP/1.1 on TLS, port 8081.
 - `8gbit`: `POST /echo`, 10 KB at a fixed 50,000 req/s over 512 connections, scored on CPU per request and latency. `validate.sh` also posts chunked bodies of 10 KB and 100 KB and an empty one, and compares each echo byte for byte.
 
@@ -244,11 +259,15 @@ Both join `meta.json`, `tests/link/httparena_entry` covers their routes, and `va
 
 **Waits on** [WP39](../../docs/wp39-http-server.md) G7's WebSocket on the façade's HTTP/1.1 listener (#2011; [`std/net/websocket.ts`](../../std/net/websocket.ts) runs on `Http1Server` today, not on the façade).
 
+**Owns:** `bench/httparena/**`, `tests/link/httparena_entry/**`, `docs/wp71-httparena.md` (the §3 rows of the profiles this stage joins), and `tests/nish-cmp.js` (only entries naming `bench/httparena/*` or `tests/link/httparena_entry/*`). Generated, regenerated with the repo's tooling: `tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`. **Merge order:** second, after S2a merges (see Run order).
+
 `echo-ws`, `echo-ws-pipeline` and `echo-ws-limited`: an upgrade on `/ws`, port 8080, text frames echoed. They join `meta.json`, `tests/link/httparena_entry` covers the echo, and `validate.sh` passes with them. The WebSocket board takes no completeness penalty.
 
 ## WP71 S2c — unary-grpc and unary-grpc-tls, after WP39 G7's h2c by preface and RSA certificates
 
 **Waits on** WP39 G7's h2c by preface (#2012), the opt-in on the façade's HTTP/1.1 listener that routes an h2c peer by its 24-byte preface, for `unary-grpc`; and RSA certificates on the TLS server (#481) for `unary-grpc-tls`. [WP72](../../docs/wp72-grpc.md) (#2008), which this stage first waited on, has landed: `nish/net/protobuf`, trailers on the façade and unary calls in `nish/net/grpc`. Its open acceptance item (#2172, `nish proto` refusing streaming methods) does not block this stage: both profiles are unary.
+
+**Owns:** `bench/httparena/**`, `tests/link/httparena_entry/**`, `docs/wp71-httparena.md` (the §3 rows of the profiles this stage joins), and `tests/nish-cmp.js` (only entries naming `bench/httparena/*` or `tests/link/httparena_entry/*`). Generated, regenerated with the repo's tooling: `tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`. **Merge order:** fourth, after S2f merges (its 8443 listener) (see Run order).
 
 - `unary-grpc-tls`: `BenchmarkService/GetSum` over TLS on 8443.
 - `unary-grpc`: the same over h2c on 8080, beside HTTP/1.1, through #2012's opt-in.
@@ -256,6 +275,8 @@ Both join `meta.json`, `tests/link/httparena_entry` covers their routes, and `va
 ## WP71 S2d — static-h2 and static-h3 on 8443, after RSA certificates on the TLS server
 
 **Waits on** RSA certificates on the TLS server (#481). [WP43](../../docs/wp43-http-app-layer.md) stage 3 (#485), which this stage first waited on, has landed: `nish/net/static` serves through `HttpServer` with a cache that follows the disk and `.br`/`.gz` siblings (`precompressed`).
+
+**Owns:** `bench/httparena/**`, `tests/link/httparena_entry/**`, `docs/wp71-httparena.md` (the §3 rows of the profiles this stage joins), and `tests/nish-cmp.js` (only entries naming `bench/httparena/*` or `tests/link/httparena_entry/*`). Generated, regenerated with the repo's tooling: `tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`. **Merge order:** fifth, after S2c merges (see Run order).
 
 `static-h2` and `static-h3`: the 20 files of `/data/static/` on 8443 over HTTP/2 and HTTP/3, br or gzip when the request offers it (15 of the 20 ship `.gz` and `.br` siblings). Standard mode allows a cache only if the framework owns it and it follows the disk ([§2](../../docs/wp71-httparena.md#2-the-rules-that-bind-the-entry)).
 
@@ -268,6 +289,8 @@ Both join `meta.json`, `tests/link/httparena_entry` covers their routes, and `va
 ## WP71 S2f — baseline-h2 and baseline-h3 on 8443, after RSA certificates on the TLS server
 
 **Waits on** RSA certificates on the TLS server (#481).
+
+**Owns:** `bench/httparena/**`, `tests/link/httparena_entry/**`, `docs/wp71-httparena.md` (the §3 rows of the profiles this stage joins), and `tests/nish-cmp.js` (only entries naming `bench/httparena/*` or `tests/link/httparena_entry/*`). Generated, regenerated with the repo's tooling: `tests/self/goldens/checked/**`, `tests/differential/**`, `docs/reference/**`, `docs/IR_COOKBOOK.md`. **Merge order:** third, after S2b merges (see Run order).
 
 `baseline-h2` (`GET /baseline2` over HTTP/2 on TLS, ALPN `h2`) and `baseline-h3` (the same over QUIC) on 8443, through `listenHttp2Tls` and `listenHttp3` with `/certs/server.crt` and `/certs/server.key`. QUIC steers by connection ID ([h3-multicore.md](../../docs/h3-multicore.md)). Both were in S1's first cut. `validate.sh`'s TLS posture probe runs on `baseline-h2`, so the served certificate must be the mounted RSA-2048 one, and an entry that generated its own P-256 certificate would fail it.
 
