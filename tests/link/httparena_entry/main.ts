@@ -1072,7 +1072,8 @@ export const main = (): i32 => {
   t.ok("a masked text hello comes back as one final text frame", hello.fin && hello.opcode === WS_OP_TEXT);
   t.eqStr("saying hello", text(hello.data, ZERO, toI32(hello.data.length)), "hello");
   const random256: u8[] = new Array<u8>(256);
-  crypto.getRandomValues(random256);
+  const drawn = crypto.getRandomValues(random256);
+  t.ok("256 random bytes are drawn", drawn.isOk());
   ws.send(wsClientFrame(WS_OP_BINARY, random256));
   const binary: WsFrame = ws.wsFrame();
   t.ok("256 random bytes come back as one final binary frame", binary.fin && binary.opcode === WS_OP_BINARY);
