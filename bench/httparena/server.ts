@@ -1,6 +1,7 @@
 // The HttpArena entry's server: one `HttpServer` a worker, serving HTTP/1.1
 // on the main port, h2c (prior knowledge) on the second and HTTP/1.1 over TLS
-// 1.3 on the third, with the RSA-2048 pair HttpArena mounts, under
+// 1.3 on the third, with the RSA-2048 pair HttpArena mounts, and a WebSocket
+// echo on the main port's `/ws`, under
 // `nish/net/prefork` with one worker a core, each pinned to its CPU, the main
 // port's connections steered to the worker on the CPU that received them.
 // Every body is built for its request: nothing is precomputed or cached by
@@ -13,7 +14,7 @@ import { JsonLimits } from "nish/json-tokenizer"
 import { HANDLER_ABSENT } from "nish/net/handler"
 import { HTTP_CODING_GZIP, HTTP_OFFER_GZIP, HttpCompressor, httpAcceptEncoding } from "nish/net/http-compress"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
-import { Http1Config } from "nish/net/http1-server"
+import { H1_AGAIN, Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import {
   PreforkConfig,
@@ -26,6 +27,7 @@ import {
 import { Router, RouterLimits } from "nish/net/router"
 import { TlsServerConfig } from "nish/net/tls"
 import { TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 } from "nish/net/tls/codec"
+import { WS_CLOSE_INTERNAL_ERROR, WS_CLOSE_NORMAL, WS_OP_CONTINUATION } from "nish/net/websocket"
 import { Secret, wipe } from "nish:secret"
 import { netLocalPort, tcpListenFlags } from "nish:net"
 import { getenv, signalFd } from "nish:process"
@@ -40,6 +42,12 @@ const JSON_ROUTE: i32 = 4
 const ASYNC_DB: i32 = 5
 const BASELINE2: i32 = 6
 const ECHO: i32 = 7
+const WS: i32 = 8
+
+/** The pooled requests one worker's server holds, an open WebSocket holding one. */
+const REQUESTS: i32 = 65536
+/** The most payload one echoed WebSocket frame carries: a quarter of the default 64 KiB output. */
+const WS_FRAGMENT: i32 = 16384
 
 /** `tcpListenFlags` bits: 1 is `SO_REUSEPORT`, 2 `TCP_NODELAY`. Prefork adds 4, steering by CPU, to pinned workers itself. */
 const REUSEPORT: i32 = 1
@@ -229,7 +237,9 @@ export class ArenaServer {
   jsonNames: u8[][]
   jsonValues: u8[][]
   okBody: u8[]
-  /** How many requests this worker answered. */
+  /** How much of the message each WebSocket holds has gone back, by request index; -1 between messages. */
+  wsSent: i32[]
+  /** How many requests this worker answered, each WebSocket message echoed counted as one. */
   answered: i64 = 0
   /** The HTTP/1.1 listener's connection slots. */
   h1Slots: i32 = 0
@@ -264,8 +274,9 @@ export class ArenaServer {
     router.add("GET", "/async-db")
     router.add("GET", "/baseline2")
     router.add("POST", "/echo")
+    router.add("GET", "/ws")
     const limits = new HttpServerLimits()
-    limits.requests = 65536
+    limits.requests = REQUESTS
     limits.maxBody = MAX_BODY
     this.h = new HttpServer(limits, router)
     this.h.listenHttp1(fd1, new Http1Config(), slots)
@@ -290,6 +301,8 @@ export class ArenaServer {
     this.jsonNames = [arenaBytes("content-type")]
     this.jsonValues = [arenaBytes("application/json")]
     this.okBody = arenaBytes("ok")
+    this.wsSent = new Array<i32>(REQUESTS)
+    this.wsSent.fill(-1)
     this.db.attach(this.h)
   }
 
@@ -325,7 +338,12 @@ export class ArenaServer {
       return false
     }
     while (this.h.ready()) {
-      this.answer(this.h.take())
+      const r: HttpServerRequest = this.h.take()
+      if (r.socket) {
+        this.socket(r)
+      } else {
+        this.answer(r)
+      }
     }
     // After the takes, so the queries they queued go out in this turn.
     this.db.turn(this.h)
@@ -425,8 +443,61 @@ export class ArenaServer {
         this.h.send(r, 200, this.octetsType, r.body, 0, r.bodyLength)
         this.answered += 1
         break
+      case WS:
+        // A GET with no upgrade, or one the façade cannot take (h2c's), answers 400.
+        if (this.h.acceptWebSocket(r, "") !== 0) {
+          this.badRequest(r)
+        }
+        break
       default:
         this.h.refuse(r)
+    }
+  }
+
+  /** A WebSocket came out again: it closed, holds a message to echo, or has room for the rest of one. */
+  socket(r: HttpServerRequest): void {
+    if (r.closed) {
+      this.wsSent[r.index] = -1
+      this.h.closeWebSocket(r, WS_CLOSE_NORMAL)
+      return
+    }
+    if (!r.message) {
+      return
+    }
+    if (this.wsSent[r.index] < 0) {
+      this.wsSent[r.index] = 0
+    }
+    this.pump(r)
+  }
+
+  /**
+   * Echoes the held message with its own opcode, text or binary, in frames of
+   * at most `WS_FRAGMENT` bytes, until all of it is sent or the output is
+   * full; `writable` resumes it. Hands the message back once sent, so the
+   * next pipelined one comes out.
+   */
+  pump(r: HttpServerRequest): void {
+    while (this.wsSent[r.index] >= 0) {
+      const done: i32 = this.wsSent[r.index]
+      const left: i32 = r.messageLength - done
+      const n: i32 = left < WS_FRAGMENT ? left : WS_FRAGMENT
+      const opcode: i32 = done === 0 ? r.opcode : WS_OP_CONTINUATION
+      const result: i32 = this.h.sendFrame(r, n === left, opcode, r.messageData, r.messageStart + done, n)
+      if (result === H1_AGAIN) {
+        return
+      }
+      if (result !== 0) {
+        this.wsSent[r.index] = -1
+        this.h.closeWebSocket(r, WS_CLOSE_INTERNAL_ERROR)
+        return
+      }
+      if (n === left) {
+        this.wsSent[r.index] = -1
+        this.answered += 1
+        this.h.received(r)
+      } else {
+        this.wsSent[r.index] = done + n
+      }
     }
   }
 
