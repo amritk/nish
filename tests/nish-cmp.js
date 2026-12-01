@@ -12972,7 +12972,6 @@ const WRAP_CASTS_NET_WHY = {
 const WRAP_CASTS_NET_PROGRAMS = [
   [
     "bench/httparena/main.ts",
-    "bench/postgres/main.ts",
     [
       "quic-conn-ack.ll",
       "quic-conn-cid.ll",
@@ -26901,7 +26900,6 @@ const DECLARED = [
   // guards the prover reads, so their IR moves in every program reaching them.
   ...[
     "bench/httparena/main.ts",
-    "bench/postgres/main.ts",
     "tests/link/httparena_entry/main.ts",
     "tests/link/net_grpc/main.ts",
     "tests/link/net_grpc_interop/main.ts",
@@ -26940,7 +26938,6 @@ const DECLARED = [
   })),
   ...[
     "bench/httparena/main.ts",
-    "bench/postgres/main.ts",
     "tests/link/httparena_entry/main.ts",
     "tests/link/net_grpc/main.ts",
     "tests/link/net_grpc_interop/main.ts",
@@ -27396,7 +27393,6 @@ const DECLARED = [
   // window through one guard, so bytes.ll moves in every program reaching them.
   ...[
     "bench/httparena/main.ts",
-    "bench/postgres/main.ts",
     "bench/postgres/main.ts",
     "bench/std-json-equal.ts",
     "bench/std-yaml-json.ts",
