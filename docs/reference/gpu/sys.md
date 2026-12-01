@@ -19,12 +19,23 @@ import {
   NISHGFX_EVENT_MOUSE_MOVE,
   NISHGFX_EVENT_MOUSE_UP,
   NISHGFX_EVENT_NONE,
+  NISHGFX_EVENT_PAD_AXIS,
+  NISHGFX_EVENT_PAD_CONNECTED,
+  NISHGFX_EVENT_PAD_DOWN,
+  NISHGFX_EVENT_PAD_UP,
   NISHGFX_EVENT_QUIT,
   NISHGFX_EVENT_RESIZED,
   NISHGFX_EVENT_RING,
+  NISHGFX_EVENT_TOUCH_DOWN,
+  NISHGFX_EVENT_TOUCH_MOVE,
+  NISHGFX_EVENT_TOUCH_UP,
   NISHGFX_EVENT_WHEEL,
+  NISHGFX_EVENT_WORDS,
   NISHGFX_FILTER_LINEAR,
   NISHGFX_FILTER_NEAREST,
+  NISHGFX_PADS,
+  NISHGFX_STEP_INSTANCE,
+  NISHGFX_STEP_VERTEX,
   NISHGFX_TEXTURE_MAX,
   NishGfxAdapter,
   NishGfxBindGroup,
@@ -58,13 +69,16 @@ import {
   nishgfx_device_lost,
   nishgfx_device_release,
   nishgfx_device_request,
+  nishgfx_display_refresh_millihz,
   nishgfx_encoder_create,
   nishgfx_encoder_finish,
   nishgfx_encoder_submit,
   nishgfx_error_next,
   nishgfx_errors_dropped,
+  nishgfx_event_read,
   nishgfx_events_dropped,
   nishgfx_events_poll,
+  nishgfx_events_wait,
   nishgfx_instance_create,
   nishgfx_instance_error_next,
   nishgfx_instance_release,
@@ -84,6 +98,7 @@ import {
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
   nishgfx_pipeline_desc_new,
+  nishgfx_pipeline_desc_step,
   nishgfx_pipeline_desc_topology,
   nishgfx_pipeline_release,
   nishgfx_queue_write,
@@ -105,6 +120,7 @@ import {
   nishgfx_texture_write,
   nishgfx_window_create,
   nishgfx_window_release,
+  nishgfx_window_set_fullscreen,
 } from "nish/gpu/sys";
 ```
 
@@ -200,6 +216,12 @@ Request a device with default limits.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​display_​refresh_​millihz" icon="phosphor/regular/function" href="#nishgfx_display_refresh_millihz">
+
+The refresh rate of the display the window is on.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​encoder_​create" icon="phosphor/regular/function" href="#nishgfx_encoder_create">
 
 A command encoder on the device.
@@ -230,6 +252,12 @@ How many reports found the device's ring full.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​event_​read" icon="phosphor/regular/function" href="#nishgfx_event_read">
+
+Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button, modifiers, then x and y rounded to whole pixels, dx and dy (a wheel's or a motion's delta rounded, a gamepad axis's raw value), width and height.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​events_​dropped" icon="phosphor/regular/function" href="#nishgfx_events_dropped">
 
 How many events found the window's ring full and were dropped.
@@ -239,6 +267,12 @@ How many events found the window's ring full and were dropped.
 <scalar-card title="nishgfx_​events_​poll" icon="phosphor/regular/function" href="#nishgfx_events_poll">
 
 Move every pending SDL event into the window's ring.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​events_​wait" icon="phosphor/regular/function" href="#nishgfx_events_wait">
+
+Wait for an SDL event for at most `timeout_ms`, then queue every pending one as nishgfx_events_poll() does.
 
 </scalar-card>
 
@@ -353,6 +387,12 @@ Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
 <scalar-card title="nishgfx_​pipeline_​desc_​new" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_new">
 
 A render pipeline builder: one vertex buffer of `stride` bytes (0 for no vertex buffer), one color target of `color_format`, triangle list.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pipeline_​desc_​step" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_step">
+
+Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
 
 </scalar-card>
 
@@ -479,6 +519,12 @@ An SDL3 window of width x height pixels.
 <scalar-card title="nishgfx_​window_​release" icon="phosphor/regular/function" href="#nishgfx_window_release">
 
 Release a window.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​window_​set_​fullscreen" icon="phosphor/regular/function" href="#nishgfx_window_set_fullscreen">
+
+Make the window fill its display, or give it back its own size.
 
 </scalar-card>
 
@@ -1101,6 +1147,31 @@ the device, or null (and an instance error is queued) on failure
 
 </scalar-field>
 
+<a id="nishgfx_display_refresh_millihz" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_display_refresh_millihz
+
+The refresh rate of the display the window is on.
+
+```ts
+const nishgfx_display_refresh_millihz: (
+  window: NishGfxWindow,
+) => u32
+```
+
+<scalar-field name="window" type="NishGfxWindow" required>
+
+the window
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+the rate in millihertz (60 Hz is 60000), or 0 when SDL does not
+know it or the window is null
+
+</scalar-field>
+
 <a id="nishgfx_encoder_create" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_encoder_create
@@ -1230,6 +1301,48 @@ the count since the device was made
 
 </scalar-field>
 
+<a id="nishgfx_event_read" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_event_read
+
+Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
+button, modifiers, then x and y rounded to whole pixels, dx and dy (a
+wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
+height. It is nishgfx_event_next() for a caller that has no struct layout.
+
+```ts
+const nishgfx_event_read: (
+  window: NishGfxWindow,
+  out: i32[],
+  n: u64,
+) => i32
+```
+
+<scalar-field name="window" type="NishGfxWindow" required>
+
+the window whose ring is drained
+
+</scalar-field>
+
+<scalar-field name="out" type="i32[]" required>
+
+where the words are written
+
+</scalar-field>
+
+<scalar-field name="n" type="u64" required>
+
+how many words `out` holds
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the event's kind, 0 when the ring is empty, or -1 when `n` is
+below NISHGFX_EVENT_WORDS or `out` is null, which takes nothing
+
+</scalar-field>
+
 <a id="nishgfx_events_dropped" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_events_dropped
@@ -1266,6 +1379,38 @@ const nishgfx_events_poll: (window: NishGfxWindow) => u32
 <scalar-field name="window" type="NishGfxWindow" required>
 
 the window whose ring is filled
+
+</scalar-field>
+
+<scalar-field name="returns" type="u32">
+
+how many events were queued
+
+</scalar-field>
+
+<a id="nishgfx_events_wait" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_events_wait
+
+Wait for an SDL event for at most `timeout_ms`, then queue every pending
+one as nishgfx_events_poll() does.
+
+```ts
+const nishgfx_events_wait: (
+  window: NishGfxWindow,
+  timeout_ms: i32,
+) => u32
+```
+
+<scalar-field name="window" type="NishGfxWindow" required>
+
+the window whose ring is filled
+
+</scalar-field>
+
+<scalar-field name="timeout_ms" type="i32" required>
+
+the longest wait in milliseconds; a negative wait has no limit
 
 </scalar-field>
 
@@ -1963,6 +2108,37 @@ the builder, or null when memory runs out
 
 </scalar-field>
 
+<a id="nishgfx_pipeline_desc_step" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_step
+
+Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
+
+```ts
+const nishgfx_pipeline_desc_step: (
+  desc: NishGfxPipelineDesc,
+  mode: u32,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="mode" type="u32" required>
+
+NISHGFX_STEP_VERTEX or NISHGFX_STEP_INSTANCE
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for another mode or a null builder (the mode is unchanged)
+
+</scalar-field>
+
 <a id="nishgfx_pipeline_desc_topology" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_pipeline_desc_topology
@@ -2638,6 +2814,37 @@ the window to release
 
 </scalar-field>
 
+<a id="nishgfx_window_set_fullscreen" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_window_set_fullscreen
+
+Make the window fill its display, or give it back its own size.
+
+```ts
+const nishgfx_window_set_fullscreen: (
+  window: NishGfxWindow,
+  on: i32,
+) => i32
+```
+
+<scalar-field name="window" type="NishGfxWindow" required>
+
+the window
+
+</scalar-field>
+
+<scalar-field name="on" type="i32" required>
+
+1 for fullscreen, 0 for a window
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 when SDL refuses it or the window is null
+
+</scalar-field>
+
 ## Classes
 
 ### NishGfxAdapter
@@ -2970,6 +3177,38 @@ No event was queued.
 
 </scalar-card>
 
+<scalar-card title="14" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_PAD_AXIS: i32`
+
+A gamepad axis moved: `key` is the pad's slot, `button` an SDL_GamepadAxis, `dx` its value.
+
+</scalar-card>
+
+<scalar-card title="15" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_PAD_CONNECTED: i32`
+
+A gamepad was connected (`key` is its slot) or, with `button` 1, disconnected.
+
+</scalar-card>
+
+<scalar-card title="12" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_PAD_DOWN: i32`
+
+A gamepad button went down: `key` is the pad's slot, `button` an SDL_GamepadButton.
+
+</scalar-card>
+
+<scalar-card title="13" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_PAD_UP: i32`
+
+A gamepad button came up.
+
+</scalar-card>
+
 <scalar-card title="1" icon="phosphor/regular/hash">
 
 `NISHGFX_EVENT_QUIT: i32`
@@ -2994,11 +3233,43 @@ The event ring's size, per window.
 
 </scalar-card>
 
+<scalar-card title="9" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_TOUCH_DOWN: i32`
+
+A finger touched the window: `button` is its finger, `x` and `y` where.
+
+</scalar-card>
+
+<scalar-card title="11" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_TOUCH_MOVE: i32`
+
+A finger moved on the window.
+
+</scalar-card>
+
+<scalar-card title="10" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_TOUCH_UP: i32`
+
+A finger left the window.
+
+</scalar-card>
+
 <scalar-card title="7" icon="phosphor/regular/hash">
 
 `NISHGFX_EVENT_WHEEL: i32`
 
 The wheel turned.
+
+</scalar-card>
+
+<scalar-card title="10" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_WORDS: i32`
+
+The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height.
 
 </scalar-card>
 
@@ -3015,6 +3286,30 @@ The four nearest texels, weighted.
 `NISHGFX_FILTER_NEAREST: i32`
 
 The nearest texel.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`NISHGFX_PADS: i32`
+
+The gamepads a window tracks at once; a pad past them is not opened.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`NISHGFX_STEP_INSTANCE: i32`
+
+The vertex buffer advances once an instance.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`NISHGFX_STEP_VERTEX: i32`
+
+The vertex buffer advances once a vertex.
 
 </scalar-card>
 

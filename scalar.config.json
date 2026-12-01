@@ -1419,8 +1419,8 @@
                         "title": "input",
                         "filepath": "docs/reference/input.md",
                         "head": {
-                          "title": "input · Nish",
-                          "meta": [{ "property": "og:title", "content": "input" }],
+                          "title": "input · Terminal and CLI · Nish",
+                          "meta": [{ "property": "og:title", "content": "input · Terminal and CLI" }],
                           "links": [
                             { "rel": "canonical", "href": "https://nishlang.com/reference/library/input" }
                           ]
@@ -1498,6 +1498,114 @@
                     "type": "group",
                     "title": "Graphics and sound",
                     "children": {
+                      "/gfx": {
+                        "type": "group",
+                        "title": "gfx",
+                        "children": {
+                          "/": {
+                            "type": "page",
+                            "title": "gfx",
+                            "filepath": "docs/reference/gfx.md",
+                            "head": {
+                              "title": "gfx · Nish",
+                              "meta": [{ "property": "og:title", "content": "gfx" }],
+                              "links": [
+                                { "rel": "canonical", "href": "https://nishlang.com/reference/library/gfx/" }
+                              ]
+                            }
+                          },
+                          "/clock": {
+                            "type": "page",
+                            "title": "clock",
+                            "filepath": "docs/reference/gfx/clock.md",
+                            "head": {
+                              "title": "clock · Nish",
+                              "meta": [{ "property": "og:title", "content": "clock" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/clock"
+                                }
+                              ]
+                            }
+                          },
+                          "/framebuffer": {
+                            "type": "page",
+                            "title": "framebuffer",
+                            "filepath": "docs/reference/gfx/framebuffer.md",
+                            "head": {
+                              "title": "framebuffer · Nish",
+                              "meta": [{ "property": "og:title", "content": "framebuffer" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/framebuffer"
+                                }
+                              ]
+                            }
+                          },
+                          "/input": {
+                            "type": "page",
+                            "title": "input",
+                            "filepath": "docs/reference/gfx/input.md",
+                            "head": {
+                              "title": "input · gfx · Nish",
+                              "meta": [{ "property": "og:title", "content": "input · gfx" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/input"
+                                }
+                              ]
+                            }
+                          },
+                          "/sprite": {
+                            "type": "page",
+                            "title": "sprite",
+                            "filepath": "docs/reference/gfx/sprite.md",
+                            "head": {
+                              "title": "sprite · Nish",
+                              "meta": [{ "property": "og:title", "content": "sprite" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/sprite"
+                                }
+                              ]
+                            }
+                          },
+                          "/texture": {
+                            "type": "page",
+                            "title": "texture",
+                            "filepath": "docs/reference/gfx/texture.md",
+                            "head": {
+                              "title": "texture · gfx · Nish",
+                              "meta": [{ "property": "og:title", "content": "texture · gfx" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/texture"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "/gfx.wasm32": {
+                        "type": "page",
+                        "title": "gfx.wasm32",
+                        "filepath": "docs/reference/gfx.wasm32.md",
+                        "head": {
+                          "title": "gfx.wasm32 · Nish",
+                          "meta": [{ "property": "og:title", "content": "gfx.wasm32" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/gfx.wasm32"
+                            }
+                          ]
+                        }
+                      },
                       "/gpu": {
                         "type": "group",
                         "title": "gpu",
@@ -1642,8 +1750,8 @@
                             "title": "texture",
                             "filepath": "docs/reference/gpu/texture.md",
                             "head": {
-                              "title": "texture · Nish",
-                              "meta": [{ "property": "og:title", "content": "texture" }],
+                              "title": "texture · gpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "texture · gpu" }],
                               "links": [
                                 {
                                   "rel": "canonical",

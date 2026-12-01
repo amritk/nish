@@ -1404,7 +1404,7 @@ const AREAS = [
     about: "Drawing into a frame of pixels and making short sounds",
     key: "/graphics/..",
     icon: "paint-brush",
-    names: ["raster", "synth", "gpu"],
+    names: ["raster", "synth", "gpu", "gfx", "gfx.wasm32"],
   },
   {
     title: "Concurrency",
