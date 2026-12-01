@@ -1446,18 +1446,27 @@ const typedBuffers = () =>
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
 
-/** The changelog words of examples-strict S7e, an entropy builtin that answers instead of exiting. */
-const TRY_RANDOM = "add crypto.tryGetRandomValues"
-const tryRandom = () =>
+/** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
+const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
+const entropyResult = () =>
   [
-    "tests/cases/os_random_try.ts",
-    "docs/cookbook/builtin-host-entropy-try.ts",
-    "tests/link/deny_panics_entropy_try/main.ts",
+    "tests/cases/os_random.ts",
+    "tests/cases/os_random_limit.ts",
+    "tests/cases/panics_io_exit.ts",
+    "docs/cookbook/builtin-host-entropy-result.ts",
+    "docs/cookbook/builtin-host-facts.ts",
+    "bench/httparena/main.ts",
+    "bench/postgres/main.ts",
+    "tests/link/deny_panics_entropy/main.ts",
+    "tests/link/httparena_entry/main.ts",
+    "tests/link/net_tls_ticket/main.ts",
+    "tests/link/net_tls_ticket_f64/main.ts",
+    "tests/link/tfb_entry/main.ts",
   ].map((program) => ({
     program,
     file: "exit",
-    changelog: TRY_RANDOM,
-    why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
+    changelog: ENTROPY_RESULT,
+    why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
   }))
 
 /** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
@@ -1549,6 +1558,12 @@ const routesTlsClients = () =>
       changelog: ROUTES_TLS_CLIENTS,
       why: "TlsRecordServer.issue draws its ticket age-add with crypto.tryGetRandomValues before it seals and answers false when the draw fails, so tls.ll declares nish_random_try_fill in place of nish_random_fill and gains the branch",
     }))
+    .concat({
+      program: "tests/link/httparena_entry/main.ts",
+      file: "std_net_tls.ll",
+      changelog: ROUTES_TLS_CLIENTS,
+      why: "the HttpArena link test reaches std/net/tls through its TLS client, so its std_net_tls.ll takes the same TlsRecordServer.issue change: nish_random_try_fill in place of nish_random_fill, and the branch",
+    })
     .concat(
       ["tests/link/std_dns/main.ts", "tests/link/std_dns_caps/main.ts", "tests/link/std_dns_soak/main.ts"].map(
         (program) => ({
@@ -13585,9 +13600,53 @@ const LOOP_CARRIED_DECLARED = Object.entries({
       : "a counter raised at most once a pass of a bounded loop is now proven, so its overflow check goes and the module's IR moves",
   }))
 )
+
+/** Router perf S3's release-note words: a caller assumes the facts every return of a private method or module-local function leaves. The change's commit subject carries them verbatim. */
+const EXIT_FACTS = "callee exit facts for private methods and module-local functions"
+/** The compiler modules whose module-local functions and private methods now leave exit facts their callers read, so an index or overflow check goes and the module's IR moves. */
+const EXIT_FACTS_SRC = [
+  "checker.ll",
+  "defaults.ll",
+  "emit-parallel.ll",
+  "generics.ll",
+  "handles.ll",
+  "overloads.ll",
+  "panics.ll",
+  "validator.ll",
+]
+/** Router perf S3: a fact every return of a private method or module-local function leaves is assumed after its call, so the listed modules drop checks the callee already made. */
+const EXIT_FACTS_DECLARED = Object.entries({
+  "tests/cases/arr_bounds_exit_fact.ts": ["arr_bounds_exit_fact.ll"],
+  "tests/cases/arr_bounds_exit_fact_exported.ts": ["arr_bounds_exit_fact_exported.ll"],
+  "tests/cases/arr_bounds_exit_fact_via.ts": ["arr_bounds_exit_fact_via.ll"],
+  "tests/cases/arr_bounds_exit_fact_recursive.ts": ["arr_bounds_exit_fact_recursive.ll"],
+  "tests/cases/panics_overflow_via.ts": ["panics_overflow_via.ll"],
+  "tests/cases/union_narrowing_index_const.ts": ["union_narrowing_index_const.ll"],
+  "tests/link/net_http_direct_strict/main.ts": ["router.ll"],
+  "tests/link/thread_scope_region_own_handoff/main.ts": ["main.ll"],
+  "src/caller-contract.ts": EXIT_FACTS_SRC,
+  "src/contract-violation.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
+  "src/fault-contract.ts": EXIT_FACTS_SRC,
+  "src/fault-eval.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
+  "src/proto-cli.ts": EXIT_FACTS_SRC,
+  "src/window-contract.ts": EXIT_FACTS_SRC,
+  "tests/link/module_target_std_twin/main.ts": EXIT_FACTS_SRC,
+}).flatMap(([program, files]) =>
+  files.map((file) => ({
+    program,
+    file,
+    changelog: EXIT_FACTS,
+    why: program.startsWith("tests/cases/arr_bounds_exit_fact")
+      ? "a case new with this change, whose callee exit facts the reference cannot use"
+      : program === "tests/link/net_http_direct_strict/main.ts"
+        ? "Router.lookup no longer repeats the target-range guard its private enter() leaves as an exit fact, so router.ll moves"
+        : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+  }))
+)
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
+  ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
@@ -16587,7 +16646,36 @@ const DECLARED = [
   ...typedBuffers(),
   ...targetFiles(),
   ...exportedBindings(),
-  ...tryRandom(),
+  ...entropyResult(),
+  {
+    program: "tests/cases/net_window_guarded_len.ts",
+    file: "exit",
+    changelog: "prove a net-call window whose length is a guarded local",
+    why: "the case reads and writes a window whose length is a local a guard bounds by `buf.length - off`, which the reference's prover does not read, so under `--deny-panics` only the candidate compiles it (WP88 S1)",
+  },
+  // WP88 S1: pgAsyncRead refuses a `want` past the buffer's room before its
+  // netRead, which the prover reads as the read's window, so the read's
+  // window check and panic block leave postgres-async.ll and the guard's
+  // compare and early return join it.
+  ...byFinding("prove a net-call window whose length is a guarded local")(
+    "pgAsyncRead guards its read's length against the buffer's room, which proves the netRead window, so its window check and panic block leave the IR and the guard's compare and return join it",
+    {
+      "tests/link/net_serve_pg/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_cancel/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_caps_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_depth_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_double_release_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_flat/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_pipeline/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_release_closed_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_release_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_seat_statement_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_seat_ticket_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/std_postgres_async_size_panic/main.ts": ["postgres-async.ll"],
+      "tests/link/tfb_async_db/main.ts": ["postgres-async.ll"],
+    }
+  ),
   ...deflateWindow(),
   ...s1Contracts(),
   ...s1bHeld(),

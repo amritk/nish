@@ -26,7 +26,7 @@
  * `nish/net/tls/ticket`, where a failed draw seals and sends no ticket. The
  * server random and the ephemeral private key (32 bytes, the x25519 key or,
  * its top bit cleared, the secp256r1 scalar) are constructor arguments, so a test injects RFC 8448's and a server draws them with
- * `crypto.tryGetRandomValues`. Signing is handed off the same way: once the
+ * `crypto.getRandomValues`. Signing is handed off the same way: once the
  * Certificate is written the server stops at `TLS_STATE_WAIT_SIGNATURE`, the
  * caller signs `signatureInput()` with its own key (`tlsSignEcdsaP256` for a
  * P-256 key) and hands the signature to `sign`. That keeps the private key out
@@ -2626,7 +2626,7 @@ export class TlsServer {
   private writeTicket(key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean {
     // Drawn before the seal, so a refused draw leaves `info` and `issuing` as they were.
     const b: u8[] = this.ageAddBytes
-    if (!crypto.tryGetRandomValues(b)) {
+    if (crypto.getRandomValues(b).isErr()) {
       return false // no obfuscation draw, so no ticket is sealed or sent
     }
     // Made four bytes long by the constructor; the test is the shape the bounds proof reads.

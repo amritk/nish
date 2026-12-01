@@ -202,7 +202,8 @@ provide("setTerminalRestore", shim.setTerminalRestore);
 // `crypto.getRandomValues(bytes)` (WP34 N3). Node has the global, but it
 // takes only a typed array and a `u8[]` is a plain `Array` here, so the one
 // method is replaced on Node's own `crypto` object by one that fills a plain
-// array too (and hands a typed array to the original).
+// array too, answering the `Result` the native builtin answers (and hands a
+// typed array to the original, which answers it as the web's does).
 Object.defineProperty(globalThis.crypto, "getRandomValues", {
   value: shim.getRandomValues,
   writable: true,

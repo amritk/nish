@@ -17,7 +17,8 @@
 //     literal `process.exit(1)` is the same two lines and would be read as
 //     one, which is the conservative reading;
 //   - a call to a runtime function that exits on failure: `nish_read_file`,
-//     `nish_write_file`, `nish_append_file`, `nish_random_fill`;
+//     `nish_write_file`, `nish_append_file` (`nish_random_fill` answers an
+//     errno instead);
 //   - the `ffi-nul` check of a `string` passed to a `declare function`
 //     (`emitForeignString`): an `ffi.nul` block whose first line calls
 //     `nish_panic`. The label is read, not the callee alone, because
@@ -28,7 +29,7 @@
 //     (`emitForeignBuffers`): an `ffi.length` block, read the same way.
 
 const PANIC_CALL = /call void @nish_panic_(?:index|slice|div|overflow)\(/
-const EXITING_CALL = /@nish_(?:read_file|write_file|append_file|random_fill)\(/
+const EXITING_CALL = /@nish_(?:read_file|write_file|append_file)\(/
 const TAIL_WRITE = /call void @nish_write\(i8\* [^,]+, i32 2, i1 true\)/
 const TAIL_EXIT = /^\s*call void @nish_exit\(i32 1\)/
 const FFI_NUL_LABEL = /^ffi\.(?:nul|null|length)(?:\.\d+)?:/

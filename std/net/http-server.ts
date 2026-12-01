@@ -139,7 +139,7 @@ import { TLS_RECORD_DONE, TLS_RECORD_SIGN } from "nish/net/tls/record-server"
 import { TLS_TCP_POOL_FULL } from "nish/net/tls-tcp"
 import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, percentDecode } from "nish/net/url"
 import { netLocalPort, pollAdd, pollCreate, pollModify, pollRemove, pollWait, udpRecvFrom } from "nish:net"
-import { netRead } from "nish:net"
+import { netClose, netRead, tcpAccept } from "nish:net"
 import { Secret } from "nish:secret"
 
 /** The base `digits` writes a content-length in, and the byte of its digit 0. */
@@ -1907,8 +1907,10 @@ export class HttpServer {
       return
     }
     while (true) {
-      crypto.getRandomValues(this.rnd)
-      crypto.getRandomValues(this.keyBuf)
+      if (!this.drawHandshake()) {
+        this.refuseWaiting(this.h1TlsFd, HTTP_SERVER_H1_TLS_LISTENER)
+        return
+      }
       const slot: i32 = h1Tls.accept(this.rnd, this.keyBuf)
       if (slot >= 0) {
         const s: HttpServerH1Slot | null = this.h1Record(this.h1TlsBase, slot)
@@ -1925,6 +1927,42 @@ export class HttpServer {
         this.rest(this.h1TlsFd, HTTP_SERVER_H1_TLS_LISTENER)
         return
       }
+    }
+  }
+
+  /**
+   * Draws the next handshake's server random and key share into `rnd` and
+   * `keyBuf`. False when the operating system gave no randomness, with the
+   * key buffer zeroed: no handshake may start on what was not drawn.
+   */
+  private drawHandshake(): boolean {
+    if (crypto.getRandomValues(this.rnd).isOk() && crypto.getRandomValues(this.keyBuf).isOk()) {
+      return true
+    }
+    secureZero(this.keyBuf)
+    return false
+  }
+
+  /**
+   * The operating system gave no randomness for a TLS handshake: every
+   * connection waiting on listener `fd` is taken and closed before any byte
+   * is read or written, so a client sees its connection end rather than
+   * hang, and the listener is left empty rather than readable for the loop
+   * to spin on. The next connection draws again. A failure to take one but
+   * "none waiting" (out of descriptors or memory) rests the listener, as
+   * `acceptHttp1` does.
+   */
+  private refuseWaiting(fd: i32, token: i32): void {
+    const peer: u8[] = new Array<u8>(18)
+    let conn: i32 = tcpAccept(fd, peer)
+    while (conn >= 0 || conn === HTTP_SERVER_ACCEPT_ABORTED) {
+      if (conn >= 0) {
+        netClose(conn)
+      }
+      conn = tcpAccept(fd, peer)
+    }
+    if (conn !== HTTP_SERVER_ACCEPT_NONE) {
+      this.rest(fd, token)
     }
   }
 
@@ -4313,8 +4351,10 @@ export class HttpServer {
       return
     }
     while (true) {
-      crypto.getRandomValues(this.rnd)
-      crypto.getRandomValues(this.keyBuf)
+      if (!this.drawHandshake()) {
+        this.refuseWaiting(this.h2Fd, HTTP_SERVER_H2_LISTENER)
+        return
+      }
       const slot: i32 = h2.accept(this.rnd, this.keyBuf)
       if (slot >= 0) {
         // `h2Grow` gave the listener `[h2TlsBase, h2TlsBase + slots)`; a slot past it is closed.

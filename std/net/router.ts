@@ -963,11 +963,6 @@ export class Router {
     }
     // A static route's path is never longer than the longest one: a target
     // past that, query and all, is the tree's without a byte of it read here.
-    // `enter` refuses a range outside `target`, so this never holds; a proof
-    // does not cross a call.
-    if (tStart < 0 || tEnd < 0) {
-      return ROUTER_NOT_FOUND
-    }
     if (tEnd - tStart <= this.staticLongest) {
       const route: i32 = this.staticRoute(target, tStart, tEnd)
       if (route !== ROUTER_NONE) {
@@ -1009,12 +1004,14 @@ export class Router {
    */
   private enter(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32): boolean {
     // The returns are what tell the prover that both ranges are inside their
-    // arrays from here on.
+    // arrays from here on. `tEnd < 0` follows from the tests beside it, but an
+    // exit fact keeps a floor per parameter and no relation between two, so
+    // it is what gives `tEnd` its floor in `lookup`.
     if (mStart < 0 || mEnd < 0 || mEnd < mStart || mEnd > toI32(method.length)) {
       this.outside = true
       return false
     }
-    if (tStart < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
+    if (tStart < 0 || tEnd < 0 || tEnd < tStart || tEnd > toI32(target.length)) {
       this.outside = true
       return false
     }
@@ -1062,8 +1059,9 @@ export class Router {
 
   /** The tree's answer for a target `enter` took and no scan has split: the split, then `answer`. */
   private descend(target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32 {
-    // `enter` took this range, so this is never true; it is here because a
-    // proof does not cross a call, and the reads below need this one.
+    // `enter` took this range, so this is never true from `lookup`. It stays
+    // because `Router` is exported: a host may call this method's symbol with
+    // any range, so no fact from a caller here reaches its entry.
     if (tStart < 0 || tStart >= tEnd || tEnd > toI32(target.length)) {
       return ROUTER_NOT_FOUND
     }
@@ -1156,8 +1154,8 @@ export class Router {
    * whatever the target and however many routes the table holds.
    */
   private staticRoute(target: u8[], tStart: i32, tEnd: i32): i32 {
-    // Never true, as in `descend`: the guard is the proof the loop's reads
-    // need. It answers as `descend`'s does, so no split is left for `answer`.
+    // Never true from `lookup`, and kept for the reason `descend`'s is. It
+    // answers as `descend`'s does, so no split is left for `answer`.
     if (tStart < 0 || tStart >= tEnd || tEnd > toI32(target.length)) {
       return ROUTER_NOT_FOUND
     }

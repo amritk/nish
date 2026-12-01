@@ -230,8 +230,8 @@ export class Loopback {
         this.randomBuffer[k] = this.signing === SIGN_TRACE ? traceRandom[k] : toU8(0x40 + this.accepted);
       }
       if (this.serving) {
-        crypto.getRandomValues(this.randomBuffer);
-        crypto.getRandomValues(this.keyBuffer);
+        crypto.getRandomValues(this.randomBuffer).expect("no entropy");
+        crypto.getRandomValues(this.keyBuffer).expect("no entropy");
       }
       const slot: i32 = this.server.accept(this.randomBuffer, this.keyBuffer);
       if (slot >= 0) {

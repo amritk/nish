@@ -913,7 +913,9 @@ const serveTask = async (
   st.finished[st.finishedCount] = k
   st.finishedCount += 1
   st.fresh = true
-  if (!st.awake && !st.signalled) {
+  // As in `serveTick`: the length test after the handler's await holds the
+  // write's window `[0, 1)` inside `one`, the constructor's single byte.
+  if (!st.awake && !st.signalled && toI32(st.one.length) > 0) {
     st.signalled = true
     netWrite(st.wakeFd, st.one, 0, 1)
   }
@@ -923,7 +925,9 @@ const serveTask = async (
 const serveTick = async (st: ServeState): Promise<void> => {
   while (!st.stopped) {
     await sleep(SERVE_TICK_MS)
-    if (!st.stopped && !st.signalled) {
+    // `one` is the constructor's single byte; its length is tested after the
+    // await so the prover holds the write's window `[0, 1)` inside it.
+    if (!st.stopped && !st.signalled && toI32(st.one.length) > 0) {
       st.signalled = true
       netWrite(st.wakeFd, st.one, 0, 1)
     }

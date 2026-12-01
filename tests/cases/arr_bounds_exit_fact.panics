@@ -1,0 +1,10 @@
+{"functions":[
+{"name":"Window.constructor","symbol":"Window.constructor","module":"tests/cases/arr_bounds_exit_fact.ts","line":10,"panics":[{"kind":"oom","line":11,"column":15,"allowed":true}]},
+{"name":"Window.fits","symbol":"Window.fits","module":"tests/cases/arr_bounds_exit_fact.ts","line":14,"panics":[]},
+{"name":"Window.grow","symbol":"Window.grow","module":"tests/cases/arr_bounds_exit_fact.ts","line":21,"panics":[{"kind":"oom","line":23,"column":17,"allowed":true}]},
+{"name":"Window.at","symbol":"Window.at","module":"tests/cases/arr_bounds_exit_fact.ts","line":27,"panics":[{"kind":"index","line":29,"column":14,"proven":true}]},
+{"name":"Window.third","symbol":"Window.third","module":"tests/cases/arr_bounds_exit_fact.ts","line":34,"panics":[{"kind":"index","line":36,"column":12,"proven":true}]},
+{"name":"inRange","symbol":"inRange","module":"tests/cases/arr_bounds_exit_fact.ts","line":40,"panics":[]},
+{"name":"pick","symbol":"pick","module":"tests/cases/arr_bounds_exit_fact.ts","line":42,"panics":[{"kind":"index","line":44,"column":12,"proven":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/arr_bounds_exit_fact.ts","line":49,"panics":[{"kind":"oom","line":51,"column":15,"allowed":true},{"kind":"oom","line":52,"column":15,"allowed":true},{"kind":"oom","line":54,"column":15,"allowed":true}]}
+]}

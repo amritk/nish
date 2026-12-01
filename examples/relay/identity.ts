@@ -118,7 +118,11 @@ export const relayDottedHex = (bytes: u8[]): string => {
 export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | null => {
   for (let attempt: i32 = 0; attempt < 8; attempt++) {
     const raw: u8[] = new Array<u8>(32)
-    crypto.getRandomValues(raw)
+    if (crypto.getRandomValues(raw).isErr()) {
+      secureZero(raw)
+      id.error = "could not mint a self-signed certificate: the operating system gave no randomness"
+      return null
+    }
     const key: Secret<u8[]> = secret(raw)
     // A scalar of zero or past the order is no key; one in 2^32 draws.
     if (p256PublicKey(key) === null) {
@@ -126,7 +130,11 @@ export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | 
       continue
     }
     const serial: u8[] = new Array<u8>(16)
-    crypto.getRandomValues(serial)
+    if (crypto.getRandomValues(serial).isErr()) {
+      wipe(key)
+      id.error = "could not mint a self-signed certificate: the operating system gave no randomness"
+      return null
+    }
     serial[0] = toU8((toI32(serial[0]) & 0x7f) | 0x01)
     const der: u8[] | null = x509MintSelfSigned(key, RELAY_COMMON_NAME, wall, SELF_SIGNED_DAYS, serial)
     if (der === null) {

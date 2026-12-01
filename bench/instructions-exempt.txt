@@ -14,11 +14,17 @@ std/crypto/bcrypt-batch.ts: runs its batches on std/threads tasks, one per core,
 std/crypto/bcrypt.ts: pure password hashing, but no counted crypto family in bench/crypto runs a bcrypt kernel
 std/crypto/x509-random.ts: draws its key and serial from the operating system's CSPRNG, so no two runs count the same
 std/gpu/buffer.ts: uploads its bytes to a GPU buffer through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/buffer.wasm32.ts: the wasm32 twin of std/gpu/buffer.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
 std/gpu/context.ts: opens a window, adapter and device through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/context.wasm32.ts: the wasm32 twin of std/gpu/context.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
 std/gpu/frame.ts: records and submits a frame through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/frame.wasm32.ts: the wasm32 twin of std/gpu/frame.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
 std/gpu/pipeline.ts: compiles shaders and render pipelines through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/pipeline.wasm32.ts: the wasm32 twin of std/gpu/pipeline.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
 std/gpu/sys.ts: generated declarations of the runtime/gfx GPU binding, which needs a GPU device to run
 std/gpu/texture.ts: creates textures, samplers and bind groups through the runtime/gfx binding, which needs a GPU device to run
+std/gpu/texture.wasm32.ts: the wasm32 twin of std/gpu/texture.ts, built only for --target wasm32 against the page's WebGPU through std/gpu/web.ts host imports, which a native counted run cannot load
+std/gpu/web.ts: declarations of the page's WebGPU host imports, read only for their signatures under --host by a --target wasm32 build, never compiled as a body
 std/json-format.ts: pure JSON Schema format predicates; no counted program validates a schema's formats
 std/json-pointer.ts: pure RFC 6901 pointer resolution; no counted program resolves a pointer against a JsonDocument
 std/net/dns-config.ts: pure resolv.conf and hosts parsing; no counted program reads either file's bytes

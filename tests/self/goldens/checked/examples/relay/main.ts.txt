@@ -14167,13 +14167,13 @@ function TlsServer.resumptionPsk(this: TlsServer): boolean -> @nish.TlsServer.re
   callee -9:30 tlsResumptionPskInto -> @nish.tlsResumptionPskInto
 function TlsServer.writeTicket(this: TlsServer, key: Secret<u8[]>, info: TlsTicketKeyInfo, now: i64): boolean -> @nish.TlsServer.writeTicket [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:10
+  sharedWrite: +0:9
   escaping: now
-  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_panic_index nish_random_try_fill nish_wipe
+  calls: nish.TlsServer.resumptionPsk nish.tlsTicketSeal nish.tlsWriteNewSessionTicket nish_panic_index nish_random_fill nish_wipe
   pointer this: size=296 writesThrough=true captured=false passedTo=nish.TlsServer.resumptionPsk#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.tlsTicketSeal#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketSeal#1
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local -1:11 b: u8[] (const)
   local +7:11 issuing: TlsTicketState (const)
   callee +14:10 TlsServer.resumptionPsk -> @nish.TlsServer.resumptionPsk
@@ -21796,9 +21796,9 @@ function tlsTicketKeyDraw(info: TlsTicketKeyInfo, now: i64): Secret<u8[]> | null
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: now
-  calls: nish.secret$arr.u8 nish_random_try_fill
+  calls: nish.secret$arr.u8 nish_random_fill
   pointer info: size=32 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
+  stackSites=2 stackLocals=0
   local -5:9 id: u8[] (const)
   local -4:9 key: u8[] (const)
   callee +3:10 secret<u8[]> -> @nish.secret$arr.u8
@@ -21893,12 +21893,12 @@ function tlsTicketSeal(key: Secret<u8[]>, info: TlsTicketKeyInfo, state: TlsTick
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
-  calls: nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed nish.tlsTicketAdd nish.tlsTicketCopy nish.tlsTicketKeySeals nish.tlsTicketPlainLength nish.tlsTicketPut nish.tlsTicketSize nish_arena_mark nish_arena_release nish_random_try_fill nish_wipe
+  calls: nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed nish.tlsTicketAdd nish.tlsTicketCopy nish.tlsTicketKeySeals nish.tlsTicketPlainLength nish.tlsTicketPut nish.tlsTicketSize nish_arena_mark nish_arena_release nish_random_fill nish_wipe
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$arr.u8$fn.25.nish.tlsTicketSealExposed#0
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.tlsTicketKeySeals#0
   pointer state: size=56 writesThrough=true captured=false passedTo=nish.tlsTicketPlainLength#0 nish.tlsTicketSize#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tlsTicketCopy#0 nish.tlsTicketCopy#0
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local -54:9 plainLength: i32 (const)
   callee -54:28 tlsTicketPlainLength -> @nish.tlsTicketPlainLength
   local -53:9 size: i32 (const)
@@ -31198,14 +31198,14 @@ function Http3Server.datagram(this: Http3Server, buf: u8[], at: i32, len: i32, a
   callee +28:5 Http3Server.unowned -> @nish.Http3Server.unowned
 function Http3Server.unowned(this: Http3Server, buf: u8[], at: i32, len: i32, address: u8[], now: i64, key: Secret<u8[]>): void -> @nish.Http3Server.unowned [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:10
+  sharedWrite: +0:9
   escaping: at len now
-  calls: nish.Http3Connection.restart nish.Http3Server.send nish.Http3Server.serve nish.Http3Server.slotAt nish.Http3Server.worthListening nish.QuicConnection.acceptRetry nish.QuicConnection.reset nish.QuicListener.handleWindow nish.h3Count nish_random_try_fill nish_wipe
+  calls: nish.Http3Connection.restart nish.Http3Server.send nish.Http3Server.serve nish.Http3Server.slotAt nish.Http3Server.worthListening nish.QuicConnection.acceptRetry nish.QuicConnection.reset nish.QuicListener.handleWindow nish.h3Count nish_random_fill nish_wipe
   pointer this: size=288 writesThrough=true captured=false passedTo=nish.Http3Server.worthListening#0 nish.Http3Server.send#0 nish.Http3Server.slotAt#0 nish.Http3Server.serve#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http3Server.worthListening#1 nish.QuicListener.handleWindow#1 nish.Http3Server.serve#2
   pointer address: size=0 writesThrough=false captured=false passedTo=nish.QuicListener.handleWindow#4 nish.Http3Server.send#3 nish.Http3Server.serve#5
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.Http3Server.serve#7
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   callee -43:10 Http3Server.worthListening -> @nish.Http3Server.worthListening
   local -40:11 answer: QuicListenerAnswer (const)
   callee -39:9 QuicListener.handleWindow -> @nish.QuicListener.handleWindow
@@ -31931,12 +31931,6 @@ function http1ServerCheckCap(config: Http1Config): void -> @nish.http1ServerChec
   stackSites=0 stackLocals=0
   local +0:9 fault: string (const)
   callee +0:25 http1ServerConfigFault -> @nish.http1ServerConfigFault
-function http1ServerCheckWindow(what: string, buf: readonly u8[], off: i32, len: i32): void -> @nish.http1ServerCheckWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
-  pointer buf: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
 function http1ServerBytes(n: i32): u8[] -> @nish.http1ServerBytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
@@ -32208,22 +32202,21 @@ function Http1Connection.feed(this: Http1Connection, buf: u8[], off: i32, len: i
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Connection.decoder
   escaping: len off
-  calls: nish.Http1Connection.abort nish.Http1Connection.decoder nish.Http1Connection.inputRoom nish.Http1Connection.unpark nish.Http1Parser.tryFeed nish.WsDecoder.feed nish.http1ServerCheckWindow
+  calls: nish.Http1Connection.abort nish.Http1Connection.decoder nish.Http1Connection.inputRoom nish.Http1Connection.unpark nish.Http1Parser.tryFeed nish.WsDecoder.feed
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.inputRoom#0 nish.Http1Connection.decoder#0 nish.Http1Connection.abort#0 nish.Http1Connection.unpark#0 nish.Http1Connection.abort#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1ServerCheckWindow#1 nish.WsDecoder.feed#1 nish.Http1Parser.tryFeed#1
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.WsDecoder.feed#1 nish.Http1Parser.tryFeed#1
   stackSites=0 stackLocals=0
-  callee +0:5 http1ServerCheckWindow -> @nish.http1ServerCheckWindow
-  local +1:11 room: i32 (const)
-  callee +1:23 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
-  local +2:11 n: i32 (const)
-  local +9:13 ws: WsDecoder (const)
-  callee +9:29 Http1Connection.decoder -> @nish.Http1Connection.decoder
-  local +10:13 end: i32 (const)
-  callee +12:9 Http1Connection.abort -> @nish.Http1Connection.abort
-  callee +15:7 WsDecoder.feed -> @nish.WsDecoder.feed
-  callee +17:7 Http1Connection.unpark -> @nish.Http1Connection.unpark
-  callee +20:12 Http1Parser.tryFeed -> @nish.Http1Parser.tryFeed
-  callee +21:9 Http1Connection.abort -> @nish.Http1Connection.abort
+  local +0:11 room: i32 (const)
+  callee +0:23 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
+  local +1:11 n: i32 (const)
+  local +8:13 ws: WsDecoder (const)
+  callee +8:29 Http1Connection.decoder -> @nish.Http1Connection.decoder
+  local +9:13 end: i32 (const)
+  callee +11:9 Http1Connection.abort -> @nish.Http1Connection.abort
+  callee +14:7 WsDecoder.feed -> @nish.WsDecoder.feed
+  callee +16:7 Http1Connection.unpark -> @nish.Http1Connection.unpark
+  callee +19:12 Http1Parser.tryFeed -> @nish.Http1Parser.tryFeed
+  callee +20:9 Http1Connection.abort -> @nish.Http1Connection.abort
 function Http1Connection.endInput(this: Http1Connection): void -> @nish.Http1Connection.endInput [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -32505,14 +32498,13 @@ function Http1Connection.keepHead(this: Http1Connection, start: i32, end: i32, s
   callee +39:25 http1ServerAdd -> @nish.http1ServerAdd
   callee +42:24 HttpDate.formats -> @nish.HttpDate.formats
 function Http1Connection.write(this: Http1Connection, buf: readonly u8[], off: i32, len: i32): i32 -> @nish.Http1Connection.write [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
-  calls: nish.Http1Connection.bodyRoom nish.http1ServerCheckWindow nish.http1ServerCopy nish.http1ServerSub nish.http1TryWriteChunk
+  calls: nish.Http1Connection.bodyRoom nish.http1ServerCopy nish.http1ServerSub nish.http1TryWriteChunk
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1ServerCheckWindow#1 nish.http1TryWriteChunk#2 nish.http1ServerCopy#2
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1TryWriteChunk#2 nish.http1ServerCopy#2
   stackSites=0 stackLocals=0
-  callee -22:5 http1ServerCheckWindow -> @nish.http1ServerCheckWindow
   local -15:11 chunked: boolean (const)
   local -11:11 room: i32 (const)
   callee -11:23 Http1Connection.bodyRoom -> @nish.Http1Connection.bodyRoom
@@ -32527,17 +32519,15 @@ function Http1Connection.sendBody(this: Http1Connection, buf: readonly u8[], off
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
-  calls: nish.Http1Connection.abort nish.Http1Connection.consume nish.Http1Connection.release nish.Http1Connection.write nish.http1ServerAdd nish.http1ServerCheckWindow nish.http1ServerSub nish_monotonic_nanos nish_net_write2 nish_panic_slice
+  calls: nish.Http1Connection.abort nish.Http1Connection.consume nish.Http1Connection.release nish.Http1Connection.write nish.http1ServerAdd nish.http1ServerSub nish_monotonic_nanos nish_net_write2 nish_panic_slice
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.write#0 nish.Http1Connection.abort#0 nish.Http1Connection.abort#0 nish.Http1Connection.consume#0 nish.Http1Connection.write#0 nish.Http1Connection.release#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1ServerCheckWindow#1 nish.Http1Connection.write#1 nish.Http1Connection.write#1
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.Http1Connection.write#1 nish.Http1Connection.write#1
   stackSites=0 stackLocals=0
-  callee -31:5 http1ServerCheckWindow -> @nish.http1ServerCheckWindow
-  callee -20:14 Http1Connection.write -> @nish.Http1Connection.write
-  local -18:11 start: i32 (const)
-  local -17:11 end: i32 (const)
+  callee -21:14 Http1Connection.write -> @nish.Http1Connection.write
+  local -19:11 start: i32 (const)
+  local -18:11 end: i32 (const)
   callee -12:7 Http1Connection.abort -> @nish.Http1Connection.abort
   local -9:11 pending: i32 (const)
-  callee -9:26 http1ServerSub -> @nish.http1ServerSub
   local -8:11 n: i32 (const)
   callee -6:7 Http1Connection.abort -> @nish.Http1Connection.abort
   local -3:9 sent: i32 (let)
@@ -32677,14 +32667,13 @@ function Http1Connection.acceptStorage(this: Http1Connection): WsAcceptKey -> @n
   local -1:11 fresh: WsAcceptKey (const)
   callee -1:32 new WsAcceptKey -> @nish.WsAcceptKey.constructor
 function Http1Connection.sendFrame(this: Http1Connection, fin: boolean, opcode: i32, buf: u8[], off: i32, len: i32): i32 -> @nish.Http1Connection.sendFrame [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: fin len off opcode
-  calls: nish.Http1Connection.bodyRoom nish.http1ServerCheckWindow nish.websocketFrameSize nish.websocketWriteFrame
+  calls: nish.Http1Connection.bodyRoom nish.websocketFrameSize nish.websocketWriteFrame
   pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.bodyRoom#0
-  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http1ServerCheckWindow#1 nish.websocketWriteFrame#4
+  pointer buf: size=0 writesThrough=false captured=false passedTo=nish.websocketWriteFrame#4
   stackSites=0 stackLocals=0
-  callee -11:5 http1ServerCheckWindow -> @nish.http1ServerCheckWindow
   callee -1:9 websocketFrameSize -> @nish.websocketFrameSize
   callee -1:42 Http1Connection.bodyRoom -> @nish.Http1Connection.bodyRoom
   local +3:11 end: i32 (const)
@@ -33277,7 +33266,7 @@ function Http1TlsServer.next(this: Http1TlsServer, slot: i32): i32 -> @nish.Http
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1TlsServer.refused
   escaping: slot
-  calls: nish.Http1Connection.endInput nish.Http1Connection.feed nish.Http1Connection.inputRoom nish.Http1Connection.next nish.Http1TlsServer.live nish.Http1TlsServer.refused nish.Http1TlsServer.send nish.TlsTcpServer.read
+  calls: nish.Http1Connection.abort nish.Http1Connection.endInput nish.Http1Connection.feed nish.Http1Connection.inputRoom nish.Http1Connection.next nish.Http1TlsServer.live nish.Http1TlsServer.refused nish.Http1TlsServer.send nish.TlsTcpServer.read
   pointer this: size=88 writesThrough=false captured=false passedTo=nish.Http1TlsServer.live#0 nish.Http1TlsServer.refused#0 nish.Http1TlsServer.send#0
   stackSites=0 stackLocals=0
   local +0:11 conn: Http1Connection | null (const)
@@ -33289,9 +33278,10 @@ function Http1TlsServer.next(this: Http1TlsServer, slot: i32): i32 -> @nish.Http
   local +10:13 n: i32 (const)
   callee +10:22 TlsTcpServer.read -> @nish.TlsTcpServer.read
   callee +12:9 Http1Connection.endInput -> @nish.Http1Connection.endInput
-  callee +17:7 Http1Connection.feed -> @nish.Http1Connection.feed
-  callee +21:7 Http1TlsServer.send -> @nish.Http1TlsServer.send
-  callee +23:12 Http1Connection.next -> @nish.Http1Connection.next
+  callee +19:11 Http1Connection.feed -> @nish.Http1Connection.feed
+  callee +20:9 Http1Connection.abort -> @nish.Http1Connection.abort
+  callee +26:7 Http1TlsServer.send -> @nish.Http1TlsServer.send
+  callee +28:12 Http1Connection.next -> @nish.Http1Connection.next
 function Http1TlsServer.flush(this: Http1TlsServer, slot: i32): i32 -> @nish.Http1TlsServer.flush [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1TlsServer.refused
@@ -38238,14 +38228,14 @@ function TlsTcpServer.idle(this: TlsTcpServer, slot: i32, now: i64, limit: i64):
   local +5:11 last: i64 (const)
 function TlsTcpClient.constructor(this: TlsTcpClient, addr: u8[], config: TlsClientConfig, trust: TlsClientTrust): void -> @nish.TlsTcpClient.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish_random_try_fill
+  sharedWrite: via nish_random_fill
   escaping: trust
-  calls: nish.TlsClient.constructor nish.TlsRecordClient.abort nish.TlsRecordClient.constructor nish_alloc_struct nish_random_try_fill nish_tcp_connect
+  calls: nish.TlsClient.constructor nish.TlsRecordClient.abort nish.TlsRecordClient.constructor nish_alloc_struct nish_random_fill nish_tcp_connect
   pointer this: size=40 writesThrough=true captured=false
   pointer addr: size=0 writesThrough=false captured=false
   pointer config: size=40 writesThrough=true captured=true passedTo=nish.TlsClient.constructor#1
   pointer trust: size=8 writesThrough=true captured=true
-  stackSites=0 stackLocals=0
+  stackSites=3 stackLocals=0
   local +0:11 random: u8[] (const)
   local +1:11 x25519: u8[] (const)
   local +2:11 p256: u8[] (const)
@@ -50475,10 +50465,10 @@ function WebTransportWaiting.constructor(this: WebTransportWaiting, size: i32): 
   callee +9:5 WebTransportWaiting.reset -> @nish.WebTransportWaiting.reset
 function WebTransportWaiting.drawSalt(this: WebTransportWaiting): boolean -> @nish.WebTransportWaiting.drawSalt [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:10
-  calls: nish_random_try_fill
+  sharedWrite: +0:9
+  calls: nish_random_fill
   pointer this: size=80 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local -1:11 entropy: u8[] (const)
   local +3:9 salt: i64 (let)
   local +4:14 j: i32 (let)
@@ -51294,11 +51284,11 @@ const USAGE: string = "usage: relay [--port N] [--bind ADDR] [--path /P] [--secr
 function msSince(start: i64, now: i64): i64 -> @msSince
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function random(n: i32): u8[] -> @random
+function random(n: i32): u8[] | null -> @random
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_random_fill
-  calls: nish_array_grow nish_random_fill
-  stackSites=0 stackLocals=0
+  calls: nish_array_grow nish_random_fill nish_wipe
+  stackSites=1 stackLocals=0
   local +0:9 out: u8[] (const)
 function nowMs(): i64 -> @nowMs
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -51356,55 +51346,59 @@ function serveUntilPoll(relay: Relay, source: RelaySource, key: Secret<u8[]>, gr
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: GrantVerifier.constructor Relay.constructor Relay.shutdown Relay.watchSignals RelayIdentity.constructor RelayOptions.constructor RelayWatch.constructor RelayWatch.mark bindClient nish.httpFieldBytes nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish_alloc_struct nish_arena_mark nish_arena_release nish_signal_fd nish_str_concat nish_str_eq nish_str_from_i32 nish_write nowMs random relayLoadPem relayMintIdentity relayNamed relayOptionsFromEnv relayParseArgs relayQuicConfig relayRenew relaySourceFrom serveUntilPoll wallMs writeCertOut
+  calls: GrantVerifier.constructor Relay.constructor Relay.shutdown Relay.watchSignals RelayIdentity.constructor RelayOptions.constructor RelayWatch.constructor RelayWatch.mark bindClient nish.httpFieldBytes nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish_alloc_struct nish_arena_mark nish_arena_release nish_signal_fd nish_str_concat nish_str_eq nish_str_from_i32 nish_wipe nish_write nowMs random relayLoadPem relayMintIdentity relayNamed relayOptionsFromEnv relayParseArgs relayQuicConfig relayRenew relaySourceFrom serveUntilPoll wallMs writeCertOut
   stackSites=5 stackLocals=5
-  local -93:9 o: RelayOptions (const)
-  callee -93:13 new RelayOptions -> @RelayOptions.constructor
-  callee -92:3 relayOptionsFromEnv -> @relayOptionsFromEnv
-  callee -91:3 relayParseArgs -> @relayParseArgs
-  callee -81:9 relayNamed -> @relayNamed
-  local -73:9 source: RelaySource (const)
-  callee -73:31 relaySourceFrom -> @relaySourceFrom
-  local -64:9 id: RelayIdentity (const)
-  callee -64:14 new RelayIdentity -> @RelayIdentity.constructor
-  local -63:9 first: Secret<u8[]> | null (const)
-  callee -63:51 relayLoadPem -> @relayLoadPem
-  callee -63:78 relayMintIdentity -> @relayMintIdentity
-  callee -63:96 wallMs -> @wallMs
-  local -57:7 key: Secret<u8[]> (let)
-  callee -55:8 writeCertOut -> @writeCertOut
-  callee -54:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local -51:9 watch: RelayWatch (const)
-  callee -51:17 new RelayWatch -> @RelayWatch.constructor
-  callee -49:5 RelayWatch.mark -> @RelayWatch.mark
-  local -39:9 fd: i32 (const)
-  callee -39:19 bindClient -> @bindClient
-  callee -37:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  local -34:9 config: RelayConfig (const)
-  local -31:9 quicConfig: QuicServerConfig (const)
-  callee -31:22 relayQuicConfig -> @relayQuicConfig
-  callee -29:5 random -> @random
-  callee -28:5 random -> @random
-  local -26:9 relay: Relay (const)
-  callee -26:17 new Relay -> @Relay.constructor
-  callee -26:51 new GrantVerifier -> @GrantVerifier.constructor
-  callee -26:72 random -> @random
-  local -24:9 grantKey: Secret<u8[]> (const)
-  callee -24:34 secret<u8[]> -> @nish.secret$arr.u8
-  callee -24:41 httpFieldBytes -> @nish.httpFieldBytes
-  local -21:9 signals: i32 (const)
-  callee -18:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee -17:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee -14:3 Relay.watchSignals -> @Relay.watchSignals
-  callee -12:10 serveUntilPoll -> @serveUntilPoll
-  local -11:11 fresh: RelayIdentity (const)
-  callee -11:19 new RelayIdentity -> @RelayIdentity.constructor
-  local -10:11 next: Secret<u8[]> | null (const)
-  callee -10:39 relayRenew -> @relayRenew
-  local -5:15 a: i64 (const)
-  callee +1:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +5:7 writeCertOut -> @writeCertOut
-  callee +9:3 Relay.shutdown -> @Relay.shutdown
-  callee +9:18 nowMs -> @nowMs
-  callee +10:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
-  callee +11:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local -70:9 o: RelayOptions (const)
+  callee -70:13 new RelayOptions -> @RelayOptions.constructor
+  callee -69:3 relayOptionsFromEnv -> @relayOptionsFromEnv
+  callee -68:3 relayParseArgs -> @relayParseArgs
+  callee -58:9 relayNamed -> @relayNamed
+  local -50:9 source: RelaySource (const)
+  callee -50:31 relaySourceFrom -> @relaySourceFrom
+  local -41:9 id: RelayIdentity (const)
+  callee -41:14 new RelayIdentity -> @RelayIdentity.constructor
+  local -40:9 first: Secret<u8[]> | null (const)
+  callee -40:51 relayLoadPem -> @relayLoadPem
+  callee -40:78 relayMintIdentity -> @relayMintIdentity
+  callee -40:96 wallMs -> @wallMs
+  local -34:7 key: Secret<u8[]> (let)
+  callee -32:8 writeCertOut -> @writeCertOut
+  callee -31:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local -28:9 watch: RelayWatch (const)
+  callee -28:17 new RelayWatch -> @RelayWatch.constructor
+  callee -26:5 RelayWatch.mark -> @RelayWatch.mark
+  local -16:9 fd: i32 (const)
+  callee -16:19 bindClient -> @bindClient
+  callee -14:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local -11:9 config: RelayConfig (const)
+  local -8:9 resetKey: u8[] | null (const)
+  callee -8:33 random -> @random
+  local -7:9 retryKey: u8[] | null (const)
+  callee -7:33 random -> @random
+  local -6:9 entropy: u8[] | null (const)
+  callee -6:32 random -> @random
+  callee +8:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +11:9 quicConfig: QuicServerConfig (const)
+  callee +11:22 relayQuicConfig -> @relayQuicConfig
+  local +12:9 relay: Relay (const)
+  callee +12:17 new Relay -> @Relay.constructor
+  callee +12:51 new GrantVerifier -> @GrantVerifier.constructor
+  local +14:9 grantKey: Secret<u8[]> (const)
+  callee +14:34 secret<u8[]> -> @nish.secret$arr.u8
+  callee +14:41 httpFieldBytes -> @nish.httpFieldBytes
+  local +17:9 signals: i32 (const)
+  callee +20:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +21:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +24:3 Relay.watchSignals -> @Relay.watchSignals
+  callee +26:10 serveUntilPoll -> @serveUntilPoll
+  local +27:11 fresh: RelayIdentity (const)
+  callee +27:19 new RelayIdentity -> @RelayIdentity.constructor
+  local +28:11 next: Secret<u8[]> | null (const)
+  callee +28:39 relayRenew -> @relayRenew
+  local +33:15 a: i64 (const)
+  callee +39:7 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +43:7 writeCertOut -> @writeCertOut
+  callee +47:3 Relay.shutdown -> @Relay.shutdown
+  callee +47:18 nowMs -> @nowMs
+  callee +48:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  callee +49:3 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8

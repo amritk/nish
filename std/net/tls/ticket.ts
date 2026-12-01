@@ -270,7 +270,7 @@ export class TlsTicketState {
 export const tlsTicketKeyDraw = (info: TlsTicketKeyInfo, now: i64): Secret<u8[]> | null => {
   const id: u8[] = new Array<u8>(TLS_TICKET_KEY_ID_SIZE)
   const key: u8[] = new Array<u8>(TLS_TICKET_KEY_SIZE)
-  if (!crypto.tryGetRandomValues(id) || !crypto.tryGetRandomValues(key)) {
+  if (crypto.getRandomValues(id).isErr() || crypto.getRandomValues(key).isErr()) {
     return null
   }
   info.id = id
@@ -495,7 +495,7 @@ export const tlsTicketSeal = (
   const head: i32 = TLS_TICKET_KEY_ID_SIZE + TLS_TICKET_NONCE_SIZE
   const input: u8[] = new Array<u8>(toU16(head + plainLength))
   const nonce: u8[] = new Array<u8>(TLS_TICKET_NONCE_SIZE)
-  if (!crypto.tryGetRandomValues(nonce)) {
+  if (crypto.getRandomValues(nonce).isErr()) {
     return 0 // no fresh nonce, no ticket: nothing secret is in `input` yet
   }
   const nameAt: i32 = head + TLS_TICKET_NAME_AT

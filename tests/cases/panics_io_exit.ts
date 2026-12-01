@@ -1,8 +1,7 @@
 // Panic sites: `readFileSync`, `writeFileSync` and `appendFileSync` exit
-// inside the runtime when the file cannot be read or written, and
-// `crypto.getRandomValues` when the system's entropy fails or more than
-// 65536 bytes are asked for; `readFileSyncOrNull` answers null instead, and
-// is not a site.
+// inside the runtime when the file cannot be read or written;
+// `readFileSyncOrNull` answers null instead, and `crypto.getRandomValues`
+// answers a `Result`, so neither is a site.
 const save = (path: string): void => {
   writeFileSync(path, "one\n")
   appendFileSync(path, "two\n")
@@ -18,9 +17,7 @@ const tryLoad = (path: string): string => {
   return text
 }
 
-const fill = (bytes: u8[]): void => {
-  crypto.getRandomValues(bytes)
-}
+const fill = (bytes: u8[]): boolean => crypto.getRandomValues(bytes).isOk()
 
 export const main = (): number => {
   const path = "build/test/panics_io_exit.txt"
@@ -28,7 +25,6 @@ export const main = (): number => {
   console.log(load(path).length)
   console.log(tryLoad(path).length)
   const bytes: u8[] = [0, 0, 0, 0]
-  fill(bytes)
-  console.log(bytes.length)
+  console.log(fill(bytes))
   return 0
 }

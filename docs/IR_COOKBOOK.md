@@ -30605,9 +30605,7 @@ waits for the kernel's entropy pool to be seeded, the second can wait forever
 // for the kernel's pool to be seeded, the other for a signal.
 export const stamp = (): f64 => Date.now()
 
-export const rekey = (key: u8[]): void => {
-  crypto.getRandomValues(key)
-}
+export const rekey = (key: u8[]): boolean => crypto.getRandomValues(key).isOk()
 
 export const renewed = (path: string, since: f64): boolean => statMtimeSync(path) > since
 
@@ -30616,9 +30614,10 @@ export const nextSignal = (): i32 => readSignal(signalFd())
 
 ```llvm
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.arr.u8.i32 = type { i1, %struct.nish_array*, i32 }
 
 declare double @nish_date_now() #0
-declare void @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #1
+declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #1
 declare double @nish_stat_mtime(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_signal_fd() #0
 declare noundef i32 @nish_read_signal(i32 noundef) #1
@@ -30629,10 +30628,20 @@ entry:
   ret double %0
 }
 
-define void @rekey(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %key) #1 {
+define noundef zeroext i1 @rekey(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %key) #1 {
 entry:
-  call void @nish_random_fill(%struct.nish_array* %key)
-  ret void
+  %nish_result.arr.u8.i32.obj = alloca %struct.nish_result.arr.u8.i32, align 8
+  %0 = call i32 @nish_random_fill(%struct.nish_array* %key)
+  %1 = icmp eq i32 %0, 0
+  %2 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
+  store i1 %1, i1* %2, align 1
+  %3 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 1
+  store %struct.nish_array* %key, %struct.nish_array** %3, align 8
+  %4 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 2
+  store i32 %0, i32* %4, align 4
+  %5 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
+  %6 = load i1, i1* %5, align 1
+  ret i1 %6
 }
 
 define noundef zeroext i1 @renewed(i8* noundef nonnull noalias readonly align 8 nocapture %path, double noundef %since) #0 {
@@ -30661,40 +30670,44 @@ attributes #1 = { nounwind "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-host-facts -->
 
-### `crypto.tryGetRandomValues`
+### `crypto.getRandomValues` answers a `Result`
 
-The answering twin of `crypto.getRandomValues`: the same fill, through
-`nish_random_try_fill`, declared `zeroext i1` and answered rather than ended in
-`nish_entropy_fail`. The call is a value, not a statement, and no panic site:
-the branch on its answer is the caller's own, so a module built with
-`--deny-panics` keeps it
+The fill answers a `Result<u8[], i32>`: `nish_random_fill` returns `0` or a
+positive errno (`22`, `EINVAL`, past 65,536 bytes), and the call builds the
+`Result` from it, its flag `icmp eq i32 %status, 0`, its value the array it was
+handed and its error the status. Nothing exits and no panic site is recorded,
+so a module built with `--deny-panics` keeps it
 ([LANGUAGE.md](LANGUAGE.md#the-host-the-wall-clock-entropy-file-times-and-signals)).
 
-<!-- cookbook:begin builtin-host-entropy-try -->
+<!-- cookbook:begin builtin-host-entropy-result -->
 ```ts
-// examples-strict S7e: the answering twin. The same fill as `getRandomValues`,
-// answered as an `i1` rather than ended in an exit, so a caller held to no
-// panic turns a failing source into its own `Err`.
+// The answer is a `Result<u8[], i32>`: `Ok` holds the array it was handed, not
+// a copy, and `Err` the source's errno (22 past 65,536 bytes). The call never
+// exits, so a caller held to no panic turns a failing source into its own `Err`.
 export const nonce = (bytes: u8[]): Result<i32, string> => {
-  if (!crypto.tryGetRandomValues(bytes)) {
-    return Err("no entropy")
+  const filled = crypto.getRandomValues(bytes)
+  if (filled.isErr()) {
+    return Err(`no entropy: errno ${filled.error}`)
   }
-  return Ok(bytes.length)
+  return Ok(filled.value.length)
 }
 ```
 
 ```llvm
 %struct.nish_result.i32.str = type { i1, i32, i8* }
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.arr.u8.i32 = type { i1, %struct.nish_array*, i32 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
-@.str.0 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"no entropy\00" }, align 8
+@.str.0 = private unnamed_addr constant { i64, [19 x i8] } { i64 18, [19 x i8] c"no entropy: errno \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
-declare zeroext i1 @nish_random_try_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
+declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #0
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #2 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -30718,37 +30731,59 @@ slow:
   ret i8* %grown
 }
 
-define noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @nonce(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %bytes) #0 {
+define noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @nonce(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) %bytes) #0 {
 entry:
-  %0 = call zeroext i1 @nish_random_try_fill(%struct.nish_array* %bytes)
-  %1 = xor i1 %0, true
-  br i1 %1, label %if.then, label %if.end
+  %filled.addr = alloca %struct.nish_result.arr.u8.i32*, align 8
+  %nish_result.arr.u8.i32.obj = alloca %struct.nish_result.arr.u8.i32, align 8
+  %0 = call i32 @nish_random_fill(%struct.nish_array* %bytes)
+  %1 = icmp eq i32 %0, 0
+  %2 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
+  store i1 %1, i1* %2, align 1
+  %3 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 1
+  store %struct.nish_array* %bytes, %struct.nish_array** %3, align 8
+  %4 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 2
+  store i32 %0, i32* %4, align 4
+  store %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, %struct.nish_result.arr.u8.i32** %filled.addr, align 8
+  %5 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %filled.addr, align 8
+  %6 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %5, i32 0, i32 0
+  %7 = load i1, i1* %6, align 1
+  %8 = xor i1 %7, true
+  br i1 %8, label %if.then, label %if.end
 
 if.then:
-  %2 = call i8* @nish_alloc_struct(i64 16)
-  %3 = bitcast i8* %2 to %struct.nish_result.i32.str*
-  %4 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %3, i32 0, i32 0
-  store i1 false, i1* %4, align 1
-  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %3, i32 0, i32 2
-  store i8* bitcast ({ i64, [11 x i8] }* @.str.0 to i8*), i8** %5, align 8
-  ret %struct.nish_result.i32.str* %3
+  %9 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %filled.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %9, i32 0, i32 2
+  %11 = load i32, i32* %10, align 4
+  %12 = call i8* @nish_str_from_i32(i32 %11)
+  %13 = call i8* @nish_str_concat(i8* bitcast ({ i64, [19 x i8] }* @.str.0 to i8*), i8* %12)
+  %14 = call i8* @nish_alloc_struct(i64 16)
+  %15 = bitcast i8* %14 to %struct.nish_result.i32.str*
+  %16 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %15, i32 0, i32 0
+  store i1 false, i1* %16, align 1
+  %17 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %15, i32 0, i32 2
+  store i8* %13, i8** %17, align 8
+  ret %struct.nish_result.i32.str* %15
 
 if.end:
-  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %bytes, i64 0, i32 0
-  %7 = load i64, i64* %6, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %8 = trunc i64 %7 to i32
-  %9 = call i8* @nish_alloc_struct(i64 16)
-  %10 = bitcast i8* %9 to %struct.nish_result.i32.str*
-  %11 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 0
-  store i1 true, i1* %11, align 1
-  %12 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 1
-  store i32 %8, i32* %12, align 4
-  ret %struct.nish_result.i32.str* %10
+  %18 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %filled.addr, align 8
+  %19 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %18, i32 0, i32 1
+  %20 = load %struct.nish_array*, %struct.nish_array** %19, align 8
+  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
+  %22 = load i64, i64* %21, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %23 = trunc i64 %22 to i32
+  %24 = call i8* @nish_alloc_struct(i64 16)
+  %25 = bitcast i8* %24 to %struct.nish_result.i32.str*
+  %26 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %25, i32 0, i32 0
+  store i1 true, i1* %26, align 1
+  %27 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %25, i32 0, i32 1
+  store i32 %23, i32* %27, align 4
+  ret %struct.nish_result.i32.str* %25
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #2 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!11, !12, !13, !14, !15}
 !0 = !{!"nish array"}
@@ -30768,7 +30803,7 @@ attributes #2 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !14 = !{i32 8, !"sign-return-address", i32 1}
 !15 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
-<!-- cookbook:end builtin-host-entropy-try -->
+<!-- cookbook:end builtin-host-entropy-result -->
 
 ### `nish:net`: `tcpListen`, `netRead` and `netWrite`
 
@@ -34933,8 +34968,7 @@ declare noundef i32 @nish_file_read_at(i32 noundef, %struct.nish_array* noundef 
 declare noundef i64 @nish_file_size(i32 noundef) #3
 declare noundef i32 @nish_file_close(i32 noundef) #3
 declare double @nish_date_now() #2
-declare void @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3
-declare zeroext i1 @nish_random_try_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3
+declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3
 declare void @nish_wipe(%struct.nish_array* noundef nonnull align 8 nocapture) #2
 declare double @nish_stat_mtime(i8* noundef nonnull readonly align 8 nocapture) #2
 declare i64 @nish_lstat_owner_mode(i8* noundef nonnull readonly align 8 nocapture) #2

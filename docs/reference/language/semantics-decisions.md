@@ -1436,6 +1436,13 @@ are not all in `[0, length)`; and the second check of a compound store
   `reject_deny_panics_window_rewritten` stay refused;
   `deny_panics_window` builds)
 
+  A `len` that is a local proves its window when a guard that exits refuses
+  `len > buf.length - off` (or `toI32(buf.length) - off`) with `len >= 0`
+  and `0 <= off <= buf.length` known, on the same buffer, offset and
+  length: `off + len <= buf.length` holds until a store to any of the
+  three, or a call or `await` while the buffer is an array
+  (`tests/cases/net_window_guarded_len`).
+
 **`divide`**: integer `/`, `%`, `/=` and `%=`: a zero divisor, or `MIN / -1`
 when signed
 
@@ -1512,13 +1519,13 @@ integer, a `u32` under `--number-mode i32`)
 - *What proves it away:* nothing; `unwrapOr` and `orReturn` are not sites
   (`tests/cases/panics_expect`)
 
-**`io-exit`**: `readFileSync`, `writeFileSync`, `appendFileSync` and
-`crypto.getRandomValues`, which exit inside the runtime on failure
+**`io-exit`**: `readFileSync`, `writeFileSync` and `appendFileSync`, which
+exit inside the runtime on failure
 
 - *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`), and
-  `crypto.tryGetRandomValues` the one that answers `false`
-  (`tests/link/deny_panics_entropy_try`)
+  answers `null` instead (`tests/cases/panics_io_exit`).
+  `crypto.getRandomValues` is not one: it answers a `Result`
+  (`tests/link/deny_panics_entropy`)
 
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`
@@ -1586,8 +1593,7 @@ call's is
   (`window_kept_pop`, `window_kept_alias_call`, `window_kept_later_argument`,
   `window_kept_rebound`; `window_kept_control` is each with nothing between). The guard's `panic` stays listed
   at its own line; a call no longer reaches it, so the site at the call is the
-  only one the caller answers for. `std/net/http1-server.ts` writes through
-  one (`http1ServerCheckWindow`)
+  only one the caller answers for.
 
 **`fault`**: a call to a *fault guard* whose fault function finds a fault in
 what the call passes, or to a constructor, method or free function whose

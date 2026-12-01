@@ -1,0 +1,10 @@
+{"functions":[
+{"name":"Window.constructor","symbol":"Window.constructor","module":"tests/cases/arr_bounds_exit_fact_broken.ts","line":11,"panics":[{"kind":"oom","line":12,"column":15,"allowed":true}]},
+{"name":"Window.fits","symbol":"Window.fits","module":"tests/cases/arr_bounds_exit_fact_broken.ts","line":15,"panics":[]},
+{"name":"Window.grow","symbol":"Window.grow","module":"tests/cases/arr_bounds_exit_fact_broken.ts","line":25,"panics":[{"kind":"oom","line":30,"column":17,"allowed":true}]},
+{"name":"Window.at","symbol":"Window.at","module":"tests/cases/arr_bounds_exit_fact_broken.ts","line":34,"panics":[{"kind":"index","line":36,"column":14,"proven":false}]},
+{"name":"Window.third","symbol":"Window.third","module":"tests/cases/arr_bounds_exit_fact_broken.ts","line":41,"panics":[{"kind":"index","line":46,"column":12,"proven":false}]},
+{"name":"inRange","symbol":"inRange","module":"tests/cases/arr_bounds_exit_fact_broken.ts","line":50,"panics":[]},
+{"name":"pick","symbol":"pick","module":"tests/cases/arr_bounds_exit_fact_broken.ts","line":52,"panics":[{"kind":"index","line":54,"column":12,"proven":false}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/arr_bounds_exit_fact_broken.ts","line":59,"panics":[{"kind":"oom","line":61,"column":15,"allowed":true},{"kind":"call","line":61,"column":18,"callee":"Window.at","via":"index"},{"kind":"call","line":61,"column":29,"callee":"Window.at","via":"index"},{"kind":"call","line":61,"column":40,"callee":"Window.at","via":"index"},{"kind":"oom","line":62,"column":15,"allowed":true},{"kind":"call","line":62,"column":18,"callee":"Window.third","via":"index"},{"kind":"call","line":62,"column":35,"callee":"Window.third","via":"index"},{"kind":"oom","line":64,"column":15,"allowed":true},{"kind":"call","line":64,"column":18,"callee":"pick","via":"index"},{"kind":"call","line":64,"column":40,"callee":"pick","via":"index"}]}
+]}

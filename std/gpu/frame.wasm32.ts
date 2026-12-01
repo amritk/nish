@@ -1,0 +1,305 @@
+// WP89 S7: frame.ts for a page. The wasm32 build compiles this file in its
+// place, and it records through nish/gpu/web, whose functions
+// runtime/page-gpu.mjs gives the module. A windowed pass draws into the
+// canvas's current texture, which the browser presents when the page's task
+// ends. Reading a frame back waits on the GPU, which a page may not do in the
+// middle of a call, so `read` answers an `Err` here: the page reads its canvas
+// back itself. It imports its sibling twins by path, so TypeScript reads the
+// page's classes here, as the wasm32 build does.
+import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "./context.wasm32"
+import { Buffer } from "./buffer.wasm32"
+import { RenderPipeline } from "./pipeline.wasm32"
+import { BindGroup } from "./texture.wasm32"
+import {
+  GpuHostEncoder,
+  GpuHostPass,
+  GpuHostTexture,
+  gpuEncoderCreate,
+  gpuEncoderFinish,
+  gpuOffscreenCreate,
+  gpuPassBegin,
+  gpuPassDraw,
+  gpuPassDrawIndexed,
+  gpuPassEnd,
+  gpuPassSetBindGroup,
+  gpuPassSetIndexBuffer,
+  gpuPassSetPipeline,
+  gpuPassSetVertexBuffer,
+  gpuTextureDestroy,
+} from "nish/gpu/web"
+
+// The page's handles, spelled as frame.ts spells its pointers.
+type GpuOffscreenRef = GpuHostTexture
+type GpuEncoderRef = GpuHostEncoder
+type GpuPassRef = GpuHostPass
+
+/** An index buffer holds u16s (WGPUIndexFormat_Uint16). */
+export const GPU_INDEX_U16: i32 = 1
+/** An index buffer holds u32s (WGPUIndexFormat_Uint32). */
+export const GPU_INDEX_U32: i32 = 2
+
+/**
+ * What a frame draws into: windowed, the context's surface; offscreen, an
+ * RGBA8 texture of the context's size that `read` copies back. Open one with
+ * `createRenderTarget` and `using`, after the `GpuContext` it borrows.
+ */
+export class RenderTarget {
+  /** @internal Read by std/gpu. The offscreen texture, or none windowed. */
+  readonly offscreen: GpuOffscreenRef
+  /** Its width in pixels. */
+  width: u32
+  /** Its height in pixels. */
+  height: u32
+
+  /**
+   * The target `gpu`'s frames draw into: windowed its surface, or offscreen a
+   * texture of its size. `createRenderTarget` calls it.
+   *
+   * @param gpu the context whose frames it takes
+   */
+  constructor(gpu: GpuContext) {
+    const d = gpu.device
+    // Windowed, frames go to the surface even when it did not open: a context
+    // that is not ready() draws nothing, and is never read back.
+    // The page answers 0 for a width of 0.
+    this.offscreen = gpuOffscreenCreate(d, gpu.windowed ? 0 : gpu.width, gpu.height)
+    this.width = gpu.width
+    this.height = gpu.height
+  }
+
+  /**
+   * Whether frames are read back from it.
+   *
+   * @returns true for an offscreen target the device gave a texture
+   */
+  readable(): boolean {
+    const o = this.offscreen
+    return o !== 0
+  }
+
+  /**
+   * Copies the last frame's pixels into `pixels`, RGBA one byte a channel,
+   * `width * 4` bytes a row, top row first. Call it after the frame's pass
+   * has closed.
+   *
+   * @param pixels at least `width * height * 4` bytes
+   * @returns an Err on a page, which reads its canvas back itself: for a
+   * windowed target or a short `pixels` the one a native build answers
+   */
+  read(pixels: u8[]): Result<boolean, GpuError> {
+    const o = this.offscreen
+    if (o === 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "only an offscreen target is read back"))
+    }
+    if (toU64(pixels.length) < toU64(this.width) * toU64(this.height) * 4) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a read takes width * height * 4 bytes"))
+    }
+    return Err(new GpuError(GPU_ERROR_USAGE, "a page reads its canvas back, not the module"))
+  }
+
+  /** Releases an offscreen target's texture: what `using` calls when the block ends. */
+  [Symbol.dispose](): void {
+    const o = this.offscreen
+    if (o !== 0) {
+      gpuTextureDestroy(o)
+    }
+  }
+}
+
+/**
+ * Opens the target `gpu`'s frames draw into: its window's surface, or
+ * offscreen a texture of its size to read back.
+ *
+ * @param gpu the context whose frames it takes
+ * @returns the target, or an Err for a lost device
+ */
+export const createRenderTarget = (gpu: GpuContext): Result<RenderTarget, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  return Ok(new RenderTarget(gpu))
+}
+
+/**
+ * One frame's draws into a target, cleared to a colour first. Closing it ends
+ * the pass and submits it; then `GpuContext.endFrame` presents the frame.
+ * Open one with `beginFrame` and `using`, after the context, the target and
+ * everything it draws with.
+ */
+export class RenderPass {
+  /** @internal The encoder the pass records into, submitted at close. */
+  readonly encoder: GpuEncoderRef
+  /** @internal The pass, ended at close before its encoder is submitted. */
+  readonly pass: GpuPassRef
+
+  /**
+   * Takes the target's texture for this frame and begins a pass on it,
+   * cleared to (r, g, b, a). `beginFrame` calls it.
+   *
+   * @param gpu the context whose device records it
+   * @param target what it draws into
+   * @param r the clear colour's red, 0 to 1
+   * @param g the clear colour's green, 0 to 1
+   * @param b the clear colour's blue, 0 to 1
+   * @param a the clear colour's alpha, 0 to 1
+   */
+  constructor(gpu: GpuContext, target: RenderTarget, r: f64, g: f64, b: f64, a: f64) {
+    const d = gpu.device
+    const s = gpu.surface
+    const o = target.offscreen
+    // The page answers 0 for a device of 0, and a pass of 0 for an encoder of
+    // 0 or for neither a surface nor an offscreen texture: a frame to skip,
+    // whose encoder submits nothing. Load clears the view to the colour.
+    this.encoder = gpuEncoderCreate(d)
+    this.pass = gpuPassBegin(this.encoder, s, o, r, g, b, a)
+  }
+
+  /**
+   * Whether this frame draws: false when the surface had no texture for it,
+   * and every draw is then skipped.
+   *
+   * @returns true when the pass began
+   */
+  ready(): boolean {
+    const p = this.pass
+    return p !== 0
+  }
+
+  /**
+   * Draws with `pipeline` from here on.
+   *
+   * @param pipeline the pipeline
+   */
+  setPipeline(pipeline: RenderPipeline): void {
+    const p = this.pass
+    const rp = pipeline.pipeline
+    if (p !== 0 && rp !== 0) {
+      gpuPassSetPipeline(p, rp)
+    }
+  }
+
+  /**
+   * Reads vertices from all of `buffer`, in slot 0, from here on.
+   *
+   * @param buffer the buffer, opened with `GPU_BUFFER_VERTEX`
+   */
+  setVertexBuffer(buffer: Buffer): void {
+    const p = this.pass
+    const b = buffer.buffer
+    if (p !== 0 && b !== 0) {
+      gpuPassSetVertexBuffer(p, b, toU32(buffer.size))
+    }
+  }
+
+  /**
+   * Reads indices from all of `buffer` from here on.
+   *
+   * @param buffer the buffer, opened with `GPU_BUFFER_INDEX`
+   * @param format `GPU_INDEX_U16` or `GPU_INDEX_U32`
+   * @returns Ok, or an Err for another format
+   */
+  setIndexBuffer(buffer: Buffer, format: i32): Result<boolean, GpuError> {
+    if (format !== GPU_INDEX_U16 && format !== GPU_INDEX_U32) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "an index format is GPU_INDEX_U16 or GPU_INDEX_U32"))
+    }
+    const p = this.pass
+    const b = buffer.buffer
+    if (p !== 0 && b !== 0) {
+      gpuPassSetIndexBuffer(p, b, toU32(format), toU32(buffer.size))
+    }
+    return Ok(true)
+  }
+
+  /**
+   * Lends `group` to the pipeline's shaders as group `index` from here on.
+   *
+   * @param index the group's index in the pipeline's layout, 0 to 3
+   * @param group the group
+   * @returns Ok, or an Err for an index out of range
+   */
+  setBindGroup(index: i32, group: BindGroup): Result<boolean, GpuError> {
+    if (index < 0 || index > 3) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a bind group's index is 0 to 3"))
+    }
+    const p = this.pass
+    const g = group.group
+    if (p !== 0 && g !== 0) {
+      gpuPassSetBindGroup(p, toU32(index), g)
+    }
+    return Ok(true)
+  }
+
+  /**
+   * Draws `vertices` vertices from the vertex buffer, `instances` times.
+   *
+   * @param vertices how many vertices, 0 or above
+   * @param instances how many instances, 1 for one
+   * @returns Ok, or an Err for a negative count
+   */
+  draw(vertices: i32, instances: i32): Result<boolean, GpuError> {
+    if (vertices < 0 || instances < 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a draw's counts are 0 or above"))
+    }
+    const p = this.pass
+    if (p !== 0) {
+      gpuPassDraw(p, toU32(vertices), toU32(instances))
+    }
+    return Ok(true)
+  }
+
+  /**
+   * Draws `indices` indices from the index buffer, `instances` times.
+   *
+   * @param indices how many indices, 0 or above
+   * @param instances how many instances, 1 for one
+   * @returns Ok, or an Err for a negative count
+   */
+  drawIndexed(indices: i32, instances: i32): Result<boolean, GpuError> {
+    if (indices < 0 || instances < 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a draw's counts are 0 or above"))
+    }
+    const p = this.pass
+    if (p !== 0) {
+      gpuPassDrawIndexed(p, toU32(indices), toU32(instances))
+    }
+    return Ok(true)
+  }
+
+  /** Ends the pass and submits its frame: what `using` calls when the block ends. */
+  [Symbol.dispose](): void {
+    const p = this.pass
+    if (p !== 0) {
+      gpuPassEnd(p)
+    }
+    const e = this.encoder
+    if (e !== 0) {
+      gpuEncoderFinish(e)
+    }
+  }
+}
+
+/**
+ * Begins a frame on `target`, cleared to (r, g, b, a). Windowed, check the
+ * pass's `ready()`: a surface with no texture this frame skips it.
+ *
+ * @param gpu the context whose device records it
+ * @param target what it draws into
+ * @param r the clear colour's red, 0 to 1
+ * @param g the clear colour's green, 0 to 1
+ * @param b the clear colour's blue, 0 to 1
+ * @param a the clear colour's alpha, 0 to 1
+ * @returns the frame's pass, or an Err for a lost device
+ */
+export const beginFrame = (
+  gpu: GpuContext,
+  target: RenderTarget,
+  r: f64,
+  g: f64,
+  b: f64,
+  a: f64
+): Result<RenderPass, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  return Ok(new RenderPass(gpu, target, r, g, b, a))
+}
