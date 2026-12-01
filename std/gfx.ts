@@ -400,7 +400,7 @@ export class App {
   width: i32
   /** The window's height in pixels: 540 by default. */
   height: i32
-  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts. */
+  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. */
   frames: i32
   /** The frames drawn so far. */
   framesDrawn: i32
@@ -700,6 +700,10 @@ const gfxLoop = (
     upGroup.bindSampler(toI32(0), sampler).orReturn()
     scene.bindInto(upGroup)
     upGroup.bindBuffer(toI32(2), cameraBuffer).orReturn()
+    // A window the scene target cannot match (a side past
+    // NISHGFX_TEXTURE_MAX, or 0 while minimized) gets no target: its frames
+    // take the direct path rather than an upscale with nothing bound.
+    const scaled: boolean = dynamic && scene.drawable()
     if (scenes > 0 && scenes < GFX_MAX_COUNT) {
       const resizes: i32 = app.sceneResizes
       if (resizes >= 0 && resizes < GFX_MAX_COUNT) {
@@ -754,10 +758,10 @@ const gfxLoop = (
         }
         const fullWidth: i32 = toI32(sceneWidth)
         const fullHeight: i32 = toI32(sceneHeight)
-        const sx: f64 = dynamic && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
+        const sx: f64 = scaled && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
         const sy: f64 =
-          dynamic && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
-        app.scale = dynamic ? controller.scale : 1.0
+          scaled && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
+        app.scale = scaled ? controller.scale : 1.0
         gfxFillCamera(view, sx, sy)
         const viewed = native.writeF32(gpu, cameraBuffer, toI32(0), view)
         if (viewed !== null) {
@@ -794,10 +798,10 @@ const gfxLoop = (
         // The frame is recorded on the shim's objects directly, as
         // RenderPass and GpuContext.endFrame would, so that a frame boxes no
         // Result and allocates nothing (docs/wp89-gfx.md, section 7).
-        if (dynamic) {
+        if (scaled) {
           scene.record(gpu, scenePipeline, instances, offset, partBytes, fbw > 0 && fbh > 0)
         }
-        if (dynamic) {
+        if (scaled) {
           native.present(gpu, target, upPipeline, upGroup, true, instances, offset, partBytes, false)
         } else {
           native.present(
@@ -816,7 +820,7 @@ const gfxLoop = (
         if (ended !== null) {
           return Err(ended)
         }
-        if (dynamic) {
+        if (scaled) {
           const ms: f64 = app.fakeFrameMs > 0.0 ? app.fakeFrameMs : GFX_CPU[0]
           controller.observe(ms)
         }
@@ -832,7 +836,9 @@ const gfxLoop = (
           }
         }
       }
-      if (turn < GFX_MAX_COUNT) {
+      // A stale turn drew nothing and is not counted: the frame it held
+      // back is drawn on the next one, against the target at the new size.
+      if (!stale && turn < GFX_MAX_COUNT) {
         turn = turn + 1
       }
     }
@@ -1483,6 +1489,17 @@ class GfxScene {
     nishgfx_bind_group_texture(g, 1, a)
     nishgfx_bind_group_texture(g, 2, f)
     nishgfx_bind_group_buffer(g, 3, c, toU64(0), toU64(0))
+  }
+
+  /**
+   * Whether there is a target to draw into: none without dynamic
+   * resolution, or for a window side of 0 or past `NISHGFX_TEXTURE_MAX`.
+   *
+   * @returns whether the target was made
+   */
+  drawable(): boolean {
+    const o = this.offscreen
+    return o !== null
   }
 
   /**

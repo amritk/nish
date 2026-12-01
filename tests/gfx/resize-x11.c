@@ -2,9 +2,10 @@
  * The window manager tests/gfx/checks/perf.js stands in for under Xvfb, where
  * no real one runs: it finds the X11 window named argv[1], resizes it to
  * argv[2] x argv[3], then asks it to close with WM_DELETE_WINDOW, as a user
- * dragging the window's edge and then closing it would. Half a second after
- * the resize, before the close, it prints the colour of three of the
- * window's pixels, one line each,
+ * dragging the window's edge and then closing it would. Once a frame at
+ * the new size shows (column 23 reads the tile, waited for up to 10 seconds),
+ * before the close, it prints the colour of three of the window's pixels,
+ * one line each,
  *
  *   pixel X Y R G B
  *
@@ -78,6 +79,17 @@ static void print_pixel(Display *d, Window w, int x, int y) {
   fflush(stdout);
 }
 
+/* The red channel of one pixel of w, or -1 when it cannot be read. */
+static int red_at(Display *d, Window w, int x, int y) {
+  XImage *im = XGetImage(d, w, x, y, 1, 1, AllPlanes, ZPixmap);
+  if (im == NULL) {
+    return -1;
+  }
+  int r = channel(XGetPixel(im, 0, 0), im->red_mask);
+  XDestroyImage(im);
+  return r;
+}
+
 int main(int argc, char **argv) {
   if (argc != 4 || atoi(argv[2]) <= 0 || atoi(argv[3]) <= 0) {
     return 2;
@@ -100,7 +112,13 @@ int main(int argc, char **argv) {
   nap(200);
   XResizeWindow(d, w, (unsigned)atoi(argv[2]), (unsigned)atoi(argv[3]));
   XSync(d, False);
-  nap(500);
+  /* Wait for a frame at the new size rather than a fixed time, under the
+   * same 10 s bound as the search: before the resize column 23 lies past the
+   * 16-pixel tile and reads black, and any frame at 96 wide shows the tile
+   * there. */
+  for (int i = 0; i < 1000 && red_at(d, w, 23, 4) < 200; i++) {
+    nap(10);
+  }
   static const int at[3][2] = {{23, 4}, {24, 4}, {48, 60}};
   for (int i = 0; i < 3; i++) {
     print_pixel(d, w, at[i][0], at[i][1]);

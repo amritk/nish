@@ -230,7 +230,7 @@ class App
 | `draw: GfxFrameHook` | Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. |
 | `dynamicResolution: boolean` | Draw each frame into a target of the window's size, at a scale of each side the frame's CPU time sets (`nish/gfx/scale`), then stretch it over the window: false by default. The time is the CPU's alone, so a frame the GPU is slow to draw does not lower the scale. |
 | `fakeFrameMs: f64` | Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. |
-| `frames: i32` | The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts. |
+| `frames: i32` | The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. |
 | `framesDrawn: i32` | The frames drawn so far. |
 | `framesInFlight: i32` | The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. |
 | `fullscreen: boolean` | Whether the window fills its display. |

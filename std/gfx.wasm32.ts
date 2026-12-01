@@ -90,7 +90,7 @@ export class App {
   width: i32
   /** The window's height in pixels: 540 by default. */
   height: i32
-  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts. */
+  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. */
   frames: i32
   /** The frames drawn so far. */
   framesDrawn: i32
