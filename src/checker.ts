@@ -84,6 +84,12 @@ import {
   FOR_EACH_ENTRY,
   FOR_EACH_VALUE,
   COLLECTIONS_SPECIFIER,
+  ERROR_NEW_LOCAL,
+  ERROR_TEXT_LOCAL,
+  FAILURE_NEW_LOCAL,
+  FAILURE_SPECIFIER,
+  FAILURE_WRAP_LOCAL,
+  FAILURE_WRAP_TEXT_LOCAL,
   FLOAT_REM_LOCAL,
   MATH_SPECIFIER,
   routedBuiltinLocal,
@@ -240,6 +246,7 @@ export class Checker {
     this.importMath()
     this.importSort()
     this.importArrayMethods()
+    this.importFailure()
     this.ctx.errored = false
   }
 
@@ -519,6 +526,58 @@ export class Checker {
         this.importCollectionForEach()
       }
     }
+  }
+
+  /**
+   * WP67: `Error`, `Failure`, `FailureCode` and `FailureField` are
+   * `std/failure.ts`'s. A module that names one, writes `new Error(...)` or a
+   * `Failure.*` call, or calls a method named `wrap`, `wrapPublic` or
+   * `context`, is given an import of each name it has not declared itself,
+   * and of the functions those calls become under dotted locals no
+   * declaration can take (`ERROR_NEW_LOCAL` and the rest). The scan is syntax, so a
+   * `context` method of a class loads the module too; it costs nothing,
+   * because a template nothing instantiates emits nothing.
+   */
+  importFailure(): void {
+    const text = this.program.source.text
+    if (
+      this.program.isFailure() ||
+      (text.indexOf("Error") < 0 &&
+        text.indexOf("Failure") < 0 &&
+        text.indexOf("wrap") < 0 &&
+        text.indexOf("context") < 0) ||
+      !usesFailure(this.program.file)
+    ) {
+      return
+    }
+    const at = this.program.file
+    const types = ["Error", "Failure", "FailureCode", "FailureField"]
+    for (const name of types) {
+      if (!this.nameTaken(name) && !this.importsLocal(name)) {
+        this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, name, name, at, at))
+        this.program.typeNames.add(name)
+      }
+    }
+    this.importFailureCall(ERROR_NEW_LOCAL, "newError")
+    this.importFailureCall(ERROR_TEXT_LOCAL, "textError")
+    this.importFailureCall(FAILURE_NEW_LOCAL, "failureNew")
+    this.importFailureCall(FAILURE_WRAP_LOCAL, "failureWrap")
+    this.importFailureCall(FAILURE_WRAP_TEXT_LOCAL, "failureWrapText")
+  }
+
+  importFailureCall(local: string, exported: string): void {
+    const at = this.program.file
+    this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, exported, local, at, at))
+  }
+
+  /** Whether an import already binds `name` in this module. */
+  importsLocal(name: string): boolean {
+    for (const imp of this.program.imports) {
+      if (imp.localName === name) {
+        return true
+      }
+    }
+    return false
   }
 
   /**
@@ -1490,6 +1549,9 @@ export class Checker {
         if (this.claimTypeImport(imp, declared.exported, rest)) {
           this.program.addEnumAs(imp.localName, declared)
         }
+      } else if (target !== null && target.isFailure() && imp.specifier === FAILURE_SPECIFIER) {
+        this.prebindFailureType(imp, target)
+        rest.push(imp)
       } else if (alias !== null) {
         // The alias record itself, not its type: its right-hand side is
         // resolved by need, in its own module (`aliasType`), so a chain of
@@ -1505,6 +1567,23 @@ export class Checker {
     }
     this.program.imports = rest
     this.ctx.errored = false
+  }
+
+  /**
+   * WP67: `Error` and `FailureField`, the non-generic classes of the implicit
+   * `std/failure.ts` import, bound now rather than in pass 1b, because a
+   * class here may write `implements Error` and pass 1 resolves that. Every
+   * other imported interface stays refused there (NL2079): `importFailure`
+   * only binds a name the module has not declared, so this cannot clash.
+   * `bindStructImport` sees the struct already bound and leaves it.
+   */
+  prebindFailureType(imp: ImportBinding, target: CheckedProgram): void {
+    const struct = target.struct(imp.importedName)
+    if (struct === null || this.program.structs.has(imp.localName)) {
+      return
+    }
+    imp.struct = struct
+    this.program.addStruct(imp.localName, struct)
   }
 
   /**
@@ -1708,6 +1787,10 @@ export class Checker {
    */
   bindStructImport(index: i32, struct: StructInfo): void {
     const imp = this.program.imports[index]
+    const bound = imp.struct
+    if (bound !== null && bound === struct) {
+      return // bound before pass 1 (`prebindFailureType`)
+    }
     if (!struct.exported) {
       this.ctx.error(
         imp.node,
@@ -3722,6 +3805,38 @@ const scanMathCalls = (
   for (const child of node.children) {
     scanMathCalls(child, calls, rems, bits, parses)
   }
+}
+
+/** Whether `name` is one of the types `importFailure` binds from `nish/failure`. */
+const isFailureTypeName = (name: string): boolean =>
+  name === "Error" || name === "Failure" || name === "FailureCode" || name === "FailureField"
+
+/**
+ * Whether `node` names a WP67 type, writes `new Error` or a `Failure.*` call,
+ * or calls a method named `wrap`, `wrapPublic` or `context`.
+ */
+const usesFailure = (node: Node): boolean => {
+  if (node.kind === NodeKind.TypeRef && isFailureTypeName(node.text)) {
+    return true
+  }
+  if (node.kind === NodeKind.Ident && (node.text === "Error" || node.text === "Failure")) {
+    return true
+  }
+  if (
+    node.kind === NodeKind.Call &&
+    node.children[0].kind === NodeKind.Member &&
+    (node.children[0].text === "wrap" ||
+      node.children[0].text === "wrapPublic" ||
+      node.children[0].text === "context")
+  ) {
+    return true
+  }
+  for (const child of node.children) {
+    if (usesFailure(child)) {
+      return true
+    }
+  }
+  return false
 }
 
 /**

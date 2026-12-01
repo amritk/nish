@@ -737,6 +737,35 @@ export class Compilation {
    * earlier root loaded is already through all three, so a later root's
    * modules may bind to it.
    */
+  /**
+   * Pass 1 of `std/failure.ts`, when this load brought it in: it declares the
+   * `Error` every implementer's `implements Error` reads (`bindTypeImports`
+   * binds that interface before pass 1, the one import that may be
+   * implemented).
+   */
+  collectFailureSignatures(first: i32): void {
+    for (let i = first; i < this.modules.length; i++) {
+      const unit = this.modules[i]
+      if (!unit.refused && unit.checker.program.isFailure()) {
+        this.collectUnitSignatures(unit)
+      }
+    }
+  }
+
+  /** Pass 1 of one module, noting whether it reported against itself. */
+  collectUnitSignatures(unit: ModuleUnit): void {
+    const before = this.sink.count()
+    unit.checker.collectSignatures()
+    // Only what it reported against itself: an imported alias is resolved
+    // in its own module, so a broken one is that module's diagnostic, and
+    // the walk has to reach that module to keep it.
+    let k = before
+    while (k < this.sink.count() && !unit.signaturesFailed) {
+      unit.signaturesFailed = this.sink.items[k].source === unit.source
+      k = k + 1
+    }
+  }
+
   load(path: string, name: string, packageOverride: string): boolean {
     const first = this.modules.length
     if (first === 0) {
@@ -776,20 +805,14 @@ export class Compilation {
       }
       i = i + 1
     }
+    // WP67: `std/failure.ts` first, so `Error`'s fields are collected before
+    // a class in any other module checks its `implements Error` against them.
+    this.collectFailureSignatures(first)
     i = first
     while (i < this.modules.length) {
       const unit = this.modules[i]
-      if (!unit.refused) {
-        const before = this.sink.count()
-        unit.checker.collectSignatures() // pass 1
-        // Only what it reported against itself: an imported alias is resolved
-        // in its own module, so a broken one is that module's diagnostic, and
-        // the walk has to reach that module to keep it.
-        let k = before
-        while (k < this.sink.count() && !unit.signaturesFailed) {
-          unit.signaturesFailed = this.sink.items[k].source === unit.source
-          k = k + 1
-        }
+      if (!unit.refused && !unit.checker.program.isFailure()) {
+        this.collectUnitSignatures(unit)
       }
       i = i + 1
     }

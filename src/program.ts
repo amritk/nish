@@ -27,6 +27,7 @@ import { packageSymbolPrefix } from "./packages"
 import { PanicSite } from "./panics"
 import {
   isCollectionsModule,
+  isFailureModule,
   isJsonTypedModule,
   isMapExtrasModule,
   isMathModule,
@@ -1300,6 +1301,12 @@ export class StructInfo {
    */
   implementsNames: string[]
   /**
+   * WP67: the interfaces `implementsNames` names, by record, for the one
+   * imported interface a class may implement, `std/failure.ts`'s `Error`
+   * (`implementsDeclaration`).
+   */
+  implementsInfos: StructInfo[]
+  /**
    * WP15 section 2a: some class in the program `implements` this interface, so
    * it is a *view* rather than a record and an `I[]` keeps one pointer per
    * slot. Set in `checkImplements` (pass 1c), which runs for every module
@@ -1409,6 +1416,7 @@ export class StructInfo {
     this.methodTemplateList = []
     this.ctor = null
     this.implementsNames = []
+    this.implementsInfos = []
     this.implemented = false
     this.compactImplementer = false
     this.decl = decl
@@ -2154,6 +2162,8 @@ export class CheckedProgram {
   jsonTypedLibrary: boolean
   /** `isMathLibrary()`, decided once, as `collectionsLibrary` is. */
   mathLibrary: boolean
+  /** `isFailure()`, decided once, as `collectionsLibrary` is. */
+  failureLibrary: boolean
   /**
    * `nish/math`'s `fmodF64`, when a page module imported it for its float `%`
    * (`Checker.importMath`), and `null` everywhere else: there `%` stays `frem`.
@@ -2399,6 +2409,7 @@ export class CheckedProgram {
     this.newTypeArgumentIds = new StringMap()
     this.newTypeArguments = []
     this.collectionsLibrary = isCollectionsModule(packageName, source.path)
+    this.failureLibrary = isFailureModule(packageName, source.path)
     this.mapExtrasLibrary = isMapExtrasModule(packageName, source.path)
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
     this.secretLibrary = isSecretModule(packageName, source.path)
@@ -2563,6 +2574,11 @@ export class CheckedProgram {
   /** Whether this module is the standard library's `std/collections.ts` (WP32). */
   isCollections(): boolean {
     return this.collectionsLibrary
+  }
+
+  /** Whether this module is the standard library's `std/failure.ts`, `nish/failure` (WP67). */
+  isFailure(): boolean {
+    return this.failureLibrary
   }
 
   /** Whether this module is the standard library's `std/map.ts`, `nish/map` (WP32 S5). */
