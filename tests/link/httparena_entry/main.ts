@@ -28,7 +28,12 @@
 //      any text but the spec's query, so a wrong query fails the exact bodies.
 //   7. Another path answers 404.
 //   8. Over h2c with prior knowledge, /baseline2 answers `:status` 200 and the
-//      sum, and /json/2?m=3 the exact body.
+//      sum, and /json/2?m=3 the exact body; unary-grpc's
+//      benchmark.BenchmarkService/GetSum with a random `a` and `b` answers a
+//      SumReply holding their sum and trailers carrying `grpc-status` 0; a
+//      SumRequest whose field 1 is not a varint answers `grpc-status` 3, and
+//      one whose sum is past int32's range `grpc-status` 11; a negative
+//      operand, a 10-byte varint, sums to a negative reply.
 //   9. connections-1m's addresses: GET /baseline11?a=13&b=42 answers 55 on
 //      127.0.0.2, on 127.0.0.32 (the last of the 32 its load generator
 //      spreads over) and on 127.0.0.160 (validate.sh's). A host whose
@@ -51,7 +56,8 @@
 //  12. baseline-h2 and baseline-h3, on the fourth port with the same pair:
 //      over TCP the handshake offers `h2` and settles on it with a TLS 1.3
 //      suite, the chain and signature are checked as in 11, and /baseline2
-//      answers `:status` 200 and the sum; an HTTP/1.1 answer carries
+//      answers `:status` 200 and the sum, and unary-grpc-tls's GetSum
+//      answers the sum with `grpc-status` 0; an HTTP/1.1 answer carries
 //      `alt-svc: h3=":<that port>"; ma=86400`; and over QUIC on the same
 //      port's UDP the handshake completes, the server's Certificate holds
 //      exactly that certificate, its RSA-PSS signature verifies under its
@@ -77,6 +83,13 @@
 //      TLS port, answers /baseline11 with no `alt-svc`, keeps all 1048576
 //      slots for HTTP/1.1 and none for TLS, HTTP/2 over TLS or HTTP/3, and
 //      exits 0 on SIGTERM.
+//  16. Ports as the image's two processes take them: with h2c port -1, GetSum
+//      over h2c with prior knowledge on the HTTP/1.1 port answers the sum and
+//      `grpc-status` 0 beside /baseline11 and a chunked POST whose head is cut
+//      after "PO" (where `POST` and `PRI` part) on the same port, and SIGTERM finds
+//      no h2c slots of its own; with port -1 the entry serves h2c alone, its
+//      GetSum answers, it has no HTTP/1.1 slots, and it exits 0; with both
+//      -1 it exits 1.
 //
 // Every wait is bounded: five seconds without a wake is a failure, never a
 // hang; section 10's 6 s idle is a pause, not a wait. The driver kills and
@@ -106,6 +119,7 @@ import { preforkArgs } from "nish/net/prefork";
 import { Suite } from "nish/testing";
 import { ARENA_FLEET, ArenaServer, arenaMain, arenaSlots } from "../../../bench/httparena/server";
 import { http1Chunk, http1LastChunk } from "nish/net/http1-codec";
+import { HpackHuffman, hpackHuffmanEncode } from "nish/net/hpack";
 import { WS_OP_BINARY, WS_OP_CLOSE, WS_OP_CONTINUATION, WS_OP_TEXT } from "nish/net/websocket";
 import { sameBytes } from "../crypto_x509/hex";
 import { ZERO, ascii } from "../net_tls_record_common/bytes";
@@ -643,13 +657,186 @@ const h2Get = (path: string, tls: boolean = false): u8[] => {
   return out;
 };
 
-/** What stream 1 answered: whether its first header was `:status` 200 (static index 8), then its data. */
+/**
+ * `v`, an int32, as a protobuf varint: a negative one sign-extended to 64
+ * bits, 10 bytes, as protobuf writes an `int32`.
+ */
+const varint = (v: i64): u8[] => {
+  const out: u8[] = [];
+  let left: i64 = v;
+  if (v < toI64(0)) {
+    // Nine groups of seven bits, shifted arithmetically so the ones carry in, then bit 63.
+    for (let k: i32 = 0; k < 9; k++) {
+      out.push(toU8(toI32(left & toI64(127)) | 128));
+      left = left >> toI64(7);
+    }
+    out.push(toU8(1));
+    return out;
+  }
+  while (left >= toI64(128)) {
+    out.push(toU8(toI32(left & toI64(127)) | 128));
+    left = left >> toI64(7);
+  }
+  out.push(toU8(toI32(left)));
+  return out;
+};
+
+/**
+ * The connection preface, an empty SETTINGS frame, and a gRPC call of
+ * benchmark.BenchmarkService/GetSum on stream 1: `:method POST` and
+ * `:scheme http` (`https` when `tls`) indexed, `:path`, `:authority` and
+ * `content-type: application/grpc` literals with an indexed name and
+ * `te: trailers` a literal with a new name, END_HEADERS; then one DATA frame,
+ * END_STREAM, holding the length-prefixed `message`.
+ */
+const h2Call = (message: u8[], tls: boolean): u8[] => {
+  const out: u8[] = ascii("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+  for (const b of frameHead(ZERO, toI32(4), ZERO, ZERO)) {
+    out.push(b);
+  }
+  const path: string = "/benchmark.BenchmarkService/GetSum";
+  const block: u8[] = [toU8(0x83), toU8(tls ? 0x87 : 0x86), toU8(0x44), toU8(path.length)];
+  const lines: string[] = [path, "", "arena", "", "application/grpc", "", "te", "trailers"];
+  const heads: i32[] = [-1, 0x41, -1, 0x5f, -1, 0x00, -1, -1];
+  for (let k: i32 = 0; k < toI32(lines.length); k++) {
+    if (heads[k] >= 0) {
+      block.push(toU8(heads[k]));
+      continue;
+    }
+    if (k > 0) {
+      block.push(toU8(lines[k].length));
+    }
+    for (const b of ascii(lines[k])) {
+      block.push(b);
+    }
+  }
+  for (const b of frameHead(toI32(block.length), toI32(1), toI32(4), toI32(1))) {
+    out.push(b);
+  }
+  for (const b of block) {
+    out.push(b);
+  }
+  for (const b of frameHead(toI32(message.length) + 5, ZERO, toI32(1), toI32(1))) {
+    out.push(b);
+  }
+  for (const b of [toU8(0), toU8(0), toU8(0), toU8(0), toU8(message.length)]) {
+    out.push(b);
+  }
+  for (const b of message) {
+    out.push(b);
+  }
+  return out;
+};
+
+/** Starts the entry with HTTP/1.1 port `h1` and h2c port `h2` (either -1), 64 slots, no TLS, reporting to `fd`'s UDP port. */
+const servePorts = (fd: i32, h1: string, h2: string): i32 => spawn([selfPath(), "serve", `${netLocalPort(fd)}`, h1, h2, "127.0.0.1", "64", "1", DATASET, "0", "none", "none", "0"]);
+
+/** A GetSum call (`h2Call`) whose SumRequest holds `a` as field 1 and `b` as field 2, both varints. */
+const h2Sum = (a: i64, b: i64, tls: boolean = false): u8[] => {
+  const message: u8[] = [toU8(0x08)];
+  for (const x of varint(a)) {
+    message.push(x);
+  }
+  message.push(toU8(0x10));
+  for (const x of varint(b)) {
+    message.push(x);
+  }
+  return h2Call(message, tls);
+};
+
+/** Whether `block` holds the byte `head` followed by `body`. */
+const holds = (block: u8[], head: u8, body: u8[]): boolean => {
+  const n: i32 = toI32(body.length);
+  for (let at: i32 = 1; at + n <= toI32(block.length); at++) {
+    let same: boolean = block[at - 1] === head;
+    for (let i: i32 = 0; same && i < n; i++) {
+      same = block[at + i] === body[i];
+    }
+    if (same) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
+ * What stream 1 answered: whether its first header was `:status` 200
+ * (static index 8), its data, the field block of its first HEADERS frame, and
+ * that of the HEADERS frame that ended it (its trailers, or a Trailers-Only head).
+ */
 class H2Answer {
   ok: boolean = false;
+  heads: i32 = 0;
   data: u8[];
+  first: u8[];
+  last: u8[];
 
   constructor() {
     this.data = [];
+    this.first = [];
+    this.last = [];
+  }
+
+  /**
+   * Whether the first field block carries the value `application/grpc` as an
+   * HPACK string literal, plain (length 16) or Huffman-coded (the server's
+   * HPACK takes Huffman when it is shorter).
+   */
+  grpcType(): boolean {
+    const plain: u8[] = ascii("application/grpc");
+    const coded: u8[] = [];
+    hpackHuffmanEncode(new HpackHuffman(), plain, ZERO, toI32(plain.length), coded);
+    return holds(this.first, toU8(16), plain) || holds(this.first, toU8(128 | toI32(coded.length)), coded);
+  }
+
+  /**
+   * The `grpc-status` the ending field block carries, as the server's HPACK
+   * writes it (a literal with the name `grpc-status`, not Huffman-coded);
+   * -1 when it carries none.
+   */
+  grpcStatus(): i32 {
+    const name: u8[] = ascii("grpc-status");
+    const f: u8[] = this.last;
+    for (let at: i32 = 1; at + 12 < toI32(f.length); at++) {
+      let same: boolean = toI32(f[at - 1]) === toI32(name.length);
+      for (let i: i32 = 0; same && i < toI32(name.length); i++) {
+        same = f[at + i] === name[i];
+      }
+      const len: i32 = toI32(f[at + 11]);
+      if (same && len > 0 && at + 12 + len <= toI32(f.length)) {
+        return decimal(text(f, at + 12, at + 12 + len));
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * The SumReply's field 1, a varint after the 5-byte gRPC prefix and its
+   * tag, a negative one in 10 bytes sign-extended from 32 bits; 0 for an
+   * empty reply, -1 when it does not parse.
+   */
+  sum(): i64 {
+    const d: u8[] = this.data;
+    // An uncompressed message whose 4-byte big-endian length is the rest of the data.
+    const size: i32 = toI32(d.length) - 5;
+    if (size < 0 || size > 255 || d[0] !== toU8(0) || d[1] !== toU8(0) || d[2] !== toU8(0) || d[3] !== toU8(0) || toI32(d[4]) !== size) {
+      return toI64(-1);
+    }
+    if (toI32(d.length) === 5) {
+      return toI64(0);
+    }
+    if (d[5] !== toU8(0x08)) {
+      return toI64(-1);
+    }
+    // A negative int32 is 10 bytes whose bits 32..63 are all ones, which decodes to below 0.
+    let v: i64 = toI64(0);
+    for (let i: i32 = 6; i < toI32(d.length) && i < 16; i++) {
+      v = v | (toI64(toI32(d[i]) & 127) << toI64(7 * (i - 6)));
+      if ((toI32(d[i]) & 128) === 0) {
+        return i + 1 === toI32(d.length) && v >= toI64(-2147483648) && v <= toI64(2147483647) ? v : toI64(-1);
+      }
+    }
+    return toI64(-1);
   }
 }
 
@@ -665,7 +852,12 @@ const h2Answer = (c: Conn): H2Answer => {
     const flags: i32 = toI32(f[1]);
     const stream: i32 = toI32(f[5]);
     if (stream === 1 && type === 1) {
-      a.ok = f.length > 6 && f[6] === 0x88;
+      if (a.heads === 0) {
+        a.ok = f.length > 6 && f[6] === 0x88;
+        a.first = f.slice(6);
+      }
+      a.heads += 1;
+      a.last = f.slice(6);
     }
     if (stream === 1 && type === 0) {
       for (let i: i32 = 6; i < toI32(f.length); i++) {
@@ -676,6 +868,19 @@ const h2Answer = (c: Conn): H2Answer => {
       return a;
     }
   }
+  return a;
+};
+
+/** Stream 1's answer to `request` on a new connection to `port`, over TLS 1.3 offering `h2` when `tls`. */
+const h2Ask = (port: i32, request: u8[], tls: boolean = false): H2Answer => {
+  const c = new Conn(port);
+  if (tls && !c.secure(toI32(4), "h2").open()) {
+    c.close();
+    return new H2Answer();
+  }
+  c.send(request);
+  const a: H2Answer = h2Answer(c);
+  c.close();
   return a;
 };
 
@@ -986,6 +1191,20 @@ export const main = (): i32 => {
   t.ok("h2c /json/2?m=3 answers :status 200", json.ok);
   t.eqStr("with the exact body", text(json.data, ZERO, toI32(json.data.length)), JSON_BODY);
   hj.close();
+  const ga: i32 = random();
+  const gb: i32 = random();
+  const summed: H2Answer = h2Ask(h2c, h2Sum(toI64(ga), toI64(gb)));
+  t.ok("h2c GetSum answers :status 200", summed.ok);
+  t.ok("with content-type application/grpc", summed.grpcType());
+  t.eqStr("with a SumReply holding the sum", `${summed.sum()}`, `${ga + gb}`);
+  t.eqI32("and trailers carrying grpc-status 0", summed.grpcStatus(), ZERO);
+  const garbled: H2Answer = h2Ask(h2c, h2Call([toU8(0x0a), toU8(0)], false));
+  t.eqI32("a SumRequest whose field 1 is not a varint answers grpc-status 3", garbled.grpcStatus(), toI32(3));
+  t.eqI32("in a head and then trailers, for its grpc-message", garbled.heads, toI32(2));
+  const past: H2Answer = h2Ask(h2c, h2Sum(toI64(2147483647), toI64(1)));
+  t.eqI32("a sum past int32's range answers grpc-status 11", past.grpcStatus(), toI32(11));
+  const negative: H2Answer = h2Ask(h2c, h2Sum(toI64(-5), toI64(3)));
+  t.eqStr("a negative operand, a 10-byte varint, sums to a 10-byte -2", `${negative.sum()}`, "-2");
 
   // --- 9. connections-1m's addresses ---------------------------------------------------------
   for (const host of ["127.0.0.2", "127.0.0.32", "127.0.0.160"]) {
@@ -1091,6 +1310,11 @@ export const main = (): i32 => {
   t.ok("HTTP/2 over TLS /baseline2 answers :status 200", secure2.ok);
   t.eqStr("with the sum", text(secure2.data, ZERO, toI32(secure2.data.length)), "42");
   h2s.close();
+  const secureSum: H2Answer = h2Ask(securePort, h2Sum(toI64(ga), toI64(gb), true), true);
+  t.ok("HTTP/2 over TLS GetSum answers :status 200", secureSum.ok);
+  t.ok("with content-type application/grpc", secureSum.grpcType());
+  t.eqStr("with a SumReply holding the sum", `${secureSum.sum()}`, `${ga + gb}`);
+  t.eqI32("and trailers carrying grpc-status 0", secureSum.grpcStatus(), ZERO);
   const advert: string = `h3=":${securePort}"; ma=86400`;
   t.eqStr("an HTTP/1.1 answer advertises HTTP/3 on the secure port", once(port, get("/baseline11?a=1&b=2")).field("alt-svc"), advert);
   const q = new ArenaQuicClient(securePort);
@@ -1249,6 +1473,53 @@ export const main = (): i32 => {
   t.eqI32("nor HTTP/2 over TLS", tallied ? parseInt(quit[5]) : toI32(-1), ZERO);
   t.eqI32("nor HTTP/3", tallied ? parseInt(quit[6]) : toI32(-1), ZERO);
   t.eqI32("and it exits 0", exitStatus(bare, 5000), ZERO);
+
+  // --- 16. the image's two processes --------------------------------------------------------------
+  const shared: i32 = servePorts(fd, "0", "-1");
+  const sharedUp: string[] = message(fd, udp, 5000);
+  const one: boolean = sharedUp.length === 6 && sharedUp[0] === "ready" && parseInt(sharedUp[1]) > 0;
+  t.ok("with h2c port -1 the entry starts", one);
+  t.eqI32("with no h2c port of its own", one ? parseInt(sharedUp[2]) : ZERO, toI32(-1));
+  if (one) {
+    const both: i32 = parseInt(sharedUp[1]);
+    const prefaced: H2Answer = h2Ask(both, h2Sum(toI64(ga), toI64(gb)));
+    t.ok("GetSum over h2c on its HTTP/1.1 port answers :status 200", prefaced.ok);
+    t.ok("with content-type application/grpc", prefaced.grpcType());
+    t.eqStr("with a SumReply holding the sum", `${prefaced.sum()}`, `${ga + gb}`);
+    t.eqI32("and trailers carrying grpc-status 0", prefaced.grpcStatus(), ZERO);
+    t.eqStr("while GET /baseline11 answers on that port", once(both, get(`/baseline11?a=${a}&b=${b}`)).text(), `${a + b}`);
+    // `POST` and the preface's `PRI` part at the third byte, so the head is cut after its second.
+    const parted: Response = split(
+      both,
+      `POST /baseline11?a=${a}&b=${b} HTTP/1.1\r\nHost: arena\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n13\r\n0\r\n\r\n`,
+      [2]
+    );
+    t.eqI32("and a chunked POST cut after its \"PO\" answers 200", parted.status, toI32(200));
+    t.eqStr("with the sum and its body added", parted.text(), `${a + b + 13}`);
+    kill(parseInt(sharedUp[5]), 15);
+  }
+  const sharedDone: string[] = message(fd, udp, 5000);
+  const sharedOver: boolean = sharedDone.length === 7 && sharedDone[0] === "done";
+  t.eqI32("its HTTP/1.1 has the 64 slots asked", sharedOver ? parseInt(sharedDone[2]) : ZERO, toI32(64));
+  t.eqI32("and h2c none of its own", sharedOver ? parseInt(sharedDone[3]) : toI32(-1), ZERO);
+  t.eqI32("and it exits 0", exitStatus(shared, 5000), ZERO);
+  const alone: i32 = servePorts(fd, "-1", "0");
+  const aloneUp: string[] = message(fd, udp, 5000);
+  const solo: boolean = aloneUp.length === 6 && aloneUp[0] === "ready" && parseInt(aloneUp[2]) > 0;
+  t.ok("with port -1 the entry starts", solo);
+  t.eqI32("with no HTTP/1.1 port", solo ? parseInt(aloneUp[1]) : ZERO, toI32(-1));
+  if (solo) {
+    const only: H2Answer = h2Ask(parseInt(aloneUp[2]), h2Sum(toI64(ga), toI64(gb)));
+    t.eqStr("and GetSum over its h2c port answers the sum", `${only.sum()}`, `${ga + gb}`);
+    t.eqI32("with grpc-status 0", only.grpcStatus(), ZERO);
+    kill(parseInt(aloneUp[5]), 15);
+  }
+  const aloneDone: string[] = message(fd, udp, 5000);
+  const aloneOver: boolean = aloneDone.length === 7 && aloneDone[0] === "done";
+  t.eqI32("it has no HTTP/1.1 slots", aloneOver ? parseInt(aloneDone[2]) : toI32(-1), ZERO);
+  t.eqI32("and h2c the 64 asked", aloneOver ? parseInt(aloneDone[3]) : ZERO, toI32(64));
+  t.eqI32("and it exits 0", exitStatus(alone, 5000), ZERO);
+  t.eqI32("with both ports -1 the entry exits 1", exitStatus(servePorts(fd, "-1", "-1"), 5000), toI32(1));
   exitStatus(pg, 0);
   netClose(udp);
   netClose(fd);

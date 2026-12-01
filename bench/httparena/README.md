@@ -20,10 +20,10 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | File | What it is |
 | --- | --- |
 | `main.ts` | The entry point: it reads the CMD's arguments and calls `arenaMain`. |
-| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), and a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, one prefork worker a core. |
+| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, and gRPC's unary `benchmark.BenchmarkService/GetSum` through `nish/net/grpc` and `nish/net/protobuf` on every HTTP/2 carrier, one prefork worker a core in each process the image runs. An h2c port of -1 serves h2c on 8080 beside HTTP/1.1, by its preface; a port of -1 serves h2c alone. |
 | `db.ts` | The `/async-db` query, over `nish/net/postgres`, its pool sized from `DATABASE_MAX_CONN`. |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
-| `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18. |
+| `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18, and a CMD that runs two entries: HTTP/1.1, h2c by preface and TLS on 8080, 8081 and 8443, and h2c alone on 8082. One server holds one h2c carrier, and HttpArena wants h2c on 8080 (`unary-grpc`) and on 8082 (`baseline-h2c`, `json-h2c`). When either exits, the CMD stops the other and exits with its status; on a stop it stops both and exits 0. |
 
 `tests/link/httparena_entry` builds `server.ts` and drives every route through
 one worker: split and chunked requests, a lower-case `content-length`, random
@@ -34,7 +34,9 @@ rows, and refuses it. It serves on `0.0.0.0`, as HttpArena runs it, and asks
 for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, and holds 200
 keep-alive connections idle for 6 s. It starts the server with `slots` 0, as
 the CMD does, and checks the slots that gave each listener. It runs one worker,
-so the prefork path that starts a worker a core is not tested there.
+so the prefork path that starts a worker a core is not tested there, nor
+steering by the h2c port when the port is -1, which only the image's second
+process reaches.
 Over TLS on 8081, with an RSA-2048 pair it writes, it checks the handshake,
 that the server chose `http/1.1` and an AEAD suite, sent exactly that
 certificate and signed with `rsa_pss_rsae_sha256` under its key, and then
@@ -57,6 +59,16 @@ upgrade asking for version 8 answered 426 naming 13, and a `GET /ws` with no
 upgrade answered 400 on a connection that then answers its next request.
 An upgrade the full output cannot take yet is retried 1 ms later, not
 answered; no test fills the output to reach that path.
+It calls `GetSum` with random operands over h2c, over HTTP/2 on TLS on
+8443, and by prior knowledge on the HTTP/1.1 port of an entry started with h2c
+port -1, and checks each reply's `content-type: application/grpc`, its sum and
+its `grpc-status` 0. A SumRequest
+whose field 1 is not a varint gets `grpc-status` 3, a sum past int32 gets
+11, and a negative operand, sent as protobuf's 10-byte varint, sums to a
+negative reply in the same form. It starts the entry in the image's two modes: h2c beside HTTP/1.1, where
+`/baseline11` and a chunked `POST` whose head is cut after `PO`, where `POST`
+and the preface's `PRI` part, still answer on that port, and h2c alone. It checks each mode's
+slots, and that both ports -1 exits 1.
 
 HTTP/3 listens on 8443's UDP port through a socket each worker binds with
 `SO_REUSEPORT`, so the kernel picks a connection's worker by its address
@@ -64,7 +76,8 @@ hash; prefork's steered UDP listener serves only the main port. With the
 `/certs` pair mounted, `nish/net/http-server` adds the field line
 `alt-svc: h3=":8443"; ma=86400` and its CRLF, 31 bytes, to every HTTP/1.1
 answer, cleartext 8080's and TLS 8081's alike, and to every HTTP/2-over-TLS
-answer on 8443. Only h2c on 8082 and HTTP/3 answers go without it. With no
+answer on 8443. gRPC answers on 8443 carry it too. Only h2c answers, on 8080 by preface and
+on 8082, and HTTP/3 answers go without it. With no
 pair, no answer carries it.
 
 The server listens with `tcpListenFlags` flag 0 for nodelay only, on the poll
@@ -90,8 +103,16 @@ worker by the CPU a connection arrives on, and under HttpArena's cpusets
 those are the load generator's CPUs, not the server's, so workers are not
 handed equal shares. A slot not yet used costs about 40 bytes (a worker given
 1,048,576 slots idles at 87,344 kB of RSS, one given 16,384 at 47,264 kB). The
-h2c listener keeps 16,384 slots, because its stream tables are allocated for
-every slot up front.
+h2c-only process on 8082 keeps 16,384 slots, because its stream tables are
+allocated for every slot up front.
+
+h2c by preface on 8080 costs memory. It shares the HTTP/1.1 slots, so each
+worker's HTTP/2 stream tables are allocated up front for all of them, 100
+streams a slot. Measured with one worker holding 1,048,576 slots, the entry
+idled at about 1 GB of RSS with h2c by preface, against 148 MB with an h2c
+port of its own. HttpArena's gRPC check and load call 8080 with prior
+knowledge, so the entry takes that cost. Stream tables grown as connections
+arrive, in `nish/net/http-server`, would remove it.
 
 The descriptors are HttpArena's: its `--ulimit nofile` is 2,097,152.
 
@@ -121,23 +142,31 @@ and these figures are not a measurement of one.
 
 ## Validation
 
-`scripts/validate.sh nish` passed, 76 passed and 0 failed, at HttpArena
-commit `42feb9fe376932753cb5a24c90ac9831bad7af14`, with the entry installing
-Nish 0.53.0. Its subscribed profiles were `baseline`, `pipelined`,
-`limited-conn`, `async`, `latency-1m`, `latency-10k`, `json-comp`,
-`baseline-h2c`, `json-h2c`, `async-db`, `connections-1m`, `json-tls`,
-`8gbit`, `echo-ws`, `echo-ws-pipeline` and `echo-ws-limited`, and its checks included the exhaustive fragmentation check (9 request
-shapes, 1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`,
-and the TLS posture probe on 8081: the mounted certificate served, TLS 1.3
-with `TLS_AES_256_GCM_SHA384`, ALPN `http/1.1`, and every obsolete protocol
-and weak cipher it probed refused (its openssl could not offer SSLv3, so that
-was not probed). The 8gbit checks echoed 1 B, 1 KB, 10 KB and 100 KB bodies
-with `Content-Length`, chunked 10 KB and 100 KB bodies, and an empty body,
-byte for byte. The WebSocket checks on 8080's `/ws` passed the upgrade's 101
-and `Sec-WebSocket-Accept`, a text echo, 256 bytes echoed as binary, 5
-pipelined messages echoed in order, a `GET /ws` with no upgrade answered 400,
-and the server still answering afterwards. The opt-in certificate-rotation check (`tls_check`) was not
-subscribed.
+`scripts/validate.sh nish` passed, 94 passed, 0 failed and 1 skipped, at
+HttpArena commit `42feb9fe376932753cb5a24c90ac9831bad7af14`, with the entry
+installing Nish 0.54.0. Its subscribed profiles were the 20 `meta.json`
+lists: `baseline`, `pipelined`, `limited-conn`, `async`, `latency-1m`,
+`latency-10k`, `json-comp`, `baseline-h2`, `baseline-h2c`, `json-h2c`,
+`baseline-h3`, `async-db`, `connections-1m`, `json-tls`, `8gbit`, `echo-ws`,
+`echo-ws-pipeline`, `echo-ws-limited`, `unary-grpc` and `unary-grpc-tls`.
+The one skip was HTTP/3: the script found no `h2load-h3` image, which the
+sandbox did not build, so `baseline-h3` was not validated over QUIC.
+Its checks included the exhaustive fragmentation check (9 request shapes,
+1,047 split offsets), `/baseline11` on `127.0.0.2` and `127.0.0.160`, and
+the TLS posture probe on 8081 and again on 8443 for `unary-grpc-tls`: the
+mounted certificate served, TLS 1.3 with `TLS_AES_256_GCM_SHA384`, ALPN
+`http/1.1` on 8081 and `h2` on 8443, and every obsolete protocol and weak
+cipher it probed refused (its openssl could not offer SSLv3, so that was not
+probed). `GetSum` answered two random pairs over h2c by prior knowledge on
+8080 and two over HTTP/2 over TLS on 8443, each with the right sum;
+`baseline-h2` answered `/baseline2` over HTTP/2 on 8443, and the h2c
+profiles answered on 8082. The 8gbit checks echoed 1 B, 1 KB, 10 KB and
+100 KB bodies with `Content-Length`, chunked 10 KB and 100 KB bodies, and an
+empty body, byte for byte. The WebSocket checks on 8080's `/ws` passed the
+upgrade's 101 and `Sec-WebSocket-Accept`, a text echo, 256 bytes echoed as
+binary, 5 pipelined messages echoed in order, a `GET /ws` with no upgrade
+answered 400, and the server still answering afterwards. The opt-in
+certificate-rotation check (`tls_check`) was not subscribed.
 
 The run was in a sandbox that needed four local changes, none to this
 directory's code:
