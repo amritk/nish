@@ -8,6 +8,8 @@
 // silent here: its sounds are queued for a page that never drains them.
 //
 //   NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish examples/game-starter/native.ts --link game && ./game
+//
+// smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js links it
 import { App, runApp } from "nish/gfx"
 import { gfxPresentPixels } from "nish/gfx/framebuffer"
 import { GFX_EVENT_WORDS, GFX_INPUT } from "nish/gfx/input"
