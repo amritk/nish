@@ -29870,6 +29870,98 @@ attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-math-clz32 -->
 
+### `Temporal`
+
+The global `Temporal` has no runtime object behind it. The checker binds each
+`Temporal.X.from`, `new Temporal.X` and `Temporal.Now.*` to the function or
+class `nish/temporal` exports, so `Temporal.PlainDate.from("2024-02-28")` is
+one direct call of `@nish.plainDateFrom` and `Temporal.Duration.from("P1D")`
+one of `@nish.durationFrom`. A dotted type such as `Temporal.PlainDate` names
+the same `%struct.PlainDate`. The module itself compiles beside the program,
+and only its declarations show here.
+
+<!-- cookbook:begin builtin-temporal -->
+```ts
+const nextDay = (d: Temporal.PlainDate): Temporal.PlainDate => d.add(Temporal.Duration.from("P1D"))
+
+export const leapDay = (): Temporal.PlainDate => nextDay(Temporal.PlainDate.from("2024-02-28"))
+```
+
+```llvm
+%struct.PlainDate = type { i8*, i8*, i64, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1 }
+%struct.Duration = type { i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i32, i1 }
+%struct.PlainTime = type { i32, i32, i32, i32, i32, i32, i64 }
+%struct.PlainDateTime = type { i8*, i8*, i64, i64, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1 }
+%struct.nish_result.$PlainDate.str = type { i1, %struct.PlainDate*, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"P1D\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"2024-02-28\00" }, align 8
+
+declare void @nish.PlainDate.constructor(%struct.PlainDate* noundef nonnull noalias align 8 dereferenceable(72) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 i8* @nish.PlainDate.toString(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.PlainDate.toJSON(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef zeroext i1 @nish.PlainDate.equals(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.PlainDate.add(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.PlainDate.subtract(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$PlainDate.str* @nish.PlainDate.tryAdd(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDate.until(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDate.since(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDate.toPlainDateTime(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.durationFrom(i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.Duration.constructor(%struct.Duration* noundef nonnull noalias align 8 dereferenceable(88) nocapture, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef) #0
+declare noundef nonnull align 8 i8* @nish.Duration.toString(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.Duration.toJSON(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.negated(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.abs(%struct.Duration* noundef nonnull align 8 dereferenceable(88)) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.add(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Duration.subtract(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.plainDateFrom(i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.PlainTime.constructor(%struct.PlainTime* noundef nonnull noalias align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 i8* @nish.PlainTime.toString(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.PlainTime.toJSON(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.PlainTime.equals(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.PlainTime.add(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.PlainTime.subtract(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainTime.until(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainTime.since(%struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare void @nish.PlainDateTime.constructor(%struct.PlainDateTime* noundef nonnull noalias align 8 dereferenceable(104) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
+declare noundef nonnull align 8 i8* @nish.PlainDateTime.toString(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.PlainDateTime.toJSON(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.PlainDateTime.toPlainDate(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.PlainDateTime.toPlainTime(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.withPlainTime(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.PlainDateTime.equals(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.add(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.subtract(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDateTime.until(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDateTime.since(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+
+define internal noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nextDay(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture %d) #0 {
+entry:
+  %0 = call %struct.Duration* @nish.durationFrom(i8* bitcast ({ i64, [4 x i8] }* @.str.0 to i8*))
+  %1 = call %struct.PlainDate* @nish.PlainDate.add(%struct.PlainDate* %d, %struct.Duration* %0)
+  ret %struct.PlainDate* %1
+}
+
+define noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @leapDay() #0 {
+entry:
+  %0 = call %struct.PlainDate* @nish.plainDateFrom(i8* bitcast ({ i64, [11 x i8] }* @.str.1 to i8*))
+  %1 = call %struct.PlainDate* @nextDay(%struct.PlainDate* %0)
+  ret %struct.PlainDate* %1
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end builtin-temporal -->
+
 ### `mulHigh`
 
 The top 64 bits of a `u64` product. On a 64-bit target it is a widening
