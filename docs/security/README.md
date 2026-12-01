@@ -84,7 +84,8 @@ the record that found it. The notes below the table name each such finding.
 | gRPC calls, unary and streaming | [grpc.md](https://github.com/amritk/nish/blob/main/docs/security/grpc.md) | `std/net/grpc.ts` | 0 / 0 / 1 / 0 | 0 / 0 / 0 / 0 ³³ |
 | Graphics shim over wgpu-native and SDL3, `nish/page/gpu` in the browser, and `nish/gfx` with `nish/page/gfx` | [gfx.md](https://github.com/amritk/nish/blob/main/docs/security/gfx.md) | `runtime/gfx/nish-gfx.c`, `runtime/gfx/nish-gfx.h`, `runtime/page-gpu.mjs`, `runtime/page-gfx.mjs`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/*.ts` | 0 / 0 / 0 / 4 | 0 / 0 / 0 / 10 ³⁴ |
 | multipart/form-data and media types | [multipart.md](https://github.com/amritk/nish/blob/main/docs/security/multipart.md) | `std/net/multipart.ts`; the media-type section of `std/net/http-fields.ts` (`MediaType`, `mediaTypeParse`, `formDataDispositionParse`, `mediaTypeParam` and their helpers) | 0 / 0 / 1 / 1 | 0 / 0 / 0 / 1 ³⁵ |
-| **Total** ⁸ | | | **3 / 19 / 111 / 235** | **0 / 0 / 2 / 58** |
+| TZif zone files and zone ids | [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 1 ³⁷ |
+| **Total** ⁸ | | | **3 / 19 / 111 / 238** | **0 / 0 / 2 / 59** |
 
 1. K1-6 (High) was found by the K1 stage and fixed by the two after it: `push`
    and `new Array` by the codegen stage, and the file reads and concatenation
@@ -532,6 +533,11 @@ the record that found it. The notes below the table name each such finding.
     (closed-world), the two passes of `node tests/run.js std-panics`. The two
     open Lows are AEAD-4 and AEAD-6, five sites a downstream program reports
     that no build here reproduces. The Total does not move.
+37. TZ-1 (Low), a footer rule read over too few years, TZ-3 (Low), a UT
+    indicator accepted with no standard/wall indicators, and TZ-4 (Low), a
+    `nextTransition` past Temporal's range, were fixed in the stage that wrote
+    the record. TZ-2 (Low) is open. The Total moves by this row: fixed +3 Low,
+    open +1 Low.
 
 ## Fuzzed
 
@@ -557,6 +563,7 @@ building the runtime for the harness, not by a target.
 | [http2.md](http2.md) | `hpack` |
 | [crypto-x509.md](crypto-x509.md) | `x509-der`, `x509-pem` |
 | [crypto-jwt.md](crypto-jwt.md) | `jwt` |
+| [temporal-tz.md](https://github.com/amritk/nish/blob/main/docs/security/temporal-tz.md) | `tzif` |
 
 ## Not yet audited
 
@@ -618,6 +625,7 @@ only.
 | STATIC-11 | Low | `std/net/static.ts` (`staticLoad`, `staticTag`) | A file rewritten with the same size within the same millisecond keeps its cache slot and its ETag | — |
 | STATIC-12 | Low | `std/net/static.ts` | Not proven free of panics; `examples/http-app` reaches none of the sites | — |
 | CI-4 | Low | `src/c-import.ts` (`readHeader`, `readMacros`) | A header clang refuses has clang's errors printed to stderr as clang wrote them, escape bytes and lines of any file it includes among them, as running clang on the header by hand prints them; the module is not written | — |
+| TZ-2 | Low | `std/temporal-tzif-load.ts` (`tzifLoad`) | A zone file is read whole before `tzifParse` refuses one over 1 MiB, so an id naming a large file under the zoneinfo directory costs a read of all of it; the directory is the program's. Untested | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in

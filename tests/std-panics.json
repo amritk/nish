@@ -887,9 +887,6 @@
     "std/net/http2.ts": {
       "http2CheckWindow": 1
     },
-    "std/net/http3-frame.ts": {
-      "h3CheckWindow": 1
-    },
     "std/net/postgres-async.ts": {
       "PgAsyncPool.constructor": 1
     },

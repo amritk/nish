@@ -139,8 +139,9 @@ program's mistake, answered without a read: `h3ReadFrameHeader` answers -1,
 `h3ReadIdPayload` H3_FRAME_NONE, and a good window after it reads as before
 (`link/net_http3_frame_bad_window: exits with 0 and stdout matches expected.out`,
 which fails without the first two guards, the header read as cut off (0) and
-the settings as some other failure, and no longer compiles with `h3CheckWindow`
-back in any of the three, a `window` panic site in a package held to no panic).
+the settings as some other failure, and no longer compiles with a panicking
+window guard back in any of the three, a `window` panic site in a package held
+to no panic).
 Untested: deleting `h3ReadIdPayload`'s guard outright changes no answer, since
 `quicVarintRead` refuses a window past its buffer too; the guard keeps the
 payload's end exact rather than narrowed from an overflowed sum.
@@ -428,7 +429,7 @@ without the sites the prover discharges:
 
 | File | Before | After | What is left |
 | --- | --- | --- | --- |
-| `std/net/http3-frame.ts` | 21 | 0 | none: the three exported readers answer a failure code for a window outside its buffer (WP88 S3, where they passed it on to their caller as three `window` sites); `h3CheckWindow` stays exported for `examples/relay` and still panics on such a window, a caller's obligation (`obligations` in `tests/std-panics.json`), not a kept `panic` |
+| `std/net/http3-frame.ts` | 21 | 0 | none: the three exported readers answer a failure code for a window outside its buffer (WP88 S3, where they passed it on to their caller as three `window` sites); `h3CheckWindow`, the panicking guard `examples/relay` called, is gone since WP88 S5: the relay tests its windows inline and answers a code (`link/net_relay_frame_window`, `net_relay_encode_window`, `net_relay_grant_window`, `net_relay_json_window`: each exits 0 and matches its expected.out, which a window read without the test does not) |
 | `std/net/qpack.ts` | 38 | 1 | `qpackPushStreamCancellation`'s stream ID; the five window sites (`QpackDecoder.decode`, `receiveEncoderStream`, `QpackEncoder.receiveDecoderStream`, and `encodeField`'s name and value) answer `QPACK_BAD_WINDOW` since WP88 S3; a negative `QpackDecoder` limit is refused by every `decode` with `QPACK_REASON_LIMIT` (examples-strict S8c) |
 | `std/net/http3.ts` | 248 | 0 | none: a configuration out of range fails the connection and names the rule in `fault` (examples-strict S8c) |
 | `std/net/http3-server.ts` | 153 | 3 | the constructor's three fault contracts, `http3ServerCheckSize(size)`, `http3ServerCheckTimeouts(config)` and, through `new QuicListener`, `quicWorkerCheck` (a fault contract since examples-strict S8c, `quicWorkerFault` its test), each passed on to the constructor's caller; `openHttp3Server` runs `http3ServerTimeoutFault` and `http3ServerSizeFault` first and answers an `Err` for either, and does not run `quicWorkerFault`; the two runtime exits when `crypto.getRandomValues` failed are gone (H3-10) |
@@ -456,11 +457,12 @@ readers' own answers: -1 for a GOAWAY payload with a byte after its
 identifier, 0 for a frame header not yet whole, and 9, the header's size,
 for one claiming the largest length a varint holds.
 
-**Since examples-strict S8** `h3CheckWindow` has the window guard's shape
-(`src/window-contract.ts`), so a caller's window over its own buffer is a
-`window` site the prover discharges where it can, not the one `panic` inside
-the guard every caller reached. A program that builds `nish/net` as a
-dependency (relay) sees its calls proven or forwarded. The sweep above builds
+**From examples-strict S8 to WP88 S5** `h3CheckWindow` had the window
+guard's shape (`src/window-contract.ts`), so a caller's window over its own
+buffer was a `window` site the prover discharged where it could, not the one
+`panic` inside the guard every caller reached; WP88 S5 removed it once
+`examples/relay`, its last caller, tested its windows inline. A program that
+built `nish/net` as a dependency (relay) saw its calls proven or forwarded. The sweep above builds
 each module as the root package, where an exported forwarder keeps its own
 guard call as an unproven `window` site (`link/window_contract_proven`): the
 three in `http3-frame.ts` (`h3ReadFrameHeader`, `h3ReadSettings` and
