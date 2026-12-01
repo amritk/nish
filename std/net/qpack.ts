@@ -924,7 +924,7 @@ export class QpackDecoder {
    * @param off Where the section starts in `section`.
    * @param len How many bytes the section has.
    * @returns `QPACK_OK` with `count` fields; `QPACK_SECTION_TOO_LARGE`, which does not stick;
-   *   `QPACK_BAD_WINDOW`, without reading anything, for a window outside `section`;
+   *   `QPACK_BAD_WINDOW`, reading nothing, with no fields and not sticking, for a window outside `section`;
    *   QPACK_DECOMPRESSION_FAILED, which sticks; or, without reading anything, the
    *   QPACK_DECOMPRESSION_FAILED or QPACK_ENCODER_STREAM_ERROR an earlier call met.
    */

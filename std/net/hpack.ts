@@ -886,8 +886,8 @@ export const hpackDecodeInteger = (c: HpackCursor, prefixBits: i32): i32 => {
  */
 export const hpackEncodeString = (h: HpackHuffman, out: u8[], data: u8[], huffman: boolean): void => {
   const n: i32 = toI32(data.length)
-  // `hpackHuffmanLength` answers 2^31 - 1 when the coded length does not fit, or the code is cut short; the
-  // octets then go raw, so the length written is always the length that follows.
+  // 2^31 - 1 from `hpackHuffmanLength` (too long, or the code cut short) sends the octets raw; `[0, n)` is
+  // all of `data`, so `hpackHuffmanEncode` answers `HPACK_OK` and writes exactly the length announced.
   const coded: i32 = huffman ? hpackHuffmanLength(h, data, 0, n) : HPACK_HUFFMAN_TOO_LONG
   if (coded < HPACK_HUFFMAN_TOO_LONG) {
     hpackEncodeInteger(out, 128, 7, coded)
@@ -1600,8 +1600,8 @@ export class HpackDecoder {
    *   `HPACK_ERR_TRUNCATED`, `HPACK_ERR_INTEGER_OVERFLOW`, `HPACK_ERR_INDEX`, `HPACK_ERR_HUFFMAN_PADDING`,
    *   `HPACK_ERR_HUFFMAN_EOS`, `HPACK_ERR_TABLE_SIZE`, `HPACK_ERR_SIZE_UPDATE_POSITION`,
    *   `HPACK_ERR_SIZE_UPDATE_MISSING` or `HPACK_ERR_COPY_BUDGET`, which every later call answers again; or
-   *   `HPACK_ERR_WINDOW`, reading nothing and leaving the decoder as it was, when `off` or `len` is negative
-   *   or the window runs past `block.length`.
+   *   `HPACK_ERR_WINDOW`, reading nothing, the fields cleared and the decoder not spent, when `off` or `len`
+   *   is negative or the window runs past `block.length`.
    */
   decode(block: u8[], off: i32, len: i32): i32 {
     this.clear()

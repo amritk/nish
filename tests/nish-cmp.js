@@ -27853,12 +27853,19 @@ const DECLARED = [
     "tests/link/net_http_server_trailers_unstarted/main.ts",
     "tests/link/net_http_server_ws/main.ts",
     "tests/link/net_static/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
   ].map((program) => ({
     program,
     file: "http3-frame.ll",
     changelog: S3_WINDOW_ANSWERS,
     why: "h3ReadFrameHeader, h3ReadSettings and h3ReadIdPayload test their window inline and answer -1, H3_INTERNAL_ERROR or H3_FRAME_NONE where the reference calls h3CheckWindow, so the module drops their three name strings and every global and function after them moves",
   })),
+  {
+    program: "tests/link/net_http3_frame_bad_window/main.ts",
+    file: "main.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the program now calls h3ReadIdPayload, whose inline window test answers H3_FRAME_NONE where the reference calls h3CheckWindow, so its declaration takes the attribute group of functions that cannot reach a panic",
+  },
   {
     program: "tests/link/net_hpack_bad_prefix_decode/main.ts",
     file: "main.ll",
