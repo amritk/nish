@@ -15,8 +15,11 @@ import {
   FAILURE_WRAP_LOCAL,
   FAILURE_WRAP_TEXT_LOCAL,
   RESULT_CONTEXT_ENUM_LOCAL,
+  RESULT_CONTEXT_ENUM_VOID_LOCAL,
   RESULT_CONTEXT_LOCAL,
   RESULT_CONTEXT_TEXT_LOCAL,
+  RESULT_CONTEXT_TEXT_VOID_LOCAL,
+  RESULT_CONTEXT_VOID_LOCAL,
 } from "./std-modules"
 import { jsonQuote } from "./strings"
 
@@ -39,6 +42,15 @@ const templateOf = (local: string): string => {
   }
   if (local === RESULT_CONTEXT_ENUM_LOCAL) {
     return "resultContextEnum"
+  }
+  if (local === RESULT_CONTEXT_VOID_LOCAL) {
+    return "resultContextVoid"
+  }
+  if (local === RESULT_CONTEXT_TEXT_VOID_LOCAL) {
+    return "resultContextTextVoid"
+  }
+  if (local === RESULT_CONTEXT_ENUM_VOID_LOCAL) {
+    return "resultContextEnumVoid"
   }
   return ""
 }
@@ -135,7 +147,11 @@ export const failureTypeRow = (walk: Walk, node: Node): string | null => {
     return null
   }
   const args = node.children[0]
-  if (args.children.length !== 1 || args.children[0].start !== node.start || args.children[0].end !== node.end) {
+  if (
+    args.children.length !== 1 ||
+    args.children[0].start !== node.start ||
+    args.children[0].end !== node.end
+  ) {
     return null
   }
   return `${walk.failureType("Failure")}<${walk.failureType("FailureCode")}>`

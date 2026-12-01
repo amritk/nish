@@ -4624,7 +4624,8 @@ export class Compilation {
    * WP32: the modules that write no `.ll` and are copied into each module that
    * uses them instead: `std/collections.ts`, once a module names `Map` or
    * `Set`, `std/secret.ts`, once one imports `nish:secret`, and `std/math.ts`,
-   * once one calls `Math.atan2`, `Math.tan` or `Math.hypot`. Each is
+   * once one calls `Math.atan2`, `Math.tan` or `Math.hypot`, and `std/failure.ts`,
+   * once one names `Error` or `Failure`. Each is
    * checked like any module; what a module uses of it is emitted into that
    * module (docs/wp32-map.md §4.1).
    */
@@ -4637,7 +4638,8 @@ export class Compilation {
         program.isCollections() ||
         program.isSecretLibrary() ||
         program.isRegionLibrary() ||
-        program.isMathLibrary()
+        program.isMathLibrary() ||
+        program.isFailure()
       ) {
         out.push(units[i])
       }

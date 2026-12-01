@@ -2593,7 +2593,7 @@ export class CheckedProgram {
 
   /**
    * Whether this module writes no `.ll` of its own: `std/collections.ts`, `std/math.ts`,
-   * `std/sort.ts`, `std/array.ts` and `std/secret.ts`, whose code is copied into each module that uses it, and
+   * `std/sort.ts`, `std/array.ts`, `std/secret.ts` and `std/failure.ts`, whose code is copied into each module that uses it, and
    * `std/map.ts`, whose every call is lowered in place at the call
    * (docs/wp32-map.md §4.1, §9.2).
    */
@@ -2603,7 +2603,8 @@ export class CheckedProgram {
       this.mapExtrasLibrary ||
       this.secretLibrary ||
       this.regionLibrary ||
-      this.mathLibrary
+      this.mathLibrary ||
+      this.failureLibrary
     )
   }
 

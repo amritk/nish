@@ -277,7 +277,9 @@ const stdImport = (
   }
   let k = 0
   for (const unit of modules) {
-    const found = failure ? isFailureModule(unit.packageName, unit.name) : isMathModule(unit.packageName, unit.name)
+    const found = failure
+      ? isFailureModule(unit.packageName, unit.name)
+      : isMathModule(unit.packageName, unit.name)
     if (k < outputs.length && found) {
       const target = outputs[k]
       return `import ${braceList(names)} from "${relativeSpecifier(out, target)}"\n`
@@ -290,7 +292,9 @@ const stdImport = (
 
 /** Stop with an internal error (exit 70): a name was routed to `module` and the loader did not add it. */
 const noStdModule = (module: string, json: boolean): void => {
-  process.exit(internalErrorFor(`emit-ts: a name routed to ${module}, and no ${module} module was loaded`, json))
+  process.exit(
+    internalErrorFor(`emit-ts: a name routed to ${module}, and no ${module} module was loaded`, json)
+  )
 }
 
 /**

@@ -34,11 +34,14 @@ import {
   FAILURE_WRAP_TEXT_LOCAL,
   FAILURE_SPECIFIER,
   RESULT_CONTEXT_ENUM_LOCAL,
+  RESULT_CONTEXT_ENUM_VOID_LOCAL,
   RESULT_CONTEXT_LOCAL,
   RESULT_CONTEXT_TEXT_LOCAL,
+  RESULT_CONTEXT_TEXT_VOID_LOCAL,
+  RESULT_CONTEXT_VOID_LOCAL,
 } from "./std-modules"
 import { Scope } from "./symbols"
-import { T_ERROR, T_STRING } from "./types"
+import { T_ERROR, T_STRING, T_VOID } from "./types"
 
 /** What kind of error type a type is: not one, a string or enum, or an `Error` object. */
 export const ERROR_NONE: i32 = 0
@@ -374,7 +377,7 @@ const rewrite = (
 
 /**
  * `r.context(message)` and `r.context(code, message)` on a `Result` of type
- * `receiver`: the call of `resultContext` (or its text or enum form) with the
+ * `receiver`: the call of `resultContext` (or its text, enum or void form) with the
  * receiver first, `FailureCode.Internal` where no code is written, then
  * `false` for the message's visibility and the call site.
  */
@@ -398,9 +401,14 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
     return T_ERROR
   }
   const message = args.children[args.children.length - 1]
-  let local = RESULT_CONTEXT_LOCAL
-  if (kind === ERROR_TEXT) {
-    local = error === T_STRING ? RESULT_CONTEXT_TEXT_LOCAL : RESULT_CONTEXT_ENUM_LOCAL
+  // A `Result<void, E>` has no value for the template to hand through, so it
+  // has templates of its own.
+  const empty = ctx.table.okOf(receiver) === T_VOID
+  let local = empty ? RESULT_CONTEXT_VOID_LOCAL : RESULT_CONTEXT_LOCAL
+  if (kind === ERROR_TEXT && error === T_STRING) {
+    local = empty ? RESULT_CONTEXT_TEXT_VOID_LOCAL : RESULT_CONTEXT_TEXT_LOCAL
+  } else if (kind === ERROR_TEXT) {
+    local = empty ? RESULT_CONTEXT_ENUM_VOID_LOCAL : RESULT_CONTEXT_ENUM_LOCAL
   }
   return rewrite(ctx, call, access, local, [access.children[0], code, message], false, scope)
 }

@@ -254,3 +254,73 @@ export const resultContextEnum = <T, E, C>(
   }
   return Err(new Failure<C>(code, message, textError(String(r.error)), shown, location))
 }
+
+/**
+ * `resultContext` on a `Result<void, E>`, which has no value to hand through.
+ *
+ * @param r - the result
+ * @param code - the new head's code
+ * @param message - the new head's message
+ * @param shown - whether the message may be shown to a caller outside the program
+ * @param location - the call site, `file:line:col`
+ * @returns `Ok()`, or a `Failure` wrapping its error
+ */
+export const resultContextVoid = <E, C>(
+  r: Result<void, E>,
+  code: C,
+  message: string,
+  shown: boolean,
+  location: string
+): Result<void, Failure<C>> => {
+  if (r.ok) {
+    return Ok()
+  }
+  // @ts-expect-error The checker routes here only an `E` that is `Error` or implements it; Nish checks each instantiation.
+  return Err(new Failure<C>(code, message, r.error, shown, location))
+}
+
+/**
+ * `resultContextText` on a `Result<void, string>`.
+ *
+ * @param r - the result
+ * @param code - the new head's code
+ * @param message - the new head's message
+ * @param shown - whether the message may be shown to a caller outside the program
+ * @param location - the call site, `file:line:col`
+ * @returns `Ok()`, or a `Failure` wrapping its error's text
+ */
+export const resultContextTextVoid = <C>(
+  r: Result<void, string>,
+  code: C,
+  message: string,
+  shown: boolean,
+  location: string
+): Result<void, Failure<C>> => {
+  if (r.ok) {
+    return Ok()
+  }
+  return Err(new Failure<C>(code, message, textError(r.error), shown, location))
+}
+
+/**
+ * `resultContextEnum` on a `Result<void, E>` whose error is an enum.
+ *
+ * @param r - the result
+ * @param code - the new head's code
+ * @param message - the new head's message
+ * @param shown - whether the message may be shown to a caller outside the program
+ * @param location - the call site, `file:line:col`
+ * @returns `Ok()`, or a `Failure` wrapping its error's text
+ */
+export const resultContextEnumVoid = <E, C>(
+  r: Result<void, E>,
+  code: C,
+  message: string,
+  shown: boolean,
+  location: string
+): Result<void, Failure<C>> => {
+  if (r.ok) {
+    return Ok()
+  }
+  return Err(new Failure<C>(code, message, textError(String(r.error)), shown, location))
+}

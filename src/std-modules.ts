@@ -147,6 +147,12 @@ export const RESULT_CONTEXT_LOCAL: string = "Result.context"
 export const RESULT_CONTEXT_TEXT_LOCAL: string = "Result.contextText"
 /** `resultContextEnum`: `r.context(...)` on a `Result` whose error is an enum. */
 export const RESULT_CONTEXT_ENUM_LOCAL: string = "Result.contextEnum"
+/** `resultContextVoid`: `r.context(...)` on a `Result<void, E>` whose error is an `Error`. */
+export const RESULT_CONTEXT_VOID_LOCAL: string = "Result.contextVoid"
+/** `resultContextTextVoid`: `r.context(...)` on a `Result<void, string>`. */
+export const RESULT_CONTEXT_TEXT_VOID_LOCAL: string = "Result.contextTextVoid"
+/** `resultContextEnumVoid`: `r.context(...)` on a `Result<void, E>` whose error is an enum. */
+export const RESULT_CONTEXT_ENUM_VOID_LOCAL: string = "Result.contextEnumVoid"
 
 /** Whether a module is the standard library's `std/failure.ts`: the package is part of the test, as for `isCollectionsModule`. */
 export const isFailureModule = (packageName: string, name: string): boolean =>

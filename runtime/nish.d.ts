@@ -260,7 +260,10 @@ declare function Err<T, E>(error: E): Result<T, E>;
 // `Error` is lib's own and is not redeclared here: a class that implements it
 // declares its own `cause: Error | null`, which lib's `cause?: unknown`
 // accepts. `nish` holds `Error` as the prefix `name`, `message`, `cause`, and
-// loads these from `nish/failure` when a module names them.
+// loads these from `nish/failure` when a module names them. `nish` takes
+// `e.wrap` and `e.wrapPublic` on any error, where `tsc` knows them only on a
+// `Failure`: lib's `Error` cannot gain a method every implementer would then
+// have to write, so `Failure.from(e, code, message)` is the spelling both take.
 
 /** The code a bare `Failure` carries: `Failure` is `Failure<FailureCode>`. */
 declare enum FailureCode {

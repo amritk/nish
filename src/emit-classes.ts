@@ -653,6 +653,19 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   for (const info of emitter.program.structList) {
     infos.push(info)
   }
+  // `std/failure.ts` writes no `.ll` of its own and its functions are copied
+  // into each module that reaches them (WP67), so the copies' own classes,
+  // `PlainError` and `FailureField`, which no program names, are laid out
+  // here. Its generic `Failure` is instantiated by the module that names it.
+  for (const library of emitter.libraries) {
+    if (library.isFailure()) {
+      for (const info of library.structList) {
+        if (info.origin === library.source && info.instance === null) {
+          infos.push(info)
+        }
+      }
+    }
+  }
   // WP55: a root's trace descriptors measure every struct it reaches.
   for (const info of rootClosureStructs(emitter)) {
     infos.push(info)
