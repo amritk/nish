@@ -1315,6 +1315,29 @@ const indexInList = (list: Node, node: Node): i32 => {
  * wrappers (parentheses, ternary arms, single-hole templates) to the construct
  * that consumes the value. Anything not explicitly harmless escapes.
  */
+/**
+ * Whether a builtin call that writes an argument also hands it back:
+ * `crypto.getRandomValues(p)`'s `Result` holds `p` as its `Ok`, unless the
+ * call is only asked `.isOk()` or `.isErr()`, which read the tag and drop the
+ * `Result`.
+ */
+const keepsWrittenArgument = (unit: AnalysisUnit, table: TypeTable, call: Node): boolean => {
+  if (!table.isResult(unit.program.nodeTypes[call.id])) {
+    return false
+  }
+  const access = unit.parents.parentOf(call)
+  if (access === null || access.kind !== NodeKind.Member || access.children[0] !== call) {
+    return true
+  }
+  const test = unit.parents.parentOf(access)
+  return (
+    test === null ||
+    test.kind !== NodeKind.Call ||
+    test.children[0] !== access ||
+    (access.text !== "isOk" && access.text !== "isErr")
+  )
+}
+
 export const classifyUse = (unit: AnalysisUnit, table: TypeTable, ref: Node): ParamUse => {
   const program = unit.program
   let node = ref
@@ -1635,12 +1658,13 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
     if (isResultConstructorCall(program, table, owner) || isSpawnCall(program, owner)) {
       return use(USE_ESCAPE)
     }
-    // WP34 N3 and N5: `crypto.getRandomValues(p)` (and its twin
-    // `crypto.tryGetRandomValues(p)`) writes every element of
+    // WP34 N3 and N5: `crypto.getRandomValues(p)` writes every element of
     // `p`, and `netRead(fd, p, off, len)` the range it reads into, and each
     // keeps nothing, as `p.fill(v)` would; without this `p` would be `readonly`.
+    // `crypto.getRandomValues`'s `Result` holds `p` as its `Ok`, so `p` is
+    // kept unless the call's one reader is `.isOk()` or `.isErr()`.
     if (isWrittenArgument(builtinArgumentLetters(program, owner), index)) {
-      return use(USE_WRITE)
+      return use(keepsWrittenArgument(unit, table, owner) ? USE_ESCAPE : USE_WRITE)
     }
     // `uncheckedGet(p, i)` (`nish:unsafe`) is one load of an element of `p`,
     // inline, and the element is a number, so `p` is read and kept by nothing
@@ -4028,6 +4052,10 @@ class FactCollector {
       // WP34 N3: the entropy fill writes its argument's elements, which is
       // a write to a shared array unless the array is this function's own.
       this.noteWrittenArguments(node)
+      // Its `Result` is built where `Ok(v)` would build it.
+      if (name === "crypto.getRandomValues" && !this.facts.isStackSite(node)) {
+        this.facts.callees.add("nish_alloc_struct")
+      }
       return
     }
     if (node.kind === NodeKind.Binary && program.nodeTypes[node.children[0].id] === T_STRING) {
