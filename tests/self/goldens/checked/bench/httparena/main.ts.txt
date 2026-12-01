@@ -65861,5 +65861,5 @@ function (worker, port, h2cPort, tlsPort) => ...(worker: i32, port: i32, h2cPort
   stackSites=0 stackLocals=0
 function (worker, server) => ...(worker: i32, server: ArenaServer): void -> @nish_main$arrow1
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer server: size=136 writesThrough=false captured=false
+  pointer server: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0

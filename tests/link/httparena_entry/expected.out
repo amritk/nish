@@ -81,6 +81,26 @@ PASS  as application/octet-stream
 PASS  an empty chunked POST /echo answers 200
 PASS  with an empty body
 PASS  as application/octet-stream
+PASS  GET /ws with a WebSocket key answers 101
+PASS  upgrading to websocket
+PASS  with the key's Sec-WebSocket-Accept
+PASS  a masked text hello comes back as one final text frame
+PASS  saying hello
+PASS  256 random bytes are drawn
+PASS  256 random bytes come back as one final binary frame
+PASS  byte for byte
+PASS  16 text messages in one write come back in the order sent
+PASS  a 40000-byte message comes back as binary
+PASS  whole, byte for byte
+PASS  in 3 frames
+PASS  none over 16384 bytes
+PASS  a close with 1000 is answered with a close carrying 1000
+PASS  3 connections held open together each upgrade
+PASS  and echo 10 messages each, interleaved, and close
+PASS  an upgrade asking for version 8 answers 426
+PASS  naming version 13
+PASS  GET /ws with no upgrade answers 400
+PASS  and the connection answers the next request
 PASS  SIGTERM stops the server
 PASS  slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1
 PASS  and h2c 16384
@@ -93,4 +113,4 @@ PASS  while GET /baseline11 still answers
 PASS  its HTTP/1.1 keeps every slot
 PASS  and TLS has none
 PASS  and it exits 0
-httparena entry: 94 passed, 0 failed, 0 skipped
+httparena entry: 114 passed, 0 failed, 0 skipped

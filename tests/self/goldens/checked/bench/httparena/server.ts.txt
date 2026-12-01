@@ -14,6 +14,8 @@ import httpAcceptEncoding from "nish/net/http-compress" -> function @nish.httpAc
 import HttpServer from "nish/net/http-server" -> struct HttpServer
 import HttpServerLimits from "nish/net/http-server" -> struct HttpServerLimits
 import HttpServerRequest from "nish/net/http-server" -> struct HttpServerRequest
+import H1_AGAIN from "nish/net/http1-server" -> const H1_AGAIN
+import H1_CLOSED from "nish/net/http1-server" -> const H1_CLOSED
 import Http1Config from "nish/net/http1-server" -> struct Http1Config
 import Http2Config from "nish/net/http2" -> struct Http2Config
 import PreforkConfig from "nish/net/prefork" -> struct PreforkConfig
@@ -26,6 +28,9 @@ import Router from "nish/net/router" -> struct Router
 import RouterLimits from "nish/net/router" -> struct RouterLimits
 import TlsServerConfig from "nish/net/tls" -> struct TlsServerConfig
 import TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 from "nish/net/tls/codec" -> const TLS_SIGNATURE_RSA_PSS_RSAE_SHA256
+import WS_CLOSE_INTERNAL_ERROR from "nish/net/websocket" -> const WS_CLOSE_INTERNAL_ERROR
+import WS_CLOSE_NORMAL from "nish/net/websocket" -> const WS_CLOSE_NORMAL
+import WS_OP_CONTINUATION from "nish/net/websocket" -> const WS_OP_CONTINUATION
 import Secret from "nish:secret" -> generic class Secret
 import wipe from "nish:secret" -> generic function wipe
 import netLocalPort from "nish:net" -> builtin netLocalPort
@@ -41,6 +46,11 @@ const JSON_ROUTE: i32 = 4
 const ASYNC_DB: i32 = 5
 const BASELINE2: i32 = 6
 const ECHO: i32 = 7
+const WS: i32 = 8
+const REQUESTS: i32 = 65536
+const WS_FRAGMENT: i32 = 16384
+const UPGRADE_RETRY: i32 = -1
+const UPGRADE_RETRY_MS: i32 = 1
 const REUSEPORT: i32 = 1
 const NODELAY: i32 = 2
 const BACKLOG: i32 = 4096
@@ -69,7 +79,7 @@ struct ArenaHeld (class) size=24 align=8
   field due: i64 index=1 offset=8
   field ms: i32 index=2 offset=16
   constructor -> @ArenaHeld.constructor
-struct ArenaServer (class) size=136 align=8 exported
+struct ArenaServer (class) size=160 align=8 exported
   field h: HttpServer index=0 offset=0
   field data: ArenaDataset index=1 offset=8
   field db: ArenaDb index=2 offset=16
@@ -83,11 +93,14 @@ struct ArenaServer (class) size=136 align=8 exported
   field octetsType: u8[] index=10 offset=80
   field jsonNames: u8[][] index=11 offset=88
   field jsonValues: u8[][] index=12 offset=96
-  field okBody: u8[] index=13 offset=104
-  field answered: i64 index=14 offset=112 initialized
-  field h1Slots: i32 index=15 offset=120 initialized
-  field h2cSlots: i32 index=16 offset=124 initialized
-  field tlsSlots: i32 index=17 offset=128 initialized
+  field wsVersionNames: u8[][] index=13 offset=104
+  field wsVersionValues: u8[][] index=14 offset=112
+  field okBody: u8[] index=15 offset=120
+  field wsSent: i32[] index=16 offset=128
+  field answered: i64 index=17 offset=136 initialized
+  field h1Slots: i32 index=18 offset=144 initialized
+  field h2cSlots: i32 index=19 offset=148 initialized
+  field tlsSlots: i32 index=20 offset=152 initialized
   constructor -> @ArenaServer.constructor
   method waitMs -> @ArenaServer.waitMs
   method turn -> @ArenaServer.turn
@@ -96,6 +109,9 @@ struct ArenaServer (class) size=136 align=8 exported
   method sendNumber -> @ArenaServer.sendNumber
   method queryDecimal -> @ArenaServer.queryDecimal
   method answer -> @ArenaServer.answer
+  method upgrade -> @ArenaServer.upgrade
+  method socket -> @ArenaServer.socket
+  method pump -> @ArenaServer.pump
   method json -> @ArenaServer.json
 function arenaBytes(s: string): u8[] -> @arenaBytes [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -190,7 +206,7 @@ function ArenaServer.constructor(this: ArenaServer, fd1: i32, fd2: i32, slots: i
   sharedWrite: via nish.Router.add
   escaping: data db fd1 fd2 fd3 h2cSlots slots tlsSlots
   calls: ArenaDb.attach arenaBytes nish.HttpCompressor.constructor nish.HttpServer.constructor nish.HttpServer.listenH2c nish.HttpServer.listenHttp1 nish.HttpServer.listenHttp1Tls nish.JsonWriter.constructor nish.Router.add nish.Router.constructor nish_alloc_struct
-  pointer this: size=136 writesThrough=true captured=false
+  pointer this: size=160 writesThrough=true captured=false
   pointer tls: size=40 writesThrough=true captured=true passedTo=nish.HttpServer.listenHttp1Tls#2
   pointer data: size=72 writesThrough=true captured=true
   pointer db: size=112 writesThrough=true captured=true
@@ -205,25 +221,28 @@ function ArenaServer.constructor(this: ArenaServer, fd1: i32, fd2: i32, slots: i
   callee +6:5 Router.add -> @nish.Router.add
   callee +7:5 Router.add -> @nish.Router.add
   callee +8:5 Router.add -> @nish.Router.add
-  local +9:11 limits: HttpServerLimits (const)
-  callee +12:14 new HttpServer -> @nish.HttpServer.constructor
-  callee +13:5 HttpServer.listenHttp1 -> @nish.HttpServer.listenHttp1
-  callee +16:7 HttpServer.listenH2c -> @nish.HttpServer.listenH2c
-  callee +20:7 HttpServer.listenHttp1Tls -> @nish.HttpServer.listenHttp1Tls
-  callee +25:16 new HttpCompressor -> @nish.HttpCompressor.constructor
-  callee +26:16 new JsonWriter -> @nish.JsonWriter.constructor
-  callee +29:21 arenaBytes -> @arenaBytes
+  callee +9:5 Router.add -> @nish.Router.add
+  local +10:11 limits: HttpServerLimits (const)
+  callee +13:14 new HttpServer -> @nish.HttpServer.constructor
+  callee +14:5 HttpServer.listenHttp1 -> @nish.HttpServer.listenHttp1
+  callee +17:7 HttpServer.listenH2c -> @nish.HttpServer.listenH2c
+  callee +21:7 HttpServer.listenHttp1Tls -> @nish.HttpServer.listenHttp1Tls
+  callee +26:16 new HttpCompressor -> @nish.HttpCompressor.constructor
+  callee +27:16 new JsonWriter -> @nish.JsonWriter.constructor
   callee +30:21 arenaBytes -> @arenaBytes
-  callee +31:23 arenaBytes -> @arenaBytes
+  callee +31:21 arenaBytes -> @arenaBytes
   callee +32:23 arenaBytes -> @arenaBytes
-  callee +33:24 arenaBytes -> @arenaBytes
-  callee +34:19 arenaBytes -> @arenaBytes
-  callee +35:5 ArenaDb.attach -> @ArenaDb.attach
+  callee +33:23 arenaBytes -> @arenaBytes
+  callee +34:24 arenaBytes -> @arenaBytes
+  callee +35:28 arenaBytes -> @arenaBytes
+  callee +36:29 arenaBytes -> @arenaBytes
+  callee +37:19 arenaBytes -> @arenaBytes
+  callee +39:5 ArenaDb.attach -> @ArenaDb.attach
 function ArenaServer.waitMs(this: ArenaServer, now: i64): i32 -> @ArenaServer.waitMs [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ArenaDb.waitMs
   calls: ArenaDb.waitMs nish_panic_overflow
-  pointer this: size=136 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 best: i64 (let)
   local +1:14 k: i32 (let)
@@ -234,8 +253,8 @@ function ArenaServer.waitMs(this: ArenaServer, now: i64): i32 -> @ArenaServer.wa
 function ArenaServer.turn(this: ArenaServer, key: Secret<u8[]> | null): boolean -> @ArenaServer.turn [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.waitSigned
-  calls: ArenaDb.turn ArenaServer.answer ArenaServer.release ArenaServer.waitMs nish.HttpServer.fired nish.HttpServer.ready nish.HttpServer.take nish.HttpServer.wait nish.HttpServer.waitSigned nish_monotonic_nanos
-  pointer this: size=136 writesThrough=true captured=false passedTo=ArenaServer.waitMs#0 ArenaServer.waitMs#0 ArenaServer.answer#0 ArenaServer.release#0
+  calls: ArenaDb.turn ArenaServer.answer ArenaServer.release ArenaServer.socket ArenaServer.waitMs nish.HttpServer.fired nish.HttpServer.ready nish.HttpServer.take nish.HttpServer.wait nish.HttpServer.waitSigned nish_monotonic_nanos
+  pointer this: size=160 writesThrough=true captured=false passedTo=ArenaServer.waitMs#0 ArenaServer.waitMs#0 ArenaServer.socket#0 ArenaServer.answer#0 ArenaServer.release#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.HttpServer.waitSigned#2
   stackSites=0 stackLocals=0
   callee +0:7 HttpServer.waitSigned -> @nish.HttpServer.waitSigned
@@ -244,24 +263,27 @@ function ArenaServer.turn(this: ArenaServer, key: Secret<u8[]> | null): boolean 
   callee +2:19 ArenaServer.waitMs -> @ArenaServer.waitMs
   callee +4:9 HttpServer.fired -> @nish.HttpServer.fired
   callee +7:12 HttpServer.ready -> @nish.HttpServer.ready
-  callee +8:7 ArenaServer.answer -> @ArenaServer.answer
-  callee +8:19 HttpServer.take -> @nish.HttpServer.take
-  callee +11:5 ArenaDb.turn -> @ArenaDb.turn
-  callee +12:5 ArenaServer.release -> @ArenaServer.release
+  local +8:13 r: HttpServerRequest (const)
+  callee +8:36 HttpServer.take -> @nish.HttpServer.take
+  callee +10:9 ArenaServer.socket -> @ArenaServer.socket
+  callee +12:9 ArenaServer.answer -> @ArenaServer.answer
+  callee +16:5 ArenaDb.turn -> @ArenaDb.turn
+  callee +17:5 ArenaServer.release -> @ArenaServer.release
 function ArenaServer.release(this: ArenaServer, now: i64): void -> @ArenaServer.release [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: ArenaServer.sendNumber nish_panic_index
-  pointer this: size=136 writesThrough=true captured=false passedTo=ArenaServer.sendNumber#0
+  calls: ArenaServer.sendNumber ArenaServer.upgrade nish_panic_index
+  pointer this: size=160 writesThrough=true captured=false passedTo=ArenaServer.upgrade#0 ArenaServer.sendNumber#0
   stackSites=0 stackLocals=0
   local -4:9 k: i32 (let)
   local -2:13 d: ArenaHeld (const)
-  callee +2:9 ArenaServer.sendNumber -> @ArenaServer.sendNumber
+  callee +3:11 ArenaServer.upgrade -> @ArenaServer.upgrade
+  callee +5:11 ArenaServer.sendNumber -> @ArenaServer.sendNumber
 function ArenaServer.badRequest(this: ArenaServer, r: HttpServerRequest): void -> @ArenaServer.badRequest [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HttpServer.send nish_panic_overflow
-  pointer this: size=136 writesThrough=true captured=false
+  pointer this: size=160 writesThrough=true captured=false
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServer.send#1
   stackSites=0 stackLocals=0
   callee -1:5 HttpServer.send -> @nish.HttpServer.send
@@ -269,7 +291,7 @@ function ArenaServer.sendNumber(this: ArenaServer, r: HttpServerRequest, v: i64)
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.HttpServer.send nish_panic_overflow nish_str_from_i64
-  pointer this: size=136 writesThrough=true captured=false
+  pointer this: size=160 writesThrough=true captured=false
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServer.send#1
   stackSites=0 stackLocals=0
   local -3:11 text: string (const)
@@ -281,7 +303,7 @@ function ArenaServer.queryDecimal(this: ArenaServer, r: HttpServerRequest, name:
   sharedWrite: via nish.HttpServerRequest.query
   escaping: fallback name
   calls: arenaDecimal nish.HttpServerRequest.query
-  pointer this: size=136 writesThrough=false captured=false
+  pointer this: size=160 writesThrough=false captured=false
   pointer r: size=224 writesThrough=true captured=false passedTo=nish.HttpServerRequest.query#0
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
@@ -290,9 +312,9 @@ function ArenaServer.queryDecimal(this: ArenaServer, r: HttpServerRequest, name:
 function ArenaServer.answer(this: ArenaServer, r: HttpServerRequest): void -> @ArenaServer.answer [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: ArenaDb.query ArenaHeld.constructor ArenaServer.badRequest ArenaServer.json ArenaServer.queryDecimal ArenaServer.sendNumber arenaDecimal nish.HttpServer.refuse nish.HttpServer.send nish.HttpServerRequest.paramDecimal nish_alloc_struct nish_array_grow nish_monotonic_nanos nish_panic_overflow
-  pointer this: size=136 writesThrough=true captured=false passedTo=ArenaServer.sendNumber#0 ArenaServer.queryDecimal#0 ArenaServer.queryDecimal#0 ArenaServer.sendNumber#0 ArenaServer.queryDecimal#0 ArenaServer.queryDecimal#0 ArenaServer.badRequest#0 ArenaServer.sendNumber#0 ArenaServer.json#0 ArenaServer.queryDecimal#0 ArenaServer.queryDecimal#0 ArenaServer.queryDecimal#0
-  pointer r: size=224 writesThrough=true captured=true passedTo=ArenaServer.sendNumber#1 ArenaServer.queryDecimal#1 ArenaServer.queryDecimal#1 ArenaServer.sendNumber#1 ArenaServer.queryDecimal#1 ArenaServer.queryDecimal#1 nish.HttpServer.send#1 nish.HttpServerRequest.paramDecimal#0 ArenaServer.badRequest#1 ArenaServer.sendNumber#1 ArenaHeld.constructor#1 ArenaServer.json#1 ArenaDb.query#2 ArenaServer.queryDecimal#1 ArenaServer.queryDecimal#1 ArenaServer.queryDecimal#1 nish.HttpServer.send#1 nish.HttpServer.refuse#1
+  calls: ArenaDb.query ArenaHeld.constructor ArenaServer.badRequest ArenaServer.json ArenaServer.queryDecimal ArenaServer.sendNumber ArenaServer.upgrade arenaDecimal nish.HttpServer.refuse nish.HttpServer.send nish.HttpServerRequest.paramDecimal nish_alloc_struct nish_array_grow nish_monotonic_nanos nish_panic_overflow
+  pointer this: size=160 writesThrough=true captured=false passedTo=ArenaServer.sendNumber#0 ArenaServer.queryDecimal#0 ArenaServer.queryDecimal#0 ArenaServer.sendNumber#0 ArenaServer.queryDecimal#0 ArenaServer.queryDecimal#0 ArenaServer.badRequest#0 ArenaServer.sendNumber#0 ArenaServer.json#0 ArenaServer.queryDecimal#0 ArenaServer.queryDecimal#0 ArenaServer.queryDecimal#0 ArenaServer.upgrade#0
+  pointer r: size=224 writesThrough=true captured=true passedTo=ArenaServer.sendNumber#1 ArenaServer.queryDecimal#1 ArenaServer.queryDecimal#1 ArenaServer.sendNumber#1 ArenaServer.queryDecimal#1 ArenaServer.queryDecimal#1 nish.HttpServer.send#1 nish.HttpServerRequest.paramDecimal#0 ArenaServer.badRequest#1 ArenaServer.sendNumber#1 ArenaHeld.constructor#1 ArenaServer.json#1 ArenaDb.query#2 ArenaServer.queryDecimal#1 ArenaServer.queryDecimal#1 ArenaServer.queryDecimal#1 nish.HttpServer.send#1 ArenaServer.upgrade#1 nish.HttpServer.refuse#1
   stackSites=0 stackLocals=0
   callee -12:9 ArenaServer.sendNumber -> @ArenaServer.sendNumber
   callee -12:28 ArenaServer.queryDecimal -> @ArenaServer.queryDecimal
@@ -313,12 +335,52 @@ function ArenaServer.answer(this: ArenaServer, r: HttpServerRequest): void -> @A
   callee +26:11 ArenaServer.queryDecimal -> @ArenaServer.queryDecimal
   callee +27:11 ArenaServer.queryDecimal -> @ArenaServer.queryDecimal
   callee +32:9 HttpServer.send -> @nish.HttpServer.send
-  callee +36:9 HttpServer.refuse -> @nish.HttpServer.refuse
+  callee +36:9 ArenaServer.upgrade -> @ArenaServer.upgrade
+  callee +39:9 HttpServer.refuse -> @nish.HttpServer.refuse
+function ArenaServer.upgrade(this: ArenaServer, r: HttpServerRequest): void -> @ArenaServer.upgrade [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: ArenaHeld.constructor ArenaServer.badRequest nish.HttpServer.acceptWebSocket nish.HttpServer.sendFields nish.HttpServerRequest.header nish.HttpServerRequest.headerIs nish_alloc_struct nish_array_grow nish_monotonic_nanos nish_panic_overflow
+  pointer this: size=160 writesThrough=true captured=false passedTo=ArenaServer.badRequest#0
+  pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServer.acceptWebSocket#1 ArenaHeld.constructor#1 nish.HttpServerRequest.header#0 nish.HttpServerRequest.headerIs#0 nish.HttpServer.sendFields#1 ArenaServer.badRequest#1
+  stackSites=0 stackLocals=0
+  local -5:11 result: i32 (const)
+  callee -5:25 HttpServer.acceptWebSocket -> @nish.HttpServer.acceptWebSocket
+  callee +0:22 new ArenaHeld -> @ArenaHeld.constructor
+  callee +5:7 HttpServerRequest.header -> @nish.HttpServerRequest.header
+  callee +6:8 HttpServerRequest.headerIs -> @nish.HttpServerRequest.headerIs
+  callee +8:7 HttpServer.sendFields -> @nish.HttpServer.sendFields
+  callee +12:5 ArenaServer.badRequest -> @ArenaServer.badRequest
+function ArenaServer.socket(this: ArenaServer, r: HttpServerRequest): void -> @ArenaServer.socket [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: ArenaServer.pump nish.HttpServer.closeWebSocket nish_panic_index
+  pointer this: size=160 writesThrough=true captured=false passedTo=ArenaServer.pump#0
+  pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServer.closeWebSocket#1 ArenaServer.pump#1
+  stackSites=0 stackLocals=0
+  callee +1:7 HttpServer.closeWebSocket -> @nish.HttpServer.closeWebSocket
+  callee +7:5 ArenaServer.pump -> @ArenaServer.pump
+function ArenaServer.pump(this: ArenaServer, r: HttpServerRequest): void -> @ArenaServer.pump [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.HttpServer.closeWebSocket nish.HttpServer.received nish.HttpServer.sendFrame nish_panic_index nish_panic_overflow
+  pointer this: size=160 writesThrough=true captured=false
+  pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServer.sendFrame#1 nish.HttpServer.closeWebSocket#1 nish.HttpServer.received#1
+  stackSites=0 stackLocals=0
+  local -9:13 done: i32 (const)
+  local -8:13 left: i32 (const)
+  local -7:13 last: boolean (const)
+  local -6:13 n: i32 (const)
+  local -5:13 opcode: i32 (const)
+  local -4:13 result: i32 (const)
+  callee -4:27 HttpServer.sendFrame -> @nish.HttpServer.sendFrame
+  callee +2:9 HttpServer.closeWebSocket -> @nish.HttpServer.closeWebSocket
+  callee +7:9 HttpServer.received -> @nish.HttpServer.received
 function ArenaServer.json(this: ArenaServer, r: HttpServerRequest): void -> @ArenaServer.json [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: ArenaDataset.size ArenaServer.badRequest ArenaServer.queryDecimal nish.HttpCompressor.addFields nish.HttpCompressor.compressAnyway nish.HttpServer.end nish.HttpServer.send nish.HttpServer.start nish.HttpServer.write nish.HttpServerRequest.header nish.HttpServerRequest.paramDecimal nish.HttpServerRequest.valueEnd nish.HttpServerRequest.valueStart nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.complete nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.i64 nish.JsonWriter.key nish.JsonWriter.reset nish.JsonWriter.string nish.httpAcceptEncoding nish_panic_index nish_panic_overflow
-  pointer this: size=136 writesThrough=true captured=false passedTo=ArenaServer.badRequest#0 ArenaServer.queryDecimal#0
+  pointer this: size=160 writesThrough=true captured=false passedTo=ArenaServer.badRequest#0 ArenaServer.queryDecimal#0
   pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServerRequest.paramDecimal#0 ArenaServer.badRequest#1 ArenaServer.queryDecimal#1 nish.HttpServer.send#1 nish.HttpServerRequest.header#0 nish.HttpServerRequest.valueStart#0 nish.HttpServerRequest.valueEnd#0 nish.HttpServer.start#1 nish.HttpServer.write#1 nish.HttpServer.end#1 nish.HttpServer.send#1
   stackSites=0 stackLocals=0
   local -58:9 count: i32 (let)
