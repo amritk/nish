@@ -12,12 +12,20 @@
 // The inputs are 1,024 distinct values made before the clock starts, and each
 // turn takes the next one, so no call can be lifted out of its loop. The
 // arithmetic workloads chain: each answer is the next turn's receiver.
+//
+// The zoned workloads read America/New_York, Europe/Berlin and
+// Australia/Lord_Howe from the zoneinfo directory (TZDIR, or
+// /usr/share/zoneinfo). A value holds its zone, so its arithmetic reads no
+// file, but nothing caches a zone between parses: parse-zoned-named times a
+// TZif read and parse on every turn.
 import { monotonicNanos } from "nish:process"
 import {
   Duration,
   durationFrom,
   Instant,
   instantFrom,
+  ZonedDateTime,
+  zonedDateTimeFrom,
   PlainDate,
   PlainDateTime,
   plainDateFrom,
@@ -47,6 +55,14 @@ const dateTimeText = (i: i32): string =>
 /** The i-th input instant, with an offset. */
 const instantText = (i: i32): string =>
   `${dateText(i)}T${two(i % 24)}:${two((i * 7) % 60)}:00.5+0${i % 10}:30`
+
+/** The i-th input zoned date-time in an offset zone or UTC: no file is read. */
+const zonedFixedText = (i: i32): string =>
+  `${dateTimeText(i)}${i % 2 === 0 ? "[UTC]" : `[+0${i % 10}:30]`}`
+
+/** The i-th input zoned date-time in one of three IANA zones, read from the zoneinfo directory. */
+const zonedNamedText = (i: i32): string =>
+  `${dateTimeText(i)}[${i % 3 === 0 ? "America/New_York" : i % 3 === 1 ? "Europe/Berlin" : "Australia/Lord_Howe"}]`
 
 /** The i-th input duration. */
 const durationText = (i: i32): string =>
@@ -171,6 +187,62 @@ export const main = (): i32 => {
     sum = sum + instantValues[i % INPUTS].until(instantValues[(i * 7) % INPUTS]).seconds
   }
   report("until-instant", started, ops)
+
+  const zonedFixed: string[] = []
+  const zonedNamed: string[] = []
+  for (let i: i32 = 0; i < INPUTS; i++) {
+    zonedFixed.push(zonedFixedText(i))
+    zonedNamed.push(zonedNamedText(i))
+  }
+  const zonedValues: ZonedDateTime[] = []
+  for (let i: i32 = 0; i < zonedNamed.length; i++) {
+    zonedValues.push(zonedDateTimeFrom(zonedNamed[i]))
+  }
+
+  started = monotonicNanos()
+  for (let i: i32 = 0; i < ops; i++) {
+    sum = sum + toI64(zonedDateTimeFrom(zonedFixed[i % INPUTS]).hour)
+  }
+  report("parse-zoned-fixed", started, ops)
+
+  // Each turn opens, reads and parses its zone's TZif file, so this runs a
+  // sixteenth of the turns.
+  const fileOps: i32 = toI32(ops / 16)
+  started = monotonicNanos()
+  for (let i: i32 = 0; i < fileOps; i++) {
+    sum = sum + toI64(zonedDateTimeFrom(zonedNamed[i % INPUTS]).hour)
+  }
+  report("parse-zoned-named", started, fileOps)
+
+  started = monotonicNanos()
+  for (let i: i32 = 0; i < ops; i++) {
+    sum = sum + toI64(zonedValues[i % INPUTS].toString().length)
+  }
+  report("string-zoned", started, ops)
+
+  const day: Duration = new Duration(0, 0, 0, 1, 1)
+  let z: ZonedDateTime = zonedValues[0]
+  started = monotonicNanos()
+  for (let i: i32 = 0; i < ops; i++) {
+    z = z.add(day)
+    if (z.year > 2400) {
+      z = zonedValues[0]
+    }
+  }
+  report("add-zoned", started, ops)
+  sum = sum + z.epochSeconds
+
+  started = monotonicNanos()
+  for (let i: i32 = 0; i < ops; i++) {
+    sum = sum + toI64(zonedValues[i % INPUTS].hoursInDay)
+  }
+  report("hours-in-day-zoned", started, ops)
+
+  started = monotonicNanos()
+  for (let i: i32 = 0; i < ops; i++) {
+    sum = sum + zonedValues[i % INPUTS].until(zonedValues[(i * 7) % INPUTS]).hours
+  }
+  report("until-zoned", started, ops)
 
   console.log(`checksum ${sum}`)
   return 0
