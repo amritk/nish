@@ -1527,6 +1527,21 @@ const entropyResult = () =>
     why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
   }))
 
+/** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
+const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
+const temporalGlobal = () =>
+  [
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    "tests/link/temporal_global/main.ts",
+    "tests/link/temporal_global_shadow/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: TEMPORAL_GLOBAL,
+    why: "the program names Temporal.PlainDate as a type and calls the global Temporal, which the reference refuses because its Temporal is no binding and a dotted type must be an enum member",
+  }))
+
 /** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
 const DEFLATE_WINDOW = "deflateDecompress answers DEFLATE_ERR_WINDOW for a window outside its array"
 /** The changelog words of std-panics-downstream S4, a compress that answers a bad level or window. */
@@ -12211,6 +12226,9 @@ const S14_DECLARED = [
   })),
 ]
 
+/** WP88 S3's release-note words, lower-case as in its subject. */
+const S3_WINDOW_ANSWERS = "window guards answer a code"
+
 /** WP80 S13's release-note words, from its squash subject, which 0.52.0 shipped before it and so left in the pending notes. */
 const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
 
@@ -16707,6 +16725,7 @@ const DECLARED = [
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
+  ...temporalGlobal(),
   {
     program: "tests/cases/net_window_guarded_len.ts",
     file: "exit",
@@ -17818,6 +17837,15 @@ const DECLARED = [
     changelog: "TC39 Temporal's dates, times, instants and durations",
     why: "the bench imports `nish/temporal`, which is new in this release, so the 0.40.1 seed refuses it (WP64 S1)",
   },
+  // WP64 S3a: `nish/temporal-tzif` and `nish/temporal-tzif-load` are new
+  // modules, so the seed's standard library has neither and refuses every
+  // program that imports them.
+  ...["tests/link/std_temporal_tzif/main.ts", "bench/temporal-tzif.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "the TZif and POSIX TZ zone reader",
+    why: "`nish/temporal-tzif` is new in this release, so the seed's standard library has no such module (WP64 S3a)",
+  })),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -27875,6 +27903,94 @@ const DECLARED = [
     file: "exit",
     changelog: S13_ROUTE_SEAL,
     why: "a negative test new with this change: new RouteHandle takes the RouteSeal only std/net/router.ts can make, so a program that builds one with the reference's two arguments, router and id, is refused, where the reference compiles it",
+  },
+  ...[
+    "examples/http-app/main.ts",
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_http3_server_ctor_timeout/main.ts",
+    "tests/link/net_http3_server_listen_wide/main.ts",
+    "tests/link/net_http_app/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_steps_full/main.ts",
+    "tests/link/net_http_server_steps_split/main.ts",
+    "tests/link/net_http_server_stream/main.ts",
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_http_server_trailers_short/main.ts",
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_static/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http3-frame.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "h3ReadFrameHeader, h3ReadSettings and h3ReadIdPayload test their window inline and answer -1, H3_INTERNAL_ERROR or H3_FRAME_NONE where the reference calls h3CheckWindow, so the module drops their three name strings and every global and function after them moves",
+  })),
+  {
+    program: "tests/link/net_http3_frame_bad_window/main.ts",
+    file: "main.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the program now calls h3ReadIdPayload, whose inline window test answers H3_FRAME_NONE where the reference calls h3CheckWindow, so its declaration takes the attribute group of functions that cannot reach a panic",
+  },
+  {
+    program: "tests/link/net_hpack_bad_prefix_decode/main.ts",
+    file: "main.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "HpackCursor.reset answers whether the window fits, so its declaration returns i1 where the reference's returns void, and the cursor's methods no longer reach a panic, so they take the attribute group of functions that cannot",
+  },
+  ...[
+    "tests/link/net_hpack_bad_huffman_window/main.ts",
+    "tests/link/net_qpack_bad_field_window/main.ts",
+    "tests/link/net_qpack_bad_value_window/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the HPACK Huffman functions and QpackEncoder.encodeField answer HPACK_ERR_WINDOW or QPACK_BAD_WINDOW for a window outside their buffer where the reference panics in a window-contract guard, so a constant window the reference refuses at build time now compiles and answers the code",
+  })),
+  ...[
+    ["bench/httparena/main.ts", "grpc.ll"],
+    ["bench/httparena/main.ts", "static.ll"],
+    ["tests/link/httparena_entry/main.ts", "bench_httparena_server.ll"],
+    ["tests/link/httparena_entry/main.ts", "grpc.ll"],
+    ["tests/link/httparena_entry/main.ts", "net_tls_rsa_server_h3.ll"],
+    ["tests/link/httparena_entry/main.ts", "static.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares QpackEncoder.encodeField, which returns i64 (its QPACK_BAD_WINDOW answer) where the reference's returns void, and HpackCursor.reset, which returns i1 where the reference's returns void; HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  })),
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "h3.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares QpackEncoder.encodeField, which returns i64 (its QPACK_BAD_WINDOW answer) where the reference's returns void",
+  },
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "net_http2_peer.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
   },
 ]
 

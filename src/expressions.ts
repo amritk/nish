@@ -100,6 +100,12 @@ import {
 } from "./fnrefs"
 import { ParentTable } from "./parents"
 import { cArrayField, isOptionalChain, unwrapParens } from "./emit-util"
+import {
+  TEMPORAL_GLOBAL,
+  temporalDotted,
+  temporalFromMessage,
+  temporalOutsideMessage,
+} from "./temporal-global"
 import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from "./program"
 import { coercesTo } from "./structs"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
@@ -125,12 +131,16 @@ import {
 /**
  * The message for a name nothing binds. A variable of the entry module's
  * top-level code is a local of the `main` `src/script.ts` builds, so a function
- * that names one is told why it cannot see it.
+ * that names one is told why it cannot see it, and `Temporal` alone, which is
+ * bound only as the head of a dotted name, is told which names it binds.
  */
 const unknownIdentifier = (ctx: CheckContext, name: string): string => {
   const current = ctx.current
   if (current !== null && (current.decl.flags & FLAG_SCRIPT) === 0 && ctx.program.scriptLocals.has(name)) {
     return `\`${name}\` is a variable of the entry module's top-level code, which runs as \`main\`, so a function cannot read it; pass it as a parameter, or declare it as an annotated module \`const\` above the code`
+  }
+  if (name === TEMPORAL_GLOBAL) {
+    return temporalOutsideMessage(name)
   }
   return `Unknown identifier \`${name}\``
 }
@@ -174,7 +184,8 @@ export const refuseExpressionForm = (ctx: CheckContext, node: Node): void => {
       }
       break
     case NodeKind.New:
-      if (node.children[0].kind !== NodeKind.Ident) {
+      // WP64 S2: `new Temporal.PlainTime(13, 5)` is answered by `checkNew`.
+      if (node.children[0].kind !== NodeKind.Ident && temporalDotted(node.children[0]) === "") {
         ctx.error(node.children[0], "`new` requires a class name")
       }
       break
@@ -4204,6 +4215,12 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
     if (isFailureStatic(ctx, expr, scope)) {
       return checkFailureStatic(ctx, expr, scope) // WP67: `Failure.public(code, message)`
     }
+    // WP64 S2: `Temporal.PlainDate.from(s)` is the function `importTemporal`
+    // bound under that spelling, unless the module has a `Temporal` of its own.
+    const temporal = temporalDotted(callee)
+    if (temporal !== "" && !isValueReceiver(ctx, temporalRoot(callee), scope)) {
+      return checkTemporalCall(ctx, expr, temporal, scope)
+    }
     // `value.method(...)` dispatches on the receiver's type; `console.log(...)`
     // is a dotted builtin, told apart by whether the receiver is a value.
     if (isValueReceiver(ctx, callee.children[0], scope)) {
@@ -4396,6 +4413,38 @@ const refuseForeignNullable = (
     `Argument ${i + 1} of \`${shown}\` is a \`${ctx.table.typeName(got)}\` the program holds: a nullable foreign parameter takes the literal \`null\` or a pointer narrowed with \`!== null\`, so C is never handed a null by a path nobody tested`
   )
   return true
+}
+
+/** The identifier a member chain starts at: `Temporal` in `Temporal.PlainDate.from`. */
+const temporalRoot = (expr: Node): Node => {
+  let root = expr
+  while (root.kind === NodeKind.Member) {
+    root = root.children[0]
+  }
+  return root
+}
+
+/**
+ * WP64 S2: a static of the global `Temporal`. One in the subset is an ordinary
+ * call of the `nish/temporal` function bound under its dotted spelling; a `from`
+ * takes exactly one ISO 8601 string, so a property bag or an options bag is
+ * refused with the spelling that works, as is a name outside the subset.
+ */
+const checkTemporalCall = (ctx: CheckContext, expr: Node, dotted: string, scope: Scope): i32 => {
+  const sig = ctx.signature(dotted)
+  if (sig === null) {
+    return ctx.errorType(expr.children[0], temporalOutsideMessage(dotted))
+  }
+  const args = expr.children[1].children
+  if (dotted.endsWith(".from")) {
+    if (args.length > 1) {
+      return ctx.errorType(args[1], temporalFromMessage(dotted, "an options argument"))
+    }
+    if (args.length === 1 && unwrapParens(args[0]).kind === NodeKind.Object) {
+      return ctx.errorType(args[0], temporalFromMessage(dotted, "an object"))
+    }
+  }
+  return checkDirectCall(ctx, expr, sig, dotted, scope)
 }
 
 /**

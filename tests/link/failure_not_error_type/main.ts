@@ -1,5 +1,5 @@
 // An error builtin or `Failure` conversion on a type that is not an error type
-// is refused (NL2830): a cause, a wrapped error and a `Result`'s error.
+// is refused (NL2831): a cause, a wrapped error and a `Result`'s error.
 enum Code {
   Bad = "BAD",
 }

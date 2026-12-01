@@ -4,16 +4,25 @@
 
 ```ts
 import {
+  ComputePass,
   GPU_INDEX_U16,
   GPU_INDEX_U32,
+  GPU_MAX_WORKGROUPS,
   RenderPass,
   RenderTarget,
+  beginCompute,
   beginFrame,
   createRenderTarget,
 } from "nish/gpu/frame.wasm32";
 ```
 
 <scalar-grid cols="2">
+
+<scalar-card title="begin​Compute" icon="phosphor/regular/function" href="#begincompute">
+
+Begins a batch of compute dispatches on `gpu`'s device.
+
+</scalar-card>
 
 <scalar-card title="begin​Frame" icon="phosphor/regular/function" href="#beginframe">
 
@@ -24,6 +33,12 @@ Begins a frame on `target`, cleared to (r, g, b, a).
 <scalar-card title="create​Render​Target" icon="phosphor/regular/function" href="#createrendertarget">
 
 Opens the target `gpu`'s frames draw into: its window's surface, or offscreen a texture of its size to read back.
+
+</scalar-card>
+
+<scalar-card title="Compute​Pass" icon="phosphor/regular/cube" href="#computepass">
+
+One batch of compute dispatches, submitted when it closes.
 
 </scalar-card>
 
@@ -42,6 +57,28 @@ What a frame draws into: windowed, the context's surface; offscreen, an RGBA8 te
 </scalar-grid>
 
 ## Functions
+
+### beginCompute
+
+Begins a batch of compute dispatches on `gpu`'s device.
+
+```ts
+const beginCompute: (
+  gpu: GpuContext,
+) => Result<ComputePass, GpuError>
+```
+
+<scalar-field name="gpu" type="GpuContext" required>
+
+the context whose device records it
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;ComputePass, GpuError&gt;">
+
+the pass, or an Err for a lost device
+
+</scalar-field>
 
 ### beginFrame
 
@@ -126,6 +163,25 @@ the target, or an Err for a lost device
 
 ## Classes
 
+### ComputePass
+
+One batch of compute dispatches, submitted when it closes. A `Buffer.readInto`
+after the block sees what its dispatches wrote. Open one with
+`beginCompute` and `using`, after the context and everything it runs with.
+
+```ts
+class ComputePass
+```
+
+| Member | |
+| --- | --- |
+| `new ComputePass(gpu: GpuContext)` | Begins a compute pass on a new encoder. `beginCompute` calls it. |
+| `[Symbol.dispose](): void` | Ends the pass and submits it: what `using` calls when the block ends. |
+| `dispatch(x: i32, y: i32, z: i32): Result<boolean, GpuError>` | Runs `x` by `y` by `z` workgroups of the pipeline's shader. |
+| `ready(): boolean` | Whether the pass began: false when the device refused its encoder, and every dispatch is then skipped. |
+| `setBindGroup(index: i32, group: ComputeBindGroup): Result<boolean, GpuError>` | Lends `group` to the pipeline's shader as group `index` from here on. |
+| `setPipeline(pipeline: ComputePipeline): void` | Runs `pipeline` from here on. |
+
 ### RenderPass
 
 One frame's draws into a target, cleared to a colour first. Closing it ends
@@ -168,6 +224,16 @@ class RenderTarget
 | `[Symbol.dispose](): void` | Releases an offscreen target's texture: what `using` calls when the block ends. |
 | `read(pixels: u8[]): Result<boolean, GpuError>` | Copies the last frame's pixels into `pixels`, RGBA one byte a channel, `width * 4` bytes a row, top row first. Call it after the frame's pass has closed. |
 | `readable(): boolean` | Whether frames are read back from it. |
+
+## Limits
+
+<scalar-card title="65,535" icon="phosphor/regular/hash">
+
+`GPU_MAX_WORKGROUPS: i32`
+
+The most workgroups a dispatch runs along one side: WebGPU's `maxComputeWorkgroupsPerDimension`.
+
+</scalar-card>
 
 ## Constants
 

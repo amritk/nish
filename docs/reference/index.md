@@ -20,7 +20,7 @@ The globals and the 12 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 9 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 11 modules.
 
 </scalar-card>
 
@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 21 modules.
+Drawing into a frame of pixels and making short sounds: 22 modules.
 
 </scalar-card>
 
@@ -123,6 +123,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
+| [`nish/temporal-tzif-load`](temporal-tzif-load.md) | A time zone read from the system's zoneinfo directory: the zone id checked and turned into a path under `$TZDIR` (or `/usr/share/zoneinfo`), and the file there read and handed to `nish/temporal-tzif`'s `tzifParse`. |
+| [`nish/temporal-tzif`](temporal-tzif.md) | A time zone read from a TZif file (RFC 9636): the offset from UTC at an instant, the instants where it changes, and the offsets a wall-clock time can stand for. |
 | [`nish/temporal`](temporal.md) | Dates, times, instants and durations in the ISO 8601 calendar, under the names and the rules of TC39's `Temporal` (`docs/wp64-temporal.md`). |
 | [`nish/testing`](testing.md) | A test runner for Nish programs, written in Nish. |
 
@@ -175,6 +177,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
+| [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gpu/buffer`](gpu/buffer.md) |  |

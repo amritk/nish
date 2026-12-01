@@ -1126,6 +1126,36 @@
                           ]
                         }
                       },
+                      "/temporal-tzif": {
+                        "type": "page",
+                        "title": "temporal-tzif",
+                        "filepath": "docs/reference/temporal-tzif.md",
+                        "head": {
+                          "title": "temporal-tzif · Nish",
+                          "meta": [{ "property": "og:title", "content": "temporal-tzif" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/temporal-tzif"
+                            }
+                          ]
+                        }
+                      },
+                      "/temporal-tzif-load": {
+                        "type": "page",
+                        "title": "temporal-tzif-load",
+                        "filepath": "docs/reference/temporal-tzif-load.md",
+                        "head": {
+                          "title": "temporal-tzif-load · Nish",
+                          "meta": [{ "property": "og:title", "content": "temporal-tzif-load" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/temporal-tzif-load"
+                            }
+                          ]
+                        }
+                      },
                       "/testing": {
                         "type": "page",
                         "title": "testing",
@@ -1555,6 +1585,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/input"
+                                }
+                              ]
+                            }
+                          },
+                          "/scale": {
+                            "type": "page",
+                            "title": "scale",
+                            "filepath": "docs/reference/gfx/scale.md",
+                            "head": {
+                              "title": "scale · Nish",
+                              "meta": [{ "property": "og:title", "content": "scale" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/scale"
                                 }
                               ]
                             }

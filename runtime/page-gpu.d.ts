@@ -16,6 +16,8 @@ export declare const MAX_BINDINGS: number;
 export declare const MAX_ATTRIBUTES: number;
 /** The longest vertex stride, in bytes. */
 export declare const MAX_STRIDE: number;
+/** A dispatch's largest workgroup count on each axis. */
+export declare const MAX_WORKGROUPS: number;
 
 /** What the page hands `createGpuHost`: each null where the browser gave none. */
 export interface GpuHostOptions {
@@ -45,6 +47,8 @@ export interface GpuHost {
   readonly tables: Readonly<Record<string, HostTable<unknown>>>;
   /** The device's queued errors. */
   readonly errors: GpuErrorQueue;
+  /** The maps of the reads started that have not resolved yet. */
+  readonly pending: ReadonlySet<Promise<void>>;
 }
 
 /** The host functions `std/gpu/web.ts` declares, over the objects the page opened. */
@@ -63,6 +67,8 @@ export interface RunGpuOptions {
   readonly canvas?: unknown;
   /** The `(): i32` export to call; `run` by default. */
   readonly entry?: string;
+  /** A second `(): i32` export, called once every read the entry started has landed, to take them. */
+  readonly after?: string;
   /** The `navigator.gpu` to use instead of the page's. */
   readonly gpu?: unknown;
   /** Passed to the loader. */
@@ -75,6 +81,8 @@ export interface RunGpuOptions {
 export interface GpuRun<M> {
   /** What the entry answered. */
   readonly result: number;
+  /** What `after` answered, or null when no `after` was named. */
+  readonly answered: number | null;
   /** The loaded module. */
   readonly module: M;
   /** The host the module ran over. */
@@ -87,8 +95,9 @@ export interface GpuRun<M> {
 
 /**
  * Opens the GPU, loads the module with its host functions, calls `entry`
- * and waits for the device to finish what the call submitted. When any of
- * the three throws, the device is destroyed before the throw is passed on.
+ * and waits for the device to finish what the call submitted, then for every
+ * read it started, then calls `after` when one is named. When any of these
+ * throws, the device is destroyed before the throw is passed on.
  */
 export declare function runGpu<M>(
   load: (bytes: BufferSource, options: object) => Promise<M>,

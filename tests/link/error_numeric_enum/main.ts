@@ -1,4 +1,4 @@
-// A numeric enum is not an error type (NL2830): only a string enum member has
+// A numeric enum is not an error type (NL2831): only a string enum member has
 // a text for its `new Error` link to carry.
 enum Port {
   Http = 80,

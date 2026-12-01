@@ -34,6 +34,7 @@ import {
   HOST_HANDLE_ALIAS,
   REGION_REFUSAL,
   SIGNAL_REFUSAL,
+  usesTemporalGlobal,
   Walk,
 } from "./emit-ts-edits"
 import { STORAGE_FILE, STORAGE_NAMESPACE, storageFileText } from "./emit-ts-storage"
@@ -44,9 +45,11 @@ import { scriptMain } from "./script"
 import { isBuiltinSpecifier, REGION_SPECIFIER, SECRET_SPECIFIER } from "./nish-modules"
 import { FLAG_ASYNC, FLAG_EXPORTED, FLAG_SCRIPT, Node, NodeKind } from "./nodes"
 import { ROOT_PACKAGE } from "./packages"
+import { CheckedProgram } from "./program"
 import { dirname, joinPath, normalizePath, relativePath, resolvePath } from "./paths"
 import { isFailureModule, isMathModule } from "./std-modules"
 import { StringBuilder } from "./strings"
+import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER } from "./temporal-global"
 
 /** The specifier every emitted module imports the runtime by. */
 const RUNTIME: string = "nish/runtime"
@@ -290,6 +293,38 @@ const stdImport = (
   return ""
 }
 
+/**
+ * The line a module given the global `Temporal` (`usesTemporalGlobal`)
+ * imports the emitted `nish/temporal` by, as the namespace `Temporal`, from
+ * where `out` is written; the empty string for any other module. The binding
+ * resolved like an import the module wrote (`unit.resolved`), so a module
+ * with none stops the compile with an internal error (exit 70).
+ */
+const temporalImport = (
+  out: string,
+  outputs: string[],
+  unit: ModuleUnit,
+  program: CheckedProgram,
+  json: boolean
+): string => {
+  if (!usesTemporalGlobal(program)) {
+    return ""
+  }
+  const target = unit.resolved.get(TEMPORAL_SPECIFIER, -1)
+  if (target < 0 || target >= outputs.length) {
+    noTemporalModule(json)
+    return ""
+  }
+  return `import * as ${TEMPORAL_GLOBAL} from "${relativeSpecifier(out, outputs[target])}"\n`
+}
+
+/** Stop with an internal error (exit 70): the global `Temporal` was bound and the loader did not add `nish/temporal`. */
+const noTemporalModule = (json: boolean): void => {
+  process.exit(
+    internalErrorFor("emit-ts: the global Temporal is bound, and no nish/temporal module was loaded", json)
+  )
+}
+
 /** Stop with an internal error (exit 70): a name was routed to `module` and the loader did not add it. */
 const noStdModule = (module: string, json: boolean): void => {
   process.exit(
@@ -510,12 +545,14 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
       walk.widths.size() === 0 &&
       walk.mathNames.size() === 0 &&
       walk.failureNames.size() === 0 &&
+      !usesTemporalGlobal(walk.program) &&
       !isModule(unit.file)
     const header =
       runtimeImport("import", walk.helpers) +
       runtimeImport("import type", walk.widths) +
       stdImport(out, outputs, modules, walk.mathNames, false, compilation.opts.json) +
       stdImport(out, outputs, modules, walk.failureNames, true, compilation.opts.json) +
+      temporalImport(out, outputs, unit, walk.program, compilation.opts.json) +
       (walk.hostHandle ? HOST_HANDLE_ALIAS : "") +
       (walk.hostHandle && scriptFile ? "export {}\n" : "") +
       (walk.usesStorage ? walk.storageImport : "")

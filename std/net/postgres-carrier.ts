@@ -898,9 +898,10 @@ export class PgCarrier {
       }
       return
     }
-    const room: i32 = conn.inputRoom()
-    if ((bits & PG_CARRIER_READ_BITS) !== 0 && room > 0) {
-      const got: i32 = netRead(fd, conn.inputBuffer(), conn.inputEnd(), room)
+    const input: u8[] = conn.inputBuffer()
+    const at: i32 = conn.inputEnd()
+    if ((bits & PG_CARRIER_READ_BITS) !== 0 && at >= 0 && at < toI32(input.length)) {
+      const got: i32 = netRead(fd, input, at, toI32(input.length) - at)
       if (got > 0) {
         conn.received(got)
       } else if (got !== PG_CARRIER_AGAIN) {
@@ -931,6 +932,10 @@ export class PgCarrier {
       // of the handshake, which a TLS server's ServerHello must be, so
       // anything else fails it.
       const answer: u8[] = this.tlsAnswer
+      if (toI32(answer.length) < 1) {
+        this.fail(slot, toI32(-1)) // never taken: `tlsAnswer` is one byte
+        return
+      }
       const got: i32 = netRead(fd, answer, 0, 1)
       if (got === PG_CARRIER_AGAIN) {
         return
@@ -1397,19 +1402,18 @@ export class PgCarrier {
     }
     if (phase === PG_CARRIER_TLS_ASK) {
       const request: u8[] = this.sslRequest
-      const length: i32 = toI32(request.length)
       let asked: i32 = slot.tlsAsked
-      while (asked >= 0 && asked < length) {
-        const n: i32 = netWrite(fd, request, asked, length - asked)
+      while (asked >= 0 && asked < toI32(request.length)) {
+        const n: i32 = netWrite(fd, request, asked, toI32(request.length) - asked)
         if (n === PG_CARRIER_AGAIN) {
           return 0
         }
         if (n <= 0) {
           return n < 0 ? n : -1
         }
-        // A write takes at most what it was given, so this is at most `length`.
+        // A write takes at most what it was given, so this is at most the length.
         const sent: i64 = toI64(asked) + toI64(n)
-        asked = sent < toI64(length) ? toI32(sent) : length
+        asked = sent < toI64(request.length) ? toI32(sent) : toI32(request.length)
         slot.tlsAsked = asked
       }
       return 0
@@ -1445,7 +1449,11 @@ export class PgCarrier {
       if (start < 0 || end < 0 || end <= start) {
         return 0
       }
-      const n: i32 = netWrite(fd, tls.output, start, end - start)
+      const out: u8[] = tls.output
+      if (end > toI32(out.length)) {
+        return -1 // never taken: the record layer keeps its output window inside `output`
+      }
+      const n: i32 = netWrite(fd, out, start, end - start)
       if (n === PG_CARRIER_AGAIN) {
         return 0
       }
@@ -1465,7 +1473,11 @@ export class PgCarrier {
       if (start < 0 || end < 0 || end <= start) {
         return 0
       }
-      const n: i32 = netWrite(fd, conn.outputBuffer(), start, end - start)
+      const out: u8[] = conn.outputBuffer()
+      if (end > toI32(out.length)) {
+        return -1 // never taken: the connection keeps its output window inside its buffer
+      }
+      const n: i32 = netWrite(fd, out, start, end - start)
       if (n === PG_CARRIER_AGAIN) {
         return 0
       }

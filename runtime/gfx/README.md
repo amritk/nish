@@ -40,7 +40,17 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
 - A pipeline's vertex buffer steps per vertex or per instance
   (`nishgfx_pipeline_desc_step`); any other step is refused.
 - Offscreen targets read back through rows padded to 256 bytes and copy only
-  the unpadded rows into a buffer whose length is checked first.
+  the unpadded rows into a buffer whose length is checked first. An
+  offscreen target can also be sampled: `nishgfx_bind_group_offscreen` puts
+  its view in a bind group, checked as `nishgfx_bind_group_texture` is.
+- A dispatch's counts pass as given: `std/gpu` keeps each to 65535. A buffer
+  read (`nishgfx_buffer_read`) copies through a staging buffer it maps with
+  the same bounded wait, and refuses, before any GPU work, a range past the
+  buffer, a length past `dst` or off a multiple of 4, and a buffer without
+  CopySrc.
+- A window's surface presents in Fifo with vsync and, without it, in Mailbox
+  where the surface offers it, then Immediate, then Fifo;
+  `nishgfx_surface_present_mode` reports the mode it chose.
 
 The security record is [`docs/security/gfx.md`](../../docs/security/gfx.md).
 

@@ -48,8 +48,8 @@ const GPU_ERROR_LINES = [
   "resize 8x8: ok",
   "createBuffer size 0: 5 a buffer's size is 1 to GPU_BUFFER_MAX bytes",
   "createBuffer size GPU_BUFFER_MAX + 1: 5 a buffer's size is 1 to GPU_BUFFER_MAX bytes",
-  "createBuffer usage 0: 5 a buffer's use is GPU_BUFFER_VERTEX, _INDEX or _UNIFORM",
-  "createBuffer usage 0x80: 5 a buffer's use is GPU_BUFFER_VERTEX, _INDEX or _UNIFORM",
+  "createBuffer usage 0: 5 a buffer's use is GPU_BUFFER_VERTEX, _INDEX, _UNIFORM or _STORAGE",
+  "createBuffer usage 0x100: 5 a buffer's use is GPU_BUFFER_VERTEX, _INDEX, _UNIFORM or _STORAGE",
   "writeF32 offset -4: 5 a write's offset is a multiple of 4 from 0",
   "writeF32 offset 2: 5 a write's offset is a multiple of 4 from 0",
   "writeF32 16 bytes at 0: ok",
@@ -97,6 +97,28 @@ const GPU_ERROR_LINES = [
   "createShaderModule of bad WGSL: ok",
   "endFrame after bad WGSL: 1",
   "endFrame once drained: ok",
+  "compute pipeline empty entry: 5 an entry point is a name with no NUL byte",
+  "compute pipeline NUL entry: 5 an entry point is a name with no NUL byte",
+  "createComputeBindGroup index -1: 5 a bind group's index is 0 to 3",
+  "createComputeBindGroup index 4: 5 a bind group's index is 0 to 3",
+  "compute bindBuffer -1: 5 a binding is 0 or above, and a group takes at most 16",
+  "compute bindBuffer 0: ok",
+  "compute setBindGroup 4: 5 a bind group's index is 0 to 3",
+  "compute setBindGroup -1: 5 a bind group's index is 0 to 3",
+  "compute setBindGroup 0: ok",
+  "dispatch -1 workgroups: 5 a dispatch's counts are 0 to GPU_MAX_WORKGROUPS",
+  "dispatch GPU_MAX_WORKGROUPS + 1 high: 5 a dispatch's counts are 0 to GPU_MAX_WORKGROUPS",
+  "dispatch 0 deep: ok",
+  "dispatch 4 workgroups: ok",
+  "readInto 0 floats: 5 a read fills at least one float",
+  "readInto offset -4: 5 a read's offset is a multiple of 4 from 0",
+  "readInto offset 2: 5 a read's offset is a multiple of 4 from 0",
+  "readInto 4 floats at 4: 5 the read runs past the buffer's end",
+  "readInto 4 floats at 0: ok",
+  "read back: 0 1 2 3",
+  "readInto of a vertex buffer: ok",
+  "takeRead 0 floats: 5 a take fills at least one float",
+  "takeRead 4 floats: ok",
   "read of a windowed target: 5 only an offscreen target is read back",
 ]
 
@@ -496,12 +518,16 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
         "buffer_new from scalars takes a write, and a bad usage is one validation report",
       ],
       [
+        "gfx: nishgfx_buffer_read refuses a NULL, a 0 or unaligned length, a range past the buffer or past dst and a buffer without CopySrc, with dst untouched",
+        "buffer_read refuses NULL, 0 or unaligned lengths, ranges past the buffer or dst and a buffer without CopySrc, untouched, and reads an in-range one",
+      ],
+      [
         "gfx: offscreen_create refuses 0 and 16385 a side and hands 16384 to the device",
         "offscreen refuses 0 and 16385, hands 16384 to the device",
       ],
       [
-        "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding",
-        "textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 2 and steps 0 and 3 are refused, a group takes 16 bindings and refuses the 17th",
+        "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding, of a texture or an offscreen target, and an offscreen target in a format but RGBA8",
+        "textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 2 and steps 0 and 3 are refused, a group takes 16 bindings and refuses the 17th, and an offscreen target binds as a texture does and refuses a format but RGBA8",
       ],
       ["gfx: a resize SDL reports below zero reaches the program as 0", "a resize to -5 x 7 reads 0 x 7"],
       [
@@ -653,6 +679,27 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
         instanced.stdout ===
           "instance 0 0,0,0,255\ninstance 1 0,0,0,255\ninstance 2 0,0,255,255\ninstance 3 255,255,255,255\n",
       shown(instanced)
+    )
+  }
+
+  // examples/gfx/compute.ts: a saxpy over 2^20 floats and a per-workgroup sum
+  // of the result, both dispatched on the GPU, read back with Buffer.readInto
+  // and compared by the program with the same computation on the CPU.
+  const computeExe = path.join(dir, "gpu-compute")
+  const computeLinked = nishLinked(path.join(root, "examples", "gfx", "compute.ts"), computeExe)
+  const computed =
+    computeLinked.status === 0
+      ? spawnSync(computeExe, [], { encoding: "utf8", timeout: 120000 })
+      : computeLinked
+  if (computeLinked.status === 0 && computed.status === 77) {
+    skip(`gfx: no GPU adapter answered (${computed.stdout.trim()}), so examples/gfx/compute.ts is not run`)
+  } else {
+    check(
+      "gfx: examples/gfx/compute.ts runs a saxpy over 1048576 floats and a per-workgroup sum on the GPU and reads both back matching the CPU",
+      computed.status === 0 &&
+        computed.stdout.includes("saxpy matches over 1048576 floats\n") &&
+        computed.stdout.includes("reduction matches over 4096 workgroups\n"),
+      shown(computed)
     )
   }
 

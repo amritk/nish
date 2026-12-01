@@ -40,21 +40,16 @@ function textError(text: string): Error -> @nish.textError
   calls: nish.PlainError.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
   callee +0:44 new PlainError -> @nish.PlainError.constructor
-function newErrorText(message: string, cause: string): Error -> @nish.newErrorText [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  escaping: cause message
-  calls: nish.PlainError.constructor nish.textError nish_alloc_struct
-  stackSites=0 stackLocals=0
-  callee +0:3 new PlainError -> @nish.PlainError.constructor
-  callee +0:27 textError -> @nish.textError
 import Error from "nish/failure" -> struct Error
 import Failure from "nish/failure" -> generic class Failure
 import FailureField from "nish/failure" -> struct FailureField
 import Error.new from "nish/failure" -> function @nish.newError
-import Error.text from "nish/failure" -> function @nish.newErrorText
+import Error.text from "nish/failure" -> generic function newErrorText
+import Error.enum from "nish/failure" -> generic function newErrorEnum
 import Failure.new from "nish/failure" -> generic function failureNew
 import Failure.wrap from "nish/failure" -> generic function failureWrap
 import Failure.wrapText from "nish/failure" -> generic function failureWrapText
+import Failure.wrapEnum from "nish/failure" -> generic function failureWrapEnum
 import Result.context from "nish/failure" -> generic function resultContext
 import Result.contextText from "nish/failure" -> generic function resultContextText
 import Result.contextEnum from "nish/failure" -> generic function resultContextEnum
@@ -73,17 +68,24 @@ function DbError.constructor(this: DbError, message: string, cause: Error | null
   pointer this: size=24 writesThrough=true captured=false
   pointer cause: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function chain(e: Error): string -> @chain
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_alloc_struct nish_array_grow nish_str_concat
+function show(e: Error): string -> @show
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
   pointer e: size=24 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
-  local +0:9 parts: string[] (const)
-  local +1:7 c: Error | null (let)
+  stackSites=0 stackLocals=0
+function chain(e: DbError): string -> @chain
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat show
+  pointer e: size=24 writesThrough=false captured=false passedTo=show#0 show#0
+  stackSites=0 stackLocals=0
+  local +0:9 c: Error | null (const)
+  callee +1:23 show -> @show
+  callee +1:36 show -> @show
+  callee +1:50 show -> @show
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: DbError.constructor chain nish.newError nish_alloc_struct nish_arena_mark nish_arena_release nish_print
+  calls: DbError.constructor chain nish.newError nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_concat show
   stackSites=0 stackLocals=0
   local +0:9 root: Error (const)
   callee +0:16 newError -> @nish.newError
@@ -92,4 +94,7 @@ function main(): i32 -> @nish_main [exported entry]
   local +2:9 top: Error (const)
   callee +2:22 newError -> @nish.newError
   callee +3:15 chain -> @chain
-  callee +4:15 chain -> @chain
+  callee +4:18 show -> @show
+  callee +4:34 chain -> @chain
+  local +5:9 c: Error | null (const)
+  local +9:9 widened: Error (const)

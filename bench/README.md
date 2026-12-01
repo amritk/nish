@@ -3108,6 +3108,35 @@ in is in parentheses.
   the four above spend their time on, attributed by caller and size, each
   shape alone in a loop, and the ranked list of what is left to cut (#1192).
 
+## Games: nish/gfx
+
+Two programs time `nish/gfx` (WP89 S9) on the gfx job's software GPU,
+lavapipe. `tests/gfx/checks/bench.js` runs each once in `node tests/run.js gfx`
+and pins the budgets below; neither is part of the instruction suite, which
+has no GPU. Both need SDL3 and wgpu-native (`sh scripts/fetch-gfx.sh`) and
+exit 77 when no GPU adapter answers.
+
+- `gfx-sprites/`: 10,000 sprites a frame through a `SpriteBatch`, offscreen,
+  for 1000 frames (`node bench/gfx-sprites/run.mjs [--runs N] [--sprites N]`).
+  It prints the median and 90th percentile of `frameCpuMs`, the loop thread's
+  CPU time from the turn's start to the upload's end with the GPU's time left
+  out, and the arena bytes a frame leaves behind. Budget: median at most 1 ms
+  (`docs/wp89-gfx.md`, section 7), 0 arena bytes a frame, no dropped sprite.
+  Measured on a 4-core container under lavapipe, three runs: medians 0.398,
+  0.437 and 0.466 ms, p90 at most 0.598 ms, 0 bytes a frame. On CI's macOS
+  VM (paravirtualized Metal) one run measured a median of 1.44 ms (p90
+  3.05 ms), and the check there pins 4 ms. That is a single run on GitHub's
+  paravirtualized Metal, not a claim about Mac hardware.
+- `gfx-idle/`: a `GFX_RUN_WAIT_EVENTS` app with one button, driven under Xvfb
+  by `tests/gfx/idle-x11.c` (`node bench/gfx-idle/run.mjs [--runs N]
+  [--seconds N]`, Linux only). The helper reads the app's CPU time from
+  `/proc` over 10 idle seconds, then presses space and times, from the
+  window's pixels, the press to its presented frame and the `requestRedraw()`
+  that frame makes to the next one. Budget: at most 100 ms of CPU over the 10
+  seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
+  (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
+  `requestRedraw()` to frame 0.57 to 1.15 ms.
+
 ## Other files
 
 - `map-keys/`: the global `Map` by integer, enum and string key, against

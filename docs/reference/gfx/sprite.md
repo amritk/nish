@@ -233,7 +233,7 @@ its tint's red, green, blue and alpha.
 
 </scalar-card>
 
-<scalar-card title="4,096" icon="phosphor/regular/hash">
+<scalar-card title="16,384" icon="phosphor/regular/hash">
 
 `GFX_MAX_SPRITES: i32`
 

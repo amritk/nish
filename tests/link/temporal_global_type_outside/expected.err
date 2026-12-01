@@ -1,0 +1,1 @@
+main.ts:2:18: error: `Temporal.Foo` is outside the subset of Temporal this version binds: it binds `Temporal.PlainDate`, `Temporal.PlainTime`, `Temporal.PlainDateTime`, `Temporal.Duration` and `Temporal.Instant`, their `from` and `compare`, `Temporal.Instant.fromEpochMilliseconds` and `Temporal.Now.instant()`

@@ -9,9 +9,13 @@ import {
   App,
   GFX_EXIT_NO_ADAPTER,
   GFX_MAX_FRAMES_IN_FLIGHT,
+  GFX_PRESENT_FIFO,
+  GFX_PRESENT_IMMEDIATE,
+  GFX_PRESENT_MAILBOX,
   GfxFrameHook,
   GfxHook,
   appScheduler,
+  frameCpuMs,
   runApp,
   runFrame,
 } from "nish/gfx.wasm32";
@@ -22,6 +26,12 @@ import {
 <scalar-card title="app​Scheduler" icon="phosphor/regular/function" href="#appscheduler">
 
 The scheduler `runApp` drives `app` with, for a test that turns the loop itself with `runFrame`.
+
+</scalar-card>
+
+<scalar-card title="frame​Cpu​Ms" icon="phosphor/regular/function" href="#framecpums">
+
+The last frame's CPU time in milliseconds natively.
 
 </scalar-card>
 
@@ -65,6 +75,21 @@ the game, whose rate, cap and mode it takes
 <scalar-field name="returns" type="FrameScheduler">
 
 a scheduler whose first frame is due
+
+</scalar-field>
+
+### frameCpuMs
+
+The last frame's CPU time in milliseconds natively. The page does not
+time its frames, so in the browser it is always 0.
+
+```ts
+const frameCpuMs: () => f64
+```
+
+<scalar-field name="returns" type="f64">
+
+0
 
 </scalar-field>
 
@@ -142,16 +167,23 @@ class App
 | --- | --- |
 | `new App(draw: GfxFrameHook)` | A game of one hook, `draw`, with every setting at its default. |
 | `draw: GfxFrameHook` | Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. |
+| `dynamicResolution: boolean` | Natively, draw each frame at a scale its CPU time sets and stretch it over the window. The page ignores it: a browser build always draws at the canvas's size, and `scale` stays 1. |
 | `fakeFrameMs: f64` | Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. |
-| `frames: i32` | The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts. |
+| `frames: i32` | The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. |
 | `framesDrawn: i32` | The frames drawn so far. |
 | `framesInFlight: i32` | The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. |
 | `fullscreen: boolean` | Whether the window fills its display. |
 | `height: i32` | The window's height in pixels: 540 by default. |
+| `maxScale: f64` | The highest scale dynamic resolution draws at natively: 1 by default. The page ignores it. |
 | `maxStepsPerFrame: i32` | The most steps one frame runs: 8 by default. |
+| `minScale: f64` | The lowest scale dynamic resolution draws at natively: 0.5 by default. The page ignores it. |
 | `mode: i32` | `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. |
 | `offscreen: boolean` | Draw with no window, into a target read back into `pixels` after the last frame: for tests. |
 | `pixels: u8[]` | Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. |
+| `presentMode: i32` | How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. |
+| `refreshHz: f64` | The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. |
+| `scale: f64` | The scale the last frame was drawn at: always 1 in the browser. |
+| `sceneResizes: i32` | The times dynamic resolution remade its target for a new window size: always 0 in the browser. |
 | `step: GfxHook \| null` | Called `stepsPerSecond` times a second, or never when null. |
 | `stepsPerSecond: f64` | The fixed steps a second, 1 to 10000: 60 by default. |
 | `stepsRun: i32` | The steps run so far. |
@@ -191,6 +223,8 @@ The most frames the GPU may have in flight.
 
 ## Constants
 
+<scalar-grid cols="2">
+
 <scalar-card title="77" icon="phosphor/regular/hash">
 
 `GFX_EXIT_NO_ADAPTER: i32`
@@ -198,3 +232,29 @@ The most frames the GPU may have in flight.
 What `runApp` answers when no GPU adapter answers: the exit status a test reads as a skip.
 
 </scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`GFX_PRESENT_FIFO: i32`
+
+`App.presentMode` for a window that waits for each refresh, queueing frames: WebGPU's Fifo.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`GFX_PRESENT_IMMEDIATE: i32`
+
+`App.presentMode` for a window that presents at once and may tear: WebGPU's Immediate.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`GFX_PRESENT_MAILBOX: i32`
+
+`App.presentMode` for a window that shows the newest frame at each refresh, dropping older ones: WebGPU's Mailbox.
+
+</scalar-card>
+
+</scalar-grid>

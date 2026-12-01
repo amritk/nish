@@ -67,6 +67,7 @@ import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "
 import { sourceOrder } from "./script"
 import { FAILURE_SPECIFIER } from "./std-modules"
 import { StringBuilder } from "./strings"
+import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER, isTemporalClassName, temporalExport } from "./temporal-global"
 import { isInteger, TypeTable } from "./types"
 
 /**
@@ -708,6 +709,55 @@ const observe = (walk: Walk, node: Node): string => {
   return local === ambient ? "" : local
 }
 
+/**
+ * Whether the module was given the global `Temporal` (`Checker.importTemporal`):
+ * a binding from `nish/temporal` whose local name is a dotted `Temporal.` one,
+ * which no declaration can spell. The driver then imports the emitted module
+ * as the namespace `Temporal`, so `Temporal.PlainDate` and `new
+ * Temporal.PlainTime(...)` are its classes as written.
+ */
+export const usesTemporalGlobal = (program: CheckedProgram): boolean => {
+  for (const imp of program.imports) {
+    if (imp.specifier === TEMPORAL_SPECIFIER && imp.localName.startsWith(`${TEMPORAL_GLOBAL}.`)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * The name a static of the global `Temporal` the checker bound is written to
+ * call, else the empty string: `Temporal.PlainDate.from(s)` is
+ * `Temporal.plainDateFrom(s)` and `Temporal.Now.instant()` is
+ * `Temporal.nowInstant()`, the free functions `std/temporal.ts` spells them as,
+ * read through the namespace import `usesTemporalGlobal` adds. A `Temporal`
+ * the body declares itself (a parameter, a local) has a type, and keeps its
+ * own call.
+ */
+const temporalCallee = (walk: Walk, node: Node): string => {
+  if (node.kind !== NodeKind.Call || node.children.length === 0) {
+    return ""
+  }
+  const head = node.children[0]
+  if (head.kind !== NodeKind.Member || head.children.length !== 1) {
+    return ""
+  }
+  const middle = head.children[0]
+  if (middle.kind !== NodeKind.Member || middle.children.length !== 1) {
+    return ""
+  }
+  const root = middle.children[0]
+  if (root.kind !== NodeKind.Ident || root.text !== TEMPORAL_GLOBAL) {
+    return ""
+  }
+  const dotted = `${TEMPORAL_GLOBAL}.${middle.text}.${head.text}`
+  const name = temporalExport(dotted)
+  if (name === "" || isTemporalClassName(dotted) || !usesTemporalGlobal(walk.program)) {
+    return ""
+  }
+  return walk.typeAt(root) >= 0 ? "" : `${TEMPORAL_GLOBAL}.${name}`
+}
+
 /** The `nish/math` functions `--deterministic` binds a builtin call to (`Checker.importMath`). */
 const MATH_ROUTED: string =
   " sinF64 cosF64 tanF64 expF64 logF64 powF64 atan2F64 hypotF64 quietBitsF64 quietBitsF32 numberExact parseFloatExact "
@@ -1128,7 +1178,8 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     return
   }
   const observed = observe(walk, node)
-  const callee = observed.length > 0 ? observed : mathCallee(walk, node)
+  const math = observed.length > 0 ? observed : mathCallee(walk, node)
+  const callee = math.length > 0 ? math : temporalCallee(walk, node)
   const here = walk.hoistHere
   const effectsBefore = walk.effects
   const localsBefore = walk.localsRead

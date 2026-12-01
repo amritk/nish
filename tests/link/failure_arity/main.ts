@@ -1,5 +1,5 @@
-// The factories, `wrap` and `context` take their own argument lists (NL2836,
-// NL2837, NL2839), and `Failure` has no other static (NL2838).
+// The factories, `wrap` and `context` take their own argument lists (NL2837,
+// NL2838, NL2840), and `Failure` has no other static (NL2839).
 enum Code {
   Bad = "BAD",
 }

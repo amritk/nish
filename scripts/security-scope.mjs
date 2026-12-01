@@ -7,7 +7,9 @@
 //
 // The surface is `std/net/**/*.ts`, `std/crypto/*.ts`, `runtime/*.c`,
 // `runtime/gfx/**/*.c`, `runtime/page-gpu.mjs` and `runtime/page-gfx.mjs`,
-// whose host functions read a wasm module's memory at offsets the module chose. A file is in scope when its repository path, or a
+// whose host functions read a wasm module's memory at offsets the module chose,
+// and `std/temporal-tz*.ts`, which reads zone files and ids a program may take
+// from its input. A file is in scope when its repository path, or a
 // glob that matches it, is backticked in the first cell of a row of a
 // record's `## Scope` table, or in the Scope column of
 // `docs/security/README.md`'s Areas table. A row of the "Not yet audited"
@@ -50,6 +52,10 @@ const surface = [
   ...walk("runtime/gfx", (n) => n.endsWith(".c")),
   ...(fs.existsSync(path.join(root, "runtime", "page-gpu.mjs")) ? ["runtime/page-gpu.mjs"] : []),
   ...(fs.existsSync(path.join(root, "runtime", "page-gfx.mjs")) ? ["runtime/page-gfx.mjs"] : []),
+  ...fs
+    .readdirSync(path.join(root, "std"))
+    .filter((n) => n.startsWith("temporal-tz") && n.endsWith(".ts"))
+    .map((n) => `std/${n}`),
 ].sort()
 
 const ticked = (text) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim())

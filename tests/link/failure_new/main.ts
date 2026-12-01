@@ -1,5 +1,5 @@
 // A `Failure` is built by its factories, which record the call site, never by
-// `new` (NL2831).
+// `new` (NL2832).
 enum Code {
   Bad = "BAD",
 }

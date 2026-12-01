@@ -52,13 +52,6 @@ function textError(text: string): Error -> @nish.textError
   calls: nish.PlainError.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
   callee +0:44 new PlainError -> @nish.PlainError.constructor
-function newErrorText(message: string, cause: string): Error -> @nish.newErrorText [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  escaping: cause message
-  calls: nish.PlainError.constructor nish.textError nish_alloc_struct
-  stackSites=0 stackLocals=0
-  callee +0:3 new PlainError -> @nish.PlainError.constructor
-  callee +0:27 textError -> @nish.textError
 function Failure<AppCode>.constructor(this: Failure<AppCode>, code: AppCode, message: string, cause: Error | null, shown: boolean, location: string): void -> @nish.Failure$en$AppCode.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: cause code location message shown
@@ -76,10 +69,12 @@ import Error from "nish/failure" -> struct Error
 import Failure from "nish/failure" -> generic class Failure
 import FailureField from "nish/failure" -> struct FailureField
 import Error.new from "nish/failure" -> function @nish.newError
-import Error.text from "nish/failure" -> function @nish.newErrorText
+import Error.text from "nish/failure" -> generic function newErrorText
+import Error.enum from "nish/failure" -> generic function newErrorEnum
 import Failure.new from "nish/failure" -> generic function failureNew
 import Failure.wrap from "nish/failure" -> generic function failureWrap
 import Failure.wrapText from "nish/failure" -> generic function failureWrapText
+import Failure.wrapEnum from "nish/failure" -> generic function failureWrapEnum
 import Result.context from "nish/failure" -> generic function resultContext
 import Result.contextText from "nish/failure" -> generic function resultContextText
 import Result.contextEnum from "nish/failure" -> generic function resultContextEnum
@@ -103,19 +98,18 @@ function query(): Result<i32, DbError> -> @query
   calls: DbError.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
   callee +0:47 new DbError -> @DbError.constructor
-function chain(e: Error): string -> @chain
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_alloc_struct nish_array_grow nish_str_concat
-  pointer e: size=24 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
-  local +0:9 parts: string[] (const)
-  local +1:7 c: Error | null (let)
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: chain nish.resultContext$i32$$DbError$en$AppCode nish_arena_mark nish_arena_release nish_print query
+  calls: chain$en$AppCode nish.resultContext$i32$$DbError$en$AppCode nish_arena_mark nish_arena_release nish_print query
   stackSites=0 stackLocals=0
   local +0:9 r: Result<i32, Failure<AppCode>> (const)
   callee +0:13 resultContext<i32, DbError, AppCode> -> @nish.resultContext$i32$$DbError$en$AppCode
   callee +0:13 query -> @query
-  callee +4:15 chain -> @chain
+  callee +4:15 chain<AppCode> -> @chain$en$AppCode
+function chain<AppCode>(f: Failure<AppCode>): string -> @chain$en$AppCode [instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  pointer f: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 c: Error | null (const)

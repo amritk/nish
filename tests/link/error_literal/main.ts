@@ -1,5 +1,5 @@
 // An object literal or spread typed as `Error` or an implementer is refused
-// (NL2840): under Node it would be a plain object, not an `Error`.
+// (NL2841): under Node it would be a plain object, not an `Error`.
 class DbError implements Error {
   readonly name: string = "DbError"
   readonly message: string

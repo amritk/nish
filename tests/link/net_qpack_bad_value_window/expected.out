@@ -1,1 +1,4 @@
-a value inside its window: 1 byte
+a value inside its window: 0
+1 byte
+a value window past the end: -2
+still 1 byte

@@ -40,7 +40,7 @@ function textError(text: string): Error -> @nish.textError
   calls: nish.PlainError.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
   callee +0:44 new PlainError -> @nish.PlainError.constructor
-function newErrorText(message: string, cause: string): Error -> @nish.newErrorText [exported]
+function newErrorText<string>(message: string, cause: string): Error -> @nish.newErrorText$str [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
   escaping: cause message
   calls: nish.PlainError.constructor nish.textError nish_alloc_struct
@@ -51,10 +51,12 @@ import Error from "nish/failure" -> struct Error
 import Failure from "nish/failure" -> generic class Failure
 import FailureField from "nish/failure" -> struct FailureField
 import Error.new from "nish/failure" -> function @nish.newError
-import Error.text from "nish/failure" -> function @nish.newErrorText
+import Error.text from "nish/failure" -> generic function newErrorText
+import Error.enum from "nish/failure" -> generic function newErrorEnum
 import Failure.new from "nish/failure" -> generic function failureNew
 import Failure.wrap from "nish/failure" -> generic function failureWrap
 import Failure.wrapText from "nish/failure" -> generic function failureWrapText
+import Failure.wrapEnum from "nish/failure" -> generic function failureWrapEnum
 import Result.context from "nish/failure" -> generic function resultContext
 import Result.contextText from "nish/failure" -> generic function resultContextText
 import Result.contextEnum from "nish/failure" -> generic function resultContextEnum
@@ -64,9 +66,8 @@ import Result.contextEnumVoid from "nish/failure" -> generic function resultCont
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish.newErrorText nish_arena_mark nish_arena_release nish_print nish_str_concat
+  calls: nish.newErrorText$str nish_arena_mark nish_arena_release nish_print nish_str_concat
   stackSites=0 stackLocals=0
   local +0:9 why: string (const)
   local +1:9 e: Error (const)
-  callee +1:13 newErrorText -> @nish.newErrorText
-  local +2:9 c: Error | null (const)
+  callee +1:13 newErrorText<string> -> @nish.newErrorText$str

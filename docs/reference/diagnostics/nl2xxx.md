@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 832 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 822 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -15935,85 +15935,5 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`
-```
-
-## NL2831
-
-The message of an error contains:
-
-```log
-`new Failure(...)` is not how a `Failure` is built: write `Failure.internal(code, message)`, `Failure.public(code, message)` or `Failure.from(e, code, message)`, which record the call site
-```
-
-## NL2832
-
-The message of an error contains:
-
-```log
-A `Failure`'s code is a string enum member or a `string`, not `
-```
-
-## NL2833
-
-The message of an error contains:
-
-```log
-`new Error` takes a message and, optionally, `{ cause }`: write `new Error(message)` or `new Error(message, { cause: e })`
-```
-
-## NL2834
-
-The message of an error contains:
-
-```log
-`new Error`'s options are `{ cause }` alone: write `new Error(message, { cause: e })`
-```
-
-## NL2835
-
-The message of an error contains:
-
-```log
-`new Error` takes no type arguments
-```
-
-## NL2836
-
-The message of an error contains:
-
-```log
-` takes a code and a message
-```
-
-## NL2837
-
-The message of an error contains:
-
-```log
-`Failure.from` takes the error it wraps, a code and a message
-```
-
-## NL2838
-
-The message of an error contains:
-
-```log
-`: build one with `Failure.internal`, `Failure.public` or `Failure.from`
-```
-
-## NL2839
-
-The message of an error contains:
-
-```log
-`context` takes a message, or a code and a message
-```
-
-## NL2840
-
-The message of an error contains:
-
-```log
-` is an error type, and an error is built by `new`, by `new Error(message)` or by a `Failure` factory, never by an object literal or spread: under Node a literal is a plain object, not an `Error`, and has no stack
+…is outside the subset of Temporal this version binds
 ```

@@ -63,6 +63,10 @@ typedef struct NishGfxOffscreen NishGfxOffscreen;
 typedef struct NishGfxTexture NishGfxTexture;
 /** A texture sampler: its filter, clamped to the texture's edge. */
 typedef struct NishGfxSampler NishGfxSampler;
+/** A compute pipeline: one WGSL entry point and the layout derived from it. */
+typedef struct NishGfxComputePipeline NishGfxComputePipeline;
+/** A compute pass being recorded on an encoder. */
+typedef struct NishGfxComputePass NishGfxComputePass;
 
 /* Error kinds nishgfx_error_next() answers. */
 /** No error was queued. */
@@ -114,6 +118,8 @@ typedef struct NishGfxSampler NishGfxSampler;
 #define NISHGFX_EVENT_PAD_AXIS 14
 /** A gamepad was connected (`key` is its slot) or, with `button` 1, disconnected. */
 #define NISHGFX_EVENT_PAD_CONNECTED 15
+/** The window moved to another display, whose refresh rate may differ. */
+#define NISHGFX_EVENT_DISPLAY_CHANGED 16
 
 /** The event ring's size, per window. */
 #define NISHGFX_EVENT_RING 64
@@ -306,6 +312,14 @@ int32_t nishgfx_surface_configure(NishGfxSurface *surface, NishGfxAdapter *adapt
  * @returns a WGPUTextureFormat, or 0 for a null surface
  */
 uint32_t nishgfx_surface_format(NishGfxSurface *surface);
+/**
+ * The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
+ * without it Mailbox where the surface offers it, then Immediate, then Fifo.
+ *
+ * @param surface the surface to ask
+ * @returns a WGPUPresentMode, or 0 for a null or unconfigured surface
+ */
+uint32_t nishgfx_surface_present_mode(NishGfxSurface *surface);
 /**
  * The next frame's view, which lives until nishgfx_surface_present().
  *
@@ -614,6 +628,18 @@ int32_t nishgfx_bind_group_buffer(NishGfxBindGroup *group, uint32_t binding, Nis
  */
 int32_t nishgfx_bind_group_texture(NishGfxBindGroup *group, uint32_t binding, NishGfxTexture *texture);
 /**
+ * Bind an offscreen target's view to `binding` of a group from
+ * nishgfx_bind_group_new(), replacing what it bound, so a later pass samples
+ * what an earlier one drew. It is checked as nishgfx_bind_group_texture() is.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param offscreen the target bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ *   built, or a 17th binding
+ */
+int32_t nishgfx_bind_group_offscreen(NishGfxBindGroup *group, uint32_t binding, NishGfxOffscreen *offscreen);
+/**
  * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
  * replacing what it bound.
  *
@@ -794,6 +820,20 @@ void nishgfx_pass_end(NishGfxPass *pass);
  */
 NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *device, uint32_t width, uint32_t height);
 /**
+ * A width x height render target with readback, as `nishgfx_offscreen_create`
+ * makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
+ * samples are decoded to linear and whose stores are encoded from it.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to 16384
+ * @param height the height in pixels, 1 to 16384
+ * @param format the WGPUTextureFormat, 0x16 or 0x17
+ * @returns the target, or null for another format, a side outside 1 to
+ *   16384, or when the device answers none
+ */
+NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *device, uint32_t width, uint32_t height,
+                                                  uint32_t format);
+/**
  * Release an offscreen target.
  *
  * @param offscreen the target to release
@@ -816,6 +856,120 @@ NishGfxView *nishgfx_offscreen_view(NishGfxOffscreen *offscreen);
  *   map fails (an error is queued on the device)
  */
 int32_t nishgfx_offscreen_read(NishGfxOffscreen *offscreen, void *dst, size_t cap);
+
+/* ---- compute ----------------------------------------------------------- */
+
+/** nishgfx_buffer_read: a null device, buffer or dst. */
+#define NISHGFX_READ_NULL (-1)
+/** nishgfx_buffer_read: the map failed or the device is lost (an error is queued). */
+#define NISHGFX_READ_FAILED (-2)
+/** nishgfx_buffer_read: offset or bytes is not a multiple of 4, or bytes is 0. */
+#define NISHGFX_READ_ALIGN (-3)
+/** nishgfx_buffer_read: offset + bytes runs past the buffer's size. */
+#define NISHGFX_READ_PAST_BUFFER (-4)
+/** nishgfx_buffer_read: bytes is more than dst holds. */
+#define NISHGFX_READ_PAST_DST (-5)
+/** nishgfx_buffer_read: the buffer was made without WGPUBufferUsage_CopySrc (0x04). */
+#define NISHGFX_READ_NOT_COPY_SRC (-6)
+
+/**
+ * A compute pipeline running `entry` of `shader`, with the bind group layout
+ * derived from the shader ("auto").
+ *
+ * @param device the device it lives on
+ * @param shader the module holding the entry point
+ * @param entry the `@compute` entry point's name
+ * @returns the pipeline, or null for a null argument or when the device
+ *   answers none; a pipeline the device refuses is reported through the
+ *   device's error ring
+ */
+NishGfxComputePipeline *nishgfx_compute_pipeline_create(NishGfxDevice *device, NishGfxShader *shader,
+                                                        const char *entry);
+/**
+ * Release a compute pipeline.
+ *
+ * @param pipeline the pipeline to release
+ */
+void nishgfx_compute_pipeline_release(NishGfxComputePipeline *pipeline);
+/**
+ * A bind group over group `index` of a compute pipeline's layout, filled by
+ * `nishgfx_bind_group_buffer` and released with `nishgfx_bind_group_release`.
+ *
+ * @param device the device it lives on
+ * @param pipeline the compute pipeline whose layout it follows
+ * @param index the group's index, 0 to 3
+ * @returns the group, or null for a null argument
+ */
+NishGfxBindGroup *nishgfx_bind_group_new_compute(NishGfxDevice *device, NishGfxComputePipeline *pipeline,
+                                                 uint32_t index);
+/**
+ * Begin a compute pass on `encoder`.
+ *
+ * @param encoder the encoder recording the pass
+ * @returns the pass, or null for a null encoder
+ */
+NishGfxComputePass *nishgfx_compute_pass_begin(NishGfxEncoder *encoder);
+/**
+ * Set the pipeline the pass's dispatches run.
+ *
+ * @param pass the pass
+ * @param pipeline the compute pipeline
+ */
+void nishgfx_compute_pass_set_pipeline(NishGfxComputePass *pass, NishGfxComputePipeline *pipeline);
+/**
+ * Bind `group` at `index` for the pass's dispatches; a null group is ignored.
+ *
+ * @param pass the pass
+ * @param index the group's index, 0 to 3
+ * @param group the group
+ */
+void nishgfx_compute_pass_set_bind_group(NishGfxComputePass *pass, uint32_t index, NishGfxBindGroup *group);
+/**
+ * Dispatch x * y * z workgroups of the pass's pipeline.
+ *
+ * @param pass the pass
+ * @param x workgroups along x
+ * @param y workgroups along y
+ * @param z workgroups along z
+ */
+void nishgfx_compute_pass_dispatch(NishGfxComputePass *pass, uint32_t x, uint32_t y, uint32_t z);
+/**
+ * End the pass and free it.
+ *
+ * @param pass the pass, freed by this call
+ */
+void nishgfx_compute_pass_end(NishGfxComputePass *pass);
+/**
+ * Copy `bytes` of `buffer` from `offset` into dst: through a map-read staging
+ * buffer, waiting for the map with the shim's bounded event loop. Refuses
+ * before any GPU work when the range runs past the buffer or past dst.
+ *
+ * @param device the device the buffer lives on
+ * @param buffer the buffer to read, made with WGPUBufferUsage_CopySrc
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param dst the memory the bytes are copied into
+ * @param cap the bytes dst holds
+ * @param bytes how many bytes to copy, a positive multiple of 4
+ * @returns 0; NISHGFX_READ_NULL, _ALIGN, _PAST_BUFFER, _PAST_DST or
+ *   _NOT_COPY_SRC (dst untouched); NISHGFX_READ_FAILED when the map fails
+ */
+int32_t nishgfx_buffer_read(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, void *dst, size_t cap,
+                            uint64_t bytes);
+/**
+ * Copy `count` f32 values of `buffer` from `offset` into dst, as
+ * `nishgfx_buffer_read` copies count * 4 bytes.
+ *
+ * @param device the device the buffer lives on
+ * @param buffer the buffer to read, made with WGPUBufferUsage_CopySrc
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param dst the values are copied into
+ * @param cap the values dst holds
+ * @param count how many values to copy, at least 1
+ * @returns 0, or a NISHGFX_READ_ code as `nishgfx_buffer_read` answers;
+ *   _PAST_DST when count > cap
+ */
+int32_t nishgfx_buffer_read_f32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, float *dst,
+                                size_t cap, uint64_t count);
 
 #ifdef __cplusplus
 }

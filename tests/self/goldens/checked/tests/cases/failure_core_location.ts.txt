@@ -52,13 +52,6 @@ function textError(text: string): Error -> @nish.textError
   calls: nish.PlainError.constructor nish_alloc_struct
   stackSites=0 stackLocals=0
   callee +0:44 new PlainError -> @nish.PlainError.constructor
-function newErrorText(message: string, cause: string): Error -> @nish.newErrorText [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  escaping: cause message
-  calls: nish.PlainError.constructor nish.textError nish_alloc_struct
-  stackSites=0 stackLocals=0
-  callee +0:3 new PlainError -> @nish.PlainError.constructor
-  callee +0:27 textError -> @nish.textError
 function Failure<AppCode>.constructor(this: Failure<AppCode>, code: AppCode, message: string, cause: Error | null, shown: boolean, location: string): void -> @nish.Failure$en$AppCode.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: cause code location message shown
@@ -78,6 +71,13 @@ function failureWrap<AppCode>(cause: Error, code: AppCode, message: string, show
   pointer cause: size=24 writesThrough=true captured=true passedTo=nish.Failure$en$AppCode.constructor#3
   stackSites=0 stackLocals=0
   callee +0:18 new Failure<AppCode> -> @nish.Failure$en$AppCode.constructor
+function failureWrapText<string, AppCode>(cause: string, code: AppCode, message: string, shown: boolean, location: string): Failure<AppCode> -> @nish.failureWrapText$str$en$AppCode [exported instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=64
+  escaping: cause code location message shown
+  calls: nish.Failure$en$AppCode.constructor nish.textError nish_alloc_struct
+  stackSites=0 stackLocals=0
+  callee +0:18 new Failure<AppCode> -> @nish.Failure$en$AppCode.constructor
+  callee +0:48 textError -> @nish.textError
 function resultContextText<i32, AppCode>(r: Result<i32, string>, code: AppCode, message: string, shown: boolean, location: string): Result<i32, Failure<AppCode>> -> @nish.resultContextText$i32$en$AppCode [exported instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: code location message shown
@@ -90,10 +90,12 @@ import Error from "nish/failure" -> struct Error
 import Failure from "nish/failure" -> generic class Failure
 import FailureField from "nish/failure" -> struct FailureField
 import Error.new from "nish/failure" -> function @nish.newError
-import Error.text from "nish/failure" -> function @nish.newErrorText
+import Error.text from "nish/failure" -> generic function newErrorText
+import Error.enum from "nish/failure" -> generic function newErrorEnum
 import Failure.new from "nish/failure" -> generic function failureNew
 import Failure.wrap from "nish/failure" -> generic function failureWrap
 import Failure.wrapText from "nish/failure" -> generic function failureWrapText
+import Failure.wrapEnum from "nish/failure" -> generic function failureWrapEnum
 import Result.context from "nish/failure" -> generic function resultContext
 import Result.contextText from "nish/failure" -> generic function resultContextText
 import Result.contextEnum from "nish/failure" -> generic function resultContextEnum
@@ -104,22 +106,32 @@ function fail(): Result<i32, string> -> @fail
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   calls: nish_alloc_struct
   stackSites=0 stackLocals=0
-function site(location: string): string -> @site
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new
+function same(got: string, want: string): boolean -> @same
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
   stackSites=0 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: fail nish.failureNew$en$AppCode nish.failureWrap$en$AppCode nish.resultContextText$i32$en$AppCode nish_arena_mark nish_arena_release nish_print site
+  calls: fail nish.failureNew$en$AppCode nish.failureWrap$en$AppCode nish.failureWrapText$str$en$AppCode nish.resultContextText$i32$en$AppCode nish_arena_mark nish_arena_release nish_print same
   stackSites=0 stackLocals=0
   local +0:9 f: Failure<AppCode> (const)
   callee +0:13 failureNew<AppCode> -> @nish.failureNew$en$AppCode
-  callee +1:15 site -> @site
-  local +2:9 w: Failure<AppCode> (const)
-  callee +2:13 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
-  callee +3:15 site -> @site
-  local +4:9 r: Result<i32, Failure<AppCode>> (const)
-  callee +4:13 resultContextText<i32, AppCode> -> @nish.resultContextText$i32$en$AppCode
-  callee +4:13 fail -> @fail
-  callee +8:15 site -> @site
+  local +2:7 good: boolean (let)
+  callee +2:14 same -> @same
+  local +3:9 w: Failure<AppCode> (const)
+  callee +3:13 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
+  callee +5:18 same -> @same
+  local +6:9 p: Failure<AppCode> (const)
+  callee +6:13 failureNew<AppCode> -> @nish.failureNew$en$AppCode
+  callee +8:18 same -> @same
+  local +9:9 m: Failure<AppCode> (const)
+  callee +9:13 failureWrapText<string, AppCode> -> @nish.failureWrapText$str$en$AppCode
+  callee +11:18 same -> @same
+  local +12:9 s: Failure<AppCode> (const)
+  callee +12:13 failureWrap<AppCode> -> @nish.failureWrap$en$AppCode
+  callee +14:18 same -> @same
+  local +15:9 r: Result<i32, Failure<AppCode>> (const)
+  callee +15:13 resultContextText<i32, AppCode> -> @nish.resultContextText$i32$en$AppCode
+  callee +15:13 fail -> @fail
+  callee +20:18 same -> @same
