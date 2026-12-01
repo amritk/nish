@@ -1404,6 +1404,7 @@ const AREAS = [
     about: "Drawing into a frame of pixels and making short sounds",
     key: "/graphics/..",
     icon: "paint-brush",
+    // std/gfx.wasm32.ts is the only top-level wasm32 twin, so its top part is "gfx.wasm32".
     names: ["raster", "synth", "gpu", "gfx", "gfx.wasm32"],
   },
   {
