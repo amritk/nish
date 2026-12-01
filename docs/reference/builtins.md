@@ -5511,19 +5511,6 @@ descriptors, and `netRingState` says why. Inert on Darwin. Capability: none.
 
 </scalar-card>
 
-<scalar-card title="NET_​LISTEN_​RING_​WIDE" icon="phosphor/regular/hash">
-
-`NET_LISTEN_RING_WIDE: i32`
-
-`tcpListenFlags` flag 16, with `NET_LISTEN_RING`: each of the listener's rings holds as many
-slots as `RLIMIT_NOFILE` allows, up to 65,536, rather than up to 16,384. A busy loop enters
-each ring once a pass, so fewer, wider rings cost it less; each slot costs about 110 bytes a
-ring up front, about 7 MB for a ring of 65,536. A ring listener under `--sandbox` takes rings
-made before its filter, at the narrow width. Without `NET_LISTEN_RING` it is -22. Inert on
-Darwin. Capability: none.
-
-</scalar-card>
-
 <scalar-card title="NET_​LISTEN_​RING_​SPREAD" icon="phosphor/regular/hash">
 
 `NET_LISTEN_RING_SPREAD: i32`
@@ -5535,6 +5522,19 @@ default), so a burst of connections that one queue could not hold waits in eight
 is full makes the kernel drop a handshake's last ACK, and that client's first request waits
 out retransmits. A socket that cannot be made is done without. Without flags 8 and 1 it is
 -22. Inert where rings are refused, and on Darwin. Capability: none.
+
+</scalar-card>
+
+<scalar-card title="NET_​LISTEN_​RING_​WIDE" icon="phosphor/regular/hash">
+
+`NET_LISTEN_RING_WIDE: i32`
+
+`tcpListenFlags` flag 16, with `NET_LISTEN_RING`: each of the listener's rings holds as many
+slots as `RLIMIT_NOFILE` allows, up to 65,536, rather than up to 16,384. A busy loop enters
+each ring once a pass, so fewer, wider rings cost it less; each slot costs about 110 bytes a
+ring up front, about 7 MB for a ring of 65,536. A ring listener under `--sandbox` takes rings
+made before its filter, at the narrow width. Without `NET_LISTEN_RING` it is -22. Inert on
+Darwin. Capability: none.
 
 </scalar-card>
 
