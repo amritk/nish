@@ -10,6 +10,8 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { MAX_BINDINGS, ERROR_MESSAGE_MAX, ERROR_RING, createGpuHost } from "../../../runtime/page-gpu.mjs"
 
+const pageGpuUrl = new URL("../../../runtime/page-gpu.mjs", import.meta.url).href
+
 // GPU_* codes std/gpu passes, as runtime/page-gpu.mjs maps them.
 const RGBA8 = 0x16
 const F32X2 = 0x1d
@@ -118,6 +120,22 @@ const drain = (host, d, n = 512) => {
     out.push({ kind, message: new TextDecoder().decode(view.subarray(0, view.indexOf(0))) })
   }
   return out
+}
+
+/** The host functions that take no handle: `gpuInstance` and `gpuWindowOpen`. */
+const NO_HANDLE = ["gpuInstance", "gpuWindowOpen"]
+
+/** The host functions whose refusal is -1, not 0: their callers read a status. */
+const REFUSES_NEGATIVE = ["gpuSurfaceConfigure"]
+
+/** What `f` threw, or null. */
+const thrown = (f) => {
+  try {
+    f()
+    return null
+  } catch (error) {
+    return error
+  }
 }
 
 /** The checks of runtime/page-gpu.mjs's bounds, over fakes. */
@@ -412,15 +430,208 @@ const boundChecks = (check) => {
     )
   }
   {
-    const { host } = opened()
+    // Every host function but the two that take no handle, each handle and
+    // every other argument 0: the list comes from the host object, so a new
+    // host function is driven here as soon as it exists.
+    const calls = []
+    const canvas = {
+      width: 0,
+      height: 0,
+      setAttribute: (...a) => calls.push(["setAttribute", ...a]),
+      getContext: (...a) => {
+        calls.push(["getContext", ...a])
+        return null
+      },
+    }
+    const { host, tables, device, errors } = opened({ canvas })
+    const sizes = () => Object.values(tables).map((t) => t.size)
+    const logged = device.log.length
+    const held = JSON.stringify(sizes())
+    const answers = {}
+    for (const [name, f] of Object.entries(host)) {
+      if (NO_HANDLE.includes(name)) {
+        continue
+      }
+      try {
+        answers[name] = f(...Array(f.length).fill(0))
+      } catch (error) {
+        answers[name] = `threw ${error}`
+      }
+    }
+    const refusal = (name) => (REFUSES_NEGATIVE.includes(name) ? -1 : 0)
+    const wrong = Object.entries(answers).filter(([name, a]) => a !== refusal(name) && a !== undefined)
     check(
-      `${p} answers 0 for a 0 handle`,
-      host.gpuBufferCreate(0, 16, 0x20) === 0 &&
-        host.gpuErrorNext(0, new Uint8Array(4), 0, 4) === 0 &&
-        host.gpuEncoderCreate(0) === 0 &&
-        host.gpuPassBegin(0, 0, 0, 0, 0, 0, 0) === 0 &&
-        host.gpuSurfaceCreate(0) === 0,
-      ""
+      `${p} answers its refusal for a 0 handle from every host function, and calls nothing`,
+      NO_HANDLE.every((name) => typeof host[name] === "function") &&
+        Object.keys(answers).length === Object.keys(host).length - NO_HANDLE.length &&
+        wrong.length === 0 &&
+        device.log.length === logged &&
+        calls.length === 0 &&
+        errors.entries.length === 0 &&
+        JSON.stringify(sizes()) === held,
+      JSON.stringify({
+        wrong,
+        log: device.log.slice(logged),
+        calls,
+        errors: errors.entries,
+        functions: Object.keys(answers).length,
+      })
+    )
+  }
+  {
+    // A handle `opt` reads that no table holds, stale (taken) or never
+    // answered, throws out of the host function instead of reading as none.
+    const { host, d } = opened()
+    const b = host.gpuBufferCreate(d, 16, 0x20)
+    const s = host.gpuShaderCreate(d, "")
+    const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 0, TRIANGLES, 0, new Uint32Array(0), 0, 0)
+    const t = host.gpuOffscreenCreate(d, 4, 4)
+    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, t, 0, 0, 0, 1)
+    host.gpuBufferDestroy(b)
+    const cases = {
+      "a stale buffer to a write": () => host.gpuBufferWriteF32(d, b, 0, new Float32Array(4), 0, 4),
+      "an unknown buffer to a write": () => host.gpuBufferWriteF32(d, 999, 0, new Float32Array(4), 0, 4),
+      "an unknown pipeline to a pass": () => host.gpuPassSetPipeline(pass, 999),
+      "a stale buffer to a pass": () => host.gpuPassSetVertexBuffer(pass, b, 4),
+      "a negative pass": () => host.gpuPassSetPipeline(-1, q),
+      "a fractional texture": () => host.gpuTextureWrite(d, t + 0.5, new Uint8Array(64), 0, 64),
+    }
+    const missed = Object.entries(cases)
+      .map(([why, f]) => [why, thrown(f)])
+      .filter(([, error]) => !(error instanceof RangeError))
+      .map(([why, error]) => `${why}: ${error}`)
+    check(
+      `${p} throws a RangeError for a stale or unknown handle a host function reads`,
+      missed.length === 0,
+      JSON.stringify(missed)
+    )
+  }
+  {
+    // Each window `windowOf` reads, and each offset and size `within` checks,
+    // refused when it is negative or fractional, not only when it runs past
+    // its end. A case for `Number.isInteger` and one for `>= 0` per caller.
+    const { host, tables, device, d } = opened()
+    const b = host.gpuBufferCreate(d, 32, 0x30)
+    const memory = new Float32Array(16)
+    const writes = () => device.log.filter(([k]) => k === "writeBuffer").length
+    const bufferCases = [
+      ["a negative at", -2, 6],
+      ["a negative n", 0, -1],
+      ["a fractional at", 0.5, 4],
+      ["a fractional n", 0, 1.5],
+    ]
+    const bufferMissed = []
+    for (const [why, at, n] of bufferCases) {
+      const before = writes()
+      const error = thrown(() => host.gpuBufferWriteF32(d, b, 0, memory, at, n))
+      const queued = drain(host, d)
+      if (
+        error !== null ||
+        writes() !== before ||
+        queued.length !== 1 ||
+        !queued[0].message.includes("reads past the module's memory")
+      ) {
+        bufferMissed.push({ why, error: String(error), queued })
+      }
+    }
+    check(
+      `${p} refuses a buffer write whose window has a negative or fractional at or n`,
+      bufferMissed.length === 0,
+      JSON.stringify(bufferMissed)
+    )
+    const before = writes()
+    host.gpuBufferWriteF32(d, b, -4, memory, 0, 4)
+    const offsetQueued = drain(host, d)
+    check(
+      `${p} refuses a buffer write at a negative offset`,
+      writes() === before &&
+        offsetQueued.length === 1 &&
+        offsetQueued[0].message.includes("reaches past a buffer"),
+      JSON.stringify(offsetQueued)
+    )
+    const t = host.gpuTextureCreate(d, 2, 2)
+    const textureWrites = () => device.log.filter(([k]) => k === "writeTexture").length
+    const negative = host.gpuTextureWrite(d, t, new Uint8Array(32), -16, 16)
+    const fractional = host.gpuTextureWrite(d, t, new Uint8Array(32), 0.5, 16)
+    check(
+      `${p} refuses a texture write whose window has a negative or fractional at`,
+      negative === -1 && fractional === -1 && textureWrites() === 0,
+      JSON.stringify({ negative, fractional, writes: textureWrites() })
+    )
+    const s = host.gpuShaderCreate(d, "")
+    const words = new Uint32Array([F32X2, 0, 0, F32X3, 8, 1])
+    const pipelineCases = [
+      ["a negative at", -3, 6],
+      ["a negative n", 0, -3],
+      ["a fractional at", 0.5, 3],
+      ["a fractional n", 0, 1.5],
+    ]
+    const pipelineMissed = []
+    for (const [why, at, n] of pipelineCases) {
+      const made = device.log.filter(([k]) => k === "createRenderPipeline").length
+      const q = host.gpuPipelineCreate(d, s, "vs", "fs", RGBA8, 20, TRIANGLES, 0, words, at, n)
+      const queued = drain(host, d)
+      if (
+        q !== 0 ||
+        device.log.filter(([k]) => k === "createRenderPipeline").length !== made ||
+        queued.length !== 1 ||
+        !queued[0].message.includes("attribute window reads past the module's memory")
+      ) {
+        pipelineMissed.push({ why, q, queued })
+      }
+    }
+    check(
+      `${p} refuses a pipeline whose attribute window has a negative or fractional at or n`,
+      pipelineMissed.length === 0,
+      JSON.stringify(pipelineMissed)
+    )
+    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, host.gpuOffscreenCreate(d, 4, 4), 0, 0, 0, 1)
+    const ranges = []
+    for (const size of [-4, 4.5]) {
+      host.gpuPassSetVertexBuffer(pass, b, size)
+      host.gpuPassSetIndexBuffer(pass, b, INDEX_U16, size)
+      ranges.push(drain(host, d).length)
+    }
+    check(
+      `${p} refuses a vertex or index range of a negative or fractional size`,
+      JSON.stringify(ranges) === "[2,2]" && tables.passes.get(pass).calls.length === 0,
+      JSON.stringify({ ranges, calls: tables.passes.get(pass).calls })
+    )
+  }
+  {
+    // runGpu is async and these checks are not, so a child Node runs it over
+    // a stand-in navigator.gpu whose load, or whose entry, throws, and prints
+    // what each run ended with.
+    const script = `
+      import { runGpu } from ${JSON.stringify(pageGpuUrl)}
+      const ends = []
+      for (const fails of ["load", "entry"]) {
+        const device = { destroyed: false, destroy() { this.destroyed = true }, addEventListener() {}, lost: new Promise(() => {}) }
+        const gpu = { requestAdapter: async () => ({ requestDevice: async () => device }) }
+        const load = async () => {
+          if (fails === "load") throw new Error("load failed")
+          return { run: () => { throw new Error("entry failed") } }
+        }
+        ends.push(await runGpu(load, new Uint8Array(0), { gpu }).then(
+          () => ({ fails, rejected: false, destroyed: device.destroyed }),
+          (error) => ({ fails, rejected: String(error), destroyed: device.destroyed })))
+      }
+      process.stdout.write(JSON.stringify(ends))
+    `
+    const ran = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" })
+    let answers = null
+    try {
+      answers = JSON.parse(ran.stdout)
+    } catch {
+      answers = null
+    }
+    check(
+      `${p}'s runGpu destroys the device when the load or the entry throws`,
+      ran.status === 0 &&
+        Array.isArray(answers) &&
+        answers.length === 2 &&
+        answers.every((a) => a.rejected !== false && a.destroyed),
+      JSON.stringify({ status: ran.status, answers, stderr: ran.stderr })
     )
   }
 }
@@ -572,7 +783,9 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
     skip(`gfx: ${answer.skip}, so the browser triangle is not drawn`)
     return
   }
-  if (answer.result === 77 || answer.adapter === false) {
+  // Only the harness's own "no adapter" answer is a skip: an exit of 77 with
+  // an adapter is a failure the check below reports.
+  if (answer.adapter === false) {
     skip(`gfx: no GPU adapter answered (Chromium's WebGPU), so the browser triangle is not drawn`)
     return
   }

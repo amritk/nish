@@ -335,10 +335,13 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
         return 0;
       }
       const words = windowOf(view, at, n);
+      if (words === null) {
+        refuse("a pipeline's attribute window reads past the module's memory");
+        return 0;
+      }
       const target = FORMATS.get(format);
       const shape = TOPOLOGIES.get(topology);
       if (
-        words === null ||
         n % 3 !== 0 ||
         n / 3 > MAX_ATTRIBUTES ||
         target === undefined ||
@@ -599,7 +602,8 @@ export const openGpuHost = async ({ gpu } = {}) => {
  * (`main.mjs`'s `load`), `bytes` the module. Answers what the entry answered,
  * the host (its tables and errors), and the device, which the page owns and
  * destroys with `close()` once it has read the canvas back or no longer
- * needs it.
+ * needs it. When the load, the entry or the wait throws, the device is
+ * destroyed before the throw reaches the caller.
  */
 export const runGpu = async (load, bytes, { canvas = null, entry = "run", gpu, onPanic, sites } = {}) => {
   const opened = await openGpuHost({ gpu });
@@ -607,10 +611,18 @@ export const runGpu = async (load, bytes, { canvas = null, entry = "run", gpu, o
   const options = { host: made.host };
   if (onPanic !== undefined) options.onPanic = onPanic;
   if (sites !== undefined) options.sites = sites;
-  const module = await load(bytes, options);
-  const result = module[entry]();
-  if (opened.device !== null) {
-    await opened.device.queue.onSubmittedWorkDone();
+  let module;
+  let result;
+  try {
+    module = await load(bytes, options);
+    result = module[entry]();
+    if (opened.device !== null) {
+      await opened.device.queue.onSubmittedWorkDone();
+    }
+  } catch (error) {
+    // No caller holds the device yet, so a throw here would leak it.
+    if (opened.device !== null) opened.device.destroy();
+    throw error;
   }
   return {
     result,

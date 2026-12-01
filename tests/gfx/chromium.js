@@ -74,7 +74,8 @@ const TYPES = {
  * longer exists"), while offscreen textures draw and map. The stand-in takes
  * the calls runtime/page-gpu.mjs makes on a canvas (`width`, `height`,
  * `setAttribute`, `getContext("webgpu")`, `configure`, `getCurrentTexture`),
- * so every host function runs as it does on a page.
+ * so the host functions run over Chromium's own device, queue and objects;
+ * only the canvas, its context and its presentation are stand-ins.
  */
 const pageOf = (entry, side) => `<!doctype html>
 <meta charset="utf-8">

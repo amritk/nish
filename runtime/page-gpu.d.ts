@@ -87,7 +87,8 @@ export interface GpuRun<M> {
 
 /**
  * Opens the GPU, loads the module with its host functions, calls `entry`
- * and waits for the device to finish what the call submitted.
+ * and waits for the device to finish what the call submitted. When any of
+ * the three throws, the device is destroyed before the throw is passed on.
  */
 export declare function runGpu<M>(
   load: (bytes: BufferSource, options: object) => Promise<M>,
