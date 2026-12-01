@@ -253,7 +253,7 @@ int main(void) {
               again, past);
       return 1;
     }
-    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2 and blend 2 are refused, a group takes 16 bindings and refuses the 17th\n");
+    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 2 and steps 0 and 3 are refused, a group takes 16 bindings and refuses the 17th\n");
   }
 
   /* MapRead may only pair with CopyDst: each of these is a validation error. */

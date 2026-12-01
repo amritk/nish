@@ -11,9 +11,11 @@ import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import {
+  createGfxInput,
   createGfxLoop,
   FrameClock,
   FrameScheduler,
+  frameRuns,
   GFX_RUN_CONTINUOUS,
   GFX_RUN_WAIT_EVENTS,
 } from "../../../runtime/page-gfx.mjs"
@@ -564,9 +566,108 @@ const boundsChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 
 /** WP89 S8: `runGfxChecks` calls this with tests/run.js's helpers. */
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+// nish/page/gfx's own bounds on what the module and the browser hand it:
+// the frame's runs, the input ring, the touch ids and the pads, each over
+// a stand-in ring, canvas and navigator.
+const pageBoundsChecks = (check) => {
+  const kept = frameRuns([7, 0, 0, 1, -1, 0, 1, 256, 0, 1, 1, -1, 1, 1, 0, 0, 1, 4095, 2, 1, 4095, 1])
+  // A count of 9999 over five words: a read past the end is counted, not
+  // only answered undefined.
+  let past = 0
+  const words5 = [9999, 0, 0, 1, 2]
+  const shortRuns = new Proxy(words5, {
+    get: (t, k) => {
+      if (typeof k === "string" && /^[0-9]+$/.test(k) && Number(k) >= t.length) {
+        past++
+      }
+      return Reflect.get(t, k)
+    },
+  })
+  const short = frameRuns(shortRuns)
+  check(
+    "gfx: nish/page/gfx's frameRuns keeps a run only with a texture 0 to 255, a first of 0 or above, a count above 0 and an end within 4096, and reads no word past its array",
+    JSON.stringify(kept) === JSON.stringify({ runs: [[0, 0, 1], [1, 4095, 1]], instances: 4096 }) &&
+      JSON.stringify(short) === JSON.stringify({ runs: [[0, 0, 1]], instances: 1 }) &&
+      past === 0,
+    `${JSON.stringify(kept)} ${JSON.stringify(short)} past ${past}`
+  )
+
+  // A ring of 14 words: two records of 7.
+  const words = []
+  let cap = 14
+  const ring = { free: () => cap - words.length, push: (w) => words.push(w) }
+  const canvas = {
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 360 }),
+    setPointerCapture: () => {},
+  }
+  const input = createGfxInput({ ring, canvas, size: () => [640, 360] })
+  input.keyDown({ key: "a", code: "KeyA" })
+  input.keyDown({ key: "b", code: "KeyB" })
+  input.keyDown({ key: "c", code: "KeyC" })
+  const full = words.length
+  input.keyUp({ key: "a", code: "KeyA" })
+  const whileFull = words.length
+  words.length = 0
+  input.flush()
+  const released = words.length === 7 && words[4] === 3
+  check(
+    "gfx: nish/page/gfx's input drops a record a full ring cannot take whole, and sends a release it dropped before the next frame",
+    full === 14 && whileFull === 14 && released,
+    `full ${full} while full ${whileFull} flushed ${JSON.stringify(words)}`
+  )
+
+  words.length = 0
+  cap = 7 * 20
+  for (let i = 0; i < 11; i++) {
+    input.pointerDown({ pointerType: "touch", pointerId: 100 + i, clientX: i, clientY: i })
+  }
+  const ids = []
+  for (let k = 0; k < words.length; k += 7) {
+    ids.push(words[k + 1])
+  }
+  check(
+    "gfx: nish/page/gfx gives ten fingers touch ids 0 to 9 and the eleventh no record",
+    JSON.stringify(ids) === JSON.stringify([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
+    JSON.stringify(ids)
+  )
+
+  words.length = 0
+  cap = 7 * 200
+  const pad = { connected: true, buttons: [], axes: [7, -7, 0.5, 0] }
+  const before = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+  Object.defineProperty(globalThis, "navigator", {
+    value: { getGamepads: () => [pad, pad, pad, pad, pad, pad] },
+    configurable: true,
+  })
+  try {
+    input.pollPads()
+  } finally {
+    if (before === undefined) {
+      delete globalThis.navigator
+    } else {
+      Object.defineProperty(globalThis, "navigator", before)
+    }
+  }
+  const padsSeen = new Set()
+  const axes = []
+  for (let k = 0; k < words.length; k += 7) {
+    padsSeen.add(words[k + 1])
+    if (words[k] === 18 && words[k + 1] === 0) {
+      axes.push(words[k + 5])
+    }
+  }
+  check(
+    "gfx: nish/page/gfx reads pads 0 to 3 only, and holds an axis to -32767 to 32767",
+    JSON.stringify([...padsSeen]) === JSON.stringify([0, 1, 2, 3]) &&
+      JSON.stringify(axes) === JSON.stringify([32767, -32767, 16384]),
+    `pads ${JSON.stringify([...padsSeen])} axes ${JSON.stringify(axes)}`
+  )
+}
+
 export default (helpers) => {
   clockChecks(helpers)
   boundsChecks(helpers)
+  pageBoundsChecks(helpers.check)
   loopChecks(helpers.check)
   typeChecks(helpers)
   nativeChecks(helpers)

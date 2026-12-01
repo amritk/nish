@@ -496,8 +496,8 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
         "offscreen refuses 0 and 16385, hands 16384 to the device",
       ],
       [
-        "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter or blend, and a 17th binding",
-        "textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2 and blend 2 are refused, a group takes 16 bindings and refuses the 17th",
+        "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding",
+        "textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 2 and steps 0 and 3 are refused, a group takes 16 bindings and refuses the 17th",
       ],
       ["gfx: a resize SDL reports below zero reaches the program as 0", "a resize to -5 x 7 reads 0 x 7"],
       [
