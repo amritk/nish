@@ -364,19 +364,25 @@ link of `tests/gfx/harness-stats.ts`, which the compiler refuses.
 | A null adapter, a null buffer and a cap of 0 answer -1 and write nothing | `nishgfx_adapter_name` (`:1661`) | "gfx: nishgfx_adapter_name answers -1 and writes nothing for a cap of 0, a null adapter and a null buffer" |
 | `adapterName(out)` copies at most `out.length` bytes, from the name `std/gfx` holds | `adapterName` (`std/gfx.ts:263`) | "gfx: tests/gfx/harness-stats.ts links natively": with the bound gone the write into `out` is an index the prover cannot discharge, and the no-panic link of the test that calls it is refused at compile time. "gfx: adapterName copies a name of 5 to 256 bytes whole, and only its first 4 bytes into a 4-byte buffer" pins the copy's length but is never reached by that mutation |
 | `stopApp` ends `runApp`'s loop after the turn's present, so `--bench SECONDS` ends a run with no frame limit | the `GFX_STOP` read in `runApp`'s loop (`std/gfx.ts:964`) | "gfx: --bench 1 with no frame limit ends the loop through stopApp, runs to 0 within 30 s and prints its line" |
-| A draw of the harness and the HUD allocates at most 536 arena bytes | what the game and `hudDraw` make each draw; `demoFrame` and `demoFrameEnd` read `Arena.mark` inside the draw, before its scope frees them | "gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown allocates at most 536 arena bytes between demoFrame and demoFrameEnd" |
-| A missing, `--`-led or out-of-range `--bench`, `--time`, `--frames` or `--size` value (a `--size` side outside 1 to 16384) is refused: a line on stderr, exit 2, nothing on stdout | `demoArgs`, and `main`'s exit in `examples/gfx/demos/sprites.ts` | "gfx: a malformed --bench, --time, --frames or --size value (NaN, negative, a flag, missing, 320X200, 0x0, a side past 16384) exits 2 with a line on stderr" |
+| A draw of the harness and the HUD holds at most 536 arena bytes while it runs (`drawArenaBytes`) | what the game and `hudDraw` make each draw; `demoFrame` and `demoFrameEnd` read `Arena.mark` inside the draw, before its scope frees them | "gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds at most 536 arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)" |
+| A missing or out-of-range (a flag in its place is not a number) `--bench`, `--time`, `--frames` or `--size` value (a `--size` side outside 1 to 16384) is refused: a line on stderr, exit 2, nothing on stdout | `demoArgs`, and `main`'s exit in `examples/gfx/demos/sprites.ts` | "gfx: a malformed --bench, --time, --frames or --size value (NaN, negative, a flag, missing, 320X200, 0x0, a side past 16384) exits 2 with a line on stderr" |
 
-The arena row's mutation made `hudDraw` give the batch a new `Camera2D`:
-the camera outlives `hudDraw` in the draw's batch, the draw allocates 584
-bytes, and the check fails. It sees only what lives into the draw's own
-scope: a callee's temporary that dies with the callee (a `Float64Array(8)`
-local to `hudDraw`, which was the first mutation tried and passed) is freed
-by the callee's own arena scope, or put on the stack, before
-`demoFrameEnd` reads the mark. What a draw allocates is freed when it
-returns; the two ways to keep an allocation past
-the frame (a top-level `let`, a module-level `string[]`) are refused at
-compile time.
+The `drawArenaBytes` row's mutation made `hudDraw` give the batch a new
+`Camera2D`: the camera outlives `hudDraw` in the draw's batch, the draw
+holds 584 bytes, and the check fails. It sees only what lives into the
+draw's own scope: a callee's temporary that dies with the callee (a
+`Float64Array(8)` local to `hudDraw`, which was the first mutation tried
+and passed) is freed by the callee's own arena scope, or put on the stack,
+before `demoFrameEnd` reads the mark.
+
+`allocsPerFrame`, the arena bytes a frame leaves behind (the growth of the
+mark at `demoFrame` across the timed draws), is checked to be 0 by "gfx: a
+frame of examples/gfx/demos/sprites.ts with the HUD shown leaves no arena
+bytes behind (allocsPerFrame 0)". It is not a row: no mutation of the demo
+raises it. The draw's arena scope frees what the draw made when it
+returns, and the two ways to keep an allocation past the frame (a
+top-level `let`, a module-level `string[]`) are refused at compile time, so
+the guard is the compiler's.
 
 `std/gfx.wasm32.ts`'s `stopApp` does nothing and its getters answer 1, 0, 0
 and 0: the browser's loop is the page's. No check reads them on `wasm32`.

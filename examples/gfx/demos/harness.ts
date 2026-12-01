@@ -23,9 +23,12 @@
 //   frameP99Ms  the 99th percentile frame time, by nearest rank
 //   cpuMsMedian the median of frameCpuMs, the loop thread's work a frame
 //   gpuMsMedian null: no timestamp query is read back
-//   allocsPerFrame the arena bytes a draw allocates, the mean over the timed
-//                  draws: Arena.mark at demoFrame and again at demoFrameEnd,
-//                  inside the draw's scope, as bench/gfx-sprites reads it
+//   allocsPerFrame the arena bytes a frame leaves behind: the growth of the
+//                  arena mark at demoFrame from the second draw to the last,
+//                  over the draws between, as bench/gfx-sprites pins it at 0
+//   drawArenaBytes the arena bytes a draw holds while it runs, the mean over
+//                  the timed draws: Arena.mark at demoFrame and again at
+//                  demoFrameEnd, inside the draw's scope
 // The first two draws are not in the ring: the first has no frame before it
 // (its time is 0), and the second's time is the first frame's, which holds
 // the pipelines' and the textures' first use. A run of N frames has N - 2.
@@ -71,8 +74,9 @@ const SORTED = new Float64Array(4096)
 // the timed draws allocated, [RUN_START] the arena mark at this draw's
 // demoFrame (-1 when the draw is not timed), [RUN_WIDTH] [RUN_HEIGHT] the
 // window's size from its last resize, 0 until one, [RUN_ALLOCATED] the draws
-// RUN_ALLOC sums.
-const RUN = new Float64Array(9)
+// RUN_ALLOC sums, [RUN_MARK0] the arena mark at the second draw's
+// demoFrame, [RUN_MARK] at the latest.
+const RUN = new Float64Array(11)
 const RUN_DRAWS: i32 = 0
 const RUN_ELAPSED: i32 = 1
 const RUN_COUNT: i32 = 2
@@ -82,6 +86,8 @@ const RUN_START: i32 = 5
 const RUN_WIDTH: i32 = 6
 const RUN_HEIGHT: i32 = 7
 const RUN_ALLOCATED: i32 = 8
+const RUN_MARK0: i32 = 9
+const RUN_MARK: i32 = 10
 
 // The statistics frameStats answers: median ms, the 1% low in fps, p99 ms.
 const STATS = new Float64Array(3)
@@ -300,7 +306,8 @@ export const demoHeight = (): f64 => RUN[RUN_HEIGHT]
 /**
  * Times the frame: call it first thing in `draw`, and `demoFrameEnd` last.
  * It records the time since the last draw and the last frame's CPU time in
- * the rings, reads the arena's mark for `demoFrameEnd`, and under
+ * the rings, reads the arena's mark for `allocsPerFrame` and for
+ * `demoFrameEnd`, and under
  * `--bench SECONDS` stops the loop once the seconds are up. It allocates
  * nothing.
  */
@@ -313,6 +320,10 @@ export const demoFrame = (): void => {
     RUN[RUN_ELAPSED] = 0.0
   } else {
     RUN[RUN_ELAPSED] = RUN[RUN_ELAPSED] + frameMs
+    if (draws === 1.0) {
+      RUN[RUN_MARK0] = toF64(mark)
+    }
+    RUN[RUN_MARK] = toF64(mark)
     if (draws >= 2.0) {
       RUN[RUN_START] = toF64(mark)
       const head: i32 = toI32(RUN[RUN_HEAD])
@@ -545,8 +556,10 @@ export const demoReport = (demo: string): void => {
   }
   sortScratch(count)
   const cpu: f64 = sortedMedian(count)
+  const draws: f64 = RUN[RUN_DRAWS]
+  const allocs: f64 = draws > 2.0 ? (RUN[RUN_MARK] - RUN[RUN_MARK0]) / (draws - 2.0) : 0.0
   const measured: f64 = RUN[RUN_ALLOCATED]
-  const allocs: f64 = measured > 0.0 ? RUN[RUN_ALLOC] / measured : 0.0
+  const held: f64 = measured > 0.0 ? RUN[RUN_ALLOC] / measured : 0.0
   const fields: string[] = [
     `"demo":${jsonString(demo)}`,
     `"adapter":${jsonString(demoAdapter())}`,
@@ -562,6 +575,7 @@ export const demoReport = (demo: string): void => {
     `"gpuMsMedian":null`,
     `"scale":${jsonNumber(frameScale())}`,
     `"allocsPerFrame":${jsonNumber(allocs)}`,
+    `"drawArenaBytes":${jsonNumber(held)}`,
   ]
   console.log(`{${fields.join(",")}}`)
 }

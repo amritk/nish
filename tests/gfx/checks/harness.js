@@ -43,6 +43,7 @@ const BENCH_FIELDS = {
   gpuMsMedian: "object",
   scale: "number",
   allocsPerFrame: "number",
+  drawArenaBytes: "number",
 }
 
 // The frames the offscreen bench run draws, and how long the --bench 1 run
@@ -245,8 +246,13 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ran.stdout
   )
   check(
-    `gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown allocates at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd`,
-    line.allocsPerFrame >= 0 && line.allocsPerFrame <= DRAW_ARENA_BYTES,
+    "gfx: a frame of examples/gfx/demos/sprites.ts with the HUD shown leaves no arena bytes behind (allocsPerFrame 0)",
+    line.allocsPerFrame === 0,
+    ran.stdout
+  )
+  check(
+    `gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)`,
+    line.drawArenaBytes >= 0 && line.drawArenaBytes <= DRAW_ARENA_BYTES,
     ran.stdout
   )
   check(

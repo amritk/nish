@@ -754,17 +754,20 @@ harness.
   (and the page's loop on `wasm32`, where `monotonicNanos` is refused) sets
   from the loop's own clock: 0 on the first frame, and unclamped, so a stall
   past the steps' 250 ms limit reads as itself.
-- **The line.** One JSON object of 14 fields: `demo`, `adapter`,
+- **The line.** One JSON object of 15 fields: `demo`, `adapter`,
   `presentMode`, `width`, `height`, `displayHz`, `frames`, `fpsMedian`,
   `fpsLow1`, `frameP99Ms`, `cpuMsMedian`, `gpuMsMedian`, `scale`,
-  `allocsPerFrame`. `fpsLow1` is 1000 over the mean of the slowest 1% (at
+  `allocsPerFrame`, `drawArenaBytes`. `fpsLow1` is 1000 over the mean of the slowest 1% (at
   least one frame), `frameP99Ms` the 99th percentile by nearest rank.
   `gpuMsMedian` is `null`: no timestamp query is read back.
-  `allocsPerFrame` is the arena bytes a timed draw allocates: `Arena.mark`
-  at `demoFrameEnd`, which a demo calls last in `draw`, less the mark at
-  `demoFrame`, read inside the draw before its scope frees them, as
-  `bench/gfx-sprites` reads its `draw` figure. It is 536 for `sprites.ts`
-  with the HUD shown, the ceiling `tests/gfx/checks/harness.js` pins.
+  `allocsPerFrame` is the arena bytes a frame leaves behind: the growth of
+  `Arena.mark` at `demoFrame` from the second draw to the last, over the
+  draws between, the figure `bench/gfx-sprites` pins as its arena per
+  frame. It is 0, and `tests/gfx/checks/harness.js` checks that it is.
+  `drawArenaBytes` is the arena bytes a timed draw holds while it runs:
+  the mark at `demoFrameEnd`, which a demo calls last in `draw`, less the
+  mark at `demoFrame`, read before the draw's scope frees them. It is 536
+  for `sprites.ts` with the HUD shown, the ceiling the same file pins.
 - **Bad flags.** A missing value and one out of range (a flag in its place
   reads as not a number; `--bench` or `--time` below 0 or not a number,
   `--frames` not whole, a `--size` side not a whole 1 to 16384) answer a line on stderr from
