@@ -60,7 +60,7 @@ PASS  245 workers' is raised to it
 PASS  and slots above 0 are as given
 PASS  the TLS 1.3 handshake on the TLS port completes
 PASS  settling on the http/1.1 it offered
-PASS  with an AEAD suite
+PASS  with a TLS 1.3 suite
 PASS  the server's chain is the RSA-2048 certificate it was given
 PASS  and its rsa_pss_rsae_sha256 signature verifies under that key
 PASS  /json/2?m=3 over TLS answers 200
@@ -80,4 +80,11 @@ PASS  slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1
 PASS  and h2c 16384
 PASS  and TLS 16384
 PASS  and it exits 0
-httparena entry: 82 passed, 0 failed, 0 skipped
+tls off: no certificate at build/httparena-entry-certs/missing.crt or no RSA key at build/httparena-entry-certs/missing.key
+PASS  with no certificate the entry still starts
+PASS  and serves no TLS
+PASS  while GET /baseline11 still answers
+PASS  its HTTP/1.1 keeps every slot
+PASS  and TLS has none
+PASS  and it exits 0
+httparena entry: 88 passed, 0 failed, 0 skipped
