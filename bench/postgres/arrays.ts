@@ -397,7 +397,10 @@ class Driver {
       }
       if (pool.wanted() === 0) {
         const nonce = new Array<u8>(18)
-        crypto.getRandomValues(nonce)
+        if (!crypto.tryGetRandomValues(nonce)) {
+          console.log("connect failed: the operating system gave no randomness for the SCRAM nonce")
+          return false
+        }
         pool.connect(0, nonce)
         this.fd = tcpConnect(this.address)
         this.connected = false

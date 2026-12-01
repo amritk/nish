@@ -149,7 +149,10 @@ class Driver {
     while (want >= 0 && want < toI32(this.sockets.length)) {
       const socket = this.sockets[want]
       const nonce = new Array<u8>(18)
-      crypto.getRandomValues(nonce)
+      if (!crypto.tryGetRandomValues(nonce)) {
+        console.log("no randomness for a SCRAM nonce")
+        return false
+      }
       this.pool.connect(want, nonce)
       this.made += 1
       socket.fd = this.target.unix ? unixConnect(this.target.path) : tcpConnect(this.addr)

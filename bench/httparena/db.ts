@@ -524,13 +524,17 @@ export class ArenaDb {
       const deadline: i64 = monotonicNanos() + CONNECT_NS
       while (want >= 0 && want < toI32(this.sockets.length)) {
         const sock: ArenaSocket = this.sockets[want]
-        crypto.getRandomValues(this.nonce)
+        // No randomness for the SCRAM nonce fails the slot's queries as a failed dial does, with nothing dialed.
+        const drawn: boolean = crypto.tryGetRandomValues(this.nonce)
         pool.connect(want, this.nonce)
         sock.made = true
         sock.connected = false
         sock.interest = H1_WANT_WRITE
         sock.deadline = deadline
-        const fd: i32 = this.target.unix ? unixConnect(this.target.path) : tcpConnect(this.address)
+        let fd: i32 = toI32(-1)
+        if (drawn) {
+          fd = this.target.unix ? unixConnect(this.target.path) : tcpConnect(this.address)
+        }
         sock.fd = fd
         if (fd < 0 || pollAdd(this.loop, fd, H1_WANT_WRITE, want) < 0) {
           this.fail(sock, pool.connection(want))

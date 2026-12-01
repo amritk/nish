@@ -1105,7 +1105,8 @@ export const main = async (): Promise<i32> => {
 
 `pgAsyncConnect` gives each connection `connectWaitMs` (10000 by default) to
 connect and finish its startup, and leaves a slot empty past it; `connects`
-counts the connections it made. A query's wait has no deadline of its own: a
+counts the connections it made. A slot whose SCRAM nonce the operating system
+gives no randomness for stays empty too, with no socket made. A query's wait has no deadline of its own: a
 server that accepts and never answers holds the task awaiting it until the task is cancelled, by `cancelAfter` in
 `nish:async` or by a server's `deadline`. A cancelled claim answers -3 and
 holds nothing; a cancelled query fails with `socketError` -3 and its

@@ -15762,6 +15762,34 @@ if (dealtHere("netStartup")) {
       starved: "-42 false true\n",
       what: "dnsLookupWith sends no query and answers DNS_RESOLVE_NO_ANSWER at once",
     },
+    {
+      name: "net_http_server_h1_tls",
+      allowed: [16],
+      fed: "open open open open\n",
+      starved: "closed closed closed closed\n",
+      what: "HttpServer's HTTP/1.1 over TLS and HTTP/2 over TLS accepts close each waiting connection having sent no byte, and the listener takes the next connection and draws again",
+    },
+    {
+      name: "std_postgres_async",
+      allowed: [16],
+      fed: "0 dialed dialed\n",
+      starved: "0 none none\n",
+      what: "pgAsyncConnect and PgCarrier make no socket for a connection with no SCRAM nonce",
+    },
+    {
+      name: "std_postgres_tls",
+      allowed: [16, 18],
+      fed: "hello waiting\n",
+      starved: "closed failed\n",
+      what: "PgCarrier's TLS start ends the connection with no ClientHello sent and fails the query with PG_ERR_CLOSED and socketError -1",
+    },
+    {
+      name: "net_relay",
+      allowed: [16],
+      fed: "minted\n",
+      starved: "null: could not mint a self-signed certificate: the operating system gave no randomness\n",
+      what: "relayMintIdentity answers null with its no-randomness error",
+    },
   ]
   for (const p of starvedPrograms) {
     if (process.platform !== "linux" || (only && !p.name.includes(only) && !"entropy".includes(only))) {
