@@ -37,7 +37,7 @@
 export const GFX_INSTANCE_FLOATS: i32 = 16
 
 /** The sprites one frame draws at most; a further one is dropped and counted. */
-export const GFX_MAX_SPRITES: i32 = 4096
+export const GFX_MAX_SPRITES: i32 = 16384
 
 /** The textures a game has at most, `GFX_TEXTURE_WHITE` among them. */
 export const GFX_MAX_TEXTURES: i32 = 256
@@ -50,10 +50,10 @@ export const GFX_TEXTURE_WHITE: i32 = 0
  * one more past the last sprite's slot that the runner keeps for the
  * framebuffer.
  */
-export const GFX_INSTANCES = new Float32Array(4097 * 16)
+export const GFX_INSTANCES = new Float32Array(16385 * 16)
 
 /** The frame's draws: slot 0 the count, then each run's texture, first instance and instance count. */
-export const GFX_RUNS = new Int32Array(1 + 3 * 4096)
+export const GFX_RUNS = new Int32Array(1 + 3 * 16384)
 
 /**
  * The frame's settings the runner reads: slots 0 to 3 the clear colour's red,
@@ -68,7 +68,7 @@ export const GFX_FRAME = new Float64Array(16)
 const GFX_FRAME_CAMERA: i32 = 8
 
 // The floats of the stage: one record a sprite.
-const GFX_STAGE_FLOATS: i32 = 65536
+const GFX_STAGE_FLOATS: i32 = 262144
 
 // The dropped sprites a batch counts at most; it stops counting there.
 const GFX_MAX_DROPPED: i32 = 2147483647
@@ -78,8 +78,8 @@ const GFX_MAX_ATLAS_RECTS: i32 = 16777216
 
 // What a batch drew, in the order given, before `end` groups it: the
 // records, and each sprite's texture.
-const GFX_STAGE = new Float32Array(4096 * 16)
-const GFX_STAGE_TEXTURES = new Int32Array(4096)
+const GFX_STAGE = new Float32Array(16384 * 16)
+const GFX_STAGE_TEXTURES = new Int32Array(16384)
 
 /**
  * Starts a frame: no sprites, no framebuffer. The runner calls it before the

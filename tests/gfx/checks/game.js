@@ -544,8 +544,8 @@ const BOUNDS_LINES = [
     "present 100010",
   ],
   [
-    "a SpriteBatch stages 4096 sprites and drops the 4097th, and drops a sprite of texture -1 or 256",
-    "sprites staged 4096 dropped 1 texture 00 count 0",
+    "a SpriteBatch stages 16384 sprites and drops the 16385th, and drops a sprite of texture -1 or 256",
+    "sprites staged 16384 dropped 1 texture 00 count 0",
   ],
 ]
 
@@ -798,7 +798,7 @@ const keptReleaseChecks = (check, canvas) => {
 // the frame's runs, the input ring, the touch ids and the pads, each over
 // a stand-in ring, canvas and navigator.
 const pageBoundsChecks = (check) => {
-  const kept = frameRuns([7, 0, 0, 1, -1, 0, 1, 256, 0, 1, 1, -1, 1, 1, 0, 0, 1, 4095, 2, 1, 4095, 1])
+  const kept = frameRuns([7, 0, 0, 1, -1, 0, 1, 256, 0, 1, 1, -1, 1, 1, 0, 0, 1, 16383, 2, 1, 16383, 1])
   // A count of 9999 over five words: a read past the end is counted, not
   // only answered undefined.
   let past = 0
@@ -813,14 +813,14 @@ const pageBoundsChecks = (check) => {
   })
   const short = frameRuns(shortRuns)
   check(
-    "gfx: nish/page/gfx's frameRuns keeps a run only with a texture 0 to 255, a first of 0 or above, a count above 0 and an end within 4096, and reads no word past its array",
+    "gfx: nish/page/gfx's frameRuns keeps a run only with a texture 0 to 255, a first of 0 or above, a count above 0 and an end within 16384, and reads no word past its array",
     JSON.stringify(kept) ===
       JSON.stringify({
         runs: [
           [0, 0, 1],
-          [1, 4095, 1],
+          [1, 16383, 1],
         ],
-        instances: 4096,
+        instances: 16384,
       }) &&
       JSON.stringify(short) === JSON.stringify({ runs: [[0, 0, 1]], instances: 1 }) &&
       past === 0,

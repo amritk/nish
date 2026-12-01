@@ -120,7 +120,7 @@ const GFX_TABLE_WORDS: i32 = 1032
 const GFX_INSTANCE_BYTES: i32 = 64
 // One frame's part of the instance ring: a record a sprite, then the
 // framebuffer's, (GFX_MAX_SPRITES + 1) * GFX_INSTANCE_BYTES.
-const GFX_PART_BYTES: i32 = 262208
+const GFX_PART_BYTES: i32 = 1048640
 // The camera uniform's floats: x, y, zoom and rotation, then the view's
 // width and height, padded to two vec4s.
 const GFX_CAMERA_FLOATS: i32 = 8
@@ -131,9 +131,9 @@ const GFX_CHUNK_RECORDS: i32 = 256
 // A chunk's floats: `GFX_CHUNK_RECORDS` times `GFX_INSTANCE_FLOATS`.
 const GFX_CHUNK_FLOATS: i32 = 4096
 // Where the ring's last part starts, in bytes.
-const GFX_RING_LAST_PART: i32 = 524416
+const GFX_RING_LAST_PART: i32 = 2097280
 // The chunks a part holds: `GFX_MAX_SPRITES` over `GFX_CHUNK_RECORDS`.
-const GFX_CHUNKS: i32 = 16
+const GFX_CHUNKS: i32 = 64
 // A sprite's quad: two triangles, six vertices, generated in the shader from
 // the vertex index. Typed constants, so `drawFrom` takes them as i32 under
 // `--number-mode f64` too.

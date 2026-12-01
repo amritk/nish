@@ -108,7 +108,7 @@ A `SpriteBatch` collects one frame's sprites and `end()` hands them to the
 GPU: one record a sprite, sorted by texture so each texture is one draw.
 `clear(r, g, b)` sets the frame's background, `rect(x, y, width, height, r,
 g, b, a)` draws a plain rectangle, and `draw(sprite)` draws a `Sprite`. A
-frame draws at most `GFX_MAX_SPRITES` (4096) sprites; `draw` and `rect`
+frame draws at most `GFX_MAX_SPRITES` (16384) sprites; `draw` and `rect`
 answer `false` for one past that, which is not drawn.
 
 A `Sprite` names its texture and the part of it to draw, and has a place
