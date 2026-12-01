@@ -632,8 +632,13 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * the slots; `nr_slots` +19, the wide cap; `nr_decode` +18, the set's split read before
  * the ring; `nish_net_ring_premake` +2. The budget is the next 256-byte boundary, leaving
  * 133.
+ * **13,588 bytes** on 2026-12-01 with clang 18.1.3 on linux-x64, 13,435 on `main` before,
+ * once a ring listener may accept from eight `SO_REUSEPORT` listeners of its port,
+ * `NET_LISTEN_RING_SPREAD` (NURING-57; 13,568 to 13,824): `nish_tcp_listen_flags` +122,
+ * the flag's check and the seven listeners bound and handed to the set; `nish_net_close`
+ * +31, which closes them with it. The budget is the next 256-byte boundary, leaving 236.
  */
-const NET_TEXT_BUDGET = 13568
+const NET_TEXT_BUDGET = 13824
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -946,8 +951,16 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * handed to the kernel and the sleep cut to `UR_DIRECT_BUSY_MS`; `nish_uring_wait` +5,
  * the count of events it hands out. The budget is the next 256-byte boundary, leaving
  * 230.
+ * **10,517 bytes** on 2026-12-01 with clang 18.1.3 on linux-x64, 10,124 on `main` before
+ * (NURING-56's close by tag had taken it from 10,010), once a set accepts from several
+ * listeners (NURING-57; 10,240 to 10,752): `ur_top_up` +185, `ACCEPT_DEPTH` on each
+ * listener, each new accept on the one with the fewest and tagged with its index, and the
+ * hand-off of a ring with no room once a listener has nothing in flight; `ur_service` +145,
+ * where the accept completion it inlines counts the accept back to its listener;
+ * `nish_uring_add_listener` 45; `nish_uring_open` +18, the first listener recorded. The
+ * budget is the next 256-byte boundary, leaving 235.
  */
-const RUNTIME_URING_TEXT_BUDGET = 10240
+const RUNTIME_URING_TEXT_BUDGET = 10752
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

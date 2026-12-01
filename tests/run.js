@@ -21378,6 +21378,7 @@ if (dealtHere("runtimeChecks")) {
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
+        ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
         ["nomem", "an accept that answers -ENOMEM pauses accepting and backs off, and the set accepts again after it (NURING-28)"],
         ["bound", "a full one-ring set of 8 slots serves 50 clients and drops none (the accept bound)"],
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
@@ -38860,7 +38861,7 @@ if (!only || "net_ring".includes(only)) {
     }
     // Answers false when it skipped. `mustRun` makes "rings refused" a
     // failure: the run it twins made rings on this kernel.
-    const ring = (name, sub, file, limit, count, mode, want, flags = [], suffix = "", mustRun = false) => {
+    const ring = (name, sub, file, limit, count, mode, want, flags = [], suffix = "", mustRun = false, env = {}) => {
       if (!(room >= limit)) {
         skip(`${name}: the hard descriptor limit here is ${hard.stdout.trim()}, under the ${limit} the check sets`)
         return false
@@ -38872,6 +38873,7 @@ if (!only || "net_ring".includes(only)) {
           : spawnSync(process.execPath, [client, b.exe, String(limit), String(count), mode], {
               encoding: "utf8",
               timeout: 180000,
+              env: { ...process.env, ...env },
             })
       if (!mustRun && r !== null && r.status === 2 && r.stdout.includes("rings refused: ")) {
         skip(`${name}: this kernel refuses io_uring (${r.stdout.trim().split("\n").pop()})`)
@@ -38892,6 +38894,22 @@ if (!only || "net_ring".includes(only)) {
       3000,
       "echo",
       "served 3000 connections with fewer than 64 descriptors\n"
+    )
+    // NET_LISTEN_RING_SPREAD (NURING-57): the same 3,000 connections through
+    // eight SO_REUSEPORT listeners of the port, each a queue the set accepts
+    // from, still in fewer than 64 descriptors.
+    ring(
+      "net_ring: a NET_LISTEN_RING_SPREAD listener accepts from its eight listeners and serves 3,000 connections with fewer than 64 descriptors (NURING-57)",
+      "net_ring_beyond_limit",
+      "echo.ts",
+      1024,
+      3000,
+      "echo",
+      "served 3000 connections with fewer than 64 descriptors\n",
+      [],
+      "",
+      false,
+      { NET_RING_SPREAD: "1" }
     )
     // The stats dump (runtime-net.c, NISH_URING_STATS): `echo.ts` again,
     // driven by a client written here, which reads the server's stderr. Once
