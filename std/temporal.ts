@@ -13,9 +13,11 @@
  *       return 0;
  *     };
  *
- * **Five types, each immutable.** `PlainDate`, `PlainTime` and `PlainDateTime`
+ * **Six types, each immutable.** `PlainDate`, `PlainTime` and `PlainDateTime`
  * are wall-clock values with no time zone; `Instant` is an exact point on the
- * UTC timeline; `Duration` is ten signed fields, `years` to `nanoseconds`.
+ * UTC timeline; `ZonedDateTime` is an instant in a time zone (`UTC`, a fixed
+ * offset, or an IANA zone read from `$TZDIR`, else `/usr/share/zoneinfo`);
+ * `Duration` is ten signed fields, `years` to `nanoseconds`.
  * Every method answers a new value. A field reads as Temporal's getter of the
  * same name does (`d.year`, `d.dayOfWeek`, `t.nanosecond`), and the string
  * forms are Temporal's byte for byte.
@@ -33,9 +35,9 @@
  * `RangeError:`. The `...OrNull` functions are this module's own: the same
  * parse, answering `null` instead.
  *
- * **What is not here yet** (`docs/wp64-temporal.md` §6): `ZonedDateTime` and
- * every time zone but UTC, `PlainYearMonth`, `PlainMonthDay`, the option
- * bags (`{ largestUnit: "year" }`, `with({ day: 1 })`, `round`, `total`),
+ * **What is not here yet** (`docs/wp64-temporal.md` §6): `PlainYearMonth`,
+ * `PlainMonthDay`, the option bags (`{ largestUnit: "year" }`,
+ * `{ disambiguation: "reject" }`, `with({ day: 1 })`, `round`, `total`),
  * calendars other than `iso8601`, `toLocaleString`, and `epochNanoseconds`,
  * which is a `bigint` in JavaScript. An `Instant` is any nanosecond in
  * Temporal's range of ±10^8 days from 1970, held as `i64` seconds and `i32`
@@ -46,6 +48,8 @@
  * importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
  */
 
+import { TzifZone } from "nish/temporal-tzif"
+import { tzifLoad, tzifPathFor } from "nish/temporal-tzif-load"
 import {
   addWrapping,
   asU8x16,
@@ -1046,10 +1050,10 @@ const temporalBalance = (span: TemporalSpan, largest: i32): Duration => {
 
 /** @internal One parse of a Temporal string; `ok` is false once anything is wrong. Not part of Temporal. */
 class TemporalReader {
-  /** The text being read. */
-  readonly text: string
   /** The offset's nanoseconds east of UTC, when `hasOffset`. */
   offsetNanos: i64
+  /** The text being read. */
+  readonly text: string
   /** The index of the next character. */
   at: i32
   /** The date's fields, when `hasDate`. */
@@ -1062,6 +1066,9 @@ class TemporalReader {
   second: i32
   /** The nanoseconds past `second`. */
   fraction: i32
+  /** Where the time zone annotation's name starts and ends in `text`, when `hasZone`. */
+  zoneStart: i32
+  zoneEnd: i32
   /** Whether the text has parsed so far. */
   ok: boolean
   /** Whether a date was read. */
@@ -1099,6 +1106,8 @@ class TemporalReader {
     this.hasOffset = false
     this.offsetNanos = 0
     this.hasZone = false
+    this.zoneStart = 0
+    this.zoneEnd = 0
     this.isoCalendar = true
   }
 
@@ -1345,13 +1354,15 @@ class TemporalReader {
       }
       if (eq >= end) {
         // A time zone: only first, only once, and spelled as the grammar's
-        // TimeZoneIdentifier. Whether the zone exists is not asked: no type
-        // here holds one.
+        // TimeZoneIdentifier. Whether the zone exists is asked only by
+        // `zonedDateTimeFrom`, the one reader that holds a zone.
         if (!first || !temporalIsTimeZoneName(this.text, start, end)) {
           this.ok = false
           return
         }
         this.hasZone = true
+        this.zoneStart = start
+        this.zoneEnd = end
       } else {
         const text: string = this.text
         if (!temporalIsAnnotationKey(text, start, eq) || !temporalIsAnnotationValue(text, eq + 1, end)) {
@@ -1864,6 +1875,19 @@ export class PlainDate {
       time.microsecond,
       time.nanosecond
     )
+  }
+
+  /**
+   * The first instant of this date in a time zone: midnight, or, where the
+   * zone skips midnight that day, the instant it skips it. Panics with a
+   * `RangeError` when `timeZoneId` names no zone.
+   *
+   * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
+   * @returns the moment
+   */
+  toZonedDateTime(timeZoneId: string): ZonedDateTime {
+    const zone: TemporalZone = temporalZoneOf(timeZoneId)
+    return new ZonedDateTime(temporalDayStart(zone, this.epochDay), 0, timeZoneId, zone)
   }
 }
 
@@ -2416,6 +2440,26 @@ export class PlainDateTime {
    */
   withPlainTime(time: PlainTime): PlainDateTime {
     return this.toPlainDate().toPlainDateTime(time)
+  }
+
+  /**
+   * This wall-clock time in a time zone, Temporal's `compatible` way: in a
+   * fold the earlier of the two instants, in a gap the time moved forward by
+   * the gap's length. Panics with a `RangeError` when `timeZoneId` names no
+   * zone.
+   *
+   * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
+   * @returns the moment
+   */
+  toZonedDateTime(timeZoneId: string): ZonedDateTime {
+    const zone: TemporalZone = temporalZoneOf(timeZoneId)
+    const local: i64 = temporalAdd(temporalMul(this.epochDay, 86400), this.nanoOfDay / TEMPORAL_NS_PER_SECOND)
+    return new ZonedDateTime(
+      temporalResolveLocal(zone, local, TEMPORAL_COMPATIBLE),
+      this.nanoOfDay % TEMPORAL_NS_PER_SECOND,
+      timeZoneId,
+      zone
+    )
   }
 
   /**
@@ -3365,6 +3409,17 @@ export class Instant {
   }
 
   /**
+   * This instant in a time zone. Panics with a `RangeError` when
+   * `timeZoneId` names no zone.
+   *
+   * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
+   * @returns the moment
+   */
+  toZonedDateTimeISO(timeZoneId: string): ZonedDateTime {
+    return new ZonedDateTime(this.epochSeconds, toI64(this.nanosecondOfSecond), timeZoneId)
+  }
+
+  /**
    * Whether `other` is the same instant.
    *
    * @param other the instant to compare with
@@ -3565,3 +3620,721 @@ export const nowInstant = (): Instant => {
     temporalFloorMod(ns, TEMPORAL_NS_PER_SECOND)
   )
 }
+
+// ---------------------------------------------------------------------------
+// ZonedDateTime: an instant in a time zone. A zone is UTC or a fixed offset,
+// which never touch the file system, or an IANA zone read from the zoneinfo
+// directory by `nish/temporal-tzif-load` (`$TZDIR`, else /usr/share/zoneinfo).
+// ---------------------------------------------------------------------------
+
+/** What an instant resolves to when a disambiguation of `reject` refuses: outside every range. */
+const TEMPORAL_NO_INSTANT: i64 = -9000000000000000
+
+/** Temporal's `disambiguation` choices for a wall-clock time a zone skips or repeats. */
+const TEMPORAL_COMPATIBLE: i32 = 0
+const TEMPORAL_EARLIER: i32 = 1
+const TEMPORAL_LATER: i32 = 2
+const TEMPORAL_REJECT: i32 = 3
+
+/** @internal A time zone: a fixed offset, or the rules of a TZif file. Not part of Temporal. */
+class TemporalZone {
+  /** The offset in seconds east of UTC, when `tzif` is `null`. */
+  readonly fixed: i64
+  /** The id as `timeZoneId` reports it: `UTC`, `±HH:MM`, or the IANA name, its case as on disk. */
+  readonly id: string
+  /** The zone's rules, or `null` for a fixed offset. */
+  readonly tzif: TzifZone | null
+
+  /**
+   * A zone.
+   *
+   * @param id the zone's id
+   * @param fixed the offset of a fixed zone, in seconds east
+   * @param tzif the rules of an IANA zone, or `null`
+   */
+  constructor(id: string, fixed: i64, tzif: TzifZone | null) {
+    this.id = id
+    this.fixed = fixed
+    this.tzif = tzif
+  }
+
+  /**
+   * The offset in effect at an instant.
+   *
+   * @param t seconds since the epoch
+   * @returns seconds east of UTC
+   */
+  offsetAt(t: i64): i64 {
+    const z: TzifZone | null = this.tzif
+    return z === null ? this.fixed : z.offsetAt(t)
+  }
+
+  /**
+   * The offsets a wall-clock time can stand for, in the order of their
+   * instants: none in a gap, two in a fold.
+   *
+   * @param local the wall-clock time as seconds since 1970-01-01T00:00 local
+   * @returns the offsets, seconds east
+   */
+  candidates(local: i64): i64[] {
+    const z: TzifZone | null = this.tzif
+    if (z === null) {
+      const one: i64[] = [this.fixed]
+      return one
+    }
+    return z.candidates(local)
+  }
+}
+
+/** Whether `a` and `b` are the same, ignoring the case of ASCII letters. */
+const temporalSameFolded = (a: string, b: string): boolean => {
+  if (a.length !== b.length) {
+    return false
+  }
+  for (let i: i32 = 0; i < toI32(a.length); i++) {
+    let x: i32 = temporalCharAt(a, i)
+    let y: i32 = temporalCharAt(b, i)
+    if (x >= 65 && x <= 90) {
+      x = x + 32
+    }
+    if (y >= 65 && y <= 90) {
+      y = y + 32
+    }
+    if (x !== y) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * The id as the zoneinfo directory spells it, each `/` component matched
+ * against its directory's entries ignoring case, or `null` when one has no
+ * match. Called only on an id `tzifPathFor` accepts, so no component is
+ * empty, `.` or `..`.
+ */
+const temporalZoneFolded = (id: string): string | null => {
+  const env: string | null = getenv("TZDIR")
+  const root: string = env === null || env.length === 0 ? "/usr/share/zoneinfo" : env
+  const found: string[] = []
+  let start: i32 = 0
+  const n: i32 = toI32(id.length)
+  for (let i: i32 = 0; i <= n; i++) {
+    if (i === n || temporalCharAt(id, i) === 47) {
+      if (!(start >= 0 && start <= id.length && i <= id.length)) {
+        return null
+      }
+      const part: string = id.substring(start, i)
+      const dir: string = found.length === 0 ? root : `${root}/${found.join("/")}`
+      const entries: string[] | null = readdirSync(dir)
+      if (entries === null) {
+        return null
+      }
+      let match: string | null = null
+      for (const e of entries) {
+        if (match === null && temporalSameFolded(e, part)) {
+          match = e
+        }
+      }
+      if (match === null) {
+        return null
+      }
+      found.push(match)
+      start = i + 1
+    }
+  }
+  const out: string = found.join("/")
+  return out
+}
+
+/**
+ * The zone an id names: `UTC` in any case, an offset `±HH`, `±HHMM` or
+ * `±HH:MM`, or an IANA name read from the zoneinfo directory, matched
+ * ignoring case when the exact name is not there. A link keeps the name it
+ * was asked by.
+ *
+ * @returns the zone, or `null` when the id is not one
+ */
+const temporalZoneFor = (id: string): TemporalZone | null => {
+  const n: i32 = toI32(id.length)
+  if (temporalRangeIs(id, 0, n, "utc")) {
+    return new TemporalZone("UTC", 0, null)
+  }
+  const first: i32 = temporalCharAt(id, 0)
+  if (first === 43 || first === 45) {
+    if (!temporalIsTimeZoneName(id, 0, n)) {
+      return null
+    }
+    const hours: i64 = toI64(temporalFastTwo(id, 1))
+    const minutes: i64 = n === 3 ? 0 : toI64(temporalFastTwo(id, n - 2))
+    const seconds: i64 = hours * 3600 + minutes * 60
+    const fixed: i64 = first === 45 ? 0 - seconds : seconds
+    const out: u8[] = new Array<u8>(8)
+    return new TemporalZone(temporalText(out, temporalPutOffset(out, 0, fixed, false)), fixed, null)
+  }
+  if (!temporalIsTimeZoneName(id, 0, n) || tzifPathFor(id) === null) {
+    return null
+  }
+  const exact: TzifZone | null = tzifLoad(id)
+  if (exact !== null) {
+    return new TemporalZone(id, 0, exact)
+  }
+  const folded: string | null = temporalZoneFolded(id)
+  if (folded === null) {
+    return null
+  }
+  const zone: TzifZone | null = tzifLoad(folded)
+  return zone === null ? null : new TemporalZone(folded, 0, zone)
+}
+
+/** `temporalZoneFor`, panicking with a `RangeError` on an id that is not a zone. */
+const temporalZoneOf = (id: string): TemporalZone => {
+  const zone: TemporalZone | null = temporalZoneFor(id)
+  if (zone === null) {
+    temporalRangeError(`ZonedDateTime: "${id}" is not a time zone`)
+    return new TemporalZone("UTC", 0, null)
+  }
+  return zone
+}
+
+/**
+ * `±HH:MM` for an offset of `seconds` east, with `:SS` when `withSeconds`
+ * and the seconds are not zero, written at `at`; `-00:00` is `+00:00`.
+ */
+const temporalPutOffset = (out: u8[], at: i32, seconds: i64, withSeconds: boolean): i32 => {
+  const m: i64 = seconds < 0 ? 0 - seconds : seconds
+  let i: i32 = temporalPutByte(out, at, seconds < 0 ? 45 : 43)
+  const hours: i32 = toI32((m / 3600) % 100)
+  const minutes: i32 = toI32((m / 60) % 60)
+  const secs: i32 = toI32(m % 60)
+  i = temporalPut2(out, i, hours)
+  i = temporalPutByte(out, i, 58)
+  i = temporalPut2(out, i, minutes)
+  if (withSeconds && secs !== 0) {
+    i = temporalPutByte(out, i, 58)
+    i = temporalPut2(out, i, secs)
+  }
+  return i
+}
+
+/** An offset in seconds rounded to the minute, halves away from zero, as `toString` writes it. */
+const temporalOffsetToMinute = (seconds: i64): i64 => {
+  const m: i64 = seconds < 0 ? 0 - seconds : seconds
+  const rounded: i64 = toI64((m + 30) / 60) * 60
+  return seconds < 0 ? 0 - rounded : rounded
+}
+
+/**
+ * The instant, in whole seconds, a wall-clock time stands for in `zone`:
+ * Temporal's DisambiguatePossibleEpochNanoseconds. In a fold `earlier` and
+ * `compatible` take the first, `later` the second; in a gap `earlier` moves
+ * back by the gap's length and `compatible` and `later` forward. `reject`
+ * answers `TEMPORAL_NO_INSTANT` for either.
+ *
+ * @param local the wall-clock time as seconds since 1970-01-01T00:00 local
+ */
+const temporalResolveLocal = (zone: TemporalZone, local: i64, disambiguation: i32): i64 => {
+  const found: i64[] = zone.candidates(local)
+  const n: i32 = toI32(found.length)
+  if (n === 1 || (n > 1 && disambiguation !== TEMPORAL_REJECT)) {
+    const o: i64 = disambiguation === TEMPORAL_LATER ? found[n - 1] : found[0]
+    return temporalSub(local, o)
+  }
+  if (n > 1 || disambiguation === TEMPORAL_REJECT) {
+    return TEMPORAL_NO_INSTANT
+  }
+  const before: i64 = zone.offsetAt(temporalSub(local, TEMPORAL_SECONDS_PER_DAY))
+  const after: i64 = zone.offsetAt(temporalAdd(local, TEMPORAL_SECONDS_PER_DAY))
+  const gap: i64 = temporalSub(after, before)
+  if (disambiguation === TEMPORAL_EARLIER) {
+    const moved: i64 = temporalSub(local, gap)
+    const back: i64[] = zone.candidates(moved)
+    return back.length === 0 ? TEMPORAL_NO_INSTANT : temporalSub(moved, back[0])
+  }
+  const moved: i64 = temporalAdd(local, gap)
+  const forward: i64[] = zone.candidates(moved)
+  const k: i32 = toI32(forward.length)
+  return k === 0 ? TEMPORAL_NO_INSTANT : temporalSub(moved, forward[k - 1])
+}
+
+/**
+ * The instant, in whole seconds, the day `epochDay` starts at in `zone`:
+ * midnight's first instant, or, when the zone skips midnight, the transition
+ * that skips it (Temporal's GetStartOfDay).
+ */
+const temporalDayStart = (zone: TemporalZone, epochDay: i64): i64 => {
+  const local: i64 = temporalMul(epochDay, 86400)
+  const found: i64[] = zone.candidates(local)
+  if (found.length > 0) {
+    return temporalSub(local, found[0])
+  }
+  const z: TzifZone | null = zone.tzif
+  return z === null ? local : z.nextTransition(temporalSub(local, TEMPORAL_SECONDS_PER_DAY))
+}
+
+/**
+ * A moment in a time zone: `Temporal.ZonedDateTime` in the ISO 8601
+ * calendar. The zone is `UTC`, a fixed offset such as `+05:30`, or an IANA
+ * name such as `America/New_York` read from the zoneinfo directory
+ * (`$TZDIR`, else `/usr/share/zoneinfo`); an IANA zone does not build for
+ * `wasm32`. Every field is Temporal's getter of the same name.
+ */
+export class ZonedDateTime {
+  /** The zone's id: `UTC`, `±HH:MM`, or an IANA name such as `America/New_York`. */
+  readonly timeZoneId: string
+  /** The offset from UTC in effect, as `+05:30`, with `:SS` when it has seconds. */
+  readonly offset: string
+  /** The offset from UTC in effect, in nanoseconds east. */
+  readonly offsetNanoseconds: i64
+  /** Milliseconds since 1970-01-01T00:00:00Z, rounded toward negative infinity. */
+  readonly epochMilliseconds: f64
+  /** How many hours the day of this moment lasts in its zone: 24, or 23 or 25 across a change, or a fraction. */
+  readonly hoursInDay: f64
+  /** @internal Whole seconds since the epoch, rounded down; not part of Temporal. */
+  readonly epochSeconds: i64
+  /** @internal The nanoseconds past `epochSeconds`, 0 to 999,999,999; not part of Temporal. */
+  readonly nanosecondOfSecond: i32
+  /** @internal The wall-clock days since 1970-01-01; not part of Temporal. */
+  readonly epochDay: i64
+  /** @internal Wall-clock nanoseconds since midnight; not part of Temporal. */
+  readonly nanoOfDay: i64
+  /** The month as Temporal codes it: `M01` to `M12`. */
+  readonly monthCode: string
+  /** The calendar, always `iso8601`. */
+  readonly calendarId: string
+  /** The year. */
+  readonly year: i32
+  /** The month, 1 to 12. */
+  readonly month: i32
+  /** The day of the month, from 1. */
+  readonly day: i32
+  /** The weekday, 1 for Monday to 7 for Sunday. */
+  readonly dayOfWeek: i32
+  /** The day of the year, 1 for 1 January. */
+  readonly dayOfYear: i32
+  /** The ISO week number, 1 to 53. */
+  readonly weekOfYear: i32
+  /** The year the ISO week belongs to. */
+  readonly yearOfWeek: i32
+  /** Days in a week: 7. */
+  readonly daysInWeek: i32
+  /** Days in this date's month. */
+  readonly daysInMonth: i32
+  /** Days in this date's year: 365 or 366. */
+  readonly daysInYear: i32
+  /** Months in a year: 12. */
+  readonly monthsInYear: i32
+  /** The hour, 0 to 23. */
+  readonly hour: i32
+  /** The minute, 0 to 59. */
+  readonly minute: i32
+  /** The second, 0 to 59. */
+  readonly second: i32
+  /** The millisecond, 0 to 999. */
+  readonly millisecond: i32
+  /** The microsecond, 0 to 999. */
+  readonly microsecond: i32
+  /** The nanosecond, 0 to 999. */
+  readonly nanosecond: i32
+  /** Whether this date's year is a leap year. */
+  readonly inLeapYear: boolean
+  /** @internal The zone; not part of Temporal. */
+  readonly zone: TemporalZone
+
+  /**
+   * The moment `epochSeconds` seconds and `nanoseconds` nanoseconds after the
+   * epoch, in the zone `timeZoneId`. This is this module's constructor, not
+   * Temporal's, whose `new Temporal.ZonedDateTime(epochNanoseconds, id)`
+   * takes a `bigint`. Panics with a `RangeError` outside ±10^8 days of the
+   * epoch, or on an id that is not a zone.
+   *
+   * @param epochSeconds whole seconds since the epoch
+   * @param nanoseconds nanoseconds to add, of any sign below 2^53
+   * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
+   * @param zone @internal the zone already read for `timeZoneId`, or `null` to read it
+   */
+  constructor(epochSeconds: i64, nanoseconds: i64, timeZoneId: string, zone: TemporalZone | null = null) {
+    let seconds: i64 = epochSeconds
+    let nanos: i64 = nanoseconds
+    if (nanos < 0 || nanos >= TEMPORAL_NS_PER_SECOND) {
+      seconds = temporalAdd(seconds, temporalFloorDiv(nanos, TEMPORAL_NS_PER_SECOND))
+      nanos = temporalFloorMod(nanos, TEMPORAL_NS_PER_SECOND)
+    }
+    if (!temporalInstantInRange(seconds, nanos)) {
+      temporalRangeError("ZonedDateTime: the instant is outside Temporal's range")
+      seconds = 0
+    }
+    const z: TemporalZone = zone === null ? temporalZoneOf(timeZoneId) : zone
+    const offset: i64 = z.offsetAt(seconds)
+    const local: i64 = temporalAdd(seconds, offset)
+    const epochDay: i64 = temporalFloorDiv(local, TEMPORAL_SECONDS_PER_DAY)
+    const secondOfDay: i64 = temporalFloorMod(local, TEMPORAL_SECONDS_PER_DAY)
+    const date: PlainDate = temporalDateOfEpochDay(epochDay)
+    const out: u8[] = new Array<u8>(16)
+    this.zone = z
+    this.timeZoneId = z.id
+    this.offset = temporalText(out, temporalPutOffset(out, 0, offset, true))
+    this.offsetNanoseconds = temporalMul(offset, 1000000) * 1000
+    this.epochSeconds = seconds
+    this.nanosecondOfSecond = toI32(nanos)
+    this.epochMilliseconds = toF64(seconds) * 1000 + toF64(nanos / 1000000)
+    this.epochDay = epochDay
+    this.nanoOfDay = secondOfDay * 1000000000 + nanos
+    this.year = date.year
+    this.month = date.month
+    this.day = date.day
+    this.monthCode = date.monthCode
+    this.calendarId = date.calendarId
+    this.dayOfWeek = date.dayOfWeek
+    this.dayOfYear = date.dayOfYear
+    this.weekOfYear = date.weekOfYear
+    this.yearOfWeek = date.yearOfWeek
+    this.daysInWeek = date.daysInWeek
+    this.daysInMonth = date.daysInMonth
+    this.daysInYear = date.daysInYear
+    this.monthsInYear = date.monthsInYear
+    this.inLeapYear = date.inLeapYear
+    const minutes: i64 = toI64(secondOfDay / 60)
+    this.hour = toI32(minutes / 60)
+    this.minute = toI32(minutes % 60)
+    this.second = toI32(secondOfDay % 60)
+    const sub: i32 = toI32(nanos)
+    this.millisecond = toI32(sub / 1000000)
+    this.microsecond = toI32(sub / 1000) % 1000
+    this.nanosecond = sub % 1000
+    if (z.tzif === null) {
+      this.hoursInDay = 24
+    } else {
+      const start: i64 = temporalDayStart(z, epochDay)
+      const end: i64 = temporalDayStart(z, temporalAdd(epochDay, 1))
+      this.hoursInDay = toF64(temporalSub(end, start)) / 3600
+    }
+  }
+
+  /**
+   * The moment as Temporal writes it: the wall-clock date-time, the offset
+   * rounded to the minute, and the zone, as
+   * `2024-03-10T03:00:00-04:00[America/New_York]`.
+   *
+   * @returns the RFC 9557 form
+   */
+  toString(): string {
+    return `${this.toPlainDateTime().toString()}${temporalOffsetText(temporalOffsetToMinute(toI64(this.offsetNanoseconds / 1000000000)))}[${this.timeZoneId}]`
+  }
+
+  /**
+   * The same string as `toString`.
+   *
+   * @returns the RFC 9557 form
+   */
+  toJSON(): string {
+    return this.toString()
+  }
+
+  /**
+   * Whether `other` is the same instant in a zone of the same id.
+   *
+   * @param other the moment to compare with
+   * @returns whether the two are equal
+   */
+  equals(other: ZonedDateTime): boolean {
+    return (
+      this.epochSeconds === other.epochSeconds &&
+      this.nanosecondOfSecond === other.nanosecondOfSecond &&
+      this.timeZoneId === other.timeZoneId
+    )
+  }
+
+  /**
+   * This moment moved by `duration`: the years, months, weeks and days move
+   * the wall-clock date, with the day constrained to the new month, and the
+   * time is found again in the zone (a skipped time moves forward by the
+   * gap, a repeated one takes the earlier); then the hours and smaller units
+   * move the exact time. Panics with a `RangeError` outside Temporal's range.
+   *
+   * @param duration how far to move
+   * @returns the new moment
+   */
+  add(duration: Duration): ZonedDateTime {
+    let seconds: i64 = this.epochSeconds
+    if (duration.years !== 0 || duration.months !== 0 || duration.weeks !== 0 || duration.days !== 0) {
+      const epochDay: i64 = temporalAddToDate(
+        this.year,
+        this.month,
+        this.day,
+        this.epochDay,
+        duration.years,
+        duration.months,
+        temporalAdd(temporalMul(duration.weeks, 7), duration.days)
+      )
+      const local: i64 = temporalAdd(temporalMul(epochDay, 86400), toI64(this.nanoOfDay / TEMPORAL_NS_PER_SECOND))
+      seconds = temporalResolveLocal(this.zone, local, TEMPORAL_COMPATIBLE)
+    }
+    const span: TemporalSpan = temporalSpanOfDuration(duration, false)
+    return new ZonedDateTime(
+      temporalAdd(seconds, span.seconds),
+      toI64(this.nanosecondOfSecond) + toI64(span.nanos),
+      this.timeZoneId,
+      this.zone
+    )
+  }
+
+  /**
+   * This moment moved back by `duration`: `add` of its negation.
+   *
+   * @param duration how far to move back
+   * @returns the new moment
+   */
+  subtract(duration: Duration): ZonedDateTime {
+    return this.add(duration.negated())
+  }
+
+  /**
+   * The exact time from this moment to `other` in hours and smaller units
+   * (Temporal's default `largestUnit: "hour"`), every field with one sign.
+   *
+   * @param other the later moment
+   * @returns the difference
+   */
+  until(other: ZonedDateTime): Duration {
+    return temporalBalance(temporalZonedSpan(this, other), TEMPORAL_UNIT_HOUR)
+  }
+
+  /**
+   * The exact time from `other` to this moment: `other.until(this)`.
+   *
+   * @param other the earlier moment
+   * @returns the difference
+   */
+  since(other: ZonedDateTime): Duration {
+    return temporalBalance(temporalZonedSpan(other, this), TEMPORAL_UNIT_HOUR)
+  }
+
+  /**
+   * The same instant in another zone. Panics with a `RangeError` on an id
+   * that is not a zone.
+   *
+   * @param timeZoneId `UTC`, an offset such as `+05:30`, or an IANA name
+   * @returns the moment in that zone
+   */
+  withTimeZone(timeZoneId: string): ZonedDateTime {
+    return new ZonedDateTime(this.epochSeconds, toI64(this.nanosecondOfSecond), timeZoneId)
+  }
+
+  /**
+   * The first instant of this moment's day in its zone: midnight, or, when
+   * the zone skips midnight that day, the instant it skips it.
+   *
+   * @returns the start of the day
+   */
+  startOfDay(): ZonedDateTime {
+    return new ZonedDateTime(temporalDayStart(this.zone, this.epochDay), 0, this.timeZoneId, this.zone)
+  }
+
+  /**
+   * The next or the previous instant the zone's offset changes, strictly
+   * after or before this one. Panics with a `RangeError` on another
+   * direction.
+   *
+   * @param direction `next` or `previous`
+   * @returns the transition, or `null` for a fixed offset or when there is none
+   */
+  getTimeZoneTransition(direction: string): ZonedDateTime | null {
+    const next: boolean = direction === "next"
+    if (!next && direction !== "previous") {
+      temporalRangeError(`ZonedDateTime: "${direction}" is not a direction`)
+      return null
+    }
+    const z: TzifZone | null = this.zone.tzif
+    if (z === null) {
+      return null
+    }
+    let when: i64 = 0
+    if (next) {
+      when = z.nextTransition(this.epochSeconds)
+      if (when <= this.epochSeconds) {
+        return null
+      }
+    } else {
+      const from: i64 = this.nanosecondOfSecond > 0 ? this.epochSeconds : temporalSub(this.epochSeconds, 1)
+      when = z.previousTransition(from)
+      if (!z.changesAt(when) || when < TEMPORAL_MIN_EPOCH_SECOND) {
+        return null
+      }
+    }
+    return new ZonedDateTime(when, 0, this.timeZoneId, this.zone)
+  }
+
+  /**
+   * The instant, without its zone.
+   *
+   * @returns the instant
+   */
+  toInstant(): Instant {
+    return new Instant(this.epochSeconds, toI64(this.nanosecondOfSecond))
+  }
+
+  /**
+   * The wall-clock date.
+   *
+   * @returns the date
+   */
+  toPlainDate(): PlainDate {
+    return new PlainDate(this.year, this.month, this.day)
+  }
+
+  /**
+   * The wall-clock time.
+   *
+   * @returns the time
+   */
+  toPlainTime(): PlainTime {
+    return new PlainTime(
+      this.hour,
+      this.minute,
+      this.second,
+      this.millisecond,
+      this.microsecond,
+      this.nanosecond
+    )
+  }
+
+  /**
+   * The wall-clock date and time.
+   *
+   * @returns the date-time
+   */
+  toPlainDateTime(): PlainDateTime {
+    return new PlainDateTime(
+      this.year,
+      this.month,
+      this.day,
+      this.hour,
+      this.minute,
+      this.second,
+      this.millisecond,
+      this.microsecond,
+      this.nanosecond
+    )
+  }
+}
+
+/** `±HH:MM` (with `:SS` when it has seconds) for an offset of `seconds` east. */
+const temporalOffsetText = (seconds: i64): string => {
+  const out: u8[] = new Array<u8>(16)
+  return temporalText(out, temporalPutOffset(out, 0, seconds, true))
+}
+
+/** The span from `a` to `b`. */
+const temporalZonedSpan = (a: ZonedDateTime, b: ZonedDateTime): TemporalSpan =>
+  new TemporalSpan(
+    temporalSub(b.epochSeconds, a.epochSeconds),
+    toI64(b.nanosecondOfSecond) - toI64(a.nanosecondOfSecond)
+  )
+
+/**
+ * The instant, in whole seconds, the reader's wall-clock time stands for:
+ * the exact instant for `Z`, the candidate the numeric offset names (to the
+ * minute when the string's offset is whole minutes), the start of the day
+ * for a date alone, and `compatible` with neither. `TEMPORAL_NO_INSTANT`
+ * when the offset is not one the zone has there.
+ */
+const temporalResolveRead = (r: TemporalReader, zone: TemporalZone, epochDay: i64): i64 => {
+  if (!r.hasTime) {
+    return temporalDayStart(zone, epochDay)
+  }
+  const local: i64 = temporalAdd(
+    temporalMul(epochDay, 86400),
+    toI64(r.hour) * 3600 + toI64(r.minute) * 60 + toI64(r.second)
+  )
+  if (r.utc) {
+    return local
+  }
+  if (!r.hasOffset) {
+    return temporalResolveLocal(zone, local, TEMPORAL_COMPATIBLE)
+  }
+  const wholeMinutes: boolean = r.offsetNanos % 60000000000 === 0
+  for (const o of zone.candidates(local)) {
+    const exact: boolean = temporalMul(o, 1000000) * 1000 === r.offsetNanos
+    const rounded: boolean = wholeMinutes && temporalMul(temporalOffsetToMinute(o), 1000000) * 1000 === r.offsetNanos
+    if (exact || rounded) {
+      return temporalSub(local, o)
+    }
+  }
+  return TEMPORAL_NO_INSTANT
+}
+
+/**
+ * `Temporal.ZonedDateTime.from(text)` with its default options: the moment
+ * an RFC 9557 string names. It must carry a bracketed zone; a numeric offset
+ * must be one the zone has at that wall-clock time (`offset: "reject"`), a
+ * `Z` names the exact instant, and with neither a skipped time moves forward
+ * by the gap and a repeated one takes the earlier (`disambiguation:
+ * "compatible"`). A date alone is the start of that day. Panics with a
+ * `RangeError` on anything else.
+ *
+ * @param text such as `2024-03-10T02:30:00[America/New_York]`
+ * @returns the moment
+ */
+export const zonedDateTimeFrom = (text: string): ZonedDateTime => {
+  const z: ZonedDateTime | null = zonedDateTimeFromOrNull(text)
+  if (z === null) {
+    temporalRangeError(`ZonedDateTime: cannot parse "${text}"`)
+    return new ZonedDateTime(0, 0, "UTC")
+  }
+  return z
+}
+
+/**
+ * `zonedDateTimeFrom`, answering `null` instead of panicking on a string it
+ * refuses. Not part of Temporal.
+ *
+ * @param text the string to parse
+ * @returns the moment, or `null`
+ */
+export const zonedDateTimeFromOrNull = (text: string): ZonedDateTime | null => {
+  const r: TemporalReader = temporalReadDateTime(text)
+  if (!r.ok || !r.hasZone || !r.isoCalendar || !temporalReadInRange(r, false)) {
+    return null
+  }
+  const zone: TemporalZone | null = temporalZoneFor(text.substring(r.zoneStart, r.zoneEnd))
+  if (zone === null) {
+    return null
+  }
+  const seconds: i64 = temporalResolveRead(r, zone, temporalEpochDay(r.year, r.month, r.day))
+  const nanos: i64 = r.hasTime ? toI64(r.fraction) : 0
+  const offsetNanos: i64 = r.utc ? 0 : r.hasOffset ? r.offsetNanos : 0
+  const exact: i64 = temporalSub(nanos, temporalFloorMod(offsetNanos, TEMPORAL_NS_PER_SECOND))
+  const exactSeconds: i64 = temporalAdd(seconds, temporalFloorDiv(exact, TEMPORAL_NS_PER_SECOND))
+  const exactNanos: i64 = temporalFloorMod(exact, TEMPORAL_NS_PER_SECOND)
+  if (seconds === TEMPORAL_NO_INSTANT || !temporalInstantInRange(exactSeconds, exactNanos)) {
+    return null
+  }
+  return new ZonedDateTime(exactSeconds, exactNanos, zone.id, zone)
+}
+
+/**
+ * `zonedDateTimeFrom` as a `Result`: the moment, or the reason it was
+ * refused. Not part of Temporal.
+ *
+ * @param text the string to parse
+ * @returns the moment, or the error
+ */
+export const tryZonedDateTimeFrom = (text: string): Result<ZonedDateTime, string> => {
+  const z: ZonedDateTime | null = zonedDateTimeFromOrNull(text)
+  if (z === null) {
+    return Err(`ZonedDateTime: cannot parse "${text}"`)
+  }
+  return Ok(z)
+}
+
+/**
+ * `Temporal.ZonedDateTime.compare(a, b)`: -1, 0 or 1 as `a`'s instant is
+ * before, the same as, or after `b`'s; the zones are not compared.
+ *
+ * @param a the first moment
+ * @param b the second moment
+ * @returns the order of the two
+ */
+export const zonedDateTimeCompare = (a: ZonedDateTime, b: ZonedDateTime): i32 =>
+  temporalZonedSpan(b, a).sign()
