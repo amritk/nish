@@ -28,9 +28,14 @@ reaches only a file under the zoneinfo directory. Three findings fixed (TZ-1, TZ
 | `std/temporal-tzif-load.ts` | `tzifLoad`, `tzifPathFor`, `tzifLoadIdByte`, `tzifLoadCharAt` |
 | `std/temporal-tzif.ts` | `tzifParse`; `TzifZone`: `countUpTo`, `offsetAt`, `changesAt`, `nextTransition`, `previousTransition`, `candidates`; the header and block readers `tzifReadHeader`, `tzifVersion`, `tzifCountAt`, `tzifReadData`, `tzifByte`, `tzifBe32`, `tzifBeI32`, `tzifBeI64`, `tzifTime`; the footer grammar `tzifParseRule`, `tzifReadRuleDate`, `tzifReadOffset`, `tzifReadClock`, `tzifReadNumber`, `tzifReadName`, `tzifSkipName`, `tzifReadMinus`, `tzifAtClock`, `tzifPeek`, `tzifStep`; the rule's arithmetic `tzifRuleIsDst`, `tzifRuleOffset`, `tzifRuleChange`, `tzifRuleStart`, `tzifRuleEnd`, `tzifRuleInstant`, `tzifRuleDay`, `tzifDayOfInstant`, `tzifYearOfDay`, `tzifDayOfMonth`, `tzifDayCore`, `tzifMonthDays`, `tzifIsLeap`, `tzifClamp`, `tzifAdd`, `tzifSub`, `tzifAt`, `tzifCount`, `tzifCountUpTo`, `tzifIsAlpha`, `tzifIsDigit` |
 
-Out of scope: `readFileBytesSync` (the C runtime's file read, covered by
-[runtime.md](runtime.md)) and `std/temporal.ts`, which does not read zone
-files.
+| `std/temporal.ts` (WP64 S3b) | where a zone id reaches the loader: `temporalZoneFor`, `temporalZoneFolded`, `temporalZoneOf`, and the public routes that call them, `zonedDateTimeFrom`, `zonedDateTimeFromOrNull`, `tryZonedDateTimeFrom`, the `ZonedDateTime` constructor, `ZonedDateTime.withTimeZone`, `PlainDate.toZonedDateTime`, `PlainDateTime.toZonedDateTime` and `Instant.toZonedDateTimeISO` |
+
+Out of scope: `readFileBytesSync` and `readdirSync` (the C runtime's file
+and directory reads, covered by [runtime.md](runtime.md)), and the rest of
+`std/temporal.ts`, which reads no file and no environment. The
+`ZonedDateTime` arithmetic is in scope only where it is a zone lookup
+(`TzifZone.offsetAt`, `candidates` and the transitions, above): a value
+holds its zone, so nothing after the parse reads a file.
 
 ## Threat model
 
@@ -82,6 +87,10 @@ builds giving the same answers (`tests/link/std_temporal_tzif/regen.mjs` writes
 | A rule date is `J` 1 to 365, 0 to 365, or `M` month 1 to 12, week 1 to 5, weekday 0 to 6; its time is 0 to 24 hours in version 2 and -167 to 167 in version 3 and later. | `:482`, `:426` | `edited footer Julian day 0`, `edited footer Julian day 366`, `edited footer zero-based day 365`, `edited footer zero-based day 366`, `edited footer month 0`, `edited footer month 13`, `edited footer month 13 week 5`, `edited footer week 0`, `edited footer week 6`, `edited footer weekday 7`, `edited footer month of three digits` (and `month 03`, accepted), `edited footer week of two digits`, `edited footer weekday of two digits`, `edited footer no weekday`, `edited footer Julian day of four digits` (and `Julian day 060`, accepted), `edited footer zero-based day of four digits` (and `zero-based day 059`, accepted), `edited footer version 2 rule hour 25`, `edited footer version 3 rule hour 25`, `edited footer version 3 rule hour 168` (and `hour 167`, accepted), `edited footer version 2 rule hour -1`, `edited footer version 3 rule hour -1` |
 | A zone id names a file under the zoneinfo directory only: it is 1 to 255 bytes of `A-Z a-z 0-9 _ + - . /`, neither starts nor ends with `/`, and has no empty, `.` or `..` component. | `std/temporal-tzif-load.ts:49` | the 31 `path […]` lines (`path [.a]: ok` and `path [America/.a]: ok` among them, so a component that only starts with `.` is not taken for `.` or `..`), among them `path [../etc/passwd]: refused`, `path [America/../../etc/passwd]: refused` and `path [/etc/passwd]: refused`, `load ../etc/passwd: null` and `load ../zoneinfo/UTC: null`; the directory's own `UTC` loads (`load UTC: a zone, offset 0`) |
 | No transition answers past Temporal's range: `nextTransition` stops at the first one after it. | `:690` | `past the range: next after 8640000000000 = 8640000000000, after 8639999999999 = 8640000000000` |
+| A zone id a `ZonedDateTime` string or call names reaches `tzifLoad` only once `temporalIsTimeZoneName` and `tzifPathFor` accept it, and a refused or missing id is a `RangeError` (or `null`, or an `Err`), never a zone. `UTC` and an offset build no path. | `std/temporal.ts:3758` (`temporalZoneFor`) | "link/std_temporal_zoned: exits with 0 and stdout matches expected.out" and "link/std_temporal_zoned: with TZDIR at the vendored zoneinfo/, the program prints expected.out": `zdt\|2024-01-15T12:30:00[../etc/passwd] => RangeError`, `[Not/A_Zone]`, `[America/New_York` (unclosed), `[+05:30:10]` and `[]` each `=> RangeError` |
+| An id the directory lacks in that case is matched one `/` component at a time against the entries of the directory already matched, and answers the directory's spelling, so the folded lookup reads only directories under the zoneinfo directory. | `std/temporal.ts:3716` (`temporalZoneFolded`) | the same checks: `zdt\|2024-01-15T12:30:00[america/new_york] => …[America/New_York]` |
+| A program that reaches `ZonedDateTime` does not build for wasm32, where no zoneinfo directory is read; one that names no zone still does. | the `getenv` and `readFileBytesSync` imports | "link/std_temporal_zoned: a program that reaches ZonedDateTime is refused for wasm32, naming getenv" and "link/std_temporal_zoned: a nish/temporal program that names no zone builds for wasm32" |
+| The vendored zone files the zoned checks read are `zic`'s build of `zones.zi`, unchanged. | `tests/link/std_temporal_zoned/regen.mjs` | "link/std_temporal_zoned: regen.mjs --check rebuilds zoneinfo/ from zones.zi byte for byte" |
 | The module holds no panic site. | the whole file | "std-panics: no std/ module gains its first panic site" and "std-panics: under --link, no std/ module gains its first panic site" |
 | A parsed zone keeps its promises: every offset is in range, `nextTransition` and `previousTransition` answer the nearest instant where the offset changes, and `candidates` answers at most one more offset than the zone has transitions in `[local - 93600, local + 93600]`, each `o` with `offsetAt(local - o) === o`, at strictly rising instants `local - o`. | `:657`–`:744` | the `tzif` fuzz target's checks (below), replayed by "fuzz: tzif builds and replays its corpus and regressions without a crash"; on the fixtures, the link case's transition lines against zdump |
 
@@ -130,6 +139,20 @@ lost.
 removal in the link case: a file they refuse is refused again by the reads
 that follow (the version 1 end check, the second header, the footer). They
 stay, so no read depends on those later checks.
+
+**Untested: `temporalZoneFor`'s own path check.** The
+`tzifPathFor(id) === null` refusal in `temporalZoneFor` is defense in depth:
+`tzifLoad` refuses the same ids, so `[../etc/passwd]` stays a `RangeError`
+when it is removed. What it guards is `temporalZoneFolded`, which lists a
+directory per component; no check removes it and shows a `..` component
+reaching `readdirSync`.
+
+**Untested: zone loading cost (WP64 S3b).** Nothing caches a zone: every
+string or call that names an IANA id opens, reads and parses its TZif file
+again, and an id not spelled as the directory spells it also lists one
+directory per component. A program that parses attacker-chosen zoned
+strings pays a file read per string; `bench/temporal.ts`'s
+`parse-zoned-named` measures it, and no check fails when it grows.
 
 **Untested: an empty `$TZDIR`.** `tzifPathFor` takes an empty `TZDIR` as
 unset (`std/temporal-tzif-load.ts:73`); the link case runs with `TZDIR`
