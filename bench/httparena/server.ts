@@ -14,7 +14,7 @@ import { JsonLimits } from "nish/json-tokenizer"
 import { HANDLER_ABSENT } from "nish/net/handler"
 import { HTTP_CODING_GZIP, HTTP_OFFER_GZIP, HttpCompressor, httpAcceptEncoding } from "nish/net/http-compress"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
-import { H1_AGAIN, Http1Config } from "nish/net/http1-server"
+import { H1_AGAIN, H1_CLOSED, Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import {
   PreforkConfig,
@@ -48,6 +48,10 @@ const WS: i32 = 8
 const REQUESTS: i32 = 65536
 /** The most payload one echoed WebSocket frame carries: a quarter of the default 64 KiB output. */
 const WS_FRAGMENT: i32 = 16384
+/** `ArenaHeld.ms` for a `/ws` upgrade put off by a full output, not a delay. */
+const UPGRADE_RETRY: i32 = -1
+/** How long a put-off upgrade waits before it is retried, in milliseconds. */
+const UPGRADE_RETRY_MS: i32 = 1
 
 /** `tcpListenFlags` bits: 1 is `SO_REUSEPORT`, 2 `TCP_NODELAY`. Prefork adds 4, steering by CPU, to pinned workers itself. */
 const REUSEPORT: i32 = 1
@@ -170,7 +174,10 @@ export const arenaDataset = (text: string): ArenaDataset => {
   return out
 }
 
-/** A `/delay/{ms}` request held until its `monotonicNanos` deadline. */
+/**
+ * A `/delay/{ms}` request held until its `monotonicNanos` deadline, or, with
+ * `ms` `UPGRADE_RETRY`, a `/ws` upgrade the full output put off until then.
+ */
 class ArenaHeld {
   r: HttpServerRequest
   due: i64
@@ -236,6 +243,9 @@ export class ArenaServer {
   octetsType: u8[]
   jsonNames: u8[][]
   jsonValues: u8[][]
+  /** The field a 426 answer names the version with, beside `wsVersionValues`. */
+  wsVersionNames: u8[][]
+  wsVersionValues: u8[][]
   okBody: u8[]
   /** How much of the message each WebSocket holds has gone back, by request index; 0 between messages. */
   wsSent: i32[]
@@ -300,6 +310,8 @@ export class ArenaServer {
     this.octetsType = arenaBytes("application/octet-stream")
     this.jsonNames = [arenaBytes("content-type")]
     this.jsonValues = [arenaBytes("application/json")]
+    this.wsVersionNames = [arenaBytes("sec-websocket-version")]
+    this.wsVersionValues = [arenaBytes("13")]
     this.okBody = arenaBytes("ok")
     this.wsSent = new Array<i32>(REQUESTS)
     this.db.attach(this.h)
@@ -350,7 +362,7 @@ export class ArenaServer {
     return true
   }
 
-  /** Answers every held delay whose deadline has passed, with its `ms`. */
+  /** Answers every held delay whose deadline has passed, with its `ms`, and retries every put-off upgrade due. */
   release(now: i64): void {
     let k: i32 = 0
     while (k < toI32(this.held.length)) {
@@ -358,7 +370,11 @@ export class ArenaServer {
       if (d.due <= now) {
         this.held[k] = this.held[toI32(this.held.length) - 1]
         this.held.pop()
-        this.sendNumber(d.r, toI64(d.ms))
+        if (d.ms === UPGRADE_RETRY) {
+          this.upgrade(d.r)
+        } else {
+          this.sendNumber(d.r, toI64(d.ms))
+        }
       } else {
         k++
       }
@@ -443,14 +459,38 @@ export class ArenaServer {
         this.answered += 1
         break
       case WS:
-        // A GET with no upgrade, or one the façade cannot take (h2c's), answers 400.
-        if (this.h.acceptWebSocket(r, "") !== 0) {
-          this.badRequest(r)
-        }
+        this.upgrade(r)
         break
       default:
         this.h.refuse(r)
     }
+  }
+
+  /**
+   * Upgrades `/ws`. A full output puts the upgrade off by `UPGRADE_RETRY_MS`,
+   * as a held request, and does not answer it. A wrong `Sec-WebSocket-Version`
+   * answers 426 naming 13, as RFC 6455 4.4 asks; a GET with no upgrade, or one
+   * the façade cannot take (h2c's), answers 400.
+   */
+  upgrade(r: HttpServerRequest): void {
+    const result: i32 = this.h.acceptWebSocket(r, "")
+    if (result === 0) {
+      return
+    }
+    if (result === H1_AGAIN) {
+      this.held.push(new ArenaHeld(r, monotonicNanos() + toI64(UPGRADE_RETRY_MS) * 1000000, UPGRADE_RETRY))
+      return
+    }
+    if (
+      result !== H1_CLOSED &&
+      r.header("sec-websocket-version") >= 0 &&
+      !r.headerIs("sec-websocket-version", "13")
+    ) {
+      this.h.sendFields(r, 426, this.wsVersionNames, this.wsVersionValues, this.okBody, 0, 0)
+      this.answered += 1
+      return
+    }
+    this.badRequest(r)
   }
 
   /** A WebSocket came out again: it closed, holds a message to echo, or has room for the rest of one. */

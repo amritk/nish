@@ -93,8 +93,11 @@ PASS  a 40000-byte message comes back as binary
 PASS  whole, byte for byte
 PASS  in 3 frames
 PASS  none over 16384 bytes
-PASS  a close with 1000 is answered with a close
-PASS  3 connections in turn each upgrade, echo 10 messages and close
+PASS  a close with 1000 is answered with a close carrying 1000
+PASS  3 connections held open together each upgrade
+PASS  and echo 10 messages each, interleaved, and close
+PASS  an upgrade asking for version 8 answers 426
+PASS  naming version 13
 PASS  GET /ws with no upgrade answers 400
 PASS  and the connection answers the next request
 PASS  SIGTERM stops the server
@@ -109,4 +112,4 @@ PASS  while GET /baseline11 still answers
 PASS  its HTTP/1.1 keeps every slot
 PASS  and TLS has none
 PASS  and it exits 0
-httparena entry: 110 passed, 0 failed, 0 skipped
+httparena entry: 113 passed, 0 failed, 0 skipped

@@ -54,10 +54,11 @@
 //      text frame; 256 bytes come back as binary; 16 text messages in one
 //      write come back in the order sent; a 40000-byte message comes back
 //      whole in frames of at most 16384 bytes, its opcode then
-//      continuations; a close with 1000 is answered with a close; 3
-//      connections in turn each upgrade, echo 10 messages and close; and a
-//      GET /ws with no upgrade answers 400 on a connection that then answers
-//      the next request.
+//      continuations; a close with 1000 is answered with a close carrying
+//      1000; 3 connections held open together each upgrade, echo 10
+//      messages each, interleaved, and close; an upgrade asking for version
+//      8 answers 426 naming 13; and a GET /ws with no upgrade answers 400 on
+//      a connection that then answers the next request.
 //  13. SIGTERM stops the server and it exits 0, and the server, started with
 //      `slots` 0 as the CMD starts it and TLS on, had 1048576 slots less the
 //      16384 for TLS for HTTP/1.1, 16384 for h2c and 16384 for TLS.
@@ -1100,28 +1101,52 @@ export const main = (): i32 => {
   t.eqI32("none over 16384 bytes", joined.biggest, toI32(16384));
   ws.send(wsClientFrame(WS_OP_CLOSE, [toU8(0x03), toU8(0xe8)]));
   const bye: WsFrame = ws.wsFrame();
-  t.ok("a close with 1000 is answered with a close", bye.fin && bye.opcode === WS_OP_CLOSE);
+  t.ok(
+    "a close with 1000 is answered with a close carrying 1000",
+    bye.fin && bye.opcode === WS_OP_CLOSE && sameBytes(bye.data, [toU8(0x03), toU8(0xe8)])
+  );
   ws.close();
-  let limited: i32 = 0;
-  for (let round: i32 = 0; round < 3; round++) {
+  const trio: Conn[] = [];
+  for (let n: i32 = 0; n < 3; n++) {
     const c: Conn | null = wsOpen(port);
-    if (c === null) {
-      continue;
+    if (c !== null) {
+      trio.push(c);
     }
-    for (let k: i32 = 0; k < 10; k++) {
-      c.send(wsClientFrame(WS_OP_TEXT, ascii("hello")));
+  }
+  t.eqI32("3 connections held open together each upgrade", toI32(trio.length), toI32(3));
+  let limited: i32 = 0;
+  for (let k: i32 = 0; k < 10; k++) {
+    for (const c of trio) {
+      c.send(wsClientFrame(WS_OP_TEXT, ascii(`hello ${k}`)));
+    }
+    for (const c of trio) {
       const m: WsFrame = c.wsFrame();
-      if (m.opcode === WS_OP_TEXT && text(m.data, ZERO, toI32(m.data.length)) === "hello") {
+      if (m.opcode === WS_OP_TEXT && text(m.data, ZERO, toI32(m.data.length)) === `hello ${k}`) {
         limited = limited + 1;
       }
     }
+  }
+  for (const c of trio) {
     c.send(wsClientFrame(WS_OP_CLOSE, [toU8(0x03), toU8(0xe8)]));
+  }
+  for (const c of trio) {
     if (c.wsFrame().opcode === WS_OP_CLOSE) {
       limited = limited + 1;
     }
     c.close();
   }
-  t.eqI32("3 connections in turn each upgrade, echo 10 messages and close", limited, toI32(33));
+  t.eqI32("and echo 10 messages each, interleaved, and close", limited, toI32(33));
+  const oldVersion = new Conn(port);
+  oldVersion.send(
+    ascii(
+      "GET /ws HTTP/1.1\r\nHost: arena\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+        `Sec-WebSocket-Key: ${WS_KEY}\r\nSec-WebSocket-Version: 8\r\n\r\n`
+    )
+  );
+  const versioned: Response = oldVersion.response();
+  t.eqI32("an upgrade asking for version 8 answers 426", versioned.status, toI32(426));
+  t.eqStr("naming version 13", versioned.field("Sec-WebSocket-Version"), "13");
+  oldVersion.close();
   const plainWs = new Conn(port);
   plainWs.send(get("/ws"));
   t.eqI32("GET /ws with no upgrade answers 400", plainWs.response().status, toI32(400));

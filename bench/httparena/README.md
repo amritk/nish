@@ -43,9 +43,12 @@ certificate and signed with `rsa_pss_rsae_sha256` under its key, and then
 On 8080's `/ws` it checks the upgrade's 101 and `Sec-WebSocket-Accept` for
 RFC 6455's sample key, a text echo, 256 bytes echoed as binary, 16 messages
 sent in one write and echoed in order, a 40,000-byte message echoed in frames
-of at most 16,384 bytes, a close answered with 1000, three connections at
-once echoing 10 messages each, and a `GET /ws` with no upgrade answered 400
-on a connection that then answers its next request.
+of at most 16,384 bytes, a close answered with a close carrying 1000, three
+connections held open together echoing 10 messages each, interleaved, an
+upgrade asking for version 8 answered 426 naming 13, and a `GET /ws` with no
+upgrade answered 400 on a connection that then answers its next request.
+An upgrade the full output cannot take yet is retried 1 ms later, not
+answered; no test fills the output to reach that path.
 
 The server listens with `tcpListenFlags` flag 0 for nodelay only, on the poll
 loop, not io_uring (flag 8): WP71 S3's rings lost to it on CPU per request
