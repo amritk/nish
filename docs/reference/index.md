@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 8 modules.
+Drawing into a frame of pixels and making short sounds: 14 modules.
 
 </scalar-card>
 
@@ -171,11 +171,17 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [`nish/gpu/buffer`](gpu/buffer.md) |  |
+| [`nish/gpu/buffer.wasm32`](gpu/buffer.wasm32.md) |  |
 | [`nish/gpu/context`](gpu/context.md) |  |
+| [`nish/gpu/context.wasm32`](gpu/context.wasm32.md) |  |
 | [`nish/gpu/frame`](gpu/frame.md) |  |
+| [`nish/gpu/frame.wasm32`](gpu/frame.wasm32.md) |  |
 | [`nish/gpu/pipeline`](gpu/pipeline.md) |  |
+| [`nish/gpu/pipeline.wasm32`](gpu/pipeline.wasm32.md) |  |
 | [`nish/gpu/sys`](gpu/sys.md) |  |
 | [`nish/gpu/texture`](gpu/texture.md) |  |
+| [`nish/gpu/texture.wasm32`](gpu/texture.wasm32.md) |  |
+| [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 

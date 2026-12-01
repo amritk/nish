@@ -1,5 +1,5 @@
 PASS  the stand-in PostgreSQL listens
-PASS  the entry starts and listens on both ports
+PASS  the entry starts and listens on all three ports
 PASS  GET /baseline11 answers 200
 PASS  with the sum of a random a and b
 PASS  as text/plain
@@ -58,8 +58,39 @@ PASS  a share that does not divide evenly rounds up
 PASS  244 workers' share is above the fewest
 PASS  245 workers' is raised to it
 PASS  and slots above 0 are as given
+PASS  the TLS 1.3 handshake on the TLS port completes
+PASS  settling on the http/1.1 it offered
+PASS  with a TLS 1.3 suite
+PASS  the server's chain is the RSA-2048 certificate it was given
+PASS  and its rsa_pss_rsae_sha256 signature verifies under that key
+PASS  /json/2?m=3 over TLS answers 200
+PASS  with the exact body
+PASS  as application/json
+PASS  a chunked 10240-byte POST /echo over TLS answers 200
+PASS  with its body byte for byte
+PASS  as application/octet-stream
+PASS  a chunked 102400-byte POST /echo over TLS answers 200
+PASS  with its body byte for byte
+PASS  as application/octet-stream
+PASS  a 1024-byte Content-Length POST /echo answers 200
+PASS  and comes back byte for byte
+PASS  as application/octet-stream
+PASS  an empty POST /echo answers 200
+PASS  with an empty body
+PASS  as application/octet-stream
+PASS  an empty chunked POST /echo answers 200
+PASS  with an empty body
+PASS  as application/octet-stream
 PASS  SIGTERM stops the server
-PASS  slots 0 gave its one worker the most HTTP/1.1 slots
+PASS  slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1
 PASS  and h2c 16384
+PASS  and TLS 16384
 PASS  and it exits 0
-httparena entry: 64 passed, 0 failed, 0 skipped
+tls off: no certificate at build/httparena-entry-certs/missing.crt
+PASS  with no certificate the entry still starts
+PASS  and serves no TLS
+PASS  while GET /baseline11 still answers
+PASS  its HTTP/1.1 keeps every slot
+PASS  and TLS has none
+PASS  and it exits 0
+httparena entry: 94 passed, 0 failed, 0 skipped

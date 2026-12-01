@@ -37,6 +37,10 @@
       "types": "./runtime/page-game.d.ts",
       "default": "./runtime/page-game.mjs"
     },
+    "./page/gpu": {
+      "types": "./runtime/page-gpu.d.ts",
+      "default": "./runtime/page-gpu.mjs"
+    },
     "./runtime/*": "./runtime/*",
     "./scripts/*": "./scripts/*",
     "./*": "./std/*.ts"

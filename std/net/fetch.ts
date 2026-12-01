@@ -1925,7 +1925,7 @@ const httpClientLoadTrust = (options: HttpOptions, fault: HttpClientFault): TlsC
 
 /**
  * A fresh TLS client for `host`, offering http/1.1, its random and key
- * shares drawn from `crypto.tryGetRandomValues`; `early`, bytes read past a
+ * shares drawn from `crypto.getRandomValues`; `early`, bytes read past a
  * proxy's CONNECT answer, are fed to it first. Null with `fault` set to
  * `HTTP_E_TLS` when the operating system gave no randomness: no ClientHello
  * is made.
@@ -1935,9 +1935,9 @@ const httpClientTlsStart = (host: string, early: u8[], fault: HttpClientFault): 
   const x25519: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
   const p256: u8[] = new Array<u8>(HTTP_CLIENT_TLS_KEY_BYTES)
   if (
-    !crypto.tryGetRandomValues(random) ||
-    !crypto.tryGetRandomValues(x25519) ||
-    !crypto.tryGetRandomValues(p256)
+    crypto.getRandomValues(random).isErr() ||
+    crypto.getRandomValues(x25519).isErr() ||
+    crypto.getRandomValues(p256).isErr()
   ) {
     secureZero(x25519)
     secureZero(p256)

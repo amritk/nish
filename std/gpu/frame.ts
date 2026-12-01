@@ -32,6 +32,12 @@ import {
   nishgfx_surface_acquire,
 } from "nish/gpu/sys"
 
+// Each handle's type, named so the wasm32 twin (frame.wasm32.ts), which
+// holds a page's HostHandle, spells every field the same.
+type GpuOffscreenRef = NishGfxOffscreen | null
+type GpuEncoderRef = NishGfxEncoder | null
+type GpuPassRef = NishGfxPass | null
+
 /** An index buffer holds u16s (WGPUIndexFormat_Uint16). */
 export const GPU_INDEX_U16: i32 = 1
 /** An index buffer holds u32s (WGPUIndexFormat_Uint32). */
@@ -43,8 +49,8 @@ export const GPU_INDEX_U32: i32 = 2
  * `createRenderTarget` and `using`, after the `GpuContext` it borrows.
  */
 export class RenderTarget {
-  /** @internal Read by std/gpu. The offscreen texture, or null windowed. */
-  readonly offscreen: NishGfxOffscreen | null
+  /** @internal Read by std/gpu. The offscreen texture, or none windowed. */
+  readonly offscreen: GpuOffscreenRef
   /** Its width in pixels. */
   width: u32
   /** Its height in pixels. */
@@ -130,9 +136,9 @@ export const createRenderTarget = (gpu: GpuContext): Result<RenderTarget, GpuErr
  */
 export class RenderPass {
   /** @internal The encoder the pass records into, submitted at close. */
-  readonly encoder: NishGfxEncoder | null
+  readonly encoder: GpuEncoderRef
   /** @internal The pass, ended at close before its encoder is submitted. */
-  readonly pass: NishGfxPass | null
+  readonly pass: GpuPassRef
 
   /**
    * Takes the target's texture for this frame and begins a pass on it,

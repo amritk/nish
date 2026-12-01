@@ -525,7 +525,7 @@ export class ArenaDb {
       while (want >= 0 && want < toI32(this.sockets.length)) {
         const sock: ArenaSocket = this.sockets[want]
         // No randomness for the SCRAM nonce fails the slot's queries as a failed dial does, with nothing dialed.
-        const drawn: boolean = crypto.tryGetRandomValues(this.nonce)
+        const drawn: boolean = crypto.getRandomValues(this.nonce).isOk()
         pool.connect(want, this.nonce)
         sock.made = true
         sock.connected = false

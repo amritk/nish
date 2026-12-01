@@ -1,9 +1,12 @@
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.arr.u8.i32 = type { i1, %struct.nish_array*, i32 }
 
 @.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"one\0A\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"two\0A\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
 @.str.3 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"build/test/panics_io_exit.txt\00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
+@.str.5 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
 
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
@@ -15,7 +18,7 @@ declare noalias noundef nonnull align 8 i8* @nish_read_file(i8* noundef nonnull 
 declare noalias noundef align 8 i8* @nish_read_file_or_null(i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_append_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
-declare void @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #0
+declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #0
 
 define internal void @save(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
@@ -47,10 +50,20 @@ if.end:
   ret i8* %3
 }
 
-define internal void @fill(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %bytes) #0 {
+define internal noundef zeroext i1 @fill(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %bytes) #0 {
 entry:
-  call void @nish_random_fill(%struct.nish_array* %bytes)
-  ret void
+  %nish_result.arr.u8.i32.obj = alloca %struct.nish_result.arr.u8.i32, align 8
+  %0 = call i32 @nish_random_fill(%struct.nish_array* %bytes)
+  %1 = icmp eq i32 %0, 0
+  %2 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
+  store i1 %1, i1* %2, align 1
+  %3 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 1
+  store %struct.nish_array* %bytes, %struct.nish_array** %3, align 8
+  %4 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 2
+  store i32 %0, i32* %4, align 4
+  %5 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
+  %6 = load i1, i1* %5, align 1
+  ret i1 %6
 }
 
 define noundef i32 @nish_main() #0 {
@@ -99,13 +112,9 @@ entry:
   store i8 0, i8* %25, align 1, !alias.scope !4, !noalias !3, !tbaa !14
   store %struct.nish_array* %arr.hdr, %struct.nish_array** %bytes.addr, align 8
   %26 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
-  call void @fill(%struct.nish_array* %26)
-  %27 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
-  %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %27, i64 0, i32 0
-  %29 = load i64, i64* %28, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %30 = trunc i64 %29 to i32
-  %31 = call i8* @nish_str_from_i32(i32 %30)
-  call void @nish_print(i8* %31)
+  %27 = call i1 @fill(%struct.nish_array* %26)
+  %28 = select i1 %27, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
+  call void @nish_print(i8* %28)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

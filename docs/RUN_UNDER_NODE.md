@@ -88,7 +88,8 @@ clocks. The command lines above stay as they are.
   or NaN, which is the native arithmetic exactly, so the digits agree
 - `crypto.getRandomValues` — Node's own takes only a typed array, so the
   prelude replaces it on Node's `crypto` with one that fills a plain array too
-  (through a `Uint8Array`) and panics past 65,536 bytes with the native words;
+  (through a `Uint8Array`) and answers `Err(22)` past 65,536 bytes, as the
+  native one does;
   `Date.now` needs nothing, since Node's is the same floored wall clock
   ([The host](reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals))
 - `signalFd`, `readSignal` — installed only to **throw**: Node tells its event

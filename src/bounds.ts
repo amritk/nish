@@ -2382,6 +2382,15 @@ const conditionFacts = (walk: BoundsWalk, state: State, cond: Node): ConditionFa
     const inner = conditionFacts(walk, state, expr.children[0])
     return factsFrom(inner.whenFalse, inner.whenTrue)
   }
+  if (expr.kind === NodeKind.Call) {
+    // A callee's exit facts by the value it returned (#2223): the `true`
+    // returns' meet where the call is true, the `false` ones' where not.
+    const exit = exitOfCall(walk, expr)
+    if (exit === null) {
+      return new ConditionFacts()
+    }
+    return factsFrom(exitFactsAt(walk, expr, exit.whenTrue), exitFactsAt(walk, expr, exit.whenFalse))
+  }
   if (expr.kind !== NodeKind.Binary) {
     return new ConditionFacts()
   }
@@ -2811,14 +2820,16 @@ const isNamed = (n: Node, name: string): boolean => n.kind === NodeKind.Ident &&
 /**
  * The `return` statements of `body`, into `out`; false when the body holds
  * something that could outlive a call of it — an arrow, a nested function or
- * class — or a `try`, whose `finally` runs after a `return`.
+ * class — a `try`, whose `finally` runs after a `return`, or an
+ * `orReturn()`, a return no `return` statement shows.
  */
 const gatherReturns = (n: Node, out: Node[]): boolean => {
   if (
     n.kind === NodeKind.Arrow ||
     n.kind === NodeKind.FunctionDecl ||
     n.kind === NodeKind.Class ||
-    n.kind === NodeKind.Try
+    n.kind === NodeKind.Try ||
+    isOrReturnExit(n)
   ) {
     return false
   }
@@ -2832,6 +2843,16 @@ const gatherReturns = (n: Node, out: Node[]): boolean => {
   }
   return true
 }
+
+/**
+ * Whether `n` is a call of a method named `orReturn`: the early return of a
+ * `Result`'s error, read by name, so a class's own `orReturn` counts too.
+ */
+const isOrReturnExit = (n: Node): boolean =>
+  n.kind === NodeKind.Call && n.children[0].kind === NodeKind.Member && n.children[0].text === "orReturn"
+
+/** Whether `body` holds nothing `gatherReturns` refuses: no arrow, nested declaration, `try` or `orReturn()`. */
+export const plainBody = (body: Node): boolean => gatherReturns(body, [])
 
 /** How many times `body` declares `name`: a `let`, `const`, `for` head or parameter. */
 const declarationsOf = (n: Node, name: string): i32 => {
@@ -3338,6 +3359,13 @@ export class BoundsWalk {
    */
   returns: ReturnSummary | null
   returnParams: (Local | null)[]
+  /**
+   * The facts this body's normal returns leave, being gathered (`noteExit`),
+   * or `null` for a walk that gathers none. `exitParams` is the body's
+   * parameters' locals, by position, `this` first for a method.
+   */
+  exits: ExitFacts | null
+  exitParams: (Local | null)[]
   stopAfter: i32
   done: boolean
   /**
@@ -3377,6 +3405,8 @@ export class BoundsWalk {
     this.callRanges = false
     this.returns = null
     this.returnParams = []
+    this.exits = null
+    this.exitParams = []
   }
 }
 
@@ -4994,6 +5024,11 @@ const walkOperands = (walk: BoundsWalk, state: State, expr: Node): void => {
     // whether or not this call was a `substring` — and every path goes, string
     // or array, because a callee can store to any field it can reach.
     applyCallEffects(walk, state, e)
+    // What every normal return of the callee leaves, now that it has returned.
+    const exit = exitOfCall(walk, e)
+    if (exit !== null) {
+      addFacts(state, exitFactsAt(walk, e, exit.always))
+    }
     return
   }
 
@@ -6075,6 +6110,7 @@ const walkBoundsStatement = (walk: BoundsWalk, state: State, stmt: Node): boolea
       noteReturn(walk, state, stmt.children[0])
       walkExpression(walk, state, stmt.children[0])
     }
+    noteExit(walk, state, stmt.children[0])
     return true
   }
 
@@ -7342,6 +7378,13 @@ export class RangeTables {
    * not settle, so a summary a walk reads is one every call of the body keeps.
    */
   returns: (ReturnSummary | null)[]
+  /**
+   * Per body, the facts its normal returns leave (`ExitFacts`), or `null` for
+   * none known. Set only for a body `src/ranges.ts` lets hand its exit facts
+   * on, from a walk under the entry it settles on, and cleared with the
+   * returns when the fixpoint does not settle.
+   */
+  exits: (ExitFacts | null)[]
 
   constructor() {
     this.index = new StringMap()
@@ -7352,6 +7395,7 @@ export class RangeTables {
     this.callees = []
     this.settledEmpty = []
     this.returns = []
+    this.exits = []
   }
 
   /** Record that the candidate at `at` is entered with nothing, which is for good. */
@@ -7397,6 +7441,27 @@ export class RangeTables {
     this.candidates.push(candidate)
     const nothing: ReturnSummary | null = null
     this.returns.push(nothing)
+    const noExit: ExitFacts | null = null
+    this.exits.push(noExit)
+  }
+
+  exitOf(at: i32): ExitFacts | null {
+    return at < 0 || at >= this.exits.length ? null : this.exits[at]
+  }
+
+  setExit(at: i32, exit: ExitFacts | null): void {
+    if (at >= 0 && at < this.exits.length) {
+      this.exits[at] = exit
+    }
+  }
+
+  /** Forget every exit: what an unsettled fixpoint leaves is not known to hold. */
+  clearExits(): void {
+    let k = 0
+    while (k < this.exits.length) {
+      this.exits[k] = null
+      k = k + 1
+    }
   }
 
   returnOf(at: i32): ReturnSummary | null {
@@ -7631,6 +7696,222 @@ export const gatheredReturn = (walk: BoundsWalk): ReturnSummary | null => {
     return null
   }
   return gathered
+}
+
+/**
+ * What a body's normal returns leave (#2223, `docs/wp15-performance.md` §2.4),
+ * stated against its parameters by position as `EntryFacts` are: `always` the
+ * meet over every return and the reachable end of the body, `whenTrue` over
+ * those that do not return the literal `false`, and `whenFalse` over those
+ * that do not return the literal `true`. `null` is no return seen, which a
+ * caller reads as nothing known.
+ */
+export class ExitFacts {
+  always: EntryFacts | null
+  whenTrue: EntryFacts | null
+  whenFalse: EntryFacts | null
+
+  constructor() {
+    this.always = null
+    this.whenTrue = null
+    this.whenFalse = null
+  }
+}
+
+const sameExitHalf = (a: EntryFacts | null, b: EntryFacts | null): boolean => {
+  if (a === null || b === null) {
+    return a === null && b === null
+  }
+  return sameEntryFacts(a, b)
+}
+
+/** Whether two sets of exit facts say the same thing; `null` is nothing known. */
+export const sameExit = (a: ExitFacts | null, b: ExitFacts | null): boolean => {
+  if (a === null || b === null) {
+    return a === null && b === null
+  }
+  return (
+    sameExitHalf(a.always, b.always) &&
+    sameExitHalf(a.whenTrue, b.whenTrue) &&
+    sameExitHalf(a.whenFalse, b.whenFalse)
+  )
+}
+
+/** The exit facts a finished walk gathered, or `null` when it cannot be used. */
+export const gatheredExit = (walk: BoundsWalk): ExitFacts | null => {
+  const gathered = walk.exits
+  if (gathered === null || walk.done) {
+    return null
+  }
+  if (saysNothing(gathered.always) && saysNothing(gathered.whenTrue) && saysNothing(gathered.whenFalse)) {
+    return null
+  }
+  return gathered
+}
+
+const saysNothing = (facts: EntryFacts | null): boolean => facts === null || facts.isEmpty()
+
+const meetExit = (now: EntryFacts | null, next: EntryFacts): EntryFacts =>
+  now === null ? next : joinEntryFacts(now, next)
+
+/**
+ * Add the state a normal return leaves to the exit facts being gathered:
+ * each index parameter's floor and bound, and the length facts of every
+ * holder a parameter reaches. A parameter is never written, so a fact about
+ * it at the return is one about the value its caller passed. `value` is what
+ * is returned: the literal `false` adds nothing to `whenTrue`, and `true`
+ * nothing to `whenFalse`.
+ */
+const noteExit = (walk: BoundsWalk, state: State, value: Node): void => {
+  const exits = walk.exits
+  if (exits === null) {
+    return
+  }
+  const out = exitFactsOf(walk, state)
+  exits.always = meetExit(exits.always, out)
+  const returned = unwrapBoundsParens(value)
+  if (returned.kind === NodeKind.True || returned.kind === NodeKind.False) {
+    if (returned.kind === NodeKind.True) {
+      exits.whenTrue = meetExit(exits.whenTrue, out)
+    } else {
+      exits.whenFalse = meetExit(exits.whenFalse, out)
+    }
+    return
+  }
+  if (returned.kind === NodeKind.Block || walk.ctx.program.nodeTypes[returned.id] !== T_BOOL) {
+    exits.whenTrue = meetExit(exits.whenTrue, out)
+    exits.whenFalse = meetExit(exits.whenFalse, out)
+    return
+  }
+  // A returned test leaves what it tests on the side it answers.
+  const facts = conditionFacts(walk, state, returned)
+  const yes = cloneState(state)
+  addFacts(yes, facts.whenTrue)
+  exits.whenTrue = meetExit(exits.whenTrue, exitFactsOf(walk, yes))
+  const no = cloneState(state)
+  addFacts(no, facts.whenFalse)
+  exits.whenFalse = meetExit(exits.whenFalse, exitFactsOf(walk, no))
+}
+
+/** What `state` knows of the parameters of the body being gathered (`walk.exitParams`), as entry facts state it. */
+const exitFactsOf = (walk: BoundsWalk, state: State): EntryFacts => {
+  const table = walk.ctx.table
+  const params = walk.exitParams
+  const out = new EntryFacts(params.length)
+  const indexVars: (Local | null)[] = []
+  let k = 0
+  for (const p of params) {
+    let v: Local | null = null
+    if (p !== null && isIndexType(table, p.type)) {
+      v = p
+      out.floor[k] = minValueOf(state, p)
+      out.maxIndex[k] = maxIndexOf(state, p)
+    }
+    indexVars.push(v)
+    k = k + 1
+  }
+  k = 0
+  for (const p of params) {
+    if (p !== null && !isIndexType(table, p.type)) {
+      mapHolderFacts(walk, state, out, k, p, [], indexVars)
+    }
+    k = k + 1
+  }
+  return out
+}
+
+/**
+ * The exit facts of the callee of `call`, when the walk has the tables and
+ * the callee is this module's: an exit fact never crosses a module.
+ */
+const exitOfCall = (walk: BoundsWalk, call: Node): ExitFacts | null => {
+  const tables = walk.tables
+  const program = walk.ctx.program
+  const callee = program.nodeCallees[call.id]
+  if (tables === null || callee === null || !callee.definedIn(program.source)) {
+    return null
+  }
+  return tables.exitOf(tables.at(walk.callees, call, callee))
+}
+
+/**
+ * `facts`, a callee's exit facts, restated against the caller's arguments
+ * just after `call` returns. Only where no argument writes anything, so each
+ * local an argument names still holds the value passed: a call writes no
+ * caller's local. An index fact needs the argument's local to have the
+ * parameter's type, as `siteFacts` does.
+ */
+const exitFactsAt = (walk: BoundsWalk, call: Node, facts: EntryFacts | null): Fact[] => {
+  const out: Fact[] = []
+  const ctx = walk.ctx
+  const callee = ctx.program.nodeCallees[call.id]
+  if (facts === null || callee === null) {
+    return out
+  }
+  const args: Node[] = []
+  const target = unwrapBoundsParens(call.children[0])
+  if (callee.role === ROLE_METHOD) {
+    if (target.kind !== NodeKind.Member) {
+      return out
+    }
+    args.push(target.children[0])
+  }
+  for (const arg of call.children[1].children) {
+    args.push(arg)
+  }
+  if (args.length !== callee.paramNames.length || args.length !== facts.floor.length) {
+    return out
+  }
+  const locals: (Local | null)[] = []
+  let k = 0
+  for (const arg of args) {
+    if (mayWrite(ctx, arg)) {
+      return []
+    }
+    const e = unwrapBoundsParens(arg)
+    let v: Local | null = null
+    if (e.kind === NodeKind.Ident || e.kind === NodeKind.This) {
+      v = ctx.program.nodeLocals[e.id]
+    }
+    if (v !== null && isIndexType(ctx.table, callee.paramTypes[k]) && v.type !== callee.paramTypes[k]) {
+      v = null
+    }
+    locals.push(v)
+    k = k + 1
+  }
+  k = 0
+  while (k < locals.length) {
+    const v = locals[k]
+    if (v !== null && isIndexType(ctx.table, v.type)) {
+      if (facts.floor[k] >= 0) {
+        out.push(new Fact(FACT_MIN_VALUE, v, null, facts.floor[k]))
+      }
+      if (facts.maxIndex[k] >= 0) {
+        out.push(new Fact(FACT_MAX_INDEX, v, null, facts.maxIndex[k]))
+      }
+    }
+    k = k + 1
+  }
+  k = 0
+  while (k < facts.kinds.length) {
+    const root = locals[facts.roots[k]]
+    let holder: Local | null = null
+    if (root !== null && facts.fields[k].length === 0) {
+      holder = ctx.table.isArray(root.type) || root.type === T_STRING ? root : null
+    } else if (root !== null && !isIndexType(ctx.table, root.type)) {
+      holder = internPath(walk, root, facts.fields[k])
+    }
+    if (holder !== null && facts.kinds[k] === FACT_MIN_LENGTH) {
+      out.push(new Fact(FACT_MIN_LENGTH, holder, null, facts.values[k]))
+    } else if (holder !== null && facts.index[k] >= 0) {
+      const i = locals[facts.index[k]]
+      if (i !== null && isIndexType(ctx.table, i.type)) {
+        out.push(new Fact(facts.kinds[k], i, holder, 0))
+      }
+    }
+    k = k + 1
+  }
+  return out
 }
 
 const joinReturn = (summary: ReturnSummary, range: Interval): void => {
@@ -8273,7 +8554,8 @@ export const walkWithRanges = (
   record: boolean,
   stopAfter: i32,
   returnType: i32,
-  returnParams: (Local | null)[]
+  returnParams: (Local | null)[],
+  gatherExits: boolean
 ): BoundsWalk => {
   const walk = new BoundsWalk(ctx)
   walk.tables = tables
@@ -8285,16 +8567,25 @@ export const walkWithRanges = (
     walk.returnParams = returnParams
     walk.stopAfter = -1
   }
+  if (gatherExits) {
+    walk.exits = new ExitFacts()
+    walk.exitParams = params
+    walk.stopAfter = -1
+  }
   const state = new State(ctx.table)
   if (entering !== null && !entering.isEmpty()) {
     seedEntry(walk, state, params, entering)
   }
   if (body.kind === NodeKind.Block) {
-    walkBoundsStatement(walk, state, body)
+    if (!walkBoundsStatement(walk, state, body)) {
+      // The end of the body is reached: a `void` body's return.
+      noteExit(walk, state, body)
+    }
   } else {
     // An arrow written as an expression returns it.
     noteReturn(walk, state, body)
     walkExpression(walk, state, body)
+    noteExit(walk, state, body)
   }
   return walk
 }

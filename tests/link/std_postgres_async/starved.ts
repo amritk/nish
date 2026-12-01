@@ -12,7 +12,7 @@
 //
 // With the source answering that is `0 dialed dialed`; with it failing,
 // `0 none none`, exit 0: no socket is made for a connection with no nonce.
-// A route that went back to `crypto.getRandomValues` would exit 1 instead.
+// A route that unwrapped the draw with `.expect` would panic instead.
 import { HandlerLimits, HttpHandler } from "nish/net/handler"
 import { PgConfig, PgPool, pgTarget } from "nish/net/postgres"
 import { pgAsyncConnect, PgAsyncPool } from "nish/net/postgres-async"
