@@ -387,6 +387,7 @@ edited isstd 1 0 and isut 1 0: accepted
 edited isstd 2: refused
 edited isut 2: refused
 edited isut 1 over isstd 0: refused
+edited isut 1 with no isstd indicators: refused
 edited 256 types: accepted
 edited 257 types: refused
 edited leap seconds +1 then +2: accepted

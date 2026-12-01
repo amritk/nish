@@ -277,6 +277,7 @@ const BUILT = [
   ["isstd 2", indicatorsFile([2, 0], []), "refused"],
   ["isut 2", indicatorsFile([1, 1], [2, 0]), "refused"],
   ["isut 1 over isstd 0", indicatorsFile([0, 0], [1, 0]), "refused"],
+  ["isut 1 with no isstd indicators", indicatorsFile([], [1, 0]), "refused"],
   ["256 types", typesFile(256), "accepted"],
   ["257 types", typesFile(257), "refused"],
   ["leap seconds +1 then +2", leapFile(2, [[78796800, 1], [94694400, 2]]), "accepted"],

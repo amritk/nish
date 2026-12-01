@@ -990,7 +990,7 @@ const tzifReadData = (
   }
   for (let i: i32 = 0; i < utcnt; i += 1) {
     const ut: i32 = tzifByte(b, isut + i)
-    if (ut > 1 || (ut === 1 && tzifByte(b, isstd + i) !== 1)) {
+    if (ut > 1 || (ut === 1 && (stdcnt === 0 || tzifByte(b, isstd + i) !== 1))) {
       return null
     }
   }
