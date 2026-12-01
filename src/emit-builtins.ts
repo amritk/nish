@@ -750,7 +750,9 @@ export const emitBuiltinCall = (emitter: Emitter, expr: Node, name: string): str
   if (name === "crypto.getRandomValues") {
     emitter.declareType(ARRAY_TYPE)
     const bytes = emitter.emitExpression(firstArgument(expr))
-    const status = emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_random_fill")}(${ARRAY_STRUCT}* ${bytes})`)
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_random_fill")}(${ARRAY_STRUCT}* ${bytes})`
+    )
     return emitStatusResult(emitter, emitter.typeOf(expr), bytes, status, expr)
   }
   process.exit(internalErrorFor(`emitter: unexpected builtin \`${name}\``, emitter.opts.json))

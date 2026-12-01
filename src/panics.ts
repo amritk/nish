@@ -295,11 +295,7 @@ export const builtinPanicKind = (name: string): i32 => {
   if (name === "misuse") {
     return PANIC_MISUSE
   }
-  if (
-    name === "readFileSync" ||
-    name === "writeFileSync" ||
-    name === "appendFileSync"
-  ) {
+  if (name === "readFileSync" || name === "writeFileSync" || name === "appendFileSync") {
     return PANIC_IO_EXIT
   }
   if (name === "uncheckedGet" || name === "uncheckedSet") {

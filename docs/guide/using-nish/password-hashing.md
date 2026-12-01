@@ -41,12 +41,12 @@ const bytesOf = (text: string): u8[] => {
 
 export const main = (): i32 => {
   // At sign-up: a fresh salt, and the hash goes in the database.
-  const typed: Secret<u8[]> = secret(bytesOf("correct horse"));
   const salt: u8[] = new Array<u8>(16);
   if (crypto.getRandomValues(salt).isErr()) {
     console.log("no random bytes for a salt");
     return 1;
   }
+  const typed: Secret<u8[]> = secret(bytesOf("correct horse"));
   const made: Result<string, string> = bcryptHash(typed, salt, 10);
   wipe(typed);
   if (made.isErr()) {
