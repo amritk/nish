@@ -51,7 +51,13 @@ export const temporalExport = (dotted: string): string => {
   if (member !== "from" && member !== "compare") {
     return ""
   }
-  const lower = `${name === "Duration" ? "d" : name === "Instant" ? "i" : "p"}${name.substring(1)}`
+  let first = "p"
+  if (name === "Duration") {
+    first = "d"
+  } else if (name === "Instant") {
+    first = "i"
+  }
+  const lower = `${first}${name.substring(1)}`
   return member === "from" ? `${lower}From` : `${lower}Compare`
 }
 
@@ -146,16 +152,20 @@ const fromExample = (klass: string): string => {
 }
 
 /**
- * The refusal for a method of a bound class given an object where the subset
- * takes a `Temporal.Duration` or nothing: `d.add({ days: 1 })`,
- * `a.until(b, { largestUnit: "day" })`, `t.toString({ smallestUnit: "minute" })`.
+ * The refusal for a method of a bound class given an object, a string or an
+ * options argument where the subset takes a `Temporal.Duration` or nothing:
+ * `d.add({ days: 1 })`, `d.add("P1D")`, `a.until(b, { largestUnit: "day" })`,
+ * `t.toString({ smallestUnit: "minute" })`.
  */
 export const temporalMethodMessage = (method: string, what: string): string => {
   if (method === "add" || method === "subtract") {
     return `\`${method}\` with ${what} ${OUTSIDE}: pass a \`Temporal.Duration\`, as in \`.${method}(Temporal.Duration.from("P1D"))\``
   }
+  if (what === "a string") {
+    return `\`${method}\` with ${what} ${OUTSIDE}: parse it with its class's \`from\` first, as in \`.${method}(Temporal.PlainDate.from("2024-03-01"))\` for a date`
+  }
   if (method === "until" || method === "since") {
-    return `\`${method}\` with ${what} ${OUTSIDE}: write \`.${method}(other)\`, which answers in the largest unit the class has`
+    return `\`${method}\` with ${what} ${OUTSIDE}: write \`.${method}(other)\`, which answers in Temporal's default largest unit: days for a date or a date-time, hours for a time, seconds for an instant`
   }
   return `\`${method}\` with ${what} ${OUTSIDE}: write \`.${method}()\` with no arguments`
 }

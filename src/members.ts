@@ -13,8 +13,9 @@ import {
   isTemporalClassName,
   TEMPORAL_GLOBAL,
   temporalDotted,
+  temporalMethodMessage,
   temporalNewInstantMessage,
-  temporalOutsideMessage
+  temporalOutsideMessage,
 } from "./temporal-global"
 import { checkOverloadCall } from "./overloads"
 import {
@@ -501,6 +502,9 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     )
     return T_ERROR
   }
+  if (refuseTemporalBag(ctx, info, method, access.text, args)) {
+    return T_ERROR
+  }
   checkMethodArguments(
     ctx,
     expr,
@@ -670,7 +674,46 @@ const checkMethodArguments = (
 const opaqueMemberMessage = (name: string, member: string): string =>
   `\`${name}\` is an opaque \`declare class\`, so it has no member \`${member}\`: C keeps its fields, and only a \`declare function\` can read or change them`
 
-/** `new C(...)`, `new Array<T>(n)`, `new Int32Array(n)`. */
+/**
+ * WP64 S2: a method of a class the global `Temporal` binds, given what
+ * Node's Temporal takes and the subset does not: an options bag past the
+ * arguments it has (`a.until(b, { largestUnit: "day" })`), or a property bag
+ * or a string where it takes a `Temporal.Duration` (`d.add({ days: 1 })`,
+ * `d.add("P1D")`). Refused with
+ * the spelling the subset has, before the argument check says something vaguer.
+ */
+const refuseTemporalBag = (
+  ctx: CheckContext,
+  info: StructInfo,
+  method: FunctionSig,
+  name: string,
+  args: Node
+): boolean => {
+  const bound = ctx.program.struct(`${TEMPORAL_GLOBAL}.${ctx.table.typeName(info.type)}`)
+  if (bound === null || bound !== info) {
+    return false
+  }
+  const params = method.paramTypes.length - 1
+  let i = 0
+  while (i < args.children.length) {
+    const arg = args.children[i]
+    let what = ""
+    if (i >= params) {
+      what = "an options argument"
+    } else if (arg.kind === NodeKind.Object) {
+      what = "an object"
+    } else if (arg.kind === NodeKind.String && method.paramTypes[i + 1] !== T_STRING) {
+      what = "a string"
+    }
+    if (what !== "") {
+      ctx.error(arg, temporalMethodMessage(name, what))
+      return true
+    }
+    i = i + 1
+  }
+  return false
+}
+
 /**
  * WP64 S2: the class `new Temporal.PlainDate(...)` names, under the dotted
  * spelling `importTemporal` bound it as; "" when the callee is not a member
@@ -693,6 +736,7 @@ const temporalClassOf = (ctx: CheckContext, expr: Node, scope: Scope): string =>
   return dotted
 }
 
+/** `new C(...)`, `new Array<T>(n)`, `new Int32Array(n)`. */
 export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   const callee = expr.children[0]
   const temporal = callee.kind === NodeKind.Member ? temporalClassOf(ctx, expr, scope) : ""

@@ -100,7 +100,12 @@ import {
 } from "./fnrefs"
 import { ParentTable } from "./parents"
 import { cArrayField, isOptionalChain, unwrapParens } from "./emit-util"
-import { temporalDotted, temporalFromMessage, temporalOutsideMessage } from "./temporal-global"
+import {
+  TEMPORAL_GLOBAL,
+  temporalDotted,
+  temporalFromMessage,
+  temporalOutsideMessage,
+} from "./temporal-global"
 import { CheckedProgram, FieldInfo, FunctionSig, StructInfo, TemplateInfo } from "./program"
 import { coercesTo } from "./structs"
 import { isUndefined, isUndefinedType, undefinedForbidden } from "./validator"
@@ -125,12 +130,16 @@ import {
 /**
  * The message for a name nothing binds. A variable of the entry module's
  * top-level code is a local of the `main` `src/script.ts` builds, so a function
- * that names one is told why it cannot see it.
+ * that names one is told why it cannot see it, and `Temporal` alone, which is
+ * bound only as the head of a dotted name, is told which names it binds.
  */
 const unknownIdentifier = (ctx: CheckContext, name: string): string => {
   const current = ctx.current
   if (current !== null && (current.decl.flags & FLAG_SCRIPT) === 0 && ctx.program.scriptLocals.has(name)) {
     return `\`${name}\` is a variable of the entry module's top-level code, which runs as \`main\`, so a function cannot read it; pass it as a parameter, or declare it as an annotated module \`const\` above the code`
+  }
+  if (name === TEMPORAL_GLOBAL) {
+    return temporalOutsideMessage(name)
   }
   return `Unknown identifier \`${name}\``
 }

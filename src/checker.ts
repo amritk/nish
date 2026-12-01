@@ -76,7 +76,7 @@ import {
   scanTemporalNames,
   TEMPORAL_GLOBAL,
   TEMPORAL_SPECIFIER,
-  temporalExport
+  temporalExport,
 } from "./temporal-global"
 import { jsonIsUtf8 } from "./json-typed"
 import { checkStorageUses, isStorageNew, recheckStorage, storageNewNode } from "./module-storage"
@@ -479,7 +479,9 @@ export class Checker {
     let i = 0
     while (i < names.length) {
       const local = names[i]
-      this.program.imports.push(new ImportBinding(TEMPORAL_SPECIFIER, temporalExport(local), local, at[i], at[i]))
+      this.program.imports.push(
+        new ImportBinding(TEMPORAL_SPECIFIER, temporalExport(local), local, at[i], at[i])
+      )
       if (isTemporalClassName(local)) {
         this.program.typeNames.add(local)
       }
@@ -1764,13 +1766,6 @@ export class Checker {
     // `Temporal.PlainDate` is the class `PlainDate`, and a value's type is
     // looked up by that name (`structOf`), so the class is also bound under it.
     if (imp.localName !== imp.importedName) {
-      if (this.program.structs.has(imp.importedName) || this.ctx.sigs.has(imp.importedName)) {
-        this.ctx.error(
-          imp.node,
-          `\`${imp.localName}\` is the class \`${imp.importedName}\` of \`${imp.specifier}\`, and this module declares another \`${imp.importedName}\`: rename this module's`
-        )
-        return
-      }
       this.program.addStruct(imp.importedName, struct)
     }
   }
