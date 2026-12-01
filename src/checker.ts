@@ -477,7 +477,7 @@ export class Checker {
     const at: Node[] = []
     scanTemporalNames(this.program.file, names, at)
     let i = 0
-    while (i < names.length) {
+    while (i < names.length && i < at.length) {
       const local = names[i]
       this.program.imports.push(
         new ImportBinding(TEMPORAL_SPECIFIER, temporalExport(local), local, at[i], at[i])
