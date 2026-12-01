@@ -39,8 +39,6 @@ export class TlsPipe {
   ended: boolean = false;
   /** The server sent one certificate, the RSA-2048 one the entry was given. */
   leafIsRsa: boolean = false;
-  /** Its CertificateVerify scheme. */
-  scheme: i32 = 0;
   /** The signature verified under the certificate's key. */
   signed: boolean = false;
 
@@ -89,11 +87,11 @@ export class TlsPipe {
     const tls: TlsClient = this.conn.tls;
     const chain: u8[][] = tls.peerCertificates();
     this.leafIsRsa = toI32(chain.length) === 1 && sameBytes(chain[0], rsaCertificate());
-    this.scheme = tls.verifyScheme();
+    const scheme: i32 = tls.verifyScheme();
     const key: RsaPublicKey | null = rsaParsePublicKey(rsaPublicKey());
     this.signed =
       key !== null &&
-      this.scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 &&
+      scheme === TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 &&
       rsaVerifyPss(key, RSA_HASH_SHA256, RSA_PSS_SHA256_SALT_SIZE, tls.verifyContent(), tls.verifySignature());
     this.conn.authenticate(this.leafIsRsa && this.signed);
   }

@@ -83,6 +83,7 @@ import { gzipDecompress } from "nish/compress/gzip";
 import { preforkArgs } from "nish/net/prefork";
 import { Suite } from "nish/testing";
 import { ARENA_FLEET, ArenaServer, arenaMain, arenaSlots } from "../../../bench/httparena/server";
+import { http1Chunk, http1LastChunk } from "nish/net/http1-codec";
 import { sameBytes } from "../crypto_x509/hex";
 import { ZERO, ascii } from "../net_tls_record_common/bytes";
 import { rsaCertPem, rsaKeyPkcs8 } from "../net_tls_rsa_server/fixtures";
@@ -410,33 +411,16 @@ const pattern = (size: i32): u8[] => {
   return out;
 };
 
-/** `n` in hexadecimal, as a chunk size is written. */
-const hex = (n: i32): string => {
-  const digits: string = "0123456789abcdef";
-  let out: string = "";
-  let v: i32 = n;
-  do {
-    out = `${digits.substring(v & 15, (v & 15) + 1)}${out}`;
-    v = v >> 4;
-  } while (v > 0);
-  return out;
-};
-
 /** A POST /echo of `body` in chunks of 4000 bytes, the last one shorter. */
 const chunkedEcho = (body: u8[]): u8[] => {
   const out: u8[] = ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nTransfer-Encoding: chunked\r\n\r\n");
   for (let at: i32 = 0; at < toI32(body.length); at = at + 4000) {
-    const end: i32 = at + 4000 < toI32(body.length) ? at + 4000 : toI32(body.length);
-    for (const x of ascii(`${hex(end - at)}\r\n`)) {
+    const len: i32 = at + 4000 < toI32(body.length) ? 4000 : toI32(body.length) - at;
+    for (const x of http1Chunk(body, at, len)) {
       out.push(x);
     }
-    for (let k: i32 = at; k < end; k++) {
-      out.push(body[k]);
-    }
-    out.push(toU8(13));
-    out.push(toU8(10));
   }
-  for (const x of ascii("0\r\n\r\n")) {
+  for (const x of http1LastChunk()) {
     out.push(x);
   }
   return out;

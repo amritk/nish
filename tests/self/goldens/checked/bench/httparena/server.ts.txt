@@ -176,7 +176,7 @@ function arenaSlots(asked: i32, workers: i32): i32 -> @arenaSlots [exported]
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:9 share: i64 (const)
-function arenaTlsConfig(pem: string): TlsServerConfig | null -> @arenaTlsConfig [exported]
+function arenaTlsConfig(pem: string): TlsServerConfig | null -> @arenaTlsConfig
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.pemToDer
   escaping: pem

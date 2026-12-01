@@ -197,7 +197,7 @@ export const arenaSlots = (asked: i32, workers: i32): i32 => {
  * signed with RSA-PSS, offering only `http/1.1`; null when `pem` holds no
  * certificate.
  */
-export const arenaTlsConfig = (pem: string): TlsServerConfig | null => {
+const arenaTlsConfig = (pem: string): TlsServerConfig | null => {
   const chain: u8[][] | null = pemToDer(pem, "CERTIFICATE")
   if (chain === null || toI32(chain.length) === 0) {
     return null
