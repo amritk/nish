@@ -20,6 +20,7 @@ import {
   framePresentMode,
   frameRefreshHz,
   frameScale,
+  frameTimeMs,
   runApp,
   runFrame,
   stopApp,
@@ -81,6 +82,12 @@ The refresh rate of the window's display, as `App.refreshHz` holds it.
 <scalar-card title="frame​Scale" icon="phosphor/regular/function" href="#framescale">
 
 The scale the last frame was drawn at, as `App.scale` holds it: 1 without dynamic resolution and before the first frame.
+
+</scalar-card>
+
+<scalar-card title="frame​Time​Ms" icon="phosphor/regular/function" href="#frametimems">
+
+The time from the start of the frame before this one to the start of this one, in milliseconds, as the loop's own clock read it: monotonic natively, the page's animation-frame time in the browser.
 
 </scalar-card>
 
@@ -250,6 +257,25 @@ const frameScale: () => f64
 <scalar-field name="returns" type="f64">
 
 the scale, from `App.minScale` to `App.maxScale`
+
+</scalar-field>
+
+### frameTimeMs
+
+The time from the start of the frame before this one to the start of this
+one, in milliseconds, as the loop's own clock read it: monotonic natively,
+the page's animation-frame time in the browser. Unlike `update`'s `dt` it
+is not clamped to `GFX_LONGEST_FRAME_MS`, so a stall shows at its length.
+Under `GFX_RUN_WAIT_EVENTS` it includes the wait for the event that woke
+the loop. Read in a hook, it is this frame's.
+
+```ts
+const frameTimeMs: () => f64
+```
+
+<scalar-field name="returns" type="f64">
+
+the milliseconds, 0 on the first frame
 
 </scalar-field>
 

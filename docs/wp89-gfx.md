@@ -747,9 +747,10 @@ is the first on it.
 - **The ring.** The last 4,096 frame times and each frame's `frameCpuMs`, in
   module storage allocated before the first frame: a hook reaches no object
   made outside it. The first frame is left out; it holds the pipelines' and
-  the textures' first use. The times are read from `wallClockNanos`, as
-  `monotonicNanos` is refused on `wasm32`; a frame the clock was set back
-  across is left out too.
+  the textures' first use. The times are `frameTimeMs`, which `runFrame`
+  (and the page's loop on `wasm32`, where `monotonicNanos` is refused) sets
+  from the loop's own clock: 0 on the first frame, and unclamped, so a stall
+  past the steps' 250 ms limit reads as itself.
 - **The line.** One JSON object of 14 fields: `demo`, `adapter`,
   `presentMode`, `width`, `height`, `displayHz`, `frames`, `fpsMedian`,
   `fpsLow1`, `frameP99Ms`, `cpuMsMedian`, `gpuMsMedian`, `scale`,
@@ -769,7 +770,8 @@ is the first on it.
   module storage, so `adapterName(out)` copies at most `out.length` bytes
   from Nish. `frameScale`, `framePresentMode` and `frameRefreshHz` read what
   the loop already held; the wasm32 twin answers 1, 0 and 0, and
-  `adapterName` 0.
+  `adapterName` 0. `frameTimeMs` is the one getter both targets answer from
+  the loop.
 - **The checks.** `tests/gfx/checks/harness.js`: the statistics over
   synthetic times (`tests/gfx/nish/harness-stats.ts`), the shim's bounds in C
   (`tests/gfx/nish/harness-adapter.c`), the bench line field by field from an
@@ -790,4 +792,4 @@ is the first on it.
 | S8 | `std/gfx`: `runApp`, input, `SpriteBatch`, the framebuffer. |
 | S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites`, `bench/gfx-idle` and their budgets. |
 | S10 | Windows, on WP79. |
-| S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `adapterName` and `stopApp` (§11). |
+| S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |

@@ -191,6 +191,22 @@ const GFX_CPU = new Float64Array(1)
  */
 export const frameCpuMs = (): f64 => GFX_CPU[0]
 
+// The time between the last two frames' starts in milliseconds: frameTimeMs
+// answers it.
+const GFX_FRAME_TIME = new Float64Array(1)
+
+/**
+ * The time from the start of the frame before this one to the start of this
+ * one, in milliseconds, as the loop's own clock read it: monotonic natively,
+ * the page's animation-frame time in the browser. Unlike `update`'s `dt` it
+ * is not clamped to `GFX_LONGEST_FRAME_MS`, so a stall shows at its length.
+ * Under `GFX_RUN_WAIT_EVENTS` it includes the wait for the event that woke
+ * the loop. Read in a hook, it is this frame's.
+ *
+ * @returns the milliseconds, 0 on the first frame
+ */
+export const frameTimeMs = (): f64 => GFX_FRAME_TIME[0]
+
 // Non-zero once a hook called stopApp: the loop ends after the turn it is in.
 const GFX_STOP = new Float64Array(1)
 
@@ -580,7 +596,11 @@ const gfxFramesInFlight = (app: App): i32 => {
  * @returns how many steps it ran
  */
 export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
+  const clock = sched.clock
+  const lastMs: f64 = clock.last
+  const started: boolean = clock.started
   const steps = sched.begin(nowMs)
+  GFX_FRAME_TIME[0] = started ? nowMs - lastMs : 0.0
   const step = app.step
   for (let i: i32 = 0; i < steps; i++) {
     if (step !== null) {
@@ -660,6 +680,7 @@ const gfxTakeAdapter = (app: App, native: GfxNative, gpu: GpuContext): void => {
 /** Opens the GPU for `app` and runs its loop. */
 const gfxRun = (app: App): Result<i32, GpuError> => {
   GFX_STOP[0] = 0.0
+  GFX_FRAME_TIME[0] = 0.0
   GFX_STATUS[GFX_STATUS_SCALE] = app.scale
   GFX_STATUS[GFX_STATUS_PRESENT] = toF64(app.presentMode)
   GFX_STATUS[GFX_STATUS_REFRESH] = app.refreshHz

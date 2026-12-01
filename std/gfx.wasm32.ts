@@ -58,6 +58,22 @@ export const GFX_PRESENT_MAILBOX: i32 = 4
  */
 export const frameCpuMs = (): f64 => 0.0
 
+// GFX_APP's slot the page writes each frame's time into, before `update`:
+// runtime/page-gfx.mjs's APP_FRAME_TIME.
+const GFX_APP_FRAME_TIME: i32 = 9
+
+/**
+ * The time from the start of the frame before this one to the start of this
+ * one, in milliseconds, as the loop's own clock read it: monotonic natively,
+ * the page's animation-frame time in the browser. Unlike `update`'s `dt` it
+ * is not clamped to `GFX_LONGEST_FRAME_MS`, so a stall shows at its length.
+ * Under `GFX_RUN_WAIT_EVENTS` it includes the wait for the event that woke
+ * the loop. Read in a hook, it is this frame's.
+ *
+ * @returns the milliseconds, 0 on the first frame
+ */
+export const frameTimeMs = (): f64 => GFX_APP[GFX_APP_FRAME_TIME]
+
 /**
  * The scale the last frame was drawn at: the page always draws at the
  * canvas's size, so in the browser it is always 1, as `App.scale` is.
@@ -240,7 +256,11 @@ const gfxFramesInFlight = (app: App): i32 => {
  * @returns how many steps it ran
  */
 export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
+  const clock = sched.clock
+  const lastMs: f64 = clock.last
+  const started: boolean = clock.started
   const steps = sched.begin(nowMs)
+  GFX_APP[GFX_APP_FRAME_TIME] = started ? nowMs - lastMs : 0.0
   const step = app.step
   for (let i: i32 = 0; i < steps; i++) {
     if (step !== null) {

@@ -4,8 +4,12 @@
 // slowest ceil(n / 100) times) and the 99th percentile by nearest rank. Then
 // one frame offscreen, after which adapterName copies the adapter's name
 // whole into a 256-byte buffer and only its first 4 bytes into a 4-byte one.
+// Then three frames offscreen on the real clock, the second stalled by a busy
+// wait of 300 ms: frameTimeMs answers 0 on the first and more than 250 on the
+// third, so the loop's clamp of a long frame does not reach it.
 // It answers 77 when no GPU adapter answers, which the check reads as a skip.
-import { adapterName, App, GFX_EXIT_NO_ADAPTER, runApp } from "nish/gfx"
+import { adapterName, App, frameTimeMs, GFX_EXIT_NO_ADAPTER, runApp } from "nish/gfx"
+import { monotonicNanos } from "nish:process"
 import { demoStat, frameStats, STAT_LOW1_FPS, STAT_MEDIAN_MS, STAT_P99_MS } from "../../../examples/gfx/demos/harness.ts"
 
 const TIMES = new Float64Array(300)
@@ -27,6 +31,27 @@ const fill = (n: i32, ms: f64): void => {
 
 /** The frame: nothing is drawn but the clear. */
 const blank = (alpha: f64): void => {}
+
+// What each stalled-run frame read from frameTimeMs, and the frames so far.
+const SEEN = new Float64Array(3)
+const SEEN_COUNT = new Float64Array(1)
+
+// How long the second frame of the stalled run busy-waits, in ms: past the
+// loop's 250 ms clamp.
+const STALL_MS: f64 = 300.0
+
+/** A frame of the stalled run: records frameTimeMs, and stalls the second. */
+const stalled = (alpha: f64): void => {
+  const n: i32 = toI32(SEEN_COUNT[0])
+  if (n >= 0 && n < SEEN.length) {
+    SEEN[n] = frameTimeMs()
+  }
+  SEEN_COUNT[0] = SEEN_COUNT[0] + 1.0
+  if (n === 1) {
+    const began: f64 = toF64(monotonicNanos()) / 1000000.0
+    while (toF64(monotonicNanos()) / 1000000.0 - began < STALL_MS) {}
+  }
+}
 
 export const main = (): i32 => {
   // 1 to 100 ms, shuffled by a stride of 37: an even count.
@@ -69,5 +94,13 @@ export const main = (): i32 => {
     same = same && short[i] === whole[i]
   }
   console.log(`adapter whole ${n > 4 && n <= 256 ? "fits" : `${n}`} short ${m} prefix ${same}`)
-  return status
+
+  const slow = new App(stalled)
+  slow.offscreen = true
+  slow.width = 64
+  slow.height = 64
+  slow.frames = 3
+  const slowStatus = runApp(slow)
+  console.log(`frame time first ${SEEN[0]} stalled ${SEEN[2] > 250.0 ? "over 250" : `${SEEN[2]}`} drawn ${SEEN_COUNT[0]}`)
+  return status !== 0 ? status : slowStatus
 }

@@ -27,12 +27,11 @@
 //                  at the start of each draw from the second on
 // The first frame's time is not in the ring: it holds the pipelines' and
 // the textures' first use.
-// The clock is the wall clock, wallClockNanos, as the monotonic one is
-// refused on wasm32: a frame the clock was set back across is left out.
-import { adapterName, frameCpuMs, framePresentMode, frameRefreshHz, frameScale, stopApp } from "nish/gfx"
+// The times are std/gfx's frameTimeMs, the loop's own unclamped clock, so
+// the harness calls no clock itself and builds for wasm32 too.
+import { adapterName, frameCpuMs, framePresentMode, frameRefreshHz, frameScale, frameTimeMs, stopApp } from "nish/gfx"
 import { GFX_PRESENT_FIFO, GFX_PRESENT_IMMEDIATE, GFX_PRESENT_MAILBOX } from "nish/gfx"
 import { GfxInput } from "nish/gfx/input"
-import { wallClockNanos } from "nish:process"
 import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE } from "nish/term"
 
 /** The frame times the ring holds: the last 4,096. */
@@ -56,21 +55,20 @@ const TIMES = new Float64Array(4096)
 const CPU = new Float64Array(4096)
 const SORTED = new Float64Array(4096)
 
-// What the frames left: [RUN_DRAWS] the draws so far, [RUN_LAST] the last
-// draw's wallClockNanos, [RUN_FIRST] the first draw's, [RUN_COUNT] the times
+// What the frames left: [RUN_DRAWS] the draws so far, [RUN_ELAPSED] the
+// milliseconds since the first draw, [RUN_COUNT] the times
 // in the ring, [RUN_HEAD] where the next goes, [RUN_MARK0] the arena mark at
 // the second draw, [RUN_MARK] at the latest, [RUN_WIDTH] [RUN_HEIGHT] the
 // window's size from its last resize, 0 until one.
-const RUN = new Float64Array(9)
+const RUN = new Float64Array(8)
 const RUN_DRAWS: i32 = 0
-const RUN_LAST: i32 = 1
-const RUN_FIRST: i32 = 2
-const RUN_COUNT: i32 = 3
-const RUN_HEAD: i32 = 4
-const RUN_MARK0: i32 = 5
-const RUN_MARK: i32 = 6
-const RUN_WIDTH: i32 = 7
-const RUN_HEIGHT: i32 = 8
+const RUN_ELAPSED: i32 = 1
+const RUN_COUNT: i32 = 2
+const RUN_HEAD: i32 = 3
+const RUN_MARK0: i32 = 4
+const RUN_MARK: i32 = 5
+const RUN_WIDTH: i32 = 6
+const RUN_HEIGHT: i32 = 7
 
 // The statistics frameStats answers: median ms, the 1% low in fps, p99 ms.
 const STATS = new Float64Array(3)
@@ -154,7 +152,7 @@ export const demoArgs = (args: string[]): void => {
  * @param height the window's height without `--size`, in pixels
  */
 export const demoStart = (width: i32, height: i32): void => {
-  for (let i: i32 = 0; i < 9 && i < RUN.length; i++) {
+  for (let i: i32 = 0; i < 8 && i < RUN.length; i++) {
     RUN[i] = 0.0
   }
   const sized: boolean =
@@ -260,19 +258,20 @@ export const demoHeight = (): f64 => RUN[RUN_HEIGHT]
  */
 export const demoFrame = (): void => {
   const mark = Arena.mark()
-  const now: f64 = toF64(wallClockNanos())
+  const frameMs: f64 = frameTimeMs()
   const draws: f64 = RUN[RUN_DRAWS]
   if (draws === 0.0) {
-    RUN[RUN_FIRST] = now
+    RUN[RUN_ELAPSED] = 0.0
   } else {
+    RUN[RUN_ELAPSED] = RUN[RUN_ELAPSED] + frameMs
     if (draws === 1.0) {
       RUN[RUN_MARK0] = toF64(mark)
     }
     RUN[RUN_MARK] = toF64(mark)
-    if (draws >= 2.0 && now >= RUN[RUN_LAST]) {
+    if (draws >= 2.0) {
       const head: i32 = toI32(RUN[RUN_HEAD])
       if (head >= 0 && head < DEMO_RING) {
-        TIMES[head] = (now - RUN[RUN_LAST]) / 1000000.0
+        TIMES[head] = frameMs
         CPU[head] = frameCpuMs()
         RUN[RUN_HEAD] = head + 1 >= DEMO_RING ? 0.0 : toF64(head + 1)
       } else {
@@ -283,10 +282,9 @@ export const demoFrame = (): void => {
       }
     }
   }
-  RUN[RUN_LAST] = now
   RUN[RUN_DRAWS] = draws + 1.0
   const bench: f64 = OPT[OPT_BENCH]
-  if (bench > 0.0 && (now - RUN[RUN_FIRST]) / 1000000000.0 >= bench) {
+  if (bench > 0.0 && RUN[RUN_ELAPSED] / 1000.0 >= bench) {
     stopApp()
   }
 }

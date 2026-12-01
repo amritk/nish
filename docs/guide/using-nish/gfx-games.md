@@ -210,7 +210,9 @@ their figures.
 A hook holds no `App`, so the loop's status has getters a hook can call:
 `frameScale()` is `app.scale` (1 before the first frame),
 `framePresentMode()` is `app.presentMode`, `frameRefreshHz()` is
-`app.refreshHz`, and `adapterName(out)` copies the GPU adapter's name into a
+`app.refreshHz`, `frameTimeMs()` is the milliseconds from the last frame's
+start to this one's on the loop's own clock (0 on the first frame, and never
+clamped as the steps are), and `adapterName(out)` copies the GPU adapter's name into a
 `u8[]`, cut to its length, and answers the bytes copied (0 before `runApp`
 opens the GPU). `stopApp()` ends the loop after the frame being drawn, which
 is presented first, and `runApp` then returns 0 as it does when the window
@@ -243,8 +245,8 @@ it got. Its flags:
 {"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"scale":1,"allocsPerFrame":0}
 ```
 
-The statistics cover the last 4,096 frame times, read from the wall clock,
-with the first frame and any frame the clock was set back across left out: `fpsMedian` is 1000 over the median frame time, `fpsLow1` is 1000 over
+The statistics cover the last 4,096 frame times, read from `frameTimeMs()`,
+with the first frame left out: `fpsMedian` is 1000 over the median frame time, `fpsLow1` is 1000 over
 the mean of the slowest 1% (at least one frame), `frameP99Ms` is the 99th
 percentile by nearest rank, and `cpuMsMedian` is the median of
 `frameCpuMs()`. `gpuMsMedian` is `null`: no GPU timestamp is read.

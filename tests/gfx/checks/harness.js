@@ -214,6 +214,11 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     statLines.includes("adapter whole fits short 4 prefix true"),
     stats.stdout,
   );
+  check(
+    "gfx: frameTimeMs answers 0 on the first frame, and more than 250 after a frame stalled 300 ms: the loop's clamp does not reach it",
+    statLines.includes("frame time first 0 stalled over 250 drawn 3"),
+    stats.stdout,
+  );
 
   const exe = path.join(dir, "sprites");
   const built = linked(path.join("examples", "gfx", "sprites.ts"), exe);
