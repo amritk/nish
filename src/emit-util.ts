@@ -135,7 +135,11 @@ export const isTemporalStaticCall = (program: CheckedProgram, call: Node): boole
     return false
   }
   const root = callee.children[0]
-  return root.kind === NodeKind.Member && root.children[0].kind === NodeKind.Ident && root.children[0].text === "Temporal"
+  return (
+    root.kind === NodeKind.Member &&
+    root.children[0].kind === NodeKind.Ident &&
+    root.children[0].text === "Temporal"
+  )
 }
 
 /**

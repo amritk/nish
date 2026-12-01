@@ -4407,13 +4407,6 @@ const refuseForeignNullable = (
   return true
 }
 
-/**
- * A call through a compile-time function parameter (WP29): the arguments
- * against the bound function's signature, and the callee recorded, so the
- * emitter writes a direct call to it. The messages name the parameter as the
- * body wrote it; the call that chose the callee already held it to the
- * parameter's function type, so a mistake here is the template's.
- */
 /** The identifier a member chain starts at: `Temporal` in `Temporal.PlainDate.from`. */
 const temporalRoot = (expr: Node): Node => {
   let root = expr
@@ -4446,6 +4439,13 @@ const checkTemporalCall = (ctx: CheckContext, expr: Node, dotted: string, scope:
   return checkDirectCall(ctx, expr, sig, dotted, scope)
 }
 
+/**
+ * A call through a compile-time function parameter (WP29): the arguments
+ * against the bound function's signature, and the callee recorded, so the
+ * emitter writes a direct call to it. The messages name the parameter as the
+ * body wrote it; the call that chose the callee already held it to the
+ * parameter's function type, so a mistake here is the template's.
+ */
 const checkDirectCall = (
   ctx: CheckContext,
   expr: Node,

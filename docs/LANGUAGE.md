@@ -10052,8 +10052,10 @@ it to. The reference for each member is its doc comment in
 `PlainDate`, in an annotation, a parameter, a return type or an array's element
 type. A module may also import `nish/temporal` and name `PlainDate` itself: the
 two spellings are the same type. A class name is still program-wide, so a
-program that declares its own `PlainDate` and uses the global is refused as one
-that imports `nish/temporal` is: the class is declared in two packages.
+program that declares its own `PlainDate` and uses the global does not compile:
+the error is that `PlainDate` is declared in two packages, and it points at
+`std/temporal.ts`'s declaration, not the program's, as it does for a program
+that imports `nish/temporal`.
 
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:

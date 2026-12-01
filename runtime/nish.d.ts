@@ -6572,6 +6572,9 @@ interface Set<T> {
  *
  * `lib.esnext.temporal` declares the whole of `Temporal`; this file is checked
  * against `lib.es2022`, which has none, so this is the declaration `tsc` reads.
+ * An editor or `tsconfig.json` that also loads an esnext lib with Temporal in
+ * it sees two declarations of `Temporal` that disagree: keep the lib at
+ * `es2022`, as this repository's does, to read Nish's.
  */
 declare namespace Temporal {
   /** The current time, read from the wall clock. */

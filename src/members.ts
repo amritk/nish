@@ -681,6 +681,10 @@ const opaqueMemberMessage = (name: string, member: string): string =>
  * or a string where it takes a `Temporal.Duration` (`d.add({ days: 1 })`,
  * `d.add("P1D")`). Refused with
  * the spelling the subset has, before the argument check says something vaguer.
+ * The test is the class, not the spelling that reached it: once a program
+ * uses the global, a value of the same class from a plain
+ * `import { PlainDate } from "nish/temporal"` gets this message too, and
+ * only a program that never names the global keeps the plain arity error.
  */
 const refuseTemporalBag = (
   ctx: CheckContext,

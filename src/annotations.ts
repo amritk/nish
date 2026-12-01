@@ -478,7 +478,11 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   const dot = name.indexOf(".")
   // WP64 S2: `Temporal.PlainDate` is the class `importTemporal` bound under
   // that spelling, unless the module declares an enum of its own named so.
-  if (dot >= 0 && name.substring(0, dot) === TEMPORAL_GLOBAL && ctx.program.enumNamed(TEMPORAL_GLOBAL) === null) {
+  if (
+    dot >= 0 &&
+    name.substring(0, dot) === TEMPORAL_GLOBAL &&
+    ctx.program.enumNamed(TEMPORAL_GLOBAL) === null
+  ) {
     return resolveTemporalType(node, name, argc, ctx)
   }
   if (dot >= 0) {

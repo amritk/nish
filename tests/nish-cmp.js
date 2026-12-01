@@ -1476,6 +1476,7 @@ const temporalGlobal = () =>
     "docs/cookbook/builtin-temporal.ts",
     "tests/differential/corpus/temporal_global.ts",
     "tests/link/temporal_global/main.ts",
+    "tests/link/temporal_global_shadow/main.ts",
   ].map((program) => ({
     program,
     file: "exit",
