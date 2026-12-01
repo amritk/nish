@@ -230,9 +230,23 @@ export const builtinArgumentLetters = (program: CheckedProgram, call: Node): str
     }
     return name === "secureZero" || name === "uncheckedSet" ? "w" : bufferSignature(name)
   }
-  const dotted = dottedName(callee)
-  const fills = dotted === "crypto.getRandomValues" && !receiverIsValue(program, callee.children[0])
-  return fills ? "w" : ""
+  return isRandomFill(program, call) ? "w" : ""
+}
+
+/**
+ * `crypto.getRandomValues(bytes)`, the builtin and not a method of a value
+ * named `crypto`: it writes every element of `bytes`, and its `Result`'s
+ * `Ok` is `bytes` itself.
+ */
+export const isRandomFill = (program: CheckedProgram, call: Node): boolean => {
+  const callee = call.children[0]
+  return (
+    callee.kind === NodeKind.Member &&
+    callee.text === "getRandomValues" &&
+    callee.children[0].kind === NodeKind.Ident &&
+    callee.children[0].text === "crypto" &&
+    !receiverIsValue(program, callee.children[0])
+  )
 }
 
 /** Whether argument `index` of a builtin call is an array whose elements it writes (`builtinArgumentLetters`). */

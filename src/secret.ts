@@ -53,7 +53,7 @@ import {
 import { capturesOf } from "./parallel"
 import { RuntimeTable } from "./runtime"
 import { isResultConstructorCall, resultMethodName } from "./emit-result"
-import { methodReceiver } from "./emit-util"
+import { isRandomFill, methodReceiver } from "./emit-util"
 import { isSecretModule } from "./std-modules"
 import { StringBuilder } from "./strings"
 import { Local, Scope, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "./symbols"
@@ -1971,9 +1971,10 @@ class ReferenceScan {
    * How many of the ancestors above `child` (the innermost is at `at`) are
    * a wrapper whose own value is `child`'s, or 0: parentheses, a ternary arm,
    * either side of `??`, the argument of `Ok` or `Err` (the `Result` holds
-   * it) or of `crypto.getRandomValues` (its `Ok` is the argument), and the receiver, or the default, of a `Result` method that answers
-   * the payload (`r.orReturn()`, `r.expect(m)`, `r.unwrapOr(d)`). A use of the
-   * wrapper is then a use of `child`.
+   * it) or of `crypto.getRandomValues` (its `Ok` is the argument), and the
+   * receiver, or the default, of a `Result` method that answers the payload
+   * (`r.orReturn()`, `r.expect(m)`, `r.unwrapOr(d)`). A use of the wrapper
+   * is then a use of `child`.
    */
   handsOn(child: Node, at: i32): i32 {
     if (at < 0) {
@@ -2572,18 +2573,6 @@ class FreshSummary {
 }
 
 /** How a diagnostic names the function `sig`: `keep`, `Key.enrol`, the constructor of `Holder`. */
-/** `crypto.getRandomValues(bytes)`, whose `Result`'s `Ok` is `bytes` itself. */
-const isRandomFill = (program: CheckedProgram, call: Node): boolean => {
-  const callee = call.children[0]
-  return (
-    program.nodeCallees[call.id] === null &&
-    callee.kind === NodeKind.Member &&
-    callee.text === "getRandomValues" &&
-    callee.children[0].kind === NodeKind.Ident &&
-    callee.children[0].text === "crypto"
-  )
-}
-
 const calleeName = (sig: FunctionSig): string => {
   const owner = sig.owner
   return sig.decl.kind === NodeKind.Constructor && owner !== null
