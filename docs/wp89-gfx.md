@@ -555,6 +555,14 @@ allocates it again.
   refresh where the timestamps would have lowered it. `dynamicResolution` is
   off by default, so no game pays for this without asking. The design it
   defers:
+- **Target, as S9 ships it.** Natively, `runApp` reads the display's
+  rate (`nishgfx_display_refresh_millihz`) when the loop starts and again
+  on `NISHGFX_EVENT_DISPLAY_CHANGED`, SDL's
+  `SDL_EVENT_WINDOW_DISPLAY_CHANGED`, sets `App.refreshHz` and hands it to
+  the controller, which budgets against 60 Hz while it reads 0. The browser
+  twin leaves `refreshHz` at 0: its scale stays 1. No display here reports
+  a rate, so the nonzero path is untested (GFX-13 in
+  `docs/security/gfx.md`).
 - **Input, deferred.** GPU time per frame where the adapter has
   `WGPUFeatureName_TimestampQuery` (`webgpu.h:650`; `"timestamp-query"` in
   the browser): a pair of timestamp writes at the scene pass's start and end,

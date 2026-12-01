@@ -132,9 +132,9 @@ const offscreenChecks = ({ check, skip, shown, nish, root, buildDir }) => {
 }
 
 // The app and tests/gfx/resize-x11.c under one Xvfb display: $1 is the app,
-// $2 the helper, $3 the app's argument. When the helper fails the app is
-// killed, so a missing window fails the check instead of hanging the job.
-const UNDER_XVFB = `"$1" "$3" & app=$!
+// $2 the helper, $3 and $4 the app's arguments. When the helper fails the app
+// is killed, so a missing window fails the check instead of hanging the job.
+const UNDER_XVFB = `"$1" "$3" "$4" & app=$!
 "$2" nish-scale-window 96 72; helper=$?
 if [ $helper -ne 0 ]; then kill $app; fi
 wait $app; status=$?
@@ -145,11 +145,25 @@ const FIFO = 1
 const IMMEDIATE = 3
 const MAILBOX = 4
 
+// How far apart two reads of the same grey may be: rounding in the upscale.
+const GREY_SLACK = 3
+
+/** The `pixel X Y R G B` line tests/gfx/resize-x11.c printed for (x, y), as [r, g, b], or null. */
+const pixelAt = (lines, x, y) => {
+  const line = lines.find((l) => l.startsWith(`pixel ${x} ${y} `))
+  return line === undefined ? null : line.split(" ").slice(3).map(Number)
+}
+
+/** Whether every channel of `rgb` is within `slack` of `value`. */
+const near = (rgb, value, slack) => rgb !== null && rgb.every((c) => Math.abs(c - value) <= slack)
+
 /**
- * tests/gfx/scale-window.ts in a window under Xvfb, with vsync and without:
- * the present mode the shim reports, and the scene remade when the window
- * resizes. Each check reads what the app prints and the exit statuses, never
- * Xvfb's or Xlib's messages.
+ * tests/gfx/scale-window.ts in a window under Xvfb, with vsync and without,
+ * with dynamic resolution and without: the present mode the shim reports,
+ * the scene remade when the window resizes, the pixels the first frame after
+ * the resize shows, and the refresh rate the controller budgets against.
+ * Each check reads what the app and the helper print and the exit statuses,
+ * never Xvfb's or Xlib's messages.
  */
 const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   const prefix = gfxPrefix(root)
@@ -192,30 +206,40 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   if (helped.status !== 0 || built.status !== 0) {
     return
   }
-  const opened = (vsync) => {
+  const opened = (vsync, mode) => {
     const ran = spawnSync(
       "xvfb-run",
-      ["-a", "-s", "-screen 0 320x200x24", "sh", "-c", UNDER_XVFB, "sh", exe, helper, vsync],
+      ["-a", "-s", "-screen 0 320x200x24", "sh", "-c", UNDER_XVFB, "sh", exe, helper, vsync, mode],
       { encoding: "utf8", timeout: 120000 }
     )
     const lines = ran.stdout.split("\n")
     const report = lines.find((line) => line.startsWith("window ")) ?? ""
-    const [, , , , present, , resizes] = report.split(" ")
+    const [, , , , present, , resizes, , refresh] = report.split(" ")
     return {
       ran,
       done: ran.status === 0 && lines.includes("helper 0 app 0") && report.startsWith("window status 0 "),
       present: Number(present),
       resizes: Number(resizes),
+      refresh: Number(refresh),
+      tile: pixelAt(lines, 23, 4),
+      past: pixelAt(lines, 24, 4),
+      grey: pixelAt(lines, 48, 60),
     }
   }
-  const synced = opened("vsync")
-  const free = opened("novsync")
+  const synced = opened("vsync", "dynamic")
+  const free = opened("novsync", "dynamic")
+  const direct = opened("vsync", "direct")
   check(
     "gfx: a window with vsync, resized and closed by tests/gfx/resize-x11.c under Xvfb, runs to 0",
     synced.done,
     shown(synced.ran)
   )
   check("gfx: a window without vsync, resized and closed under Xvfb, runs to 0", free.done, shown(free.ran))
+  check(
+    "gfx: a window without dynamic resolution, resized and closed under Xvfb, runs to 0",
+    direct.done,
+    shown(direct.ran)
+  )
   check(
     "gfx: with vsync the shim presents in Fifo and App.presentMode reports it",
     synced.done && synced.present === FIFO,
@@ -228,8 +252,31 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   )
   check(
     "gfx: a window resize remakes the dynamic-resolution scene at the new size",
-    synced.done && synced.resizes >= 1 && free.done && free.resizes >= 1,
-    `${synced.ran.stdout}\n${free.ran.stdout}`
+    synced.done && synced.resizes >= 1 && free.done && free.resizes >= 1 && direct.resizes === 0,
+    `${synced.ran.stdout}\n${free.ran.stdout}\n${direct.ran.stdout}`
+  )
+  // At 96 pixels wide a 16-unit tile of a 64-unit camera ends at column 24.
+  // A frame drawn into the scene target at its old size and stretched over
+  // the window blurs that edge: column 24 reads about 113, not 0.
+  check(
+    "gfx: the frame that sees a resize is drawn at the new size, so the tile's edge stays sharp at column 24",
+    [synced, free, direct].every((run) => near(run.tile, 255, 0) && near(run.past, 0, 0)),
+    `${synced.ran.stdout}\n${free.ran.stdout}\n${direct.ran.stdout}`
+  )
+  check(
+    "gfx: on an sRGB window a mid-grey reads the same with dynamic resolution as without, within 3",
+    direct.grey !== null &&
+      synced.grey !== null &&
+      direct.grey.every((c, i) => Math.abs(c - synced.grey[i]) <= GREY_SLACK),
+    `${synced.ran.stdout}\n${direct.ran.stdout}`
+  )
+  check(
+    "gfx: App.refreshHz reports the display's refresh rate, or 0 where it reports none, the same with dynamic resolution and without",
+    synced.done &&
+      Number.isFinite(synced.refresh) &&
+      synced.refresh >= 0 &&
+      synced.refresh === direct.refresh,
+    `${synced.ran.stdout}\n${direct.ran.stdout}`
   )
 }
 
@@ -242,14 +289,14 @@ const wasmChecks = ({ check, root }) => {
   const twin = fs.readFileSync(path.join(root, "std", "gfx.wasm32.ts"), "utf8")
   const reads = (field) =>
     twin.split("\n").filter((line) => line.includes(field) && !/^\s*(\*|\/\/|\/\*\*)/.test(line))
-  const fields = ["dynamicResolution", "minScale", "maxScale", "sceneResizes", "presentMode"]
+  const fields = ["dynamicResolution", "minScale", "maxScale", "sceneResizes", "presentMode", "refreshHz"]
   const stray = fields.flatMap((field) =>
     reads(field).filter(
       (line) => !new RegExp(`^\\s*(readonly\\s+)?${field}:|^\\s*this\\.${field} = `).test(line)
     )
   )
   check(
-    "gfx: std/gfx.wasm32.ts declares dynamicResolution, its bounds, sceneResizes and presentMode and never reads them",
+    "gfx: std/gfx.wasm32.ts declares dynamicResolution, its bounds, sceneResizes, presentMode and refreshHz and never reads them",
     fields.every((field) => reads(field).length === 2) && stray.length === 0,
     stray.join("\n") || fields.map((field) => `${field}: ${reads(field).length}`).join(", ")
   )

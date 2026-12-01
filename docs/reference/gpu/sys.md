@@ -13,6 +13,7 @@ import {
   NISHGFX_ERROR_OUT_OF_MEMORY,
   NISHGFX_ERROR_RING,
   NISHGFX_ERROR_VALIDATION,
+  NISHGFX_EVENT_DISPLAY_CHANGED,
   NISHGFX_EVENT_KEY_DOWN,
   NISHGFX_EVENT_KEY_UP,
   NISHGFX_EVENT_MOUSE_DOWN,
@@ -84,6 +85,7 @@ import {
   nishgfx_instance_error_next,
   nishgfx_instance_release,
   nishgfx_offscreen_create,
+  nishgfx_offscreen_create_format,
   nishgfx_offscreen_read,
   nishgfx_offscreen_release,
   nishgfx_offscreen_view,
@@ -305,6 +307,12 @@ Release an instance.
 <scalar-card title="nishgfx_​offscreen_​create" icon="phosphor/regular/function" href="#nishgfx_offscreen_create">
 
 A width x height RGBA8Unorm render target with readback; needs no window and initialises no SDL video.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​offscreen_​create_​format" icon="phosphor/regular/function" href="#nishgfx_offscreen_create_format">
+
+A width x height render target with readback, as `nishgfx_offscreen_create` makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose samples are decoded to linear and whose stores are encoded from it.
 
 </scalar-card>
 
@@ -1587,6 +1595,54 @@ the height in pixels, 1 to 16384
 
 the target, or null for a side outside 1 to 16384 or when the
 device answers none
+
+</scalar-field>
+
+<a id="nishgfx_offscreen_create_format" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_offscreen_create_format
+
+A width x height render target with readback, as `nishgfx_offscreen_create`
+makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
+samples are decoded to linear and whose stores are encoded from it.
+
+```ts
+const nishgfx_offscreen_create_format: (
+  device: NishGfxDevice,
+  width: u32,
+  height: u32,
+  format: u32,
+) => NishGfxOffscreen | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels, 1 to 16384
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+the WGPUTextureFormat, 0x16 or 0x17
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxOffscreen | null">
+
+the target, or null for another format, a side outside 1 to
+16384, or when the device answers none
 
 </scalar-field>
 
@@ -3207,6 +3263,14 @@ The error ring's size, per instance and per device.
 `NISHGFX_ERROR_VALIDATION: i32`
 
 A WebGPU validation error.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_DISPLAY_CHANGED: i32`
+
+The window moved to another display, whose refresh rate may differ.
 
 </scalar-card>
 

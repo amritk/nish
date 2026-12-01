@@ -242,6 +242,7 @@ class App
 | `offscreen: boolean` | Draw with no window, into a target read back into `pixels` after the last frame: for tests. |
 | `pixels: u8[]` | Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. |
 | `presentMode: i32` | How the window presents, once `runApp` has opened it: `GFX_PRESENT_FIFO` with `vsync`; without it `GFX_PRESENT_MAILBOX` where the display offers it, else `GFX_PRESENT_IMMEDIATE`, else Fifo. 0 offscreen. |
+| `refreshHz: f64` | The refresh rate, in hertz, of the display the window is on, read when the loop starts and again when the window moves to another display: dynamic resolution budgets each frame against it, or against 60 while it is 0. 0 offscreen and where the display reports no rate. |
 | `scale: f64` | The scale the last frame was drawn at: 1 without dynamic resolution. |
 | `sceneResizes: i32` | The times dynamic resolution remade its target for a new window size. |
 | `step: GfxHook \| null` | Called `stepsPerSecond` times a second, or never when null. |

@@ -40,12 +40,12 @@ program's WGSL, and the GPU driver. `HostTable` and the loader are
 The process takes in two things it did not write:
 
 - **SDL events**, from the window system. `nishgfx_events_poll`
-  (`nish-gfx.c:435`) and `nishgfx_events_wait` (`:446`) take an event from
+  (`nish-gfx.c:438`) and `nishgfx_events_wait` (`:449`) take an event from
   SDL only while the window's ring has room, so an event past a full ring
   stays in SDL's queue for the next poll instead of being dropped.
   `event_take` (`:327`) copies quit, close, key, mouse motion, mouse button,
   wheel, pixel-size, touch and gamepad events into the ring and drops every
-  other kind (`default`, `:429`). Each property below either has a check
+  other kind (`default`, `:432`). Each property below either has a check
   that fails without it or is listed, after them, as untested:
   - a pixel size below zero reaches the program as 0 (`:366-367`): "gfx: a
     resize SDL reports below zero reaches the program as 0";
@@ -64,7 +64,7 @@ The process takes in two things it did not write:
     events itself with `SDL_PushEvent`, so it needs no touch screen or pad;
     the finger mask and scale, the slot test on each kind and the open
     failure were each mutated out and the check failed);
-  - `nishgfx_event_read` (`:464`) hands the program an event as ten `int32_t`
+  - `nishgfx_event_read` (`:467`) hands the program an event as ten `int32_t`
     words and zeroes its copy first. It refuses fewer than ten words, or a
     null buffer, with -1 and writes nothing; it masks the key to 31 bits and
     rounds each place and motion to a whole number held to the `int32_t`
@@ -77,7 +77,7 @@ The process takes in two things it did not write:
     that already has a slot, or with no slot free, queues nothing; a removal
     of a pad with a slot closes it and queues a disconnect. The bundled SDL
     is built without virtual joysticks, so no check opens a pad;
-  - a touch event when `SDL_GetWindowSizeInPixels` fails is dropped (`:374`):
+  - a touch event when `SDL_GetWindowSizeInPixels` fails is dropped (`:377`):
     no check makes that call fail on a live window;
   - `nishgfx_event_read` masks `out[2]` (button), `out[8]` and `out[9]`
     (sizes) to 31 bits and `out[3]` (modifiers) to 16. No SDL event reaches
@@ -85,14 +85,14 @@ The process takes in two things it did not write:
     below 4, a finger id is masked at `event_take`, a size is held to 0 or
     above there, and `SDL_Keymod` is 16 bits. Removing any of the four
     changes nothing a check can see;
-  - `nishgfx_events_wait` itself, `nishgfx_window_set_fullscreen` (`:482`,
+  - `nishgfx_events_wait` itself, `nishgfx_window_set_fullscreen` (`:485`,
     -1 for a null window or SDL's refusal) and
-    `nishgfx_display_refresh_millihz` (`:487`, 0 for a null window, no
+    `nishgfx_display_refresh_millihz` (`:490`, 0 for a null window, no
     display or no mode, and 0 for a rate not above 0 or past 4000 Hz) are run
     by no check: the triangle has no display mode to read and nothing to
     wake a wait it could not also poll.
 - **wgpu-native's error messages**, through the uncaptured-error and
-  device-lost callbacks (`:790-795`). They are driver text of any length.
+  device-lost callbacks (`:793-798`). They are driver text of any length.
   `ring_push` (`:62`) keeps at most `NISHGFX_ERROR_MESSAGE_MAX` (255) bytes
   of each message and always ends it with a NUL. `ring_pop` (`:79`) writes at
   most the caller's `cap - 1` bytes and a NUL.
@@ -110,18 +110,18 @@ bound fails the check whose string is in the third column.
 | --- | --- | --- |
 | The error ring holds 16 reports. A report past them is counted in `nishgfx_errors_dropped` and stores nothing | `ring_push` (`nish-gfx.c:67-68`) | "gfx: the device's error ring keeps 16 reports and counts the 4 past it as dropped" |
 | A message keeps 255 bytes and ends with a NUL. A drain into `cap` bytes writes `cap - 1` and a NUL, and nothing past them | `ring_push` (`:65`), `ring_pop` (`:86-89`) | "gfx: an error message is kept to 255 bytes and drained to the caller's cap less its NUL" |
-| A window's event ring holds 64 events, in order. A poll stops taking from SDL at 64, so the events past them wait in SDL's queue for the next poll and none is dropped; `event_push` still counts one that finds the ring full in `nishgfx_events_dropped` | `nishgfx_events_poll` (`:440`), `nishgfx_events_wait` (`:450`), `event_push` (`:316-323`) | "gfx: a window's event ring takes 64 events in order and leaves the 6 past it with SDL for the next poll, dropping none" |
+| A window's event ring holds 64 events, in order. A poll stops taking from SDL at 64, so the events past them wait in SDL's queue for the next poll and none is dropped; `event_push` still counts one that finds the ring full in `nishgfx_events_dropped` | `nishgfx_events_poll` (`:443`), `nishgfx_events_wait` (`:453`), `event_push` (`:316-323`) | "gfx: a window's event ring takes 64 events in order and leaves the 6 past it with SDL for the next poll, dropping none" |
 | A pixel size SDL reports below zero reaches the program as 0, not as a `uint32_t` near 4 billion | `event_take` (`:366-367`) | "gfx: a resize SDL reports below zero reaches the program as 0" |
-| A pipeline builder takes 16 vertex attributes and a bind group builder 16 entries; the 17th answers -1 | `nishgfx_pipeline_desc_attribute` (`:984`), `nishgfx_bind_group_desc_buffer` (`:1065`) | "gfx: the pipeline and bind group builders take 16 entries each and refuse the 17th" |
-| An offscreen target of 0, or more than 16384, on a side is refused before wgpu-native sees it. That keeps `width * 4 * height` within 2^30 | `nishgfx_offscreen_create` (`:1373`) | "gfx: offscreen_create refuses 0 and 16385 a side and hands 16384 to the device" |
-| `offscreen_read` into fewer than `width * 4 * height` bytes answers -1 and writes nothing | `nishgfx_offscreen_read` (`:1429`) | "gfx: offscreen_read refuses a buffer one byte short and leaves it untouched" |
+| A pipeline builder takes 16 vertex attributes and a bind group builder 16 entries; the 17th answers -1 | `nishgfx_pipeline_desc_attribute` (`:987`), `nishgfx_bind_group_desc_buffer` (`:1068`) | "gfx: the pipeline and bind group builders take 16 entries each and refuse the 17th" |
+| An offscreen target of 0, or more than 16384, on a side is refused before wgpu-native sees it. That keeps `width * 4 * height` within 2^30 | `nishgfx_offscreen_create` (`:1394`) | "gfx: offscreen_create refuses 0 and 16385 a side and hands 16384 to the device" |
+| `offscreen_read` into fewer than `width * 4 * height` bytes answers -1 and writes nothing | `nishgfx_offscreen_read` (`:1450`) | "gfx: offscreen_read refuses a buffer one byte short and leaves it untouched" |
 | A texture of 0, or more than 16384 (`NISHGFX_TEXTURE_MAX`), on a side is refused before wgpu-native sees it, and a texture write of any length but `width * height * 4` answers -1. A sampler filter other than nearest or linear, a blend other than none or alpha and a vertex step other than vertex or instance are refused. A group from `nishgfx_bind_group_new` takes 16 distinct bindings; setting a binding again replaces its entry, and a 17th distinct one, at any of the four kinds, answers -1. An offscreen target binds as a texture does (S9): `nishgfx_bind_group_offscreen` refuses a null group or target and a 17th binding, and takes a binding given again | `nishgfx_texture_create`, `nishgfx_texture_write`, `nishgfx_sampler_create`, `nishgfx_pipeline_desc_blend`, `nishgfx_pipeline_desc_step`, `group_entry`, `nishgfx_bind_group_offscreen` | "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding, of a texture or an offscreen target" |
-| `nishgfx_buffer_new` builds its descriptor from three scalars and hands it to `nishgfx_buffer_create`, so it adds no route past that function's. A usage wgpu-native refuses is one validation report on the device's error ring, not an abort | `nishgfx_buffer_new` (`:869-873`) | "gfx: nishgfx_buffer_new builds a buffer from scalars that takes a write, and a bad usage is one validation report" |
+| `nishgfx_buffer_new` builds its descriptor from three scalars and hands it to `nishgfx_buffer_create`, so it adds no route past that function's. A usage wgpu-native refuses is one validation report on the device's error ring, not an abort | `nishgfx_buffer_new` (`:872-876`) | "gfx: nishgfx_buffer_new builds a buffer from scalars that takes a write, and a bad usage is one validation report" |
 | A program that declares no `@nishgfx_` function links none of `runtime/gfx/`, SDL or wgpu-native. A string that names one is not a declaration | `callsGfx` (`src/run-cache.ts:181`), the `nishgfx_` read in `scripts/build.sh` | "gfx: a module that does not declare an @nishgfx_ function (plain\|defined\|after) links without runtime/gfx/ or its libraries" |
 
 The readback's row copy reads at most `mapped` bytes and writes at most
-`need`. The reason is in the comment above the loop (`:1470-1472`), and it
-holds because `:1380` makes `padded_row` at least `width * 4`. No check fails
+`need`. The reason is in the comment above the loop (`:1491-1493`), and it
+holds because `:1401` makes `padded_row` at least `width * 4`. No check fails
 without it apart from the short-buffer refusal, and none fails without the
 saturation of the two dropped counters (`:68`, `:318`), which takes 2^32
 overruns to reach. Both are bounds read only from the code.
@@ -293,14 +293,17 @@ and `tests/gfx/scale-window.ts` draw with it.
 | A frame time of 0 or NaN is not a frame, so it cannot move the scale | `ScaleController.observe` | "gfx: nish/gfx/scale: a zero or NaN frame time is not a frame" |
 | A side drawn at a scale is at least 1, so the scene target is never 0 wide | `ScaleController.side` | "gfx: nish/gfx/scale: a side at a scale rounds down and is at least 1" |
 | A resize remakes the scene target at the new size, so a frame never draws into a target of the old one | `runApp`'s scene target | "gfx: a window resize remakes the dynamic-resolution scene at the new size" |
+| A frame is drawn only once the scene target matches the window: a resize drained with a frame due remakes the target before that frame, so it is never drawn at the old size and stretched | `runApp`'s `stale` guard | "gfx: the frame that sees a resize is drawn at the new size, so the tile's edge stays sharp at column 24" (column 24 reads 113 with the guard removed) |
+| On an sRGB window the scene target is sRGB too and the upscale passes its texels through, so dynamic resolution shows a colour as the direct path does, not decoded twice | the scene format and the upscale shader in `std/gfx.ts` | "gfx: on an sRGB window a mid-grey reads the same with dynamic resolution as without, within 3" (the grey reads 128, not 187, with the old decode) |
 | The upscale samples only the drawn part of the scene target, so nothing past it reaches the window | the upscale's texture window in `std/gfx.ts` | "gfx: nish/gfx dynamic resolution: at 0.75 a sprite reaching the scene's edge stays white to the frame's last column and row, with nothing past the scene blended in" |
 | A `GFX_RUN_WAIT_EVENTS` app sleeps in `nishgfx_events_wait` with no timeout: at most 100 ms of CPU over 10 idle seconds. With the timeout set to 0 it spent 9,850 ms | `runApp`'s wait | "gfx: bench/gfx-idle: a waiting app spends at most 100 ms of CPU over 10 idle seconds" |
 | A frame of 10,000 sprites leaves no arena bytes behind, so a long game does not grow its arena a frame at a time | `SpriteBatch.end`, the frame's message buffer | "gfx: bench/gfx-sprites: a frame of 10,000 sprites leaves no arena bytes behind" |
 
 `std/gfx.wasm32.ts` reads none of S9's fields and holds the scale at 1:
-"gfx: std/gfx.wasm32.ts declares dynamicResolution, its bounds, sceneResizes
-and presentMode and never reads them" and "gfx: std/gfx.wasm32.ts holds scale
-at 1". The two bounds read only from the code are GFX-12.
+"gfx: std/gfx.wasm32.ts declares dynamicResolution, its bounds, sceneResizes,
+presentMode and refreshHz and never reads them" and "gfx: std/gfx.wasm32.ts holds scale
+at 1". The two bounds read only from the code are GFX-12; the refresh rate the
+controller budgets against, and the sRGB check's reach, are GFX-13.
 
 ## nish/page/gfx in the browser
 
@@ -327,11 +330,11 @@ failed.
 
 | ID | Severity | Where | Finding | Status |
 | --- | --- | --- | --- | --- |
-| GFX-1 | Low | `nishgfx_bind_group_desc_buffer` (`nish-gfx.c:1074`) | A bind group entry of size 0 reached wgpu-native as 0. wgpu-native panicked ("invalid size", `src/conv.rs`), and because its panic cannot unwind across the C ABI the process aborted. A program could stop itself with one ordinary argument. | **Fixed.** Size 0 now means the rest of the buffer (`WGPU_WHOLE_SIZE`), as it already did in `nishgfx_pass_set_vertex_buffer`. "gfx: a bind group entry of size 0 binds the rest of the buffer instead of aborting the process" aborted before the fix and passes after it. |
-| GFX-2 | Low | `nishgfx_adapter_request` (`:706-713`), `nishgfx_device_request` (`:802-806`), `nishgfx_offscreen_read` (`:1454-1458`) | A request wgpu-native has not answered after 1000 rounds of `wgpuInstanceProcessEvents` aborts the process. The pending callback still points at a stack frame, so returning would let a late answer write into freed stack. The abort is the safe exit, but it is a stop no caller can catch. | **Open.** Untested: no driver here leaves a request unanswered, and no test provokes one. |
-| GFX-3 | Low | every call into wgpu-native | wgpu-native validates through its error callback, but some malformed input panics instead (`nm` shows `handle_error_fatal` in `libwgpu_native.a`), and a panic aborts the process. The shim screens the inputs it knows reach a panic (GFX-1, the offscreen sizes, the builder caps, and a null bind group or vertex buffer, which `nishgfx_pass_set_bind_group` and `nishgfx_pass_set_vertex_buffer` (`:1331-1340`) ignore instead of passing on); it cannot list the ones it does not know. | **Open.** Each one found is screened in the shim and gets a triangle line, as GFX-1 did. |
+| GFX-1 | Low | `nishgfx_bind_group_desc_buffer` (`nish-gfx.c:1077`) | A bind group entry of size 0 reached wgpu-native as 0. wgpu-native panicked ("invalid size", `src/conv.rs`), and because its panic cannot unwind across the C ABI the process aborted. A program could stop itself with one ordinary argument. | **Fixed.** Size 0 now means the rest of the buffer (`WGPU_WHOLE_SIZE`), as it already did in `nishgfx_pass_set_vertex_buffer`. "gfx: a bind group entry of size 0 binds the rest of the buffer instead of aborting the process" aborted before the fix and passes after it. |
+| GFX-2 | Low | `nishgfx_adapter_request` (`:709-716`), `nishgfx_device_request` (`:805-809`), `nishgfx_offscreen_read` (`:1475-1479`) | A request wgpu-native has not answered after 1000 rounds of `wgpuInstanceProcessEvents` aborts the process. The pending callback still points at a stack frame, so returning would let a late answer write into freed stack. The abort is the safe exit, but it is a stop no caller can catch. | **Open.** Untested: no driver here leaves a request unanswered, and no test provokes one. |
+| GFX-3 | Low | every call into wgpu-native | wgpu-native validates through its error callback, but some malformed input panics instead (`nm` shows `handle_error_fatal` in `libwgpu_native.a`), and a panic aborts the process. The shim screens the inputs it knows reach a panic (GFX-1, the offscreen sizes, the builder caps, and a null bind group or vertex buffer, which `nishgfx_pass_set_bind_group` and `nishgfx_pass_set_vertex_buffer` (`:1345-1354`) ignore instead of passing on); it cannot list the ones it does not know. | **Open.** Each one found is screened in the shim and gets a triangle line, as GFX-1 did. |
 | GFX-4 | Low | `gfxFingerprint` (`src/run-cache.ts:575`) | The run cache keys a graphics build by the shim's sources, the prefix path and its `.fetched` stamp, not by the archives' bytes. A prefix whose `libSDL3.a` or `libwgpu_native.a` is replaced without a new stamp keeps the cached binary linked against the old ones. | **Open.** Hashing the archives costs tens of megabytes a run. `scripts/fetch-gfx.sh` always writes a new install and stamp, so this needs a prefix edited by hand. |
-| GFX-5 | Low | `nishgfx_device_release` (`:820-827`), the callbacks' userdata (`:792`, `:795`) | The device-lost and uncaptured-error callbacks hold the device struct, and `nishgfx_device_release` frees it after one round of events. wgpu-native keeps the device alive while any object made from it lives, so a buffer, pipeline or pass used after its device is released can fire a callback into freed memory. `nish-gfx.h` tells the program to release a device's objects first, a surface before its window and the instance last (`nish-gfx.h:353-355`, `:202-203`, `:173-174`); nothing enforces any of it. In std/gpu, `GpuContext` closes its surface, device, adapter, instance and window in that order, and a handle opened with `using` after its context in one scope closes before it. But the compiler does not tie a handle to the context it was opened on: a function that opens a `GpuContext` with `using` and returns `createBuffer(gpu, …)` compiles, and its caller holds a `Buffer` whose device is released. | **Open.** Untested: no check uses an object after its device. Counting a device's live objects, or giving the callbacks a block that release only disconnects, would close it at the shim; a compiler rule that a handle opened from another's field may not outlive it would close it for std/gpu. |
+| GFX-5 | Low | `nishgfx_device_release` (`:823-830`), the callbacks' userdata (`:795`, `:798`) | The device-lost and uncaptured-error callbacks hold the device struct, and `nishgfx_device_release` frees it after one round of events. wgpu-native keeps the device alive while any object made from it lives, so a buffer, pipeline or pass used after its device is released can fire a callback into freed memory. `nish-gfx.h` tells the program to release a device's objects first, a surface before its window and the instance last (`nish-gfx.h:355-357`, `:204-205`, `:175-176`); nothing enforces any of it. In std/gpu, `GpuContext` closes its surface, device, adapter, instance and window in that order, and a handle opened with `using` after its context in one scope closes before it. But the compiler does not tie a handle to the context it was opened on: a function that opens a `GpuContext` with `using` and returns `createBuffer(gpu, …)` compiles, and its caller holds a `Buffer` whose device is released. | **Open.** Untested: no check uses an object after its device. Counting a device's live objects, or giving the callbacks a block that release only disconnects, would close it at the shim; a compiler rule that a handle opened from another's field may not outlive it would close it for std/gpu. |
 | GFX-6 | Low | `GpuContext.endFrame`, `GpuContext.lost` and the factories (`std/gpu/*.ts`), `nishgfx_device_lost` | A lost device is meant to reach a std/gpu program as an `Err` of kind `GPU_ERROR_DEVICE_LOST`, and every factory refuses to open on it. Nothing here loses a device, so neither path has run. | **Open.** Untested: lavapipe does not lose a device on request, and wgpu-native v29 has no call that forces a loss. |
 | GFX-7 | Low | `HostTable` (`runtime/page.mjs`), every `nish/page/gpu` table | A freed slot is reused with no generation tag, so a handle the program kept after releasing its object names whatever object takes the slot next, of the same kind, instead of throwing. Read from the code, not checked: std/gpu's handle classes close with `using`, which ends the binding that holds the handle, so a std/gpu program keeps one only through a path no check covers; a module that declares the host functions itself can keep one freely. | **Open.** Untested: no check reuses a slot through a stale handle. `runtime/page.mjs` is shared with `nish/page` and outside this stage; a generation in the handle's high bits would close it. |
 | GFX-8 | Low | `runGpu` (`runtime/page-gpu.mjs`) | A load, entry or wait that threw left the device `runGpu` had requested open: no caller held it, so nothing could destroy it. | **Fixed.** `runGpu` destroys the device before the throw is passed on. "gfx: nish/page/gpu's runGpu destroys the device when the load, the entry or the wait throws" fails before the fix and passes after it. |
@@ -339,6 +342,7 @@ failed.
 | GFX-10 | Low | `event_take`, `nishgfx_event_read`, `nishgfx_events_wait`, `nishgfx_window_set_fullscreen`, `nishgfx_display_refresh_millihz` (`runtime/gfx/nish-gfx.c`) | The pad slots (0 to 3 for SDL's joystick id, a duplicate add, no free slot, a slotted removal), the dropped touch event when `SDL_GetWindowSizeInPixels` fails, the masks on `event_read`'s `out[2]`, `out[3]`, `out[8]` and `out[9]`, and the three functions named are read only from the code ([What reaches the shim from outside](#what-reaches-the-shim-from-outside)). | **Open.** Untested: the bundled SDL has no virtual joysticks, no check makes the size query fail, the four masks see no value wider than they keep, and the triangle has no display mode or wait to drive. |
 | GFX-11 | Low | `startGfx` (`runtime/page-gfx.mjs`) | A canvas whose context, configure or renderer threw after `startGfx` had requested its device left that device open, with no caller holding it. | **Fixed.** `startGfx` destroys the device before the throw is passed on, as `runGpu` does (GFX-8). "gfx: nish/page/gfx's startGfx destroys the device it asked for when the canvas fails before the game runs, and rethrows" fails without it. |
 | GFX-12 | Low | `GfxNative.presentMode` (`std/gfx.ts`), `ScaleController.side` (`std/gfx/scale.ts`) | Two bounds are read only from the code: `presentMode` answers 0 for a mode the shim reports past `GFX_PRESENT_MAILBOX` (4), and `side` holds a surface side past 16384 to 16384, which keeps the scene target within the 16384 `nishgfx_offscreen_create` takes. | **Open.** Untested: wgpu-native configures no mode past Mailbox, and no window here is wider than 16384 pixels. |
+| GFX-13 | Low | `runApp` (`std/gfx.ts`), `nishgfx_display_refresh_millihz`, `NISHGFX_EVENT_DISPLAY_CHANGED` (`runtime/gfx/nish-gfx.c`) | `runApp` reads the display's refresh rate at the loop's start and again when the window moves to another display, sets `App.refreshHz` and hands it to `ScaleController.setRefresh`, so dynamic resolution budgets against the display's frame time instead of 60 Hz. Xvfb and SDL's offscreen and dummy drivers all report 0, so no window here shows a nonzero rate or a display change: "gfx: App.refreshHz reports the display's refresh rate, or 0 where it reports none, the same with dynamic resolution and without" passes with the feed removed. The controller's own handling of a rate is checked with no GPU (`SCALE_LINES`). Separately, the sRGB check catches the old decode in the upscale but not an RGBA8 scene target with the pass-through upscale, which reads the same opaque mid-grey (188 against 187); that pairing differs only in how dark tones quantise. | **Open.** Untested: a display that reports a rate, or a second display, would drive both paths; a ramp of dark greys would tell the two scene formats apart. |
 
 ## Trust model
 
@@ -361,7 +365,7 @@ failed.
   install made some other way, and `scripts/build.sh` trusts it as given:
   whoever sets it chooses the code that is linked.
 - **The program.** A length the program passes is its contract.
-  `nishgfx_queue_write` (`nish-gfx.c:881`) checks only for NULL; `data` must
+  `nishgfx_queue_write` (`nish-gfx.c:886`) checks only for NULL; `data` must
   hold `len` bytes. The binding `nish c-import` writes takes the array and
   `len` as two arguments, so a Nish caller that passes a `len` past its
   array's length hands wgpu-native a read past it.
@@ -370,18 +374,18 @@ failed.
   SDL delivers events on the thread that polls, and a window is the program's
   to poll from one thread.
 - **The window system.** On Linux, SDL `dlopen`s the Wayland or X11 client
-  libraries at run time, and `nishgfx_surface_create` (`:512`) reads the
+  libraries at run time, and `nishgfx_surface_create` (`:515`) reads the
   display and surface pointers SDL hands back. It makes a surface only for
   the `wayland`, `x11` and macOS `cocoa` drivers, and refuses any other
-  driver with a reported error (`:523-545`; "gfx: surface_create refuses a
+  driver with a reported error (`:526-548`; "gfx: surface_create refuses a
   window on a video driver other than wayland, x11 or cocoa and reports
   why", on the offscreen driver).
   The window is made with an external graphics context (`:284`), so SDL
   loads no GL for it. When the swapchain is outdated or lost,
   `nishgfx_surface_acquire` reconfigures it at the window's pixel size and
-  skips the frame while that size is 0 (`:642`), and
+  skips the frame while that size is 0 (`:647`), and
   `nishgfx_surface_configure` refuses a 0 side with a reported error
-  (`:592-595`). Both are untested: CI has no window system to make a surface on.
+  (`:595-598`). Both are untested: CI has no window system to make a surface on.
 - **Wasm.** A module that declares an `@nishgfx_` function is refused under
   `--profile wasm`, `wasm-host` and `wasi` ("gfx: a module that declares an
   @nishgfx_ function is refused under --profile wasm|wasm-host|wasi").

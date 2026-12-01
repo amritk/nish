@@ -83,19 +83,21 @@ import {
   NishGfxView,
   NISHGFX_ERROR_DEVICE_LOST,
   NISHGFX_ERROR_NONE,
+  NISHGFX_EVENT_DISPLAY_CHANGED,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_new,
   nishgfx_bind_group_offscreen,
   nishgfx_bind_group_release,
   nishgfx_bind_group_texture,
   nishgfx_device_lost,
+  nishgfx_display_refresh_millihz,
   nishgfx_encoder_create,
   nishgfx_encoder_finish,
   nishgfx_error_next,
   nishgfx_event_read,
   nishgfx_events_poll,
   nishgfx_events_wait,
-  nishgfx_offscreen_create,
+  nishgfx_offscreen_create_format,
   nishgfx_offscreen_release,
   nishgfx_offscreen_view,
   nishgfx_pass_begin,
@@ -322,6 +324,9 @@ fn fs(i: V) -> @location(0) vec4<f32> {
 `
 
 // The window formats that store sRGB: WebGPU's RGBA8UnormSrgb and BGRA8UnormSrgb.
+// On one, dynamic resolution's scene target is RGBA8UnormSrgb too, so the
+// sprites blend and store as they would in the window, and the upscale's
+// samples decode back to the linear values the window encodes again.
 const GFX_FORMAT_RGBA8_SRGB: i32 = 0x17
 const GFX_FORMAT_BGRA8_SRGB: i32 = 0x1c
 
@@ -363,21 +368,6 @@ const GFX_UPSCALE_WGSL: string =
 @fragment
 fn fs(i: U) -> @location(0) vec4<f32> {
   return held(i);
-}
-`
-
-// The upscale for a window whose format is sRGB: the scene target holds the
-// bytes the window would have, so each sample is decoded to linear for the
-// window's store to encode back.
-const GFX_UPSCALE_WGSL_SRGB: string =
-  GFX_UPSCALE_HEAD +
-  `
-@fragment
-fn fs(i: U) -> @location(0) vec4<f32> {
-  let c = held(i);
-  let lo = c.rgb / 12.92;
-  let hi = pow((c.rgb + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4));
-  return vec4<f32>(select(hi, lo, c.rgb <= vec3<f32>(0.04045)), c.a);
 }
 `
 
@@ -445,6 +435,13 @@ export class App {
    * it, else `GFX_PRESENT_IMMEDIATE`, else Fifo. 0 offscreen.
    */
   presentMode: i32
+  /**
+   * The refresh rate, in hertz, of the display the window is on, read when
+   * the loop starts and again when the window moves to another display:
+   * dynamic resolution budgets each frame against it, or against 60 while it
+   * is 0. 0 offscreen and where the display reports no rate.
+   */
+  refreshHz: f64
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -471,6 +468,7 @@ export class App {
     this.scale = 1.0
     this.sceneResizes = 0
     this.presentMode = 0
+    this.refreshHz = 0.0
     this.frames = 0
     this.fakeFrameMs = 0.0
     this.pixels = []
@@ -634,17 +632,21 @@ const gfxLoop = (
   group.bindTexture(toI32(2), frame).orReturn()
   group.bindBuffer(toI32(3), cameraBuffer).orReturn()
   using target = createRenderTarget(gpu).orReturn()
-  // Dynamic resolution's own pipelines: the sprites' into the RGBA8 scene
-  // target, and the upscale's into the window. Without it neither is built.
-  using scenePipeline = new GfxScenePipeline(gpu, shader, dynamic)
+  // Dynamic resolution's own pipelines: the sprites' into the scene target,
+  // in the window's encoding, and the upscale's into the window. Without it
+  // the sprites' is not built; the upscale's is, and stays unused.
   const format = gpu.colorFormat()
   const srgb = format === toU32(GFX_FORMAT_RGBA8_SRGB) || format === toU32(GFX_FORMAT_BGRA8_SRGB)
-  using upShader = createShaderModule(gpu, srgb ? GFX_UPSCALE_WGSL_SRGB : GFX_UPSCALE_WGSL).orReturn()
+  const sceneFormat: u32 = srgb ? toU32(GFX_FORMAT_RGBA8_SRGB) : toU32(GPU_FORMAT_RGBA8)
+  using scenePipeline = new GfxScenePipeline(gpu, shader, sceneFormat, dynamic)
+  using upShader = createShaderModule(gpu, GFX_UPSCALE_WGSL).orReturn()
   const upLayout = new RenderPipelineBuilder("vs", "fs", toI32(0))
   upLayout.blend = GPU_BLEND_NONE
   using upPipeline = createRenderPipeline(gpu, upShader, upLayout).orReturn()
   using sampler = createSampler(gpu, GPU_FILTER_LINEAR).orReturn()
   const controller = new ScaleController(app.minScale, app.maxScale, GFX_SCALE_FALLBACK_HZ)
+  app.refreshHz = native.refreshHz(gpu)
+  controller.setRefresh(app.refreshHz)
 
   const atlasBytes = new Array<u8>(GFX_ATLAS_BYTES)
   atlas.write(gpu, atlasBytes).orReturn()
@@ -683,7 +685,7 @@ const gfxLoop = (
     // the next turn of this one makes the target again at the new size.
     const sceneWidth = gpu.width
     const sceneHeight = gpu.height
-    using scene = new GfxScene(gpu, scenePipeline, dynamic)
+    using scene = new GfxScene(gpu, scenePipeline, sceneFormat, dynamic)
     scene.bind(table, atlas, frame, cameraBuffer)
     using upGroup = createBindGroup(gpu, upPipeline, 0).orReturn()
     upGroup.bindSampler(toI32(0), sampler).orReturn()
@@ -710,7 +712,14 @@ const gfxLoop = (
       if (native.drain(gpu, sched, event)) {
         running = false
       }
-      if (running && sched.due()) {
+      if (native.takeDisplayChanged()) {
+        app.refreshHz = native.refreshHz(gpu)
+        controller.setRefresh(app.refreshHz)
+      }
+      // A resize drained just now leaves the scene target at the old size:
+      // the frame waits, still due, for the next outer turn to remake it.
+      const stale: boolean = dynamic && (gpu.width !== sceneWidth || gpu.height !== sceneHeight)
+      if (running && !stale && sched.due()) {
         const began = monotonicNanos()
         runFrame(app, sched, gfxNow(app, turn))
         if (gfxTakeRedraw()) {
@@ -803,7 +812,7 @@ const gfxLoop = (
           const ms: f64 = app.fakeFrameMs > 0.0 ? app.fakeFrameMs : GFX_CPU[0]
           controller.observe(ms)
         }
-      } else if (running) {
+      } else if (running && !stale) {
         const waits: i32 = app.waits
         if (waits >= 0 && waits < GFX_MAX_COUNT) {
           app.waits = waits + 1
@@ -1045,10 +1054,39 @@ const gfxCopyChunk = (chunk: f32[], first: i32): void => {
 class GfxNative {
   /** The window events read so far. */
   events: i32
+  /** Whether a drain has read that the window moved display since the last `takeDisplayChanged`. */
+  displayChanged: boolean
 
   /** A pump that has read no event. */
   constructor() {
     this.events = 0
+    this.displayChanged = false
+  }
+
+  /**
+   * The refresh rate of the display `gpu`'s window is on.
+   *
+   * @param gpu the context
+   * @returns the rate in hertz, or 0 offscreen and where the display reports none
+   */
+  refreshHz(gpu: GpuContext): f64 {
+    const w = gpu.window
+    if (w === null) {
+      return 0.0
+    }
+    return toF64(nishgfx_display_refresh_millihz(w)) / 1000.0
+  }
+
+  /**
+   * Whether the window moved to another display since the last call, which
+   * then answers false until the next move.
+   *
+   * @returns true once for each drain that read a move
+   */
+  takeDisplayChanged(): boolean {
+    const changed = this.displayChanged
+    this.displayChanged = false
+    return changed
   }
 
   /**
@@ -1129,6 +1167,9 @@ class GfxNative {
         const events: i32 = this.events
         if (events >= 0 && events < GFX_MAX_COUNT) {
           this.events = events + 1
+        }
+        if (toI32(event.length) > 0 && event[0] === NISHGFX_EVENT_DISPLAY_CHANGED) {
+          this.displayChanged = true
         }
         const pushed = gfxPushWindowEvent(event)
         if (pushed === GFX_WINDOW_QUIT) {
@@ -1339,9 +1380,9 @@ class GfxNative {
 }
 
 /**
- * Dynamic resolution's sprite pipeline: `GFX_WGSL` drawing into the RGBA8
- * scene target rather than the window, whose format may differ. Built once,
- * and only with dynamic resolution on.
+ * Dynamic resolution's sprite pipeline: `GFX_WGSL` drawing into the scene
+ * target rather than the window, in the target's format. Built once, and
+ * only with dynamic resolution on.
  */
 class GfxScenePipeline {
   /** The pipeline, or null without dynamic resolution. */
@@ -1352,14 +1393,15 @@ class GfxScenePipeline {
    *
    * @param gpu the context
    * @param shader the module holding `GFX_WGSL`
+   * @param format the scene target's format, RGBA8Unorm or RGBA8UnormSrgb
    * @param on whether dynamic resolution is on
    */
-  constructor(gpu: GpuContext, shader: ShaderModule, on: boolean) {
+  constructor(gpu: GpuContext, shader: ShaderModule, format: u32, on: boolean) {
     const d = gpu.device
     const s = shader.shader
     const desc: NishGfxPipelineDesc | null =
       on && d !== null && s !== null
-        ? nishgfx_pipeline_desc_new(s, "vs", "fs", toU32(GPU_FORMAT_RGBA8), toU64(GFX_INSTANCE_BYTES))
+        ? nishgfx_pipeline_desc_new(s, "vs", "fs", format, toU64(GFX_INSTANCE_BYTES))
         : null
     if (desc !== null) {
       nishgfx_pipeline_desc_attribute(desc, toU32(GPU_VERTEX_F32X4), toU64(0), toU32(0))
@@ -1399,14 +1441,15 @@ class GfxScene {
    *
    * @param gpu the context
    * @param scenePipeline the pipeline its group follows
+   * @param format the target's format, the one the pipeline was built for
    * @param on whether dynamic resolution is on
    */
-  constructor(gpu: GpuContext, scenePipeline: GfxScenePipeline, on: boolean) {
+  constructor(gpu: GpuContext, scenePipeline: GfxScenePipeline, format: u32, on: boolean) {
     const d = gpu.device
     const p = scenePipeline.pipeline
     this.offscreen =
       on && d !== null && gpu.width > toU32(0) && gpu.height > toU32(0)
-        ? nishgfx_offscreen_create(d, gpu.width, gpu.height)
+        ? nishgfx_offscreen_create_format(d, gpu.width, gpu.height, format)
         : null
     this.group = on && d !== null && p !== null ? nishgfx_bind_group_new(d, p, 0) : null
   }

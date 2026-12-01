@@ -181,6 +181,7 @@ class App
 | `offscreen: boolean` | Draw with no window, into a target read back into `pixels` after the last frame: for tests. |
 | `pixels: u8[]` | Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. |
 | `presentMode: i32` | How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. |
+| `refreshHz: f64` | The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. |
 | `scale: f64` | The scale the last frame was drawn at: always 1 in the browser. |
 | `sceneResizes: i32` | The times dynamic resolution remade its target for a new window size: always 0 in the browser. |
 | `step: GfxHook \| null` | Called `stepsPerSecond` times a second, or never when null. |

@@ -367,6 +367,9 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       e.width = ev.window.data1 > 0 ? (uint32_t)ev.window.data1 : 0;
       e.height = ev.window.data2 > 0 ? (uint32_t)ev.window.data2 : 0;
       break;
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+      e.kind = NISHGFX_EVENT_DISPLAY_CHANGED;
+      break;
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_UP:
     case SDL_EVENT_FINGER_MOTION: {
@@ -1379,6 +1382,13 @@ void nishgfx_pass_end(NishGfxPass *p) {
 /* ---- offscreen --------------------------------------------------------- */
 
 NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *dev, uint32_t width, uint32_t height) {
+  return nishgfx_offscreen_create_format(dev, width, height, WGPUTextureFormat_RGBA8Unorm);
+}
+
+NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *dev, uint32_t width, uint32_t height,
+                                                  uint32_t format) {
+  /* Both formats are four bytes a pixel, which the readback's rows assume. */
+  if (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_RGBA8UnormSrgb) return NULL;
   /* The shim's cap (WebGPU's default limit is 8192, a device reports past it):
    * width * 4 rounded to 256 and its product with height fit 32 and 64 bits. */
   if (dev == NULL || width == 0 || height == 0 || width > NISHGFX_TEXTURE_MAX || height > NISHGFX_TEXTURE_MAX)
@@ -1395,7 +1405,7 @@ NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *dev, uint32_t width, u
   tex.size.width = width;
   tex.size.height = height;
   tex.size.depthOrArrayLayers = 1;
-  tex.format = WGPUTextureFormat_RGBA8Unorm;
+  tex.format = (WGPUTextureFormat)format;
   o->texture = wgpuDeviceCreateTexture(dev->device, &tex);
   WGPUBufferDescriptor buf = WGPU_BUFFER_DESCRIPTOR_INIT;
   buf.usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead;

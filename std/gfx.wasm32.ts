@@ -120,6 +120,8 @@ export class App {
   sceneResizes: i32
   /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
   presentMode: i32
+  /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
+  refreshHz: f64
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -152,6 +154,7 @@ export class App {
     this.scale = 1.0
     this.sceneResizes = 0
     this.presentMode = 0
+    this.refreshHz = 0.0
   }
 }
 

@@ -2,12 +2,20 @@
  * The window manager tests/gfx/checks/perf.js stands in for under Xvfb, where
  * no real one runs: it finds the X11 window named argv[1], resizes it to
  * argv[2] x argv[3], then asks it to close with WM_DELETE_WINDOW, as a user
- * dragging the window's edge and then closing it would. The check reads what
- * the app reports, not this helper's output; the helper only answers by its
+ * dragging the window's edge and then closing it would. Half a second after
+ * the resize, before the close, it prints the colour of three of the
+ * window's pixels, one line each,
+ *
+ *   pixel X Y R G B
+ *
+ * at (23, 4) and (24, 4), either side of the right edge of the app's tile at
+ * the new size, and (48, 60), inside its grey rectangle. It answers by its
  * exit status: 0 done, 2 bad arguments, 3 no display, 4 no window named
  * argv[1] within 10 seconds.
  */
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -43,6 +51,33 @@ static void nap(long ms) {
   nanosleep(&t, NULL);
 }
 
+/* One 8-bit channel of `pixel` under `mask`. */
+static int channel(unsigned long pixel, unsigned long mask) {
+  if (mask == 0) {
+    return 0;
+  }
+  int shift = 0;
+  while (((mask >> shift) & 1UL) == 0) {
+    shift++;
+  }
+  unsigned long top = mask >> shift;
+  return (int)(((pixel & mask) >> shift) * 255UL / top);
+}
+
+/* Prints the window's pixel at (x, y), or -1 for each channel when X refuses the read. */
+static void print_pixel(Display *d, Window w, int x, int y) {
+  XImage *im = XGetImage(d, w, x, y, 1, 1, AllPlanes, ZPixmap);
+  if (im == NULL) {
+    printf("pixel %d %d -1 -1 -1\n", x, y);
+    return;
+  }
+  unsigned long p = XGetPixel(im, 0, 0);
+  printf("pixel %d %d %d %d %d\n", x, y, channel(p, im->red_mask), channel(p, im->green_mask),
+         channel(p, im->blue_mask));
+  XDestroyImage(im);
+  fflush(stdout);
+}
+
 int main(int argc, char **argv) {
   if (argc != 4 || atoi(argv[2]) <= 0 || atoi(argv[3]) <= 0) {
     return 2;
@@ -66,6 +101,10 @@ int main(int argc, char **argv) {
   XResizeWindow(d, w, (unsigned)atoi(argv[2]), (unsigned)atoi(argv[3]));
   XSync(d, False);
   nap(500);
+  static const int at[3][2] = {{23, 4}, {24, 4}, {48, 60}};
+  for (int i = 0; i < 3; i++) {
+    print_pixel(d, w, at[i][0], at[i][1]);
+  }
   XEvent e;
   memset(&e, 0, sizeof e);
   e.xclient.type = ClientMessage;

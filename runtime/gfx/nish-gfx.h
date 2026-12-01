@@ -114,6 +114,8 @@ typedef struct NishGfxSampler NishGfxSampler;
 #define NISHGFX_EVENT_PAD_AXIS 14
 /** A gamepad was connected (`key` is its slot) or, with `button` 1, disconnected. */
 #define NISHGFX_EVENT_PAD_CONNECTED 15
+/** The window moved to another display, whose refresh rate may differ. */
+#define NISHGFX_EVENT_DISPLAY_CHANGED 16
 
 /** The event ring's size, per window. */
 #define NISHGFX_EVENT_RING 64
@@ -813,6 +815,20 @@ void nishgfx_pass_end(NishGfxPass *pass);
  *   device answers none
  */
 NishGfxOffscreen *nishgfx_offscreen_create(NishGfxDevice *device, uint32_t width, uint32_t height);
+/**
+ * A width x height render target with readback, as `nishgfx_offscreen_create`
+ * makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
+ * samples are decoded to linear and whose stores are encoded from it.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to 16384
+ * @param height the height in pixels, 1 to 16384
+ * @param format the WGPUTextureFormat, 0x16 or 0x17
+ * @returns the target, or null for another format, a side outside 1 to
+ *   16384, or when the device answers none
+ */
+NishGfxOffscreen *nishgfx_offscreen_create_format(NishGfxDevice *device, uint32_t width, uint32_t height,
+                                                  uint32_t format);
 /**
  * Release an offscreen target.
  *
