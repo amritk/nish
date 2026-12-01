@@ -288,6 +288,40 @@ const BUILT = [
   ["version 4 expiry: the last correction repeated", leapFile(4, [[78796800, 1], [94694400, 1]]), "accepted"],
   ["version 3 last correction repeated", leapFile(3, [[78796800, 1], [94694400, 1]]), "refused"],
 ]
+// One footer each, at the edge of or just past a rule of the POSIX TZ grammar
+// (RFC 9636 §3.3): [label, version, footer, verdict].
+const GRAMMAR = [
+  ["offset 24:59:59", 2, "<XYZ>24:59:59", "accepted"],
+  ["offset 25", 2, "<XYZ>25", "refused"],
+  ["offset minute 60", 2, "<XYZ>5:60", "refused"],
+  ["offset second 60", 2, "<XYZ>5:00:60", "refused"],
+  ["no offset", 2, "EST", "refused"],
+  ["two-letter name", 2, "AB5", "refused"],
+  ["quoted two-byte name", 2, "<AB>5", "refused"],
+  ["unclosed quoted name", 2, "<ABC5", "refused"],
+  ["daylight time with no rule", 2, "EST5EDT", "refused"],
+  ["daylight offset given", 2, "EST5EDT4,M3.2.0,M11.1.0", "accepted"],
+  ["daylight offset 25", 2, "EST5EDT25,M3.2.0,M11.1.0", "refused"],
+  ["rule with no end", 2, "EST5EDT,M3.2.0", "refused"],
+  ["rule with a byte after its end", 2, "EST5EDT,M3.2.0,M11.1.0x", "refused"],
+  ["Julian day 0", 2, "EST5EDT,J0,J365", "refused"],
+  ["Julian day 366", 2, "EST5EDT,J1,J366", "refused"],
+  ["zero-based day 365", 2, "EST5EDT,0,365", "accepted"],
+  ["zero-based day 366", 2, "EST5EDT,0,366", "refused"],
+  ["month 0", 2, "EST5EDT,M0.1.0,M11.1.0", "refused"],
+  ["month 13", 2, "EST5EDT,M3.2.0,M13.1.0", "refused"],
+  ["week 0", 2, "EST5EDT,M3.0.0,M11.1.0", "refused"],
+  ["week 6", 2, "EST5EDT,M3.6.0,M11.1.0", "refused"],
+  ["weekday 7", 2, "EST5EDT,M3.2.7,M11.1.0", "refused"],
+  ["version 2 rule hour 25", 2, "EST5EDT,M3.2.0/25,M11.1.0", "refused"],
+  ["version 3 rule hour 25", 3, "EST5EDT,M3.2.0/25,M11.1.0", "accepted"],
+  ["version 3 rule hour 168", 3, "EST5EDT,M3.2.0/168,M11.1.0", "refused"],
+  ["version 2 rule hour -1", 2, "EST5EDT,M3.2.0/-1,M11.1.0", "refused"],
+  ["version 3 rule hour -1", 3, "EST5EDT,M3.2.0/-1,M11.1.0", "accepted"],
+]
+for (const [label, version, footer, verdict] of GRAMMAR) {
+  BUILT.push([`footer ${label}`, footerFile(version, -18000, "EST", footer), verdict])
+}
 for (const [label, bytes, verdict] of BUILT) {
   fixtures.push([label, "bad", bytes])
   expected.push(`edited ${label}: ${verdict}`)

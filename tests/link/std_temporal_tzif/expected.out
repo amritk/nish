@@ -397,6 +397,33 @@ edited leap correction +1 then +3: refused
 edited leap seconds out of order: refused
 edited version 4 expiry: the last correction repeated: accepted
 edited version 3 last correction repeated: refused
+edited footer offset 24:59:59: accepted
+edited footer offset 25: refused
+edited footer offset minute 60: refused
+edited footer offset second 60: refused
+edited footer no offset: refused
+edited footer two-letter name: refused
+edited footer quoted two-byte name: refused
+edited footer unclosed quoted name: refused
+edited footer daylight time with no rule: refused
+edited footer daylight offset given: accepted
+edited footer daylight offset 25: refused
+edited footer rule with no end: refused
+edited footer rule with a byte after its end: refused
+edited footer Julian day 0: refused
+edited footer Julian day 366: refused
+edited footer zero-based day 365: accepted
+edited footer zero-based day 366: refused
+edited footer month 0: refused
+edited footer month 13: refused
+edited footer week 0: refused
+edited footer week 6: refused
+edited footer weekday 7: refused
+edited footer version 2 rule hour 25: refused
+edited footer version 3 rule hour 25: accepted
+edited footer version 3 rule hour 168: refused
+edited footer version 2 rule hour -1: refused
+edited footer version 3 rule hour -1: accepted
 path [America/New_York]: ok
 path [UTC]: ok
 path [Etc/GMT+5]: ok
