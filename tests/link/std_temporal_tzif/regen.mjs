@@ -223,11 +223,73 @@ const MALFORMED = [
     b[v1end + 44 + time * 9 + 5] = 250
   }],
   ["v2 isstd count neither 0 nor typecnt", (b) => void b.writeUInt32BE(1, v1end + 24)],
+  ["v2 isut count neither 0 nor typecnt", (b) => void b.writeUInt32BE(1, v1end + 20)],
+  ["v2 timecnt past the file", (b) => void b.writeUInt32BE(0x7fffffff, v1end + 32)],
+  ["v2 designation without its last NUL", (b) => {
+    const [, , , time, type, chars] = v2counts(b)
+    b[v1end + 44 + time * 9 + type * 6 + chars - 1] = 0x41
+  }],
   ["v2 time at -2^59", (b) => void b.writeBigInt64BE(-(2n ** 59n), v1end + 44), "accepted"],
   ["v2 time before -2^59", (b) => void b.writeBigInt64BE(-(2n ** 59n) - 1n, v1end + 44)],
 ]
 for (const [label, edit, verdict = "refused"] of MALFORMED) {
   fixtures.push([label, "bad", broken(edit)])
+  expected.push(`edited ${label}: ${verdict}`)
+}
+
+// Built whole: a version 2 file with `n` types of UTC (RFC 9636 §3.1 allows
+// 1..256), and files whose leap-second records break or sit on §3.2's rules.
+/** A version 2 file whose 64-bit block has `n` types of UTC, and footer `UTC0`. */
+const typesFile = (n) => {
+  const chars = Buffer.from("UTC\0", "latin1")
+  const v1 = Buffer.concat([header(2, [0, 0, 0, 0, 1, chars.length]), Buffer.alloc(6), chars])
+  const v2 = Buffer.concat([header(2, [0, 0, 0, 0, n, chars.length]), Buffer.alloc(6 * n), chars])
+  return Buffer.concat([v1, v2, Buffer.from("\nUTC0\n", "latin1")])
+}
+/** A file of `version` with one type of UTC and the leap-second records `leaps`, [occurrence, correction] each. */
+const leapFile = (version, leaps) => {
+  const chars = Buffer.from("UTC\0", "latin1")
+  const v1 = Buffer.concat([header(version, [0, 0, 0, 0, 1, chars.length]), Buffer.alloc(6), chars])
+  const records = leaps.map(([occ, corr]) => {
+    const r = Buffer.alloc(12)
+    r.writeBigInt64BE(BigInt(occ), 0)
+    r.writeInt32BE(corr, 8)
+    return r
+  })
+  const v2 = Buffer.concat([header(version, [0, 0, leaps.length, 0, 1, chars.length]), Buffer.alloc(6), chars, ...records])
+  return Buffer.concat([v1, v2, Buffer.from("\nUTC0\n", "latin1")])
+}
+/** A version 2 file with two types of UTC and the indicator bytes `isstd` and `isut` (each empty or two long). */
+const indicatorsFile = (isstd, isut) => {
+  const chars = Buffer.from("UTC\0", "latin1")
+  const v1 = Buffer.concat([header(2, [0, 0, 0, 0, 1, chars.length]), Buffer.alloc(6), chars])
+  const v2 = Buffer.concat([
+    header(2, [isut.length, isstd.length, 0, 0, 2, chars.length]),
+    Buffer.alloc(12),
+    chars,
+    Buffer.from(isstd),
+    Buffer.from(isut),
+  ])
+  return Buffer.concat([v1, v2, Buffer.from("\nUTC0\n", "latin1")])
+}
+const BUILT = [
+  ["isstd 1 0 and isut 1 0", indicatorsFile([1, 0], [1, 0]), "accepted"],
+  ["isstd 2", indicatorsFile([2, 0], []), "refused"],
+  ["isut 2", indicatorsFile([1, 1], [2, 0]), "refused"],
+  ["isut 1 over isstd 0", indicatorsFile([0, 0], [1, 0]), "refused"],
+  ["256 types", typesFile(256), "accepted"],
+  ["257 types", typesFile(257), "refused"],
+  ["leap seconds +1 then +2", leapFile(2, [[78796800, 1], [94694400, 2]]), "accepted"],
+  ["leap second at a negative time", leapFile(2, [[-1, 1]]), "refused"],
+  ["first leap correction +2", leapFile(2, [[78796800, 2]]), "refused"],
+  ["version 4 first leap correction +10", leapFile(4, [[78796800, 10]]), "accepted"],
+  ["leap correction +1 then +3", leapFile(2, [[78796800, 1], [94694400, 3]]), "refused"],
+  ["leap seconds out of order", leapFile(2, [[94694400, 1], [78796800, 2]]), "refused"],
+  ["version 4 expiry: the last correction repeated", leapFile(4, [[78796800, 1], [94694400, 1]]), "accepted"],
+  ["version 3 last correction repeated", leapFile(3, [[78796800, 1], [94694400, 1]]), "refused"],
+]
+for (const [label, bytes, verdict] of BUILT) {
+  fixtures.push([label, "bad", bytes])
   expected.push(`edited ${label}: ${verdict}`)
 }
 

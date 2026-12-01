@@ -378,8 +378,25 @@ edited v2 utoff -90000: refused
 edited v2 isdst 2: refused
 edited v2 abbreviation index past charcnt: refused
 edited v2 isstd count neither 0 nor typecnt: refused
+edited v2 isut count neither 0 nor typecnt: refused
+edited v2 timecnt past the file: refused
+edited v2 designation without its last NUL: refused
 edited v2 time at -2^59: accepted
 edited v2 time before -2^59: refused
+edited isstd 1 0 and isut 1 0: accepted
+edited isstd 2: refused
+edited isut 2: refused
+edited isut 1 over isstd 0: refused
+edited 256 types: accepted
+edited 257 types: refused
+edited leap seconds +1 then +2: accepted
+edited leap second at a negative time: refused
+edited first leap correction +2: refused
+edited version 4 first leap correction +10: accepted
+edited leap correction +1 then +3: refused
+edited leap seconds out of order: refused
+edited version 4 expiry: the last correction repeated: accepted
+edited version 3 last correction repeated: refused
 path [America/New_York]: ok
 path [UTC]: ok
 path [Etc/GMT+5]: ok
