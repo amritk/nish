@@ -5492,6 +5492,69 @@ if (dealtHere("tlsClient")) {
   }
 }
 
+// ---- A guarded local length proves a net-call window (WP88 S1) ------------------------
+// A guard refusing `len > buf.length - off` leaves `off + len <= buf.length`,
+// and `provesWindow` (src/bounds.ts) reads it for `netRead(fd, buf, off, len)`:
+// under --deny-panics the guarded read compiles. The same read refuses with the
+// guard taken out or missing `off < 0`, and with a store to the length, to the
+// offset or to the buffer, or a call that may grow or shrink the buffer,
+// between the guard and the read, since each of those drops the fact. `net_window_guarded_len` is the golden.
+if (!only || "net_window_ bounds".includes(only)) {
+  const windowRead = (name, guard, between, low = "off < 0 || ") => {
+    const src = path.join(buildDir, `net_window_${name}.ts`)
+    fs.writeFileSync(
+      src,
+      [
+        "const touch = (b: u8[]): void => {",
+        "  b.push(1);",
+        "};",
+        "const read = (fd: i32, src: u8[], other: u8[], at: i32, want: i32): i32 => {",
+        "  let buf = src;",
+        "  let off = at;",
+        "  let len = want;",
+        `  if (${low}off > buf.length || len < 0${guard}) {`,
+        "    return -1;",
+        "  }",
+        `  ${between}`,
+        "  return netRead(fd, buf, off, len);",
+        "};",
+        "export const main = (): number => {",
+        "  const b: u8[] = [1, 2, 3];",
+        "  touch(b);",
+        "  console.log(read(-1, b, b, 0, 1));",
+        "  return 0;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    return spawnNish([src, "-o", path.join(buildDir, `net_window_${name}.ll`), "--deny-panics"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+  }
+  const guard = " || len > buf.length - off"
+  const refusesWindow = (r) => r.status === 1 && /`netRead` panics when `\[off, off \+ len\)` is outside `buf`/.test(r.stderr)
+  const guarded = windowRead("guarded", guard, "")
+  check(
+    "net_window: a read whose length a guard holds to `buf.length - off` compiles under --deny-panics",
+    guarded.status === 0,
+    guarded.stderr
+  )
+  for (const [what, g, between, low] of [
+    ["with the guard taken out", "", ""],
+    ["with no `off < 0` in the guard", guard, "", ""],
+    ["with a store to the length after the guard", guard, "len = 2;"],
+    ["with a store to the offset after the guard", guard, "off = 1;"],
+    ["with `off += 1` after the guard", guard, "off += 1;"],
+    ["with `len++` after the guard", guard, "len++;"],
+    ["with a store to the buffer after the guard", guard, "buf = other;"],
+    ["with a call taking the buffer after the guard", guard, "touch(buf);"],
+  ]) {
+    const r = windowRead(what.replace(/\W+/g, "_"), g, between, low)
+    check(`net_window: the same read refuses ${what}`, refusesWindow(r), `exit ${r.status}\n${r.stderr}`)
+  }
+}
+
 // ---- A `nish:` import is the same builtin, not another one -----------------------
 // The whole claim a builtin module makes: importing a name *renames* a builtin
 // rather than introducing one, so the program that imports and the program that
