@@ -655,34 +655,25 @@ const h2Get = (path: string, tls: boolean = false): u8[] => {
   return out;
 };
 
-/** 2^32, which a negative int32's low 32 bits are offset by. */
-const TWO_32: i64 = 4294967296;
-
 /**
  * `v`, an int32, as a protobuf varint: a negative one sign-extended to 64
  * bits, 10 bytes, as protobuf writes an `int32`.
  */
 const varint = (v: i64): u8[] => {
   const out: u8[] = [];
+  let left: i64 = v;
   if (v < toI64(0)) {
-    // Bits 0..31 are v + 2^32 and bits 32..63 all ones: 4 groups of the low
-    // bits, one with bits 28..31 under three ones, four of ones, then bit 63.
-    let low: i64 = v + TWO_32;
-    for (let k: i32 = 0; k < 4; k++) {
-      out.push(toU8(toI32(low % toI64(128)) | 128));
-      low = low / toI64(128);
-    }
-    out.push(toU8(toI32(low) | 0x70 | 128));
-    for (let k: i32 = 0; k < 4; k++) {
-      out.push(toU8(0xff));
+    // Nine groups of seven bits, shifted arithmetically so the ones carry in, then bit 63.
+    for (let k: i32 = 0; k < 9; k++) {
+      out.push(toU8(toI32(left & toI64(127)) | 128));
+      left = left >> toI64(7);
     }
     out.push(toU8(1));
     return out;
   }
-  let left: i64 = v;
   while (left >= toI64(128)) {
-    out.push(toU8(toI32(left % toI64(128)) | 128));
-    left = left / toI64(128);
+    out.push(toU8(toI32(left & toI64(127)) | 128));
+    left = left >> toI64(7);
   }
   out.push(toU8(toI32(left)));
   return out;
@@ -804,32 +795,13 @@ class H2Answer {
     if (d[5] !== toU8(0x08)) {
       return toI64(-1);
     }
-    if (toI32(d.length) === 16) {
-      // Bits 32..63 must all be ones: three over bits 28..31, four bytes of them, and bit 63.
-      if ((toI32(d[10]) & 0x70) !== 0x70 || d[15] !== toU8(1)) {
-        return toI64(-1);
-      }
-      for (let i: i32 = 11; i < 15; i++) {
-        if (d[i] !== toU8(0xff)) {
-          return toI64(-1);
-        }
-      }
-      let low: i64 = toI64(0);
-      let at: i64 = toI64(1);
-      for (let i: i32 = 6; i < 10; i++) {
-        low = low + toI64(toI32(d[i]) & 127) * at;
-        at = at * toI64(128);
-      }
-      return low + toI64(toI32(d[10]) & 15) * at - TWO_32;
-    }
+    // A negative int32 is 10 bytes whose bits 32..63 are all ones, which decodes to below 0.
     let v: i64 = toI64(0);
-    let scale: i64 = toI64(1);
-    for (let i: i32 = 6; i < toI32(d.length) && i < 11; i++) {
-      v = v + toI64(toI32(d[i]) & 127) * scale;
+    for (let i: i32 = 6; i < toI32(d.length) && i < 16; i++) {
+      v = v | (toI64(toI32(d[i]) & 127) << toI64(7 * (i - 6)));
       if ((toI32(d[i]) & 128) === 0) {
-        return v;
+        return i + 1 === toI32(d.length) && v >= toI64(-2147483648) && v <= toI64(2147483647) ? v : toI64(-1);
       }
-      scale = scale * toI64(128);
     }
     return toI64(-1);
   }

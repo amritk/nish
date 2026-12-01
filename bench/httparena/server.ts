@@ -753,6 +753,9 @@ export class ArenaServer {
   }
 }
 
+/** The port `fd` is bound to, or -1 when there is no listener (`fd` below 0). */
+const portOf = (fd: i32): i32 => (fd >= 0 ? netLocalPort(fd) : -1)
+
 const arenaArg = (args: string[], k: i32, fallback: string): string =>
   toI32(args.length) > k ? args[k] : fallback
 
@@ -905,13 +908,7 @@ export const arenaMain = (
     server.listenH3(h3Fd, quic, slots > 0 && slots < H3_SLOTS ? slots : H3_SLOTS, entropy)
   }
   server.h.watch(signalFd(), SIGNAL_ID)
-  listening(
-    worker,
-    h1 >= 0 ? netLocalPort(h1) : -1,
-    h2c >= 0 ? netLocalPort(h2c) : -1,
-    tlsFd >= 0 ? netLocalPort(tlsFd) : -1,
-    h2Fd >= 0 ? netLocalPort(h2Fd) : -1
-  )
+  listening(worker, portOf(h1), portOf(h2c), portOf(tlsFd), portOf(h2Fd))
   while (server.turn(key)) {
     // Each turn serves one poll's worth of events; the loop ends on SIGTERM.
   }

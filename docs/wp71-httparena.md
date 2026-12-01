@@ -188,7 +188,12 @@ measures the entry (S4).
   G7's TLS and RSA (entered, on port 8081; its `validate.sh` run is in
   [the entry's README](../bench/httparena/README.md#validation)), S2b the echo trio after WP39 G7's WebSocket (entered, on 8080's `/ws`), S2c gRPC
   after WP39 G7's h2c by preface and RSA (entered, on 8080 by preface and on
-  8443), S2d the static pair after RSA, S2e
+  8443; one server holds one h2c carrier, so the image runs a second process
+  for h2c on 8082, and h2c by preface allocates HTTP/2 stream tables for
+  every HTTP/1.1 slot, about 1 GB idle at 1,048,576 slots against 148 MB.
+  Two `nish/net/http-server` changes, outside this package, would remove
+  both: more than one h2c carrier a server, and stream tables grown as
+  connections arrive), S2d the static pair after RSA, S2e
   br for `json-comp`, which WP73 S1 measured as no gain over gzip (no-go),
   S2f `baseline-h2` and `baseline-h3` after RSA, S2g `connections-1m` (it waits on nothing, but it asks for capacity
   and a measurement rather than a route), and S2h `connections-1m-tls` after
