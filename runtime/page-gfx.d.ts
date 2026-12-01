@@ -367,7 +367,7 @@ export interface GfxInput {
   keyDown(e: KeyboardEvent): void;
   /** A `keyup`. */
   keyUp(e: KeyboardEvent): void;
-  /** Sends again the releases a full ring dropped. */
+  /** Sends again the releases and the resize a full ring dropped, in order. */
   flush(): void;
   /** A `pointerdown`. */
   pointerDown(e: PointerEvent): void;
@@ -379,7 +379,7 @@ export interface GfxInput {
   pointerCancel(e: PointerEvent): void;
   /** A `wheel`. */
   wheel(e: WheelEvent): void;
-  /** The canvas gained or lost focus; a loss releases every held key and button. */
+  /** The canvas gained or lost focus; a loss releases every held key, button and touch. */
   focus(gained: boolean): void;
   /** The canvas's CSS box changed size. */
   resize(width: number, height: number): void;

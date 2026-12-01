@@ -17,7 +17,7 @@ import {
 } from "nish/gfx/input"
 import { gfxAddTexture, gfxUpdateTexture } from "nish/gfx/texture"
 import { Camera2D, GFX_MAX_TEXTURES, Sprite, SpriteBatch } from "nish/gfx/sprite"
-import { ACTION_PRESS, EVENT_KEY, KEY_CHAR } from "nish/term"
+import { ACTION_PRESS, ACTION_RELEASE, ACTION_REPEAT, EVENT_KEY, EVENT_MOUSE, KEY_CHAR } from "nish/term"
 
 /** `n` bytes of zero. */
 const bytes = (n: i32): u8[] => {
@@ -34,6 +34,11 @@ const ZERO: f64 = 0.0
 
 /** 1 when `b`, else 0, for a line. */
 const bit = (b: boolean): i32 => (b ? 1 : 0)
+
+/** A window event of ten words, as the native runner reads them. */
+function win(kind: i32, key: i32, button: i32, w: i32, h: i32): i32[] {
+  return [kind, key, button, 0, 4, 4, 0, 0, w, h]
+}
 
 export const main = (): number => {
   // The ring: 300 key records reach a ring of 256; the rest are refused
@@ -86,6 +91,54 @@ export const main = (): number => {
   const buttons: i32 = three === null ? -1 : three.buttons
   const axis: i32 = three === null ? -1 : toI32(three.axis(5))
   console.log(`pads connected ${connected} buttons ${buttons} axis ${axis}`)
+
+  // The fingers above come up, so the slots are free again.
+  for (let i: i32 = 0; i < 11; i++) {
+    gfxPushInput(GFX_EVENT_TOUCH, 100 + i, 0, 0, ACTION_RELEASE, i, i)
+  }
+  gfxReadInput()
+  // A key, the left button, finger 7 and pad 2's south button go down.
+  gfxPushWindowEvent(win(2, 97, 0, 0, 0))
+  gfxPushWindowEvent(win(5, 0, 1, 0, 0))
+  gfxPushWindowEvent(win(9, 0, 7, 0, 0))
+  gfxPushWindowEvent(win(15, 2, 0, 0, 0))
+  gfxPushWindowEvent(win(12, 2, 0, 0, 0))
+  gfxReadInput()
+  // The ring fills; then each release, a quit and a resize arrive.
+  for (let i: i32 = 0; i < GFX_INPUT_EVENTS; i++) {
+    gfxPushInput(EVENT_KEY, KEY_CHAR, 98, 0, ACTION_PRESS, 0, 0)
+  }
+  const held =
+    `${bit(gfxPushWindowEvent(win(3, 97, 0, 0, 0)) !== 0)}${bit(gfxPushWindowEvent(win(6, 0, 1, 0, 0)) !== 0)}` +
+    `${bit(gfxPushWindowEvent(win(10, 0, 7, 0, 0)) !== 0)}${bit(gfxPushWindowEvent(win(13, 2, 0, 0, 0)) !== 0)}` +
+    `${bit(gfxPushWindowEvent(win(15, 2, 1, 0, 0)) !== 0)}`
+  gfxPushWindowEvent(win(1, 0, 0, 0, 0))
+  gfxPushWindowEvent(win(8, 0, 0, 320, 200))
+  const fullRing = gfxReadInput()
+  console.log(
+    `full ring quit ${bit(fullRing.quit)} size ${fullRing.width}x${fullRing.height} kept ${held} still down ${bit(fullRing.isDown(KEY_CHAR, 97))}${fullRing.touchCount()}`
+  )
+  // The next read takes the releases the full ring refused.
+  const after = gfxReadInput()
+  let mouseUp: i32 = 0
+  for (let i: i32 = 0; i < toI32(after.step.events.length); i++) {
+    const e = after.step.events[i]
+    if (e.type === EVENT_MOUSE && e.action === ACTION_RELEASE && e.button === 1) {
+      mouseUp++
+    }
+  }
+  const pad2 = after.pad(2)
+  const padLeft = pad2 === null ? "none" : `${bit(pad2.connected)}${pad2.buttons}`
+  console.log(
+    `released key ${bit(!after.isDown(KEY_CHAR, 97))} mouse ${mouseUp} touches ${after.touchCount()} pad ${padLeft}`
+  )
+  // SDL's repeat flag on a key down reads as a repeat.
+  gfxPushWindowEvent(win(2, 99, 0, 0, 0))
+  gfxPushWindowEvent(win(2, 99, 1, 0, 0))
+  const repeats = gfxReadInput().step.events
+  const firstAction: i32 = toI32(repeats.length) > 0 ? repeats[0].action : -1
+  const againAction: i32 = toI32(repeats.length) > 1 ? repeats[1].action : -1
+  console.log(`repeat ${bit(firstAction === ACTION_PRESS)}${bit(againAction === ACTION_REPEAT)}`)
 
   // Textures: a side of 0 or 4097, or the wrong byte count, is refused; then
   // ids 1 to 255 are given and the 256th add is refused.

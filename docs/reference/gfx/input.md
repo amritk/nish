@@ -195,7 +195,14 @@ Pushes one native window event onto `GFX_INPUT` as its record: what
 `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
 key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
 keycode and a gamepad's button and axis SDL's, which `GFX_PAD_` and
-`GFX_AXIS_` number alike.
+`GFX_AXIS_` number alike. A key press with a nonzero button word is
+SDL's key repeat, which it records as `ACTION_REPEAT`.
+
+A close request and a resize go straight to what `gfxReadInput` answers,
+so a full ring cannot lose them. A release (key, mouse button, touch or
+pad button) a full ring refuses is kept and pushed again by the next
+`gfxReadInput`, so it arrives a step late rather than leaving the key
+down; other records a full ring refuses are dropped.
 
 ```ts
 const gfxPushWindowEvent: (event: i32[]) => i32
@@ -210,8 +217,9 @@ the event's words
 <scalar-field name="returns" type="i32">
 
 0 for an event of no record (a kind it does not know, a wheel
-that did not turn, a short `event`) or a full ring, else
-`GFX_WINDOW_QUIT`, `GFX_WINDOW_RESIZED` or `GFX_WINDOW_PUSHED`
+that did not turn, a short `event`) or one a full ring dropped, else
+`GFX_WINDOW_QUIT`, `GFX_WINDOW_RESIZED` or `GFX_WINDOW_PUSHED` (a release
+kept for the next read included)
 
 </scalar-field>
 
@@ -589,7 +597,7 @@ What `gfxPushWindowEvent` answers for an event it pushed.
 
 `GFX_WINDOW_QUIT: i32`
 
-What `gfxPushWindowEvent` answers for a close request, which it pushed.
+What `gfxPushWindowEvent` answers for a close request, which it records whatever room the ring has.
 
 </scalar-card>
 
@@ -597,7 +605,7 @@ What `gfxPushWindowEvent` answers for a close request, which it pushed.
 
 `GFX_WINDOW_RESIZED: i32`
 
-What `gfxPushWindowEvent` answers for a resize, which it pushed.
+What `gfxPushWindowEvent` answers for a resize, which it records whatever room the ring has.
 
 </scalar-card>
 

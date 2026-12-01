@@ -778,22 +778,29 @@ class GfxNative {
       return false
     }
     let quit = false
-    while (nishgfx_event_read(w, event, toU64(event.length)) > 0) {
-      const events: i32 = this.events
-      if (events >= 0 && events < GFX_MAX_COUNT) {
-        this.events = events + 1
-      }
-      const pushed = gfxPushWindowEvent(event)
-      if (pushed === GFX_WINDOW_QUIT) {
-        quit = true
-      } else if (pushed === GFX_WINDOW_RESIZED && last < toI32(event.length)) {
-        const width = event[last - 1]
-        const height = event[last]
-        if (width > 0 && height > 0 && gpu.resize(width, height).isErr()) {
-          quit = true
+    // The window's queue holds 64 events and leaves the rest with SDL, so a
+    // burst is taken in up to four rounds here and the rest the next turn.
+    for (let round: i32 = 0; round < 4; round++) {
+      while (nishgfx_event_read(w, event, toU64(event.length)) > 0) {
+        const events: i32 = this.events
+        if (events >= 0 && events < GFX_MAX_COUNT) {
+          this.events = events + 1
         }
+        const pushed = gfxPushWindowEvent(event)
+        if (pushed === GFX_WINDOW_QUIT) {
+          quit = true
+        } else if (pushed === GFX_WINDOW_RESIZED && last < toI32(event.length)) {
+          const width = event[last - 1]
+          const height = event[last]
+          if (width > 0 && height > 0 && gpu.resize(width, height).isErr()) {
+            quit = true
+          }
+        }
+        sched.request()
       }
-      sched.request()
+      if (round === 3 || nishgfx_events_poll(w) === 0) {
+        break
+      }
     }
     return quit
   }

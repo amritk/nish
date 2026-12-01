@@ -346,6 +346,42 @@ record of each part and drawn first, under the sprites.
 | — | `update(dt)` once per frame, `dt` the clamped frame time in seconds |
 | `draw(alpha, frameMs)` per frame | `draw(alpha)`; the frame time is `update`'s `dt` |
 
+### Waiting for events
+
+A game that only moves when its player does sets
+`app.mode = GFX_RUN_WAIT_EVENTS` (from `nish/gfx/clock`) before it returns
+from `start()`. The issue's spec named a `RunMode` enum; the API is that
+number on `GfxApp.mode`, with `GFX_RUN_CONTINUOUS` the default: both runners
+read the app's settings from `GFX_APP`'s numbered slots, and the mode is one
+more slot (`GFX_APP_MODE`).
+
+- **What wakes it.** Natively the runner sleeps in `nishgfx_events_wait`
+  (`SDL_WaitEventTimeout` with no timeout) until an event arrives; the page
+  queues no `requestAnimationFrame` callback at all until one does. A game
+  asks for a frame of its own with `requestRedraw()`, which sets a word in
+  `GFX_APP` the runner reads after the frame.
+- **Coalescing.** Any number of asks (events, `requestRedraw()` calls)
+  before a frame are one frame: three key presses in a wait draw one frame,
+  not three. A `requestRedraw()` from `draw` asks for exactly one more frame,
+  so a chain of them keeps the loop running and stopping the chain stops it.
+- **The wake reset.** The first frame after a wait is a first frame:
+  `FrameClock.wake` clears the clock's start and its accumulator, so the frame
+  runs no `step` and counts no time. An hour's sleep is not an hour of steps
+  to catch up, and a frame an event woke runs `update` and `draw` but no
+  `step`. A waiting game reacts to its input in `update`; one that wants its
+  fixed steps to run keeps the clock going with a `requestRedraw()` chain.
+
+The checks, all in `tests/gfx/checks/game.js`: "gfx: nish/gfx/clock and
+nish/page/gfx's clock agree that wait-events mode draws its first frame,
+waits 3 turns, draws one frame for 3 asks with no step after an hour, then
+waits", "gfx: nish/page/gfx's
+createGfxLoop under GFX_RUN_WAIT_EVENTS queues no callback while nothing
+asks: no idle frames", "... draws one frame for three asks", "... runs no
+step on the frame after an hour's wait: no burst" and "... draws one more
+frame for a requestRedraw from draw, then stops", and "gfx: runApp under
+GFX_RUN_WAIT_EVENTS offscreen draws one frame, waits out the other 4 turns,
+and runs no step" for the native runner.
+
 ## 5. The web transport
 
 Two kinds of call cross from the wasm module to the page. **Creating

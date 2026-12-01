@@ -338,6 +338,7 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
     case SDL_EVENT_KEY_UP:
       e.kind = ev.type == SDL_EVENT_KEY_DOWN ? NISHGFX_EVENT_KEY_DOWN : NISHGFX_EVENT_KEY_UP;
       e.key = ev.key.key;
+      e.button = ev.type == SDL_EVENT_KEY_DOWN && ev.key.repeat ? 1 : 0;
       e.modifiers = ev.key.mod;
       break;
     case SDL_EVENT_MOUSE_MOTION:
@@ -435,7 +436,8 @@ uint32_t nishgfx_events_poll(NishGfxWindow *w) {
   if (w == NULL) return 0;
   uint32_t queued = 0;
   SDL_Event ev;
-  while (SDL_PollEvent(&ev)) {
+  /* An event SDL still holds waits there, not dropped, until the ring has room. */
+  while (w->count < NISHGFX_EVENT_RING && SDL_PollEvent(&ev)) {
     if (event_take(w, &ev)) queued++;
   }
   return queued;
@@ -445,7 +447,9 @@ uint32_t nishgfx_events_wait(NishGfxWindow *w, int32_t timeout_ms) {
   if (w == NULL) return 0;
   uint32_t queued = 0;
   SDL_Event ev;
-  if (SDL_WaitEventTimeout(&ev, timeout_ms < 0 ? -1 : timeout_ms) && event_take(w, &ev)) queued++;
+  if (w->count < NISHGFX_EVENT_RING && SDL_WaitEventTimeout(&ev, timeout_ms < 0 ? -1 : timeout_ms) &&
+      event_take(w, &ev))
+    queued++;
   return queued + nishgfx_events_poll(w);
 }
 
@@ -460,6 +464,7 @@ static int32_t round_i32(float v) {
 int32_t nishgfx_event_read(NishGfxWindow *w, int32_t *out, size_t n) {
   if (out == NULL || n < NISHGFX_EVENT_WORDS) return -1;
   NishGfxEvent e;
+  memset(&e, 0, sizeof e);
   uint32_t kind = nishgfx_event_next(w, &e);
   out[0] = (int32_t)e.kind;
   out[1] = (int32_t)(e.key & 0x7fffffff);

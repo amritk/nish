@@ -44,7 +44,7 @@ Starts a frame: no sprites, no framebuffer.
 
 <scalar-card title="Camera2​D" icon="phosphor/regular/cube" href="#camera2d">
 
-How the world maps to the window: `x`, `y` is the world point at the view's centre, `zoom` the window pixels a world unit spans, and `rotation` turns the view, in radians.
+How the world maps to the window: `x`, `y` is the world point at the view's centre, `zoom` the frame pixels a world unit spans, and `rotation` turns the view, in radians.
 
 </scalar-card>
 
@@ -104,7 +104,7 @@ const gfxBeginFrame: () => void
 ### Camera2D
 
 How the world maps to the window: `x`, `y` is the world point at the
-view's centre, `zoom` the window pixels a world unit spans, and `rotation`
+view's centre, `zoom` the frame pixels a world unit spans, and `rotation`
 turns the view, in radians. A world `y` grows down the window, as a
 pixel's does.
 
@@ -116,11 +116,11 @@ class Camera2D
 | --- | --- |
 | `new Camera2D(viewWidth: f64, viewHeight: f64)` | A camera that shows world units as pixels, the world's (0, 0) at the view's top-left corner. |
 | `rotation: f64` | The view's turn, in radians, clockwise on screen; 0 by default. |
-| `viewHeight: f64` | The view's height in window pixels. |
-| `viewWidth: f64` | The view's width in window pixels. |
+| `viewHeight: f64` | The view's height in frame pixels, the units of `GfxInput`'s positions and `height`. |
+| `viewWidth: f64` | The view's width in frame pixels, the units of `GfxInput`'s positions and `width`. |
 | `x: f64` | The world x at the view's centre. |
 | `y: f64` | The world y at the view's centre. |
-| `zoom: f64` | Window pixels per world unit; 1 by default. |
+| `zoom: f64` | Frame pixels per world unit; 1 by default. |
 | `worldX(px: f64, py: f64): f64` | The world x under a window pixel, for a pointer or a touch. |
 | `worldY(px: f64, py: f64): f64` | The world y under a window pixel, for a pointer or a touch. |
 

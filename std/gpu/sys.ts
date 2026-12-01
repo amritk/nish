@@ -93,7 +93,7 @@ export const NISHGFX_ERROR_MESSAGE_MAX: i32 = 255
 export const NISHGFX_EVENT_NONE: i32 = 0
 /** The window was asked to close. */
 export const NISHGFX_EVENT_QUIT: i32 = 1
-/** A key went down. */
+/** A key went down: `button` is 1 for SDL's key repeat, else 0. */
 export const NISHGFX_EVENT_KEY_DOWN: i32 = 2
 /** A key came up. */
 export const NISHGFX_EVENT_KEY_UP: i32 = 3
@@ -184,8 +184,8 @@ export declare function nishgfx_window_create(title: string, width: u32, height:
  */
 export declare function nishgfx_window_release(window: NishGfxWindow): void
 /**
- * Move every pending SDL event into the window's ring. Events past the ring's
- * size are dropped and counted.
+ * Move pending SDL events into the window's ring until it is full. An event
+ * past the ring's room stays in SDL's queue for the next poll, not dropped.
  *
  * @param window the window whose ring is filled
  * @returns how many events were queued
@@ -200,7 +200,8 @@ export declare function nishgfx_events_poll(window: NishGfxWindow): u32
  */
 declare function nishgfx_event_next(window: NishGfxWindow, out: NishGfxEvent): u32
 /**
- * How many events found the window's ring full and were dropped.
+ * How many events found the window's ring full and were dropped: none since
+ * nishgfx_events_poll() and nishgfx_events_wait() stop at a full ring.
  *
  * @param window the window to ask
  * @returns the count since the window was made, or 0 for a null window
@@ -220,8 +221,8 @@ export declare function nishgfx_events_dropped(window: NishGfxWindow): u32
  */
 export declare function nishgfx_event_read(window: NishGfxWindow, out: i32[], n: u64): i32
 /**
- * Wait for an SDL event for at most `timeout_ms`, then queue every pending
- * one as nishgfx_events_poll() does.
+ * Wait for an SDL event for at most `timeout_ms`, then queue the pending ones
+ * as nishgfx_events_poll() does. With the ring full it does not wait.
  *
  * @param window the window whose ring is filled
  * @param timeout_ms the longest wait in milliseconds; a negative wait has no limit

@@ -93,7 +93,7 @@ export const gfxBeginFrame = (): void => {
 
 /**
  * How the world maps to the window: `x`, `y` is the world point at the
- * view's centre, `zoom` the window pixels a world unit spans, and `rotation`
+ * view's centre, `zoom` the frame pixels a world unit spans, and `rotation`
  * turns the view, in radians. A world `y` grows down the window, as a
  * pixel's does.
  */
@@ -102,21 +102,21 @@ export class Camera2D {
   x: f64
   /** The world y at the view's centre. */
   y: f64
-  /** Window pixels per world unit; 1 by default. */
+  /** Frame pixels per world unit; 1 by default. */
   zoom: f64
   /** The view's turn, in radians, clockwise on screen; 0 by default. */
   rotation: f64
-  /** The view's width in window pixels. */
+  /** The view's width in frame pixels, the units of `GfxInput`'s positions and `width`. */
   viewWidth: f64
-  /** The view's height in window pixels. */
+  /** The view's height in frame pixels, the units of `GfxInput`'s positions and `height`. */
   viewHeight: f64
 
   /**
    * A camera that shows world units as pixels, the world's (0, 0) at the
    * view's top-left corner.
    *
-   * @param viewWidth the view's width in pixels, above 0
-   * @param viewHeight the view's height in pixels, above 0
+   * @param viewWidth the view's width in frame pixels (`GfxInput.width`), above 0
+   * @param viewHeight the view's height in frame pixels (`GfxInput.height`), above 0
    */
   constructor(viewWidth: f64, viewHeight: f64) {
     const w = viewWidth > 0.0 ? viewWidth : toF64(1)
@@ -132,8 +132,8 @@ export class Camera2D {
   /**
    * The world x under a window pixel, for a pointer or a touch.
    *
-   * @param px the pixel's x, from the view's left edge
-   * @param py the pixel's y, from the view's top edge
+   * @param px the frame pixel's x from the view's left edge, as `GfxInput` gives it
+   * @param py the frame pixel's y from the view's top edge, as `GfxInput` gives it
    * @returns the world x
    */
   worldX(px: f64, py: f64): f64 {
@@ -146,8 +146,8 @@ export class Camera2D {
   /**
    * The world y under a window pixel, for a pointer or a touch.
    *
-   * @param px the pixel's x, from the view's left edge
-   * @param py the pixel's y, from the view's top edge
+   * @param px the frame pixel's x from the view's left edge, as `GfxInput` gives it
+   * @param py the frame pixel's y from the view's top edge, as `GfxInput` gives it
    * @returns the world y
    */
   worldY(px: f64, py: f64): f64 {

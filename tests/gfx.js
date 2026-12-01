@@ -472,8 +472,12 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
         "error ring kept 16, dropped 4",
       ],
       [
-        "gfx: a window's event ring keeps the first 64 events in order and counts the 6 past it as dropped",
-        "event ring kept 64 in order, dropped 6",
+        "gfx: a window's event ring takes 64 events in order and leaves the 6 past it with SDL for the next poll, dropping none",
+        "event ring took 64 in order, left 6 with SDL for the next poll, dropped 0",
+      ],
+      [
+        "gfx: the shim carries SDL's key repeat as button 1, reads a NaN place as 0 and refuses a read into NULL",
+        "a repeat key reads button 1 and a press 0, a NaN place reads 0, a read into NULL is -1",
       ],
       [
         "gfx: an error message is kept to 255 bytes and drained to the caller's cap less its NUL",
@@ -502,7 +506,7 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
       ["gfx: a resize SDL reports below zero reaches the program as 0", "a resize to -5 x 7 reads 0 x 7"],
       [
         "gfx: a finger keeps its id's low 31 bits at its window pixel, a pad event from no open slot or an unopenable pad queues nothing, and event_read refuses 9 words, saturates a place and masks a key's top bit",
-        "finger 5 at 32,16; a stray pad button, axis and add queue nothing; a 9-word read is refused, a place past an int32 saturates and a key's top bit is masked",
+        "finger 5 at 32,16; a stray pad button, axis, add and remove queue nothing; a 9-word read is refused, a place past an int32 saturates and a key's top bit is masked",
       ],
       [
         "gfx: surface_create refuses a window on a video driver other than wayland, x11 or cocoa and reports why",

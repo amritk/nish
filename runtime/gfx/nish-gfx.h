@@ -86,7 +86,7 @@ typedef struct NishGfxSampler NishGfxSampler;
 #define NISHGFX_EVENT_NONE 0
 /** The window was asked to close. */
 #define NISHGFX_EVENT_QUIT 1
-/** A key went down. */
+/** A key went down: `button` is 1 for SDL's key repeat, else 0. */
 #define NISHGFX_EVENT_KEY_DOWN 2
 /** A key came up. */
 #define NISHGFX_EVENT_KEY_UP 3
@@ -206,8 +206,8 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
  */
 void nishgfx_window_release(NishGfxWindow *window);
 /**
- * Move every pending SDL event into the window's ring. Events past the ring's
- * size are dropped and counted.
+ * Move pending SDL events into the window's ring until it is full. An event
+ * past the ring's room stays in SDL's queue for the next poll, not dropped.
  *
  * @param window the window whose ring is filled
  * @returns how many events were queued
@@ -222,7 +222,8 @@ uint32_t nishgfx_events_poll(NishGfxWindow *window);
  */
 uint32_t nishgfx_event_next(NishGfxWindow *window, NishGfxEvent *out);
 /**
- * How many events found the window's ring full and were dropped.
+ * How many events found the window's ring full and were dropped: none since
+ * nishgfx_events_poll() and nishgfx_events_wait() stop at a full ring.
  *
  * @param window the window to ask
  * @returns the count since the window was made, or 0 for a null window
@@ -242,8 +243,8 @@ uint32_t nishgfx_events_dropped(NishGfxWindow *window);
  */
 int32_t nishgfx_event_read(NishGfxWindow *window, int32_t *out, size_t n);
 /**
- * Wait for an SDL event for at most `timeout_ms`, then queue every pending
- * one as nishgfx_events_poll() does.
+ * Wait for an SDL event for at most `timeout_ms`, then queue the pending ones
+ * as nishgfx_events_poll() does. With the ring full it does not wait.
  *
  * @param window the window whose ring is filled
  * @param timeout_ms the longest wait in milliseconds; a negative wait has no limit

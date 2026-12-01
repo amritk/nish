@@ -645,24 +645,45 @@ const modifiers = (e) =>
 /**
  * Feeds DOM and gamepad input into GFX_INPUT as std/gfx/input.ts's records,
  * and calls `onEvent` after each record so a waiting loop draws. A record
- * that does not fit a full ring is dropped, but a release is kept and sent
- * again before the next frame, so the game sees every press released.
+ * that does not fit a full ring is dropped, but a key, mouse or touch
+ * release and the newest resize are kept and sent again, ahead of any later
+ * record, before the next frame; a pad change is read again at the next
+ * poll. So the game sees every press released and the canvas's last size.
  */
 export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
   const held = new Map();
-  const unreleased = new Map();
+  // Records a full ring refused, by what they release: "k:" a key, "m:" a
+  // mouse button, "t:" a touch id, and "resize". Sent in insertion order.
+  const pending = new Map();
   const buttons = new Map();
   const touchIds = new Map();
+  const touchAt = new Map();
   const pads = [];
-  const push = (type, what, code, mods, action, x, y) => {
+  const write = (words) => {
     if (ring.free() < EVENT_WORDS) {
       return false;
     }
-    for (const word of [type, what, code, mods, action, x, y]) {
+    for (const word of words) {
       ring.push(word | 0);
     }
     onEvent();
     return true;
+  };
+  const flush = () => {
+    for (const [key, words] of pending) {
+      if (!write(words)) {
+        return false;
+      }
+      pending.delete(key);
+    }
+    return true;
+  };
+  // A record goes after every one kept before it, or not at all.
+  const push = (type, what, code, mods, action, x, y) => flush() && write([type, what, code, mods, action, x, y]);
+  const keep = (key, words) => {
+    if (!push(...words)) {
+      pending.set(key, words);
+    }
   };
   const point = (e) => {
     const box = canvas.getBoundingClientRect();
@@ -685,7 +706,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     }
     e.preventDefault?.();
     const id = e.code || name;
-    const again = held.has(id) || unreleased.delete(id);
+    const again = held.has(id) || pending.delete(`k:${id}`);
     const action = again || e.repeat === true ? ACTION_REPEAT : ACTION_PRESS;
     if (push(EVENT_KEY, words[0], words[1], modifiers(e), action, 0, 0) || again) {
       held.set(id, words);
@@ -699,37 +720,43 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     }
     e.preventDefault?.();
     held.delete(id);
-    if (!push(EVENT_KEY, words[0], words[1], modifiers(e), ACTION_RELEASE, 0, 0)) {
-      unreleased.set(id, words);
-    }
+    keep(`k:${id}`, [EVENT_KEY, words[0], words[1], modifiers(e), ACTION_RELEASE, 0, 0]);
   };
-  const flush = () => {
-    for (const [id, words] of unreleased) {
-      if (!push(EVENT_KEY, words[0], words[1], 0, ACTION_RELEASE, 0, 0)) {
-        return;
-      }
-      unreleased.delete(id);
-    }
-  };
-  const touchId = (pointerId) => {
-    if (touchIds.has(pointerId)) {
-      return touchIds.get(pointerId);
-    }
+  // A free touch id is one no finger holds and no kept release still owes.
+  const freeTouch = () => {
+    const taken = new Set(touchIds.values());
     for (let id = 0; id < TOUCHES; id++) {
-      if (![...touchIds.values()].includes(id)) {
-        touchIds.set(pointerId, id);
+      if (!taken.has(id) && !pending.has(`t:${id}`)) {
         return id;
       }
     }
     return -1;
   };
+  const releaseTouch = (pointerId, x, y) => {
+    const id = touchIds.get(pointerId);
+    if (id !== undefined) {
+      touchIds.delete(pointerId);
+      touchAt.delete(id);
+      keep(`t:${id}`, [EVENT_TOUCH, id, 0, 0, ACTION_RELEASE, x, y]);
+    }
+  };
+  const releaseButton = (index, mods, x, y) => {
+    if (buttons.delete(index)) {
+      keep(`m:${index}`, [EVENT_MOUSE, MOUSE_BUTTONS[index] ?? MOUSE_NONE, 0, mods, ACTION_RELEASE, x, y]);
+    }
+  };
   const pointerDown = (e) => {
     const [x, y] = point(e);
     if (e.pointerType === "touch") {
       e.preventDefault?.();
-      const id = touchId(e.pointerId);
-      if (id >= 0) {
-        push(EVENT_TOUCH, id, 0, 0, ACTION_PRESS, x, y);
+      if (touchIds.has(e.pointerId)) {
+        return;
+      }
+      const id = freeTouch();
+      // The id is the finger's only once its press is in the ring.
+      if (id >= 0 && push(EVENT_TOUCH, id, 0, 0, ACTION_PRESS, x, y)) {
+        touchIds.set(e.pointerId, id);
+        touchAt.set(id, [x, y]);
       }
       return;
     }
@@ -737,6 +764,11 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       canvas.setPointerCapture?.(e.pointerId);
     } catch {
       // A pointer the browser no longer tracks; its release comes as a cancel.
+    }
+    // A button pressed again before its kept release went out stays held.
+    if (pending.delete(`m:${e.button}`)) {
+      buttons.set(e.button, [x, y]);
+      return;
     }
     const button = MOUSE_BUTTONS[e.button] ?? MOUSE_NONE;
     if (push(EVENT_MOUSE, button, 0, modifiers(e), ACTION_PRESS, x, y)) {
@@ -746,22 +778,17 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
   const pointerUp = (e) => {
     const [x, y] = point(e);
     if (e.pointerType === "touch") {
-      const id = touchIds.get(e.pointerId);
-      if (id !== undefined) {
-        touchIds.delete(e.pointerId);
-        push(EVENT_TOUCH, id, 0, 0, ACTION_RELEASE, x, y);
-      }
+      releaseTouch(e.pointerId, x, y);
       return;
     }
-    if (buttons.delete(e.button)) {
-      push(EVENT_MOUSE, MOUSE_BUTTONS[e.button] ?? MOUSE_NONE, 0, modifiers(e), ACTION_RELEASE, x, y);
-    }
+    releaseButton(e.button, modifiers(e), x, y);
   };
   const pointerMove = (e) => {
     const [x, y] = point(e);
     if (e.pointerType === "touch") {
       const id = touchIds.get(e.pointerId);
       if (id !== undefined) {
+        touchAt.set(id, [x, y]);
         push(EVENT_TOUCH, id, 0, 0, ACTION_MOVE, x, y);
       }
       return;
@@ -774,8 +801,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       return;
     }
     for (const [index, [x, y]] of [...buttons]) {
-      buttons.delete(index);
-      push(EVENT_MOUSE, MOUSE_BUTTONS[index] ?? MOUSE_NONE, 0, 0, ACTION_RELEASE, x, y);
+      releaseButton(index, 0, x, y);
     }
   };
   const wheel = (e) => {
@@ -794,16 +820,26 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     if (!gained) {
       for (const [id, words] of [...held]) {
         held.delete(id);
-        if (!push(EVENT_KEY, words[0], words[1], 0, ACTION_RELEASE, 0, 0)) {
-          unreleased.set(id, words);
-        }
+        keep(`k:${id}`, [EVENT_KEY, words[0], words[1], 0, ACTION_RELEASE, 0, 0]);
       }
       pointerCancel({ pointerType: "mouse" });
+      for (const [pointerId, id] of [...touchIds]) {
+        const [x, y] = touchAt.get(id) ?? [0, 0];
+        releaseTouch(pointerId, x, y);
+      }
     }
     push(EVENT_FOCUS, gained ? 1 : 0, 0, 0, 0, 0, 0);
   };
-  const resize = (w, h) => push(EVENT_RESIZE, 0, 0, 0, 0, w, h);
-  /** Reads `navigator.getGamepads()` and pushes what changed since the last read. */
+  // Only the newest size is kept: a later resize replaces a kept one.
+  const resize = (w, h) => {
+    pending.delete("resize");
+    keep("resize", [EVENT_RESIZE, 0, 0, 0, 0, w, h]);
+  };
+  /**
+   * Reads `navigator.getGamepads()` and pushes what changed since the last
+   * read. A change is taken into the pad's state only once its record is in
+   * the ring, so one a full ring refused is read again at the next poll.
+   */
   const pollPads = () => {
     const list = globalThis.navigator?.getGamepads?.() ?? [];
     for (let p = 0; p < PADS; p++) {
@@ -811,7 +847,9 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       const was = pads[p] ?? null;
       const connected = pad !== null && pad.connected !== false;
       if (connected !== (was !== null)) {
-        push(EVENT_PAD_CONNECTED, p, 0, 0, connected ? ACTION_PRESS : ACTION_RELEASE, 0, 0);
+        if (!push(EVENT_PAD_CONNECTED, p, 0, 0, connected ? ACTION_PRESS : ACTION_RELEASE, 0, 0)) {
+          continue;
+        }
         pads[p] = connected ? { buttons: [], axes: [] } : null;
       }
       if (!connected) {
@@ -821,8 +859,9 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       PAD_BUTTONS.forEach((button, index) => {
         const down = pad.buttons?.[index]?.pressed === true;
         if (button >= 0 && down !== (state.buttons[button] === true)) {
-          state.buttons[button] = down;
-          push(EVENT_PAD, p, button, 0, down ? ACTION_PRESS : ACTION_RELEASE, 0, 0);
+          if (push(EVENT_PAD, p, button, 0, down ? ACTION_PRESS : ACTION_RELEASE, 0, 0)) {
+            state.buttons[button] = down;
+          }
         }
       });
       const axes = [0, 1, 2, 3].map((a, i) => [a, pad.axes?.[i] ?? 0]);
@@ -831,9 +870,8 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       }
       for (const [axis, value] of axes) {
         const v = Math.round(Math.max(-1, Math.min(1, Number(value) || 0)) * AXIS_MAX);
-        if (v !== (state.axes[axis] ?? 0)) {
+        if (v !== (state.axes[axis] ?? 0) && push(EVENT_PAD_AXIS, p, axis, 0, 0, v, 0)) {
           state.axes[axis] = v;
-          push(EVENT_PAD_AXIS, p, axis, 0, 0, v, 0);
         }
       }
     }
@@ -842,7 +880,9 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
   return {
     keyDown,
     keyUp,
-    flush,
+    flush: () => {
+      flush();
+    },
     pointerDown,
     pointerUp,
     pointerMove,
@@ -922,21 +962,31 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     e.code = "no-adapter";
     throw e;
   }
-  canvas.width = settings.width;
-  canvas.height = settings.height;
-  const context = canvas.getContext("webgpu");
-  const format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
-  context.configure({ device, format, alphaMode: "opaque" });
-  const renderer = createGfxRenderer({
-    device,
-    context,
-    format,
-    memory: game.memory,
-    layout: game.layout,
-    framesInFlight: settings.framesInFlight,
-  });
+  // A throw from here to the renderer leaves no game to stop: the device
+  // it would have destroyed is destroyed before the error goes on.
+  let renderer;
+  try {
+    canvas.width = settings.width;
+    canvas.height = settings.height;
+    const context = canvas.getContext("webgpu");
+    const format = gpu.getPreferredCanvasFormat?.() ?? "bgra8unorm";
+    context.configure({ device, format, alphaMode: "opaque" });
+    renderer = createGfxRenderer({
+      device,
+      context,
+      format,
+      memory: game.memory,
+      layout: game.layout,
+      framesInFlight: settings.framesInFlight,
+    });
+  } catch (e) {
+    device.destroy();
+    throw e;
+  }
 
   let loop = null;
+  // Set once the listeners are on; stop() may run before then.
+  let observer = null;
   const input = createGfxInput({
     ring: game.layout.GFX_INPUT === undefined ? NO_RING : ringOver(game.memory, game.layout.GFX_INPUT),
     canvas,
@@ -997,7 +1047,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   // A pad connected while the loop waits starts the polling that hears it.
   on(globalThis, "gamepadconnected", () => loop.request());
   const Observer = globalThis.ResizeObserver;
-  const observer =
+  observer =
     typeof Observer === "function"
       ? new Observer(() => {
           const box = canvas.getBoundingClientRect();

@@ -34,6 +34,7 @@ import {
   ACTION_MOVE,
   ACTION_PRESS,
   ACTION_RELEASE,
+  ACTION_REPEAT,
   EVENT_FOCUS,
   EVENT_KEY,
   EVENT_MOUSE,
@@ -357,6 +358,87 @@ export const gfxPushInput = (
   return true
 }
 
+// The releases a full ring refused (key, mouse button and touch), which
+// gfxReadInput pushes again once it has emptied the ring, so a release is
+// late rather than lost: word 0 is the count, then GFX_EVENT_WORDS words a
+// record. A second release of the same key, button or finger replaces the
+// first; past GFX_UNRELEASED_MAX distinct ones the release is dropped.
+const GFX_UNRELEASED_MAX: i32 = 64
+const GFX_UNRELEASED = new Int32Array(449) // 1 + GFX_EVENT_WORDS * GFX_UNRELEASED_MAX
+
+/** Keeps a release the ring refused for `gfxReadInput` to push again; false when 64 are kept. */
+const gfxHoldRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32, y: i32): boolean => {
+  let n: i32 = GFX_UNRELEASED[0]
+  if (n < 0 || n > GFX_UNRELEASED_MAX) {
+    n = 0
+  }
+  let at: i32 = -1
+  for (let i: i32 = 0; i < n && i < GFX_UNRELEASED_MAX; i++) {
+    const base: i32 = 1 + 7 * i
+    if (
+      GFX_UNRELEASED[base] === type &&
+      GFX_UNRELEASED[base + 1] === what &&
+      GFX_UNRELEASED[base + 2] === code
+    ) {
+      at = i
+    }
+  }
+  if (at < 0) {
+    if (n >= GFX_UNRELEASED_MAX) {
+      return false
+    }
+    at = n
+    GFX_UNRELEASED[0] = n + 1
+  }
+  if (at < 0 || at >= GFX_UNRELEASED_MAX) {
+    return false
+  }
+  const base: i32 = 1 + 7 * at
+  GFX_UNRELEASED[base] = type
+  GFX_UNRELEASED[base + 1] = what
+  GFX_UNRELEASED[base + 2] = code
+  GFX_UNRELEASED[base + 3] = modifiers
+  GFX_UNRELEASED[base + 4] = ACTION_RELEASE
+  GFX_UNRELEASED[base + 5] = x
+  GFX_UNRELEASED[base + 6] = y
+  return true
+}
+
+/** Pushes the releases `gfxHoldRelease` kept, in order, keeping any the ring still refuses. */
+const gfxPushHeldReleases = (): void => {
+  let n: i32 = GFX_UNRELEASED[0]
+  if (n < 0 || n > GFX_UNRELEASED_MAX) {
+    n = 0
+  }
+  let kept: i32 = 0
+  for (let i: i32 = 0; i < n && i < GFX_UNRELEASED_MAX; i++) {
+    const base: i32 = 1 + 7 * i
+    const type = GFX_UNRELEASED[base]
+    const what = GFX_UNRELEASED[base + 1]
+    const code = GFX_UNRELEASED[base + 2]
+    const modifiers = GFX_UNRELEASED[base + 3]
+    const x = GFX_UNRELEASED[base + 5]
+    const y = GFX_UNRELEASED[base + 6]
+    if (!gfxPushInput(type, what, code, modifiers, ACTION_RELEASE, x, y) && kept < GFX_UNRELEASED_MAX) {
+      const to: i32 = 1 + 7 * kept
+      GFX_UNRELEASED[to] = type
+      GFX_UNRELEASED[to + 1] = what
+      GFX_UNRELEASED[to + 2] = code
+      GFX_UNRELEASED[to + 3] = modifiers
+      GFX_UNRELEASED[to + 4] = ACTION_RELEASE
+      GFX_UNRELEASED[to + 5] = x
+      GFX_UNRELEASED[to + 6] = y
+      kept++
+    }
+  }
+  GFX_UNRELEASED[0] = kept
+}
+
+/** Pushes a release, keeping it for the next read when the ring is full; false only when that fails too. */
+const gfxPushRelease = (type: i32, what: i32, code: i32, modifiers: i32, x: i32, y: i32): boolean =>
+  gfxPushInput(type, what, code, modifiers, ACTION_RELEASE, x, y) ||
+  gfxHoldRelease(type, what, code, modifiers, x, y)
+
 /** Applies a touch record to `input`'s slots. */
 const gfxTouch = (input: GfxInput, id: i32, action: i32, x: i32, y: i32): void => {
   let free: i32 = -1
@@ -563,6 +645,7 @@ export const gfxReadInput = (): GfxInput => {
   if (ringSize(GFX_INPUT) > 0) {
     ringClear(GFX_INPUT)
   }
+  gfxPushHeldReleases()
   input.step.events = input.step.keys.apply(read, toF64(0))
   gfxSaveInput(input)
   return input
@@ -573,9 +656,9 @@ export const GFX_WINDOW_EVENT_WORDS: i32 = 10
 
 /** What `gfxPushWindowEvent` answers for an event it pushed. */
 export const GFX_WINDOW_PUSHED: i32 = 1
-/** What `gfxPushWindowEvent` answers for a close request, which it pushed. */
+/** What `gfxPushWindowEvent` answers for a close request, which it records whatever room the ring has. */
 export const GFX_WINDOW_QUIT: i32 = 2
-/** What `gfxPushWindowEvent` answers for a resize, which it pushed. */
+/** What `gfxPushWindowEvent` answers for a resize, which it records whatever room the ring has. */
 export const GFX_WINDOW_RESIZED: i32 = 3
 
 // SDL's keycodes for the keys `nish/term` names: a printable key is its
@@ -698,12 +781,20 @@ const gfxWheel = (dx: i32, dy: i32): i32 => {
  * `GFX_WINDOW_EVENT_WORDS` words as `nishgfx_event_read` writes them: kind,
  * key, button, modifiers, x, y, dx, dy, width and height, a key its SDL
  * keycode and a gamepad's button and axis SDL's, which `GFX_PAD_` and
- * `GFX_AXIS_` number alike.
+ * `GFX_AXIS_` number alike. A key press with a nonzero button word is
+ * SDL's key repeat, which it records as `ACTION_REPEAT`.
+ *
+ * A close request and a resize go straight to what `gfxReadInput` answers,
+ * so a full ring cannot lose them. A release (key, mouse button, touch or
+ * pad button) a full ring refuses is kept and pushed again by the next
+ * `gfxReadInput`, so it arrives a step late rather than leaving the key
+ * down; other records a full ring refuses are dropped.
  *
  * @param event the event's words
  * @returns 0 for an event of no record (a kind it does not know, a wheel
- * that did not turn, a short `event`) or a full ring, else
- * `GFX_WINDOW_QUIT`, `GFX_WINDOW_RESIZED` or `GFX_WINDOW_PUSHED`
+ * that did not turn, a short `event`) or one a full ring dropped, else
+ * `GFX_WINDOW_QUIT`, `GFX_WINDOW_RESIZED` or `GFX_WINDOW_PUSHED` (a release
+ * kept for the next read included)
  */
 export const gfxPushWindowEvent = (event: i32[]): i32 => {
   if (toI32(event.length) < GFX_WINDOW_EVENT_WORDS) {
@@ -717,43 +808,50 @@ export const gfxPushWindowEvent = (event: i32[]): i32 => {
   const y: i32 = event[5]
   let pushed = false
   if (kind === 1) {
-    return gfxPushInput(EVENT_QUIT, 0, 0, 0, 0, 0, 0) ? GFX_WINDOW_QUIT : 0
+    // The quit request and the size go to the state, not the ring, so a
+    // full ring cannot lose them.
+    GFX_INPUT_STATE[GFX_STATE_QUIT] = 1
+    return GFX_WINDOW_QUIT
   }
-  if (kind === 2 || kind === 3) {
+  if (kind === 2) {
     const what = gfxSdlKey(key)
     const code: i32 = what === KEY_CHAR ? gfxSdlChar(key, mods) : 0
-    pushed = gfxPushInput(EVENT_KEY, what, code, mods, kind === 2 ? ACTION_PRESS : ACTION_RELEASE, 0, 0)
+    pushed = gfxPushInput(EVENT_KEY, what, code, mods, button !== 0 ? ACTION_REPEAT : ACTION_PRESS, 0, 0)
+  } else if (kind === 3) {
+    const what = gfxSdlKey(key)
+    const code: i32 = what === KEY_CHAR ? gfxSdlChar(key, mods) : 0
+    pushed = gfxPushRelease(EVENT_KEY, what, code, mods, 0, 0)
   } else if (kind === 4) {
     pushed = gfxPushInput(EVENT_MOUSE, MOUSE_NONE, 0, 0, ACTION_MOVE, x, y)
-  } else if (kind === 5 || kind === 6) {
-    pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, kind === 5 ? ACTION_PRESS : ACTION_RELEASE, x, y)
+  } else if (kind === 5) {
+    pushed = gfxPushInput(EVENT_MOUSE, button, 0, mods, ACTION_PRESS, x, y)
+  } else if (kind === 6) {
+    pushed = gfxPushRelease(EVENT_MOUSE, button, 0, mods, x, y)
   } else if (kind === 7) {
     const wheel = gfxWheel(event[6], event[7])
     pushed = wheel !== MOUSE_NONE && gfxPushInput(EVENT_MOUSE, wheel, 0, 0, ACTION_PRESS, x, y)
   } else if (kind === 8) {
-    return gfxPushInput(EVENT_RESIZE, 0, 0, 0, 0, event[8], event[9]) ? GFX_WINDOW_RESIZED : 0
-  } else if (kind >= 9 && kind <= 11) {
-    let action: i32 = ACTION_MOVE
-    if (kind === 9) {
-      action = ACTION_PRESS
-    } else if (kind === 10) {
-      action = ACTION_RELEASE
-    }
-    pushed = gfxPushInput(GFX_EVENT_TOUCH, button, 0, 0, action, x, y)
+    GFX_INPUT_STATE[GFX_STATE_WIDTH] = event[8]
+    GFX_INPUT_STATE[GFX_STATE_HEIGHT] = event[9]
+    return GFX_WINDOW_RESIZED
+  } else if (kind === 9) {
+    pushed = gfxPushInput(GFX_EVENT_TOUCH, button, 0, 0, ACTION_PRESS, x, y)
+  } else if (kind === 10) {
+    pushed = gfxPushRelease(GFX_EVENT_TOUCH, button, 0, 0, x, y)
+  } else if (kind === 11) {
+    pushed = gfxPushInput(GFX_EVENT_TOUCH, button, 0, 0, ACTION_MOVE, x, y)
   } else if (kind === 12 || kind === 13) {
-    pushed = gfxPushInput(GFX_EVENT_PAD, key, button, 0, kind === 12 ? ACTION_PRESS : ACTION_RELEASE, 0, 0)
+    pushed =
+      kind === 12
+        ? gfxPushInput(GFX_EVENT_PAD, key, button, 0, ACTION_PRESS, 0, 0)
+        : gfxPushRelease(GFX_EVENT_PAD, key, button, 0, 0, 0)
   } else if (kind === 14) {
     pushed = gfxPushInput(GFX_EVENT_PAD_AXIS, key, button, 0, 0, event[6], 0)
   } else if (kind === 15) {
-    pushed = gfxPushInput(
-      GFX_EVENT_PAD_CONNECTED,
-      key,
-      0,
-      0,
-      button === 0 ? ACTION_PRESS : ACTION_RELEASE,
-      0,
-      0
-    )
+    pushed =
+      button === 0
+        ? gfxPushInput(GFX_EVENT_PAD_CONNECTED, key, 0, 0, ACTION_PRESS, 0, 0)
+        : gfxPushRelease(GFX_EVENT_PAD_CONNECTED, key, 0, 0, 0, 0)
   }
   return pushed ? GFX_WINDOW_PUSHED : 0
 }

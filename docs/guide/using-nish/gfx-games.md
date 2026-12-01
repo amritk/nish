@@ -87,7 +87,11 @@ default) is how many frames the GPU may be drawing while the next is
 written. With `app.mode = GFX_RUN_WAIT_EVENTS` (from `nish/gfx/clock`) the loop
 sleeps until an event arrives or the game calls `requestRedraw()`, for a
 game that only moves when its player does; the default,
-`GFX_RUN_CONTINUOUS`, draws every frame the display shows.
+`GFX_RUN_CONTINUOUS`, draws every frame the display shows. The mode is a
+number you set on `app.mode`, not an enum. Any number of events and
+`requestRedraw()` calls before a frame draw one frame, and the first frame
+after a wait runs no `step`: a long sleep is not a burst of steps to catch
+up, so a waiting game reacts to its input in `update`.
 
 Linking a game needs the GPU libraries [`nish/gpu`](gpu.md#linking-a-program-that-draws)
 needs: `scripts/fetch-gfx.sh` downloads them, or `NISH_GFX_PREFIX` names an
@@ -147,8 +151,11 @@ size.
 - `pad(i)` for gamepad `i`, 0 to `GFX_PADS - 1` (4 pads), with `connected`,
   `isDown(GFX_PAD_SOUTH)` and the other `GFX_PAD_*` buttons, and
   `axis(GFX_AXIS_LEFT_X)` and the other axes, -1 to 1;
-- `width` and `height`, the window's size, and `quit`, true once the player
-  closed it.
+- `width` and `height`, the window's size in pixels, and `quit`, true once
+  the player closed it. In the browser they are set before the first frame;
+  in a native window they read 0 until the window is first resized, so a game
+  that needs its size before then uses the `app.width` and `app.height` it
+  asked for.
 
 `touch` and `pad` answer `null` for an index out of range, so a game reads
 them with no panic site.

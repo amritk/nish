@@ -1,10 +1,12 @@
 // GFX-9's host (docs/security/gfx.md): runs `<dir>/main.wasm`, built from
 // tests/gfx/web-guards.ts for wasm32 with `--host std/gpu/web.ts`, over
 // runtime/page-gpu.mjs's host and a fake device, and prints one JSON line.
-// The page refuses a step outside 1 and 2 and a first index past 2^31 on its
-// own, so this host records what std/gpu passes and forwards only values the
-// page takes: a guard std/gpu drops shows as a value the record holds and as an
-// Ok where the program wanted an Err. tests/gfx/checks/web.js reads the line.
+// The page refuses a step outside 1 and 2 on its own, and a first index past
+// U32_MAX, which still lets through the 2^32 - 1 a first of -1 arrives as. So
+// this host records what std/gpu passes and forwards only a step the page
+// takes and a first of 0 to 2^31 - 1 (an i32 std/gpu refused nothing of): a
+// guard std/gpu drops shows as a value the record holds and as an Ok where
+// the program wanted an Err. tests/gfx/checks/web.js reads the line.
 import fs from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
@@ -12,6 +14,7 @@ import { createGpuHost } from "../../runtime/page-gpu.mjs"
 
 const STEP_VERTEX = 1
 const STEP_INSTANCE = 2
+// The largest first a non-negative i32 is: 2^31 - 1.
 const FIRST_MAX = 0x7fffffff
 
 const dir = process.argv[2]

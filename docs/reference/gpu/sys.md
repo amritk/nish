@@ -260,19 +260,19 @@ Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key, button,
 
 <scalar-card title="nishgfx_​events_​dropped" icon="phosphor/regular/function" href="#nishgfx_events_dropped">
 
-How many events found the window's ring full and were dropped.
+How many events found the window's ring full and were dropped: none since nishgfx_events_poll() and nishgfx_events_wait() stop at a full ring.
 
 </scalar-card>
 
 <scalar-card title="nishgfx_​events_​poll" icon="phosphor/regular/function" href="#nishgfx_events_poll">
 
-Move every pending SDL event into the window's ring.
+Move pending SDL events into the window's ring until it is full.
 
 </scalar-card>
 
 <scalar-card title="nishgfx_​events_​wait" icon="phosphor/regular/function" href="#nishgfx_events_wait">
 
-Wait for an SDL event for at most `timeout_ms`, then queue every pending one as nishgfx_events_poll() does.
+Wait for an SDL event for at most `timeout_ms`, then queue the pending ones as nishgfx_events_poll() does.
 
 </scalar-card>
 
@@ -1347,7 +1347,8 @@ below NISHGFX_EVENT_WORDS or `out` is null, which takes nothing
 
 ### nishgfx_events_dropped
 
-How many events found the window's ring full and were dropped.
+How many events found the window's ring full and were dropped: none since
+nishgfx_events_poll() and nishgfx_events_wait() stop at a full ring.
 
 ```ts
 const nishgfx_events_dropped: (window: NishGfxWindow) => u32
@@ -1369,8 +1370,8 @@ the count since the window was made, or 0 for a null window
 
 ### nishgfx_events_poll
 
-Move every pending SDL event into the window's ring. Events past the ring's
-size are dropped and counted.
+Move pending SDL events into the window's ring until it is full. An event
+past the ring's room stays in SDL's queue for the next poll, not dropped.
 
 ```ts
 const nishgfx_events_poll: (window: NishGfxWindow) => u32
@@ -1392,8 +1393,8 @@ how many events were queued
 
 ### nishgfx_events_wait
 
-Wait for an SDL event for at most `timeout_ms`, then queue every pending
-one as nishgfx_events_poll() does.
+Wait for an SDL event for at most `timeout_ms`, then queue the pending ones
+as nishgfx_events_poll() does. With the ring full it does not wait.
 
 ```ts
 const nishgfx_events_wait: (
@@ -3133,7 +3134,7 @@ A WebGPU validation error.
 
 `NISHGFX_EVENT_KEY_DOWN: i32`
 
-A key went down.
+A key went down: `button` is 1 for SDL's key repeat, else 0.
 
 </scalar-card>
 

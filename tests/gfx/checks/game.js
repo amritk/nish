@@ -522,6 +522,15 @@ const BOUNDS_LINES = [
     "pads connected 1 buttons 16384 axis 1",
   ],
   [
+    "with the input ring full, a window quit and resize still reach the next read, and the key, mouse, touch, pad button and pad disconnect releases the ring refuses are kept",
+    "full ring quit 1 size 320x200 kept 11111 still down 11",
+  ],
+  [
+    "the releases a full ring refused arrive at the read after it: the key is up, the mouse release is an event, the finger and the pad are gone",
+    "released key 1 mouse 1 touches 0 pad 00",
+  ],
+  ["a native key down SDL marks as a repeat reads ACTION_REPEAT, and a first one ACTION_PRESS", "repeat 11"],
+  [
     "gfxAddTexture refuses a side of 0 or 4097 and a byte count not width*height*4, gives ids 1 to 255, and refuses the 257th texture",
     "textures refused -1 -1 -1 first 1 last 255 full -1",
   ],
@@ -562,6 +571,206 @@ const boundsChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
       `want ${line}\ngot: ${lines.join(" | ")}`
     )
   }
+}
+
+// A ring of `cap` records the test can fill and empty, and the input over it.
+const keptRig = (canvas) => {
+  const words = []
+  const rig = { words, cap: 64, records: () => [] }
+  const ring = { free: () => rig.cap * 7 - words.length, push: (w) => words.push(w) }
+  rig.input = createGfxInput({ ring, canvas, size: () => [640, 360] })
+  rig.full = () => {
+    rig.cap = words.length / 7
+  }
+  rig.drain = () => {
+    words.length = 0
+    rig.cap = 64
+  }
+  rig.records = () => {
+    const out = []
+    for (let k = 0; k < words.length; k += 7) {
+      out.push(words.slice(k, k + 7).join(","))
+    }
+    return out
+  }
+  return rig
+}
+
+// With a pad list in navigator for the call.
+const withPads = (list, f) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+  Object.defineProperty(globalThis, "navigator", { value: { getGamepads: () => list }, configurable: true })
+  try {
+    f()
+  } finally {
+    if (before === undefined) {
+      delete globalThis.navigator
+    } else {
+      Object.defineProperty(globalThis, "navigator", before)
+    }
+  }
+}
+
+// What a full ring refuses and nish/page/gfx keeps: each release path and the
+// resize, sent at the next flush; and the pads, read again at the next poll.
+const keptReleaseChecks = (check, canvas) => {
+  const at = (x, y) => ({ clientX: x, clientY: y })
+  {
+    const r = keptRig(canvas)
+    r.input.pointerDown({ pointerType: "mouse", pointerId: 1, button: 0, ...at(3, 4) })
+    r.drain()
+    r.full()
+    r.input.pointerUp({ pointerType: "mouse", pointerId: 1, button: 0, ...at(5, 6) })
+    const whileFull = r.words.length
+    r.drain()
+    r.input.flush()
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx keeps a mouse release a full ring refused and sends it at the next flush",
+      whileFull === 0 && JSON.stringify(got) === JSON.stringify(["2,1,0,0,3,5,6"]),
+      `while full ${whileFull} flushed ${JSON.stringify(got)}`
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    r.input.pointerDown({ pointerType: "touch", pointerId: 5, ...at(7, 8) })
+    r.drain()
+    r.full()
+    r.input.pointerUp({ pointerType: "touch", pointerId: 5, ...at(9, 10) })
+    r.drain()
+    r.input.flush()
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx keeps a touch release a full ring refused and sends it at the next flush",
+      JSON.stringify(got) === JSON.stringify(["16,0,0,0,3,9,10"]),
+      JSON.stringify(got)
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    r.input.pointerDown({ pointerType: "mouse", pointerId: 1, button: 0, ...at(1, 1) })
+    r.input.pointerDown({ pointerType: "mouse", pointerId: 1, button: 2, ...at(2, 2) })
+    r.drain()
+    r.full()
+    r.input.pointerCancel({ pointerType: "mouse", pointerId: 1 })
+    r.drain()
+    r.input.flush()
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx keeps the mouse releases a pointercancel made into a full ring and sends them at the next flush",
+      JSON.stringify(got) === JSON.stringify(["2,1,0,0,3,1,1", "2,3,0,0,3,2,2"]),
+      JSON.stringify(got)
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    r.full()
+    r.input.pointerDown({ pointerType: "touch", pointerId: 9, ...at(1, 1) })
+    r.drain()
+    r.input.pointerMove({ pointerType: "touch", pointerId: 9, ...at(2, 2) })
+    r.input.pointerDown({ pointerType: "touch", pointerId: 10, ...at(3, 3) })
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx gives a finger its touch id only once its press is in the ring",
+      JSON.stringify(got) === JSON.stringify(["16,0,0,0,1,3,3"]),
+      JSON.stringify(got)
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    r.input.keyDown({ key: "a", code: "KeyA" })
+    r.input.pointerDown({ pointerType: "mouse", pointerId: 1, button: 0, ...at(1, 1) })
+    r.input.pointerDown({ pointerType: "touch", pointerId: 3, ...at(4, 4) })
+    r.input.pointerMove({ pointerType: "touch", pointerId: 3, ...at(6, 7) })
+    r.drain()
+    r.full()
+    r.input.focus(false)
+    const whileFull = r.words.length
+    r.drain()
+    r.input.flush()
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx's blur releases every held key, mouse button and touch, and keeps those a full ring refused for the next flush",
+      whileFull === 0 &&
+        got.length === 3 &&
+        got[0].startsWith("1,") &&
+        got[0].split(",")[4] === "3" &&
+        got[1] === "2,1,0,0,3,1,1" &&
+        got[2] === "16,0,0,0,3,6,7",
+      `while full ${whileFull} flushed ${JSON.stringify(got)}`
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    r.full()
+    r.input.resize(100, 50)
+    r.input.resize(200, 80)
+    r.drain()
+    r.input.flush()
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx keeps the newest resize a full ring refused and sends it once at the next flush",
+      JSON.stringify(got) === JSON.stringify(["5,0,0,0,0,200,80"]),
+      JSON.stringify(got)
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    const pad = { connected: true, buttons: [{ pressed: true }], axes: [0, 0, 0, 0] }
+    r.full()
+    withPads([pad], () => r.input.pollPads())
+    const whileFull = r.words.length
+    r.drain()
+    withPads([pad], () => r.input.pollPads())
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx reads again at the next poll a pad change a full ring refused",
+      whileFull === 0 && JSON.stringify(got) === JSON.stringify(["19,0,0,0,1,0,0", "17,0,0,0,1,0,0"]),
+      `while full ${whileFull} next poll ${JSON.stringify(got)}`
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    const pad = { connected: true, buttons: [], axes: [0, 0, 0, 0] }
+    withPads([pad], () => r.input.pollPads())
+    r.drain()
+    r.full()
+    pad.buttons = [{ pressed: true }]
+    withPads([pad], () => r.input.pollPads())
+    r.drain()
+    withPads([pad], () => r.input.pollPads())
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx reads again at the next poll a pad button a full ring refused on a pad it holds",
+      JSON.stringify(got) === JSON.stringify(["17,0,0,0,1,0,0"]),
+      JSON.stringify(got)
+    )
+  }
+  {
+    const r = keptRig(canvas)
+    r.input.keyDown({ key: "a", code: "KeyA" })
+    r.drain()
+    r.full()
+    r.input.keyUp({ key: "a", code: "KeyA" })
+    r.drain()
+    r.cap = 1
+    r.input.pointerMove({ pointerType: "mouse", pointerId: 1, ...at(2, 2) })
+    const got = r.records()
+    check(
+      "gfx: nish/page/gfx sends a kept release ahead of a later record, which waits behind it",
+      got.length === 1 && got[0].startsWith("1,") && got[0].split(",")[4] === "3",
+      JSON.stringify(got)
+    )
+  }
+  const leak = spawnSync(process.execPath, [path.join(import.meta.dirname, "..", "start-leak.mjs")], {
+    encoding: "utf8",
+  })
+  check(
+    "gfx: nish/page/gfx's startGfx destroys the device it asked for when the canvas fails before the game runs, and rethrows",
+    leak.status === 0 &&
+      leak.stdout.trim() === JSON.stringify({ destroyed: 1, message: "no webgpu context" }),
+    `exit ${leak.status} ${leak.stdout}${leak.stderr}`
+  )
 }
 
 // nish/page/gfx's own bounds on what the module and the browser hand it:
@@ -620,6 +829,8 @@ const pageBoundsChecks = (check) => {
     full === 14 && whileFull === 14 && released,
     `full ${full} while full ${whileFull} flushed ${JSON.stringify(words)}`
   )
+
+  keptReleaseChecks(check, canvas)
 
   words.length = 0
   cap = 7 * 20
