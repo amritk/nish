@@ -29,11 +29,12 @@ const ERROR_TEXT: i32 = 1
 const ERROR_OBJECT: i32 = 2 [exported]
 const NOT_ERROR_TYPE: string = "is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`"
 function failureError(ctx: CheckContext): StructInfo | null -> @failureError [exported]
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_eq
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.importNamed nish_str_eq
   pointer ctx: size=448 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:14 imp: ImportBinding (const)
+  local +0:9 imp: ImportBinding | null (const)
+  callee +0:15 CheckedProgram.importNamed -> @CheckedProgram.importNamed
 function namesFailure(ctx: CheckContext, receiver: Node, scope: Scope): boolean -> @namesFailure
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isFailure CheckedProgram.structTemplate Scope.lookup nish_str_eq

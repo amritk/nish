@@ -564,9 +564,9 @@ export class Checker {
     }
     const at = this.program.file
     const types = ["Error", "Failure", "FailureCode", "FailureField"]
-    const ownFailure = this.nameTaken("Failure") || this.importsLocal("Failure")
+    const ownFailure = this.nameTaken("Failure") || this.program.importNamed("Failure") !== null
     for (const name of types) {
-      const own = this.nameTaken(name) || this.importsLocal(name)
+      const own = this.nameTaken(name) || this.program.importNamed(name) !== null
       if (!own || name === "FailureCode") {
         const local = own ? FAILURE_CODE_LOCAL : name
         this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, name, local, at, at))
@@ -576,7 +576,7 @@ export class Checker {
         }
       }
     }
-    if (!ownFailure) {
+    if (!ownFailure && text.indexOf("Failure") >= 0) {
       defaultFailureCode(this.program, at)
       this.program.grewNodes()
     }
@@ -596,16 +596,6 @@ export class Checker {
   importFailureCall(local: string, exported: string): void {
     const at = this.program.file
     this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, exported, local, at, at))
-  }
-
-  /** Whether an import already binds `name` in this module. */
-  importsLocal(name: string): boolean {
-    for (const imp of this.program.imports) {
-      if (imp.localName === name) {
-        return true
-      }
-    }
-    return false
   }
 
   /**

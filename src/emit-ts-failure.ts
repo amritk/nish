@@ -8,51 +8,18 @@
 
 import { Walk } from "./emit-ts-edits"
 import { Node, NodeKind } from "./nodes"
-import {
-  ERROR_NEW_LOCAL,
-  ERROR_TEXT_LOCAL,
-  FAILURE_NEW_LOCAL,
-  FAILURE_WRAP_LOCAL,
-  FAILURE_WRAP_TEXT_LOCAL,
-  RESULT_CONTEXT_ENUM_LOCAL,
-  RESULT_CONTEXT_ENUM_VOID_LOCAL,
-  RESULT_CONTEXT_LOCAL,
-  RESULT_CONTEXT_TEXT_LOCAL,
-  RESULT_CONTEXT_TEXT_VOID_LOCAL,
-  RESULT_CONTEXT_VOID_LOCAL,
-} from "./std-modules"
+import { ERROR_NEW_LOCAL, ERROR_TEXT_LOCAL, FAILURE_SPECIFIER } from "./std-modules"
 import { jsonQuote } from "./strings"
 
-/** The `std/failure.ts` function a dotted local names, or the empty string for any other name. */
-const templateOf = (local: string): string => {
-  if (local === FAILURE_NEW_LOCAL) {
-    return "failureNew"
-  }
-  if (local === FAILURE_WRAP_LOCAL) {
-    return "failureWrap"
-  }
-  if (local === FAILURE_WRAP_TEXT_LOCAL) {
-    return "failureWrapText"
-  }
-  if (local === RESULT_CONTEXT_LOCAL) {
-    return "resultContext"
-  }
-  if (local === RESULT_CONTEXT_TEXT_LOCAL) {
-    return "resultContextText"
-  }
-  if (local === RESULT_CONTEXT_ENUM_LOCAL) {
-    return "resultContextEnum"
-  }
-  if (local === RESULT_CONTEXT_VOID_LOCAL) {
-    return "resultContextVoid"
-  }
-  if (local === RESULT_CONTEXT_TEXT_VOID_LOCAL) {
-    return "resultContextTextVoid"
-  }
-  if (local === RESULT_CONTEXT_ENUM_VOID_LOCAL) {
-    return "resultContextEnumVoid"
-  }
-  return ""
+/**
+ * The `std/failure.ts` function a dotted local names, read off the import the
+ * checker bound it by (`importFailure`), or the empty string for any other name.
+ */
+const templateOf = (walk: Walk, local: string): string => {
+  const imp = walk.program.importNamed(local)
+  return imp !== null && imp.specifier === FAILURE_SPECIFIER && local.indexOf(".") >= 0
+    ? imp.importedName
+    : ""
 }
 
 /**
@@ -114,7 +81,7 @@ export const failureCallRow = (walk: Walk, node: Node): string | null => {
     // `Error` interface `nish/failure` declares, whose `cause` is an `Error`.
     return `(new globalThis.Error(${message}, { cause: ${cause} }) as ${walk.failureType("Error")})`
   }
-  const template = templateOf(callee.text)
+  const template = templateOf(walk, callee.text)
   if (template === "") {
     return null
   }

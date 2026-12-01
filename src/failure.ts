@@ -57,12 +57,8 @@ const NOT_ERROR_TYPE: string =
 
 /** The `Error` interface this module was given by `std/failure.ts`, or `null` where it names its own `Error` or none. */
 export const failureError = (ctx: CheckContext): StructInfo | null => {
-  for (const imp of ctx.program.imports) {
-    if (imp.localName === "Error" && imp.specifier === FAILURE_SPECIFIER) {
-      return imp.struct
-    }
-  }
-  return null
+  const imp = ctx.program.importNamed("Error")
+  return imp !== null && imp.specifier === FAILURE_SPECIFIER ? imp.struct : null
 }
 
 /** Whether `Failure` in this module is `std/failure.ts`'s class template, unshadowed by a local of `scope`. */

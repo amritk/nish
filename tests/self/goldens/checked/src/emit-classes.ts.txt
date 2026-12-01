@@ -524,7 +524,7 @@ function emitFieldAssignment(emitter: Emitter, expr: Node): string -> @emitField
 function structTypeDeclarations(emitter: Emitter): string[] -> @structTypeDeclarations [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rootClosureStructs
-  calls: CheckedProgram.isFailure fieldLLVMType nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq noteSignature noteStruct rootClosureStructs
+  calls: CheckedProgram.writesNoOutput fieldLLVMType nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq noteSignature noteStruct rootClosureStructs
   pointer emitter: size=432 writesThrough=false captured=false passedTo=rootClosureStructs#0 fieldLLVMType#0 noteStruct#0 noteStruct#0 noteSignature#0 noteSignature#0 noteSignature#0 noteSignature#0
   stackSites=6 stackLocals=6
   local +0:9 lines: string[] (const)
@@ -534,33 +534,33 @@ function structTypeDeclarations(emitter: Emitter): string[] -> @structTypeDeclar
   local +9:9 headers: string[] (const)
   local +12:9 infos: StructInfo[] (const)
   local +13:14 info: StructInfo (const)
-  local +20:14 library: CheckedProgram (const)
-  callee +21:9 CheckedProgram.isFailure -> @CheckedProgram.isFailure
-  local +22:18 info: StructInfo (const)
-  local +30:14 info: StructInfo (const)
-  callee +30:22 rootClosureStructs -> @rootClosureStructs
-  local +33:7 at: i32 (let)
-  local +35:11 info: StructInfo (const)
-  local +41:11 types: string[] (const)
-  local +42:16 field: FieldInfo (const)
-  callee +43:18 fieldLLVMType -> @fieldLLVMType
-  local +44:13 nested: StructInfo | null (const)
-  local +49:11 body: string (const)
-  local +51:16 field: FieldInfo (const)
-  callee +52:7 noteStruct -> @noteStruct
-  callee +55:5 noteStruct -> @noteStruct
-  local +56:16 method: FunctionSig (const)
-  callee +57:7 noteSignature -> @noteSignature
-  local +59:11 ctor: FunctionSig | null (const)
-  callee +61:7 noteSignature -> @noteSignature
-  local +64:14 sig: FunctionSig (const)
-  callee +65:5 noteSignature -> @noteSignature
-  local +67:14 imp: ImportBinding (const)
-  local +68:11 sig: FunctionSig | null (const)
-  callee +70:7 noteSignature -> @noteSignature
-  local +73:14 name: string (const)
-  local +78:14 decl: string (const)
-  local +84:14 decl: string (const)
+  local +21:14 library: CheckedProgram (const)
+  callee +22:9 CheckedProgram.writesNoOutput -> @CheckedProgram.writesNoOutput
+  local +23:18 info: StructInfo (const)
+  local +31:14 info: StructInfo (const)
+  callee +31:22 rootClosureStructs -> @rootClosureStructs
+  local +34:7 at: i32 (let)
+  local +36:11 info: StructInfo (const)
+  local +42:11 types: string[] (const)
+  local +43:16 field: FieldInfo (const)
+  callee +44:18 fieldLLVMType -> @fieldLLVMType
+  local +45:13 nested: StructInfo | null (const)
+  local +50:11 body: string (const)
+  local +52:16 field: FieldInfo (const)
+  callee +53:7 noteStruct -> @noteStruct
+  callee +56:5 noteStruct -> @noteStruct
+  local +57:16 method: FunctionSig (const)
+  callee +58:7 noteSignature -> @noteSignature
+  local +60:11 ctor: FunctionSig | null (const)
+  callee +62:7 noteSignature -> @noteSignature
+  local +65:14 sig: FunctionSig (const)
+  callee +66:5 noteSignature -> @noteSignature
+  local +68:14 imp: ImportBinding (const)
+  local +69:11 sig: FunctionSig | null (const)
+  callee +71:7 noteSignature -> @noteSignature
+  local +74:14 name: string (const)
+  local +79:14 decl: string (const)
+  local +85:14 decl: string (const)
 function fieldLLVMType(emitter: Emitter, field: FieldInfo): string -> @fieldLLVMType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
