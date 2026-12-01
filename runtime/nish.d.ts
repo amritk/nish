@@ -6556,3 +6556,523 @@ interface Set<T> {
 // the standard `Array<T>` would need a global augmentation that changed the
 // method for every array in the project, including a host's, so this one is
 // left as it is: `tsc` asks for a null check that `nish` does not need.
+
+/**
+ * The global `Temporal`: the subset of TC39's Temporal that this version binds
+ * to `nish/temporal` (docs/LANGUAGE.md -> `Temporal`). `Temporal.PlainDate.from(s)`,
+ * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
+ * `Temporal.PlainDate` are that module's functions and classes, so a program
+ * that names them prints the same lines natively and under Node's own
+ * `Temporal`. The subset is the ISO 8601 calendar with no time zones: each
+ * method takes Temporal's defaults, and an options argument, a property bag or
+ * a string where a `Temporal.Duration` or another value is taken is refused at
+ * compile time with a message naming the spelling the subset has. A value out
+ * of range, or a string `from` cannot parse, panics with a message starting
+ * `RangeError:`, as Temporal throws one.
+ *
+ * `lib.esnext.temporal` declares the whole of `Temporal`; this file is checked
+ * against `lib.es2022`, which has none, so this is the declaration `tsc` reads.
+ * An editor or `tsconfig.json` that also loads an esnext lib with Temporal in
+ * it sees two declarations of `Temporal` that disagree: keep the lib at
+ * `es2022`, as this repository's does, to read Nish's.
+ */
+declare namespace Temporal {
+  /** The current time, read from the wall clock. */
+  namespace Now {
+    /**
+     * The current instant. Capability: `clock`.
+     * @returns The instant the wall clock reads, to the nanosecond it gives.
+     */
+    function instant(): Instant;
+  }
+
+  /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
+  class PlainDate {
+    /**
+     * The date with these ISO fields; one out of range panics. Capability: none.
+     * @param isoYear The year; the date must fall in Temporal's range, -271821-04-19 to +275760-09-13.
+     * @param isoMonth The month, 1 to 12.
+     * @param isoDay The day of the month, 1 to its last day.
+     */
+    constructor(isoYear: i32, isoMonth: i32, isoDay: i32);
+    /**
+     * Parse an ISO 8601 date, `"2024-02-29"`; a string it cannot read panics.
+     * Capability: none.
+     * @param text The date, which may carry a time, an offset and annotations it ignores.
+     * @returns The date it names.
+     */
+    static from(text: string): PlainDate;
+    /**
+     * Order two dates. Capability: none.
+     * @param a The first date.
+     * @param b The second date.
+     * @returns -1, 0 or 1 as `a` is before, equal to or after `b`.
+     */
+    static compare(a: PlainDate, b: PlainDate): i32;
+    /** The year. */
+    readonly year: i32;
+    /** The month, 1 to 12. */
+    readonly month: i32;
+    /** The month as Temporal's code, `"M02"`. */
+    readonly monthCode: string;
+    /** The day of the month. */
+    readonly day: i32;
+    /** The calendar, always `"iso8601"`. */
+    readonly calendarId: string;
+    /** The day of the week, 1 for Monday to 7 for Sunday. */
+    readonly dayOfWeek: i32;
+    /** The day of the year, from 1. */
+    readonly dayOfYear: i32;
+    /** The ISO week of the year, 1 to 53. */
+    readonly weekOfYear: i32;
+    /** The year that ISO week belongs to. */
+    readonly yearOfWeek: i32;
+    /** The days in a week, 7. */
+    readonly daysInWeek: i32;
+    /** The days in this date's month. */
+    readonly daysInMonth: i32;
+    /** The days in this date's year, 365 or 366. */
+    readonly daysInYear: i32;
+    /** The months in a year, 12. */
+    readonly monthsInYear: i32;
+    /** Whether this date's year is a leap year. */
+    readonly inLeapYear: boolean;
+    /**
+     * The date as ISO 8601, `"2024-02-29"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`, which `JSON.stringify` writes. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * Whether two dates are the same day. Capability: none.
+     * @param other The other date.
+     * @returns `true` for the same day.
+     */
+    equals(other: PlainDate): boolean;
+    /**
+     * The date a duration later, constraining a day past a month's end. Capability: none.
+     * @param duration The duration to add.
+     * @returns The later date.
+     */
+    add(duration: Duration): PlainDate;
+    /**
+     * The date a duration earlier. Capability: none.
+     * @param duration The duration to subtract.
+     * @returns The earlier date.
+     */
+    subtract(duration: Duration): PlainDate;
+    /**
+     * The days from this date to `other`. Capability: none.
+     * @param other The later date.
+     * @returns The difference, in days.
+     */
+    until(other: PlainDate): Duration;
+    /**
+     * The days from `other` to this date. Capability: none.
+     * @param other The earlier date.
+     * @returns The difference, in days.
+     */
+    since(other: PlainDate): Duration;
+    /**
+     * This date at a time of day. Capability: none.
+     * @param time The time.
+     * @returns The date-time.
+     */
+    toPlainDateTime(time: PlainTime): PlainDateTime;
+  }
+
+  /** A wall-clock time of day, with no date and no time zone. */
+  class PlainTime {
+    /**
+     * The time with these fields; one out of range panics. Capability: none.
+     * @param hour The hour, 0 to 23.
+     * @param minute The minute, 0 to 59.
+     * @param second The second, 0 to 59.
+     * @param millisecond The millisecond, 0 to 999.
+     * @param microsecond The microsecond, 0 to 999.
+     * @param nanosecond The nanosecond, 0 to 999.
+     */
+    constructor(hour?: i32, minute?: i32, second?: i32, millisecond?: i32, microsecond?: i32, nanosecond?: i32);
+    /**
+     * Parse an ISO 8601 time, `"13:05"`; a string it cannot read panics. Capability: none.
+     * @param text The time, or a date-time whose time it takes.
+     * @returns The time it names.
+     */
+    static from(text: string): PlainTime;
+    /**
+     * Order two times. Capability: none.
+     * @param a The first time.
+     * @param b The second time.
+     * @returns -1, 0 or 1 as `a` is before, equal to or after `b`.
+     */
+    static compare(a: PlainTime, b: PlainTime): i32;
+    /** The hour. */
+    readonly hour: i32;
+    /** The minute. */
+    readonly minute: i32;
+    /** The second. */
+    readonly second: i32;
+    /** The millisecond. */
+    readonly millisecond: i32;
+    /** The microsecond. */
+    readonly microsecond: i32;
+    /** The nanosecond. */
+    readonly nanosecond: i32;
+    /**
+     * The time as ISO 8601, `"13:05:00"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * Whether two times are the same. Capability: none.
+     * @param other The other time.
+     * @returns `true` for the same time.
+     */
+    equals(other: PlainTime): boolean;
+    /**
+     * The time a duration later, wrapping past midnight. Capability: none.
+     * @param duration The duration to add.
+     * @returns The later time.
+     */
+    add(duration: Duration): PlainTime;
+    /**
+     * The time a duration earlier, wrapping past midnight. Capability: none.
+     * @param duration The duration to subtract.
+     * @returns The earlier time.
+     */
+    subtract(duration: Duration): PlainTime;
+    /**
+     * The time from this one to `other`. Capability: none.
+     * @param other The other time.
+     * @returns The difference, in hours and smaller units.
+     */
+    until(other: PlainTime): Duration;
+    /**
+     * The time from `other` to this one. Capability: none.
+     * @param other The other time.
+     * @returns The difference, in hours and smaller units.
+     */
+    since(other: PlainTime): Duration;
+  }
+
+  /** A calendar date and a wall-clock time, with no time zone. */
+  class PlainDateTime {
+    /**
+     * The date-time with these fields; one out of range panics. Capability: none.
+     * @param isoYear The year.
+     * @param isoMonth The month, 1 to 12.
+     * @param isoDay The day of the month.
+     * @param hour The hour, 0 to 23.
+     * @param minute The minute, 0 to 59.
+     * @param second The second, 0 to 59.
+     * @param millisecond The millisecond, 0 to 999.
+     * @param microsecond The microsecond, 0 to 999.
+     * @param nanosecond The nanosecond, 0 to 999.
+     */
+    constructor(
+      isoYear: i32,
+      isoMonth: i32,
+      isoDay: i32,
+      hour?: i32,
+      minute?: i32,
+      second?: i32,
+      millisecond?: i32,
+      microsecond?: i32,
+      nanosecond?: i32
+    );
+    /**
+     * Parse an ISO 8601 date-time, `"2024-02-29T13:05"`; a string it cannot read
+     * panics. Capability: none.
+     * @param text The date-time; a date alone is taken at midnight.
+     * @returns The date-time it names.
+     */
+    static from(text: string): PlainDateTime;
+    /**
+     * Order two date-times. Capability: none.
+     * @param a The first date-time.
+     * @param b The second date-time.
+     * @returns -1, 0 or 1 as `a` is before, equal to or after `b`.
+     */
+    static compare(a: PlainDateTime, b: PlainDateTime): i32;
+    /** The year. */
+    readonly year: i32;
+    /** The month, 1 to 12. */
+    readonly month: i32;
+    /** The month as Temporal's code, `"M02"`. */
+    readonly monthCode: string;
+    /** The day of the month. */
+    readonly day: i32;
+    /** The calendar, always `"iso8601"`. */
+    readonly calendarId: string;
+    /** The day of the week, 1 for Monday to 7 for Sunday. */
+    readonly dayOfWeek: i32;
+    /** The day of the year, from 1. */
+    readonly dayOfYear: i32;
+    /** The ISO week of the year, 1 to 53. */
+    readonly weekOfYear: i32;
+    /** The year that ISO week belongs to. */
+    readonly yearOfWeek: i32;
+    /** The days in a week, 7. */
+    readonly daysInWeek: i32;
+    /** The days in this date's month. */
+    readonly daysInMonth: i32;
+    /** The days in this date's year, 365 or 366. */
+    readonly daysInYear: i32;
+    /** The months in a year, 12. */
+    readonly monthsInYear: i32;
+    /** Whether this date's year is a leap year. */
+    readonly inLeapYear: boolean;
+    /** The hour. */
+    readonly hour: i32;
+    /** The minute. */
+    readonly minute: i32;
+    /** The second. */
+    readonly second: i32;
+    /** The millisecond. */
+    readonly millisecond: i32;
+    /** The microsecond. */
+    readonly microsecond: i32;
+    /** The nanosecond. */
+    readonly nanosecond: i32;
+    /**
+     * The date-time as ISO 8601, `"2024-02-29T13:05:00"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * The date part. Capability: none.
+     * @returns The date.
+     */
+    toPlainDate(): PlainDate;
+    /**
+     * The time part. Capability: none.
+     * @returns The time.
+     */
+    toPlainTime(): PlainTime;
+    /**
+     * The same date at another time. Capability: none.
+     * @param time The time.
+     * @returns The date-time.
+     */
+    withPlainTime(time: PlainTime): PlainDateTime;
+    /**
+     * Whether two date-times are the same. Capability: none.
+     * @param other The other date-time.
+     * @returns `true` for the same date and time.
+     */
+    equals(other: PlainDateTime): boolean;
+    /**
+     * The date-time a duration later. Capability: none.
+     * @param duration The duration to add.
+     * @returns The later date-time.
+     */
+    add(duration: Duration): PlainDateTime;
+    /**
+     * The date-time a duration earlier. Capability: none.
+     * @param duration The duration to subtract.
+     * @returns The earlier date-time.
+     */
+    subtract(duration: Duration): PlainDateTime;
+    /**
+     * The time from this date-time to `other`. Capability: none.
+     * @param other The other date-time.
+     * @returns The difference, in days and smaller units.
+     */
+    until(other: PlainDateTime): Duration;
+    /**
+     * The time from `other` to this date-time. Capability: none.
+     * @param other The other date-time.
+     * @returns The difference, in days and smaller units.
+     */
+    since(other: PlainDateTime): Duration;
+  }
+
+  /** An amount of time in calendar and clock units, all of one sign. */
+  class Duration {
+    /**
+     * The duration with these fields; mixed signs or a field out of range panic.
+     * Capability: none.
+     * @param years The years.
+     * @param months The months.
+     * @param weeks The weeks.
+     * @param days The days.
+     * @param hours The hours.
+     * @param minutes The minutes.
+     * @param seconds The seconds.
+     * @param milliseconds The milliseconds.
+     * @param microseconds The microseconds.
+     * @param nanoseconds The nanoseconds.
+     */
+    constructor(
+      years?: i64,
+      months?: i64,
+      weeks?: i64,
+      days?: i64,
+      hours?: i64,
+      minutes?: i64,
+      seconds?: i64,
+      milliseconds?: i64,
+      microseconds?: i64,
+      nanoseconds?: i64
+    );
+    /**
+     * Parse an ISO 8601 duration, `"P1DT2H"`; a string it cannot read panics.
+     * Capability: none.
+     * @param text The duration.
+     * @returns The duration it names.
+     */
+    static from(text: string): Duration;
+    /**
+     * Order two durations by length; one with calendar units other than days panics.
+     * Capability: none.
+     * @param a The first duration.
+     * @param b The second duration.
+     * @returns -1, 0 or 1 as `a` is shorter than, as long as or longer than `b`.
+     */
+    static compare(a: Duration, b: Duration): i32;
+    /** The years. */
+    readonly years: i64;
+    /** The months. */
+    readonly months: i64;
+    /** The weeks. */
+    readonly weeks: i64;
+    /** The days. */
+    readonly days: i64;
+    /** The hours. */
+    readonly hours: i64;
+    /** The minutes. */
+    readonly minutes: i64;
+    /** The seconds. */
+    readonly seconds: i64;
+    /** The milliseconds. */
+    readonly milliseconds: i64;
+    /** The microseconds. */
+    readonly microseconds: i64;
+    /** The nanoseconds. */
+    readonly nanoseconds: i64;
+    /** -1, 0 or 1: the sign every field shares. */
+    readonly sign: i32;
+    /** Whether every field is zero. */
+    readonly blank: boolean;
+    /**
+     * The duration as ISO 8601, `"P1DT2H"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * The duration with its sign flipped. Capability: none.
+     * @returns The negated duration.
+     */
+    negated(): Duration;
+    /**
+     * The duration made positive. Capability: none.
+     * @returns The absolute duration.
+     */
+    abs(): Duration;
+    /**
+     * The sum of two durations; calendar units other than days panic. Capability: none.
+     * @param other The duration to add.
+     * @returns The sum, balanced up to its largest unit.
+     */
+    add(other: Duration): Duration;
+    /**
+     * The difference of two durations; calendar units other than days panic.
+     * Capability: none.
+     * @param other The duration to subtract.
+     * @returns The difference, balanced up to its largest unit.
+     */
+    subtract(other: Duration): Duration;
+  }
+
+  /** An exact point in time, counted from the Unix epoch in nanoseconds. */
+  class Instant {
+    /**
+     * Temporal's constructor takes a `bigint`, which Nish has no type for, so
+     * `new Temporal.Instant` is refused: write `Temporal.Instant.from` or
+     * `Temporal.Instant.fromEpochMilliseconds`.
+     */
+    private constructor();
+    /**
+     * Parse an ISO 8601 instant, which needs an offset or `Z`; a string it cannot
+     * read panics. Capability: none.
+     * @param text The instant, `"2024-02-29T12:00:00Z"`.
+     * @returns The instant it names.
+     */
+    static from(text: string): Instant;
+    /**
+     * The instant some milliseconds from the epoch; a fraction or a value out of
+     * range panics. Capability: none.
+     * @param epochMilliseconds The milliseconds since 1970-01-01T00:00:00Z.
+     * @returns The instant.
+     */
+    static fromEpochMilliseconds(epochMilliseconds: f64): Instant;
+    /**
+     * Order two instants. Capability: none.
+     * @param a The first instant.
+     * @param b The second instant.
+     * @returns -1, 0 or 1 as `a` is before, equal to or after `b`.
+     */
+    static compare(a: Instant, b: Instant): i32;
+    /** The milliseconds since the epoch, rounded toward negative infinity. */
+    readonly epochMilliseconds: f64;
+    /**
+     * The instant as ISO 8601 in UTC, `"2024-02-29T12:00:00Z"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * Whether two instants are the same. Capability: none.
+     * @param other The other instant.
+     * @returns `true` for the same nanosecond.
+     */
+    equals(other: Instant): boolean;
+    /**
+     * The instant a duration later; days or a larger unit panic. Capability: none.
+     * @param duration The duration to add, in hours and smaller units.
+     * @returns The later instant.
+     */
+    add(duration: Duration): Instant;
+    /**
+     * The instant a duration earlier; days or a larger unit panic. Capability: none.
+     * @param duration The duration to subtract, in hours and smaller units.
+     * @returns The earlier instant.
+     */
+    subtract(duration: Duration): Instant;
+    /**
+     * The time from this instant to `other`. Capability: none.
+     * @param other The other instant.
+     * @returns The difference, in seconds and smaller units.
+     */
+    until(other: Instant): Duration;
+    /**
+     * The time from `other` to this instant. Capability: none.
+     * @param other The other instant.
+     * @returns The difference, in seconds and smaller units.
+     */
+    since(other: Instant): Duration;
+  }
+}

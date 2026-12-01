@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 821 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 822 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -15928,4 +15928,12 @@ The message of an error contains:
 
 ```log
 ` refuses this argument: …
+```
+
+## NL2830
+
+The message of an error contains:
+
+```log
+…is outside the subset of Temporal this version binds
 ```

@@ -1,7 +1,8 @@
 # WP64: Temporal — dates, times and time zones, as TC39 specifies them
 
-**Status: S1 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601 core).
-S2 to S6 are designed here and not built. [LANGUAGE.md](LANGUAGE.md) stays
+**Status: S1 and S2 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601
+core; the global `Temporal` bound to it). S3 to S6 are designed here and not
+built. [LANGUAGE.md](LANGUAGE.md) stays
 normative. Research was done in November 2026, and every claim in §2 names its
 primary source.
 
@@ -92,7 +93,7 @@ real `Temporal`.
 | --- | --- | --- | --- |
 | `Temporal.PlainDate.from(s)`: a namespace and `static` members | No namespaces, no `static` (`reject_cls_static`) | Free functions named after the class: `plainDateFrom`, `plainDateCompare` | S2: the global `Temporal`, bound by the compiler as `Math.atan2` is bound to `std/math.ts` (`Checker.importMath`): a dotted local the scan imports from `nish/temporal` |
 | `d.year`, `d.dayOfWeek`: prototype getters | No getters (`reject_cls_accessor`) | `readonly` fields computed by the constructor, so a read is the same syntax | Kept: a field read is what a getter read compiles to |
-| `add(d: Duration \| DurationLike \| string)`: unions | Only `T \| null` | One parameter type, `Duration` | S2 accepts a string literal argument by parsing it at compile time; S4 adds the object form |
+| `add(d: Duration \| DurationLike \| string)`: unions | Only `T \| null` | One parameter type, `Duration` | S2 refuses a string argument with NL2830, naming `Temporal.Duration.from`; S4 adds the object form |
 | `{ largestUnit: "year" }`, `with({ day: 1 })`: option bags with optional fields | An object literal must set every field | Not offered; each method takes Temporal's defaults | S4: an *option interface*, whose fields have initializers and may be left out of a literal; open question OQ1 |
 | `epochNanoseconds: bigint` | No `bigint` value | Leaving it out: `epochMilliseconds` (`f64`) and this module's `epochSeconds` and `nanosecondOfSecond` | OQ4 |
 | `throw new RangeError(...)` | No `throw` | A panic whose message starts `RangeError:`, plus `...OrNull` parses | Kept; S2 documents it in LANGUAGE.md as the one way the builtin fails |
@@ -146,6 +147,31 @@ Each stage is one PR.
      itself.
    - It also ships the LANGUAGE.md rule, the cookbook entry and the guide
      page for the builtin.
+   - **Built.** `src/temporal-global.ts` holds the names: the scan finds each
+     dotted spelling a module writes and imports `nish/temporal`'s export
+     under that spelling, so the rest of the checker and the emitters see an
+     ordinary imported call, `new` or class. A dotted type is the class the
+     module exports, the same type an import of `PlainDate` names. Every
+     refusal is NL2830, whose message names the spelling the subset has. The
+     tests are `tests/link/temporal_global` (native, `expected.out`),
+     `tests/differential/corpus/temporal_global.ts` (the emit-ts
+     differential, under Node's own `Temporal` in CI) and five
+     `tests/link/temporal_global_*` negatives.
+   - **Decided: a string where Temporal parses one is refused, not parsed at
+     compile time.** The design above had S2 parse a string literal passed to
+     `add` or `until`. That would accept a literal and refuse a variable
+     holding the same text, a difference a reader cannot see at the call. One
+     spelling, `Temporal.Duration.from("P1D")`, compiles everywhere, and the
+     refusal names it.
+   - **Decided: `new Temporal.Instant` is refused.** Its argument is a
+     `bigint` of nanoseconds, which Nish has no type for, and
+     `nish/temporal`'s own constructor takes seconds and nanoseconds, which
+     Node would read differently. The refusal names
+     `Temporal.Instant.fromEpochMilliseconds` and `Temporal.Instant.from`.
+   - **Decided: a failure stays a panic.** Where Temporal throws a
+     `RangeError`, the global panics with a message starting `RangeError:`,
+     and the `...OrNull` and `try...` forms stay imports of `nish/temporal`,
+     since they are not Temporal's.
 3. **S3: `ZonedDateTime` and time zones.**
    - A TZif v1–v4 reader (RFC 9636) over `$TZDIR` or `/usr/share/zoneinfo`,
      the POSIX TZ footer rule for instants past the last transition (with its
