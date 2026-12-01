@@ -6739,9 +6739,9 @@ function Bench.run(this: Bench, mode: i32, n: i32, depth: i32, fold: boolean): b
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: mode
-  calls: Bench.bind Bench.flush Fold.add Fold.row nish.PgConnection.closed nish.PgConnection.inputBuffer nish.PgConnection.inputEnd nish.PgConnection.inputRoom nish.PgConnection.int nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgConnection.received nish.PgConnection.tagRows nish.PgPool.connect nish.PgPool.connection nish.PgPool.dispatch nish.PgPool.next nish.PgPool.request nish.PgPool.send nish.PgPool.wanted nish_connect_result nish_net_read nish_panic_index nish_panic_overflow nish_panic_slice nish_poll_add nish_poll_modify nish_poll_wait nish_print nish_random_try_fill nish_str_concat nish_str_eq nish_str_from_i32 nish_tcp_connect nish_unix_connect
+  calls: Bench.bind Bench.flush Fold.add Fold.row nish.PgConnection.closed nish.PgConnection.inputBuffer nish.PgConnection.inputEnd nish.PgConnection.inputRoom nish.PgConnection.int nish.PgConnection.outputEnd nish.PgConnection.outputStart nish.PgConnection.received nish.PgConnection.tagRows nish.PgPool.connect nish.PgPool.connection nish.PgPool.dispatch nish.PgPool.next nish.PgPool.request nish.PgPool.send nish.PgPool.wanted nish_connect_result nish_net_read nish_panic_index nish_panic_overflow nish_panic_slice nish_poll_add nish_poll_modify nish_poll_wait nish_print nish_random_fill nish_str_concat nish_str_eq nish_str_from_i32 nish_tcp_connect nish_unix_connect
   pointer this: size=72 writesThrough=true captured=false passedTo=Bench.bind#0 Bench.flush#0
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=1
   local -1:11 pool: PgPool (const)
   local +1:9 requested: i32 (let)
   local +2:9 bound: i32 (let)

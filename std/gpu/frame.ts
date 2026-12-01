@@ -262,6 +262,32 @@ export class RenderPass {
   }
 
   /**
+   * Draws `vertices` vertices, `instances` times, starting at vertex
+   * `firstVertex` and instance `firstInstance`: a per-instance buffer's
+   * records are read from record `firstInstance` on, and the vertex stage's
+   * `@builtin(instance_index)` counts from it.
+   *
+   * @param vertices how many vertices, 0 or above
+   * @param instances how many instances, 1 for one
+   * @param firstVertex the first vertex's index, 0 or above
+   * @param firstInstance the first instance's index, 0 or above
+   * @returns Ok, or an Err for a negative count or first index
+   */
+  drawFrom(vertices: i32, instances: i32, firstVertex: i32, firstInstance: i32): Result<boolean, GpuError> {
+    if (vertices < 0 || instances < 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a draw's counts are 0 or above"))
+    }
+    if (firstVertex < 0 || firstInstance < 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "a draw's first vertex and first instance are 0 or above"))
+    }
+    const p = this.pass
+    if (p !== null) {
+      nishgfx_pass_draw(p, toU32(vertices), toU32(instances), toU32(firstVertex), toU32(firstInstance))
+    }
+    return Ok(true)
+  }
+
+  /**
    * Draws `indices` indices from the index buffer, `instances` times.
    *
    * @param indices how many indices, 0 or above

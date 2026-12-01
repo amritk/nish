@@ -4,9 +4,7 @@
 // for the kernel's pool to be seeded, the other for a signal.
 export const stamp = (): f64 => Date.now()
 
-export const rekey = (key: u8[]): void => {
-  crypto.getRandomValues(key)
-}
+export const rekey = (key: u8[]): boolean => crypto.getRandomValues(key).isOk()
 
 export const renewed = (path: string, since: f64): boolean => statMtimeSync(path) > since
 

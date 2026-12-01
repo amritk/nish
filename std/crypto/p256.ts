@@ -6,7 +6,7 @@
  *     import { Secret, secret, wipe } from "nish:secret";
  *
  *     const raw: u8[] = new Array<u8>(32)
- *     crypto.getRandomValues(raw)                              // in [1, n) but for about one draw in 2^32
+ *     crypto.getRandomValues(raw).expect("no entropy")         // in [1, n) but for about one draw in 2^32
  *     const priv: Secret<u8[]> = secret(raw)
  *     const message: u8[] = [104, 105]
  *     const pub: u8[] | null = p256PublicKey(priv)             // 65 bytes, 0x04 || X || Y

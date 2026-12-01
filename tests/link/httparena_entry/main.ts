@@ -40,9 +40,32 @@
 //      share of the million with headroom, between 16384 and 1048576, and a
 //      `slots` above 0 as given; no workers counts as one, a share rounds up,
 //      and each clamp is checked on both sides of its edge.
-//  11. SIGTERM stops the server and it exits 0, and the server, started with
-//      `slots` 0 as the CMD starts it, had 1048576 HTTP/1.1 slots and 16384
-//      h2c.
+//  11. json-tls and 8gbit, over TLS 1.3 on the third port with the RSA-2048
+//      pair the driver hands the entry, as HttpArena mounts /certs: the
+//      handshake offers `http/1.1` and settles on it with a TLS 1.3 suite, the
+//      server's chain is that one certificate and its RSA-PSS signature
+//      verifies under its key; /json/2?m=3 is the exact body,
+//      `application/json`; POST /echo answers a chunked 10 KB body, a
+//      chunked 100 KB body and a 1 KB `Content-Length` body byte for byte,
+//      `application/octet-stream`, and an empty body with 200 and nothing.
+//  12. echo-ws, echo-ws-pipeline and echo-ws-limited, as validate-ws.py
+//      checks them: GET /ws with RFC 6455's sample key upgrades with 101 and
+//      the key's accept; a masked text `hello` comes back as one unmasked
+//      text frame; 256 bytes come back as binary; 16 text messages in one
+//      write come back in the order sent; a 40000-byte message comes back
+//      whole in frames of at most 16384 bytes, its opcode then
+//      continuations; a close with 1000 is answered with a close carrying
+//      1000; 3 connections held open together each upgrade, echo 10
+//      messages each, interleaved, and close; an upgrade asking for version
+//      8 answers 426 naming 13; and a GET /ws with no upgrade answers 400 on
+//      a connection that then answers the next request.
+//  13. SIGTERM stops the server and it exits 0, and the server, started with
+//      `slots` 0 as the CMD starts it and TLS on, had 1048576 slots less the
+//      16384 for TLS for HTTP/1.1, 16384 for h2c and 16384 for TLS.
+//  14. Without the certificate and key, as HttpArena starts it for every
+//      profile that is not a TLS one, the entry still starts, opens no TLS
+//      port, answers /baseline11, keeps all 1048576 slots for HTTP/1.1, and
+//      exits 0 on SIGTERM.
 //
 // Every wait is bounded: five seconds without a wake is a failure, never a
 // hang; section 10's 6 s idle is a pause, not a wait. The driver kills and
@@ -65,16 +88,30 @@ import {
   udpRecvFrom,
   udpSendTo,
 } from "nish:net";
+import { mkdirSync, writeFileSync } from "nish:fs";
 import { kill, platform, spawn, waitPid } from "nish:process";
 import { gzipDecompress } from "nish/compress/gzip";
 import { preforkArgs } from "nish/net/prefork";
 import { Suite } from "nish/testing";
 import { ARENA_FLEET, ArenaServer, arenaMain, arenaSlots } from "../../../bench/httparena/server";
+import { http1Chunk, http1LastChunk } from "nish/net/http1-codec";
+import { WS_OP_BINARY, WS_OP_CLOSE, WS_OP_CONTINUATION, WS_OP_TEXT } from "nish/net/websocket";
+import { sameBytes } from "../crypto_x509/hex";
 import { ZERO, ascii } from "../net_tls_record_common/bytes";
+import { rsaCertPem, rsaKeyPkcs8 } from "../net_tls_rsa_server/fixtures";
 import { pgStandIn } from "./pg";
+import { TlsPipe } from "./tls";
 
 const WOULD_BLOCK: i32 = -11;
+/** RFC 6455's sample Sec-WebSocket-Key (section 1.3) and the accept it gives. */
+const WS_KEY: string = "dGhlIHNhbXBsZSBub25jZQ==";
+const WS_ACCEPT: string = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=";
 const DATASET: string = "tests/link/httparena_entry/dataset.json";
+/** Where the driver writes the RSA-2048 pair the entry serves TLS with, as HttpArena mounts /certs. */
+const CERTS: string = "build/httparena-entry-certs";
+/** The suites `nish/net/tls` offers: TLS_AES_128_GCM_SHA256 .. TLS_CHACHA20_POLY1305_SHA256. */
+const SUITE_FIRST: i32 = 0x1301;
+const SUITE_LAST: i32 = 0x1303;
 /** /json/2?m=3 over the dataset's first two items. */
 const JSON_BODY: string =
   '{"items":[{"id":1,"name":"Alpha Widget","category":"electronics","price":328,"quantity":15,"active":true,' +
@@ -194,6 +231,8 @@ class Conn {
   ended: boolean = false;
   buf: u8[];
   ready: i32[];
+  /** The TLS 1.3 session `send` and `fill` go through, once `secure` has opened one. */
+  tls: TlsPipe | null = null;
 
   constructor(port: i32, host: string = "127.0.0.1") {
     this.got = [];
@@ -214,8 +253,25 @@ class Conn {
     pollModify(this.loop, this.fd, 1, ZERO);
   }
 
+  /** Runs a TLS 1.3 handshake on the connection, which then carries `send` and `fill`; the session, opened or not. */
+  secure(seed: i32): TlsPipe {
+    const pipe = new TlsPipe(this.fd, this.loop, seed);
+    this.tls = pipe;
+    if (this.ended || !pipe.handshake()) {
+      this.ended = true;
+    }
+    return pipe;
+  }
+
   /** Writes every byte of `bytes`, waiting while the socket is full. */
   send(bytes: u8[]): void {
+    const pipe: TlsPipe | null = this.tls;
+    if (pipe !== null) {
+      if (this.ended || !pipe.send(bytes)) {
+        this.ended = true;
+      }
+      return;
+    }
     let sent: i32 = 0;
     while (sent < toI32(bytes.length) && !this.ended) {
       const w: i32 = netWrite(this.fd, bytes, sent, toI32(bytes.length) - sent);
@@ -248,6 +304,19 @@ class Conn {
   fill(): boolean {
     if (this.ended) {
       return false;
+    }
+    const pipe: TlsPipe | null = this.tls;
+    if (pipe !== null) {
+      // Plaintext the session read while sending counts as arrived.
+      if (pipe.plain.length === 0 && !pipe.fill()) {
+        this.ended = true;
+        return false;
+      }
+      for (const b of pipe.plain) {
+        this.got.push(b);
+      }
+      pipe.plain = [];
+      return true;
     }
     if (pollWait(this.loop, this.ready, 5000) <= 0) {
       this.ended = true;
@@ -338,6 +407,61 @@ class Conn {
     return this.take(9 + len).slice(3);
   }
 
+  /** The next whole WebSocket frame from the server, unmasked as a server sends it; opcode -1 on a timeout, a cut or a mask. */
+  wsFrame(): WsFrame {
+    const f = new WsFrame();
+    while (toI32(this.got.length) < 2 && this.fill()) {}
+    if (toI32(this.got.length) < 2 || (this.got[1] & 128) !== 0) {
+      return f;
+    }
+    const short: i32 = toI32(this.got[1]) & 127;
+    const extra: i32 = short === 126 ? 2 : short === 127 ? 8 : 0;
+    while (toI32(this.got.length) < 2 + extra && this.fill()) {}
+    if (toI32(this.got.length) < 2 + extra) {
+      return f;
+    }
+    // A 64-bit length's low 4 bytes: the server echoes nothing past 2^31.
+    let len: i32 = extra === 0 ? short : 0;
+    for (let k: i32 = extra === 8 ? 6 : 2; k < 2 + extra; k++) {
+      len = (len << 8) | toI32(this.got[k]);
+    }
+    while (toI32(this.got.length) < 2 + extra + len && this.fill()) {}
+    if (len < 0 || toI32(this.got.length) < 2 + extra + len) {
+      return f;
+    }
+    const head: u8[] = this.take(2 + extra);
+    f.fin = (head[0] & 128) !== 0;
+    f.opcode = toI32(head[0]) & 15;
+    f.data = this.take(len);
+    return f;
+  }
+
+  /** The next whole WebSocket message: its first frame's opcode, every frame's payload joined, its frames counted; opcode -1 on a bad sequence. */
+  wsMessage(): WsFrame {
+    const m = new WsFrame();
+    for (let k: i32 = 0; k < 64; k++) {
+      const f: WsFrame = this.wsFrame();
+      if (f.opcode < 0 || (k === 0) !== (f.opcode !== WS_OP_CONTINUATION)) {
+        m.opcode = -1;
+        return m;
+      }
+      if (k === 0) {
+        m.opcode = f.opcode;
+      }
+      m.frames = m.frames + 1;
+      m.biggest = toI32(f.data.length) > m.biggest ? toI32(f.data.length) : m.biggest;
+      for (const x of f.data) {
+        m.data.push(x);
+      }
+      if (f.fin) {
+        m.fin = true;
+        return m;
+      }
+    }
+    m.opcode = -1;
+    return m;
+  }
+
   close(): void {
     if (this.fd >= 0) {
       netClose(this.fd);
@@ -346,7 +470,92 @@ class Conn {
   }
 }
 
+/** One WebSocket frame, or a message `wsMessage` joined from its frames. */
+class WsFrame {
+  fin: boolean = false;
+  opcode: i32 = -1;
+  data: u8[];
+  /** How many frames a joined message came in, and the largest one's payload. */
+  frames: i32 = 0;
+  biggest: i32 = 0;
+
+  constructor() {
+    this.data = [];
+  }
+}
+
+/** A client's frame: FIN set, `opcode`, `payload` masked under a fixed key, as RFC 6455 requires of a client. */
+const wsClientFrame = (opcode: i32, payload: u8[]): u8[] => {
+  const len: i32 = toI32(payload.length);
+  const out: u8[] = [toU8(128 | opcode)];
+  if (len < 126) {
+    out.push(toU8(128 | len));
+  } else if (len < 65536) {
+    out.push(toU8(128 | 126));
+    out.push(toU8(len >> 8));
+    out.push(toU8(len & 255));
+  } else {
+    out.push(toU8(128 | 127));
+    for (let k: i32 = 0; k < 4; k++) {
+      out.push(toU8(0));
+    }
+    for (let k: i32 = 3; k >= 0; k--) {
+      out.push(toU8((len >> (8 * k)) & 255));
+    }
+  }
+  const mask: u8[] = [toU8(0x37), toU8(0xfa), toU8(0x21), toU8(0x3d)];
+  for (const x of mask) {
+    out.push(x);
+  }
+  for (let k: i32 = 0; k < len; k++) {
+    out.push(payload[k] ^ mask[k % 4]);
+  }
+  return out;
+};
+
+/** A GET /ws asking for a WebSocket with `key`. */
+const wsUpgrade = (key: string): u8[] =>
+  ascii(
+    "GET /ws HTTP/1.1\r\nHost: arena\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+      `Sec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`
+  );
+
+/** A new connection to `port` upgraded on /ws; null when it did not answer 101. */
+const wsOpen = (port: i32): Conn | null => {
+  const c = new Conn(port);
+  c.send(wsUpgrade(WS_KEY));
+  if (c.response().status !== 101) {
+    c.close();
+    return null;
+  }
+  return c;
+};
+
 const get = (path: string): u8[] => ascii(`GET ${path} HTTP/1.1\r\nHost: arena\r\n\r\n`);
+
+/** `size` bytes that repeat only every 251, so a dropped or doubled run shows. */
+const pattern = (size: i32): u8[] => {
+  const out: u8[] = new Array<u8>(size);
+  for (let k: i32 = 0; k < size; k++) {
+    out[k] = toU8(k % 251);
+  }
+  return out;
+};
+
+/** A POST /echo of `body` in chunks of 4000 bytes, the last one shorter. */
+const chunkedEcho = (body: u8[]): u8[] => {
+  const out: u8[] = ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nTransfer-Encoding: chunked\r\n\r\n");
+  for (let at: i32 = 0; at < toI32(body.length); at = at + 4000) {
+    const len: i32 = at + 4000 < toI32(body.length) ? 4000 : toI32(body.length) - at;
+    for (const x of http1Chunk(body, at, len)) {
+      out.push(x);
+    }
+  }
+  for (const x of http1LastChunk()) {
+    out.push(x);
+  }
+  return out;
+};
 
 /** The one response `request` gets on a connection of its own. */
 const once = (port: i32, request: u8[]): Response => {
@@ -376,7 +585,7 @@ const split = (port: i32, request: string, cuts: i32[]): Response => {
 /** A random number in [0, 65536). */
 const random = (): i32 => {
   const b: u8[] = new Array<u8>(2);
-  crypto.getRandomValues(b);
+  crypto.getRandomValues(b).expect("no entropy");
   return (toI32(b[0]) << 8) | toI32(b[1]);
 };
 
@@ -523,9 +732,10 @@ const exitStatus = (pid: i32, ms: i32): i32 => {
 };
 
 /**
- * `serve <udp port> <port> <h2c port> <host> <slots> <workers> <dataset>`:
- * main.ts's program, telling the driver `ready <port> <h2c port> <pid>` once
- * it listens and `done <answered> <HTTP/1.1 slots> <h2c slots>` once SIGTERM
+ * `serve <udp port> <port> <h2c port> <host> <slots> <workers> <dataset>
+ * <tls port> <cert> <key>`: main.ts's program, telling the driver
+ * `ready <port> <h2c port> <tls port> <pid>` once it listens and
+ * `done <answered> <HTTP/1.1 slots> <h2c slots> <TLS slots>` once SIGTERM
  * stops it.
  */
 const serve = (argv: string[]): i32 => {
@@ -533,11 +743,11 @@ const serve = (argv: string[]): i32 => {
   return arenaMain(
     argv,
     3,
-    (worker: i32, port: i32, h2cPort: i32): void => {
-      tell(driver, `ready ${port} ${h2cPort} ${selfPid()}`);
+    (worker: i32, port: i32, h2cPort: i32, tlsPort: i32): void => {
+      tell(driver, `ready ${port} ${h2cPort} ${tlsPort} ${selfPid()}`);
     },
     (worker: i32, server: ArenaServer): void => {
-      tell(driver, `done ${server.answered} ${server.h1Slots} ${server.h2cSlots}`);
+      tell(driver, `done ${server.answered} ${server.h1Slots} ${server.h2cSlots} ${server.tlsSlots}`);
     }
   );
 };
@@ -565,6 +775,9 @@ export const main = (): i32 => {
     exitStatus(pg, 0);
     return t.done();
   }
+  mkdirSync(CERTS);
+  writeFileSync(`${CERTS}/server.crt`, rsaCertPem());
+  writeFileSync(`${CERTS}/server.key`, rsaKeyPkcs8());
   const sup: i32 = spawn([
     "env",
     `DATABASE_URL=postgres://bench:bench@127.0.0.1:${db[1]}/benchmark`,
@@ -577,10 +790,13 @@ export const main = (): i32 => {
     "0",
     "1",
     DATASET,
+    "0",
+    `${CERTS}/server.crt`,
+    `${CERTS}/server.key`,
   ]);
   const up: string[] = message(fd, udp, 5000);
-  const started: boolean = up.length === 4 && up[0] === "ready";
-  t.ok("the entry starts and listens on both ports", started);
+  const started: boolean = up.length === 5 && up[0] === "ready" && parseInt(up[3]) > 0;
+  t.ok("the entry starts and listens on all three ports", started);
   if (!started) {
     exitStatus(sup, 0);
     exitStatus(pg, 0);
@@ -588,7 +804,8 @@ export const main = (): i32 => {
   }
   const port: i32 = parseInt(up[1]);
   const h2c: i32 = parseInt(up[2]);
-  const pid: i32 = parseInt(up[3]);
+  const tlsPort: i32 = parseInt(up[3]);
+  const pid: i32 = parseInt(up[4]);
 
   // --- 1. baseline11 --------------------------------------------------------------------------
   const a: i32 = random();
@@ -800,13 +1017,189 @@ export const main = (): i32 => {
   t.eqI32("245 workers' is raised to it", arenaSlots(ZERO, toI32(245)), toI32(16384));
   t.eqI32("and slots above 0 are as given", arenaSlots(toI32(256), toI32(64)), toI32(256));
 
-  // --- 11. SIGTERM -------------------------------------------------------------------------------
+  // --- 11. json-tls and 8gbit --------------------------------------------------------------------
+  const s = new Conn(tlsPort);
+  const session: TlsPipe = s.secure(toI32(1));
+  t.ok("the TLS 1.3 handshake on the TLS port completes", session.open());
+  t.eqStr("settling on the http/1.1 it offered", session.alpn(), "http/1.1");
+  t.ok("with a TLS 1.3 suite", session.suite() >= SUITE_FIRST && session.suite() <= SUITE_LAST);
+  t.ok("the server's chain is the RSA-2048 certificate it was given", session.leafIsRsa);
+  t.ok("and its rsa_pss_rsae_sha256 signature verifies under that key", session.signed);
+  s.send(get("/json/2?m=3"));
+  const secret: Response = s.response();
+  t.eqI32("/json/2?m=3 over TLS answers 200", secret.status, toI32(200));
+  t.eqStr("with the exact body", secret.text(), JSON_BODY);
+  t.eqStr("as application/json", secret.field("Content-Type"), "application/json");
+  for (const size of [10240, 102400]) {
+    const sent: u8[] = pattern(size);
+    s.send(chunkedEcho(sent));
+    const back: Response = s.response();
+    t.eqI32(`a chunked ${size}-byte POST /echo over TLS answers 200`, back.status, toI32(200));
+    t.ok("with its body byte for byte", sameBytes(back.body, sent));
+    t.eqStr("as application/octet-stream", back.field("Content-Type"), "application/octet-stream");
+  }
+  const kb: u8[] = pattern(toI32(1024));
+  const sized: u8[] = ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nContent-Length: 1024\r\n\r\n");
+  for (const x of kb) {
+    sized.push(x);
+  }
+  s.send(sized);
+  const kbBack: Response = s.response();
+  t.eqI32("a 1024-byte Content-Length POST /echo answers 200", kbBack.status, toI32(200));
+  t.ok("and comes back byte for byte", sameBytes(kbBack.body, kb));
+  t.eqStr("as application/octet-stream", kbBack.field("Content-Type"), "application/octet-stream");
+  s.send(ascii("POST /echo HTTP/1.1\r\nHost: arena\r\nContent-Length: 0\r\n\r\n"));
+  const empty: Response = s.response();
+  t.eqI32("an empty POST /echo answers 200", empty.status, toI32(200));
+  t.eqI32("with an empty body", toI32(empty.body.length), ZERO);
+  t.eqStr("as application/octet-stream", empty.field("Content-Type"), "application/octet-stream");
+  s.send(chunkedEcho([]));
+  const emptyChunked: Response = s.response();
+  t.eqI32("an empty chunked POST /echo answers 200", emptyChunked.status, toI32(200));
+  t.eqI32("with an empty body", toI32(emptyChunked.body.length), ZERO);
+  t.eqStr("as application/octet-stream", emptyChunked.field("Content-Type"), "application/octet-stream");
+  s.close();
+
+  // --- 12. WebSocket echo ----------------------------------------------------------------------
+  const ws = new Conn(port);
+  ws.send(wsUpgrade(WS_KEY));
+  const switched: Response = ws.response();
+  t.eqI32("GET /ws with a WebSocket key answers 101", switched.status, toI32(101));
+  t.eqStr("upgrading to websocket", lower(switched.field("Upgrade")), "websocket");
+  t.eqStr("with the key's Sec-WebSocket-Accept", switched.field("Sec-WebSocket-Accept"), WS_ACCEPT);
+  ws.send(wsClientFrame(WS_OP_TEXT, ascii("hello")));
+  const hello: WsFrame = ws.wsFrame();
+  t.ok("a masked text hello comes back as one final text frame", hello.fin && hello.opcode === WS_OP_TEXT);
+  t.eqStr("saying hello", text(hello.data, ZERO, toI32(hello.data.length)), "hello");
+  const random256: u8[] = new Array<u8>(256);
+  const drawn = crypto.getRandomValues(random256);
+  t.ok("256 random bytes are drawn", drawn.isOk());
+  ws.send(wsClientFrame(WS_OP_BINARY, random256));
+  const binary: WsFrame = ws.wsFrame();
+  t.ok("256 random bytes come back as one final binary frame", binary.fin && binary.opcode === WS_OP_BINARY);
+  t.ok("byte for byte", sameBytes(binary.data, random256));
+  const train: u8[] = [];
+  for (let k: i32 = 0; k < 16; k++) {
+    for (const x of wsClientFrame(WS_OP_TEXT, ascii(`message ${k}`))) {
+      train.push(x);
+    }
+  }
+  ws.send(train);
+  let inOrder: i32 = 0;
+  for (let k: i32 = 0; k < 16; k++) {
+    const m: WsFrame = ws.wsFrame();
+    if (m.fin && m.opcode === WS_OP_TEXT && text(m.data, ZERO, toI32(m.data.length)) === `message ${k}`) {
+      inOrder = inOrder + 1;
+    }
+  }
+  t.eqI32("16 text messages in one write come back in the order sent", inOrder, toI32(16));
+  const large: u8[] = pattern(toI32(40000));
+  ws.send(wsClientFrame(WS_OP_BINARY, large));
+  const joined: WsFrame = ws.wsMessage();
+  t.ok("a 40000-byte message comes back as binary", joined.fin && joined.opcode === WS_OP_BINARY);
+  t.ok("whole, byte for byte", sameBytes(joined.data, large));
+  t.eqI32("in 3 frames", joined.frames, toI32(3));
+  t.eqI32("none over 16384 bytes", joined.biggest, toI32(16384));
+  ws.send(wsClientFrame(WS_OP_CLOSE, [toU8(0x03), toU8(0xe8)]));
+  const bye: WsFrame = ws.wsFrame();
+  t.ok(
+    "a close with 1000 is answered with a close carrying 1000",
+    bye.fin && bye.opcode === WS_OP_CLOSE && sameBytes(bye.data, [toU8(0x03), toU8(0xe8)])
+  );
+  ws.close();
+  const trio: Conn[] = [];
+  for (let n: i32 = 0; n < 3; n++) {
+    const c: Conn | null = wsOpen(port);
+    if (c !== null) {
+      trio.push(c);
+    }
+  }
+  t.eqI32("3 connections held open together each upgrade", toI32(trio.length), toI32(3));
+  let limited: i32 = 0;
+  for (let k: i32 = 0; k < 10; k++) {
+    for (const c of trio) {
+      c.send(wsClientFrame(WS_OP_TEXT, ascii(`hello ${k}`)));
+    }
+    for (const c of trio) {
+      const m: WsFrame = c.wsFrame();
+      if (m.opcode === WS_OP_TEXT && text(m.data, ZERO, toI32(m.data.length)) === `hello ${k}`) {
+        limited = limited + 1;
+      }
+    }
+  }
+  for (const c of trio) {
+    c.send(wsClientFrame(WS_OP_CLOSE, [toU8(0x03), toU8(0xe8)]));
+  }
+  for (const c of trio) {
+    if (c.wsFrame().opcode === WS_OP_CLOSE) {
+      limited = limited + 1;
+    }
+    c.close();
+  }
+  t.eqI32("and echo 10 messages each, interleaved, and close", limited, toI32(33));
+  const oldVersion = new Conn(port);
+  oldVersion.send(
+    ascii(
+      "GET /ws HTTP/1.1\r\nHost: arena\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+        `Sec-WebSocket-Key: ${WS_KEY}\r\nSec-WebSocket-Version: 8\r\n\r\n`
+    )
+  );
+  const versioned: Response = oldVersion.response();
+  t.eqI32("an upgrade asking for version 8 answers 426", versioned.status, toI32(426));
+  t.eqStr("naming version 13", versioned.field("Sec-WebSocket-Version"), "13");
+  oldVersion.close();
+  const plainWs = new Conn(port);
+  plainWs.send(get("/ws"));
+  t.eqI32("GET /ws with no upgrade answers 400", plainWs.response().status, toI32(400));
+  plainWs.send(get("/baseline11?a=40&b=2"));
+  t.eqStr("and the connection answers the next request", plainWs.response().text(), "42");
+  plainWs.close();
+
+  // --- 13. SIGTERM -------------------------------------------------------------------------------
   kill(pid, 15);
   const done: string[] = message(fd, udp, 5000);
-  t.ok("SIGTERM stops the server", done.length === 4 && done[0] === "done" && parseInt(done[1]) > 0);
-  t.eqI32("slots 0 gave its one worker the most HTTP/1.1 slots", done.length === 4 ? parseInt(done[2]) : ZERO, toI32(1048576));
-  t.eqI32("and h2c 16384", done.length === 4 ? parseInt(done[3]) : ZERO, toI32(16384));
+  const counted: boolean = done.length === 5;
+  t.ok("SIGTERM stops the server", counted && done[0] === "done" && parseInt(done[1]) > 0);
+  t.eqI32(
+    "slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1",
+    counted ? parseInt(done[2]) : ZERO,
+    toI32(1048576 - 16384)
+  );
+  t.eqI32("and h2c 16384", counted ? parseInt(done[3]) : ZERO, toI32(16384));
+  t.eqI32("and TLS 16384", counted ? parseInt(done[4]) : ZERO, toI32(16384));
   t.eqI32("and it exits 0", exitStatus(sup, 5000), ZERO);
+
+  // --- 14. no /certs ------------------------------------------------------------------------------
+  const bare: i32 = spawn([
+    "env",
+    `DATABASE_URL=postgres://bench:bench@127.0.0.1:${db[1]}/benchmark`,
+    selfPath(),
+    "serve",
+    `${netLocalPort(fd)}`,
+    "0",
+    "0",
+    "0.0.0.0",
+    "0",
+    "1",
+    DATASET,
+    "0",
+    `${CERTS}/missing.crt`,
+    `${CERTS}/missing.key`,
+  ]);
+  const bareUp: string[] = message(fd, udp, 5000);
+  const served: boolean = bareUp.length === 5 && bareUp[0] === "ready" && parseInt(bareUp[1]) > 0;
+  t.ok("with no certificate the entry still starts", served);
+  t.eqI32("and serves no TLS", served ? parseInt(bareUp[3]) : ZERO, toI32(-1));
+  if (served) {
+    const still: Response = once(parseInt(bareUp[1]), get(`/baseline11?a=${a}&b=${b}`));
+    t.eqStr("while GET /baseline11 still answers", still.text(), `${a + b}`);
+    kill(parseInt(bareUp[4]), 15);
+  }
+  const quit: string[] = message(fd, udp, 5000);
+  const tallied: boolean = quit.length === 5 && quit[0] === "done";
+  t.eqI32("its HTTP/1.1 keeps every slot", tallied ? parseInt(quit[2]) : ZERO, toI32(1048576));
+  t.eqI32("and TLS has none", tallied ? parseInt(quit[4]) : toI32(-1), ZERO);
+  t.eqI32("and it exits 0", exitStatus(bare, 5000), ZERO);
   exitStatus(pg, 0);
   netClose(udp);
   netClose(fd);

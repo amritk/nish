@@ -325,6 +325,8 @@ export function gpuShaderRelease(shader: GpuHostShader): void {
  * @param stride the bytes from one vertex to the next
  * @param topology a `GPU_TOPOLOGY_*` value
  * @param blend a `GPU_BLEND_*` value
+ * @param step a `GPU_STEP_*` value: whether the vertex buffer advances once a
+ * vertex or once an instance
  * @param attributes each attribute's format, byte offset and location, three
  * words an attribute
  * @param at the first word
@@ -340,6 +342,7 @@ export function gpuPipelineCreate(
   stride: u32,
   topology: u32,
   blend: u32,
+  step: u32,
   attributes: i32[],
   at: u32,
   n: u32
@@ -353,6 +356,7 @@ export function gpuPipelineCreate(
     stride,
     topology,
     blend,
+    step,
     attributes,
     at,
     n
@@ -589,14 +593,23 @@ export function gpuPassSetBindGroup(pass: GpuHostPass, index: u32, group: GpuHos
 }
 
 /**
- * Draws `vertices` vertices, `instances` times.
+ * Draws `vertices` vertices, `instances` times, from vertex `firstVertex` and
+ * instance `firstInstance`.
  *
  * @param pass the pass
  * @param vertices how many vertices
  * @param instances how many instances
+ * @param firstVertex the first vertex's index
+ * @param firstInstance the first instance's index
  */
-export function gpuPassDraw(pass: GpuHostPass, vertices: u32, instances: u32): void {
-  unbound(pass, vertices, instances)
+export function gpuPassDraw(
+  pass: GpuHostPass,
+  vertices: u32,
+  instances: u32,
+  firstVertex: u32,
+  firstInstance: u32
+): void {
+  unbound(pass, vertices, instances, firstVertex, firstInstance)
 }
 
 /**

@@ -4,7 +4,7 @@
   "engine": "nish",
   "type": "emerging",
   "mode": "standard",
-  "description": "Nish, a statically compiled TypeScript subset, on its standard library's nish/net/http-server: one process a core under nish/net/prefork, pinned, each on one poll loop over a kernel-steered SO_REUSEPORT listener. HTTP/1.1 on 8080 and h2c on 8082 through the same server and router; JSON written by JsonWriter on every request and gzipped through nish/net/http-compress; Postgres through nish/net/postgres.",
+  "description": "Nish, a statically compiled TypeScript subset, on its standard library's nish/net/http-server: one process a core under nish/net/prefork, pinned, each on one poll loop over a kernel-steered SO_REUSEPORT listener. HTTP/1.1 on 8080, h2c on 8082 and HTTP/1.1 over TLS 1.3 on 8081 (nish/net/tls, RSA-PSS with the mounted RSA-2048 pair) through the same server and router, and a WebSocket echo on 8080's /ws through the server's acceptWebSocket; JSON written by JsonWriter on every request and gzipped through nish/net/http-compress; Postgres through nish/net/postgres.",
   "repo": "https://github.com/amritk/nish",
   "website": "https://github.com/amritk/nish",
   "enabled": true,
@@ -19,7 +19,12 @@
     "baseline-h2c",
     "json-h2c",
     "async-db",
-    "connections-1m"
+    "connections-1m",
+    "json-tls",
+    "8gbit",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited"
   ],
   "maintainers": [
     "amritk"

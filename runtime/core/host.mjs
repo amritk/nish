@@ -20,6 +20,7 @@
  * host.
  */
 import { panicSlice, toIndex } from "./checks.mjs";
+import { Err, Ok } from "./result.mjs";
 
 /** What every member of the default host throws: no adapter has been imported. */
 export class NishNoHost extends Error {
@@ -305,24 +306,25 @@ export function terminalSize() {
 const webRandom = globalThis.crypto.getRandomValues.bind(globalThis.crypto);
 
 /**
- * `crypto.getRandomValues(bytes)` for the plain array a `u8[]` is here. The
- * web's own takes only a typed array, so the bytes are drawn into one and copied
- * across. More than 65,536 fails with the native panic and its words, where
- * the web's would throw a `QuotaExceededError`: the exit status is 1 either
- * way. A typed array goes straight through.
+ * `crypto.getRandomValues(bytes)` for the plain array a `u8[]` is here: the
+ * `Result` the native builtin answers, `Ok(bytes)` filled in place, or
+ * `Err(22)` (`EINVAL`) past 65,536 bytes, where the web's would throw a
+ * `QuotaExceededError`. The web's own takes only a typed array, so the bytes
+ * are drawn into one and copied across. A typed array goes straight through,
+ * as the web's answers it, for the host's own callers.
  */
 export function getRandomValues(bytes) {
   if (!Array.isArray(bytes)) {
     return webRandom(bytes);
   }
   if (bytes.length > 65536) {
-    panic(`crypto.getRandomValues: ${bytes.length} bytes asked for, and one call fills at most 65536`);
+    return Err(22);
   }
   const drawn = webRandom(new Uint8Array(bytes.length));
   for (let i = 0; i < drawn.length; i++) {
     bytes[i] = drawn[i];
   }
-  return bytes;
+  return Ok(bytes);
 }
 
 // ---- No synchronous reading ------------------------------------------------------

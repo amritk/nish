@@ -11,7 +11,7 @@
  *     config.user = "app";
  *     config.database = "app";
  *     const nonce = new Array<u8>(18);
- *     crypto.getRandomValues(nonce);
+ *     if (crypto.getRandomValues(nonce).isErr()) { return; } // no entropy: do not connect
  *     const password = secret(passwordBytes); // a u8[] the program read from its secret store
  *     const conn = new PgConnection(config, password, nonce);
  *     wipe(password); // the connection keeps its own copy

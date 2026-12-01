@@ -25,8 +25,8 @@
 //   send nothing: `2 0`.
 //
 // With the source answering that is `true true 1 false false false 3 2`; with it
-// failing, `false false 0 true true true 2 0`, exit 0. A route that went back to
-// `crypto.getRandomValues` would exit 1 instead.
+// failing, `false false 0 true true true 2 0`, exit 0. A route that unwrapped the draw
+// with `.expect` would panic instead.
 import { writeFileSync } from "nish:fs"
 import { netAddress, netClose, netLocalPort, netRead, tcpAccept, tcpListen } from "nish:net"
 import { HTTP_E_TLS, FetchSyncClient, HttpOptions, HttpRequest, RequestInit, fetch } from "nish/net/fetch"

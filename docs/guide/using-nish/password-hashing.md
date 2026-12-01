@@ -19,19 +19,14 @@ carries it, so you store only the hash. `bcryptVerify(password, hash)` answers
 whether the password is the one the hash was made from.
 
 `nish/crypto/bcrypt` and `nish/crypto/bcrypt-batch` keep no panic sites,
-so a program that only calls them builds under the default. The first two
-examples build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do) because
-they call `crypto.getRandomValues`, which exits the program when the system
-has no random bytes to give. Its twin
-[`crypto.tryGetRandomValues`](standard-library.md#random-bytes-for-keys-cryptotrygetrandomvalues)
-answers `false` instead, so a program built under the default can draw a salt
-and report the failure itself. The rest of their code is
-written the way the default asks: the second example bounds how many salts it
-draws and where a salt starts before it sums or indexes with them.
+so a program that only calls them builds under the default.
+[`crypto.getRandomValues`](standard-library.md#random-bytes-for-keys-cryptogetrandomvalues)
+answers a `Result` rather than exiting when the system has no random bytes to
+give, so the first example draws its salt and reports the failure itself, and
+builds under the default too. The second bounds how many salts it draws and
+where a salt starts before it sums or indexes with them.
 
-<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { bcryptHash, bcryptVerify } from "nish/crypto/bcrypt";
 import { Secret, secret, wipe } from "nish:secret";
@@ -46,9 +41,12 @@ const bytesOf = (text: string): u8[] => {
 
 export const main = (): i32 => {
   // At sign-up: a fresh salt, and the hash goes in the database.
-  const typed: Secret<u8[]> = secret(bytesOf("correct horse"));
   const salt: u8[] = new Array<u8>(16);
-  crypto.getRandomValues(salt);
+  if (crypto.getRandomValues(salt).isErr()) {
+    console.log("no random bytes for a salt");
+    return 1;
+  }
+  const typed: Secret<u8[]> = secret(bytesOf("correct horse"));
   const made: Result<string, string> = bcryptHash(typed, salt, 10);
   wipe(typed);
   if (made.isErr()) {
@@ -125,7 +123,7 @@ the thread that opened the scope waits for the slowest hash rather than for
 all of them in turn. Here three sign-ups that arrived together are hashed side
 by side, given a free core for each:
 
-<!-- allow-panics: calls `crypto.getRandomValues`, which exits on failure and which nothing proves away; spawns into slots 1 and 2 of a three-element array, which no guard the checker reads proves in range after the spawn before them yet -->
+<!-- allow-panics: spawns into slots 1 and 2 of a three-element array, which no guard the checker reads proves in range after the spawn before them yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { bcryptHash } from "nish/crypto/bcrypt";
@@ -148,7 +146,9 @@ const freshSalts = (n: i32): u8[] => {
   }
   const size: i32 = 16 * n;
   const salts: u8[] = new Array<u8>(size);
-  crypto.getRandomValues(salts);
+  if (crypto.getRandomValues(salts).isErr()) {
+    return [];
+  }
   return salts;
 };
 

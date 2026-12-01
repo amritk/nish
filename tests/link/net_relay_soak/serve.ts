@@ -97,7 +97,7 @@ export const serve = (portFile: string, report: string, total: i32, every: i32):
   // Verbose, as the relay's own default is: its log goes to /dev/null, and what a session's lines cost is measured.
   config.verbose = true;
   const entropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE);
-  crypto.getRandomValues(entropy);
+  crypto.getRandomValues(entropy).expect("no entropy");
   const relay: Relay = rigRelay(config, fd, entropy);
   writeFileSync(report, "");
   // Made before the first checkpoint, so that none of them allocates what outlives it.

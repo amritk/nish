@@ -1260,7 +1260,7 @@ function checkPerformance(ctx: CheckContext, sig: FunctionSig, body: Node, bound
   pointer ctx: size=448 writesThrough=true captured=true passedTo=PerfWalk.constructor#1
   pointer sig: size=336 writesThrough=true captured=true passedTo=PerfWalk.constructor#2
   pointer body: size=40 writesThrough=true captured=true passedTo=PerfWalk.constructor#3 walkPerformance#1
-  pointer bounds: size=200 writesThrough=false captured=false
+  pointer bounds: size=216 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:3 walkPerformance -> @walkPerformance
   callee +0:19 new PerfWalk -> @PerfWalk.constructor
@@ -1803,7 +1803,7 @@ function walkLoopBody(walk: PerfWalk, body: Node, once: boolean): void -> @walkL
 function checkPassDrop(walk: PerfWalk, expr: Node): void -> @checkPassDrop
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
-  calls: CheckContext.performance PerfWalk.depthOf PerfWalk.isPassAssignment isQuadraticAccumulation nish_panic_index nish_str_concat perfDroppingTarget perfHeldValueMayBeReachable
+  calls: CheckContext.performance PerfWalk.depthOf PerfWalk.isPassAssignment isQuadraticAccumulation nish_str_concat perfDroppingTarget perfHeldValueMayBeReachable
   pointer walk: size=80 writesThrough=false captured=false passedTo=PerfWalk.isPassAssignment#0 perfDroppingTarget#0 PerfWalk.depthOf#0 isQuadraticAccumulation#0 perfHeldValueMayBeReachable#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=PerfWalk.isPassAssignment#1 perfDroppingTarget#1 isQuadraticAccumulation#1 perfHeldValueMayBeReachable#1
   stackSites=0 stackLocals=0

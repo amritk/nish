@@ -366,16 +366,10 @@ const recordCallRow = (walk: Walk, node: Node, operands: Operands): string | nul
   }
   const receiver = writtenReceiver(written, method)
   // The web's own takes only a typed array, so `tsc` refuses the `u8[]` it is
-  // given; the runtime's takes either (`runtime/core/host.d.ts`).
+  // given, and answers its argument; the runtime's takes either, and answers a
+  // `u8[]` the `Result` the native builtin does (`runtime/core/host.d.ts`).
   if (method === "getRandomValues" && args.length === 1 && written === "crypto.getRandomValues") {
     return `${walk.helperName("getRandomValues")}(${operands.at(1)})`
-  }
-  // The twin answers `false` where the fill would fail: past 65,536 bytes,
-  // the one failure a JavaScript host's source reports, so the helper is only
-  // reached with a length it fills. One call, so the operand is read once.
-  if (method === "tryGetRandomValues" && args.length === 1 && written === "crypto.tryGetRandomValues") {
-    const fill = walk.helperName("getRandomValues")
-    return `((bytes: number[]): boolean => bytes.length <= 65536 && ${fill}(bytes) === bytes)(${operands.at(1)})`
   }
   if (method === "pop" && args.length === 0) {
     // Unchecked, the walk proved the array non-empty, which `tsc` cannot

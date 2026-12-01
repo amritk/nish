@@ -221,6 +221,20 @@ names, leave the decoder answering that code again and a fresh decoder
 decoding
 (`link/net_hpack_malformed: exits with 0 and stdout matches expected.out`).
 
+The h2c carrier's three socket windows (`Http2CleartextServer.admit`'s read
+of the preface, `next`'s read into the input and `flush`'s write of the
+output; its record is [http2-cleartext.md](http2-cleartext.md)) are proven by
+a test after the last call before each (WP88 S2): a preface buffer shorter
+than 24 bytes or a negative count closes the slot rather than admitting it,
+and an input end outside the input or an output range past the output ends
+the loop with nothing read or written. `flush` breaks that way with the
+output still pending, so were its test ever to fire, `flush` would answer
+`H2C_WANT_WRITE` with nothing it could send; the check it replaces broke the
+same way. Each buffer is the carrier's own,
+sized by the carrier, so no check reaches those branches and they are
+untested; with a test taken out its `slice` site comes back and
+`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows` fails.
+
 The carrier uses one configuration for every slot, and makes slot 0's
 connection in its constructor, so a bad configuration is refused there with the
 connection's own words.

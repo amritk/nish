@@ -142,6 +142,7 @@ class RenderPass
 | `new RenderPass(gpu: GpuContext, target: RenderTarget, r: f64, g: f64, b: f64, a: f64)` | Takes the target's texture for this frame and begins a pass on it, cleared to (r, g, b, a). `beginFrame` calls it. |
 | `[Symbol.dispose](): void` | Ends the pass and submits its frame: what `using` calls when the block ends. |
 | `draw(vertices: i32, instances: i32): Result<boolean, GpuError>` | Draws `vertices` vertices from the vertex buffer, `instances` times. |
+| `drawFrom(vertices: i32, instances: i32, firstVertex: i32, firstInstance: i32): Result<boolean, GpuError>` | Draws `vertices` vertices, `instances` times, starting at vertex `firstVertex` and instance `firstInstance`: a per-instance buffer's records are read from record `firstInstance` on, and the vertex stage's `@builtin(instance_index)` counts from it. |
 | `drawIndexed(indices: i32, instances: i32): Result<boolean, GpuError>` | Draws `indices` indices from the index buffer, `instances` times. |
 | `ready(): boolean` | Whether this frame draws: false when the surface had no texture for it, and every draw is then skipped. |
 | `setBindGroup(index: i32, group: BindGroup): Result<boolean, GpuError>` | Lends `group` to the pipeline's shaders as group `index` from here on. |

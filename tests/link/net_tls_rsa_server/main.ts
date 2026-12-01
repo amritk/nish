@@ -238,8 +238,8 @@ const serveH1 = (key: Secret<u8[]>, count: i32): i32 => {
       if (slot === LISTENER) {
         let accepted: i32 = 0;
         while (accepted >= 0) {
-          crypto.getRandomValues(random);
-          crypto.getRandomValues(share);
+          crypto.getRandomValues(random).expect("no entropy");
+          crypto.getRandomValues(share).expect("no entropy");
           accepted = server.accept(random, share);
           if (accepted >= 0) {
             pollAdd(loop, server.fd(accepted), n32(1), accepted);

@@ -260,14 +260,21 @@ export const step = (): void => { /* one fixed step: physics, input */ };
 export const update = (dt: f64): void => { /* once a frame, dt in seconds */ };
 export const draw = (alpha: f64): void => { /* once a frame */ };
 
-export const main = (): void => {
+export const start = (): i32 => {
   const app = new App(draw);
   app.step = step;
   app.update = update;
   app.stepsPerSecond = 60;
-  runApp(app);
+  return runApp(app);
 };
+
+export const main = (): number => start();
 ```
+
+`start` is the entry both targets share: natively `main` calls it, and
+`runApp` runs the loop until the window closes and answers the exit code (77,
+`GFX_EXIT_NO_ADAPTER`, when no GPU adapter answers); in the browser a wasm32
+module's loader does not export `main`, so the page calls `start` itself.
 
 **Natively** the hooks are function references
 ([LANGUAGE.md](LANGUAGE.md#function-references), WP51 S1/S2), held in the
@@ -312,6 +319,21 @@ in module storage, where the page reads them from the module's `layout`,
 and returns. That is why the hooks must be exported: S8's
 `nish/page/gfx` (`runtime/page-gfx.mjs`) refuses to start a module with no `draw` export.
 
+**Drawing** is one instanced draw a texture. `SpriteBatch` (`std/gfx/sprite.ts`)
+collects a frame's sprites; `end()` stable-sorts them by texture and writes
+one 64-byte record a sprite (16 `f32`: world position, turn and texture;
+its rectangle about its origin; its rectangle of the texture; its tint) into `GFX_INSTANCES`, with a run list of
+`(texture, firstInstance, count)`. The runner owns one `perInstance()`
+pipeline and an instance ring of `framesInFlight` parts, writes the frame's
+part with one `queue_write`, and issues `drawFrom(6, count, 0, firstInstance)`
+a run, so `firstInstance` is the run's offset in the part. `Camera2D` is a
+uniform of 8 floats at binding 3 (position, zoom, rotation, the view's
+size), not a transform applied to each record. `nish/page/gfx` reads the same
+records from the module's memory and draws them with the same layout, one
+`pass.draw(6, n, 0, first)` a run; `nish/gfx/framebuffer`'s pixels are a
+record naming texture 256, a quad over the whole window, kept as the last
+record of each part and drawn first, under the sprites.
+
 `nish/page/game` is left as it is. A `nish/page/game` game exports
 `init(seed)`, `step(nowMs)` and `draw(alpha, frameMs)`
 ([browser-games.md](guide/using-nish/browser-games.md#the-three-exports));
@@ -319,10 +341,46 @@ and returns. That is why the hooks must be exported: S8's
 
 | `nish/page/game` | `nish/page/gfx` |
 | --- | --- |
-| `init(seed)` once | `main()` once, after the adapter and device are awaited; a seed is the program's own (`nish/random`'s `Rng`) |
+| `init(seed)` once | `start()` once, after the adapter and device are awaited; a seed is the program's own (`nish/random`'s `Rng`) |
 | `step(nowMs)` per fixed step | `step()`: the step's time is its count times the interval, so it is not passed |
 | — | `update(dt)` once per frame, `dt` the clamped frame time in seconds |
 | `draw(alpha, frameMs)` per frame | `draw(alpha)`; the frame time is `update`'s `dt` |
+
+### Waiting for events
+
+A game that only moves when its player does sets
+`app.mode = GFX_RUN_WAIT_EVENTS` (from `nish/gfx/clock`) before it returns
+from `start()`. The issue's spec named a `RunMode` enum; the API is that
+number on `GfxApp.mode`, with `GFX_RUN_CONTINUOUS` the default: both runners
+read the app's settings from `GFX_APP`'s numbered slots, and the mode is one
+more slot (`GFX_APP_MODE`).
+
+- **What wakes it.** Natively the runner sleeps in `nishgfx_events_wait`
+  (`SDL_WaitEventTimeout` with no timeout) until an event arrives; the page
+  queues no `requestAnimationFrame` callback at all until one does. A game
+  asks for a frame of its own with `requestRedraw()`, which sets a word in
+  `GFX_APP` the runner reads after the frame.
+- **Coalescing.** Any number of asks (events, `requestRedraw()` calls)
+  before a frame are one frame: three key presses in a wait draw one frame,
+  not three. A `requestRedraw()` from `draw` asks for exactly one more frame,
+  so a chain of them keeps the loop running and stopping the chain stops it.
+- **The wake reset.** The first frame after a wait is a first frame:
+  `FrameClock.wake` clears the clock's start and its accumulator, so the frame
+  runs no `step` and counts no time. An hour's sleep is not an hour of steps
+  to catch up, and a frame an event woke runs `update` and `draw` but no
+  `step`. A waiting game reacts to its input in `update`; one that wants its
+  fixed steps to run keeps the clock going with a `requestRedraw()` chain.
+
+The checks, all in `tests/gfx/checks/game.js`: "gfx: nish/gfx/clock and
+nish/page/gfx's clock agree that wait-events mode draws its first frame,
+waits 3 turns, draws one frame for 3 asks with no step after an hour, then
+waits", "gfx: nish/page/gfx's
+createGfxLoop under GFX_RUN_WAIT_EVENTS queues no callback while nothing
+asks: no idle frames", "... draws one frame for three asks", "... runs no
+step on the frame after an hour's wait: no burst" and "... draws one more
+frame for a requestRedraw from draw, then stops", and "gfx: runApp under
+GFX_RUN_WAIT_EVENTS offscreen draws one frame, waits out the other 4 turns,
+and runs no step" for the native runner.
 
 ## 5. The web transport
 

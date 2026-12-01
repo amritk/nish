@@ -197,9 +197,9 @@ function recordCallRow(walk: Walk, node: Node, operands: Operands): string | nul
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via failureCallRow
   calls: Operands.at Walk.helperName Walk.missType Walk.typeAt arrayMethodOfLocal arrayMethodRow checkedAt copied elementOf failureCallRow nish_panic_index nish_str_at nish_str_concat nish_str_eq slotTypeRaw writtenReceiver
-  pointer walk: size=280 writesThrough=true captured=false passedTo=failureCallRow#0 arrayMethodRow#0 Walk.missType#0 Walk.helperName#0 Walk.helperName#0 checkedAt#0 Walk.helperName#0 copied#0 elementOf#0 slotTypeRaw#0 Walk.typeAt#0 Walk.typeAt#0 Walk.typeAt#0 Walk.helperName#0
+  pointer walk: size=280 writesThrough=true captured=false passedTo=failureCallRow#0 arrayMethodRow#0 Walk.missType#0 Walk.helperName#0 checkedAt#0 Walk.helperName#0 copied#0 elementOf#0 slotTypeRaw#0 Walk.typeAt#0 Walk.typeAt#0 Walk.typeAt#0 Walk.helperName#0
   pointer node: size=40 writesThrough=false captured=false passedTo=failureCallRow#1 arrayMethodRow#1 checkedAt#1
-  pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0 Operands.at#0 Operands.at#0 Operands.at#0
+  pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0 Operands.at#0 Operands.at#0
   stackSites=0 stackLocals=0
   local +0:9 failure: string | null (const)
   callee +0:19 failureCallRow -> @failureCallRow
@@ -214,24 +214,21 @@ function recordCallRow(walk: Walk, node: Node, operands: Operands): string | nul
   callee +22:5 Walk.missType -> @Walk.missType
   local +27:9 receiver: string (const)
   callee +27:20 writtenReceiver -> @writtenReceiver
-  callee +31:15 Walk.helperName -> @Walk.helperName
-  callee +31:53 Operands.at -> @Operands.at
-  local +37:11 fill: string (const)
-  callee +37:18 Walk.helperName -> @Walk.helperName
-  callee +38:97 Operands.at -> @Operands.at
-  callee +43:12 checkedAt -> @checkedAt
-  callee +43:39 Walk.helperName -> @Walk.helperName
-  local +46:11 arg: string (const)
-  callee +46:17 Operands.at -> @Operands.at
-  local +47:11 copy: string (const)
-  callee +47:18 copied -> @copied
-  callee +47:31 elementOf -> @elementOf
-  callee +47:47 slotTypeRaw -> @slotTypeRaw
-  callee +54:5 Walk.typeAt -> @Walk.typeAt
-  callee +55:5 Walk.typeAt -> @Walk.typeAt
-  callee +55:30 Walk.typeAt -> @Walk.typeAt
-  callee +57:15 Walk.helperName -> @Walk.helperName
-  callee +57:61 Operands.at -> @Operands.at
+  callee +32:15 Walk.helperName -> @Walk.helperName
+  callee +32:53 Operands.at -> @Operands.at
+  callee +37:12 checkedAt -> @checkedAt
+  callee +37:39 Walk.helperName -> @Walk.helperName
+  local +40:11 arg: string (const)
+  callee +40:17 Operands.at -> @Operands.at
+  local +41:11 copy: string (const)
+  callee +41:18 copied -> @copied
+  callee +41:31 elementOf -> @elementOf
+  callee +41:47 slotTypeRaw -> @slotTypeRaw
+  callee +48:5 Walk.typeAt -> @Walk.typeAt
+  callee +49:5 Walk.typeAt -> @Walk.typeAt
+  callee +49:30 Walk.typeAt -> @Walk.typeAt
+  callee +51:15 Walk.helperName -> @Walk.helperName
+  callee +51:61 Operands.at -> @Operands.at
 function literalRow(walk: Walk, node: Node, operands: Operands): string | null -> @literalRow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via copied

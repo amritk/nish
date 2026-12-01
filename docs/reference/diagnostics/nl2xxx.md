@@ -6716,7 +6716,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`crypto.randomUUID` is refused: the one `crypto` member is `crypto.getRandomValues(bytes)`, with its twin `crypto.tryGetRandomValues(bytes)`, which answers `false` instead of exiting
+`crypto.randomUUID` is refused: the one `crypto` member is `crypto.getRandomValues(bytes)`, which answers `Ok(bytes)` or `Err(errno)`
 ```
 
 ## NL2404

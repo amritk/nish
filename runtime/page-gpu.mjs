@@ -91,6 +91,12 @@ const ALPHA_BLEND = Object.freeze({
 
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 
+// The vertex buffer's step modes a pipeline takes: WGPUVertexStepMode's values,
+// as nish-gfx.h's NISHGFX_STEP_VERTEX and NISHGFX_STEP_INSTANCE spell them.
+const STEP_VERTEX = 1;
+const STEP_INSTANCE = 2;
+// The largest u32: the most a draw's first vertex or first instance is.
+const U32_MAX = 0xffffffff;
 /** A whole number in [0, limit]: what every count, offset and size the page checks must be. */
 const within = (value, limit) => Number.isInteger(value) && value >= 0 && value <= limit;
 
@@ -328,7 +334,7 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
     gpuShaderRelease: (s) => {
       if (s !== 0) tables.shaders.take(s);
     },
-    gpuPipelineCreate: (d, s, vertexEntry, fragmentEntry, format, stride, topology, blend, view, at, n) => {
+    gpuPipelineCreate: (d, s, vertexEntry, fragmentEntry, format, stride, topology, blend, step, view, at, n) => {
       const dev = opt(tables.devices, d);
       const module = opt(tables.shaders, s);
       if (dev === null || module === null) {
@@ -347,12 +353,13 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
         target === undefined ||
         shape === undefined ||
         (blend !== 0 && blend !== 1) ||
+        (step !== STEP_VERTEX && step !== STEP_INSTANCE) ||
         stride % 4 !== 0 ||
         stride > MAX_STRIDE ||
         vertexEntry.length === 0 ||
         fragmentEntry.length === 0
       ) {
-        refuse("a pipeline's format, stride, topology, blend, entry or attributes are out of range");
+        refuse("a pipeline's format, stride, topology, blend, step, entry or attributes are out of range");
         return 0;
       }
       const attributes = [];
@@ -376,7 +383,10 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
           vertex: {
             module,
             entryPoint: vertexEntry,
-            buffers: stride > 0 ? [{ arrayStride: stride, attributes }] : [],
+            buffers:
+              stride > 0
+                ? [{ arrayStride: stride, stepMode: step === STEP_INSTANCE ? "instance" : "vertex", attributes }]
+                : [],
           },
           fragment: {
             module,
@@ -556,9 +566,13 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       }
       if (group.made !== null) pass.setBindGroup(index, group.made);
     },
-    gpuPassDraw: (p, vertices, instances) => {
+    gpuPassDraw: (p, vertices, instances, firstVertex, firstInstance) => {
+      if (!within(firstVertex, U32_MAX) || !within(firstInstance, U32_MAX)) {
+        refuse("a draw's first vertex and first instance are u32s");
+        return;
+      }
       const pass = opt(tables.passes, p);
-      if (pass !== null) pass.draw(vertices, instances);
+      if (pass !== null) pass.draw(vertices, instances, firstVertex, firstInstance);
     },
     gpuPassDrawIndexed: (p, indices, instances) => {
       const pass = opt(tables.passes, p);

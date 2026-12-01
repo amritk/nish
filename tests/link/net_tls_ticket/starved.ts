@@ -7,8 +7,8 @@
 // the seal wrote bytes. With the source answering that is `true false true`;
 // with it failing the id's 16-byte draw passes and the key's 32-byte one does
 // not, so the draw answers null and leaves `info` as it was, id included, and
-// the seal's 12-byte nonce fails, so it answers 0: `false true false`. A route that went back to
-// `crypto.getRandomValues` would exit 1 instead.
+// the seal's 12-byte nonce fails, so it answers 0: `false true false`. A route that unwrapped the draw
+// with `.expect` would panic instead.
 import { secret, wipe } from "nish:secret"
 import { tlsSuiteHashLength, TLS_AES_128_GCM_SHA256 } from "nish/net/tls/schedule"
 import { TlsTicketKeyInfo, TlsTicketState, tlsTicketKeyDraw, tlsTicketSeal, tlsTicketSize } from "nish/net/tls/ticket"

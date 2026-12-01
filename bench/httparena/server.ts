@@ -1,17 +1,20 @@
 // The HttpArena entry's server: one `HttpServer` a worker, serving HTTP/1.1
-// on the main port and h2c (prior knowledge) on the second, under
+// on the main port, h2c (prior knowledge) on the second and HTTP/1.1 over TLS
+// 1.3 on the third, with the RSA-2048 pair HttpArena mounts, and a WebSocket
+// echo on the main port's `/ws`, under
 // `nish/net/prefork` with one worker a core, each pinned to its CPU, the main
 // port's connections steered to the worker on the CPU that received them.
 // Every body is built for its request: nothing is precomputed or cached by
 // URL, as HttpArena's standard mode asks. See README.md for the routes.
 import { DEFLATE_FAST } from "nish/compress/deflate"
+import { pemToDer, x509ParseRsaPrivateKey } from "nish/crypto/x509"
 import { JsonWriter } from "nish/json"
 import { JsonDocument, JsonValue } from "nish/json-value"
 import { JsonLimits } from "nish/json-tokenizer"
 import { HANDLER_ABSENT } from "nish/net/handler"
 import { HTTP_CODING_GZIP, HTTP_OFFER_GZIP, HttpCompressor, httpAcceptEncoding } from "nish/net/http-compress"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
-import { Http1Config } from "nish/net/http1-server"
+import { H1_AGAIN, H1_CLOSED, Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import {
   PreforkConfig,
@@ -22,6 +25,10 @@ import {
   preforkWorkerCount,
 } from "nish/net/prefork"
 import { Router, RouterLimits } from "nish/net/router"
+import { TlsServerConfig } from "nish/net/tls"
+import { TLS_SIGNATURE_RSA_PSS_RSAE_SHA256 } from "nish/net/tls/codec"
+import { WS_CLOSE_INTERNAL_ERROR, WS_CLOSE_NORMAL, WS_OP_CONTINUATION } from "nish/net/websocket"
+import { Secret, wipe } from "nish:secret"
 import { netLocalPort, tcpListenFlags } from "nish:net"
 import { getenv, signalFd } from "nish:process"
 import { ArenaDb } from "./db"
@@ -34,6 +41,17 @@ const DELAY: i32 = 3
 const JSON_ROUTE: i32 = 4
 const ASYNC_DB: i32 = 5
 const BASELINE2: i32 = 6
+const ECHO: i32 = 7
+const WS: i32 = 8
+
+/** The pooled requests one worker's server holds, an open WebSocket holding one. */
+const REQUESTS: i32 = 65536
+/** The most payload one echoed WebSocket frame carries: a quarter of the default 64 KiB output. */
+const WS_FRAGMENT: i32 = 16384
+/** `ArenaHeld.ms` for a `/ws` upgrade put off by a full output, not a delay. */
+const UPGRADE_RETRY: i32 = -1
+/** How long a put-off upgrade waits before it is retried, in milliseconds. */
+const UPGRADE_RETRY_MS: i32 = 1
 
 /** `tcpListenFlags` bits: 1 is `SO_REUSEPORT`, 2 `TCP_NODELAY`. Prefork adds 4, steering by CPU, to pinned workers itself. */
 const REUSEPORT: i32 = 1
@@ -57,9 +75,11 @@ export const ARENA_FLEET: i32 = 1000000
  * are uneven: see README.md, "Held connections".
  */
 const FLEET_HEADROOM: i32 = 4
-/** The fewest HTTP/1.1 slots a worker has, and its h2c slots when `slots` is 0. */
+/** The largest request body: `8gbit` sends 10 KiB, and validate.sh echoes up to 100 KiB. */
+const MAX_BODY: i32 = 262144
+/** The fewest HTTP/1.1 slots a worker has, and its h2c and TLS slots when `slots` is 0. */
 const MIN_SLOTS: i32 = 16384
-/** The most HTTP/1.1 slots one `HttpServer` holds. */
+/** The most HTTP/1.1 slots one `HttpServer` holds, cleartext and TLS together. */
 const MAX_SLOTS: i32 = 1048576
 
 /** The bytes of an ASCII string. */
@@ -154,7 +174,10 @@ export const arenaDataset = (text: string): ArenaDataset => {
   return out
 }
 
-/** A `/delay/{ms}` request held until its `monotonicNanos` deadline. */
+/**
+ * A `/delay/{ms}` request held until its `monotonicNanos` deadline, or, with
+ * `ms` `UPGRADE_RETRY`, a `/ws` upgrade the full output put off until then.
+ */
 class ArenaHeld {
   r: HttpServerRequest
   due: i64
@@ -184,6 +207,27 @@ export const arenaSlots = (asked: i32, workers: i32): i32 => {
   return share > toI64(MAX_SLOTS) ? MAX_SLOTS : toI32(share)
 }
 
+/**
+ * The TLS settings for the HTTP/1.1 over TLS listener: the PEM chain `pem`,
+ * signed with RSA-PSS, offering only `http/1.1`; null when `pem` holds no
+ * certificate.
+ */
+const arenaTlsConfig = (pem: string): TlsServerConfig | null => {
+  const chain: u8[][] | null = pemToDer(pem, "CERTIFICATE")
+  if (chain === null || toI32(chain.length) === 0) {
+    return null
+  }
+  const none: u8[] = []
+  return {
+    certificateChain: chain,
+    alpn: ["http/1.1"],
+    quicTransportParameters: none,
+    extraExtensions: none,
+    signatureScheme: TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
+    quic: false,
+  }
+}
+
 /** One worker's server: its `HttpServer`, the dataset, the held delays and the database. */
 export class ArenaServer {
   h: HttpServer
@@ -196,21 +240,41 @@ export class ArenaServer {
   digits: u8[]
   textType: u8[]
   jsonType: u8[]
+  octetsType: u8[]
   jsonNames: u8[][]
   jsonValues: u8[][]
+  /** The field a 426 answer names the version with, beside `wsVersionValues`. */
+  wsVersionNames: u8[][]
+  wsVersionValues: u8[][]
   okBody: u8[]
-  /** How many requests this worker answered. */
+  /** How much of the message each WebSocket holds has gone back, by request index; 0 between messages. */
+  wsSent: i32[]
+  /** How many requests this worker answered, each WebSocket message echoed counted as one. */
   answered: i64 = 0
   /** The HTTP/1.1 listener's connection slots. */
   h1Slots: i32 = 0
   /** The h2c listener's connection slots, 0 with no h2c listener. */
   h2cSlots: i32 = 0
+  /** The HTTP/1.1 over TLS listener's connection slots, 0 with no TLS listener. */
+  tlsSlots: i32 = 0
 
   /**
-   * Serves HTTP/1.1 on `fd1` with `slots` connections and h2c on `fd2` (when
-   * not negative) with `h2cSlots`, the dataset `data` and the database `db`.
+   * Serves HTTP/1.1 on `fd1` with `slots` connections, h2c on `fd2` (when
+   * not negative) with `h2cSlots`, and HTTP/1.1 over TLS on `fd3` with
+   * `tlsSlots` when `tls` is not null, the dataset `data` and the database
+   * `db`.
    */
-  constructor(fd1: i32, fd2: i32, slots: i32, h2cSlots: i32, data: ArenaDataset, db: ArenaDb) {
+  constructor(
+    fd1: i32,
+    fd2: i32,
+    slots: i32,
+    h2cSlots: i32,
+    fd3: i32,
+    tls: TlsServerConfig | null,
+    tlsSlots: i32,
+    data: ArenaDataset,
+    db: ArenaDb
+  ) {
     const router = new Router(new RouterLimits())
     router.add("GET", "/baseline11")
     router.add("POST", "/baseline11")
@@ -219,15 +283,21 @@ export class ArenaServer {
     router.add("GET", "/json/:count")
     router.add("GET", "/async-db")
     router.add("GET", "/baseline2")
+    router.add("POST", "/echo")
+    router.add("GET", "/ws")
     const limits = new HttpServerLimits()
-    limits.requests = 65536
-    limits.maxBody = 65536
+    limits.requests = REQUESTS
+    limits.maxBody = MAX_BODY
     this.h = new HttpServer(limits, router)
     this.h.listenHttp1(fd1, new Http1Config(), slots)
     this.h1Slots = slots
     if (fd2 >= 0) {
       this.h.listenH2c(fd2, new Http2Config(), h2cSlots)
       this.h2cSlots = h2cSlots
+    }
+    if (tls !== null) {
+      this.h.listenHttp1Tls(fd3, tls, new Http1Config(), tlsSlots)
+      this.tlsSlots = tlsSlots
     }
     this.data = data
     this.db = db
@@ -237,9 +307,13 @@ export class ArenaServer {
     this.digits = new Array<u8>(24)
     this.textType = arenaBytes("text/plain")
     this.jsonType = arenaBytes("application/json")
+    this.octetsType = arenaBytes("application/octet-stream")
     this.jsonNames = [arenaBytes("content-type")]
     this.jsonValues = [arenaBytes("application/json")]
+    this.wsVersionNames = [arenaBytes("sec-websocket-version")]
+    this.wsVersionValues = [arenaBytes("13")]
     this.okBody = arenaBytes("ok")
+    this.wsSent = new Array<i32>(REQUESTS)
     this.db.attach(this.h)
   }
 
@@ -260,14 +334,27 @@ export class ArenaServer {
     return ms
   }
 
-  /** One turn: waits, answers every request ready and every delay due. Answers false once a stop signal came. */
-  turn(): boolean {
-    this.h.wait(this.waitMs(monotonicNanos()))
+  /**
+   * One turn: waits, signing with `key` (null with no TLS listener), answers
+   * every request ready and every delay due. Answers false once a stop
+   * signal came.
+   */
+  turn(key: Secret<u8[]> | null): boolean {
+    if (key !== null) {
+      this.h.waitSigned(this.waitMs(monotonicNanos()), key)
+    } else {
+      this.h.wait(this.waitMs(monotonicNanos()))
+    }
     if (this.h.fired(SIGNAL_ID)) {
       return false
     }
     while (this.h.ready()) {
-      this.answer(this.h.take())
+      const r: HttpServerRequest = this.h.take()
+      if (r.socket) {
+        this.socket(r)
+      } else {
+        this.answer(r)
+      }
     }
     // After the takes, so the queries they queued go out in this turn.
     this.db.turn(this.h)
@@ -275,7 +362,7 @@ export class ArenaServer {
     return true
   }
 
-  /** Answers every held delay whose deadline has passed, with its `ms`. */
+  /** Answers every held delay whose deadline has passed, with its `ms`, and retries every put-off upgrade due. */
   release(now: i64): void {
     let k: i32 = 0
     while (k < toI32(this.held.length)) {
@@ -283,7 +370,11 @@ export class ArenaServer {
       if (d.due <= now) {
         this.held[k] = this.held[toI32(this.held.length) - 1]
         this.held.pop()
-        this.sendNumber(d.r, toI64(d.ms))
+        if (d.ms === UPGRADE_RETRY) {
+          this.upgrade(d.r)
+        } else {
+          this.sendNumber(d.r, toI64(d.ms))
+        }
       } else {
         k++
       }
@@ -363,8 +454,86 @@ export class ArenaServer {
         )
         this.answered += 1
         break
+      case ECHO:
+        this.h.send(r, 200, this.octetsType, r.body, 0, r.bodyLength)
+        this.answered += 1
+        break
+      case WS:
+        this.upgrade(r)
+        break
       default:
         this.h.refuse(r)
+    }
+  }
+
+  /**
+   * Upgrades `/ws`. A full output puts the upgrade off by `UPGRADE_RETRY_MS`,
+   * as a held request, and does not answer it. A wrong `Sec-WebSocket-Version`
+   * answers 426 naming 13, as RFC 6455 4.4 asks; a GET with no upgrade, or one
+   * the façade cannot take (h2c's), answers 400.
+   */
+  upgrade(r: HttpServerRequest): void {
+    const result: i32 = this.h.acceptWebSocket(r, "")
+    if (result === 0) {
+      return
+    }
+    if (result === H1_AGAIN) {
+      this.held.push(new ArenaHeld(r, monotonicNanos() + toI64(UPGRADE_RETRY_MS) * 1000000, UPGRADE_RETRY))
+      return
+    }
+    if (
+      result !== H1_CLOSED &&
+      r.header("sec-websocket-version") >= 0 &&
+      !r.headerIs("sec-websocket-version", "13")
+    ) {
+      this.h.sendFields(r, 426, this.wsVersionNames, this.wsVersionValues, this.okBody, 0, 0)
+      this.answered += 1
+      return
+    }
+    this.badRequest(r)
+  }
+
+  /** A WebSocket came out again: it closed, holds a message to echo, or has room for the rest of one. */
+  socket(r: HttpServerRequest): void {
+    if (r.closed) {
+      this.wsSent[r.index] = 0
+      this.h.closeWebSocket(r, WS_CLOSE_NORMAL)
+      return
+    }
+    if (!r.message) {
+      return
+    }
+    this.pump(r)
+  }
+
+  /**
+   * Echoes the held message with its own opcode, text or binary, in frames of
+   * at most `WS_FRAGMENT` bytes, until all of it is sent or the output is
+   * full; `writable` resumes it. Hands the message back once sent, so the
+   * next pipelined one comes out.
+   */
+  pump(r: HttpServerRequest): void {
+    while (true) {
+      const done: i32 = this.wsSent[r.index]
+      const left: i32 = r.messageLength - done
+      const last: boolean = left <= WS_FRAGMENT
+      const n: i32 = last ? left : WS_FRAGMENT
+      const opcode: i32 = done === 0 ? r.opcode : WS_OP_CONTINUATION
+      const result: i32 = this.h.sendFrame(r, last, opcode, r.messageData, r.messageStart + done, n)
+      if (result === H1_AGAIN) {
+        return
+      }
+      this.wsSent[r.index] = 0
+      if (result !== 0) {
+        this.h.closeWebSocket(r, WS_CLOSE_INTERNAL_ERROR)
+        return
+      }
+      if (last) {
+        this.answered += 1
+        this.h.received(r)
+        return
+      }
+      this.wsSent[r.index] = done + n
     }
   }
 
@@ -456,22 +625,26 @@ const arenaArg = (args: string[], k: i32, fallback: string): string =>
 
 /**
  * The entry's program: `args[at ..]` are `[port] [h2c port] [host] [slots]
- * [workers] [dataset]`, defaulting to 8080, 8082, 0.0.0.0, 0, 0 (one worker
- * a core; `NISH_WORKERS` overrides any but 1) and `/data/dataset.json`.
+ * [workers] [dataset] [tls port] [certificate] [key]`, defaulting to 8080,
+ * 8082, 0.0.0.0, 0, 0 (one worker a core; `NISH_WORKERS` overrides any but 1),
+ * `/data/dataset.json`, 8081, `/certs/server.crt` and `/certs/server.key`.
  * `slots` above 0 is each listener's connections a worker; 0 sizes the
- * HTTP/1.1 slots for the fleet (`arenaSlots`) and gives h2c `MIN_SLOTS`.
- * With more than one worker, `nish/net/prefork` binds one steered
- * `SO_REUSEPORT` listener a worker on the main port and pins worker `k` to CPU
- * `k`; the h2c port is a plain `SO_REUSEPORT` listener each worker binds
- * itself. Each serving process calls `listening(worker, port, h2cPort)` once it
- * is ready and `stopped(worker, server)` on SIGINT or SIGTERM, then answers 0;
- * the supervisor answers 0 once its workers are gone, and 1 when it or a
- * listener could not start.
+ * HTTP/1.1 slots for the fleet (`arenaSlots`, less the TLS slots) and gives
+ * h2c and TLS `MIN_SLOTS` each. With more than one worker, `nish/net/prefork`
+ * binds one steered `SO_REUSEPORT` listener a worker on the main port and pins
+ * worker `k` to CPU `k`; the h2c and TLS ports are plain `SO_REUSEPORT`
+ * listeners each worker binds itself. A certificate or key that cannot be
+ * read or parsed leaves the TLS port unbound, logged, and the rest served.
+ * Each serving process calls `listening(worker, port, h2cPort, tlsPort)`,
+ * `tlsPort` -1 with no TLS listener, once it is ready and
+ * `stopped(worker, server)` on SIGINT or SIGTERM, then wipes the key and
+ * answers 0; the supervisor answers 0 once its workers are gone, and 1 when it
+ * or a listener could not start.
  */
 export const arenaMain = (
   args: string[],
   at: i32,
-  listening: (worker: i32, port: i32, h2cPort: i32) => void,
+  listening: (worker: i32, port: i32, h2cPort: i32, tlsPort: i32) => void,
   stopped: (worker: i32, server: ArenaServer) => void
 ): i32 => {
   const given: string[] = preforkArgs(args)
@@ -481,6 +654,9 @@ export const arenaMain = (
   const slots: i32 = parseInt(arenaArg(given, at + 3, "0"))
   const asked: i32 = parseInt(arenaArg(given, at + 4, "0"))
   const path: string = arenaArg(given, at + 5, "/data/dataset.json")
+  const tlsPort: i32 = parseInt(arenaArg(given, at + 6, "8081"))
+  const certPath: string = arenaArg(given, at + 7, "/certs/server.crt")
+  const keyPath: string = arenaArg(given, at + 8, "/certs/server.key")
   const workers: i32 = asked === 1 ? 1 : preforkWorkerCount(asked, getenv("NISH_WORKERS"))
   let worker: i32 = -1
   let listener: i32 = -1
@@ -509,17 +685,58 @@ export const arenaMain = (
     console.log(`h2c listen failed ${h2c}`)
     return 1
   }
+  // HttpArena mounts /certs only for the profiles that use TLS, so a missing
+  // pair turns the TLS port off rather than ending the worker.
+  const certPem: string | null = readFileSyncOrNull(certPath)
+  const keyPem: string | null = readFileSyncOrNull(keyPath)
+  const tls: TlsServerConfig | null = certPem === null ? null : arenaTlsConfig(certPem)
+  const key: Secret<u8[]> | null = keyPem === null ? null : x509ParseRsaPrivateKey(keyPem)
+  let tlsFd: i32 = -1
+  if (tls === null) {
+    console.log(`tls off: no certificate at ${certPath}`)
+  } else if (key === null) {
+    console.log(`tls off: no RSA key at ${keyPath}`)
+  } else {
+    tlsFd = tcpListenFlags(host, tlsPort, BACKLOG, REUSEPORT | NODELAY)
+    if (tlsFd < 0) {
+      console.log(`tls listen failed ${tlsFd}`)
+      wipe(key)
+      return 1
+    }
+  }
   // A missing dataset ends the worker, as `readFileSync` does: HttpArena always mounts it.
   const text: string = readFileSync(path)
   const db = new ArenaDb(getenv("DATABASE_URL"), getenv("DATABASE_MAX_CONN"), workers)
-  const h1Slots: i32 = arenaSlots(slots, workers)
   const h2cSlots: i32 = slots > 0 ? slots : MIN_SLOTS
-  const server = new ArenaServer(listener, h2c, h1Slots, h2cSlots, arenaDataset(text), db)
+  // Half of `MAX_SLOTS` at most, so a large `slots` leaves cleartext HTTP/1.1 the rest.
+  let tlsSlots: i32 = tlsFd >= 0 ? h2cSlots : 0
+  if (tlsSlots > MAX_SLOTS / 2) {
+    tlsSlots = MAX_SLOTS / 2
+  }
+  // Cleartext and TLS HTTP/1.1 slots share one server's `MAX_SLOTS`.
+  let h1Slots: i32 = arenaSlots(slots, workers)
+  if (h1Slots > MAX_SLOTS - tlsSlots) {
+    h1Slots = MAX_SLOTS - tlsSlots
+  }
+  const server = new ArenaServer(
+    listener,
+    h2c,
+    h1Slots,
+    h2cSlots,
+    tlsFd,
+    tlsFd >= 0 ? tls : null,
+    tlsSlots,
+    arenaDataset(text),
+    db
+  )
   server.h.watch(signalFd(), SIGNAL_ID)
-  listening(worker, netLocalPort(listener), netLocalPort(h2c))
-  while (server.turn()) {
+  listening(worker, netLocalPort(listener), netLocalPort(h2c), tlsFd >= 0 ? netLocalPort(tlsFd) : -1)
+  while (server.turn(key)) {
     // Each turn serves one poll's worth of events; the loop ends on SIGTERM.
   }
   stopped(worker, server)
+  if (key !== null) {
+    wipe(key)
+  }
   return 0
 }

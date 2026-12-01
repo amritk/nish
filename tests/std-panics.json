@@ -5,7 +5,7 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 439,
+  "total": 420,
   "explicit": {
     "kept": 205,
     "toFix": 7
@@ -58,16 +58,10 @@
     "std/net/http-server.ts": {
       "array-length": 3,
       "panic": 44,
-      "slice": 1,
-      "window": 2
+      "slice": 1
     },
     "std/net/http1-server.ts": {
-      "fault": 3,
-      "slice": 1,
-      "window": 9
-    },
-    "std/net/http2-cleartext.ts": {
-      "slice": 3
+      "fault": 3
     },
     "std/net/http2-frame.ts": {
       "panic": 7
@@ -114,8 +108,7 @@
     },
     "std/net/serve.ts": {
       "panic": 3,
-      "slice": 8,
-      "window": 2
+      "slice": 7
     },
     "std/net/tls-tcp.ts": {
       "slice": 4
@@ -124,8 +117,7 @@
       "index": 4
     },
     "std/net/upstream.ts": {
-      "panic": 4,
-      "slice": 1
+      "panic": 4
     },
     "std/net/url.ts": {
       "panic": 1
@@ -955,7 +947,7 @@
       "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
       "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
     ],
-    "total": 370,
+    "total": 355,
     "modules": {
       "std/cli-flags.ts": {
         "panic": 9
@@ -995,16 +987,10 @@
       "std/net/http-server.ts": {
         "array-length": 3,
         "panic": 44,
-        "slice": 1,
-        "window": 2
+        "slice": 1
       },
       "std/net/http1-server.ts": {
-        "fault": 2,
-        "slice": 1,
-        "window": 5
-      },
-      "std/net/http2-cleartext.ts": {
-        "slice": 3
+        "fault": 2
       },
       "std/net/http2-frame.ts": {
         "panic": 7
@@ -1042,8 +1028,7 @@
       },
       "std/net/serve.ts": {
         "panic": 3,
-        "slice": 8,
-        "window": 2
+        "slice": 7
       },
       "std/net/tls-tcp.ts": {
         "slice": 4
@@ -1052,8 +1037,7 @@
         "index": 4
       },
       "std/net/upstream.ts": {
-        "panic": 4,
-        "slice": 1
+        "panic": 4
       },
       "std/net/url.ts": {
         "panic": 1
@@ -1091,6 +1075,10 @@
       }
     },
     "unmeasured": [
+      {
+        "module": "std/gfx.ts",
+        "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
+      },
       {
         "module": "std/gpu/buffer.ts",
         "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"

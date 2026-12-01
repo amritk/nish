@@ -638,10 +638,18 @@ const STD_WASM_ARGS = ["--target", "wasm32", ...STD_HOST_MODULES.flatMap((host) 
 const stdSpecifier = (module) =>
   `nish/${module.slice("std/".length, -(isStdTwin(module) ? STD_TWIN_SUFFIX : ".ts").length)}`
 
-/** Whether a `--json` compile was refused, and only for an entry export that names a handle class (NL2827). */
-const refusedForHandleExport = (result) => {
+/**
+ * Whether a `--json` compile was refused, and only for what its entry
+ * exports: every error is NL2827 (an export names a handle class, which no
+ * code outside the program may hold) or NL2733 (an export holds a function
+ * reference, a tag only this program's dispatcher reads, which a host could
+ * hand back unknown).
+ * Both refuse a module only as the program's root, so a program that imports
+ * it compiles and reports the module's own sites.
+ */
+const refusedOnlyAsRoot = (result) => {
   const errors = diagnosticsOf(result.stdout).filter((d) => d.severity === "error")
-  return result.status !== 0 && errors.length > 0 && errors.every((d) => d.code === "NL2827")
+  return result.status !== 0 && errors.length > 0 && errors.every((d) => d.code === "NL2827" || d.code === "NL2733")
 }
 
 /**
@@ -1581,7 +1589,6 @@ if (SHARD === 1) {
     "  %1 = call i8* @nish_read_file(i8* %0)",
     "  call void @nish_write_file(i8* %0, i8* %1)",
     "  call void @nish_append_file(i8* %0, i8* %1)",
-    "  call void @nish_random_fill(%struct.nish_array* %0)",
     "  call void @nish_write(i8* %0, i32 2, i1 true)\n  call void @nish_exit(i32 1)",
     "ffi.nul:\n  call void @nish_panic(i8* %0)",
     "ffi.nul.3:\n  call void @nish_panic(i8* %0)",
@@ -1591,6 +1598,7 @@ if (SHARD === 1) {
   const quiet = [
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
     "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
+    "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
     "  call void @nish_exit(i32 %0)",
   ].filter((line) => panicOracle(define([line]), clean, null).failures.length > 0)
   check(
@@ -1814,6 +1822,7 @@ const LINK_READ_LATER = [
   "par_map_join_small",
   "par_map_reclaim",
   "par_map_release",
+  "range_exit_export",
   "range_export",
   "range_export_dts",
   "range_export_foreign",
@@ -2121,53 +2130,49 @@ if (dealtHere("osHost")) {
     )
   }
 
-  // The limit: 65,536 bytes fill, 65,537 panic, with the same words and status
-  // under the prelude.
+  // The limit: 0 and 65,536 bytes fill, 65,537 answers `Err(22)` without a
+  // panic, under `--deny-panics`, and the same under the prelude.
   const limitExe = buildCaseIn(osDir, "os_random_limit")
+  const limitWant = "filled 0\nfilled 65536\nerr 22\n"
   if (limitExe !== null) {
-    const words = "crypto.getRandomValues: 65537 bytes asked for, and one call fills at most 65536"
     for (const [side, r] of [
       ["natively", osNative(limitExe, [])],
       ["under the prelude", runCaseUnderPrelude("os_random_limit", [])],
     ]) {
       check(
-        `os_random_limit: 65,537 bytes panic ${side}, after 65,536 filled`,
-        r.status === 1 && r.stdout === "65536 filled\n" && r.stderr.includes(words),
+        `os_random_limit: 65,537 bytes answer Err(22) ${side}, after 0 and 65,536 filled, and the program exits 0`,
+        r.status === 0 && r.stdout === limitWant,
         shown(r)
       )
     }
   }
 
-  // tryGetRandomValues: the answering twin fills 32, 0 and 65,536 bytes and
-  // answers false for 65,537, with exit 0 under `--deny-panics`.
-  const tryExe = buildCaseIn(osDir, "os_random_try")
-  const tryWant = "filled 32\ntrue\nfilled 0\nfilled 65536\nno entropy\n"
-  if (tryExe !== null) {
-    const r = osNative(tryExe, [])
-    check("os_random_try: the twin fills up to 65,536 bytes and answers false past them", r.status === 0 && r.stdout === tryWant, shown(r))
-  }
-
   // A source that fails: a helper `noGetrandomHelper` builds installs a seccomp filter
-  // that answers EPERM to `getrandom`, then execs the program. The twin's
-  // first draw answers false and the program reports it, exiting 0; the
-  // exiting builtin stops with status 1. Exit statuses and the program's own
+  // that answers EPERM to `getrandom`, then execs the program. Every non-empty
+  // draw answers `Err`: EPERM's 1 from the source, 22 past the limit before the
+  // source is asked; the empty draw asks nothing and fills. Nothing exits: the
+  // program reports each answer and exits 0. Exit statuses and the program's own
   // stdout decide, never a tool's words (docs/security/runtime.md, "Properties verified").
   const osHelper =
-    process.platform === "linux" && (tryExe !== null || randomExe !== null)
-      ? noGetrandomHelper(osDir, "os_random_try", [])
+    process.platform === "linux" && (limitExe !== null || randomExe !== null)
+      ? noGetrandomHelper(osDir, "os_random_limit", [])
       : null
   if (osHelper !== null) {
-    if (tryExe !== null) {
-      const r = spawnSync(osHelper, [tryExe], { cwd: root, encoding: "utf8" })
+    if (limitExe !== null) {
+      const r = spawnSync(osHelper, [limitExe], { cwd: root, encoding: "utf8" })
       check(
-        "os_random_try: with getrandom refused, every non-empty draw answers false and the program exits 0",
-        r.status === 0 && r.stdout === "no entropy\nfalse\nfilled 0\nno entropy\nno entropy\n",
+        "os_random_limit: with getrandom refused, every non-empty draw answers its errno and the program exits 0",
+        r.status === 0 && r.stdout === "filled 0\nerr 1\nerr 22\n",
         shown(r)
       )
     }
     if (randomExe !== null) {
       const r = spawnSync(osHelper, [randomExe, "print"], { cwd: root, encoding: "utf8" })
-      check("os_random: with getrandom refused, crypto.getRandomValues exits 1", r.status === 1, shown(r))
+      check(
+        "os_random: with getrandom refused, the 32-byte draws answer Err, the empty one fills, and the first non-empty `expect` ends the program with status 1",
+        r.status === 1 && r.stdout === "false\n0\n",
+        shown(r)
+      )
     }
   }
 
@@ -6743,6 +6748,45 @@ if (dealtHere("performance")) {
     )
   }
 
+  // Router perf S3 (WP15 §2.4, #2223): a private method or module-local
+  // function whose every return leaves a fact on a field or parameter it
+  // writes or tests hands that fact to its caller. `Window.at` takes `fits`'s
+  // `true` side, `Window.third` takes `grow`'s fact on every exit, and `pick`
+  // takes `inRange`'s `true` side; the seed keeps all three checks.
+  // arr_bounds_exit_fact_exported's `Window` is exported: a private method's
+  // sig is then marked exported, and its facts still reach `Window.at`.
+  for (const [name, fn] of [
+    ["arr_bounds_exit_fact", "Window.at"],
+    ["arr_bounds_exit_fact", "Window.third"],
+    ["arr_bounds_exit_fact", "pick"],
+    ["arr_bounds_exit_fact_exported", "Window.at"],
+    ["arr_bounds_exit_fact_recursive", "pick"],
+  ]) {
+    const sites = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps no panic site`, sites === "", sites)
+  }
+  // Each guard has its case: a return path that leaves no fact (an unguarded
+  // `true`, an early return, a `||` that answers true untested, an
+  // `orReturn()` as a statement or inside a `return`, a recursive return that
+  // alone carries the bound), a callee that is public or exported or has
+  // `private` only in a comment, and a call through a function reference.
+  // Every access keeps its check.
+  for (const [name, fn, sites] of [
+    ["arr_bounds_exit_fact_broken", "Window.at", "index 36:14"],
+    ["arr_bounds_exit_fact_broken", "Window.third", "index 46:12"],
+    ["arr_bounds_exit_fact_broken", "pick", "index 54:12"],
+    ["arr_bounds_exit_fact_orreturn", "use", "call 21:13,overflow 22:10,index 22:10"],
+    ["arr_bounds_exit_fact_orreturn", "pick", "call 30:13,overflow 31:10,index 31:10"],
+    ["arr_bounds_exit_fact_public", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_public", "pick", "index 33:12"],
+    ["arr_bounds_exit_fact_recursive", "reach", "index 34:12"],
+    ["arr_bounds_exit_fact_refs", "Window.at", "index 23:14"],
+    ["arr_bounds_exit_fact_refs", "pick<inRange>", "index 33:12"],
+  ]) {
+    const found = unproven(name, fn)
+    check(`perf_bounds_exit_fact: \`${fn}\` in ${name} keeps its bounds check`, found === sites, found)
+  }
+
   // WP15 §4/§8: a `substring` bound the proof could not place in [0, s.length]
   // keeps JavaScript's clamp, and is reported once per bound -- so the one call
   // here, with neither end proven, warns twice and names each bound.
@@ -7177,7 +7221,7 @@ if (dealtHere("performance")) {
       return compile(stdImporter(source, path.join(out, "importer.ts")))
     }
     const direct = await compile(source)
-    if (!source.startsWith("std/") || !refusedForHandleExport(direct)) {
+    if (!source.startsWith("std/") || !refusedOnlyAsRoot(direct)) {
       return direct
     }
     fs.mkdirSync(out, { recursive: true })
@@ -7596,9 +7640,10 @@ if (dealtHere("stdPanics")) {
       return compile(stdImporter(module, path.join(out, "importer.ts")))
     }
     const direct = await compile(module)
-    // A module whose exports name a handle class cannot be the entry (NL2827);
-    // a program that imports its exports reports the module's own sites.
-    return refusedForHandleExport(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
+    // A module whose exports name a handle class (NL2827) or hold a
+    // function reference (NL2733) cannot be the entry; a program that imports its
+    // exports reports the module's own sites.
+    return refusedOnlyAsRoot(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
   })
   const unreported = []
   const reports = []
@@ -13033,8 +13078,9 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   const COVERAGE_REQUIRED = ["std/regex.ts", "std/collections.ts"]
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
-  // and its wasm32 twins and host module, which a native run never loads) raises it with its line.
-  const EXEMPT_LINES = 53
+  // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
+  // which run on std/gpu or stage what a runner draws) raises it with its line.
+  const EXEMPT_LINES = 60
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -15826,10 +15872,10 @@ if (dealtHere("netStartup")) {
   // installs a seccomp filter that answers EPERM to every `getrandom` but the
   // sizes `allowed` names (16 is the Map hash seed every one draws before
   // `main`), then execs it: each route must then answer through its own
-  // failure, and the program must exit 0, where a route that went back to
-  // `crypto.getRandomValues` exits 1. Exit status and the program's own stdout
-  // decide, never a tool's words. A route removed (put back to
-  // `getRandomValues`) fails the starved check; one that fails whatever the
+  // failure, and the program must exit 0, where a route that unwrapped the
+  // `Result` `crypto.getRandomValues` answers (`.expect`) panics. Exit status
+  // and the program's own stdout decide, never a tool's words. A route removed
+  // (its draw unwrapped) fails the starved check; one that fails whatever the
   // source does fails the first.
   const starvedPrograms = [
     {
@@ -21332,6 +21378,7 @@ if (dealtHere("runtimeChecks")) {
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
+        ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
         ["nomem", "an accept that answers -ENOMEM pauses accepting and backs off, and the set accepts again after it (NURING-28)"],
         ["bound", "a full one-ring set of 8 slots serves 50 clients and drops none (the accept bound)"],
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
@@ -28231,7 +28278,9 @@ if (dealtHere("cliChecks")) {
         'import { Secret, secret, wipe } from "nish:secret";\n' +
           "const make = (): Result<u8[], string> => {\n" +
           "  const out: u8[] = new Array<u8>(32);\n" +
-          "  crypto.getRandomValues(out);\n" +
+          "  if (crypto.getRandomValues(out).isErr()) {\n" +
+          '    return Err("no entropy");\n' +
+          "  }\n" +
           "  return Ok(out);\n" +
           "};\n" +
           "const use = (): Result<i32, string> => {\n" +
@@ -38812,7 +38861,7 @@ if (!only || "net_ring".includes(only)) {
     }
     // Answers false when it skipped. `mustRun` makes "rings refused" a
     // failure: the run it twins made rings on this kernel.
-    const ring = (name, sub, file, limit, count, mode, want, flags = [], suffix = "", mustRun = false) => {
+    const ring = (name, sub, file, limit, count, mode, want, flags = [], suffix = "", mustRun = false, env = {}) => {
       if (!(room >= limit)) {
         skip(`${name}: the hard descriptor limit here is ${hard.stdout.trim()}, under the ${limit} the check sets`)
         return false
@@ -38824,6 +38873,7 @@ if (!only || "net_ring".includes(only)) {
           : spawnSync(process.execPath, [client, b.exe, String(limit), String(count), mode], {
               encoding: "utf8",
               timeout: 180000,
+              env: { ...process.env, ...env },
             })
       if (!mustRun && r !== null && r.status === 2 && r.stdout.includes("rings refused: ")) {
         skip(`${name}: this kernel refuses io_uring (${r.stdout.trim().split("\n").pop()})`)
@@ -38844,6 +38894,22 @@ if (!only || "net_ring".includes(only)) {
       3000,
       "echo",
       "served 3000 connections with fewer than 64 descriptors\n"
+    )
+    // NET_LISTEN_RING_SPREAD (NURING-57): the same 3,000 connections through
+    // eight SO_REUSEPORT listeners of the port, each a queue the set accepts
+    // from, still in fewer than 64 descriptors.
+    ring(
+      "net_ring: a NET_LISTEN_RING_SPREAD listener accepts from its eight listeners and serves 3,000 connections with fewer than 64 descriptors (NURING-57)",
+      "net_ring_beyond_limit",
+      "echo.ts",
+      1024,
+      3000,
+      "echo",
+      "served 3000 connections with fewer than 64 descriptors\n",
+      [],
+      "",
+      false,
+      { NET_RING_SPREAD: "1" }
     )
     // The stats dump (runtime-net.c, NISH_URING_STATS): `echo.ts` again,
     // driven by a client written here, which reads the server's stderr. Once
@@ -46197,6 +46263,11 @@ if (selects("ci-scope", "ci.yml")) {
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
   }
+  // std/gfx and nish/page/gfx are the Metal row's own paths too: their
+  // sprites example draws there.
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs"].filter(
+    (f) => on([f]).lanes.gfx_macos !== true
+  )
   const ownPathWrong = Object.entries(ownPath).filter(
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
   )
@@ -46208,6 +46279,7 @@ if (selects("ci-scope", "ci.yml")) {
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
+      gfxOwn.length === 0 &&
       simdOnly.lanes.postgres === false &&
       simdOnly.lanes.gfx_macos === false &&
       ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
@@ -46217,7 +46289,7 @@ if (selects("ci-scope", "ci.yml")) {
       ciScope.otherPlatformRow("nish-cmp elision (aarch64-linux)") &&
       !ciScope.otherPlatformRow("bootstrap (x86_64-linux)") &&
       !ciScope.otherPlatformRow("nish-cmp (aarch64-linux)"),
-    JSON.stringify({ deferred, srcByReads, ownPathWrong, simdOnly })
+    JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, simdOnly })
   )
 
   const docsOnly = on(["docs/guide/index.md", "README.md"])
@@ -47115,6 +47187,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page.mjs",
         "runtime/runtime-wasm.c",
         "std/gpu/web.ts",
+        // tests/gfx/checks/game.js builds examples/gfx/sprites.ts on both
+        // backends: std/gfx and nish/page/gfx.
+        "tests/gfx/checks/game.js",
+        "examples/gfx/sprites.ts",
+        "std/gfx.ts",
+        "std/gfx.wasm32.ts",
+        "std/gfx/sprite.ts",
+        "runtime/page-gfx.mjs",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -47137,6 +47217,14 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page.mjs",
         "runtime/runtime-wasm.c",
         "std/gpu/web.ts",
+        // tests/gfx/checks/game.js builds examples/gfx/sprites.ts on both
+        // backends: std/gfx and nish/page/gfx.
+        "tests/gfx/checks/game.js",
+        "examples/gfx/sprites.ts",
+        "std/gfx.ts",
+        "std/gfx.wasm32.ts",
+        "std/gfx/sprite.ts",
+        "runtime/page-gfx.mjs",
       ],
     },
   }
@@ -52277,6 +52365,20 @@ if (!only || "range_export".includes(only) || only.startsWith("range_export") ||
     "range_export: `--target wasm32-unknown-unknown` leaves `Permute.swap` 2 bounds checks",
     target.checks === 2,
     `found ${target.checks}\n${target.stderr}`
+  )
+}
+// WP15 §2.4: an exit fact (#2223) never crosses a module. `inRange` in
+// `tests/link/range_exit_export/fits.ts` leaves `0 <= i < xs.length` on every
+// return that answers true, but it is exported and lives in another module, so
+// `pick` in `main.ts` takes nothing from it and keeps its check. Removing the
+// exported/own-module guards in `takesExitFacts` (src/ranges.ts) drops it to 0.
+if (!only || "range_exit_export".includes(only) || only.startsWith("range_exit_export")) {
+  const ir = path.join(buildDir, "link", "range_exit_export", "main.ll")
+  const got = fs.existsSync(ir) ? panicCount(fs.readFileSync(ir, "utf8"), "pick") : -1
+  check(
+    "link/range_exit_export: an exported callee in another module gives `pick` no exit fact, so it keeps 1 bounds check",
+    got === 1,
+    got === -1 ? `${ir} was not built` : `found ${got}`
   )
 }
 

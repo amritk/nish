@@ -172,6 +172,29 @@ const construct = (
   return object
 }
 
+/**
+ * The `Result` a builtin answers from a runtime status (`crypto.getRandomValues`):
+ * `Ok(value)` when `status` is 0, `Err(status)` otherwise. Both payloads are
+ * stored and the discriminant is the comparison, so the call is straight-line
+ * code with no branch; the arm the discriminant rules out is never read.
+ */
+export const emitStatusResult = (
+  emitter: Emitter,
+  type: i32,
+  value: string,
+  status: string,
+  site: Node
+): string => {
+  declareResultTypes(emitter, type)
+  const layout = resultLayoutOf(emitter, type)
+  const object = allocateResult(emitter, layout, site)
+  const ok = emitter.fn.emitValue(`icmp eq i32 ${status}, 0`)
+  storeSlot(emitter, layout, object, layout.okIndex, T_BOOL, ok)
+  storeSlot(emitter, layout, object, layout.valueIndex, layout.valueType, value)
+  storeSlot(emitter, layout, object, layout.errorIndex, layout.errorType, status)
+  return object
+}
+
 // ---- `Ok(...)` and `Err(...)` ---------------------------------------------
 
 /** True for the builtin `Ok(...)` / `Err(...)` rather than a user function of that name. */

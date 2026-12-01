@@ -73,6 +73,11 @@
  *    sends the next call back to the descriptor; and a byte that arrives on
  *    a client of the second ring alone, while the first ring is the one slept
  *    in, is still taken by the wait that follows (NURING-55).
+ *  - `listeners`: a set given a second listener (`nish_uring_add_listener`)
+ *    keeps accepts in flight on both, their counts adding up to the rings',
+ *    and accepts clients waiting on either. Its first ring's free slots are
+ *    all taken by the first listener's accepts, so the second's go to a
+ *    second ring. It holds at most UR_LISTENERS_MAX listeners (NURING-57).
  *  - `fallback`: io_uring refused or incomplete. A seccomp filter answers
  *    io_uring_setup with EPERM, ENOSYS or EINVAL, or io_uring_register with
  *    EPERM or EINVAL; the UR_SYS_SETUP and UR_SYS_REGISTER hooks answer
@@ -931,6 +936,79 @@ static int move(void) {
   nish_uring_destroy(s);
   for (int c = 0; c < 5; c++) close(fds[c]);
   close(l);
+  return 0;
+}
+
+/* A listener on a loopback port of its own, for `listeners`. */
+static int loopback_listener(struct sockaddr_in *a) {
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  memset(a, 0, sizeof *a);
+  a->sin_family = AF_INET;
+  a->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  socklen_t al = sizeof *a;
+  if (l < 0 || bind(l, (struct sockaddr *)a, sizeof *a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)a, &al) != 0)
+    return -1;
+  return l;
+}
+
+/* The accepts in flight on every ring of `s`. */
+static long accepts_in_flight(const struct nish_uring_set *s) {
+  long n = 0;
+  for (int i = 0; i < s->nrings; i++) n += s->rings[i]->accepting;
+  return n;
+}
+
+/* `listeners`: a set given a second listener keeps accepts in flight on
+ * both and takes clients from each. The two are on ports of their own, so
+ * the test chooses the queue a client waits in, where SO_REUSEPORT listeners
+ * of one port would leave that to the kernel's hash. The open puts its
+ * accepts on the first, and rings of 16 slots leave no room for the
+ * second's: the set must hand the job to a second ring, where the second
+ * listener gets accepts, rather than leave its clients waiting behind
+ * accepts on a listener no client reaches. A client of the second waits in
+ * the backlog for ever if it does not. Then the set holds at most
+ * UR_LISTENERS_MAX. */
+static int listeners(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct sockaddr_in a0, a1;
+  int l0 = loopback_listener(&a0), l1 = loopback_listener(&a1);
+  if (l0 < 0 || l1 < 0) return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {16, 2, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l0, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  if (nish_uring_add_listener(s, l1) != 0) return fail("a second listener was refused");
+  if (s->lin[0] == 0 || s->lin[1] == 0) return fail("a listener had no accept in flight");
+  if (s->nrings != 2 || s->acceptor != 1) return fail("the second listener's accepts did not move to a second ring");
+  int fds[6], ring, slot, on[2] = {0, 0};
+  for (int c = 0; c < 6; c++) {
+    if (move_accept(s, c, c % 2 ? &a1 : &a0, &fds[c], &ring, &slot) != 0) return 1;
+    if (s->lin[0] + s->lin[1] != (uint32_t)accepts_in_flight(s)) return fail("the listeners' accepts do not add up");
+    on[ring]++;
+  }
+  if (s->stats.live != 6) return fail("the set does not hold the six clients");
+  printf("clients accepted: %d on ring 0, %d on ring 1\n", on[0], on[1]);
+  int extra[UR_LISTENERS_MAX];
+  int n = 0;
+  for (; n < UR_LISTENERS_MAX; n++) {
+    struct sockaddr_in ax;
+    extra[n] = loopback_listener(&ax);
+    if (extra[n] < 0) return fail("listener");
+    if (nish_uring_add_listener(s, extra[n]) != 0) break;
+  }
+  if (n != UR_LISTENERS_MAX - 2 || s->nlisteners != UR_LISTENERS_MAX) return fail("the set did not hold exactly UR_LISTENERS_MAX listeners");
+  nish_uring_destroy(s);
+  for (int i = 0; i <= n && i < UR_LISTENERS_MAX; i++) close(extra[i]);
+  for (int c = 0; c < 6; c++) close(fds[c]);
+  close(l0);
+  close(l1);
   return 0;
 }
 
@@ -2081,6 +2159,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "nomem") == 0) return nomem();
   if (strcmp(argv[1], "shutclose") == 0) return shutclose();
   if (strcmp(argv[1], "closesend") == 0) return closesend();
+  if (strcmp(argv[1], "listeners") == 0) return listeners();
   if (strcmp(argv[1], "direct") == 0) return direct();
   if (strcmp(argv[1], "direct_rings") == 0) return direct_rings();
   if (strcmp(argv[1], "coalesce") == 0) return coalesce();

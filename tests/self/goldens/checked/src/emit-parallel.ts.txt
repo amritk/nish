@@ -712,7 +712,7 @@ function emitScopeJoins(emitter: Emitter, minLoops: i32, arenas: boolean): void 
 function closeBlockScopes(emitter: Emitter, count: i32): void -> @closeBlockScopes [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: IRBlock.terminated IRFunction.currentBlock closeScope nish_panic_index nish_panic_overflow
+  calls: IRBlock.terminated IRFunction.currentBlock closeScope nish_panic_index
   pointer emitter: size=432 writesThrough=true captured=false passedTo=closeScope#0
   stackSites=0 stackLocals=0
   callee -8:8 IRBlock.terminated -> @IRBlock.terminated
