@@ -27816,6 +27816,18 @@ const DECLARED = [
     changelog: S13_ROUTE_SEAL,
     why: "a negative test new with this change: new RouteHandle takes the RouteSeal only std/net/router.ts can make, so a program that builds one with the reference's two arguments, router and id, is refused, where the reference compiles it",
   },
+  {
+    program: "tests/link/deny_panics_async/main.ts",
+    file: "exit",
+    changelog: "count the runtime's environment exits as panic sites",
+    why: "a negative test new with this change: a descriptor wait's poller create and wait failures exit, so an await of readable is an async-poller and async-wait panic site and --deny-panics refuses it, where the reference compiles it",
+  },
+  {
+    program: "tests/link/deny_panics_thread_stack/main.ts",
+    file: "exit",
+    changelog: "count the runtime's environment exits as panic sites",
+    why: "a negative test new with this change: a sized scope's join exits when a thread cannot get its stack, so scopeWithStack is a thread-stack panic site and --deny-panics refuses it, where the reference compiles it",
+  },
 ]
 
 /**
