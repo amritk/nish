@@ -3858,9 +3858,12 @@ const isFailureTypeName = (name: string): boolean =>
 
 /**
  * Whether `node` names a WP67 type or `FailureCode`'s value, writes
- * `new Error` or a `Failure.*` call, or calls a method named `wrap`,
- * `wrapPublic` or `context`. An enum member's own name is not a use: an
- * `Error` member, as `NodeKind.Error` is, names no type.
+ * `new Error` or a `Failure.*` call, or calls a method named `wrap` or
+ * `wrapPublic` with two arguments or `context` with one or two, the counts
+ * those methods take. An enum member's own name is not a use: an `Error`
+ * member, as `NodeKind.Error` is, names no type. Neither is a call of a
+ * user's one-argument `wrap`, so a program that names no WP67 type and calls
+ * `e.wrap(code)` gets an unknown-method error rather than NL2836.
  */
 const usesFailure = (node: Node): boolean => {
   if (node.kind === NodeKind.EnumMember) {
@@ -3869,14 +3872,15 @@ const usesFailure = (node: Node): boolean => {
   if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && isFailureTypeName(node.text)) {
     return true
   }
-  if (
-    node.kind === NodeKind.Call &&
-    node.children[0].kind === NodeKind.Member &&
-    (node.children[0].text === "wrap" ||
-      node.children[0].text === "wrapPublic" ||
-      node.children[0].text === "context")
-  ) {
-    return true
+  if (node.kind === NodeKind.Call && node.children[0].kind === NodeKind.Member) {
+    const name = node.children[0].text
+    const count = node.children[1].children.length
+    if ((name === "wrap" || name === "wrapPublic") && count === 2) {
+      return true
+    }
+    if (name === "context" && (count === 1 || count === 2)) {
+      return true
+    }
   }
   for (const child of node.children) {
     if (usesFailure(child)) {
