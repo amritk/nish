@@ -26,6 +26,12 @@
  * `Error` is the platform's, `new Error` is the native constructor, and
  * `runtime/nish.mjs` defines `Failure` as its subclass, so nothing here runs
  * there.
+ *
+ * Its public surface is documented where a program sees it, in
+ * `runtime/nish.d.ts`, so the reference has no page for this module.
+ *
+ * @module
+ * @internal
  */
 
 /**
