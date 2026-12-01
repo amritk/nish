@@ -1,9 +1,10 @@
 // The TLS 1.3 side of httparena_entry's client: a `TlsRecordClient` over a
 // connected, non-blocking socket, offering `http/1.1` as validate.sh's
-// `curl --http1.1` and `openssl s_client -alpn http/1.1` do. It accepts the
-// server only when the chain it sends is exactly the RSA-2048 certificate the
-// test handed the entry, signed for with `rsa_pss_rsae_sha256` under that
-// certificate's key, and keeps what it saw for the driver to check.
+// `curl --http1.1` and `openssl s_client -alpn http/1.1` do, or `h2` as its
+// `curl --http2` and h2load do. It accepts the server only when the chain it
+// sends is exactly the RSA-2048 certificate the test handed the entry, signed
+// for with `rsa_pss_rsae_sha256` under that certificate's key, and keeps what
+// it saw for the driver to check.
 import { netRead, netWrite, pollWait } from "nish:net";
 import { RSA_HASH_SHA256, RsaPublicKey, rsaParsePublicKey, rsaVerifyPss } from "nish/crypto/rsa";
 import { RSA_PSS_SHA256_SALT_SIZE } from "nish/crypto/rsa-sign";
@@ -27,7 +28,7 @@ const bytes32 = (seed: i32): u8[] => {
   return out;
 };
 
-/** A TLS 1.3 client on socket `fd`, whose readiness `loop` reports; every wait is five seconds at most. */
+/** A TLS 1.3 client on socket `fd`, offering `alpn`, whose readiness `loop` reports; every wait is five seconds at most. */
 export class TlsPipe {
   fd: i32;
   loop: i32;
@@ -42,13 +43,13 @@ export class TlsPipe {
   /** The signature verified under the certificate's key. */
   signed: boolean = false;
 
-  constructor(fd: i32, loop: i32, seed: i32) {
+  constructor(fd: i32, loop: i32, seed: i32, alpn: string) {
     this.fd = fd;
     this.loop = loop;
     this.buf = new Array<u8>(16384);
     this.ready = new Array<i32>(2);
     this.plain = [];
-    const config = new TlsClientConfig("localhost", ["http/1.1"]);
+    const config = new TlsClientConfig("localhost", [alpn]);
     this.conn = new TlsRecordClient(new TlsClient(config, bytes32(seed), bytes32(seed + 1), bytes32(seed + 2)));
   }
 

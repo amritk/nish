@@ -132,11 +132,11 @@ and its §4 stage.
 | | `json-comp` | `/json/{count}?m=` from the dataset, gzip or br per request, scored on size² | `JsonWriter`; gzip through `nish/net/http-compress` at `DEFLATE_FAST`, the level [WP73](wp73-brotli.md#1-measured-first-s1) S1 measured best | br (#2006): WP73 S1 measured no gain over gzip (no-go) |
 | | `json-tls` | the same JSON over HTTP/1.1 on TLS, port 8081 | entered in S2a: the façade's `listenHttp1Tls`, TLS 1.3 only, RSA-PSS with the mounted RSA-2048 pair, offering only `http/1.1` | — |
 | | `8gbit` | `POST /echo`, 10 KB over HTTP/1.1 on TLS at 50,000 req/s, scored on cost | entered in S2a: the same listener; the body, `Content-Length` or chunked, held whole up to 256 KiB and sent back | — |
-| HTTP/2 | `baseline-h2` | `GET /baseline2` over TLS, port 8443, 100 streams | `listenHttp2Tls` | RSA |
+| HTTP/2 | `baseline-h2` | `GET /baseline2` over TLS, port 8443, 100 streams | entered in S2f: the façade's `listenHttp2Tls`, TLS 1.3 only, RSA-PSS with the mounted RSA-2048 pair, offering only `h2`, 100 streams a connection | — |
 | | `static-h2` | 20 files from `/data/static/`, br or gzip when offered | `nish/net/static` with `.br`/`.gz` siblings ([WP43](wp43-http-app-layer.md) stage 3) | RSA |
 | | `baseline-h2c` | `/baseline2` over h2c, port 8082 | `listenH2c` | — |
 | | `json-h2c` | `/json/{count}` over h2c | `listenH2c`, `JsonWriter` | — |
-| HTTP/3 | `baseline-h3` | `/baseline2` over QUIC, port 8443 | `listenHttp3` | RSA |
+| HTTP/3 | `baseline-h3` | `/baseline2` over QUIC, port 8443 | entered in S2f: the façade's `listenHttp3` on a UDP socket each worker binds with `SO_REUSEPORT`, the same pair, offering only `h3`, 100 streams a connection | — |
 | | `static-h3` | the 20 files over QUIC | `nish/net/static` | RSA |
 | gRPC | `unary-grpc` | `BenchmarkService/GetSum` over h2c on port 8080, beside HTTP/1.1 | `nish/net/grpc` ([WP72](wp72-grpc.md)) | WP39 G7's h2c by preface (#2012) |
 | | `unary-grpc-tls` | the same over TLS, port 8443 | `nish/net/grpc` | RSA |

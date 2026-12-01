@@ -20,7 +20,7 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | File | What it is |
 | --- | --- |
 | `main.ts` | The entry point: it reads the CMD's arguments and calls `arenaMain`. |
-| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082 and HTTP/1.1 over TLS 1.3 on 8081 (with the mounted `/certs` pair; off when they are missing), and a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, one prefork worker a core. |
+| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), and a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, one prefork worker a core. |
 | `db.ts` | The `/async-db` query, over `nish/net/postgres`, its pool sized from `DATABASE_MAX_CONN`. |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
 | `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18. |
@@ -40,6 +40,14 @@ that the server chose `http/1.1` and an AEAD suite, sent exactly that
 certificate and signed with `rsa_pss_rsae_sha256` under its key, and then
 `/json/:count` and byte-exact `POST /echo` answers for chunked 10 KB and
 100 KB bodies, a 1 KB `Content-Length` body and an empty one.
+On 8443, under the same RSA-2048 leaf, it checks that HTTP/2 over TLS settles
+on ALPN `h2` with that certificate and an RSA signature and answers
+`/baseline2?a=19&b=23` with 200 `42`. It also checks that an HTTP/1.1 answer
+on the cleartext port carries `alt-svc` naming 8443's port, and that a QUIC
+client offering `h3` is sent exactly that certificate, verifies the server's
+CertificateVerify under its key and gets `/baseline2` with random operands
+back as 200 and their sum. Started with no
+certificate, the server listens for neither and advertises no HTTP/3.
 On 8080's `/ws` it checks the upgrade's 101 and `Sec-WebSocket-Accept` for
 RFC 6455's sample key, a text echo, 256 bytes echoed as binary, 16 messages
 sent in one write and echoed in order, a 40,000-byte message echoed in frames
@@ -49,6 +57,15 @@ upgrade asking for version 8 answered 426 naming 13, and a `GET /ws` with no
 upgrade answered 400 on a connection that then answers its next request.
 An upgrade the full output cannot take yet is retried 1 ms later, not
 answered; no test fills the output to reach that path.
+
+HTTP/3 listens on 8443's UDP port through a socket each worker binds with
+`SO_REUSEPORT`, so the kernel picks a connection's worker by its address
+hash; prefork's steered UDP listener serves only the main port. With the
+`/certs` pair mounted, `nish/net/http-server` adds the field line
+`alt-svc: h3=":8443"; ma=86400` and its CRLF, 31 bytes, to every HTTP/1.1
+answer, cleartext 8080's and TLS 8081's alike, and to every HTTP/2-over-TLS
+answer on 8443. Only h2c on 8082 and HTTP/3 answers go without it. With no
+pair, no answer carries it.
 
 The server listens with `tcpListenFlags` flag 0 for nodelay only, on the poll
 loop, not io_uring (flag 8): WP71 S3's rings lost to it on CPU per request

@@ -32,10 +32,11 @@ COPY main.ts server.ts db.ts ./
 # strict: the image has a release from install.sh and no scripts/nish-compiler.sh, so it passes the flag itself
 RUN nish --allow-panics main.ts --link entry --profile speed
 
-EXPOSE 8080 8081 8082
+EXPOSE 8080 8081 8082 8443 8443/udp
 
 # HTTP/1.1 on 8080, h2c on 8082, every interface, HTTP/1.1 slots sized for
 # connections-1m's million (slots 0), one worker a core, the mounted dataset,
-# and HTTP/1.1 over TLS on 8081 with the pair HttpArena mounts at /certs. That
-# mount is there only for a TLS profile; without it the entry serves no TLS.
-CMD ["./entry", "8080", "8082", "0.0.0.0", "0", "0", "/data/dataset.json", "8081", "/certs/server.crt", "/certs/server.key"]
+# HTTP/1.1 over TLS on 8081, and HTTP/2 over TLS and HTTP/3 on 8443, with the
+# pair HttpArena mounts at /certs. That mount is there only for a TLS profile;
+# without it the entry serves no TLS and no HTTP/3.
+CMD ["./entry", "8080", "8082", "0.0.0.0", "0", "0", "/data/dataset.json", "8081", "/certs/server.crt", "/certs/server.key", "8443"]
