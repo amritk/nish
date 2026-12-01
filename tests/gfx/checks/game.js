@@ -564,8 +564,6 @@ const boundsChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   }
 }
 
-/** WP89 S8: `runGfxChecks` calls this with tests/run.js's helpers. */
-// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 // nish/page/gfx's own bounds on what the module and the browser hand it:
 // the frame's runs, the input ring, the touch ids and the pads, each over
 // a stand-in ring, canvas and navigator.
@@ -671,6 +669,7 @@ const pageBoundsChecks = (check) => {
   )
 }
 
+/** WP89 S8: `runGfxChecks` calls this with tests/run.js's helpers. */
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   clockChecks(helpers)
