@@ -20,7 +20,7 @@ cd "$HTTPARENA" && scripts/validate.sh nish
 | File | What it is |
 | --- | --- |
 | `main.ts` | The entry point: it reads the CMD's arguments and calls `arenaMain`. |
-| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082 and HTTP/1.1 over TLS 1.3 on 8081 (with the mounted `/certs` pair; off when they are missing), and a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, one prefork worker a core. |
+| `server.ts` | The routes, over `nish/net/http-server` on 8080, h2c on 8082, HTTP/1.1 over TLS 1.3 on 8081, and HTTP/2 over TLS 1.3 and HTTP/3 on 8443 (with the mounted `/certs` pair; all three off when they are missing), and a WebSocket echo on 8080's `/ws` through the façade's `acceptWebSocket`, one prefork worker a core. |
 | `db.ts` | The `/async-db` query, over `nish/net/postgres`, its pool sized from `DATABASE_MAX_CONN`. |
 | `meta.json` | The profiles HttpArena runs and the entry's completeness axes. |
 | `nish.dockerfile` | The image: a released compiler from `install.sh` and LLVM 18. |
@@ -49,6 +49,13 @@ upgrade asking for version 8 answered 426 naming 13, and a `GET /ws` with no
 upgrade answered 400 on a connection that then answers its next request.
 An upgrade the full output cannot take yet is retried 1 ms later, not
 answered; no test fills the output to reach that path.
+
+HTTP/3 listens on 8443's UDP port through a socket each worker binds with
+`SO_REUSEPORT`, so the kernel picks a connection's worker by its address
+hash; prefork's steered UDP listener serves only the main port. With the
+`/certs` pair mounted, every HTTP/1.1 and HTTP/2-over-TLS answer carries
+`alt-svc: h3=":8443"; ma=86400`, which `nish/net/http-server` adds once an
+HTTP/3 listener is up.
 
 The server listens with `tcpListenFlags` flag 0 for nodelay only, on the poll
 loop, not io_uring (flag 8): WP71 S3's rings lost to it on CPU per request
