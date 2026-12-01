@@ -105,6 +105,23 @@ PASS  the HTTP/3 handshake on the secure port's UDP completes
 PASS  the server's QUIC Certificate is exactly the RSA-2048 certificate
 PASS  and its RSA-PSS signature verifies under that key
 PASS  HTTP/3 /baseline2 answers 200 and the sum
+PASS  HTTP/2 over TLS /static/reset.css answers :status 200
+PASS  as text/css
+PASS  with no coding when none is offered
+PASS  and the file's exact bytes
+PASS  offered gzip, it is gzip
+PASS  still text/css
+PASS  whose inflation is the file
+PASS  offered br and gzip, it is br
+PASS  the br sibling's bytes
+PASS  /static/app.js is text/javascript
+PASS  /static/manifest.json is application/json
+PASS  /static/nonexistent.txt answers 404
+PASS  a .. path out of the static root answers 404
+PASS  HTTP/3 /static/reset.css offered br answers 200
+PASS  as br
+PASS  as text/css
+PASS  the br sibling's bytes
 PASS  GET /ws with a WebSocket key answers 101
 PASS  upgrading to websocket
 PASS  with the key's Sec-WebSocket-Accept
@@ -166,4 +183,4 @@ PASS  and h2c the 64 asked
 PASS  and it exits 0
 no listener: the port and the h2c port are both -1
 PASS  with both ports -1 the entry exits 1
-httparena entry: 164 passed, 0 failed, 0 skipped
+httparena entry: 181 passed, 0 failed, 0 skipped

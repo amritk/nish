@@ -63955,6 +63955,793 @@ function preforkRun<u8[], preforkDiscard>(args: string[], config: PreforkConfig,
   callee +123:9 PreforkSupervisor.restart -> @nish.PreforkSupervisor.restart
   callee +127:3 PreforkSupervisor.stop -> @nish.PreforkSupervisor.stop
   callee +128:3 PreforkSupervisor.closeListeners -> @nish.PreforkSupervisor.closeListeners
+module std/net/static.ts [package nish]
+import realpathSync from "nish:fs" -> builtin realpathSync
+import statMtimeSync from "nish:fs" -> builtin statMtimeSync
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
+import HANDLER_REFUSED from "nish/net/handler" -> const HANDLER_REFUSED
+import HANDLER_SENT from "nish/net/handler" -> const HANDLER_SENT
+import HttpHandler from "nish/net/handler" -> struct HttpHandler
+import HttpRequest from "nish/net/handler" -> struct HttpRequest
+import HTTP_DATE_SIZE from "nish/net/http-fields" -> const HTTP_DATE_SIZE
+import httpDateWrite from "nish/net/http-fields" -> function @nish.httpDateWrite
+import httpFieldBytes from "nish/net/http-fields" -> function @nish.httpFieldBytes
+import HttpServer from "nish/net/http-server" -> struct HttpServer
+import HttpServerRequest from "nish/net/http-server" -> struct HttpServerRequest
+import tryPercentDecode from "nish/net/url" -> function @nish.tryPercentDecode
+const STATIC_NOT_FOUND: i32 = -30 [exported]
+const STATIC_IDENTITY: i32 = 0
+const STATIC_BR: i32 = 1
+const STATIC_GZIP: i32 = 2
+const STATIC_MAX_FILE: i64 = 2147483647
+const STATIC_CHUNK: i32 = 65536
+const STATIC_MAX_ENTRIES: i32 = 4096
+const STATIC_MAX_PATH: i32 = 4096
+const STATIC_TYPES: string = "html text/html; charset=utf-8|htm text/html; charset=utf-8|css text/css; charset=utf-8|js text/javascript; charset=utf-8|mjs text/javascript; charset=utf-8|json application/json|map application/json|svg image/svg+xml|webp image/webp|woff2 font/woff2|woff font/woff|png image/png|jpg image/jpeg|jpeg image/jpeg|gif image/gif|ico image/x-icon|avif image/avif|txt text/plain; charset=utf-8|wasm application/wasm|xml application/xml|pdf application/pdf|mp4 video/mp4|"
+const STATIC_MONTHS: string = "JanFebMarAprMayJunJulAugSepOctNovDec"
+struct StaticLimits (class) size=16 align=4 exported
+  field maxEntries: i32 index=0 offset=0 initialized
+  field maxCachedBytes: i32 index=1 offset=4 initialized
+  field maxPath: i32 index=2 offset=8 initialized
+  field precompressed: boolean index=3 offset=12 initialized
+  field index: boolean index=4 offset=13 initialized
+struct StaticFiles (class) size=216 align=8 exported
+  field root: string index=0 offset=0
+  field under: string index=1 offset=8
+  field limits: StaticLimits index=2 offset=16
+  field refused: boolean index=3 offset=24 initialized
+  field status: i32 index=4 offset=28 initialized
+  field path: u8[] index=5 offset=32
+  field pathLength: i32 index=6 offset=40 initialized
+  field etagLength: i32 index=7 offset=44 initialized
+  field etag: u8[] index=8 offset=48
+  field chunk: u8[] index=9 offset=56
+  field fd: i32 index=10 offset=64 initialized
+  field coding: i32 index=11 offset=68 initialized
+  field size: i64 index=12 offset=72 initialized
+  field mtime: f64 index=13 offset=80 initialized
+  field from: i64 index=14 offset=88 initialized
+  field to: i64 index=15 offset=96 initialized
+  field slot: i32 index=16 offset=104 initialized
+  field qBr: i32 index=17 offset=108 initialized
+  field qGzip: i32 index=18 offset=112 initialized
+  field qIdentity: i32 index=19 offset=116 initialized
+  field acceptStart: i32 index=20 offset=120 initialized
+  field acceptEnd: i32 index=21 offset=124 initialized
+  field noneMatchStart: i32 index=22 offset=128 initialized
+  field noneMatchEnd: i32 index=23 offset=132 initialized
+  field sinceStart: i32 index=24 offset=136 initialized
+  field sinceEnd: i32 index=25 offset=140 initialized
+  field rangeStart: i32 index=26 offset=144 initialized
+  field rangeEnd: i32 index=27 offset=148 initialized
+  field ifRangeStart: i32 index=28 offset=152 initialized
+  field ifRangeEnd: i32 index=29 offset=156 initialized
+  field keys: u8[][] index=30 offset=160
+  field keyLength: i32[] index=31 offset=168
+  field keyCoding: i32[] index=32 offset=176
+  field bytes: u8[][] index=33 offset=184
+  field sizes: i64[] index=34 offset=192
+  field mtimes: f64[] index=35 offset=200
+  field hand: i32 index=36 offset=208 initialized
+  constructor -> @nish.StaticFiles.constructor
+  method serve -> @nish.StaticFiles.serve
+  method serveHandler -> @nish.StaticFiles.serveHandler
+  method tryServeHandler -> @nish.StaticFiles.tryServeHandler
+  method staticRequest -> @nish.StaticFiles.staticRequest
+  method staticPlan -> @nish.StaticFiles.staticPlan
+  method staticResolve -> @nish.StaticFiles.staticResolve
+  method staticAccept -> @nish.StaticFiles.staticAccept
+  method staticSecond -> @nish.StaticFiles.staticSecond
+  method staticTag -> @nish.StaticFiles.staticTag
+  method staticSameTag -> @nish.StaticFiles.staticSameTag
+  method staticNoneMatch -> @nish.StaticFiles.staticNoneMatch
+  method staticIfRange -> @nish.StaticFiles.staticIfRange
+  method staticRange -> @nish.StaticFiles.staticRange
+  method staticLoad -> @nish.StaticFiles.staticLoad
+  method staticFill -> @nish.StaticFiles.staticFill
+  method staticClose -> @nish.StaticFiles.staticClose
+  method staticBodyLength -> @nish.StaticFiles.staticBodyLength
+  method staticFields -> @nish.StaticFiles.staticFields
+function staticLower(b: i32): i32 -> @nish.staticLower
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: b
+  stackSites=0 stackLocals=0
+function staticAdd(a: i32, b: i32): i32 -> @nish.staticAdd
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function staticSub(a: i32, b: i32): i32 -> @nish.staticSub
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function staticValue(r: HttpRequest, i: i32, start: boolean): Result<i32, string> -> @nish.staticValue
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: i
+  calls: nish.HttpRequest.tryValueEnd nish.HttpRequest.tryValueStart nish_alloc_struct
+  pointer r: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.tryValueStart#0 nish.HttpRequest.tryValueEnd#0
+  stackSites=0 stackLocals=0
+  callee +0:18 HttpRequest.tryValueStart -> @nish.HttpRequest.tryValueStart
+  callee +0:39 HttpRequest.tryValueEnd -> @nish.HttpRequest.tryValueEnd
+function staticByte(b: u8[], i: i32): i32 -> @nish.staticByte
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function staticAdd64(a: i64, b: i64): i64 -> @nish.staticAdd64
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 sum: u64 (const)
+  local +1:9 top: u64 (const)
+function staticSub64(a: i64, b: i64): i64 -> @nish.staticSub64
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function staticPut(out: u8[], i: i32, v: i32): i32 -> @nish.staticPut
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: i
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function staticBytes(n: i32): u8[] -> @nish.staticBytes
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: n
+  calls: nish_array_grow
+  stackSites=0 stackLocals=0
+  local +0:9 size: i32 (let)
+  local +6:9 out: u8[] (const)
+  local +7:12 i: i32 (let)
+function staticCap(size: i32): i32 -> @nish.staticCap
+  facts: effect=none willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.staticAdd
+  stackSites=0 stackLocals=0
+  local +0:7 cap: i32 (let)
+  callee +2:11 staticAdd -> @nish.staticAdd
+function staticReadAll(fd: i32, into: u8[], size: i32): boolean -> @nish.staticReadAll
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:20
+  calls: nish.staticAdd nish_file_read_at nish_panic_slice
+  pointer into: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -9:7 got: i32 (let)
+  local -5:11 at: i32 (const)
+  local -4:11 pos: i64 (const)
+  local +0:11 n: i32 (const)
+  callee +4:11 staticAdd -> @nish.staticAdd
+function staticChar(s: string, i: i32): i32 -> @nish.staticChar
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function staticContentType(name: string): string -> @nish.staticContentType [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: name
+  calls: nish.staticAdd nish.staticChar nish.staticLower nish_str_index_of nish_str_index_of_from nish_str_new
+  stackSites=0 stackLocals=0
+  local +0:7 dot: i32 (let)
+  local +1:12 k: i32 (let)
+  local +2:11 c: i32 (const)
+  local +13:9 length: i32 (const)
+  local +14:7 at: i32 (let)
+  local +16:9 k: i32 (let)
+  callee +21:7 staticChar -> @nish.staticChar
+  callee +21:32 staticAdd -> @nish.staticAdd
+  callee +22:9 staticLower -> @nish.staticLower
+  callee +22:21 staticChar -> @nish.staticChar
+  callee +22:38 staticAdd -> @nish.staticAdd
+  callee +22:53 staticAdd -> @nish.staticAdd
+  local +26:11 space: i32 (const)
+  local +27:11 bar: i32 (const)
+  callee +31:35 staticAdd -> @nish.staticAdd
+  callee +32:37 staticAdd -> @nish.staticAdd
+  callee +34:10 staticAdd -> @nish.staticAdd
+function staticIs(bytes: u8[], start: i32, end: i32, text: string): boolean -> @nish.staticIs
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: end start
+  calls: nish.staticAdd nish.staticByte nish.staticLower nish.staticSub
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0
+  stackSites=0 stackLocals=0
+  local +0:9 size: i32 (const)
+  callee +1:7 staticSub -> @nish.staticSub
+  local +4:12 k: i32 (let)
+  local +5:11 b: i32 (const)
+  callee +5:20 staticByte -> @nish.staticByte
+  callee +5:38 staticAdd -> @nish.staticAdd
+  callee +6:18 staticLower -> @nish.staticLower
+  callee +6:37 staticLower -> @nish.staticLower
+function staticSpace(b: i32): boolean -> @nish.staticSpace
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function staticDigits(out: u8[], at: i32, v: i64, radix: i64): i32 -> @nish.staticDigits
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at v
+  calls: nish.staticAdd
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -18:9 hex: boolean (const)
+  local -17:7 digits: i32 (let)
+  local -16:7 rest: i64 (let)
+  callee -10:17 staticAdd -> @nish.staticAdd
+  local -7:7 x: i64 (let)
+  local -6:12 k: i32 (let)
+  local -5:11 d: i32 (const)
+  local -2:11 i: i32 (const)
+  callee -2:20 staticAdd -> @nish.staticAdd
+  callee +4:10 staticAdd -> @nish.staticAdd
+function staticTwo(b: u8[], at: i32): i32 -> @nish.staticTwo
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  calls: nish.staticAdd nish.staticByte
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0 nish.staticByte#0
+  stackSites=0 stackLocals=0
+  local +0:9 hi: i32 (const)
+  callee +0:19 staticByte -> @nish.staticByte
+  local +1:9 lo: i32 (const)
+  callee +1:19 staticByte -> @nish.staticByte
+  callee +1:33 staticAdd -> @nish.staticAdd
+  local +5:9 ten: i32 (const)
+function staticDate(b: u8[], start: i32, end: i32): i64 -> @nish.staticDate
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: end start
+  calls: nish.staticAdd nish.staticByte nish.staticChar nish.staticIs nish.staticSub nish.staticTwo
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0 nish.staticByte#0 nish.staticByte#0 nish.staticByte#0 nish.staticByte#0 nish.staticTwo#0 nish.staticTwo#0 nish.staticTwo#0 nish.staticTwo#0 nish.staticTwo#0 nish.staticTwo#0 nish.staticIs#0 nish.staticByte#0 nish.staticByte#0 nish.staticByte#0 nish.staticByte#0 nish.staticByte#0
+  stackSites=0 stackLocals=0
+  callee +0:5 staticSub -> @nish.staticSub
+  callee +1:5 staticByte -> @nish.staticByte
+  callee +1:19 staticAdd -> @nish.staticAdd
+  callee +2:5 staticByte -> @nish.staticByte
+  callee +2:19 staticAdd -> @nish.staticAdd
+  local +6:9 at: i32 (const)
+  callee +6:19 staticAdd -> @nish.staticAdd
+  local +7:9 m0: i32 (const)
+  callee +7:19 staticByte -> @nish.staticByte
+  callee +7:33 staticAdd -> @nish.staticAdd
+  local +8:9 m1: i32 (const)
+  callee +8:19 staticByte -> @nish.staticByte
+  callee +8:33 staticAdd -> @nish.staticAdd
+  local +9:9 m2: i32 (const)
+  callee +9:19 staticByte -> @nish.staticByte
+  callee +9:33 staticAdd -> @nish.staticAdd
+  local +10:9 day: i32 (const)
+  callee +10:20 staticTwo -> @nish.staticTwo
+  local +11:7 month: i32 (let)
+  local +12:12 m: i32 (let)
+  callee +14:14 staticChar -> @nish.staticChar
+  callee +15:14 staticChar -> @nish.staticChar
+  callee +16:14 staticChar -> @nish.staticChar
+  local +21:9 century: i32 (const)
+  callee +21:24 staticTwo -> @nish.staticTwo
+  callee +21:37 staticAdd -> @nish.staticAdd
+  local +22:9 years: i32 (const)
+  callee +22:22 staticTwo -> @nish.staticTwo
+  callee +22:35 staticAdd -> @nish.staticAdd
+  local +23:9 hour: i32 (const)
+  callee +23:21 staticTwo -> @nish.staticTwo
+  callee +23:34 staticAdd -> @nish.staticAdd
+  local +24:9 minute: i32 (const)
+  callee +24:23 staticTwo -> @nish.staticTwo
+  callee +24:36 staticAdd -> @nish.staticAdd
+  local +25:9 second: i32 (const)
+  callee +25:23 staticTwo -> @nish.staticTwo
+  callee +25:36 staticAdd -> @nish.staticAdd
+  callee +41:6 staticIs -> @nish.staticIs
+  callee +41:18 staticAdd -> @nish.staticAdd
+  callee +41:37 staticAdd -> @nish.staticAdd
+  callee +42:5 staticByte -> @nish.staticByte
+  callee +42:19 staticAdd -> @nish.staticAdd
+  callee +43:5 staticByte -> @nish.staticByte
+  callee +43:19 staticAdd -> @nish.staticAdd
+  callee +44:5 staticByte -> @nish.staticByte
+  callee +44:19 staticAdd -> @nish.staticAdd
+  callee +45:5 staticByte -> @nish.staticByte
+  callee +45:19 staticAdd -> @nish.staticAdd
+  callee +46:5 staticByte -> @nish.staticByte
+  callee +46:19 staticAdd -> @nish.staticAdd
+  local +76:7 year: i32 (let)
+  local +77:7 mp: i32 (let)
+  local +86:9 y: i32 (const)
+  local +87:9 shiftedYear: i32 (const)
+  callee +87:28 staticAdd -> @nish.staticAdd
+  local +91:9 dayOfYear: i32 (const)
+  local +92:9 leaps: i32 (const)
+  callee +92:22 staticAdd -> @nish.staticAdd
+  callee +92:32 staticSub -> @nish.staticSub
+  local +93:9 yearDays: i32 (const)
+  local +94:9 days: i32 (const)
+  callee +94:21 staticSub -> @nish.staticSub
+  callee +94:31 staticAdd -> @nish.staticAdd
+  callee +94:41 staticAdd -> @nish.staticAdd
+  local +99:9 shiftedDays: i32 (const)
+  callee +99:28 staticAdd -> @nish.staticAdd
+function staticNumber(b: u8[], start: i32, end: i32): i64 -> @nish.staticNumber
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: end start
+  calls: nish.staticSub
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:36 staticSub -> @nish.staticSub
+  local +5:7 n: u64 (let)
+  local +6:12 k: i32 (let)
+  local +7:11 d: i32 (const)
+function staticQ(b: u8[], start: i32, end: i32): i32 -> @nish.staticQ
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: end start
+  calls: nish.staticAdd nish.staticByte nish.staticSub
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0 nish.staticByte#0
+  stackSites=0 stackLocals=0
+  callee +0:23 staticSub -> @nish.staticSub
+  local +3:9 first: i32 (const)
+  callee +3:22 staticByte -> @nish.staticByte
+  local +7:9 whole: i32 (const)
+  callee +8:7 staticSub -> @nish.staticSub
+  callee +11:7 staticByte -> @nish.staticByte
+  callee +11:21 staticAdd -> @nish.staticAdd
+  local +14:7 q: i32 (let)
+  local +15:7 scale: i32 (let)
+  local +16:12 k: i32 (let)
+  callee +16:21 staticAdd -> @nish.staticAdd
+  local +17:11 d: i32 (const)
+function staticCut(src: u8[], length: i32): u8[] -> @nish.staticCut
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: length
+  calls: nish.tryCopyBytes
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +4:9 out: u8[] (const)
+  callee +5:3 tryCopyBytes -> @nish.tryCopyBytes
+function StaticFiles.constructor(this: StaticFiles, root: string, limits: StaticLimits): void -> @nish.StaticFiles.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nish_realpath
+  calls: nish_alloc_struct nish_array_grow nish_realpath nish_str_at nish_str_concat
+  pointer this: size=216 writesThrough=true captured=false
+  pointer limits: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 ok: boolean (const)
+  local +7:11 real: string | null (const)
+  local +11:11 own: StaticLimits (const)
+  local +16:9 entries: i32 (let)
+  local +17:9 room: i32 (let)
+  local +18:11 asked: i32 (const)
+  local +19:11 longest: i32 (const)
+  local +28:11 width: u16 (const)
+  local +29:11 count: u16 (const)
+  local +36:11 lengths: i32[] (const)
+  local +37:11 keys: u8[][] (const)
+  local +38:11 slots: u8[][] (const)
+  local +39:14 k: i32 (let)
+function StaticFiles.serve(this: StaticFiles, server: HttpServer, r: HttpServerRequest, pathStart: i32, pathEnd: i32): i32 -> @nish.StaticFiles.serve [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: pathEnd pathStart
+  calls: nish.HttpServer.end nish.HttpServer.start nish.HttpServer.write nish.HttpServerRequest.header nish.HttpServerRequest.methodIs nish.HttpServerRequest.valueEnd nish.HttpServerRequest.valueStart nish.StaticFiles.staticBodyLength nish.StaticFiles.staticClose nish.StaticFiles.staticFields nish.StaticFiles.staticFill nish.StaticFiles.staticPlan nish.staticAdd64
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.staticPlan#0 nish.StaticFiles.staticFields#0 nish.StaticFiles.staticBodyLength#0 nish.StaticFiles.staticBodyLength#0 nish.StaticFiles.staticFill#0 nish.StaticFiles.staticClose#0
+  pointer server: size=568 writesThrough=true captured=false passedTo=nish.HttpServer.start#0 nish.HttpServer.write#0 nish.HttpServer.end#0
+  pointer r: size=224 writesThrough=true captured=true passedTo=nish.HttpServerRequest.header#0 nish.HttpServerRequest.valueStart#0 nish.HttpServerRequest.valueEnd#0 nish.HttpServerRequest.header#0 nish.HttpServerRequest.valueStart#0 nish.HttpServerRequest.valueEnd#0 nish.HttpServerRequest.header#0 nish.HttpServerRequest.valueStart#0 nish.HttpServerRequest.valueEnd#0 nish.HttpServerRequest.header#0 nish.HttpServerRequest.valueStart#0 nish.HttpServerRequest.valueEnd#0 nish.HttpServerRequest.header#0 nish.HttpServerRequest.valueStart#0 nish.HttpServerRequest.valueEnd#0 nish.HttpServerRequest.methodIs#0 nish.HttpServerRequest.methodIs#0 nish.HttpServer.start#1 nish.HttpServer.write#1 nish.HttpServer.end#1
+  stackSites=0 stackLocals=0
+  local -1:11 ae: i32 (const)
+  callee -1:21 HttpServerRequest.header -> @nish.HttpServerRequest.header
+  callee +0:38 HttpServerRequest.valueStart -> @nish.HttpServerRequest.valueStart
+  callee +1:36 HttpServerRequest.valueEnd -> @nish.HttpServerRequest.valueEnd
+  local +2:11 nm: i32 (const)
+  callee +2:21 HttpServerRequest.header -> @nish.HttpServerRequest.header
+  callee +3:41 HttpServerRequest.valueStart -> @nish.HttpServerRequest.valueStart
+  callee +4:39 HttpServerRequest.valueEnd -> @nish.HttpServerRequest.valueEnd
+  local +5:11 ims: i32 (const)
+  callee +5:22 HttpServerRequest.header -> @nish.HttpServerRequest.header
+  callee +6:38 HttpServerRequest.valueStart -> @nish.HttpServerRequest.valueStart
+  callee +7:36 HttpServerRequest.valueEnd -> @nish.HttpServerRequest.valueEnd
+  local +8:11 rg: i32 (const)
+  callee +8:21 HttpServerRequest.header -> @nish.HttpServerRequest.header
+  callee +9:37 HttpServerRequest.valueStart -> @nish.HttpServerRequest.valueStart
+  callee +10:35 HttpServerRequest.valueEnd -> @nish.HttpServerRequest.valueEnd
+  local +11:11 ir: i32 (const)
+  callee +11:21 HttpServerRequest.header -> @nish.HttpServerRequest.header
+  callee +12:39 HttpServerRequest.valueStart -> @nish.HttpServerRequest.valueStart
+  callee +13:37 HttpServerRequest.valueEnd -> @nish.HttpServerRequest.valueEnd
+  local +14:11 head: boolean (const)
+  callee +14:27 HttpServerRequest.methodIs -> @nish.HttpServerRequest.methodIs
+  local +15:11 status: i32 (const)
+  callee +15:25 StaticFiles.staticPlan -> @nish.StaticFiles.staticPlan
+  callee +15:77 HttpServerRequest.methodIs -> @nish.HttpServerRequest.methodIs
+  local +19:11 names: u8[][] (const)
+  local +20:11 values: u8[][] (const)
+  callee +21:5 StaticFiles.staticFields -> @nish.StaticFiles.staticFields
+  local +22:9 sent: i32 (let)
+  callee +22:21 HttpServer.start -> @nish.HttpServer.start
+  callee +22:66 StaticFiles.staticBodyLength -> @nish.StaticFiles.staticBodyLength
+  callee +23:43 StaticFiles.staticBodyLength -> @nish.StaticFiles.staticBodyLength
+  local +24:11 pos: i64 (let)
+  local +26:15 n: i32 (const)
+  callee +26:24 StaticFiles.staticFill -> @nish.StaticFiles.staticFill
+  local +28:15 slot: i32 (const)
+  callee +29:16 HttpServer.write -> @nish.HttpServer.write
+  callee +35:15 staticAdd64 -> @nish.staticAdd64
+  callee +38:5 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  callee +39:36 HttpServer.end -> @nish.HttpServer.end
+function StaticFiles.serveHandler(this: StaticFiles, h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): i32 -> @nish.StaticFiles.serveHandler [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.StaticFiles.tryServeHandler
+  escaping: pathEnd pathStart
+  calls: nish.StaticFiles.tryServeHandler
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.tryServeHandler#0
+  pointer h: size=304 writesThrough=true captured=false passedTo=nish.StaticFiles.tryServeHandler#1
+  pointer r: size=160 writesThrough=true captured=false passedTo=nish.StaticFiles.tryServeHandler#2
+  stackSites=0 stackLocals=0
+  local +0:11 served: Result<i32, string> (const)
+  callee +0:41 StaticFiles.tryServeHandler -> @nish.StaticFiles.tryServeHandler
+function StaticFiles.tryServeHandler(this: StaticFiles, h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> -> @nish.StaticFiles.tryServeHandler [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.StaticFiles.staticRequest
+  escaping: pathEnd pathStart
+  calls: nish.HttpHandler.tryEnd nish.HttpHandler.tryStart nish.HttpHandler.tryWrite nish.HttpRequest.methodIs nish.StaticFiles.staticBodyLength nish.StaticFiles.staticClose nish.StaticFiles.staticFields nish.StaticFiles.staticFill nish.StaticFiles.staticRequest nish.staticAdd64 nish_alloc_struct
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.staticRequest#0 nish.StaticFiles.staticFields#0 nish.StaticFiles.staticBodyLength#0 nish.StaticFiles.staticClose#0 nish.StaticFiles.staticBodyLength#0 nish.StaticFiles.staticFill#0 nish.StaticFiles.staticClose#0 nish.StaticFiles.staticClose#0
+  pointer h: size=304 writesThrough=true captured=false passedTo=nish.HttpHandler.tryStart#0 nish.HttpHandler.tryWrite#0 nish.HttpHandler.tryEnd#0
+  pointer r: size=160 writesThrough=true captured=false passedTo=nish.HttpRequest.methodIs#0 nish.StaticFiles.staticRequest#1 nish.HttpHandler.tryStart#1 nish.HttpHandler.tryWrite#1 nish.HttpHandler.tryEnd#1
+  stackSites=0 stackLocals=0
+  local +0:11 head: boolean (const)
+  callee +0:27 HttpRequest.methodIs -> @nish.HttpRequest.methodIs
+  local +1:11 status: i32 (const)
+  callee +1:25 StaticFiles.staticRequest -> @nish.StaticFiles.staticRequest
+  local +5:11 names: u8[][] (const)
+  local +6:11 values: u8[][] (const)
+  callee +7:5 StaticFiles.staticFields -> @nish.StaticFiles.staticFields
+  local +8:11 started: Result<i32, string> (const)
+  callee +8:42 HttpHandler.tryStart -> @nish.HttpHandler.tryStart
+  callee +13:13 StaticFiles.staticBodyLength -> @nish.StaticFiles.staticBodyLength
+  callee +16:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  local +19:9 sent: i32 (let)
+  callee +20:43 StaticFiles.staticBodyLength -> @nish.StaticFiles.staticBodyLength
+  local +21:11 pos: i64 (let)
+  local +23:15 n: i32 (const)
+  callee +23:24 StaticFiles.staticFill -> @nish.StaticFiles.staticFill
+  local +25:15 slot: i32 (const)
+  local +26:15 wrote: Result<i32, string> (const)
+  callee +26:44 HttpHandler.tryWrite -> @nish.HttpHandler.tryWrite
+  callee +33:11 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  callee +37:15 staticAdd64 -> @nish.staticAdd64
+  callee +40:5 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  local +43:11 ended: Result<i32, string> (const)
+  callee +43:40 HttpHandler.tryEnd -> @nish.HttpHandler.tryEnd
+function StaticFiles.staticRequest(this: StaticFiles, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> -> @nish.StaticFiles.staticRequest [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: +0:5
+  escaping: pathEnd pathStart
+  calls: nish.HttpRequest.header nish.HttpRequest.methodIs nish.StaticFiles.staticPlan nish.staticValue nish_alloc_struct
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.staticPlan#0
+  pointer r: size=160 writesThrough=false captured=false passedTo=nish.HttpRequest.header#0 nish.staticValue#0 nish.staticValue#0 nish.HttpRequest.header#0 nish.staticValue#0 nish.staticValue#0 nish.HttpRequest.header#0 nish.staticValue#0 nish.staticValue#0 nish.HttpRequest.header#0 nish.staticValue#0 nish.staticValue#0 nish.HttpRequest.header#0 nish.staticValue#0 nish.staticValue#0 nish.HttpRequest.methodIs#0 nish.HttpRequest.methodIs#0
+  stackSites=0 stackLocals=0
+  local -1:11 ae: i32 (const)
+  callee -1:21 HttpRequest.header -> @nish.HttpRequest.header
+  callee +0:24 staticValue -> @nish.staticValue
+  callee +1:22 staticValue -> @nish.staticValue
+  local +2:11 nm: i32 (const)
+  callee +2:21 HttpRequest.header -> @nish.HttpRequest.header
+  callee +3:27 staticValue -> @nish.staticValue
+  callee +4:25 staticValue -> @nish.staticValue
+  local +5:11 ims: i32 (const)
+  callee +5:22 HttpRequest.header -> @nish.HttpRequest.header
+  callee +6:23 staticValue -> @nish.staticValue
+  callee +7:21 staticValue -> @nish.staticValue
+  local +8:11 rg: i32 (const)
+  callee +8:21 HttpRequest.header -> @nish.HttpRequest.header
+  callee +9:23 staticValue -> @nish.staticValue
+  callee +10:21 staticValue -> @nish.staticValue
+  local +11:11 ir: i32 (const)
+  callee +11:21 HttpRequest.header -> @nish.HttpRequest.header
+  callee +12:25 staticValue -> @nish.staticValue
+  callee +13:23 staticValue -> @nish.staticValue
+  local +14:11 head: boolean (const)
+  callee +14:27 HttpRequest.methodIs -> @nish.HttpRequest.methodIs
+  callee +15:15 StaticFiles.staticPlan -> @nish.StaticFiles.staticPlan
+  callee +15:67 HttpRequest.methodIs -> @nish.HttpRequest.methodIs
+function StaticFiles.staticPlan(this: StaticFiles, head: u8[], pathStart: i32, pathEnd: i32, allowed: boolean, quiet: boolean): i32 -> @nish.StaticFiles.staticPlan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: pathEnd pathStart
+  calls: nish.StaticFiles.staticClose nish.StaticFiles.staticLoad nish.StaticFiles.staticNoneMatch nish.StaticFiles.staticRange nish.StaticFiles.staticResolve nish.StaticFiles.staticSecond nish.StaticFiles.staticTag nish.staticDate
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.staticResolve#0 nish.StaticFiles.staticClose#0 nish.StaticFiles.staticTag#0 nish.StaticFiles.staticNoneMatch#0 nish.StaticFiles.staticSecond#0 nish.StaticFiles.staticRange#0 nish.StaticFiles.staticLoad#0
+  pointer head: size=0 writesThrough=false captured=false passedTo=nish.StaticFiles.staticResolve#1 nish.StaticFiles.staticNoneMatch#1 nish.staticDate#0 nish.StaticFiles.staticRange#1
+  stackSites=0 stackLocals=0
+  callee +8:35 StaticFiles.staticResolve -> @nish.StaticFiles.staticResolve
+  callee +12:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  callee +15:5 StaticFiles.staticTag -> @nish.StaticFiles.staticTag
+  local +18:9 status: i32 (let)
+  callee +20:11 StaticFiles.staticNoneMatch -> @nish.StaticFiles.staticNoneMatch
+  local +24:13 since: i64 (const)
+  callee +24:26 staticDate -> @nish.staticDate
+  local +25:13 last: i64 (const)
+  callee +25:25 StaticFiles.staticSecond -> @nish.StaticFiles.staticSecond
+  callee +31:16 StaticFiles.staticRange -> @nish.StaticFiles.staticRange
+  callee +34:7 StaticFiles.staticLoad -> @nish.StaticFiles.staticLoad
+function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32, pathEnd: i32): i32 -> @nish.StaticFiles.staticResolve [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: pathEnd pathStart
+  calls: nish.StaticFiles.staticAccept nish.StaticFiles.staticClose nish.staticAdd nish.staticByte nish.staticPut nish.staticSub nish.tryPercentDecode nish_arena_mark nish_arena_release nish_file_close nish_file_open nish_file_size nish_panic_slice nish_realpath nish_stat_mtime nish_str_at nish_str_concat nish_str_new
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.staticAccept#0 nish.StaticFiles.staticClose#0
+  pointer head: size=0 writesThrough=false captured=false passedTo=nish.tryPercentDecode#0 nish.StaticFiles.staticAccept#1
+  stackSites=0 stackLocals=0
+  local -3:11 _scope: i64 (const)
+  local -2:11 length: i32 (const)
+  callee -2:25 staticSub -> @nish.staticSub
+  local +3:11 path: u8[] (const)
+  local +4:11 decoded: i32 (const)
+  callee +4:26 tryPercentDecode -> @nish.tryPercentDecode
+  local +12:11 room: i32 (const)
+  local +13:9 m: i32 (let)
+  callee +14:24 staticByte -> @nish.staticByte
+  local +16:16 k: i32 (let)
+  callee +20:20 staticByte -> @nish.staticByte
+  callee +20:37 staticSub -> @nish.staticSub
+  local +24:13 index: string (const)
+  local +25:13 size: i32 (const)
+  local +26:16 k: i32 (let)
+  callee +27:13 staticPut -> @nish.staticPut
+  callee +27:29 staticAdd -> @nish.staticAdd
+  callee +32:11 staticAdd -> @nish.staticAdd
+  local +40:9 segment: i32 (let)
+  local +41:9 dot: boolean (let)
+  local +42:14 k: i32 (let)
+  local +43:13 b: i32 (const)
+  local +67:11 base: string (const)
+  local +68:11 real: string | null (const)
+  local +79:9 mtime: f64 (let)
+  local +80:9 fd: i32 (let)
+  callee +86:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
+  local +87:13 brFirst: boolean (const)
+  local +88:16 pass: i32 (let)
+  local +89:15 coding: i32 (const)
+  local +90:15 q: i32 (const)
+  local +92:17 sibling: string | null (const)
+  local +94:19 otherTime: f64 (const)
+  local +95:19 other: i32 (const)
+  callee +111:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+function StaticFiles.staticAccept(this: StaticFiles, head: u8[]): void -> @nish.StaticFiles.staticAccept [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.staticAdd nish.staticByte nish.staticIs nish.staticLower nish.staticQ nish.staticSpace nish.staticSub
+  pointer this: size=216 writesThrough=true captured=false
+  pointer head: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0 nish.staticByte#0 nish.staticQ#0 nish.staticIs#0 nish.staticIs#0 nish.staticIs#0 nish.staticIs#0 nish.staticByte#0
+  stackSites=0 stackLocals=0
+  local -70:9 br: i32 (let)
+  local -69:9 gzip: i32 (let)
+  local -68:9 identity: i32 (let)
+  local -67:9 star: i32 (let)
+  local -63:11 n: i32 (const)
+  local -62:9 i: i32 (let)
+  local -61:11 e: i32 (const)
+  local -59:11 j: i32 (let)
+  local -55:11 a: i32 (let)
+  callee -54:32 staticSpace -> @nish.staticSpace
+  local -51:11 b: i32 (let)
+  callee -50:51 staticSpace -> @nish.staticSpace
+  local -47:11 q: i32 (let)
+  local -46:11 ok: boolean (let)
+  local -45:11 c: i32 (let)
+  callee -43:34 staticSpace -> @nish.staticSpace
+  callee -32:34 staticSpace -> @nish.staticSpace
+  local -29:15 ps: i32 (const)
+  callee -28:53 staticSpace -> @nish.staticSpace
+  callee -24:11 staticSub -> @nish.staticSub
+  callee -23:11 staticLower -> @nish.staticLower
+  callee -23:23 staticByte -> @nish.staticByte
+  callee -22:11 staticByte -> @nish.staticByte
+  callee -22:28 staticAdd -> @nish.staticAdd
+  callee -20:15 staticQ -> @nish.staticQ
+  callee -20:29 staticAdd -> @nish.staticAdd
+  callee -15:13 staticIs -> @nish.staticIs
+  callee -13:20 staticIs -> @nish.staticIs
+  callee -13:52 staticIs -> @nish.staticIs
+  callee -11:20 staticIs -> @nish.staticIs
+  callee -9:20 staticSub -> @nish.staticSub
+  callee -9:45 staticByte -> @nish.staticByte
+  callee -5:11 staticAdd -> @nish.staticAdd
+  local -2:11 coded: i32 (const)
+  local -1:11 plain: i32 (const)
+function StaticFiles.staticSecond(this: StaticFiles): i64 -> @nish.StaticFiles.staticSecond [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fptosi.sat.i64.f64
+  pointer this: size=216 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function StaticFiles.staticTag(this: StaticFiles): void -> @nish.StaticFiles.staticTag [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: llvm.fptosi.sat.i64.f64 nish.staticDigits nish.staticPut
+  pointer this: size=216 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -11:11 out: u8[] (const)
+  local -10:9 at: i32 (let)
+  callee -10:19 staticPut -> @nish.staticPut
+  callee -9:10 staticDigits -> @nish.staticDigits
+  callee -8:10 staticPut -> @nish.staticPut
+  callee -7:10 staticDigits -> @nish.staticDigits
+  callee -5:12 staticPut -> @nish.staticPut
+  callee -4:12 staticPut -> @nish.staticPut
+  callee -3:12 staticPut -> @nish.staticPut
+  callee -1:10 staticPut -> @nish.staticPut
+function StaticFiles.staticSameTag(this: StaticFiles, head: u8[], start: i32, end: i32): boolean -> @nish.StaticFiles.staticSameTag [exported method]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: end start
+  calls: nish.staticAdd nish.staticByte nish.staticSub
+  pointer this: size=216 writesThrough=false captured=false
+  pointer head: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0
+  stackSites=0 stackLocals=0
+  callee +0:33 staticSub -> @nish.staticSub
+  local +3:11 etag: u8[] (const)
+  local +4:14 k: i32 (let)
+  callee +5:38 staticByte -> @nish.staticByte
+  callee +5:55 staticAdd -> @nish.staticAdd
+function StaticFiles.staticNoneMatch(this: StaticFiles, head: u8[]): boolean -> @nish.StaticFiles.staticNoneMatch [exported method]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.StaticFiles.staticSameTag nish.staticAdd nish.staticByte
+  pointer this: size=216 writesThrough=false captured=false passedTo=nish.StaticFiles.staticSameTag#0
+  pointer head: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0 nish.staticByte#0 nish.StaticFiles.staticSameTag#1
+  stackSites=0 stackLocals=0
+  local +0:11 n: i32 (const)
+  local +1:9 k: i32 (let)
+  local +2:11 e: i32 (const)
+  local +4:13 b: i32 (const)
+  callee +10:9 staticByte -> @nish.staticByte
+  callee +10:26 staticAdd -> @nish.staticAdd
+  callee +11:9 staticByte -> @nish.staticByte
+  callee +11:26 staticAdd -> @nish.staticAdd
+  callee +12:9 staticAdd -> @nish.staticAdd
+  callee +14:13 staticAdd -> @nish.staticAdd
+  local +16:13 close: i32 (let)
+  callee +23:13 StaticFiles.staticSameTag -> @nish.StaticFiles.staticSameTag
+function StaticFiles.staticIfRange(this: StaticFiles, head: u8[]): boolean -> @nish.StaticFiles.staticIfRange [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_date_now
+  calls: llvm.fptosi.sat.i64.f64 nish.StaticFiles.staticSameTag nish.StaticFiles.staticSecond nish.staticByte nish.staticDate nish.staticSpace nish.staticSub nish_date_now
+  pointer this: size=216 writesThrough=false captured=false passedTo=nish.StaticFiles.staticSameTag#0 nish.StaticFiles.staticSecond#0
+  pointer head: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0 nish.staticByte#0 nish.StaticFiles.staticSameTag#1 nish.staticDate#0
+  stackSites=0 stackLocals=0
+  local +0:9 s: i32 (let)
+  local +1:9 e: i32 (let)
+  local +4:11 n: i32 (const)
+  callee +5:40 staticSpace -> @nish.staticSpace
+  callee +8:21 staticSpace -> @nish.staticSpace
+  callee +8:33 staticByte -> @nish.staticByte
+  callee +8:50 staticSub -> @nish.staticSub
+  callee +9:11 staticSub -> @nish.staticSub
+  callee +11:18 staticByte -> @nish.staticByte
+  callee +12:14 StaticFiles.staticSameTag -> @nish.StaticFiles.staticSameTag
+  local +14:11 at: i64 (const)
+  callee +14:21 staticDate -> @nish.staticDate
+  local +15:11 last: i64 (const)
+  callee +15:23 StaticFiles.staticSecond -> @nish.StaticFiles.staticSecond
+function StaticFiles.staticRange(this: StaticFiles, head: u8[]): i32 -> @nish.StaticFiles.staticRange [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.StaticFiles.staticIfRange nish.staticAdd nish.staticAdd64 nish.staticByte nish.staticIs nish.staticNumber nish.staticSpace nish.staticSub nish.staticSub64
+  pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.staticIfRange#0
+  pointer head: size=0 writesThrough=false captured=false passedTo=nish.staticByte#0 nish.staticIs#0 nish.StaticFiles.staticIfRange#1 nish.staticNumber#0 nish.staticNumber#0
+  stackSites=0 stackLocals=0
+  local -42:9 s: i32 (let)
+  local -41:9 e: i32 (let)
+  local -38:11 n: i32 (const)
+  callee -37:40 staticSpace -> @nish.staticSpace
+  callee -34:21 staticSpace -> @nish.staticSpace
+  callee -34:33 staticByte -> @nish.staticByte
+  callee -34:50 staticSub -> @nish.staticSub
+  callee -33:11 staticSub -> @nish.staticSub
+  callee -31:9 staticSub -> @nish.staticSub
+  callee -31:33 staticIs -> @nish.staticIs
+  callee -31:51 staticAdd -> @nish.staticAdd
+  callee -28:36 StaticFiles.staticIfRange -> @nish.StaticFiles.staticIfRange
+  local -25:9 k: i32 (let)
+  callee -25:18 staticAdd -> @nish.staticAdd
+  callee -24:40 staticSpace -> @nish.staticSpace
+  local -21:9 dash: i32 (let)
+  local -20:14 x: i32 (let)
+  local -9:11 first: i64 (const)
+  callee -9:35 staticNumber -> @nish.staticNumber
+  local -8:11 last: i64 (const)
+  callee -8:23 staticAdd -> @nish.staticAdd
+  callee -8:48 staticNumber -> @nish.staticNumber
+  callee -8:67 staticAdd -> @nish.staticAdd
+  callee +0:38 staticSub64 -> @nish.staticSub64
+  callee +8:62 staticAdd64 -> @nish.staticAdd64
+function StaticFiles.staticLoad(this: StaticFiles): void -> @nish.StaticFiles.staticLoad [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.staticAdd nish.staticBytes nish.staticCap nish.staticReadAll nish.tryCopyBytes
+  pointer this: size=216 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -28:11 m: i32 (const)
+  local -27:11 path: u8[] (const)
+  local -26:11 keyLength: i32[] (const)
+  local -25:11 keyCoding: i32[] (const)
+  local -24:11 keys: u8[][] (const)
+  local -23:11 entries: i32 (const)
+  local -22:9 hit: i32 (let)
+  local -21:14 k: i32 (let)
+  local -18:17 key: u8[] (const)
+  local -17:15 same: boolean (let)
+  local -16:20 x: i32 (let)
+  local -7:11 sizes: i64[] (const)
+  local -6:11 mtimes: f64[] (const)
+  local -5:11 bytes: u8[][] (const)
+  local -4:9 k: i32 (let)
+  local -1:13 next: i32 (const)
+  callee -1:25 staticAdd -> @nish.staticAdd
+  local +19:11 at: i32 (const)
+  local +21:11 size: i32 (const)
+  local +22:9 into: u8[] (let)
+  callee +24:14 staticBytes -> @nish.staticBytes
+  callee +24:26 staticCap -> @nish.staticCap
+  callee +31:10 staticReadAll -> @nish.staticReadAll
+  callee +44:10 tryCopyBytes -> @nish.tryCopyBytes
+function StaticFiles.staticFill(this: StaticFiles, pos: i64): i32 -> @nish.StaticFiles.staticFill [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:22
+  escaping: pos
+  calls: nish.staticSub64 nish_file_read_at nish_panic_slice
+  pointer this: size=216 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -13:11 left: i64 (const)
+  callee -13:23 staticSub64 -> @nish.staticSub64
+  local -6:11 chunk: u8[] (const)
+  local -5:11 room: i32 (const)
+  local -4:11 n: i32 (const)
+  local +0:11 got: i32 (const)
+  local +1:14 k: i32 (let)
+function StaticFiles.staticClose(this: StaticFiles): void -> @nish.StaticFiles.staticClose [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish_file_close
+  pointer this: size=216 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function StaticFiles.staticBodyLength(this: StaticFiles, status: i32): i64 -> @nish.StaticFiles.staticBodyLength [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.staticSub64
+  pointer this: size=216 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:47 staticSub64 -> @nish.staticSub64
+function StaticFiles.staticFields(this: StaticFiles, status: i32, names: u8[][], values: u8[][]): void -> @nish.StaticFiles.staticFields [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.StaticFiles.staticSecond nish.httpDateWrite nish.httpFieldBytes nish.staticContentType nish.staticCut nish.staticDigits nish.staticPut nish.staticSub64 nish.tryCopyBytes nish_array_grow nish_panic_slice nish_str_new
+  pointer this: size=216 writesThrough=false captured=false passedTo=nish.StaticFiles.staticSecond#0
+  pointer names: size=0 writesThrough=true captured=false
+  pointer values: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  callee +0:18 httpFieldBytes -> @nish.httpFieldBytes
+  callee +1:19 httpFieldBytes -> @nish.httpFieldBytes
+  local +4:11 scratch: u8[] (const)
+  local +9:13 at: i32 (const)
+  callee +9:23 tryCopyBytes -> @nish.tryCopyBytes
+  callee +9:48 httpFieldBytes -> @nish.httpFieldBytes
+  callee +10:11 staticDigits -> @nish.staticDigits
+  callee +13:20 httpFieldBytes -> @nish.httpFieldBytes
+  callee +14:21 staticCut -> @nish.staticCut
+  local +18:11 path: u8[] (const)
+  local +19:11 m: i32 (const)
+  local +23:13 type: string (const)
+  callee +23:28 staticContentType -> @nish.staticContentType
+  callee +24:18 httpFieldBytes -> @nish.httpFieldBytes
+  callee +25:19 httpFieldBytes -> @nish.httpFieldBytes
+  callee +28:18 httpFieldBytes -> @nish.httpFieldBytes
+  callee +29:19 staticCut -> @nish.staticCut
+  local +31:11 date: u8[] (const)
+  callee +32:9 httpDateWrite -> @nish.httpDateWrite
+  callee +32:32 StaticFiles.staticSecond -> @nish.StaticFiles.staticSecond
+  callee +33:18 httpFieldBytes -> @nish.httpFieldBytes
+  callee +37:18 httpFieldBytes -> @nish.httpFieldBytes
+  callee +38:19 httpFieldBytes -> @nish.httpFieldBytes
+  callee +43:16 httpFieldBytes -> @nish.httpFieldBytes
+  callee +44:17 httpFieldBytes -> @nish.httpFieldBytes
+  callee +45:16 httpFieldBytes -> @nish.httpFieldBytes
+  callee +46:17 httpFieldBytes -> @nish.httpFieldBytes
+  callee +48:18 httpFieldBytes -> @nish.httpFieldBytes
+  callee +49:19 httpFieldBytes -> @nish.httpFieldBytes
+  local +55:11 at: i32 (let)
+  callee +55:21 tryCopyBytes -> @nish.tryCopyBytes
+  callee +55:46 httpFieldBytes -> @nish.httpFieldBytes
+  callee +56:11 staticDigits -> @nish.staticDigits
+  callee +58:12 staticPut -> @nish.staticPut
+  callee +59:12 staticDigits -> @nish.staticDigits
+  callee +59:38 staticSub64 -> @nish.staticSub64
+  callee +60:12 staticPut -> @nish.staticPut
+  callee +61:12 staticDigits -> @nish.staticDigits
+  callee +63:20 httpFieldBytes -> @nish.httpFieldBytes
+  callee +64:21 staticCut -> @nish.staticCut
 module std/net/postgres.ts [package nish]
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import getF64BE from "nish/bytes" -> function @nish.getF64BE
@@ -66954,5 +67741,5 @@ function (worker, port, h2cPort, tlsPort, securePort) => ...(worker: i32, port: 
   stackSites=0 stackLocals=0
 function (worker, server) => ...(worker: i32, server: ArenaServer): void -> @nish_main$arrow1
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer server: size=192 writesThrough=false captured=false
+  pointer server: size=200 writesThrough=false captured=false
   stackSites=0 stackLocals=0
