@@ -931,7 +931,7 @@
       "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
       "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
     ],
-    "total": 350,
+    "total": 333,
     "modules": {
       "std/cli-flags.ts": {
         "panic": 9
@@ -958,8 +958,7 @@
         "panic": 10
       },
       "std/net/dns.ts": {
-        "panic": 3,
-        "slice": 2
+        "panic": 3
       },
       "std/net/grpc.ts": {
         "overflow": 2,
@@ -967,8 +966,7 @@
       },
       "std/net/http-server.ts": {
         "array-length": 3,
-        "panic": 44,
-        "slice": 1
+        "panic": 44
       },
       "std/net/http1-server.ts": {
         "fault": 2
@@ -988,11 +986,10 @@
       },
       "std/net/postgres-async.ts": {
         "panic": 9,
-        "slice": 9
+        "slice": 4
       },
       "std/net/postgres-carrier.ts": {
-        "panic": 12,
-        "slice": 5
+        "panic": 12
       },
       "std/net/postgres.ts": {
         "array-length": 23,
@@ -1009,9 +1006,6 @@
       "std/net/serve.ts": {
         "panic": 3,
         "slice": 7
-      },
-      "std/net/tls-tcp.ts": {
-        "slice": 4
       },
       "std/net/tls.ts": {
         "index": 4
