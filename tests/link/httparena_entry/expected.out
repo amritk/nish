@@ -42,6 +42,12 @@ PASS  h2c /baseline2 answers :status 200
 PASS  with the sum
 PASS  h2c /json/2?m=3 answers :status 200
 PASS  with the exact body
+PASS  h2c GetSum answers :status 200
+PASS  with a SumReply holding the sum
+PASS  and trailers carrying grpc-status 0
+PASS  a SumRequest whose field 1 is not a varint answers grpc-status 3
+PASS  in a head and then trailers, for its grpc-message
+PASS  a sum past int32's range answers grpc-status 11
 PASS  GET /baseline11 on 127.0.0.2 answers 55
 PASS  GET /baseline11 on 127.0.0.32 answers 55
 PASS  GET /baseline11 on 127.0.0.160 answers 55
@@ -88,6 +94,9 @@ PASS  the server's chain there is the RSA-2048 certificate
 PASS  and its rsa_pss_rsae_sha256 signature verifies
 PASS  HTTP/2 over TLS /baseline2 answers :status 200
 PASS  with the sum
+PASS  HTTP/2 over TLS GetSum answers :status 200
+PASS  with a SumReply holding the sum
+PASS  and trailers carrying grpc-status 0
 PASS  an HTTP/1.1 answer advertises HTTP/3 on the secure port
 PASS  the HTTP/3 handshake on the secure port's UDP completes
 PASS  the server's QUIC Certificate is exactly the RSA-2048 certificate
@@ -131,4 +140,23 @@ PASS  and TLS has none
 PASS  nor HTTP/2 over TLS
 PASS  nor HTTP/3
 PASS  and it exits 0
-httparena entry: 132 passed, 0 failed, 0 skipped
+tls off: no certificate at none
+PASS  with h2c port -1 the entry starts
+PASS  with no h2c port of its own
+PASS  GetSum over h2c on its HTTP/1.1 port answers :status 200
+PASS  with a SumReply holding the sum
+PASS  and trailers carrying grpc-status 0
+PASS  while GET /baseline11 answers on that port
+PASS  its HTTP/1.1 has the 64 slots asked
+PASS  and h2c none of its own
+PASS  and it exits 0
+tls off: no certificate at none
+PASS  with port -1 the entry starts
+PASS  with no HTTP/1.1 port
+PASS  and GetSum over its h2c port answers the sum
+PASS  it has no HTTP/1.1 slots
+PASS  and h2c the 64 asked
+PASS  and it exits 0
+no listener: the port and the h2c port are both -1
+PASS  with both ports -1 the entry exits 1
+httparena entry: 157 passed, 0 failed, 0 skipped
