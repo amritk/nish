@@ -3,7 +3,7 @@
  * `std/gfx.ts` (the two export the same names and signatures,
  * `src/module-twins.ts`). The page runs the loop, not the module: `runApp`
  * stores the settings in `GFX_APP` and returns, and `nish/page/gfx`
- * (`runtime/page-gfx.mjs`) reads them once `main` returns, then calls the
+ * (`runtime/page-gfx.mjs`) reads them once the game's `start` export returns, then calls the
  * `step`, `update` and `draw` exports by name each frame on the clock of
  * `nish/gfx/clock`, and draws what `draw` left in `nish/gfx/sprite`'s and
  * `nish/gfx/framebuffer`'s storage with the page's WebGPU. No function
@@ -193,7 +193,7 @@ export const appScheduler = (app: App): FrameScheduler =>
  * adapter answers, or 1 when the GPU failed, after printing why
  */
 export const runApp = (app: App): i32 => {
-  // The page runs the loop once `main` returns: only the settings go to it.
+  // The page runs the loop once `start` returns: only the settings go to it.
   gfxStoreSettings(app)
   return 0
 }

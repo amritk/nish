@@ -230,7 +230,7 @@ export class TextureAtlas {
   /**
    * An atlas of no rectangles.
    *
-   * @param texture the texture, as `App.addTexture` answered it
+   * @param texture the texture, as `gfxAddTexture` answered it
    * @param width its width in pixels, above 0
    * @param height its height in pixels, above 0
    */

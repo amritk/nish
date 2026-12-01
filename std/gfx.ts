@@ -8,16 +8,18 @@
  *     export const update = (dt: f64): void => {}    // once a frame, dt in seconds
  *     export const draw = (alpha: f64): void => {}   // once a frame
  *
- *     export const main = (): number => {
+ *     export const start = (): i32 => {
  *       const app = new App(draw)
  *       app.step = step
  *       app.update = update
  *       return runApp(app)
  *     }
+ *     export const main = (): number => start()
  *
  * The same source builds for the browser: there `nish/gfx` is
  * `std/gfx.wasm32.ts`, whose `runApp` stores the settings for
- * `nish/page/gfx`, which calls the hooks by their export names. Natively the
+ * `nish/page/gfx`, which calls `start` and then the hooks by their export
+ * names (a wasm32 module's loader does not export `main`). Natively the
  * hooks are function references the loop here calls.
  *
  * **A frame.** `step` runs at `stepsPerSecond`, at most `maxStepsPerFrame`

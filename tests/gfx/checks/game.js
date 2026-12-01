@@ -1,0 +1,514 @@
+// WP89 S8's checks: nish/gfx's game layer. tests/gfx/clock.ts pins the frame
+// clock's rules natively, and runtime/page-gfx.mjs's copy of the clock replays
+// the same cases line for line. createGfxLoop runs over a fake module and a
+// fake requestAnimationFrame, and runtime/page-gfx.d.ts type-checks against a page.
+// examples/gfx/sprites.ts is drawn twice, once natively offscreen through
+// tests/gfx/sprites-offscreen.ts and once in headless Chromium through
+// nish/page/gfx, and both are read back against the same reference pixels.
+// docs/security/gfx.md cites each check by its exact name.
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { spawnSync } from "node:child_process"
+import {
+  createGfxLoop,
+  FrameClock,
+  FrameScheduler,
+  GFX_RUN_CONTINUOUS,
+  GFX_RUN_WAIT_EVENTS,
+} from "../../../runtime/page-gfx.mjs"
+import { typeCheckProject } from "../../typecheck.js"
+
+// What tests/gfx/clock.ts prints, one line a rule.
+const CLOCK_LINES = [
+  [
+    "the cap: a 1 s stall runs 8 steps at 60 a second, held to 250 ms, and the next frame runs 1",
+    "cap first 0 stalled 8 frameMs 250 next 1",
+  ],
+  ["the clamp: with a cap of 100 a 1 s stall runs 15 steps, 250 ms", "clamp steps 15 frameMs 250"],
+  ["continuous mode draws every turn", "continuous due 4 of 4"],
+  [
+    "wait-events mode draws its first frame, waits 3 turns, draws one frame for 3 asks with no step after an hour, then waits",
+    "wait opening 0 idle 3 woken 0 quiet -1",
+  ],
+  ["wait-events mode runs an ask taken before it waits on the running clock", "wait asked 1"],
+]
+
+const RATE = 60
+const STEP = 1000 / 60
+const HOUR = 3600000
+
+/** tests/gfx/clock.ts, written over runtime/page-gfx.mjs's clock. */
+const pageClockLines = () => {
+  const turn = (sched, nowMs) => (sched.due() ? sched.begin(nowMs) : -1)
+  const lines = []
+  const capped = new FrameClock(RATE, 8)
+  const first = capped.advance(0)
+  const stalled = capped.advance(1000)
+  const stalledMs = Math.trunc(capped.frameMs)
+  const next = capped.advance(1000 + STEP)
+  lines.push(`cap first ${first} stalled ${stalled} frameMs ${stalledMs} next ${next}`)
+  const clamped = new FrameClock(RATE, 100)
+  clamped.advance(0)
+  const fifteen = clamped.advance(1000)
+  lines.push(`clamp steps ${fifteen} frameMs ${Math.trunc(clamped.frameMs)}`)
+  const always = new FrameScheduler(RATE, 8, GFX_RUN_CONTINUOUS)
+  let due = 0
+  for (let i = 0; i < 4; i++) {
+    if (turn(always, i * STEP) >= 0) {
+      due++
+    }
+  }
+  lines.push(`continuous due ${due} of 4`)
+  const waiting = new FrameScheduler(RATE, 8, GFX_RUN_WAIT_EVENTS)
+  const opening = turn(waiting, 0)
+  let waits = 0
+  for (let i = 1; i <= 3; i++) {
+    if (turn(waiting, i * STEP) < 0) {
+      waits++
+    }
+  }
+  waiting.request()
+  waiting.request()
+  waiting.request()
+  const woken = turn(waiting, HOUR)
+  const quiet = turn(waiting, HOUR)
+  lines.push(`wait opening ${opening} idle ${waits} woken ${woken} quiet ${quiet}`)
+  const busy = new FrameScheduler(RATE, 8, GFX_RUN_WAIT_EVENTS)
+  turn(busy, 0)
+  busy.request()
+  lines.push(`wait asked ${turn(busy, STEP)}`)
+  return lines
+}
+
+/** tests/gfx/clock.ts natively, and the page's clock over the same cases. */
+const clockChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  const page = pageClockLines()
+  let native = null
+  if (has("clang")) {
+    const dir = path.join(buildDir, "gfx-clock")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "clock")
+    const linked = spawnSync(nish, [path.join("tests", "gfx", "clock.ts"), "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    native = linked.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 30000 }) : linked
+    check("gfx: tests/gfx/clock.ts links and runs to 0", native.status === 0, shown(native))
+  } else {
+    skip("gfx: clang is not on PATH, so tests/gfx/clock.ts is not built and only the page's clock is checked")
+  }
+  const nativeLines = native === null ? null : native.stdout.split("\n")
+  for (const [rule, line] of CLOCK_LINES) {
+    check(
+      `gfx: nish/gfx/clock and nish/page/gfx's clock agree that ${rule}`,
+      page.includes(line) && (nativeLines === null || nativeLines.includes(line)),
+      `want ${line}\npage: ${page.join(" | ")}\nnative: ${nativeLines === null ? "not run" : nativeLines.join(" | ")}`
+    )
+  }
+}
+
+// GFX_APP's slots, as std/gfx/clock.ts numbers them.
+const APP_STEPS_PER_SECOND = 0
+const APP_MAX_STEPS = 1
+const APP_FRAMES_IN_FLIGHT = 2
+const APP_MODE = 3
+const APP_REDRAW = 4
+const APP_STARTED = 5
+
+/**
+ * A module whose storage holds what `runApp` left in GFX_APP, with hooks that
+ * count, and a requestAnimationFrame that only queues: `tick(nowMs)` runs the
+ * queued callback, if any, and answers whether one was queued.
+ */
+const fakeGame = ({ mode = GFX_RUN_CONTINUOUS, maxSteps = 8, onDraw = () => {} } = {}) => {
+  const app = new Float64Array(16)
+  app[APP_STEPS_PER_SECOND] = RATE
+  app[APP_MAX_STEPS] = maxSteps
+  app[APP_FRAMES_IN_FLIGHT] = 2
+  app[APP_MODE] = mode
+  app[APP_STARTED] = 1
+  const storage = { GFX_APP: app, GFX_RUNS: new Float64Array(4), GFX_FRAME: new Float64Array(8) }
+  const counts = { steps: 0, draws: 0, rendered: [] }
+  const game = {
+    views: () => ({ storage }),
+    step: () => {
+      counts.steps++
+    },
+    draw: () => {
+      counts.draws++
+      onDraw(storage, counts.draws)
+    },
+  }
+  const queue = []
+  let ids = 0
+  const requestFrame = (f) => {
+    ids++
+    queue.push({ id: ids, f })
+    return ids
+  }
+  const cancelFrame = (id) => {
+    const at = queue.findIndex((q) => q.id === id)
+    if (at >= 0) {
+      queue.splice(at, 1)
+    }
+  }
+  const tick = (nowMs) => {
+    const next = queue.shift()
+    if (next === undefined) {
+      return false
+    }
+    next.f(nowMs)
+    return true
+  }
+  const render = (_storage, part) => counts.rendered.push(part)
+  return { game, counts, queue, requestFrame, cancelFrame, tick, render }
+}
+
+/** createGfxLoop's frames over a fake clock, under each run mode. */
+const loopChecks = (check) => {
+  const p = "gfx: nish/page/gfx's createGfxLoop"
+  {
+    const f = fakeGame()
+    const loop = createGfxLoop({ ...f })
+    f.tick(0)
+    f.tick(1000)
+    const afterStall = f.counts.steps
+    f.tick(1000 + STEP)
+    check(
+      `${p} runs no step on its first frame, 8 after a 1 s stall, then 1 a refresh`,
+      afterStall === 8 && f.counts.steps === 9 && loop.stats.frames === 3 && f.counts.draws === 3,
+      JSON.stringify({ afterStall, steps: f.counts.steps, stats: loop.stats })
+    )
+    check(
+      `${p} under GFX_RUN_CONTINUOUS keeps a callback queued and turns the frames in flight`,
+      f.queue.length === 1 && JSON.stringify(f.counts.rendered) === "[0,1,0]",
+      JSON.stringify({ queued: f.queue.length, rendered: f.counts.rendered })
+    )
+    loop.stop()
+    check(
+      `${p}'s stop cancels the queued callback`,
+      f.queue.length === 0 && !loop.running,
+      `${f.queue.length}`
+    )
+  }
+  {
+    const f = fakeGame({ maxSteps: 100 })
+    const loop = createGfxLoop({ ...f })
+    f.tick(0)
+    f.tick(1000)
+    check(
+      `${p} holds a 1 s stall to 250 ms: 15 steps with a cap of 100`,
+      f.counts.steps === 15 && loop.stats.steps === 15,
+      JSON.stringify(loop.stats)
+    )
+    loop.stop()
+  }
+  {
+    const f = fakeGame({ mode: GFX_RUN_WAIT_EVENTS })
+    const loop = createGfxLoop({ ...f })
+    f.tick(0)
+    const idleQueue = f.queue.length
+    loop.request()
+    loop.request()
+    loop.request()
+    const askedQueue = f.queue.length
+    f.tick(HOUR)
+    const drained = f.tick(HOUR + STEP)
+    check(
+      `${p} under GFX_RUN_WAIT_EVENTS queues no callback while nothing asks: no idle frames`,
+      idleQueue === 0 && drained === false && loop.stats.waits === 0,
+      JSON.stringify({ idleQueue, drained, stats: loop.stats })
+    )
+    check(
+      `${p} under GFX_RUN_WAIT_EVENTS draws one frame for three asks`,
+      askedQueue === 1 && loop.stats.frames === 2 && f.counts.draws === 2,
+      JSON.stringify({ askedQueue, stats: loop.stats })
+    )
+    check(
+      `${p} under GFX_RUN_WAIT_EVENTS runs no step on the frame after an hour's wait: no burst`,
+      f.counts.steps === 0 && loop.stats.steps === 0,
+      JSON.stringify(loop.stats)
+    )
+    loop.stop()
+  }
+  {
+    // A requestRedraw the module makes in its second draw asks for one more frame.
+    const f = fakeGame({
+      mode: GFX_RUN_WAIT_EVENTS,
+      onDraw: (storage, n) => {
+        if (n === 2) {
+          storage.GFX_APP[APP_REDRAW] = 1
+        }
+      },
+    })
+    const loop = createGfxLoop({ ...f })
+    f.tick(0)
+    loop.request()
+    f.tick(STEP)
+    f.tick(2 * STEP)
+    const left = f.tick(3 * STEP)
+    check(
+      `${p} under GFX_RUN_WAIT_EVENTS draws one more frame for a requestRedraw from draw, then stops`,
+      loop.stats.frames === 3 && left === false && f.queue.length === 0,
+      JSON.stringify({ left, queued: f.queue.length, stats: loop.stats })
+    )
+    loop.stop()
+  }
+  {
+    // keepPolling keeps callbacks coming while idle; each draws nothing and is a wait.
+    const f = fakeGame({ mode: GFX_RUN_WAIT_EVENTS })
+    const loop = createGfxLoop({ ...f, keepPolling: () => true })
+    f.tick(0)
+    f.tick(STEP)
+    f.tick(2 * STEP)
+    check(
+      `${p} counts a polled callback with nothing asked as a wait, not a frame`,
+      loop.stats.frames === 1 && loop.stats.waits === 2 && f.counts.draws === 1,
+      JSON.stringify(loop.stats)
+    )
+    loop.stop()
+  }
+}
+
+/** runtime/page-gfx.d.ts against a page using its exports, and the package that ships it. */
+const typeChecks = ({ check, shown, root, buildDir }) => {
+  const dir = path.join(buildDir, "page-gfx")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  fs.copyFileSync(path.join(root, "runtime", "page-gfx.d.ts"), path.join(dir, "nish-page-gfx.d.mts"))
+  fs.writeFileSync(
+    path.join(dir, "page.ts"),
+    [
+      'import { createGfxLoop, type GfxGame, GFX_RUN_WAIT_EVENTS, readSettings, startGfx } from "./nish-page-gfx.mjs"',
+      "",
+      "export const start = async (canvas: HTMLCanvasElement): Promise<number> => {",
+      '  const game: GfxGame = await startGfx(canvas, "main.wasm", { onError: (e: unknown) => console.error(e) })',
+      "  game.request()",
+      "  game.stop()",
+      "  const app = new Float64Array(16)",
+      "  const mode: number = readSettings(app).mode === GFX_RUN_WAIT_EVENTS ? 1 : 0",
+      "  const loop = createGfxLoop({",
+      "    game: { views: () => ({ storage: { GFX_APP: app } }), draw: (alpha: number) => undefined },",
+      "    requestFrame: (f: (nowMs: number) => void) => 0,",
+      "  })",
+      "  loop.request()",
+      "  loop.stop()",
+      "  return mode + loop.stats.frames + loop.settings.width",
+      "}",
+      "",
+    ].join("\n")
+  )
+  const config = path.join(dir, "tsconfig.json")
+  fs.writeFileSync(
+    config,
+    JSON.stringify({
+      extends: path.join(root, "tsconfig.json"),
+      compilerOptions: { lib: ["ES2022", "DOM"], skipLibCheck: true, noUnusedParameters: false },
+      include: [],
+      files: ["nish-page-gfx.d.mts", "page.ts"].map((f) => path.join(dir, f)),
+    })
+  )
+  const typed = typeCheckProject(config, root)
+  check("gfx: a page type-checks against runtime/page-gfx.d.ts", typed.ok, typed.output)
+
+  const pack = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+    cwd: root,
+    encoding: "utf8",
+  })
+  let packed = []
+  try {
+    packed = JSON.parse(pack.stdout)[0].files.map((f) => f.path)
+  } catch {
+    packed = []
+  }
+  check(
+    "gfx: npm pack ships runtime/page-gfx.mjs and runtime/page-gfx.d.ts",
+    packed.includes("runtime/page-gfx.mjs") && packed.includes("runtime/page-gfx.d.ts"),
+    shown(pack)
+  )
+  const exported = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).exports["./page/gfx"]
+  check(
+    "gfx: package.json exports ./page/gfx with its types",
+    exported?.types === "./runtime/page-gfx.d.ts" && exported?.default === "./runtime/page-gfx.mjs",
+    JSON.stringify(exported)
+  )
+}
+
+// What examples/gfx/sprites.ts draws, read from its last frame: the clear,
+// the white rect, the atlas's red texel and its green one. Native frames are
+// SIZE (64) pixels a side; the page's canvas is 512, eight times that.
+const SPRITE_PIXELS = [
+  ["background", 32, 2, "0,0,51,255"],
+  ["rect", 8, 8, "255,255,255,255"],
+  ["red", 48, 16, "255,0,0,255"],
+  ["green", 16, 48, "0,255,0,255"],
+]
+const PAGE_SCALE = 8
+
+// Where scripts/fetch-gfx.sh installs SDL3 and wgpu-native, as tests/gfx.js finds it.
+const gfxPrefix = (root) => {
+  const arch = { x64: "x86_64", arm64: "aarch64" }[os.arch()]
+  const system = { linux: "linux", darwin: "macos" }[os.platform()]
+  const platform = arch && system ? `${system}-${arch}` : null
+  const prefix = process.env.NISH_GFX_PREFIX || (platform ? path.join(root, "build", "gfx", platform) : "")
+  return prefix && fs.existsSync(path.join(prefix, "lib", "libwgpu_native.a")) ? prefix : null
+}
+
+/** examples/gfx/sprites.ts natively: its window entry links, and its game draws offscreen. */
+const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip(
+      "gfx: SDL3 and wgpu-native are not installed, so nish/gfx's native sprites are not built: run scripts/fetch-gfx.sh"
+    )
+    return
+  }
+  const dir = path.join(buildDir, "gfx-game")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const linked = (file, out) =>
+    spawnSync(nish, [file, "--link", out], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, NISH_GFX_PREFIX: prefix },
+    })
+  const windowed = linked(path.join("examples", "gfx", "sprites.ts"), path.join(dir, "sprites"))
+  check("gfx: examples/gfx/sprites.ts links natively", windowed.status === 0, shown(windowed))
+  const starter = linked(path.join("examples", "game-starter", "native.ts"), path.join(dir, "game-starter"))
+  check("gfx: examples/game-starter/native.ts links natively", starter.status === 0, shown(starter))
+
+  const exe = path.join(dir, "sprites-offscreen")
+  const built = linked(path.join("tests", "gfx", "sprites-offscreen.ts"), exe)
+  const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : built
+  if (built.status === 0 && ran.status === 77) {
+    skip(
+      `gfx: no GPU adapter answered (${ran.stderr.trim()}), so examples/gfx/sprites.ts is not drawn natively`
+    )
+    return
+  }
+  check("gfx: tests/gfx/sprites-offscreen.ts links and runs to 0", ran.status === 0, shown(ran))
+  const lines = ran.stdout.split("\n")
+  check(
+    "gfx: runApp offscreen on a fake 60 Hz clock draws 5 frames and runs 4 steps",
+    lines.includes("frames 5 steps 4"),
+    ran.stdout
+  )
+  for (const [name, , , want] of SPRITE_PIXELS) {
+    check(
+      `gfx: examples/gfx/sprites.ts natively draws its ${name} pixel ${want}`,
+      lines.includes(`${name} ${want}`),
+      ran.stdout
+    )
+  }
+  check(
+    "gfx: runApp under GFX_RUN_WAIT_EVENTS offscreen draws one frame, waits out the other 4 turns, and runs no step",
+    lines.includes("wait frames 1 waits 4 steps 0"),
+    ran.stdout
+  )
+}
+
+/** examples/gfx/sprites.ts for wasm32, drawn by nish/page/gfx in headless Chromium. */
+const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so the browser sprites are not built")
+    return
+  }
+  const dir = path.join(buildDir, "gfx-sprites-web")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const compiled = spawnSync(
+    nish,
+    [
+      path.join("examples", "gfx", "sprites.ts"),
+      "--target",
+      "wasm32",
+      "--emit-dts",
+      path.join(dir, "main.d.ts"),
+      "-o",
+      `${dir}${path.sep}`,
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  const lls = compiled.status === 0 ? fs.readdirSync(dir).filter((f) => f.endsWith(".ll")) : []
+  const linked =
+    compiled.status === 0
+      ? spawnSync(
+          "bash",
+          [
+            path.join(root, "scripts", "build.sh"),
+            ...lls.map((f) => path.join(dir, f)),
+            path.join(root, "runtime", "runtime-wasm.c"),
+            "-o",
+            path.join(dir, "main.wasm"),
+            "--profile",
+            "wasm-host",
+          ],
+          { cwd: root, encoding: "utf8" }
+        )
+      : compiled
+  check(
+    "gfx: examples/gfx/sprites.ts builds for wasm32 with its loader",
+    linked.status === 0 &&
+      fs.existsSync(path.join(dir, "main.wasm")) &&
+      fs.existsSync(path.join(dir, "main.mjs")),
+    shown(linked)
+  )
+  if (linked.status !== 0) {
+    return
+  }
+  const read = spawnSync(process.execPath, [path.join(root, "tests", "gfx", "chromium.js"), dir, "--gfx"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 180000,
+    // The frame's pixels come back as JSON, about 3 MB of it.
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  let answer = null
+  try {
+    answer = JSON.parse(read.stdout)
+  } catch {
+    answer = { error: shown(read) }
+  }
+  if (answer.skip !== undefined) {
+    skip(`gfx: ${answer.skip}, so the browser sprites are not drawn`)
+    return
+  }
+  if (answer.adapter === false) {
+    skip("gfx: no GPU adapter answered (Chromium's WebGPU), so the browser sprites are not drawn")
+    return
+  }
+  const pixels = answer.pixels ?? []
+  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
+  check(
+    "gfx: nish/page/gfx runs examples/gfx/sprites.ts's start, then its frames, with no device error",
+    answer.error === undefined &&
+      answer.running === true &&
+      answer.stats?.frames >= 3 &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      answer.settings?.width === 512 &&
+      answer.settings?.height === 512,
+    detail
+  )
+  if (answer.width !== 512 || pixels.length !== 512 * 512 * 4) {
+    check("gfx: Chromium reads the browser sprites' frame back", false, detail)
+    return
+  }
+  for (const [name, x, y, want] of SPRITE_PIXELS) {
+    const at = (y * PAGE_SCALE * 512 + x * PAGE_SCALE) * 4
+    const got = pixels.slice(at, at + 4).join(",")
+    check(`gfx: examples/gfx/sprites.ts in the browser draws its ${name} pixel ${want}`, got === want, got)
+  }
+}
+
+/** WP89 S8: `runGfxChecks` calls this with tests/run.js's helpers. */
+// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
+export default (helpers) => {
+  clockChecks(helpers)
+  loopChecks(helpers.check)
+  typeChecks(helpers)
+  nativeChecks(helpers)
+  browserChecks(helpers)
+}
