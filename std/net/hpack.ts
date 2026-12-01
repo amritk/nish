@@ -776,12 +776,14 @@ export class HpackCursor {
   /**
    * Points the cursor at `buf[off, off + len)` instead; a window outside `buf` points it at nothing.
    * @internal Called by `HpackDecoder.decode` for each block; not for callers.
+   * @returns Whether the window lies inside `buf`.
    */
-  reset(buf: u8[], off: i32, len: i32): void {
+  reset(buf: u8[], off: i32, len: i32): boolean {
     const end: i32 = hpackWindowEnd(buf, off, len)
     this.buf = buf
     this.pos = end < 0 ? 0 : off
     this.end = end < 0 ? 0 : end
+    return end >= 0
   }
 }
 
@@ -1606,13 +1608,12 @@ export class HpackDecoder {
     if (this.failed !== 0) {
       return this.failed
     }
+    const cursor: HpackCursor = this.working().cursor
     // A window outside `block` is the caller's mistake, answered rather than
     // read short, and the decoder is not spent by it.
-    if (off < 0 || len < 0 || off > toI32(block.length) || len > toI32(block.length) - off) {
+    if (!cursor.reset(block, off, len)) {
       return HPACK_ERR_WINDOW
     }
-    const cursor: HpackCursor = this.working().cursor
-    cursor.reset(block, off, len)
     const result: i32 = this.decodeFields(cursor)
     if (result < 0) {
       this.failed = result
