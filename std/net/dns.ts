@@ -156,7 +156,7 @@ export class DnsClient {
   /** @internal Used by `dnsClientSendUdp` and `dnsClientOpenTcp` in this module. */
   meta: i32[]
   /** @internal Used by `dnsClientReadDatagrams` and `dnsClientReadStream` in this module. */
-  buf: u8[]
+  readonly buf: u8[]
   /** @internal Used by `dnsClientReadDatagrams` in this module. */
   from: u8[]
   /** @internal Used by `dnsClientReadDatagrams` in this module. */
@@ -593,7 +593,7 @@ const dnsClientReadDatagrams = (c: DnsClient, q: i32, fd: i32, nowNanos: i64): v
       return
     }
     if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {
-      return // never taken: `c.buf` is allocated at `DNS_UDP_MAX_REPLY` and never replaced
+      return // never taken: `buf` is a readonly `DNS_UDP_MAX_REPLY` bytes
     }
     const n: i32 = udpRecvFrom(fd, c.buf, 0, DNS_UDP_MAX_REPLY, c.from, c.recvMeta)
     if (n < 0) {
@@ -681,7 +681,7 @@ const dnsClientReadStream = (c: DnsClient, q: i32, fd: i32, hungUp: boolean, now
       return
     }
     if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {
-      dnsClientFail(c, q, nowNanos) // never taken: `c.buf` is allocated at `DNS_UDP_MAX_REPLY`
+      dnsClientFail(c, q, nowNanos) // never taken: `buf` is a readonly `DNS_UDP_MAX_REPLY` bytes
       return
     }
     const n: i32 = netRead(fd, c.buf, 0, DNS_UDP_MAX_REPLY)
