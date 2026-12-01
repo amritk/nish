@@ -1,22 +1,20 @@
-// Compute on a page (WP89 S11): examples/gfx/compute.ts's saxpy and
-// per-workgroup sum over N floats, built for wasm32 with --host std/gpu/web.ts
-// and run by tests/gfx/chromium.js. A page fills a read only once its map
-// resolves, after the call that started it returns, so `run` dispatches and
-// starts both reads into module-level arrays, and `check`, the export
-// runtime/page-gpu.mjs's `runGpu` calls once every read has landed, compares
-// them with the same computation here.
-import { GpuContext, GpuError, openOffscreenGpu } from "nish/gpu/context"
-import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, createBuffer, takeRead } from "nish/gpu/buffer"
+// The computation examples/gfx/compute.ts runs natively and
+// examples/gfx/compute-page.ts runs on a page (WP89 S11): a WGSL saxpy,
+// y = a·x + y, over 1,048,576 floats, then a per-workgroup sum of the new y,
+// and the same computation done here to check both answers against. It prints
+// nothing, so a page build, which has no console, links it as it is.
+import { GpuContext, GpuError } from "nish/gpu/context"
+import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, createBuffer } from "nish/gpu/buffer"
 import { createComputePipeline, createShaderModule } from "nish/gpu/pipeline"
 import { createComputeBindGroup } from "nish/gpu/texture"
 import { beginCompute } from "nish/gpu/frame"
 
-// The floats in x and y: 2^16.
-const N: i32 = 65536
+// The floats in x and y: 2^20.
+export const N: i32 = 1048576
 // The invocations in one workgroup, as WGSL's @workgroup_size says.
 const GROUP: i32 = 256
-// The workgroups one dispatch runs over N floats, and the sums read back.
-const GROUPS: i32 = 256
+// The workgroups one dispatch runs over N floats, and the sums it reads back.
+export const GROUPS: i32 = 4096
 // The saxpy's a.
 const A: f64 = 2.5
 
@@ -69,10 +67,50 @@ const close = (got: f32, want: f32, tolerance: f64): boolean => {
   return diff <= tolerance * (Math.abs(toF64(want)) + 1.0)
 }
 
-/** Dispatches the saxpy and the reduction on `gpu` and starts reading y and the sums back. */
-const compute = (gpu: GpuContext): Result<boolean, GpuError> => {
+/** y[i] after the saxpy, computed here: a·x[i] + y[i]. */
+const wantY = (i: i32): f32 => toF32(A) * xAt(i) + yAt(i)
+
+/** The first index where `ys` differs from a·x + y computed here, or -1; 0 when it is not N long. */
+export const saxpyMismatch = (ys: f32[]): i32 => {
+  if (ys.length !== N) {
+    return 0
+  }
+  for (let i = 0; i < N; i++) {
+    if (!close(ys[i], wantY(i), 0.00001)) {
+      return i
+    }
+  }
+  return -1
+}
+
+/**
+ * The first workgroup whose sum differs from the sum of its 256 floats of y,
+ * computed here and not read back, or -1; 0 when `sums` is not GROUPS long. An f32 tree sum of 256 terms is
+ * off by about 5e-7 of its size, so 1e-5 still finds one dropped float.
+ */
+export const sumMismatch = (sums: f32[]): i32 => {
+  if (sums.length !== GROUPS) {
+    return 0
+  }
+  for (let g = 0; g < GROUPS; g++) {
+    let want: f64 = 0.0
+    for (let k = 0; k < GROUP; k++) {
+      want += toF64(wantY(g * GROUP + k))
+    }
+    if (!close(sums[g], toF32(want), 0.00001)) {
+      return g
+    }
+  }
+  return -1
+}
+
+/**
+ * Runs the saxpy and the reduction on `gpu` and reads y into `ys` and the sums
+ * into `sums`. The Ok is whether both reads filled now, as they do natively;
+ * on a page they land later, for `takeRead`.
+ */
+export const compute = (gpu: GpuContext, ys: f32[], sums: f32[]): Result<boolean, GpuError> => {
   const xs = new Array<f32>(N)
-  const ys = new Array<f32>(N)
   for (let i = 0; i < N && i < xs.length && i < ys.length; i++) {
     xs[i] = xAt(i)
     ys[i] = yAt(i)
@@ -90,6 +128,7 @@ const compute = (gpu: GpuContext): Result<boolean, GpuError> => {
   using shader = createShaderModule(gpu, WGSL).orReturn()
   using saxpy = createComputePipeline(gpu, shader, "saxpy").orReturn()
   using reduce = createComputePipeline(gpu, shader, "reduce").orReturn()
+  // Each pipeline's layout holds only the bindings its entry point uses.
   using saxpyGroup = createComputeBindGroup(gpu, saxpy, 0).orReturn()
   saxpyGroup.bindBuffer(0, params).orReturn()
   saxpyGroup.bindBuffer(1, xBuffer).orReturn()
@@ -106,80 +145,11 @@ const compute = (gpu: GpuContext): Result<boolean, GpuError> => {
     pass.setBindGroup(0, reduceGroup).orReturn()
     pass.dispatch(GROUPS, 1, 1).orReturn()
   }
-  // On a page the reads answer Ok(false): started, not yet landed.
-  const sums = new Array<f32>(GROUPS)
   const filledY = yBuffer.readInto(gpu, ys, 0).orReturn()
   const filledSums = sumBuffer.readInto(gpu, sums, 0).orReturn()
-  return Ok(filledY || filledSums)
-}
-
-/** Opens an offscreen context and computes; the Ok is the status. */
-const computePage = (): Result<i32, GpuError> => {
-  using gpu = openOffscreenGpu(1, 1).orReturn()
-  if (gpu.lost()) {
-    return Ok(77)
+  const e = gpu.nextError()
+  if (e !== null) {
+    return Err(e)
   }
-  // A read that filled before `run` returned would be a page that waits
-  // inside a call, which a browser cannot do.
-  return Ok(compute(gpu).orReturn() ? 2 : 0)
-}
-
-/**
- * Dispatches the compute and starts both reads.
- *
- * @returns 0 started, 77 with no adapter, 2 when a read answered filled, or
- * 10 plus the kind of the error a call answered
- */
-export const run = (): i32 => {
-  const r = computePage()
-  if (r.isErr()) {
-    const kind = r.error.kind
-    if (kind < 0 || kind > 100) {
-      return 9
-    }
-    return 10 + kind
-  }
-  return r.unwrapOr(1)
-}
-
-/** 0 when `ys` and `sums` match the computation done here, 3 when y differs, or 4 when a sum differs. */
-const compare = (ys: f32[], sums: f32[]): i32 => {
-  for (let i = 0; i < N && i < ys.length; i++) {
-    if (!close(ys[i], toF32(A) * xAt(i) + yAt(i), 0.00001)) {
-      return 3
-    }
-  }
-  for (let g = 0; g < GROUPS && g < sums.length; g++) {
-    let want: f64 = 0.0
-    for (let k = 0; k < GROUP; k++) {
-      const i = g * GROUP + k
-      if (i < ys.length) {
-        want += toF64(ys[i])
-      }
-    }
-    if (!close(sums[g], toF32(want), 0.0001)) {
-      return 4
-    }
-  }
-  return 0
-}
-
-/**
- * Takes both reads, oldest first, and compares them with the computation done here.
- *
- * @returns 0 when both match, 3 when y differs, 4 when a sum differs, 5 when
- * a read had not landed, or 6 when a take failed
- */
-export const check = (): i32 => {
-  const ys = new Array<f32>(N)
-  const sums = new Array<f32>(GROUPS)
-  const tookY = takeRead(ys)
-  const tookSums = takeRead(sums)
-  if (tookY.isErr() || tookSums.isErr()) {
-    return 6
-  }
-  if (!tookY.unwrapOr(false) || !tookSums.unwrapOr(false)) {
-    return 5
-  }
-  return compare(ys, sums)
+  return Ok(filledY && filledSums)
 }

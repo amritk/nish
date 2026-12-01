@@ -195,11 +195,12 @@ int main(void) {
   }
 
   /* nishgfx_buffer_read refuses, before any GPU work and with dst untouched,
-   * a NULL argument, an offset or length off a multiple of 4 or of 0, a range
-   * past the buffer, a length past dst's cap and a buffer made without
-   * CopySrc; an in-range read copies exactly the bytes asked for. dst holds 4
-   * floats however small the cap passed, so a dropped cap guard writes inside
-   * it and shows as a 0 answer, not as a stray write. */
+   * a NULL device, buffer or dst, an offset or length off a multiple of 4 or
+   * of 0, a range past the buffer (one whose offset + bytes wraps too), a
+   * length past dst's cap and a buffer made without CopySrc; an in-range read
+   * copies exactly the bytes asked for. dst holds 4 floats however small the
+   * cap passed, so a dropped cap guard writes inside it and shows as a 0
+   * answer, not as a stray write. */
   {
     drain(dev);
     NishGfxBuffer *src = nishgfx_buffer_new(dev, 16, 0x8 /* CopyDst */ | 0x4 /* CopySrc */, 0, "readable");
@@ -225,9 +226,12 @@ int main(void) {
         {"6 bytes", src, 0, dst, sizeof dst, 6, NISHGFX_READ_ALIGN},
         {"12 bytes at 8", src, 8, dst, sizeof dst, 12, NISHGFX_READ_PAST_BUFFER},
         {"4 bytes at 20", src, 20, dst, sizeof dst, 4, NISHGFX_READ_PAST_BUFFER},
+        {"2^64-4 bytes at 8", src, 8, dst, sizeof dst, UINT64_MAX - 3, NISHGFX_READ_PAST_BUFFER},
         {"16 bytes into a cap of 8", src, 0, dst, 8, 16, NISHGFX_READ_PAST_DST},
         {"a buffer without CopySrc", sealed, 0, dst, sizeof dst, 16, NISHGFX_READ_NOT_COPY_SRC},
     };
+    if (nishgfx_buffer_read(NULL, src, 0, dst, sizeof dst, 16) != NISHGFX_READ_NULL)
+      return fail("nishgfx_buffer_read did not refuse a NULL device");
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
       int32_t got = nishgfx_buffer_read(dev, refused[i].buffer, refused[i].offset, refused[i].dst, refused[i].cap,
                                         refused[i].bytes);
@@ -247,6 +251,11 @@ int main(void) {
       return fail("8 bytes at 8 did not read 3, 4 and leave the rest of dst");
     if (nishgfx_buffer_read_f32(dev, src, 0, dst, 4, 4) != 0 || dst[0] != 1 || dst[3] != 4)
       return fail("nishgfx_buffer_read_f32 did not read 1 to 4");
+    /* A cap of 2^62 floats is 2^64 bytes, which saturates rather than wrap
+     * to 0 and refuse an in-range read as past dst. */
+    dst[0] = 9;
+    if (nishgfx_buffer_read_f32(dev, src, 0, dst, (size_t)1 << 62, 4) != 0 || dst[0] != 1)
+      return fail("nishgfx_buffer_read_f32 did not saturate a cap of 2^62 floats and read 1 to 4");
     nishgfx_buffer_release(src);
     nishgfx_buffer_release(sealed);
     if (drain(dev) != 0) return fail("an in-range read was reported");

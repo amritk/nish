@@ -1,10 +1,11 @@
 // WP89 S11's checks: compute and readback on a page. runtime/page-gpu.mjs's
 // compute and read bounds run under Node over a fake device whose staging
 // maps resolve when the check says, each check failing when its guard is
-// removed; and tests/gfx/web-compute.ts is built for wasm32 with
-// `--host std/gpu/web.ts` and run in headless Chromium by
-// tests/gfx/chromium.js, its `check` export comparing the reads with the same
-// computation in Nish. docs/security/gfx.md cites each check by its exact name.
+// removed; and examples/gfx/compute-page.ts, the computation tests/gfx.js
+// runs natively as examples/gfx/compute.ts (both are examples/gfx/saxpy.ts), is
+// built for wasm32 with `--host std/gpu/web.ts` and run in headless Chromium by
+// tests/gfx/chromium.js at the same 1,048,576 floats, its `check` export
+// comparing the reads with the same computation in Nish. docs/security/gfx.md cites each check by its exact name.
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
@@ -259,25 +260,27 @@ const computeChecks = (check) => {
 }
 
 /**
- * tests/gfx/web-compute.ts in headless Chromium: `run` dispatches the saxpy
+ * examples/gfx/compute-page.ts in headless Chromium, the computation
+ * examples/gfx/compute.ts runs natively (examples/gfx/saxpy.ts): `run` dispatches the saxpy
  * and the reduction and starts both reads, and `check`, called by `runGpu`
  * once every read has landed, takes them and compares.
  */
 const browserCompute = ({ has, check, skip, shown, nish, root, buildDir }) => {
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
-    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/web-compute.ts is not built")
+    skip("gfx: clang or wasm-ld not on PATH, so examples/gfx/compute-page.ts is not built")
     return
   }
-  const dir = path.join(buildDir, "gfx-web-compute")
-  const linked = buildWasm({ nish, root }, path.join("tests", "gfx", "web-compute.ts"), dir)
+  const dir = path.join(buildDir, "gfx-web-compute-example")
+  const linked = buildWasm({ nish, root }, path.join("examples", "gfx", "compute-page.ts"), dir)
   check(
-    "gfx: tests/gfx/web-compute.ts builds for wasm32 over --host std/gpu/web.ts",
+    "gfx: examples/gfx/compute-page.ts, examples/gfx/compute.ts's computation for a page, builds for wasm32 over --host std/gpu/web.ts",
     linked.status === 0,
     shown(linked)
   )
   if (linked.status !== 0) {
     return
   }
+  const started = Date.now()
   const ran = spawnSync(
     process.execPath,
     [path.join(root, "tests", "gfx", "chromium.js"), dir, "run", "--after", "check"],
@@ -298,13 +301,13 @@ const browserCompute = ({ has, check, skip, shown, nish, root, buildDir }) => {
     return
   }
   check(
-    "gfx: the browser compute's saxpy over 65536 floats and its 256 workgroup sums, read back through runGpu's after, match the CPU",
+    "gfx: the browser compute's saxpy over 1048576 floats and its 4096 workgroup sums, read back through runGpu's after, match the CPU",
     answer.error === undefined &&
       answer.result === 0 &&
       answer.answered === 0 &&
       Array.isArray(answer.errors) &&
       answer.errors.length === 0,
-    JSON.stringify({ ...answer, pixels: undefined })
+    JSON.stringify({ ...answer, pixels: undefined, ms: Date.now() - started })
   )
 }
 

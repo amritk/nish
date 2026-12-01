@@ -250,7 +250,11 @@ holds them. A program meant for both calls `takeRead` from that export, where
 natively it answers `Ok(false)`.
 
 `examples/gfx/compute.ts` runs a saxpy over 1,048,576 floats and a sum per
-workgroup, and checks both against the CPU.
+workgroup, and checks both against the CPU. The computation lives in
+`examples/gfx/saxpy.ts`, which prints nothing, so `examples/gfx/compute-page.ts`
+runs the same code on a page: its `run` export dispatches and starts the reads,
+and its `check` export, the `after`, takes them and answers a status, since a
+page has no console.
 
 ## Errors and a lost device
 
