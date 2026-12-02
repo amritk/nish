@@ -917,7 +917,9 @@ export const arenaMain = (
   const read = readFileSync(path)
   if (read.isErr()) {
     console.log(`cannot read ${path}: errno ${read.error}`)
-    wipe(key)
+    if (key !== null) {
+      wipe(key)
+    }
     return 1
   }
   const text: string = read.value
