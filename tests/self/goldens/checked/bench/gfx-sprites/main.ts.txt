@@ -67,6 +67,7 @@ import nishgfx_pass_draw from "nish/gpu/sys" -> function @nishgfx_pass_draw
 import nishgfx_pass_end from "nish/gpu/sys" -> function @nishgfx_pass_end
 import nishgfx_pass_set_bind_group from "nish/gpu/sys" -> function @nishgfx_pass_set_bind_group
 import nishgfx_pass_set_bind_group_offset from "nish/gpu/sys" -> function @nishgfx_pass_set_bind_group_offset
+import nishgfx_pass_set_viewport from "nish/gpu/sys" -> function @nishgfx_pass_set_viewport
 import nishgfx_pass_set_pipeline from "nish/gpu/sys" -> function @nishgfx_pass_set_pipeline
 import nishgfx_pass_set_vertex_buffer from "nish/gpu/sys" -> function @nishgfx_pass_set_vertex_buffer
 import nishgfx_pipeline_create from "nish/gpu/sys" -> function @nishgfx_pipeline_create
@@ -620,60 +621,64 @@ function gfxLoop(gpu: GpuContext, native: GfxNative, app: App, width: i32, heigh
   callee +125:59 ScaleController.side -> @nish.ScaleController.side
   local +126:15 sy: f64 (const)
   callee +127:46 ScaleController.side -> @nish.ScaleController.side
-  callee +131:9 gfxPassBeginFrame -> @nish.gfxPassBeginFrame
-  local +132:15 sceneHook: (f64) => void | null (const)
-  callee +134:11 $ref.1.fr1.f64.void.1 -> @$ref.1.fr1.f64.void.1
-  callee +136:9 gfxPassMarkPost -> @nish.gfxPassMarkPost
-  local +137:15 postHook: (f64) => void | null (const)
-  callee +139:11 $ref.1.fr1.f64.void.1 -> @$ref.1.fr1.f64.void.1
-  local +141:15 runs: i32 (const)
-  local +142:15 overlayAt: f64 (const)
-  local +143:13 sceneRuns: i32 (let)
-  callee +148:11 gfxFillCamera -> @nish.gfxFillCamera
-  local +149:17 overlaid: GpuError | null (const)
-  callee +149:28 GfxNative.writeF32 -> @nish.GfxNative.writeF32
-  callee +154:9 gfxFillCamera -> @nish.gfxFillCamera
-  local +155:15 viewed: GpuError | null (const)
-  callee +155:24 GfxNative.writeF32 -> @nish.GfxNative.writeF32
-  local +159:15 records: i32 (const)
-  callee +159:25 gfxUsedRecords -> @nish.gfxUsedRecords
-  local +160:15 drawn: i32 (const)
-  local +161:13 offset: i32 (let)
-  local +163:17 part: i32 (const)
-  local +168:18 c: i32 (let)
-  local +169:17 first: i32 (const)
-  callee +173:11 gfxCopyChunk -> @nish.gfxCopyChunk
-  local +174:17 at: i32 (const)
-  local +176:19 staged: GpuError | null (const)
-  callee +176:28 GfxNative.writeF32 -> @nish.GfxNative.writeF32
-  callee +182:9 GpuContext.poll -> @nish.GpuContext.poll
-  local +185:15 worked: i64 (const)
-  local +190:15 framebuffer: boolean (const)
-  local +194:17 ready: boolean (const)
-  callee +194:43 gfxPassesDrawable -> @nish.gfxPassesDrawable
-  callee +196:13 GfxNative.writePassUniforms -> @nish.GfxNative.writePassUniforms
-  local +197:19 split: i32 (const)
-  local +198:19 count: i32 (const)
-  local +199:19 kept: boolean (const)
-  callee +200:13 gfxReplay -> @nish.gfxReplay
-  callee +201:13 GfxScene.record -> @nish.GfxScene.record
-  callee +202:13 gfxReplay -> @nish.gfxReplay
-  callee +204:13 GfxScene.record -> @nish.GfxScene.record
-  local +206:17 show: i32 (const)
-  callee +207:37 GfxPassTargets.bindUp -> @nish.GfxPassTargets.bindUp
-  callee +210:11 GfxNative.present -> @nish.GfxNative.present
-  callee +229:11 GfxNative.present -> @nish.GfxNative.present
-  local +245:15 ended: GpuError | null (const)
-  callee +245:23 GfxNative.endFrame -> @nish.GfxNative.endFrame
-  local +250:17 ms: f64 (const)
-  callee +251:11 ScaleController.observe -> @nish.ScaleController.observe
-  local +254:15 waits: i32 (const)
-  callee +259:11 GfxNative.wait -> @nish.GfxNative.wait
-  callee +260:15 GfxNative.drain -> @nish.GfxNative.drain
-  callee +277:7 RenderTarget.readable -> @nish.RenderTarget.readable
-  local +279:13 size: i32 (const)
-  local +280:13 pixels: u8[] (const)
-  callee +281:7 RenderTarget.read -> @nish.RenderTarget.read
+  local +130:15 aw: f64 (const)
+  callee +130:59 ScaleController.side -> @nish.ScaleController.side
+  local +131:15 ah: f64 (const)
+  callee +131:60 ScaleController.side -> @nish.ScaleController.side
+  callee +135:9 gfxPassBeginFrame -> @nish.gfxPassBeginFrame
+  local +136:15 sceneHook: (f64) => void | null (const)
+  callee +138:11 $ref.1.fr1.f64.void.1 -> @$ref.1.fr1.f64.void.1
+  callee +140:9 gfxPassMarkPost -> @nish.gfxPassMarkPost
+  local +141:15 postHook: (f64) => void | null (const)
+  callee +143:11 $ref.1.fr1.f64.void.1 -> @$ref.1.fr1.f64.void.1
+  local +145:15 runs: i32 (const)
+  local +146:15 overlayAt: f64 (const)
+  local +147:13 sceneRuns: i32 (let)
+  callee +152:11 gfxFillCamera -> @nish.gfxFillCamera
+  local +153:17 overlaid: GpuError | null (const)
+  callee +153:28 GfxNative.writeF32 -> @nish.GfxNative.writeF32
+  callee +158:9 gfxFillCamera -> @nish.gfxFillCamera
+  local +159:15 viewed: GpuError | null (const)
+  callee +159:24 GfxNative.writeF32 -> @nish.GfxNative.writeF32
+  local +163:15 records: i32 (const)
+  callee +163:25 gfxUsedRecords -> @nish.gfxUsedRecords
+  local +164:15 drawn: i32 (const)
+  local +165:13 offset: i32 (let)
+  local +167:17 part: i32 (const)
+  local +172:18 c: i32 (let)
+  local +173:17 first: i32 (const)
+  callee +177:11 gfxCopyChunk -> @nish.gfxCopyChunk
+  local +178:17 at: i32 (const)
+  local +180:19 staged: GpuError | null (const)
+  callee +180:28 GfxNative.writeF32 -> @nish.GfxNative.writeF32
+  callee +186:9 GpuContext.poll -> @nish.GpuContext.poll
+  local +189:15 worked: i64 (const)
+  local +194:15 framebuffer: boolean (const)
+  local +198:17 ready: boolean (const)
+  callee +198:43 gfxPassesDrawable -> @nish.gfxPassesDrawable
+  callee +200:13 GfxNative.writePassUniforms -> @nish.GfxNative.writePassUniforms
+  local +201:19 split: i32 (const)
+  local +202:19 count: i32 (const)
+  local +203:19 kept: boolean (const)
+  callee +204:13 gfxReplay -> @nish.gfxReplay
+  callee +205:13 GfxScene.record -> @nish.GfxScene.record
+  callee +206:13 gfxReplay -> @nish.gfxReplay
+  callee +208:13 GfxScene.record -> @nish.GfxScene.record
+  local +210:17 show: i32 (const)
+  callee +211:37 GfxPassTargets.bindUp -> @nish.GfxPassTargets.bindUp
+  callee +214:11 GfxNative.present -> @nish.GfxNative.present
+  callee +233:11 GfxNative.present -> @nish.GfxNative.present
+  local +249:15 ended: GpuError | null (const)
+  callee +249:23 GfxNative.endFrame -> @nish.GfxNative.endFrame
+  local +254:17 ms: f64 (const)
+  callee +255:11 ScaleController.observe -> @nish.ScaleController.observe
+  local +258:15 waits: i32 (const)
+  callee +263:11 GfxNative.wait -> @nish.GfxNative.wait
+  callee +264:15 GfxNative.drain -> @nish.GfxNative.drain
+  callee +281:7 RenderTarget.readable -> @nish.RenderTarget.readable
+  local +283:13 size: i32 (const)
+  local +284:13 pixels: u8[] (const)
+  callee +285:7 RenderTarget.read -> @nish.RenderTarget.read
 function gfxMessageOf(message: u8[]): string -> @nish.gfxMessageOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_slice nish_str_new
@@ -1433,10 +1438,19 @@ function GfxPassEncoder.constructor(this: GfxPassEncoder, gpu: GpuContext): void
   stackSites=0 stackLocals=0
   local -1:11 d: NishGfxDevice | null (const)
   callee +0:33 nishgfx_encoder_create -> @nishgfx_encoder_create
-function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: GfxPassTargets, scene: GfxScene, at: i32): void -> @nish.GfxPassRun.constructor [constructor]
+function gfxPassActiveSide(t: i32, active: f64, height: boolean): f64 -> @nish.gfxPassActiveSide
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: active
+  calls: llvm.maximum.f64 llvm.minimum.f64 nish_ceil
+  stackSites=0 stackLocals=0
+  local +0:9 at: i32 (const)
+  local +4:9 whole: f64 (const)
+  local +5:9 divisor: f64 (const)
+function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: GfxPassTargets, scene: GfxScene, at: i32, activeWidth: f64, activeHeight: f64): void -> @nish.GfxPassRun.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:13
-  calls: llvm.fptosi.sat.i32.f64 nishgfx_offscreen_view nishgfx_pass_begin
+  escaping: activeHeight activeWidth
+  calls: llvm.fptosi.sat.i32.f64 nish.gfxPassActiveSide nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_set_viewport
   pointer this: size=8 writesThrough=true captured=false
   pointer enc: size=8 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false
@@ -1469,6 +1483,12 @@ function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: 
   local +46:13 o: NishGfxOffscreen | null (const)
   callee +48:13 nishgfx_offscreen_view -> @nishgfx_offscreen_view
   callee +51:44 nishgfx_pass_begin -> @nishgfx_pass_begin
+  local +54:11 w: f64 (const)
+  callee +54:20 gfxPassActiveSide -> @nish.gfxPassActiveSide
+  local +55:11 h: f64 (const)
+  callee +55:20 gfxPassActiveSide -> @nish.gfxPassActiveSide
+  local +56:11 p: NishGfxPass | null (const)
+  callee +58:7 nishgfx_pass_set_viewport -> @nishgfx_pass_set_viewport
 function GfxPassRun.draw(this: GfxPassRun, vertices: f64): void -> @nish.GfxPassRun.draw [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -1519,10 +1539,10 @@ function gfxReplayDraw(run: GfxPassRun, at: i32, shaders: GfxPassShaders, target
   callee +15:5 GfxPassShaders.setOn -> @nish.GfxPassShaders.setOn
   callee +16:5 GfxPassGroups.setOn -> @nish.GfxPassGroups.setOn
   callee +18:5 GfxPassRun.draw -> @nish.GfxPassRun.draw
-function gfxReplay(gpu: GpuContext, from: i32, to: i32, shaders: GfxPassShaders, targets: GfxPassTargets, groups: GfxPassGroups, scene: GfxScene, placeholder: Texture): void -> @nish.gfxReplay
+function gfxReplay(gpu: GpuContext, from: i32, to: i32, shaders: GfxPassShaders, targets: GfxPassTargets, groups: GfxPassGroups, scene: GfxScene, placeholder: Texture, activeWidth: f64, activeHeight: f64): void -> @nish.gfxReplay
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxPassEncoder.constructor
-  escaping: from
+  escaping: activeHeight activeWidth from
   calls: nish.GfxPassEncoder.constructor nish.GfxPassRun.constructor nish.gfxReplayDraw nishgfx_encoder_finish nishgfx_pass_end
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GfxPassEncoder.constructor#1
   pointer shaders: size=128 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#2
@@ -2173,6 +2193,11 @@ function nishgfx_pass_set_bind_group_offset(pass: NishGfxPass, index: u32, group
   sharedWrite: foreign
   pointer pass: size=0 writesThrough=true captured=false
   pointer group: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishgfx_pass_set_viewport(pass: NishGfxPass, x: f32, y: f32, w: f32, h: f32): void -> @nishgfx_pass_set_viewport [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer pass: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function nishgfx_pass_set_vertex_buffer(pass: NishGfxPass, slot: u32, buffer: NishGfxBuffer | null, offset: u64, size: u64): void -> @nishgfx_pass_set_vertex_buffer [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true

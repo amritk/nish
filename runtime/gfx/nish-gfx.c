@@ -1419,6 +1419,12 @@ void nishgfx_pass_set_bind_group_offset(NishGfxPass *p, uint32_t index, NishGfxB
     wgpuRenderPassEncoderSetBindGroup(p->pass, index, g->group, 1, &offset);
 }
 
+/* The comparisons are false for a NaN, so one is ignored too. */
+void nishgfx_pass_set_viewport(NishGfxPass *p, float x, float y, float w, float h) {
+  if (p == NULL || !(x >= 0.0f) || !(y >= 0.0f) || !(w > 0.0f) || !(h > 0.0f)) return;
+  wgpuRenderPassEncoderSetViewport(p->pass, x, y, w, h, 0.0f, 1.0f);
+}
+
 void nishgfx_pass_set_vertex_buffer(NishGfxPass *p, uint32_t slot, NishGfxBuffer *b, uint64_t offset,
                                     uint64_t size) {
   if (p == NULL || b == NULL || b->buffer == NULL) return;

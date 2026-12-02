@@ -119,6 +119,7 @@ import {
   nishgfx_pass_set_index_buffer,
   nishgfx_pass_set_pipeline,
   nishgfx_pass_set_vertex_buffer,
+  nishgfx_pass_set_viewport,
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
@@ -480,6 +481,12 @@ Set the pass's pipeline.
 <scalar-card title="nishgfx_​pass_​set_​vertex_​buffer" icon="phosphor/regular/function" href="#nishgfx_pass_set_vertex_buffer">
 
 Set a vertex buffer of the pass. size 0 binds the rest of the buffer from offset.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pass_​set_​viewport" icon="phosphor/regular/function" href="#nishgfx_pass_set_viewport">
+
+Set the rectangle of the pass's target that its draws cover, in pixels from the target's top left, depth 0 to 1.
 
 </scalar-card>
 
@@ -2644,6 +2651,55 @@ the byte offset into buffer
 <scalar-field name="size" type="u64" required>
 
 the bytes bound, or 0 for the rest of the buffer
+
+</scalar-field>
+
+<a id="nishgfx_pass_set_viewport" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pass_set_viewport
+
+Set the rectangle of the pass's target that its draws cover, in pixels
+from the target's top left, depth 0 to 1. A rectangle with a negative
+corner or a side that is not above 0 is ignored; one past the target's
+edge is the device's error, so a caller keeps it inside.
+
+```ts
+const nishgfx_pass_set_viewport: (
+  pass: NishGfxPass,
+  x: f32,
+  y: f32,
+  w: f32,
+  h: f32,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxPass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="x" type="f32" required>
+
+the rectangle's left edge
+
+</scalar-field>
+
+<scalar-field name="y" type="f32" required>
+
+the rectangle's top edge
+
+</scalar-field>
+
+<scalar-field name="w" type="f32" required>
+
+the rectangle's width
+
+</scalar-field>
+
+<scalar-field name="h" type="f32" required>
+
+the rectangle's height
 
 </scalar-field>
 

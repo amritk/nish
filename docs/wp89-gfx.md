@@ -825,15 +825,25 @@ nothing.
   after re-checking them (`gfxPassesDrawable`); on a page,
   `runtime/page-gfx.mjs` replays the same records on WebGPU and refuses the
   same frames (`passesDrawable`).
+- **The viewport.** Under dynamic resolution the frame draws only the top
+  left `gfxPassScale()` of each side of the scene and of a scaled target, so
+  a pass into either draws through a viewport over that part, and the texels
+  past it keep their clear or an earlier frame's draw. A pass into a fixed
+  target draws all of it. A shader that samples a scaled target clamps its
+  coordinates to that part (`docs/guide/using-nish/gfx-games.md`). The page
+  draws at a scale of 1, so its viewport is the whole target.
 - **What the shim adds.** `nishgfx_pipeline_desc_pass_layout` gives a
-  pipeline the shared layout, and `nishgfx_pass_set_bind_group_offset` sets
-  a group at a dynamic offset. `nish-gfx.c`'s `.text` at -O2 goes from
-  16,922 to 18,202 bytes (+1,280); the shim has no ceiling in
-  `tests/runtime-budgets.js`.
+  pipeline the shared layout, `nishgfx_bind_group_new_pass` makes the
+  group, `nishgfx_pass_set_bind_group_offset` sets it at a dynamic offset,
+  and `nishgfx_pass_set_viewport` sets the pass's viewport. `nish-gfx.c`'s
+  `.text` at -O2 (clang 18, x86-64) goes from 16,922 to 18,250 bytes
+  (+1,328); the shim has no ceiling in `tests/runtime-budgets.js`.
 - **The checks.** `tests/gfx/checks/passes.js`: each refusal, a 16 by 9 grid
   of the presented frame matched natively under lavapipe and in Chromium
   (`tests/gfx/grids/`), and 600 frames natively that leave the arena as they
-  found it after the first. A resize is
+  found it after the first. `tests/gfx/passes-scale.ts`, at a forced scale
+  of 0.5, checks the viewport, the per-draw uniform offset and
+  `gfxShaderError`'s answer for an id out of range. A resize is
   checked by no case (GFX-15 in `docs/security/gfx.md`).
 
 ## Stages

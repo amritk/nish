@@ -6,6 +6,8 @@
 // lavapipe in CI's `gfx` job) and in headless Chromium through nish/page/gfx.
 // Each leg's 16 by 9 grid of pixels is matched against its golden under
 // tests/gfx/grids/ and the two legs against each other, within 2 a channel.
+// tests/gfx/passes-scale.ts then draws natively at a forced scale of 0.5,
+// for the pass viewport, the per-draw uniform offset and gfxShaderError.
 // docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
 import path from "node:path"
@@ -194,6 +196,89 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
   return grid
 }
 
+// What tests/gfx/passes-scale.ts prints at a forced scale of 0.5, a line
+// each, and what the line must read.
+const SCALE_LINES = [
+  ["the frame draws at the forced scale of 0.5", "scale 0.5"],
+  [
+    'gfxShaderError answers "" for an id below 0, one past the last and one never declared, without a panic',
+    "errors 111",
+  ],
+  ["a pass's full-target draw covers the drawn part of a scaled target", "inside 255,0,0"],
+  [
+    "the viewport keeps a pass's draw out of a scaled target right of the part the frame draws, which keeps its clear",
+    "right 0,0,255",
+  ],
+  [
+    "the viewport keeps a pass's draw out of a scaled target below the part the frame draws, which keeps its clear",
+    "below 0,0,255",
+  ],
+  ["two draws in one pass read their own uniform blocks: the first band is green", "left-band 0,255,0"],
+  ["two draws in one pass read their own uniform blocks: the second band is white", "right-band 255,255,255"],
+]
+
+/** tests/gfx/passes-scale.ts linked and run offscreen at a scale of 0.5. */
+const scaleChecks = ({ check, skip, shown, nish, root, buildDir }) => {
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip(
+      "gfx: SDL3 and wgpu-native are not installed, so tests/gfx/passes-scale.ts is not drawn: run scripts/fetch-gfx.sh"
+    )
+    return
+  }
+  const dir = path.join(buildDir, "gfx-passes-scale")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const exe = path.join(dir, "passes-scale")
+  const built = spawnSync(nish, [path.join("tests", "gfx", "passes-scale.ts"), "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, NISH_GFX_PREFIX: prefix },
+  })
+  check("gfx: tests/gfx/passes-scale.ts links natively", built.status === 0, shown(built))
+  if (built.status !== 0) {
+    return
+  }
+  const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+  if (ran.status === 77) {
+    skip(`gfx: no GPU adapter answered (${ran.stderr.trim()}), so tests/gfx/passes-scale.ts is not drawn`)
+    return
+  }
+  check("gfx: tests/gfx/passes-scale.ts runs to 0", ran.status === 0, shown(ran))
+  const lines = ran.stdout.split("\n")
+  for (const [what, want] of SCALE_LINES) {
+    check(`gfx: natively at a scale of 0.5, ${what}`, lines.includes(want), ran.stdout)
+  }
+}
+
+/**
+ * startGfx over modules that each lack one of the storage names nish/gfx
+ * keeps: tests/gfx/start-required.mjs, in a process of its own, prints the
+ * message each refusal answered. A name the page's required list loses
+ * reaches `start` instead, or fails later with another message.
+ */
+const requiredChecks = ({ check, shown, root }) => {
+  const ran = spawnSync(process.execPath, [path.join("tests", "gfx", "start-required.mjs")], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  let answers = {}
+  try {
+    answers = JSON.parse(ran.stdout)
+  } catch {
+    answers = {}
+  }
+  for (const name of ["GFX_APP", "GFX_INSTANCES", "GFX_RUNS", "GFX_FRAME"]) {
+    const want = `nish/page/gfx: the module keeps no \`${name}\`; does it import nish/gfx?`
+    check(
+      `gfx: startGfx refuses a module that keeps no ${name}, with its message, before it starts`,
+      ran.status === 0 && answers[name] === want,
+      `${shown(ran)}\n${answers[name]}`
+    )
+  }
+}
+
 /** tests/gfx/passes.ts for wasm32, drawn by nish/page/gfx in headless Chromium. */
 const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, nativeGrid) => {
   if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
@@ -312,6 +397,8 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, native
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default (helpers) => {
   pageChecks(helpers)
+  requiredChecks(helpers)
   const nativeGrid = nativeChecks(helpers)
+  scaleChecks(helpers)
   browserChecks(helpers, nativeGrid)
 }

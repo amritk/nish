@@ -111,6 +111,7 @@ import {
   nishgfx_pass_end,
   nishgfx_pass_set_bind_group,
   nishgfx_pass_set_bind_group_offset,
+  nishgfx_pass_set_viewport,
   nishgfx_pass_set_pipeline,
   nishgfx_pass_set_vertex_buffer,
   nishgfx_pipeline_create,
@@ -990,6 +991,10 @@ const gfxLoop = (
         const sx: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
         const sy: f64 =
           resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
+        // The scene's sides the frame draws, which a pass into the scene or
+        // a scaled target covers.
+        const aw: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) : toF64(fullWidth)
+        const ah: f64 = resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) : toF64(fullHeight)
         app.scale = resizing ? controller.scale : 1.0
         GFX_STATUS[GFX_STATUS_SCALE] = app.scale
         // The hooks record the frame's passes, after draw staged its sprites.
@@ -1062,9 +1067,9 @@ const gfxLoop = (
             const split: i32 = toI32(GFX_PASS_STATE[GFX_PASS_SPLIT_AT])
             const count: i32 = toI32(GFX_PASS_STATE[GFX_PASS_COMMANDS_AT])
             const kept: boolean = GFX_PASS_STATE[GFX_PASS_SCENE_RAN_AT] !== 0.0
-            gfxReplay(gpu, toI32(0), split, passShaders, passTargets, passGroups, scene, placeholder)
+            gfxReplay(gpu, toI32(0), split, passShaders, passTargets, passGroups, scene, placeholder, aw, ah)
             scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, kept, sceneRuns)
-            gfxReplay(gpu, split, count, passShaders, passTargets, passGroups, scene, placeholder)
+            gfxReplay(gpu, split, count, passShaders, passTargets, passGroups, scene, placeholder, aw, ah)
           } else {
             scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, false, sceneRuns)
           }
@@ -2857,6 +2862,36 @@ class GfxPassEncoder {
   }
 }
 
+/**
+ * The side of `t` a pass into it draws, from its top left: the scene's
+ * active side for the scene, `ceil(active ÷ divisor)` for a scaled target,
+ * at least 1 and at most its whole side, and a fixed-size target's whole
+ * side. 0 for a target that is not declared.
+ *
+ * @param t the pass's target
+ * @param active the scene's side the frame draws, at its scale
+ * @param height whether it is the height, not the width
+ * @returns the side in pixels
+ */
+const gfxPassActiveSide = (t: i32, active: f64, height: boolean): f64 => {
+  if (t === GFX_TARGET_SCENE) {
+    return active
+  }
+  if (t < 0 || t >= GFX_MAX_TARGETS) {
+    return 0.0
+  }
+  const at: i32 = t * GFX_TARGET_FLOATS
+  if (at < 0 || at + 2 >= toI32(GFX_PASS_TARGETS.length)) {
+    return 0.0
+  }
+  const whole: f64 = height ? GFX_PASS_TARGETS[at + 1] : GFX_PASS_TARGETS[at]
+  const divisor: f64 = GFX_PASS_TARGETS[at + 2]
+  if (!(divisor >= 1.0)) {
+    return whole
+  }
+  return Math.min(Math.max(Math.ceil(active / divisor), 1.0), whole)
+}
+
 /** One recorded pass of a frame, ended when it is disposed. */
 class GfxPassRun {
   /** The pass, or null for a target that was not made. */
@@ -2869,8 +2904,17 @@ class GfxPassRun {
    * @param targets the declared targets
    * @param scene the scene
    * @param at the command's first float
+   * @param activeWidth the scene's width the frame draws, at its scale
+   * @param activeHeight the scene's height the frame draws, at its scale
    */
-  constructor(enc: GfxPassEncoder, targets: GfxPassTargets, scene: GfxScene, at: i32) {
+  constructor(
+    enc: GfxPassEncoder,
+    targets: GfxPassTargets,
+    scene: GfxScene,
+    at: i32,
+    activeWidth: f64,
+    activeHeight: f64
+  ) {
     const e = enc.encoder
     let t: i32 = -1
     let keep: u32 = toU32(0)
@@ -2942,6 +2986,14 @@ class GfxPassRun {
       }
     }
     this.pass = e !== null && v !== null ? nishgfx_pass_begin(e, v, keep, r, g, b, a) : null
+    // The draws cover the part of the target the frame's scale draws, so
+    // what lies past it keeps its clear (docs/wp89-gfx.md, section 12).
+    const w: f64 = gfxPassActiveSide(t, activeWidth, false)
+    const h: f64 = gfxPassActiveSide(t, activeHeight, true)
+    const p = this.pass
+    if (p !== null && w >= 1.0 && h >= 1.0) {
+      nishgfx_pass_set_viewport(p, toF32(0.0), toF32(0.0), toF32(w), toF32(h))
+    }
   }
 
   /**
@@ -3066,7 +3118,9 @@ const gfxReplay = (
   targets: GfxPassTargets,
   groups: GfxPassGroups,
   scene: GfxScene,
-  placeholder: Texture
+  placeholder: Texture,
+  activeWidth: f64,
+  activeHeight: f64
 ): void => {
   if (from >= to) {
     return
@@ -3083,7 +3137,7 @@ const gfxReplay = (
     }
     c = c + 1
     if (GFX_PASS_COMMANDS[at] === toF64(GFX_OP_PASS)) {
-      using run = new GfxPassRun(enc, targets, scene, at)
+      using run = new GfxPassRun(enc, targets, scene, at, activeWidth, activeHeight)
       // The draws after a pass are its own, up to the next pass.
       let more = true
       while (more && c < to && c < GFX_MAX_COMMANDS) {

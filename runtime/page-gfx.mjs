@@ -1133,6 +1133,13 @@ export const createGfxRenderer = ({
             },
           ],
         });
+        // nishgfx_pass_set_viewport's twin: the page draws at a scale of
+        // 1, so the part of a target a pass covers is all of it.
+        const made =
+          commands[at + 1] === PASS_TARGET_SCENE
+            ? passes.scene
+            : passes.targets[commands[at + 1]];
+        if (made) pass.setViewport(0, 0, made.width, made.height, 0, 1);
       } else if (pass !== null) {
         pass.setPipeline(passes.shaders[commands[at + 1]]);
         pass.setBindGroup(

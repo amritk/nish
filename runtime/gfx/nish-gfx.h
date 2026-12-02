@@ -793,6 +793,19 @@ void nishgfx_pass_set_bind_group(NishGfxPass *pass, uint32_t index, NishGfxBindG
  */
 void nishgfx_pass_set_bind_group_offset(NishGfxPass *pass, uint32_t index, NishGfxBindGroup *group, uint32_t offset);
 /**
+ * Set the rectangle of the pass's target that its draws cover, in pixels
+ * from the target's top left, depth 0 to 1. A rectangle with a negative
+ * corner or a side that is not above 0 is ignored; one past the target's
+ * edge is the device's error, so a caller keeps it inside.
+ *
+ * @param pass the pass
+ * @param x the rectangle's left edge
+ * @param y the rectangle's top edge
+ * @param w the rectangle's width
+ * @param h the rectangle's height
+ */
+void nishgfx_pass_set_viewport(NishGfxPass *pass, float x, float y, float w, float h);
+/**
  * Set a vertex buffer of the pass. size 0 binds the rest of the buffer from
  * offset.
  *

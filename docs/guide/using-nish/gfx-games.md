@@ -265,10 +265,24 @@ the sprites go into a cleared scene and the window shows it.
 
 WGSL that does not compile does not end the game: the shader is dead, a draw
 of it marks the frame not ready, and `gfxShaderError(shader)` reads the
-device's message (it allocates, so read it once). Under
-`app.dynamicResolution` the sprites fill only the top left `gfxPassScale()`
-of each side of the scene, so a shader that samples the scene scales its
-coordinates by it.
+device's message (it allocates, so read it once). For an id below 0, past
+the last shader, or never declared, `gfxShaderError` answers `""`.
+
+Under `app.dynamicResolution` the frame draws only the top left
+`gfxPassScale()` of each side of the scene and of every scaled target. A
+pass into either draws through a viewport over that part, so `p.xy` and
+`gfxPassWidth()` times the scale agree, and the texels past it keep what an
+earlier, larger frame left there. A shader that samples one of those
+targets scales its coordinates by the scale and clamps them to that part,
+or a blur bleeds the stale texels in. With `u[0]` holding the width, the
+height and `gfxPassScale()`:
+
+```wgsl
+let edge = (u[0].xy * u[0].z - vec2<f32>(0.5)) / u[0].xy;
+let uv = clamp(p.xy / u[0].xy, vec2<f32>(0.0), edge);
+```
+
+A fixed target is drawn whole, whatever the scale.
 
 A frame's records go into fixed tables, and the targets, pipelines and bind
 groups are made before the first frame, so the passes allocate nothing. In a
@@ -388,4 +402,7 @@ The page calls the module's `start` once, then its `step`, `update` and
 module's loader does not export `main`, which is why the loop's entry is
 `start`. `startGfx` rejects with an error whose `code` is `"no-adapter"` when
 the browser has no WebGPU adapter, and the `GfxGame` it answers has `stop()`
-to end the game and `request()` to ask for a frame.
+to end the game and `request()` to ask for a frame. A module that does not import
+`nish/gfx` keeps none of its storage, and `startGfx` rejects it before
+`start` runs, naming the first name it lacks (``the module keeps no
+`GFX_FRAME`; does it import nish/gfx?``).
