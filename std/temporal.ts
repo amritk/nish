@@ -1978,6 +1978,30 @@ const temporalRoundRelative = (
   return nudge.diff
 }
 
+/** The settings of a date's difference: units from a day up, days by default. */
+const temporalDateSettings = (what: string, options: DifferenceOptions, since: boolean): TemporalSettings =>
+  temporalDifferenceSettings(
+    what,
+    options,
+    since,
+    TEMPORAL_UNIT_DAY,
+    TEMPORAL_UNIT_YEAR,
+    TEMPORAL_UNIT_DAY,
+    TEMPORAL_UNIT_DAY
+  )
+
+/**
+ * The difference from one wall-clock date-time to another, rounded by `s`
+ * against the calendar and negated for `since` (Temporal's
+ * DifferencePlainDateTimeWithRounding).
+ */
+const temporalWallDifference = (e1: i64, t1: i64, e2: i64, t2: i64, s: TemporalSettings, since: boolean): Duration => {
+  const exact: TemporalDiff = temporalDateTimeUntil(e1, t1, e2, t2, s.largest)
+  const d: TemporalDiff = s.rounds() ? temporalRoundRelative(exact, temporalLocalEpoch(null, e2, t2), e1, t1, null, s) : exact
+  const out: Duration = d.toDuration(s.largest > TEMPORAL_UNIT_DAY ? TEMPORAL_UNIT_DAY : s.largest)
+  return since ? out.negated() : out
+}
+
 /** Raise Temporal's `TypeError` for a `with` that names no field. */
 const temporalNoFields = (what: string): void => {
   temporalThrow("TypeError", `${what}: name at least one field to change`)
@@ -2811,20 +2835,60 @@ export class PlainDate {
    * earlier.
    *
    * @param other the later date
+   * @param options the largest and smallest unit, a day at least, increment and rounding mode
    * @returns the difference
    */
-  until(other: PlainDate): Duration {
-    return new Duration(0, 0, 0, temporalSub(other.epochDay, this.epochDay))
+  until(other: PlainDate, options: DifferenceOptions | null = null): Duration {
+    if (options === null) {
+      return new Duration(0, 0, 0, temporalSub(other.epochDay, this.epochDay))
+    }
+    const s: TemporalSettings = temporalDateSettings("PlainDate.until", options, false)
+    return temporalWallDifference(this.epochDay, 0, other.epochDay, 0, s, false)
   }
 
   /**
-   * The days from `other` to this date: `other.until(this)`.
+   * The days from `other` to this date: `other.until(this)` without options,
+   * and with them the difference to `other` rounded with the mode's ceiling
+   * and floor swapped, then negated, as Temporal's `since` reads them.
    *
    * @param other the earlier date
+   * @param options the largest and smallest unit, a day at least, increment and rounding mode
    * @returns the difference
    */
-  since(other: PlainDate): Duration {
-    return new Duration(0, 0, 0, temporalSub(this.epochDay, other.epochDay))
+  since(other: PlainDate, options: DifferenceOptions | null = null): Duration {
+    if (options === null) {
+      return new Duration(0, 0, 0, temporalSub(this.epochDay, other.epochDay))
+    }
+    const s: TemporalSettings = temporalDateSettings("PlainDate.since", options, true)
+    return temporalWallDifference(this.epochDay, 0, other.epochDay, 0, s, true)
+  }
+
+  /**
+   * This date with the fields `fields` names replaced. Past its range a
+   * month or day clamps under `overflow: "constrain"`, the default, and
+   * raises a `RangeError` under `"reject"`; naming no field raises a
+   * `TypeError`.
+   *
+   * @param fields the fields to replace
+   * @param options the overflow
+   * @returns the date
+   */
+  with(fields: PlainDateLike, options: AssignOptions | null = null): PlainDate {
+    const what: string = "PlainDate.with"
+    if (
+      fields.year === TEMPORAL_ABSENT_FIELD &&
+      fields.month === TEMPORAL_ABSENT_FIELD &&
+      fields.day === TEMPORAL_ABSENT_FIELD
+    ) {
+      temporalNoFields(what)
+    }
+    return temporalRegulatedDate(
+      what,
+      temporalField(fields.year, this.year),
+      temporalField(fields.month, this.month),
+      temporalField(fields.day, this.day),
+      temporalRejects(what, options)
+    )
   }
 
   /**
@@ -3582,22 +3646,121 @@ export class PlainDateTime {
    * (Temporal's default `largestUnit: "day"`), every field with one sign.
    *
    * @param other the later date-time
+   * @param options the largest and smallest unit, increment and rounding mode
    * @returns the difference
    */
-  until(other: PlainDateTime): Duration {
-    return temporalBalance(temporalDateTimeSpan(this, other), TEMPORAL_UNIT_DAY)
+  until(other: PlainDateTime, options: DifferenceOptions | null = null): Duration {
+    if (options === null) {
+      return temporalBalance(temporalDateTimeSpan(this, other), TEMPORAL_UNIT_DAY)
+    }
+    const s: TemporalSettings = temporalDateTimeSettings("PlainDateTime.until", options, false)
+    return temporalWallDifference(this.epochDay, this.nanoOfDay, other.epochDay, other.nanoOfDay, s, false)
   }
 
   /**
-   * The time from `other` to this date-time: `other.until(this)`.
+   * The time from `other` to this date-time: `other.until(this)` without
+   * options, and with them the difference to `other` rounded with the mode's
+   * ceiling and floor swapped, then negated, as Temporal's `since` reads them.
    *
    * @param other the earlier date-time
+   * @param options the largest and smallest unit, increment and rounding mode
    * @returns the difference
    */
-  since(other: PlainDateTime): Duration {
-    return temporalBalance(temporalDateTimeSpan(other, this), TEMPORAL_UNIT_DAY)
+  since(other: PlainDateTime, options: DifferenceOptions | null = null): Duration {
+    if (options === null) {
+      return temporalBalance(temporalDateTimeSpan(other, this), TEMPORAL_UNIT_DAY)
+    }
+    const s: TemporalSettings = temporalDateTimeSettings("PlainDateTime.since", options, true)
+    return temporalWallDifference(this.epochDay, this.nanoOfDay, other.epochDay, other.nanoOfDay, s, true)
+  }
+
+  /**
+   * This date-time rounded to `roundingIncrement` of `smallestUnit`, a day
+   * at most, counted from midnight; the increment divides the next unit up,
+   * and a day rounds by 1 alone. Panics with a `RangeError` where the answer
+   * leaves Temporal's range.
+   *
+   * @param options the unit, increment and rounding mode
+   * @returns the rounded date-time
+   */
+  round(options: RoundOptions): PlainDateTime {
+    const what: string = "PlainDateTime.round"
+    const inc: i32 = options.roundingIncrement
+    temporalCheckIncrement(what, inc, 0, false)
+    const mode: i32 = temporalParseMode(what, options.roundingMode)
+    const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_DAY)
+    if (unit === TEMPORAL_UNIT_DAY) {
+      temporalCheckIncrement(what, inc, 1, true)
+    } else {
+      temporalCheckIncrement(what, inc, temporalMaxIncrement(unit), false)
+    }
+    const r: TemporalSpan = temporalRoundUnsigned(
+      new TemporalSpan(0, this.nanoOfDay),
+      temporalIncrementNanos(unit, inc),
+      temporalUnsignedMode(mode, false)
+    )
+    const day: i64 = r.seconds >= TEMPORAL_SECONDS_PER_DAY ? temporalAdd(this.epochDay, 1) : this.epochDay
+    return temporalDateOfEpochDay(day).toPlainDateTime(
+      temporalTimeOfNanos(toI64(temporalModSmall(r.seconds, 86400)) * 1000000000 + toI64(r.nanos))
+    )
+  }
+
+  /**
+   * This date-time with the fields `fields` names replaced. Past its range a
+   * field clamps under `overflow: "constrain"`, the default, and raises a
+   * `RangeError` under `"reject"`; naming no field raises a `TypeError`.
+   *
+   * @param fields the fields to replace
+   * @param options the overflow
+   * @returns the date-time
+   */
+  with(fields: PlainDateTimeLike, options: AssignOptions | null = null): PlainDateTime {
+    const what: string = "PlainDateTime.with"
+    if (
+      fields.year === TEMPORAL_ABSENT_FIELD &&
+      fields.month === TEMPORAL_ABSENT_FIELD &&
+      fields.day === TEMPORAL_ABSENT_FIELD &&
+      fields.hour === TEMPORAL_ABSENT_FIELD &&
+      fields.minute === TEMPORAL_ABSENT_FIELD &&
+      fields.second === TEMPORAL_ABSENT_FIELD &&
+      fields.millisecond === TEMPORAL_ABSENT_FIELD &&
+      fields.microsecond === TEMPORAL_ABSENT_FIELD &&
+      fields.nanosecond === TEMPORAL_ABSENT_FIELD
+    ) {
+      temporalNoFields(what)
+    }
+    const reject: boolean = temporalRejects(what, options)
+    const date: PlainDate = temporalRegulatedDate(
+      what,
+      temporalField(fields.year, this.year),
+      temporalField(fields.month, this.month),
+      temporalField(fields.day, this.day),
+      reject
+    )
+    return date.toPlainDateTime(
+      new PlainTime(
+        temporalClamp(temporalField(fields.hour, this.hour), 23, reject),
+        temporalClamp(temporalField(fields.minute, this.minute), 59, reject),
+        temporalClamp(temporalField(fields.second, this.second), 59, reject),
+        temporalClamp(temporalField(fields.millisecond, this.millisecond), 999, reject),
+        temporalClamp(temporalField(fields.microsecond, this.microsecond), 999, reject),
+        temporalClamp(temporalField(fields.nanosecond, this.nanosecond), 999, reject)
+      )
+    )
   }
 }
+
+/** The settings of a date-time's difference: every unit, days by default. */
+const temporalDateTimeSettings = (what: string, options: DifferenceOptions, since: boolean): TemporalSettings =>
+  temporalDifferenceSettings(
+    what,
+    options,
+    since,
+    TEMPORAL_UNIT_NANOSECOND,
+    TEMPORAL_UNIT_YEAR,
+    TEMPORAL_UNIT_DAY,
+    TEMPORAL_UNIT_NANOSECOND
+  )
 
 /** The span from `a` to `b`, every day 24 hours. */
 const temporalDateTimeSpan = (a: PlainDateTime, b: PlainDateTime): TemporalSpan =>
