@@ -63,9 +63,11 @@ import { stringsRow } from "./emit-ts-strings"
 import { StringSet } from "./map"
 import { isBuiltinSpecifier, isExecutorCall, isNetExport, nishExport, PANIC_SPECIFIER } from "./nish-modules"
 import { FLAG_FOREIGN, FLAG_OPTIONAL, FLAG_TYPE_ONLY, Node, NodeKind, isPatternName } from "./nodes"
-import { CheckedProgram, Instantiation, STRUCT_INTERFACE } from "./program"
+import { CheckedProgram, ImportBinding, Instantiation, STRUCT_INTERFACE } from "./program"
 import { sourceOrder } from "./script"
+import { FAILURE_SPECIFIER } from "./std-modules"
 import { StringBuilder } from "./strings"
+import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER, isTemporalClassName, temporalExport } from "./temporal-global"
 import { isInteger, TypeTable } from "./types"
 
 /**
@@ -149,6 +151,13 @@ const UNTYPED_REFUSAL: string =
 const FOREIGN_REFUSAL: string =
   "--emit-ts cannot write a module that declares C functions; keep it native and import it through --emit-napi"
 
+/** Add `imp` to `types` when it is one of the types `importFailure` bound under its own name. */
+const addFailureType = (types: StringSet, imp: ImportBinding): void => {
+  if (imp.specifier === FAILURE_SPECIFIER && imp.localName === imp.importedName) {
+    types.add(imp.localName)
+  }
+}
+
 /**
  * One module's walk: the tables the hooks read, and what the walk learns on
  * the way that the driver needs once it is over (the helpers to import, the
@@ -185,22 +194,15 @@ export class Walk {
   choiceTexts: string[]
   /** Every name the emitted module must import from `nish/runtime`, in first-use order. */
   helpers: StringSet
-  /** The node's index in `list`, below; beside the flag after it so neither is padded. */
-  listAt: i32
-  /**
-   * `--deterministic`: a call the checker bound to `nish/math` (`Math.sin`,
-   * `f64ToBits`, ...) is written as a call to that function, which runs the
-   * same instructions as the native build, rather than as the platform's.
-   */
-  deterministic: boolean
-  /**
-   * The build's dialect admits `optional-chaining` (WP28 C1): an element read
-   * inside a `?.` chain is left to the chain, which skips it on a missing
-   * link. A strict build keeps its `idx(a?.b, i)`, byte for byte.
-   */
-  optionalChaining: boolean
   /** Every name the emitted module must import from `nish/math`, in first-use order. */
   mathNames: StringSet
+  /**
+   * Every name the emitted module must import from `nish/failure`, in
+   * first-use order: a type as `type Error`, a value as itself.
+   */
+  failureNames: StringSet
+  /** The failure types the checker imported for this module because it declares none of them (`importFailure`). */
+  failureTypes: StringSet
   /** Every width type the module spells, in first-use order. */
   widths: StringSet
   /** Every identifier the module spells but an ambient call's callee: the names a helper must not be imported as. */
@@ -238,8 +240,35 @@ export class Walk {
   storageSlots: i32[]
   /** The list the node being walked is an element of, or `null`: where a pattern's head finds its names. */
   list: Node | null
+  /**
+   * The operands of the node the rows were last asked about. A node's last
+   * child is walked last, so while the rows are asked about a call, these are
+   * its argument list's when that list was walked: each argument's text, which
+   * the list's own spliced text no longer separates.
+   */
+  lastOperands: Operands | null
+  /**
+   * WP28 C1: the wrappers `src/defaults.ts` built in front of a function with
+   * a default that is not a constant. They are not in the source, whose text
+   * still carries the defaults, so the walk writes nothing for them.
+   */
+  defaultWrappers: Node[]
+  /** The node's index in `list`, above; beside `temps` so neither is padded. */
+  listAt: i32
   /** The next number `temporary` tries. */
   temps: i32
+  /**
+   * `--deterministic`: a call the checker bound to `nish/math` (`Math.sin`,
+   * `f64ToBits`, ...) is written as a call to that function, which runs the
+   * same instructions as the native build, rather than as the platform's.
+   */
+  deterministic: boolean
+  /**
+   * The build's dialect admits `optional-chaining` (WP28 C1): an element read
+   * inside a `?.` chain is left to the chain, which skips it on a missing
+   * link. A strict build keeps its `idx(a?.b, i)`, byte for byte.
+   */
+  optionalChaining: boolean
   /**
    * A body no instance reaches is being walked. Its nodes have no types, so
    * the rows that need none rewrite it as they would any code and the rest
@@ -250,6 +279,8 @@ export class Walk {
   untyped: boolean
   /** An instance's tables are installed, so a template node is walked as itself. */
   inInstance: boolean
+  /** The module walked is `std/failure.ts`, whose error classes extend the platform's `Error` (`failureClassRow`). */
+  failureModule: boolean
   /** The second or a later instance of one template is being walked: its refusals were already recorded. */
   repeat: boolean
   /**
@@ -284,19 +315,6 @@ export class Walk {
   effects: boolean
   /** A local was read in the current statement, outside what was hoisted. */
   localsRead: boolean
-  /**
-   * The operands of the node the rows were last asked about. A node's last
-   * child is walked last, so while the rows are asked about a call, these are
-   * its argument list's when that list was walked: each argument's text, which
-   * the list's own spliced text no longer separates.
-   */
-  lastOperands: Operands | null
-  /**
-   * WP28 C1: the wrappers `src/defaults.ts` built in front of a function with
-   * a default that is not a constant. They are not in the source, whose text
-   * still carries the defaults, so the walk writes nothing for them.
-   */
-  defaultWrappers: Node[]
 
   constructor(program: CheckedProgram, table: TypeTable, source: SourceFile, nodeCount: i32) {
     this.program = program
@@ -318,6 +336,7 @@ export class Walk {
     this.storageImport = ""
     this.usesStorage = false
     this.inInstance = false
+    this.failureModule = false
     this.untyped = false
     this.repeat = false
     this.instanceChoice = false
@@ -327,6 +346,15 @@ export class Walk {
     this.deterministic = false
     this.optionalChaining = false
     this.mathNames = new StringSet()
+    this.failureNames = new StringSet()
+    this.failureTypes = new StringSet()
+    for (const imp of program.imports) {
+      addFailureType(this.failureTypes, imp)
+    }
+    // `FailureCode` is an enum, which binding moves to `typeImports`.
+    for (const imp of program.typeImports) {
+      addFailureType(this.failureTypes, imp)
+    }
     this.widths = new StringSet()
     this.hostHandle = false
     this.names = new StringSet()
@@ -476,6 +504,32 @@ export class Walk {
     return this.importName(this.mathNames, name)
   }
 
+  /** `helperName` for a `nish/failure` template function, which goes on its own import line. */
+  failureName(name: string): string {
+    return this.importName(this.failureNames, name)
+  }
+
+  /**
+   * Ask for one of the failure types the checker imported implicitly, and
+   * answer the name to write it by: its own, since the module declares none
+   * of that name. `FailureCode` is a value too, as an enum is.
+   */
+  failureType(name: string): string {
+    this.failureNames.add(name === "FailureCode" ? name : `type ${name}`)
+    return name
+  }
+
+  /**
+   * Ask for `nish/failure`'s `FailureCode`, and answer the name to write it
+   * by: its own where the checker bound it so, else an alias past the
+   * module's own `FailureCode` (`FAILURE_CODE_LOCAL`).
+   */
+  failureCode(): string {
+    return this.failureTypes.has("FailureCode")
+      ? this.failureType("FailureCode")
+      : this.importName(this.failureNames, "FailureCode")
+  }
+
   /** Add `name` to `list`, aliased past the names the module binds, and answer the name to call it by. */
   importName(list: StringSet, name: string): string {
     if (!this.names.has(name)) {
@@ -616,6 +670,10 @@ const observe = (walk: Walk, node: Node): string => {
     walk.widths.add(node.text)
     return ""
   }
+  if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && walk.failureTypes.has(node.text)) {
+    walk.failureType(node.text)
+    return ""
+  }
   if (node.kind === NodeKind.TypeRef && node.text === "HostHandle") {
     walk.hostHandle = true
     return ""
@@ -649,6 +707,55 @@ const observe = (walk: Walk, node: Node): string => {
   }
   const local = walk.helperName(ambient)
   return local === ambient ? "" : local
+}
+
+/**
+ * Whether the module was given the global `Temporal` (`Checker.importTemporal`):
+ * a binding from `nish/temporal` whose local name is a dotted `Temporal.` one,
+ * which no declaration can spell. The driver then imports the emitted module
+ * as the namespace `Temporal`, so `Temporal.PlainDate` and `new
+ * Temporal.PlainTime(...)` are its classes as written.
+ */
+export const usesTemporalGlobal = (program: CheckedProgram): boolean => {
+  for (const imp of program.imports) {
+    if (imp.specifier === TEMPORAL_SPECIFIER && imp.localName.startsWith(`${TEMPORAL_GLOBAL}.`)) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * The name a static of the global `Temporal` the checker bound is written to
+ * call, else the empty string: `Temporal.PlainDate.from(s)` is
+ * `Temporal.plainDateFrom(s)` and `Temporal.Now.instant()` is
+ * `Temporal.nowInstant()`, the free functions `std/temporal.ts` spells them as,
+ * read through the namespace import `usesTemporalGlobal` adds. A `Temporal`
+ * the body declares itself (a parameter, a local) has a type, and keeps its
+ * own call.
+ */
+const temporalCallee = (walk: Walk, node: Node): string => {
+  if (node.kind !== NodeKind.Call || node.children.length === 0) {
+    return ""
+  }
+  const head = node.children[0]
+  if (head.kind !== NodeKind.Member || head.children.length !== 1) {
+    return ""
+  }
+  const middle = head.children[0]
+  if (middle.kind !== NodeKind.Member || middle.children.length !== 1) {
+    return ""
+  }
+  const root = middle.children[0]
+  if (root.kind !== NodeKind.Ident || root.text !== TEMPORAL_GLOBAL) {
+    return ""
+  }
+  const dotted = `${TEMPORAL_GLOBAL}.${middle.text}.${head.text}`
+  const name = temporalExport(dotted)
+  if (name === "" || isTemporalClassName(dotted) || !usesTemporalGlobal(walk.program)) {
+    return ""
+  }
+  return walk.typeAt(root) >= 0 ? "" : `${TEMPORAL_GLOBAL}.${name}`
 }
 
 /** The `nish/math` functions `--deterministic` binds a builtin call to (`Checker.importMath`). */
@@ -988,14 +1095,14 @@ const stubText = (walk: Walk, node: Node): string => {
   if (node.kind === NodeKind.Field) {
     // A field's initializer: a thrown error is a `never`, which any field type takes.
     const init = node.children[2]
-    return `${text.substring(node.start, init.start)}(() => {\n    throw new Error("--emit-ts: a generic no instance reaches")\n  })()${text.substring(init.end, node.end)}`
+    return `${text.substring(node.start, init.start)}(() => {\n    throw new globalThis.Error("--emit-ts: a generic no instance reaches")\n  })()${text.substring(init.end, node.end)}`
   }
   const at = bodyIndex(node)
   if (at < 0) {
     return ""
   }
   const body = node.children[at]
-  return `${text.substring(node.start, body.start)}{\n    throw new Error("--emit-ts: a generic no instance reaches")\n  }${text.substring(body.end, node.end)}`
+  return `${text.substring(node.start, body.start)}{\n    throw new globalThis.Error("--emit-ts: a generic no instance reaches")\n  }${text.substring(body.end, node.end)}`
 }
 
 /** Whether two answers of `changedText` agree: both unchanged, or the same text. */
@@ -1071,7 +1178,8 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
     return
   }
   const observed = observe(walk, node)
-  const callee = observed.length > 0 ? observed : mathCallee(walk, node)
+  const math = observed.length > 0 ? observed : mathCallee(walk, node)
+  const callee = math.length > 0 ? math : temporalCallee(walk, node)
   const here = walk.hoistHere
   const effectsBefore = walk.effects
   const localsBefore = walk.localsRead

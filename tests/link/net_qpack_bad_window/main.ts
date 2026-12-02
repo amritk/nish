@@ -1,12 +1,6 @@
 // A field section is a window `(buf, off, len)` the program chose, so a window
-// that does not lie inside its buffer panics rather than reading past it.
-//
-// It panics, on stderr, with
-//
-//     QpackDecoder.decode: the window [0, 0 + 3) is outside a buffer of 2 bytes
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// that does not lie inside its buffer is the program's mistake: `decode`
+// answers QPACK_BAD_WINDOW (-2), reads nothing, and the answer does not stick.
 import { QpackDecoder } from "nish/net/qpack";
 
 export const main = (): i32 => {
@@ -17,6 +11,7 @@ export const main = (): i32 => {
   const whole: i32 = 2;
   const past: i32 = 3;
   console.log(`a window of 2 bytes: ${dec.decode(section, start, whole)}`);
-  console.log(`unreachable: ${dec.decode(section, start, past)}`);
+  console.log(`a window of 3 bytes: ${dec.decode(section, start, past)}`);
+  console.log(`the 2 bytes again: ${dec.decode(section, start, whole)}`);
   return 0;
 };

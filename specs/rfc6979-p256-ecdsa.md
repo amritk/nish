@@ -42,7 +42,7 @@ private key outside [1, q-1]; verification returns a boolean.
 
 Out of scope: p256Ecdh, Diffie-Hellman on P-256 (SEC 1 Section 3.3.1), which RFC 6979 does not describe
 
-Out of scope: p256SignSha256Into, the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto\_p256; its message is a (msg, off, len) `/* window */` and its (out, at) an `/* out 64 */` write, but its first parameter is the class P256SignScratch, which vector 0.6.0 refuses in a ts-interface block ("`P256SignScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and it answers a boolean where an `/* out CAP */` write returns the end offset
+Out of scope: p256SignSha256Into, the same signature as p256SignSha256 written into a caller's array through a P256SignScratch, held by tests/link/crypto\_p256; its message is a (msg, off, len) `/* window */` and its (out, at) an `/* out 64 */` write, but its first parameter is the class P256SignScratch, which vector 0.7.0 refuses in a ts-interface block ("`P256SignScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and it answers a boolean where an `/* out CAP */` write returns the end offset
 
 Out of scope: P256SignScratch, the reusable scratch of p256SignSha256Into, a class and not a function
 
@@ -157,16 +157,16 @@ always HMAC-SHA-256 whatever the digest, so `p256Sign` cannot give them: no
 export of nish/crypto/p256 signs with the nonce of SHA-1, SHA-224, SHA-384
 or SHA-512. Their verification by `p256Verify` is not a vector either: its
 digest argument is H(m), which Section A.2.5 does not print, and vector
-0.6.0 has no Call literal for a value computed from a printed one (a
+0.7.0 has no Call literal for a value computed from a printed one (a
 `sha384("sample")` argument), so such a row cites nothing for its digest.
 
 For the same reason `p256Sign` has no vector of its own: its argument is
 the SHA-256 of "sample" or "test", which RFC 6979 does not print. P-DIGEST
 holds `p256Sign` over that digest equal to `p256SignSha256` over the
 message, for every key and message, so the two SHA-256 vectors of
-`p256SignSha256` fix `p256Sign`'s result on those digests. A vector 0.6.0
-derived argument (`p256Sign(x = c9af…, sha256("sample"))`, an argument that
-a reference function computes from a printed value) would cite it directly.
+`p256SignSha256` fix `p256Sign`'s result on those digests. A derived argument, which vector 0.7.0 does not have
+(`p256Sign(x = c9af…, sha256("sample"))`, an argument that a reference
+function computes from a printed value), would cite it directly.
 
 DSA (Sections A.2.1 and A.2.2) and the other curves (Sections A.2.3,
 A.2.4 and A.2.6 to A.2.17) are not implemented.
@@ -187,7 +187,7 @@ keyword, so they are recorded here, not excluded:
 Section A.2.5's public key U = (Ux, Uy) is not a vector, and so neither
 are the verifications of its two SHA-256 signatures under it.
 `p256PublicKey` returns the uncompressed point, the octet 04 then Ux and
-Uy (SEC 1 Section 2.3.3), and RFC 6979 does not print the 04. Vector 0.6.0
+Uy (SEC 1 Section 2.3.3), and RFC 6979 does not print the 04. Vector 0.7.0
 binds every literal of a cited row to a whole printed value, so
 `concat([04], Ux = 60fe…, Uy = 7903…)` is refused ("the 1-byte
 expect.concat[0] is only part of a value printed in RFC §A.2.5"), and a row

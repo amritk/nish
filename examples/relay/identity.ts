@@ -118,7 +118,7 @@ export const relayDottedHex = (bytes: u8[]): string => {
 export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | null => {
   for (let attempt: i32 = 0; attempt < 8; attempt++) {
     const raw: u8[] = new Array<u8>(32)
-    if (!crypto.tryGetRandomValues(raw)) {
+    if (crypto.getRandomValues(raw).isErr()) {
       secureZero(raw)
       id.error = "could not mint a self-signed certificate: the operating system gave no randomness"
       return null
@@ -130,7 +130,7 @@ export const relayMintIdentity = (wall: i64, id: RelayIdentity): Secret<u8[]> | 
       continue
     }
     const serial: u8[] = new Array<u8>(16)
-    if (!crypto.tryGetRandomValues(serial)) {
+    if (crypto.getRandomValues(serial).isErr()) {
       wipe(key)
       id.error = "could not mint a self-signed certificate: the operating system gave no randomness"
       return null

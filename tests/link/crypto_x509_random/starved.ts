@@ -4,8 +4,8 @@
 // serial and mints with a fixed key, and prints `<key> <serial> <mint>`, each
 // whether a value came back. With the source answering that is
 // `true true true`; with it failing each draw answers `null`, the mint with
-// them, and the program exits 0: `false false false`. A route that went back
-// to `crypto.getRandomValues` would exit 1 instead.
+// them, and the program exits 0: `false false false`. A route that unwrapped the
+// draw with `.expect` would panic instead.
 import { Secret, secret, wipe } from "nish:secret"
 import { x509DrawP256Key, x509DrawSerial, x509MintSelfSignedDrawn } from "nish/crypto/x509-random"
 

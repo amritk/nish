@@ -1,0 +1,8 @@
+{"functions":[
+{"name":"Window.constructor","symbol":"Window.constructor","module":"tests/cases/arr_bounds_exit_fact_public.ts","line":10,"panics":[{"kind":"oom","line":11,"column":15,"allowed":true}]},
+{"name":"Window.fits","symbol":"Window.fits","module":"tests/cases/arr_bounds_exit_fact_public.ts","line":14,"panics":[]},
+{"name":"Window.at","symbol":"Window.at","module":"tests/cases/arr_bounds_exit_fact_public.ts","line":21,"panics":[{"kind":"index","line":23,"column":14,"proven":false}]},
+{"name":"inRange","symbol":"inRange","module":"tests/cases/arr_bounds_exit_fact_public.ts","line":29,"panics":[]},
+{"name":"pick","symbol":"pick","module":"tests/cases/arr_bounds_exit_fact_public.ts","line":31,"panics":[{"kind":"index","line":33,"column":12,"proven":false}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/arr_bounds_exit_fact_public.ts","line":38,"panics":[{"kind":"oom","line":40,"column":15,"allowed":true},{"kind":"call","line":40,"column":18,"callee":"Window.at","via":"index"},{"kind":"call","line":40,"column":29,"callee":"Window.at","via":"index"},{"kind":"call","line":40,"column":40,"callee":"Window.at","via":"index"},{"kind":"oom","line":42,"column":15,"allowed":true},{"kind":"call","line":42,"column":18,"callee":"pick","via":"index"},{"kind":"call","line":42,"column":33,"callee":"pick","via":"index"}]}
+]}

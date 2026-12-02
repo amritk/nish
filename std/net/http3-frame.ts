@@ -14,7 +14,7 @@
  *
  *     const buf: u8[] = [0x00, 0x03, 0x61, 0x62, 0x63];         // bytes a stream delivered: DATA, 3 bytes
  *     const h = new Http3FrameHeader();
- *     const size: i32 = h3ReadFrameHeader(h, buf, 0, toI32(buf.length));   // 2; 0 if the header is cut off
+ *     const size: i32 = h3ReadFrameHeader(h, buf, 0, toI32(buf.length));   // 2; 0 if the header is cut off, -1 for a window outside buf
  *     // h.type, h.length; the payload is the next h.length bytes of the stream
  *     const out: u8[] = new Array<u8>(H3_FRAME_HEADER_MAX);
  *     const n: i32 = 3;
@@ -346,22 +346,6 @@ export class Http3Settings {
 }
 
 /**
- * Panics unless `[off, off + len)` lies inside `buf`: a window outside its buffer is the program's mistake.
- * A window guard (`docs/LANGUAGE.md`, `window`), so a caller that proves the window in range removes the
- * panic site, and a function whose first statement hands it its own window passes that proof to its callers.
- * @param what The caller's name, which starts the panic message.
- * @param buf The buffer the window is meant to lie in.
- * @param off The window's first byte offset; negative panics.
- * @param len The window's length in bytes; negative panics, and so does an end past `buf.length`.
- */
-export const h3CheckWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
-  const size: i32 = toI32(buf.length)
-  if (off < 0 || len < 0 || off > size || len > size - off) {
-    panic(`${what}: the window [${off}, ${off} + ${len}) is outside a buffer of ${size} bytes`)
-  }
-}
-
-/**
  * The offset just past the varint at `buf[at]`, or -1 when it does not end at or before `end` (or `at` is
  * outside `buf`). Taken in `i64`, so it narrows back exactly whenever it is at most `end`.
  */
@@ -436,17 +420,23 @@ export const h3FrameHeaderSize = (type: i64, length: i64): i32 => {
 
 /**
  * Reads a frame header from `buf[off, off + len)` into `h` and answers how
- * many bytes it took, or 0 when the window ends inside it (and `h` is not
- * touched). Any type and any length up to 2^62 - 1 is a header; whether the
- * type is allowed where it arrived is the stream's question.
+ * many bytes it took, 0 when the window ends inside it, or -1 when the window
+ * is not inside `buf` (and in both `h` is not touched). Any type and any
+ * length up to 2^62 - 1 is a header; whether the type is allowed where it
+ * arrived is the stream's question.
  * @param h The header to fill; set only when the answer is above 0.
  * @param buf The bytes the stream delivered.
  * @param off The window's first byte offset, where the header starts.
- * @param len The window's length in bytes; the window must lie inside `buf`, or this panics.
- * @returns The header's size, 2 to 16 bytes, or 0 when the window ends before both varints are whole.
+ * @param len The window's length in bytes.
+ * @returns The header's size, 2 to 16 bytes; 0 when the window ends before both varints are whole; or -1,
+ *   reading nothing, when `off` or `len` is negative or the window runs past `buf.length`.
  */
 export const h3ReadFrameHeader = (h: Http3FrameHeader, buf: u8[], off: i32, len: i32): i32 => {
-  h3CheckWindow("h3ReadFrameHeader", buf, off, len)
+  // A window outside `buf` is the caller's mistake, answered rather than read
+  // short; spelled inline so the prover keeps `off + len <= buf.length`.
+  if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+    return -1
+  }
   const end: i32 = toI32(toI64(off) + toI64(len))
   const type: i64 = quicVarintRead(buf, off, end)
   const at: i32 = h3VarintEnd(buf, off, end)
@@ -501,22 +491,27 @@ export const h3Greased = (value: i64): boolean => value >= 0x21 && value % H3_GR
 /**
  * Reads a whole SETTINGS payload, `buf[off, off + len)`, into `s` (which it
  * resets first). Answers `H3_SETTINGS_OK`, H3_FRAME_ERROR for a payload that
- * ends inside a pair (§7.1), or H3_SETTINGS_ERROR for a reserved or repeated
- * identifier (§7.2.4).
+ * ends inside a pair (§7.1), H3_SETTINGS_ERROR for a reserved or repeated
+ * identifier (§7.2.4), or H3_INTERNAL_ERROR for a window outside `buf`.
  * @param s The settings to fill; reset first, and after an error answer its contents are not meaningful.
  * @param buf The bytes holding the payload.
  * @param off The payload's first byte offset.
- * @param len The payload's length in bytes, the frame header's `length`; the window must lie inside `buf`,
- *   or this panics. An empty payload is read as the defaults.
+ * @param len The payload's length in bytes, the frame header's `length`. An empty payload is read as the
+ *   defaults.
  * @returns `H3_SETTINGS_OK` when every pair was read; H3_FRAME_ERROR when the payload ends inside an
  *   identifier or a value; H3_SETTINGS_ERROR for an identifier HTTP/2 defined (0x00, 0x02 to 0x05) or a
- *   repeat of an identifier understood, of an extension one, or of a kept unknown one. It stops at the first
- *   error.
+ *   repeat of an identifier understood, of an extension one, or of a kept unknown one; H3_INTERNAL_ERROR,
+ *   reading nothing, when `off` or `len` is negative or the window runs past `buf.length`. It stops at the
+ *   first error.
  */
 export const h3ReadSettings = (s: Http3Settings, buf: u8[], off: i32, len: i32): i64 => {
-  h3CheckWindow("h3ReadSettings", buf, off, len)
-  const end: i32 = toI32(toI64(off) + toI64(len))
   s.reset()
+  // A window outside `buf` is the caller's mistake, answered rather than read
+  // short; spelled inline so the prover keeps `off + len <= buf.length`.
+  if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+    return H3_INTERNAL_ERROR
+  }
+  const end: i32 = toI32(toI64(off) + toI64(len))
   let at: i32 = off
   while (at < end) {
     const id: i64 = quicVarintRead(buf, at, end)
@@ -614,13 +609,16 @@ export const h3PutIdFrame = (buf: u8[], at: i32, end: i32, type: i64, id: i64): 
  * varint, which is H3_FRAME_ERROR (§7.1).
  * @param buf The bytes holding the payload.
  * @param off The payload's first byte offset.
- * @param len The payload's length in bytes, the frame header's `length`; the window must lie inside `buf`,
- *   or this panics.
+ * @param len The payload's length in bytes, the frame header's `length`.
  * @returns The identifier, 0 to 2^62 - 1, or -1 when the payload is empty, ends inside the varint, or has
- *   bytes after it.
+ *   bytes after it, and when `off` or `len` is negative or the window runs past `buf.length`.
  */
 export const h3ReadIdPayload = (buf: u8[], off: i32, len: i32): i64 => {
-  h3CheckWindow("h3ReadIdPayload", buf, off, len)
+  // A window outside `buf` is the caller's mistake, answered rather than read
+  // short; spelled inline so the prover keeps `off + len <= buf.length`.
+  if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {
+    return H3_FRAME_NONE
+  }
   const end: i32 = toI32(toI64(off) + toI64(len))
   const id: i64 = quicVarintRead(buf, off, end)
   return id >= 0 && h3VarintEnd(buf, off, end) === end ? id : H3_FRAME_NONE

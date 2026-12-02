@@ -38,8 +38,14 @@ const DEVICE_LOST = 4;
 
 // The specification's flag values, spelled here so the module reads no
 // global that exists only where WebGPU does.
+const BUFFER_MAP_READ = 0x01;
+const BUFFER_COPY_SRC = 0x04;
 const BUFFER_COPY_DST = 0x08;
-const BUFFER_USES = 0x10 | 0x20 | 0x40; // INDEX | VERTEX | UNIFORM
+const BUFFER_USES = 0x10 | 0x20 | 0x40 | 0x80; // INDEX | VERTEX | UNIFORM | STORAGE
+/** `GPUMapMode.READ`, spelled here so the page needs no browser global for it. */
+const MAP_MODE_READ = 0x01;
+/** A dispatch's largest count on each axis: WebGPU's default `maxComputeWorkgroupsPerDimension`. */
+export const MAX_WORKGROUPS = 65535;
 const TEXTURE_COPY_SRC = 0x01;
 const TEXTURE_COPY_DST = 0x02;
 const TEXTURE_BINDING = 0x04;
@@ -48,10 +54,12 @@ const RENDER_ATTACHMENT = 0x10;
 /** WGPUTextureFormat values the page names, both ways. */
 const FORMATS = new Map([
   [0x16, "rgba8unorm"],
+  [0x17, "rgba8unorm-srgb"],
   [0x1b, "bgra8unorm"],
 ]);
 const FORMAT_CODES = new Map([
   ["rgba8unorm", 0x16],
+  ["rgba8unorm-srgb", 0x17],
   ["bgra8unorm", 0x1b],
 ]);
 /** GPU_VERTEX_* to a vertex format. */
@@ -91,6 +99,12 @@ const ALPHA_BLEND = Object.freeze({
 
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 
+// The vertex buffer's step modes a pipeline takes: WGPUVertexStepMode's values,
+// as nish-gfx.h's NISHGFX_STEP_VERTEX and NISHGFX_STEP_INSTANCE spell them.
+const STEP_VERTEX = 1;
+const STEP_INSTANCE = 2;
+// The largest u32: the most a draw's first vertex or first instance is.
+const U32_MAX = 0xffffffff;
 /** A whole number in [0, limit]: what every count, offset and size the page checks must be. */
 const within = (value, limit) => Number.isInteger(value) && value >= 0 && value <= limit;
 
@@ -128,12 +142,23 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
     buffers: new HostTable(),
     shaders: new HostTable(),
     pipelines: new HostTable(),
+    computePipelines: new HostTable(),
     textures: new HostTable(),
     samplers: new HostTable(),
     groups: new HostTable(),
     encoders: new HostTable(),
     passes: new HostTable(),
+    computePasses: new HostTable(),
   };
+  // The maps of the reads a program started that have not resolved yet:
+  // `runGpu` awaits them all before it calls `after`.
+  const pending = new Set();
+  // Every read a program started and has not taken, oldest first: `floats`
+  // is null until its map resolves, and `failed` is set when the map failed.
+  // The page copies the floats out of the staging buffer as the map resolves
+  // and never writes module memory on its own; `gpuReadTake` copies them in,
+  // inside a call the program makes.
+  const reads = [];
   // The device's errors, listened for from the moment the host exists, so an
   // error of a call made before the program asks is still there when it does.
   const errors = errorQueue();
@@ -202,6 +227,23 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       source.set(data);
     }
     attempt(() => dev.queue.writeBuffer(buf.buffer, offset, source.buffer, source.byteOffset, padded));
+  };
+
+  /**
+   * The GPUBindGroup for `group`, made again only when its entries changed
+   * since the last set; null when the browser refused it.
+   */
+  const bindGroupOf = (group) => {
+    if (group.made === null) {
+      const entries = [];
+      for (const [binding, resource] of group.entries) {
+        entries.push({ binding, resource });
+      }
+      group.made = attempt(() =>
+        group.device.createBindGroup({ layout: group.pipeline.getBindGroupLayout(group.index), entries })
+      );
+    }
+    return group.made;
   };
 
   /** Binds `resource` to `binding` of the group `g`: 0, or -1 for a binding past `MAX_BINDINGS`. */
@@ -311,13 +353,80 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       if (dev === null || size === 0 || size % 4 !== 0) {
         return 0;
       }
-      const usages = (usage & BUFFER_USES) | BUFFER_COPY_DST;
+      // Every buffer can be copied from, so a read needs no use of its own.
+      const usages = (usage & BUFFER_USES) | BUFFER_COPY_DST | BUFFER_COPY_SRC;
       const buffer = attempt(() => dev.createBuffer({ size, usage: usages }));
       return buffer === null ? 0 : tables.buffers.add({ buffer, size });
     },
     gpuBufferWriteF32: (d, b, offset, view, at, n) => writeBuffer(d, b, offset, view, at, n, 4),
     gpuBufferWriteU32: (d, b, offset, view, at, n) => writeBuffer(d, b, offset, view, at, n, 4),
     gpuBufferWriteU16: (d, b, offset, view, at, n) => writeBuffer(d, b, offset, view, at, n, 2),
+    gpuBufferRead: (d, b, offset, n) => {
+      const dev = opt(tables.devices, d);
+      const buf = opt(tables.buffers, b);
+      if (dev === null || buf === null) {
+        return -1;
+      }
+      const bytes = n * 4;
+      if (n === 0 || !within(n, buf.size / 4) || offset % 4 !== 0 || !within(offset, buf.size - bytes)) {
+        refuse(`a read of ${bytes} bytes at ${offset} reaches past a buffer of ${buf.size}`);
+        return -1;
+      }
+      const staging = attempt(() => dev.createBuffer({ size: bytes, usage: BUFFER_MAP_READ | BUFFER_COPY_DST }));
+      if (staging === null) {
+        return -1;
+      }
+      const copied = attempt(() => {
+        const enc = dev.createCommandEncoder();
+        enc.copyBufferToBuffer(buf.buffer, offset, staging, 0, bytes);
+        dev.queue.submit([enc.finish()]);
+        return true;
+      });
+      if (copied === null) {
+        staging.destroy();
+        return -1;
+      }
+      // The floats are copied out once the map resolves: after the call that
+      // started the read has returned, so the program takes them in a later
+      // call (`runGpu`'s `after`).
+      const read = { floats: null, failed: false };
+      reads.push(read);
+      const done = Promise.resolve(staging.mapAsync(MAP_MODE_READ))
+        .then(() => {
+          read.floats = new Float32Array(staging.getMappedRange(0, bytes).slice(0));
+          staging.unmap();
+        })
+        .catch((error) => {
+          read.failed = true;
+          errors.push(VALIDATION, messageOf(error));
+        })
+        .finally(() => {
+          staging.destroy();
+          pending.delete(done);
+        });
+      pending.add(done);
+      return 0;
+    },
+    gpuReadTake: (view, at, n) => {
+      const window = windowOf(view, at, n);
+      if (n === 0 || window === null) {
+        refuse("a read's take fills past the module's memory");
+        return -1;
+      }
+      if (reads.length === 0 || (reads[0].floats === null && !reads[0].failed)) {
+        return 0;
+      }
+      const read = reads.shift();
+      if (read.failed) {
+        return -1;
+      }
+      if (read.floats.length !== n) {
+        refuse(`a take of ${n} floats is not the oldest read's ${read.floats.length}`);
+        return -1;
+      }
+      window.set(read.floats);
+      return 1;
+    },
     gpuBufferDestroy: (b) => {
       if (b !== 0) tables.buffers.take(b).buffer.destroy();
     },
@@ -328,7 +437,7 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
     gpuShaderRelease: (s) => {
       if (s !== 0) tables.shaders.take(s);
     },
-    gpuPipelineCreate: (d, s, vertexEntry, fragmentEntry, format, stride, topology, blend, view, at, n) => {
+    gpuPipelineCreate: (d, s, vertexEntry, fragmentEntry, format, stride, topology, blend, step, view, at, n) => {
       const dev = opt(tables.devices, d);
       const module = opt(tables.shaders, s);
       if (dev === null || module === null) {
@@ -347,12 +456,13 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
         target === undefined ||
         shape === undefined ||
         (blend !== 0 && blend !== 1) ||
+        (step !== STEP_VERTEX && step !== STEP_INSTANCE) ||
         stride % 4 !== 0 ||
         stride > MAX_STRIDE ||
         vertexEntry.length === 0 ||
         fragmentEntry.length === 0
       ) {
-        refuse("a pipeline's format, stride, topology, blend, entry or attributes are out of range");
+        refuse("a pipeline's format, stride, topology, blend, step, entry or attributes are out of range");
         return 0;
       }
       const attributes = [];
@@ -376,7 +486,10 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
           vertex: {
             module,
             entryPoint: vertexEntry,
-            buffers: stride > 0 ? [{ arrayStride: stride, attributes }] : [],
+            buffers:
+              stride > 0
+                ? [{ arrayStride: stride, stepMode: step === STEP_INSTANCE ? "instance" : "vertex", attributes }]
+                : [],
           },
           fragment: {
             module,
@@ -390,6 +503,24 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
     },
     gpuPipelineRelease: (p) => {
       if (p !== 0) tables.pipelines.take(p);
+    },
+    gpuComputePipelineCreate: (d, s, entry) => {
+      const dev = opt(tables.devices, d);
+      const module = opt(tables.shaders, s);
+      if (dev === null || module === null) {
+        return 0;
+      }
+      if (entry.length === 0) {
+        refuse("a compute pipeline's entry point is empty");
+        return 0;
+      }
+      const pipeline = attempt(() =>
+        dev.createComputePipeline({ layout: "auto", compute: { module, entryPoint: entry } })
+      );
+      return handleOf(tables.computePipelines, pipeline);
+    },
+    gpuComputePipelineRelease: (p) => {
+      if (p !== 0) tables.computePipelines.take(p);
     },
     gpuTextureCreate: (d, width, height) => {
       const dev = opt(tables.devices, d);
@@ -405,16 +536,19 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       );
       return texture === null ? 0 : tables.textures.add({ texture, width, height });
     },
-    gpuOffscreenCreate: (d, width, height) => {
+    gpuOffscreenCreate: (d, width, height, format) => {
       const dev = opt(tables.devices, d);
-      if (dev === null || width === 0 || height === 0) {
+      // Only the two formats a render texture takes: the surface's bgra8unorm
+      // is the canvas's, never a texture the module draws into.
+      const named = format === 0x16 || format === 0x17 ? FORMATS.get(format) : undefined;
+      if (dev === null || width === 0 || height === 0 || named === undefined) {
         return 0;
       }
       const texture = attempt(() =>
         dev.createTexture({
           size: [width, height],
-          format: "rgba8unorm",
-          usage: RENDER_ATTACHMENT | TEXTURE_COPY_SRC,
+          format: named,
+          usage: RENDER_ATTACHMENT | TEXTURE_COPY_SRC | TEXTURE_BINDING,
         })
       );
       return texture === null ? 0 : tables.textures.add({ texture, width, height });
@@ -461,6 +595,14 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       }
       return tables.groups.add({ device: dev, pipeline, index, entries: new Map(), made: null });
     },
+    gpuComputeBindGroupCreate: (d, p, index) => {
+      const dev = opt(tables.devices, d);
+      const pipeline = opt(tables.computePipelines, p);
+      if (dev === null || pipeline === null || index > 3) {
+        return 0;
+      }
+      return tables.groups.add({ device: dev, pipeline, index, entries: new Map(), made: null });
+    },
     gpuBindGroupBuffer: (g, binding, b) => {
       const buf = opt(tables.buffers, b);
       return bind(g, binding, buf === null ? null : { buffer: buf.buffer });
@@ -481,7 +623,7 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       const made = attempt(() => dev.createCommandEncoder());
       return made === null ? 0 : tables.encoders.add({ encoder: made, device: dev });
     },
-    gpuPassBegin: (e, s, o, r, g, b, a) => {
+    gpuPassBegin: (e, s, o, load, r, g, b, a) => {
       const enc = opt(tables.encoders, e);
       if (enc === null) {
         return 0;
@@ -499,7 +641,9 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       }
       const pass = attempt(() =>
         enc.encoder.beginRenderPass({
-          colorAttachments: [{ view, clearValue: { r, g, b, a }, loadOp: "clear", storeOp: "store" }],
+          colorAttachments: [
+            { view, clearValue: { r, g, b, a }, loadOp: load === 1 ? "load" : "clear", storeOp: "store" },
+          ],
         })
       );
       return handleOf(tables.passes, pass);
@@ -544,21 +688,16 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
         refuse(`bind group index ${index} is past 3`);
         return;
       }
-      // The GPUBindGroup is made when its entries changed since the last set.
-      if (group.made === null) {
-        const entries = [];
-        for (const [binding, resource] of group.entries) {
-          entries.push({ binding, resource });
-        }
-        group.made = attempt(() =>
-          group.device.createBindGroup({ layout: group.pipeline.getBindGroupLayout(group.index), entries })
-        );
-      }
-      if (group.made !== null) pass.setBindGroup(index, group.made);
+      const made = bindGroupOf(group);
+      if (made !== null) pass.setBindGroup(index, made);
     },
-    gpuPassDraw: (p, vertices, instances) => {
+    gpuPassDraw: (p, vertices, instances, firstVertex, firstInstance) => {
+      if (!within(firstVertex, U32_MAX) || !within(firstInstance, U32_MAX)) {
+        refuse("a draw's first vertex and first instance are u32s");
+        return;
+      }
       const pass = opt(tables.passes, p);
-      if (pass !== null) pass.draw(vertices, instances);
+      if (pass !== null) pass.draw(vertices, instances, firstVertex, firstInstance);
     },
     gpuPassDrawIndexed: (p, indices, instances) => {
       const pass = opt(tables.passes, p);
@@ -566,6 +705,39 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
     },
     gpuPassEnd: (p) => {
       if (p !== 0) tables.passes.take(p).end();
+    },
+    gpuComputePassBegin: (e) => {
+      const enc = opt(tables.encoders, e);
+      return enc === null ? 0 : handleOf(tables.computePasses, attempt(() => enc.encoder.beginComputePass()));
+    },
+    gpuComputePassSetPipeline: (p, q) => {
+      const pass = opt(tables.computePasses, p);
+      const pipeline = opt(tables.computePipelines, q);
+      if (pass !== null && pipeline !== null) pass.setPipeline(pipeline);
+    },
+    gpuComputePassSetBindGroup: (p, index, g) => {
+      const pass = opt(tables.computePasses, p);
+      const group = opt(tables.groups, g);
+      if (pass === null || group === null) {
+        return;
+      }
+      if (index > 3) {
+        refuse(`bind group index ${index} is past 3`);
+        return;
+      }
+      const made = bindGroupOf(group);
+      if (made !== null) pass.setBindGroup(index, made);
+    },
+    gpuComputePassDispatch: (p, x, y, z) => {
+      if (!within(x, MAX_WORKGROUPS) || !within(y, MAX_WORKGROUPS) || !within(z, MAX_WORKGROUPS)) {
+        refuse(`a dispatch of ${x} x ${y} x ${z} workgroups is past ${MAX_WORKGROUPS} on an axis`);
+        return;
+      }
+      const pass = opt(tables.computePasses, p);
+      if (pass !== null) pass.dispatchWorkgroups(x, y, z);
+    },
+    gpuComputePassEnd: (p) => {
+      if (p !== 0) tables.computePasses.take(p).end();
     },
     gpuEncoderFinish: (e) => {
       if (e === 0) {
@@ -575,7 +747,12 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       attempt(() => enc.device.queue.submit([enc.encoder.finish()]));
     },
   };
-  return { host, tables, errors };
+  return {
+    host,
+    tables,
+    errors,
+    pending,
+  };
 };
 
 /**
@@ -598,14 +775,18 @@ export const openGpuHost = async ({ gpu } = {}) => {
 /**
  * Opens the GPU, loads the module with its host functions, calls `entry`
  * (a `(): i32` export, `run` by default) and waits for the device to finish
- * what the call submitted. `load` is the loader `nish --emit-dts` wrote
- * (`main.mjs`'s `load`), `bytes` the module. Answers what the entry answered,
- * the host (its tables and errors), and the device, which the page owns and
- * destroys with `close()` once it has read the canvas back or no longer
- * needs it. When the load, the entry or the wait throws, the device is
- * destroyed before the throw reaches the caller.
+ * what the call submitted. A read the entry started (`Buffer.readInto`)
+ * lands only once its map resolves, after the entry returned, so when `after`
+ * names a second `(): i32` export, `runGpu` waits for every read and calls
+ * it, which takes them (`takeRead`), and answers what it answered as `answered`. `load` is the
+ * loader `nish --emit-dts` wrote (`main.mjs`'s `load`), `bytes` the module.
+ * Answers what the entry answered, the host (its tables and errors), and the
+ * device, which the page owns and destroys with `close()` once it has read
+ * the canvas back or no longer needs it. When the load, the entry, the wait
+ * or `after` throws, the device is destroyed before the throw reaches the
+ * caller.
  */
-export const runGpu = async (load, bytes, { canvas = null, entry = "run", gpu, onPanic, sites } = {}) => {
+export const runGpu = async (load, bytes, { canvas = null, entry = "run", after, gpu, onPanic, sites } = {}) => {
   const opened = await openGpuHost({ gpu });
   const made = createGpuHost({ ...opened, canvas });
   const options = { host: made.host };
@@ -613,11 +794,16 @@ export const runGpu = async (load, bytes, { canvas = null, entry = "run", gpu, o
   if (sites !== undefined) options.sites = sites;
   let module;
   let result;
+  let answered = null;
   try {
     module = await load(bytes, options);
     result = module[entry]();
     if (opened.device !== null) {
       await opened.device.queue.onSubmittedWorkDone();
+    }
+    await Promise.all([...made.pending]);
+    if (after !== undefined) {
+      answered = module[after]();
     }
   } catch (error) {
     // No caller holds the device yet, so a throw here would leak it.
@@ -626,6 +812,7 @@ export const runGpu = async (load, bytes, { canvas = null, entry = "run", gpu, o
   }
   return {
     result,
+    answered,
     module,
     host: made,
     device: opened.device,

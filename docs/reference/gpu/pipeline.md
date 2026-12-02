@@ -4,9 +4,12 @@
 
 ```ts
 import {
+  ComputePipeline,
   GPU_BLEND_ALPHA,
   GPU_BLEND_NONE,
   GPU_MAX_ATTRIBUTES,
+  GPU_STEP_INSTANCE,
+  GPU_STEP_VERTEX,
   GPU_TOPOLOGY_LINES,
   GPU_TOPOLOGY_POINTS,
   GPU_TOPOLOGY_TRIANGLES,
@@ -17,12 +20,19 @@ import {
   RenderPipeline,
   RenderPipelineBuilder,
   ShaderModule,
+  createComputePipeline,
   createRenderPipeline,
   createShaderModule,
 } from "nish/gpu/pipeline";
 ```
 
 <scalar-grid cols="2">
+
+<scalar-card title="create​Compute​Pipeline" icon="phosphor/regular/function" href="#createcomputepipeline">
+
+Builds a compute pipeline from the `@compute` function `entry` in `shader`.
+
+</scalar-card>
 
 <scalar-card title="create​Render​Pipeline" icon="phosphor/regular/function" href="#createrenderpipeline">
 
@@ -33,6 +43,12 @@ Builds a render pipeline from `shader` as `b` describes it, drawing into `gpu`'s
 <scalar-card title="create​Shader​Module" icon="phosphor/regular/function" href="#createshadermodule">
 
 Compiles a WGSL module on `gpu`'s device.
+
+</scalar-card>
+
+<scalar-card title="Compute​Pipeline" icon="phosphor/regular/cube" href="#computepipeline">
+
+A compute pipeline: one `@compute` entry point of a shader module, with the layout the device reads from it.
 
 </scalar-card>
 
@@ -57,6 +73,43 @@ A WGSL module compiled on a device.
 </scalar-grid>
 
 ## Functions
+
+### createComputePipeline
+
+Builds a compute pipeline from the `@compute` function `entry` in `shader`.
+
+```ts
+const createComputePipeline: (
+  gpu: GpuContext,
+  shader: ShaderModule,
+  entry: string,
+) => Result<ComputePipeline, GpuError>
+```
+
+<scalar-field name="gpu" type="GpuContext" required>
+
+the context whose device builds it
+
+</scalar-field>
+
+<scalar-field name="shader" type="ShaderModule" required>
+
+the module its entry point is in
+
+</scalar-field>
+
+<scalar-field name="entry" type="string" required>
+
+the `@compute` function's name
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;ComputePipeline, GpuError&gt;">
+
+the pipeline, or an Err for a lost device, a module that did not
+compile or an entry name that is empty or holds a NUL byte
+
+</scalar-field>
 
 ### createRenderPipeline
 
@@ -92,7 +145,7 @@ what it draws with
 <scalar-field name="returns" type="Result&lt;RenderPipeline, GpuError&gt;">
 
 the pipeline, or an Err for a lost device or a builder whose
-entry names, stride, topology, blend or attributes are out of range
+entry names, stride, topology, blend, step or attributes are out of range
 
 </scalar-field>
 
@@ -127,6 +180,22 @@ the module, or an Err for a lost device or a NUL in the text
 
 ## Classes
 
+### ComputePipeline
+
+A compute pipeline: one `@compute` entry point of a shader module, with the
+layout the device reads from it. Open one with `createComputePipeline` and
+`using`, after the context and the module.
+
+```ts
+class ComputePipeline
+```
+
+| Member | |
+| --- | --- |
+| `new ComputePipeline(gpu: GpuContext, shader: ShaderModule, entry: string)` | Builds the pipeline from `entry` in `shader` on `gpu`'s device. `createComputePipeline` calls it once it has checked the name. |
+| `[Symbol.dispose](): void` | Releases the pipeline: what `using` calls when the block ends. |
+| `ready(): boolean` | Whether the device gave it a pipeline. |
+
 ### RenderPipeline
 
 A render pipeline: a shader module's two stages, its vertex layout and one
@@ -157,11 +226,14 @@ class RenderPipelineBuilder
 | --- | --- |
 | `new RenderPipelineBuilder(vertexEntry: string, fragmentEntry: string, stride: i32)` | A pipeline of the two entry points that draws triangles with no blend, from vertices `stride` bytes apart with no attributes yet. |
 | `blend: i32` | The `GPU_BLEND_*` value it writes with. |
+| `colorFormat: i32` | The `GPU_FORMAT_*` value it writes: a `RenderTexture`'s, for a pass that draws into one. 0, the default, writes the context's frames' format. |
 | `fragmentEntry: string` | The fragment stage's entry point in the module. |
+| `step: i32` | The `GPU_STEP_*` value its vertex buffer advances by. |
 | `stride: i32` | The bytes from one vertex to the next. |
 | `topology: i32` | The `GPU_TOPOLOGY_*` value it draws with. |
 | `vertexEntry: string` | The vertex stage's entry point in the module. |
 | `attribute(format: i32, offset: i32, location: i32): void` | Adds a vertex attribute. |
+| `perInstance(): void` | Makes the vertex buffer advance once an instance rather than once a vertex: each instance reads the next record, and every vertex of that instance reads the same one. The vertex stage tells its vertices apart by `@builtin(vertex_index)`. |
 
 ### ShaderModule
 
@@ -206,6 +278,22 @@ A pipeline blends its colour over what is there by its alpha.
 `GPU_BLEND_NONE: i32`
 
 A pipeline writes its colour over what is there, the default.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`GPU_STEP_INSTANCE: i32`
+
+A pipeline's vertex buffer advances once an instance: what `perInstance()` sets.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`GPU_STEP_VERTEX: i32`
+
+A pipeline's vertex buffer advances once a vertex, the default.
 
 </scalar-card>
 

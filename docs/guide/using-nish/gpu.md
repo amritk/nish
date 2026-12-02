@@ -86,7 +86,8 @@ changes.
 ## Buffers
 
 `createBuffer(gpu, size, usage)` opens `size` bytes on the GPU for
-`GPU_BUFFER_VERTEX`, `GPU_BUFFER_INDEX` or `GPU_BUFFER_UNIFORM`. `writeF32`,
+`GPU_BUFFER_VERTEX`, `GPU_BUFFER_INDEX`, `GPU_BUFFER_UNIFORM` or
+`GPU_BUFFER_STORAGE` (what a compute shader reads and writes). `writeF32`,
 `writeU16` and `writeU32` copy an array into it at a byte offset, and answer an
 `Err` for a write that would run past its end. What is written is the whole
 array, never a length given beside it; `writeU16` pads an odd count of u16s
@@ -105,6 +106,15 @@ attribute's format, offset and `@location`. `topology` and `blend` default to
 triangles and no blend. `createRenderPipeline(gpu, shader, builder)` checks the
 whole description before the device sees it, so a stride that is not a
 multiple of 4 or an attribute that runs past its vertex answers an `Err`.
+
+A pipeline reads its buffer one record a vertex. Call `perInstance()` on the
+builder to read one record an instance instead, and draw with
+`pass.drawFrom(vertices, instances, firstVertex, firstInstance)`: each
+instance reads the record at its own index, starting from `firstInstance`, and
+the shader takes a vertex's corner from `@builtin(vertex_index)`. That draws
+many quads from one buffer in one call, which is what `nish/gfx`'s
+`SpriteBatch` does. A negative count or first index answers an `Err`, and
+`draw(vertices, instances)` is `drawFrom` from 0.
 
 ## Textures, samplers and bind groups
 
@@ -199,6 +209,57 @@ Windowed, the surface may have no texture for a frame, while the window is
 being resized or is minimised. That frame's pass is not `ready()`, its draws do
 nothing, and the frame is skipped rather than failing.
 
+A game on `runApp` need not open its own frames to draw WGSL: `nish/gfx/pass`
+draws its shaders into the scene and after it, with every pipeline made
+before the first frame ([Your own shaders](gfx-games.md#your-own-shaders)).
+
+## Compute
+
+A compute shader runs over storage buffers with no frame and no surface.
+`createComputePipeline(gpu, shader, entry)` builds one from a WGSL
+`@compute` entry point, `createComputeBindGroup(gpu, pipeline, index)` opens
+that pipeline's group `index` (0 to 3) and `bindBuffer(binding, buffer)`
+binds a buffer into it. `beginCompute(gpu)` opens a pass: set the pipeline
+and its groups, then `dispatch(x, y, z)` runs that many workgroups, at most
+`GPU_MAX_WORKGROUPS` (65535) on each axis. The pass submits when its `using`
+block ends.
+
+`buffer.readInto(gpu, dst, offset)` copies `dst.length` floats of the buffer,
+from byte `offset`, into the `f32[]` `dst` once the work submitted so
+far is done. A read of no floats, at an offset off a multiple of 4 or past
+the buffer's end answers a `GPU_ERROR_USAGE` `Err` and leaves `dst` as it
+was.
+
+```ts
+using x = createBuffer(gpu, n * 4, GPU_BUFFER_STORAGE).orReturn()
+x.writeF32(gpu, 0, xs).orReturn()
+using shader = createShaderModule(gpu, WGSL).orReturn()
+using double = createComputePipeline(gpu, shader, "double").orReturn()
+using group = createComputeBindGroup(gpu, double, 0).orReturn()
+group.bindBuffer(0, x).orReturn()
+{
+  using pass = beginCompute(gpu).orReturn()
+  pass.setPipeline(double)
+  pass.setBindGroup(0, group).orReturn()
+  pass.dispatch((n + 255) / 256, 1, 1).orReturn()
+}
+x.readInto(gpu, xs, 0).orReturn()
+```
+
+Natively `readInto` waits for the copy and answers `Ok(true)`. A page cannot
+wait, so there it starts the copy and answers `Ok(false)`: the floats land
+after the export returns, and the export `runGpu` calls as `after` takes them,
+oldest read first, with `takeRead(dst)`, which answers `Ok(true)` once `dst`
+holds them. A program meant for both calls `takeRead` from that export, where
+natively it answers `Ok(false)`.
+
+`examples/gfx/compute.ts` runs a saxpy over 1,048,576 floats and a sum per
+workgroup, and checks both against the CPU. The computation lives in
+`examples/gfx/saxpy.ts`, which prints nothing, so `examples/gfx/compute-page.ts`
+runs the same code on a page: its `run` export dispatches and starts the reads,
+and its `check` export, the `after`, takes them and answers a status, since a
+page has no console.
+
 ## Errors and a lost device
 
 Every factory answers `Result<X, GpuError>`. A `GpuError` has a `kind` — one
@@ -256,7 +317,13 @@ build:
   canvas it answers a context that is not `ready()`. `openOffscreenGpu`
   draws offscreen, but a target's `read` answers a `GPU_ERROR_USAGE` `Err`:
   the browser answers a readback after the call has returned, so the page
-  reads its canvas back itself.
+  reads its canvas back itself. A buffer's `readInto` lands later, for
+  `takeRead` in the `after` export ([Compute](#compute)):
+
+  ```js
+  const run = await runGpu(load, bytes, { canvas, entry: "run", after: "check" });
+  console.log(run.answered); // what check answered
+  ```
 - With no adapter (a browser without WebGPU, or one that refused), the
   context is `lost()`, and every factory refuses.
 - `nish/page/gpu` checks what the module hands it as the shim does natively:

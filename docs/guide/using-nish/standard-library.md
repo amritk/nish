@@ -197,7 +197,7 @@ shown).
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
-| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies |
+| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits |
 | [`nish/temporal`](dates-and-times.md) | `PlainDate`, `PlainTime`, `PlainDateTime`, `Instant` and `Duration`: JavaScript's `Temporal`, in the ISO calendar, natively and under Node |
 | [`nish/random`](#nishrandom) | `Rng`, a seeded generator of random numbers and dice (`nextInt`) that answers the same under Node |
 | [`nish/cli`](#nishcli) | `HelpMenu` and `styleFor`: a `--help` menu in the terminal theme's own colours, plain when piped; `nish/cli-flags`' `FlagTable` parses the flags, positionals and subcommand that menu lists |
@@ -1847,27 +1847,27 @@ makes its own may use it freely; one shared between tasks would be a write
 they all see, and is refused. See [Random numbers](../../reference/language/declarations.md#random-numbers-rng-in-nishrandom)
 in the reference.
 
-<a id="random-bytes-for-keys-cryptotrygetrandomvalues"></a>
+<a id="random-bytes-for-keys-cryptogetrandomvalues"></a>
 
-## Random bytes for keys: `crypto.tryGetRandomValues`
+## Random bytes for keys: `crypto.getRandomValues`
 
 Keys, salts and nonces come from the system's random source, not from
 `nish/random`. `crypto.getRandomValues(bytes)` fills a `u8[]` of at most
-65,536 bytes and stops the program when the source fails, so a program that
-calls it builds only with `--allow-panics`. Its twin
-`crypto.tryGetRandomValues(bytes)` does the same fill and answers `true`, or
-`false` when the source fails or more than 65,536 bytes are asked for, and
-never stops the program: a program built under the default calls it and
-hands the failure on as its own error.
+65,536 bytes and answers a `Result<u8[], i32>`: `Ok` holds the same array,
+filled (not a copy), and `Err` holds an error number, 22 when more than 65,536
+bytes are asked for, or the source's own when it fails. It never stops the
+program, so a program built under the default calls it and hands the failure
+on as its own error. Like every `Result`, the answer must be handled.
 
 <!-- nish:ok -->
 ```ts
 const salt = (): Result<u8[], string> => {
   const bytes = new Array<u8>(16);
-  if (!crypto.tryGetRandomValues(bytes)) {
-    return Err("the system has no random bytes to give");
+  const filled = crypto.getRandomValues(bytes);
+  if (filled.isErr()) {
+    return Err(`the system has no random bytes to give (errno ${filled.error})`);
   }
-  return Ok(bytes);
+  return Ok(filled.value);
 };
 
 export const main = (): i32 => {
@@ -1881,9 +1881,9 @@ export const main = (): i32 => {
 };
 ```
 
-On `false` some of the bytes may already be written: they are not a key, and
-nothing weaker is tried in their place. Neither builtin exists on a wasm32
-build. See [the host](../../reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals)
+On `Err` some of the bytes may already be written: they are not a key, and
+nothing weaker is tried in their place. `crypto.getRandomValues` does not
+exist on a wasm32 build. See [the host](../../reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals)
 in the language reference.
 
 ## `nish/cli`
@@ -2914,6 +2914,40 @@ Natively each run reads 16 or 32 bytes at a time and the copy is one block
 move; under Node they are plain loops with the same answers. The runs take
 longer the longer the run is, so they are for text, never for secret data.
 
+### Numbers in decimal
+
+A program that writes text into a buffer it reuses — a log line, a CSV row, a
+protocol header, a JSON document — needs an integer's digits there too, and
+`${v}` would build a string only to copy it in. `putDecimalI32(dst, at, v)`
+and `putDecimalI64(dst, at, v)` write `v` in decimal into `dst` from `at`,
+spelled as `${v}` spells it (a `-` for a negative, the minimum included), and
+answer the index just past the last digit, where the next write goes. Where
+`at` is negative or the digits do not all fit, they answer -1 and write
+nothing, so a full buffer is a test of the answer, never a panic, and a
+`--deny-panics` program may call them.
+
+<!-- nish:ok -->
+```ts
+import { putDecimalI32, putDecimalI64 } from "nish/bytes";
+
+export const main = (): i32 => {
+  const line: u8[] = new Array<u8>(32);
+  let at = putDecimalI32(line, 0, -42);
+  if (at < 0 || at >= line.length) {
+    return 1;
+  }
+  line[at] = 44; // ","
+  at = putDecimalI64(line, at + 1, 9007199254740991);
+  console.log(`${at}`); // 20: "-42,9007199254740991"
+  console.log(`${putDecimalI32(line, 30, 1000)}`); // -1: four digits, two bytes of room
+  return 0;
+};
+```
+
+They count the digits first, so the room is one test, then write them right
+to left two at a time from a table of the hundred pairs. `JsonWriter`'s
+`i32`, `u32` and `i64` write their numbers with them.
+
 ## `nish/sqlite`
 
 A SQLite database in a file or in memory: `openDatabase` for a `Database`,
@@ -3130,7 +3164,7 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/sha256` | `sha256(data)`, and `Sha256`, a streaming hasher (`update`, `updateAll(data)` for a whole array, `copy`, `digest`, and `digestInto(out, at)`, which writes the digest into your array and answers `false` when the window does not fit). A second `digest` or `digestInto` writes the same digest again rather than panicking, and a `copy` of a finished hasher is finished too; `update` and `updateAll` answer `false`, absorbing nothing, after the digest or for a window outside the array, so check the answer (`tryUpdate` is the same answer under its older name) |
 | `nish/crypto/sha512` | `sha512`, `sha384`, and the streaming `Sha512` and `Sha384` (`update` answers `false`, absorbing nothing, for a window outside the array or after the digest, so check the answer; `tryUpdate` is the same answer under its older name; a second `digest` answers the same digest) |
 | `nish/crypto/hmac` | `hmacSha256`, `hmacSha384`, `hmacSha512`, their streaming classes (`HmacSha256.digestInto(out, at)` writes the tag into your array, allocates nothing, and answers `false` when the window does not fit; `HmacSha256.update` answers `false` for a bad window or after the tag, a second `digest` answers an empty array and a second `digestInto` answers `false`; `HmacSha384` and `HmacSha512` answer the same way), `HmacSha256Scratch` and `HmacSha384Scratch`, which compute in caller-owned memory and whose `begin`, `update` and `finishInto` answer `false` for a window outside its array (`tryBegin` and `tryFinishInto` are the same answers under their older names), `HmacKey`, a key held keyed, built as `new HmacKey(HmacHash.Sha256, secret)` (or `HmacHash.Sha384`, `HmacHash.Sha512`), whose `hmacKeyedInto` answers `false` for a wiped key or a window outside its array, and `hmacSha256Verify` and its siblings, which compare in constant time; and `pbkdf2HmacSha256(password, salt, iterations, dkLen)`, PBKDF2 (RFC 8018), which takes the password as a `Secret<u8[]>`, answers the key as one, and answers `null` for fewer than one iteration or a `dkLen` below one |
-| `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet. The windowed forms (`hkdfExtractInto`, `hkdfExpandInto`, `hkdfExpandLabelInto`) take the hash as `HkdfHash.Sha256` or `HkdfHash.Sha384` (`hkdfHashLength` gives its digest length; a plain number is refused at compile time). Nothing here panics on its input: `hkdfExpandLabelSha256`, its SHA-384 form and the `Secret` forms answer `null` for a label, context or length out of range or a key shorter than the hash, and the `Into` and `Held` forms answer `false` for that or for a window outside the output, writing nothing; the `try*` names are kept and give the same answers |
+| `nish/crypto/hkdf` | `hkdfExtractSha256`, `hkdfExpandSha256` and their SHA-384 forms; TLS 1.3's `hkdfExpandLabelSha256`; and a `Secret` form of each (`hkdfExtractSha256Secret`, `hkdfExpandLabelSha256Secret`, …), which takes the key as a `Secret<u8[]>`, answers one, and wipes what it derives on the way; and `hkdfExpandLabelSha256Held(dst, prk, label, context)` and its SHA-384 form, which derive into a `Secret` you already hold, as many bytes as it holds, in place — `dst` may be `prk`, a ratchet. The windowed forms (`hkdfExtractInto`, `hkdfExpandInto`, `hkdfExpandLabelInto`) take the hash as `HkdfHash.Sha256` or `HkdfHash.Sha384` (`hkdfHashLength` gives its digest length; a plain number is refused at compile time). Nothing here panics on its input: `hkdfExpandLabelSha256`, its SHA-384 form and the `Secret` forms answer `null` for a label, context or length out of range, a label that is not ASCII (one byte per character, as every TLS and QUIC label is) or a key shorter than the hash, and the `Into` and `Held` forms answer `false` for that or for a window outside the output, writing nothing; the `try*` names are kept and give the same answers |
 | `nish/crypto/scram` | the SCRAM-SHA-256 client's arithmetic (RFC 5802, RFC 7677): `scramSha256SaltedPassword(password, salt, iterations)`, which takes and answers a `Secret<u8[]>` and answers `null` below one iteration, and `scramSha256ClientProof` and `scramSha256ServerSignature`, which take that and the AuthMessage you built and answer 32 plain bytes; the keys between are wiped. Compare the server's signature with `timingSafeEqual`, and cap a server's iteration count before you call. `nish/net/postgres` logs in with it |
 | `nish/crypto/ct` | `timingSafeEqual(a, b)`, a comparison that reads every byte |
 | `nish/crypto/bcrypt` | `bcryptHash(password, salt, cost)` and `bcryptVerify(password, hash)`, `bcryptHashN`/`bcryptVerifyN` for up to six at once at a width `bcryptCalibrate` picks, and `bcryptHash4`/`bcryptVerify4` for up to four: bcrypt password hashes that other implementations read, with the password a `Secret<u8[]>`; see [Password hashing](password-hashing.md) |

@@ -1,13 +1,6 @@
-// A field's name and value are windows the program chose, so a window that
-// does not lie inside its buffer panics in the encoder rather than reading
-// past it.
-//
-// It panics, on stderr, with
-//
-//     QpackEncoder.encodeField: the window [1, 1 + 5) is outside a buffer of 5 bytes
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
+// A field's name and value are windows the program chose, so a name window
+// that does not lie inside its buffer is the program's mistake: `encodeField`
+// answers QPACK_BAD_WINDOW (-2) and writes nothing.
 import { QpackEncoder } from "nish/net/qpack";
 
 export const main = (): i32 => {
@@ -18,9 +11,9 @@ export const main = (): i32 => {
   const zero: i32 = 0;
   const one: i32 = 1;
   const five: i32 = 5;
-  enc.encodeField(out, name, zero, five, value, zero, one, false, false);
-  console.log(`a field inside its windows: ${out.length} byte`);
-  enc.encodeField(out, name, one, five, value, zero, one, false, false);
-  console.log(`unreachable: ${out.length} bytes`);
+  console.log(`a field inside its windows: ${enc.encodeField(out, name, zero, five, value, zero, one, false, false)}`);
+  console.log(`${out.length} byte`);
+  console.log(`a name window past the end: ${enc.encodeField(out, name, one, five, value, zero, one, false, false)}`);
+  console.log(`still ${out.length} byte`);
   return 0;
 };

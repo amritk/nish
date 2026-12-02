@@ -374,6 +374,10 @@ export const main = (): i32 => {
 - **Moves answer whether there is a row.** `first`, `last`, `next`,
   `previous`, `seekRowid` (a table) and `seek` (an index) answer `Ok(true)` on
   a row and `Ok(false)` when there is none.
+- **A seek to a neighbouring rowid is a step.** `seekRowid(r)` from the row
+  `r - 1` or `r + 1` moves one row, as `next` or `previous` does, so a walk
+  up or down the rowids reads a new page only at a leaf's edge. Any other
+  seek descends from the table's root.
 - **A seek compares a key prefix.** Build it with `keyReset` and then
   `keyI64`, `keyText` or `keyTextBytes`, one per key column, in order.
   `seek(SEEK_GE)`, `SEEK_GT`, `SEEK_LE` or `SEEK_LT` then lands on the first
@@ -408,6 +412,35 @@ export const main = (): i32 => {
   refusal is the code `columnType` gives the first column it refuses, so a
   column the cursor does not have is `Err(SQLITE_RANGE)` here, not from
   `selectRow`; `readRow` before any `selectRow` is `Err(SQLITE_MISUSE)`.
+- **`record` copies a row's raw record; `withRecord` reads it in place.**
+  A program that decodes SQLite's record format itself reads the whole row
+  with `record(buf)`, which copies it into `buf` and answers its length (grow
+  `buf` and call again when that is more than `buf.length`). `withRecord(fn)`
+  calls `fn` with the same bytes where SQLite holds them and answers
+  `Ok(fn(view))`, copying nothing for a record on its page:
+
+  ```typescript
+  const firstByte = (record: readonly u8[]): i32 =>
+    record.length > 0 ? toI32(record[0]) : -1;
+
+  const head = cur.withRecord(firstByte); // Ok(the record's first byte)
+  ```
+
+  The view lasts only while `fn` runs. Every other SQLite call the thread
+  makes inside `fn` answers `Err(SQLITE_MISUSE)`, a nested `withRecord`
+  included, and the view is empty once `fn` returns. So `fn`, and anything
+  it hands the view to, may index it, read its `length`, loop over it and
+  copy bytes out with `slice` or `String.fromBytes`, but not keep it: binding
+  it to another name, storing it, returning it or capturing it in an arrow is
+  error NL2842. `fn` is an arrow written at the call or a top-level function
+  named there, as above; a function that takes its own reader and passes it
+  on to `withRecord` is refused at that call, since the check cannot see what
+  the reader will be. It answers what `record` does with no row, a closed
+  cursor or a moved row. Use it for rows of a kilobyte and more: it saves
+  about 77 instructions a row at 1 KB and about 250 at 2.8 KB, while on
+  small rows the call costs about what the copy saves, and a record too long
+  for its page (an overflow record) is copied either way, so `record` stays
+  the reader for those.
 - **Anything that could change what a cursor reads closes it.** That includes
   `exec`, `commit`, `rollback`, stepping a statement that writes, and
   `endRead`. A closed cursor answers `Err(SQLITE_MISUSE)`, and `rowid` and
@@ -420,6 +453,115 @@ export const main = (): i32 => {
   a collation other than `BINARY`, columns whose name holds a comma or ends
   in ` DESC`, and databases whose encoding is not UTF-8 are refused with
   `SQLITE_SCHEMA`.
+
+### Stepping and reading the rowid in one call
+
+A loop that needs each row's rowid, and not only its columns, can step with
+`nextRowid()` (or `previousRowid()`) where it would call `next()` (or
+`previous()`) and then `rowid()`. It answers `Ok` with the rowid of the row it
+moved to, and `Err(SQLITE_DONE)` past the last row (before the first). Any
+other `Err` is the code `next` would answer: `SQLITE_MISUSE` when the cursor
+has no row to move from or has been closed, or SQLite's own. The row's columns
+read as they do after `next`.
+
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite";
+
+const ids = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
+  db.exec("INSERT INTO t VALUES (3, 'ada'), (8, 'bo'), (21, 'cy')").orReturn();
+  db.beginRead().orReturn();
+  const opened = db.openCursor("t", "id,name");
+  if (opened.isErr()) {
+    return Err(opened.error.extendedCode);
+  }
+  const cur = opened.value;
+  const at: i64 = 8;
+  if (cur.seekRowid(at).orReturn()) {
+    const id = cur.nextRowid();
+    if (id.isOk()) {
+      console.log(`after 8: ${id.value}`);
+    }
+    const end = cur.nextRowid();
+    if (end.isErr() && end.error === SQLITE_DONE) {
+      console.log("21 is the last row");
+    }
+  }
+  return db.endRead();
+};
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = ids(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
+};
+```
+
+`nextRowid` is the step of any scan that needs each row's key: a scan that
+pages by rowid, an export that writes each row with its key, a join of
+another table on rowid, or a walk of an index that fetches each row it names.
+A scan that reads only columns steps with `next`. This one lists every
+rowid of a table, from the first row to the last:
+
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite";
+
+const scan = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
+  db.exec("INSERT INTO t VALUES (3, 'ada'), (8, 'bo'), (21, 'cy')").orReturn();
+  db.beginRead().orReturn();
+  const opened = db.openCursor("t", "id,name");
+  if (opened.isErr()) {
+    return Err(opened.error.extendedCode);
+  }
+  const cur = opened.value;
+  let more: boolean = cur.first().orReturn();
+  if (more) {
+    console.log(`row ${cur.rowid()}`);
+  }
+  while (more) {
+    const id = cur.nextRowid();
+    more = id.isOk();
+    if (id.isOk()) {
+      console.log(`row ${id.value}`);
+    } else if (id.error !== SQLITE_DONE) {
+      return Err(id.error);
+    }
+  }
+  return db.endRead();
+};
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = scan(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
+};
+```
+
+To read a run of consecutive rowids, step through them with `nextRowid`
+rather than calling `seekRowid` once per rowid. The section
+[Reading consecutive rows](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#reading-consecutive-rows)
+has the measured costs.
 
 How it works, and the rules the adapter keeps, are in
 [Reading SQLite through B-tree cursors](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md).

@@ -6,7 +6,8 @@
 // the page's classes here, as the wasm32 build does.
 import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "./context.wasm32"
 import { Buffer } from "./buffer.wasm32"
-import { RenderPipeline } from "./pipeline.wasm32"
+import { RenderTarget } from "./frame.wasm32"
+import { ComputePipeline, RenderPipeline } from "./pipeline.wasm32"
 import {
   GpuHostBindGroup,
   GpuHostSampler,
@@ -16,6 +17,7 @@ import {
   gpuBindGroupRelease,
   gpuBindGroupSampler,
   gpuBindGroupTexture,
+  gpuComputeBindGroupCreate,
   gpuSamplerCreate,
   gpuSamplerRelease,
   gpuTextureCreate,
@@ -224,7 +226,7 @@ export class BindGroup {
    * Binds all of `buffer` to `binding`, replacing what it bound.
    *
    * @param binding the `@binding` number in the shader, 0 or above
-   * @param buffer the buffer bound, opened with `GPU_BUFFER_UNIFORM`
+   * @param buffer the buffer bound, opened with `GPU_BUFFER_UNIFORM` or `GPU_BUFFER_STORAGE`
    * @returns Ok, or an Err for a group or buffer the device refused, a
    * negative binding or a 17th binding
    */
@@ -253,6 +255,30 @@ export class BindGroup {
     const t = texture.texture
     if (g === 0 || t === 0) {
       return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the group or the texture has no device"))
+    }
+    if (binding < 0 || gpuBindGroupTexture(g, toU32(binding), t) !== 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, BINDING_REFUSED))
+    }
+    return Ok(true)
+  }
+
+  /**
+   * Binds what `target` holds to `binding`, replacing what it bound, for a
+   * shader to sample. A pass may not sample the texture it draws into.
+   *
+   * @param binding the `@binding` number in the shader, 0 or above
+   * @param target the render texture bound, from `createRenderTexture`
+   * @returns Ok, or an Err for a group the device refused, a target with no
+   * texture, a negative binding or a 17th binding
+   */
+  bindTarget(binding: i32, target: RenderTarget): Result<boolean, GpuError> {
+    const g = this.group
+    const t = target.offscreen
+    if (g === 0) {
+      return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the group has no device"))
+    }
+    if (t === 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "the target has no texture"))
     }
     if (binding < 0 || gpuBindGroupTexture(g, toU32(binding), t) !== 0) {
       return Err(new GpuError(GPU_ERROR_USAGE, BINDING_REFUSED))
@@ -313,4 +339,95 @@ export const createBindGroup = (
     return Err(new GpuError(GPU_ERROR_USAGE, "a bind group's index is 0 to 3"))
   }
   return Ok(new BindGroup(gpu, pipeline, toU32(index)))
+}
+
+/**
+ * The buffers one group of a compute pipeline's layout lends its shader. A
+ * `ComputePass` sets it with `setBindGroup`; a binding changed after that
+ * takes effect at the next set. Open one with `createComputeBindGroup` and
+ * `using`, after the `GpuContext` and pipeline it follows; it keeps what it
+ * binds alive until it closes.
+ */
+export class ComputeBindGroup {
+  /** @internal Read by std/gpu. */
+  readonly group: GpuBindGroupRef
+
+  /**
+   * Opens a group that follows group `index` of `pipeline`'s layout.
+   * `createComputeBindGroup` calls it.
+   *
+   * @param gpu the context whose device it lives on
+   * @param pipeline the compute pipeline whose layout it follows
+   * @param index the group's index in that layout
+   */
+  constructor(gpu: GpuContext, pipeline: ComputePipeline, index: u32) {
+    const d = gpu.device
+    const p = pipeline.pipeline
+    this.group = gpuComputeBindGroupCreate(d, p, index)
+  }
+
+  /**
+   * Whether the device gave it a group.
+   *
+   * @returns false when the device or the pipeline is missing
+   */
+  ready(): boolean {
+    const g = this.group
+    return g !== 0
+  }
+
+  /**
+   * Binds all of `buffer` to `binding`, replacing what it bound.
+   *
+   * @param binding the `@binding` number in the shader, 0 or above
+   * @param buffer the buffer bound, opened with `GPU_BUFFER_UNIFORM` or `GPU_BUFFER_STORAGE`
+   * @returns Ok, or an Err for a group or buffer the device refused, a
+   * negative binding or a 17th binding
+   */
+  bindBuffer(binding: i32, buffer: Buffer): Result<boolean, GpuError> {
+    const g = this.group
+    const b = buffer.buffer
+    if (g === 0 || b === 0) {
+      return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the group or the buffer has no device"))
+    }
+    if (binding < 0 || gpuBindGroupBuffer(g, toU32(binding), b) !== 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, BINDING_REFUSED))
+    }
+    return Ok(true)
+  }
+
+  /** Releases the group and what it held alive: what `using` calls when the block ends. */
+  [Symbol.dispose](): void {
+    const g = this.group
+    if (g !== 0) {
+      gpuBindGroupRelease(g)
+    }
+  }
+}
+
+/**
+ * Opens a bind group that follows group `index` of a compute `pipeline`'s
+ * layout, for a `ComputePass`.
+ *
+ * @param gpu the context whose device it lives on
+ * @param pipeline the compute pipeline whose layout it follows
+ * @param index the group's index in that layout, 0 to 3
+ * @returns the group, or an Err for a lost device, a pipeline the device
+ * refused or an index outside 0 to 3
+ */
+export const createComputeBindGroup = (
+  gpu: GpuContext,
+  pipeline: ComputePipeline,
+  index: i32
+): Result<ComputeBindGroup, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  if (!pipeline.ready()) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "the pipeline was not built"))
+  }
+  if (index < 0 || index > 3) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "a bind group's index is 0 to 3"))
+  }
+  return Ok(new ComputeBindGroup(gpu, pipeline, toU32(index)))
 }

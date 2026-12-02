@@ -79,7 +79,7 @@
  *  docs/security/crypto-x509.md). The key, the serial and the time are
  *  parameters so the golden certificate is deterministic; a caller passes
  *  `Date.now()` and, for the key and the serial, bytes from
- *  `crypto.tryGetRandomValues`. This module does not draw them itself, because a
+ *  `crypto.getRandomValues`. This module does not draw them itself, because a
  *  call to the operating system would stop it compiling for wasm32;
  *  `nish/crypto/x509-random`, which this module does not import, draws both for
  *  a native program (X509-6).

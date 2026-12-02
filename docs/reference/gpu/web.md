@@ -10,6 +10,8 @@ import {
   GpuHostBindGroup,
   GpuHostBuffer,
   GpuHostCanvas,
+  GpuHostComputePass,
+  GpuHostComputePipeline,
   GpuHostDevice,
   GpuHostEncoder,
   GpuHostInstance,
@@ -28,9 +30,18 @@ import {
   gpuBindGroupTexture,
   gpuBufferCreate,
   gpuBufferDestroy,
+  gpuBufferRead,
   gpuBufferWriteF32,
   gpuBufferWriteU16,
   gpuBufferWriteU32,
+  gpuComputeBindGroupCreate,
+  gpuComputePassBegin,
+  gpuComputePassDispatch,
+  gpuComputePassEnd,
+  gpuComputePassSetBindGroup,
+  gpuComputePassSetPipeline,
+  gpuComputePipelineCreate,
+  gpuComputePipelineRelease,
   gpuDevice,
   gpuDeviceLost,
   gpuDeviceRelease,
@@ -50,6 +61,7 @@ import {
   gpuPassSetVertexBuffer,
   gpuPipelineCreate,
   gpuPipelineRelease,
+  gpuReadTake,
   gpuSamplerCreate,
   gpuSamplerRelease,
   gpuShaderCreate,
@@ -122,6 +134,12 @@ Destroys a buffer and drops the page's hold on it.
 
 </scalar-card>
 
+<scalar-card title="gpu​Buffer​Read" icon="phosphor/regular/function" href="#gpubufferread">
+
+Starts copying `n` floats from `buffer` at byte `offset` back to the page.
+
+</scalar-card>
+
 <scalar-card title="gpu​Buffer​Write​F32" icon="phosphor/regular/function" href="#gpubufferwritef32">
 
 Copies `data[at, at + n)` into `buffer` at byte `offset`.
@@ -137,6 +155,54 @@ Copies `data[at, at + n)` into `buffer` at byte `offset`, and for an odd `n` two
 <scalar-card title="gpu​Buffer​Write​U32" icon="phosphor/regular/function" href="#gpubufferwriteu32">
 
 Copies `data[at, at + n)` into `buffer` at byte `offset`.
+
+</scalar-card>
+
+<scalar-card title="gpu​Compute​Bind​Group​Create" icon="phosphor/regular/function" href="#gpucomputebindgroupcreate">
+
+Starts the entries of a bind group that follows group `index` of a compute `pipeline`'s layout.
+
+</scalar-card>
+
+<scalar-card title="gpu​Compute​Pass​Begin" icon="phosphor/regular/function" href="#gpucomputepassbegin">
+
+Begins a compute pass on `encoder`.
+
+</scalar-card>
+
+<scalar-card title="gpu​Compute​Pass​Dispatch" icon="phosphor/regular/function" href="#gpucomputepassdispatch">
+
+Dispatches `x` by `y` by `z` workgroups.
+
+</scalar-card>
+
+<scalar-card title="gpu​Compute​Pass​End" icon="phosphor/regular/function" href="#gpucomputepassend">
+
+Ends a compute pass and drops the page's hold on it.
+
+</scalar-card>
+
+<scalar-card title="gpu​Compute​Pass​Set​Bind​Group" icon="phosphor/regular/function" href="#gpucomputepasssetbindgroup">
+
+Sets bind group `index` for the pass's dispatches, making its `GPUBindGroup` if its entries changed since the last set.
+
+</scalar-card>
+
+<scalar-card title="gpu​Compute​Pass​Set​Pipeline" icon="phosphor/regular/function" href="#gpucomputepasssetpipeline">
+
+Sets the compute pipeline the pass's dispatches run.
+
+</scalar-card>
+
+<scalar-card title="gpu​Compute​Pipeline​Create" icon="phosphor/regular/function" href="#gpucomputepipelinecreate">
+
+Builds a compute pipeline from the `@compute` function `entry` in `shader`, with the layout the device reads from it.
+
+</scalar-card>
+
+<scalar-card title="gpu​Compute​Pipeline​Release" icon="phosphor/regular/function" href="#gpucomputepipelinerelease">
+
+Drops the page's hold on a compute pipeline.
 
 </scalar-card>
 
@@ -190,19 +256,19 @@ Drops the page's hold on the instance.
 
 <scalar-card title="gpu​Offscreen​Create" icon="phosphor/regular/function" href="#gpuoffscreencreate">
 
-Creates an RGBA8 texture a pass draws into.
+Creates a texture a pass draws into and a later pass samples.
 
 </scalar-card>
 
 <scalar-card title="gpu​Pass​Begin" icon="phosphor/regular/function" href="#gpupassbegin">
 
-Begins a pass that clears to (r, g, b, a) and draws into the surface's current texture, or, when `surface` is 0, into `offscreen`.
+Begins a pass that clears to (r, g, b, a), or keeps what it holds, and draws into the surface's current texture, or, when `surface` is 0, into `offscreen`.
 
 </scalar-card>
 
 <scalar-card title="gpu​Pass​Draw" icon="phosphor/regular/function" href="#gpupassdraw">
 
-Draws `vertices` vertices, `instances` times.
+Draws `vertices` vertices, `instances` times, from vertex `firstVertex` and instance `firstInstance`.
 
 </scalar-card>
 
@@ -251,6 +317,12 @@ Builds a render pipeline with an automatic layout, one vertex buffer of `stride`
 <scalar-card title="gpu​Pipeline​Release" icon="phosphor/regular/function" href="#gpupipelinerelease">
 
 Drops the page's hold on a pipeline.
+
+</scalar-card>
+
+<scalar-card title="gpu​Read​Take" icon="phosphor/regular/function" href="#gpureadtake">
+
+Copies the oldest read `gpuBufferRead` started, once it has landed, into `dst[at, at + n)`, and forgets it.
 
 </scalar-card>
 
@@ -603,6 +675,52 @@ the buffer
 
 </scalar-field>
 
+### gpuBufferRead
+
+Starts copying `n` floats from `buffer` at byte `offset` back to the page.
+The page copies through a staging buffer it maps; the floats land once the
+map resolves, after the export that asked returns, and `gpuReadTake` takes
+them, oldest read first.
+
+```ts
+const gpuBufferRead: (
+  device: GpuHostDevice,
+  buffer: GpuHostBuffer,
+  offset: u32,
+  n: u32,
+) => i32
+```
+
+<scalar-field name="device" type="GpuHostDevice" required>
+
+the device whose queue copies it
+
+</scalar-field>
+
+<scalar-field name="buffer" type="GpuHostBuffer" required>
+
+the buffer, opened with `GPU_BUFFER_STORAGE` or another use
+
+</scalar-field>
+
+<scalar-field name="offset" type="u32" required>
+
+the byte offset, a multiple of 4
+
+</scalar-field>
+
+<scalar-field name="n" type="u32" required>
+
+how many floats are read
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0 when the read started, or -1 when the page refused its range
+
+</scalar-field>
+
 ### gpuBufferWriteF32
 
 Copies `data[at, at + n)` into `buffer` at byte `offset`.
@@ -754,6 +872,223 @@ the first one copied
 <scalar-field name="n" type="u32" required>
 
 how many are copied
+
+</scalar-field>
+
+### gpuComputeBindGroupCreate
+
+Starts the entries of a bind group that follows group `index` of a compute
+`pipeline`'s layout. The page makes the `GPUBindGroup` when a pass sets it.
+
+```ts
+const gpuComputeBindGroupCreate: (
+  device: GpuHostDevice,
+  pipeline: GpuHostComputePipeline,
+  index: u32,
+) => GpuHostBindGroup
+```
+
+<scalar-field name="device" type="GpuHostDevice" required>
+
+the device
+
+</scalar-field>
+
+<scalar-field name="pipeline" type="GpuHostComputePipeline" required>
+
+the compute pipeline whose layout it follows
+
+</scalar-field>
+
+<scalar-field name="index" type="u32" required>
+
+the group's index, 0 to 3
+
+</scalar-field>
+
+<scalar-field name="returns" type="GpuHostBindGroup">
+
+the group's entries
+
+</scalar-field>
+
+### gpuComputePassBegin
+
+Begins a compute pass on `encoder`.
+
+```ts
+const gpuComputePassBegin: (
+  encoder: GpuHostEncoder,
+) => GpuHostComputePass
+```
+
+<scalar-field name="encoder" type="GpuHostEncoder" required>
+
+the encoder
+
+</scalar-field>
+
+<scalar-field name="returns" type="GpuHostComputePass">
+
+the pass
+
+</scalar-field>
+
+### gpuComputePassDispatch
+
+Dispatches `x` by `y` by `z` workgroups.
+
+```ts
+const gpuComputePassDispatch: (
+  pass: GpuHostComputePass,
+  x: u32,
+  y: u32,
+  z: u32,
+) => void
+```
+
+<scalar-field name="pass" type="GpuHostComputePass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="x" type="u32" required>
+
+the workgroups along x
+
+</scalar-field>
+
+<scalar-field name="y" type="u32" required>
+
+the workgroups along y
+
+</scalar-field>
+
+<scalar-field name="z" type="u32" required>
+
+the workgroups along z
+
+</scalar-field>
+
+### gpuComputePassEnd
+
+Ends a compute pass and drops the page's hold on it.
+
+```ts
+const gpuComputePassEnd: (pass: GpuHostComputePass) => void
+```
+
+<scalar-field name="pass" type="GpuHostComputePass" required>
+
+the pass
+
+</scalar-field>
+
+### gpuComputePassSetBindGroup
+
+Sets bind group `index` for the pass's dispatches, making its
+`GPUBindGroup` if its entries changed since the last set.
+
+```ts
+const gpuComputePassSetBindGroup: (
+  pass: GpuHostComputePass,
+  index: u32,
+  group: GpuHostBindGroup,
+) => void
+```
+
+<scalar-field name="pass" type="GpuHostComputePass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="index" type="u32" required>
+
+the group's index, 0 to 3
+
+</scalar-field>
+
+<scalar-field name="group" type="GpuHostBindGroup" required>
+
+the group
+
+</scalar-field>
+
+### gpuComputePassSetPipeline
+
+Sets the compute pipeline the pass's dispatches run.
+
+```ts
+const gpuComputePassSetPipeline: (
+  pass: GpuHostComputePass,
+  pipeline: GpuHostComputePipeline,
+) => void
+```
+
+<scalar-field name="pass" type="GpuHostComputePass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="pipeline" type="GpuHostComputePipeline" required>
+
+the pipeline
+
+</scalar-field>
+
+### gpuComputePipelineCreate
+
+Builds a compute pipeline from the `@compute` function `entry` in `shader`,
+with the layout the device reads from it.
+
+```ts
+const gpuComputePipelineCreate: (
+  device: GpuHostDevice,
+  shader: GpuHostShader,
+  entry: string,
+) => GpuHostComputePipeline
+```
+
+<scalar-field name="device" type="GpuHostDevice" required>
+
+the device
+
+</scalar-field>
+
+<scalar-field name="shader" type="GpuHostShader" required>
+
+the module its entry point is in
+
+</scalar-field>
+
+<scalar-field name="entry" type="string" required>
+
+the entry point's name
+
+</scalar-field>
+
+<scalar-field name="returns" type="GpuHostComputePipeline">
+
+the pipeline, or 0 when the page refused it
+
+</scalar-field>
+
+### gpuComputePipelineRelease
+
+Drops the page's hold on a compute pipeline.
+
+```ts
+const gpuComputePipelineRelease: (
+  pipeline: GpuHostComputePipeline,
+) => void
+```
+
+<scalar-field name="pipeline" type="GpuHostComputePipeline" required>
+
+the pipeline
 
 </scalar-field>
 
@@ -925,13 +1260,14 @@ the instance
 
 ### gpuOffscreenCreate
 
-Creates an RGBA8 texture a pass draws into.
+Creates a texture a pass draws into and a later pass samples.
 
 ```ts
 const gpuOffscreenCreate: (
   device: GpuHostDevice,
   width: u32,
   height: u32,
+  format: u32,
 ) => GpuHostTexture
 ```
 
@@ -953,22 +1289,31 @@ the height in pixels
 
 </scalar-field>
 
+<scalar-field name="format" type="u32" required>
+
+`GPU_FORMAT_RGBA8` or `GPU_FORMAT_RGBA8_SRGB`
+
+</scalar-field>
+
 <scalar-field name="returns" type="GpuHostTexture">
 
-the texture, or 0 when `width` is 0 or the device threw
+the texture, or 0 when `width` is 0, `format` is another, or the
+device threw
 
 </scalar-field>
 
 ### gpuPassBegin
 
-Begins a pass that clears to (r, g, b, a) and draws into the surface's
-current texture, or, when `surface` is 0, into `offscreen`.
+Begins a pass that clears to (r, g, b, a), or keeps what it holds, and
+draws into the surface's current texture, or, when `surface` is 0, into
+`offscreen`.
 
 ```ts
 const gpuPassBegin: (
   encoder: GpuHostEncoder,
   surface: GpuHostSurface,
   offscreen: GpuHostTexture,
+  load: i32,
   r: f64,
   g: f64,
   b: f64,
@@ -991,6 +1336,12 @@ the canvas's context, or 0
 <scalar-field name="offscreen" type="GpuHostTexture" required>
 
 the offscreen texture, or 0
+
+</scalar-field>
+
+<scalar-field name="load" type="i32" required>
+
+1 keeps what the target held, any other value clears it
 
 </scalar-field>
 
@@ -1026,13 +1377,16 @@ the pass, or 0 when there is nothing to draw into
 
 ### gpuPassDraw
 
-Draws `vertices` vertices, `instances` times.
+Draws `vertices` vertices, `instances` times, from vertex `firstVertex` and
+instance `firstInstance`.
 
 ```ts
 const gpuPassDraw: (
   pass: GpuHostPass,
   vertices: u32,
   instances: u32,
+  firstVertex: u32,
+  firstInstance: u32,
 ) => void
 ```
 
@@ -1051,6 +1405,18 @@ how many vertices
 <scalar-field name="instances" type="u32" required>
 
 how many instances
+
+</scalar-field>
+
+<scalar-field name="firstVertex" type="u32" required>
+
+the first vertex's index
+
+</scalar-field>
+
+<scalar-field name="firstInstance" type="u32" required>
+
+the first instance's index
 
 </scalar-field>
 
@@ -1234,6 +1600,7 @@ const gpuPipelineCreate: (
   stride: u32,
   topology: u32,
   blend: u32,
+  step: u32,
   attributes: i32[],
   at: u32,
   n: u32,
@@ -1288,6 +1655,13 @@ a `GPU_BLEND_*` value
 
 </scalar-field>
 
+<scalar-field name="step" type="u32" required>
+
+a `GPU_STEP_*` value: whether the vertex buffer advances once a
+vertex or once an instance
+
+</scalar-field>
+
 <scalar-field name="attributes" type="i32[]" required>
 
 each attribute's format, byte offset and location, three
@@ -1326,6 +1700,40 @@ const gpuPipelineRelease: (
 <scalar-field name="pipeline" type="GpuHostPipeline" required>
 
 the pipeline
+
+</scalar-field>
+
+### gpuReadTake
+
+Copies the oldest read `gpuBufferRead` started, once it has landed, into
+`dst[at, at + n)`, and forgets it.
+
+```ts
+const gpuReadTake: (dst: f32[], at: u32, n: u32) => i32
+```
+
+<scalar-field name="dst" type="f32[]" required>
+
+the floats filled
+
+</scalar-field>
+
+<scalar-field name="at" type="u32" required>
+
+the first one filled
+
+</scalar-field>
+
+<scalar-field name="n" type="u32" required>
+
+how many are filled: the oldest read's count
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+1 when `dst` was filled, 0 when no read has landed yet, or -1
+when the read failed, its count is not `n`, or the window runs past memory
 
 </scalar-field>
 
@@ -1698,6 +2106,22 @@ The page's canvas: the browser's window.
 
 ```ts
 type GpuHostCanvas = HostHandle<"HTMLCanvasElement">
+```
+
+### GpuHostComputePass
+
+A compute pass the page holds.
+
+```ts
+type GpuHostComputePass = HostHandle<"GPUComputePassEncoder">
+```
+
+### GpuHostComputePipeline
+
+A compute pipeline the page holds.
+
+```ts
+type GpuHostComputePipeline = HostHandle<"GPUComputePipeline">
 ```
 
 ### GpuHostDevice

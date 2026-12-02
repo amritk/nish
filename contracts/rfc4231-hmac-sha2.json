@@ -1615,7 +1615,7 @@
     },
     {
       "name": "hmacKeyedVerify",
-      "reason": "the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedVerify accepts the tag it made\"); its message is a (data, off, len) /* window */, but its first parameter is the class HmacKey, which vector 0.6.0 refuses in a ts-interface block (\"HmacKey is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and its tag is a (tag, tagAt) pair read in place, which neither a window nor an /* out CAP */ write declares"
+      "reason": "the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedVerify accepts the tag it made\"); its message is a (data, off, len) /* window */, but its first parameter is the class HmacKey, which vector 0.7.0 refuses in a ts-interface block (\"HmacKey is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and its tag is a (tag, tagAt) pair read in place, which neither a window nor an /* out CAP */ write declares"
     },
     {
       "name": "pbkdf2HmacSha256",
@@ -1647,7 +1647,7 @@
     },
     {
       "name": "hmacKeyedInto",
-      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt; its message is a /* window */ and its (out, at) an /* out CAP */ write, but its first parameter is the class HmacKey, which vector 0.6.0 refuses in a ts-interface block (as for hmacKeyedVerify), and it answers a boolean (false on a wiped key or a window outside its array) where an /* out CAP */ write returns the end offset"
+      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt; its message is a /* window */ and its (out, at) an /* out CAP */ write, but its first parameter is the class HmacKey, which vector 0.7.0 refuses in a ts-interface block (as for hmacKeyedVerify), and it answers a boolean (false on a wiped key or a window outside its array) where an /* out CAP */ write returns the end offset"
     },
     {
       "name": "hmacCopySha256",

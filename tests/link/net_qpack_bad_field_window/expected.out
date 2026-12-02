@@ -1,1 +1,4 @@
-a field inside its windows: 1 byte
+a field inside its windows: 0
+1 byte
+a name window past the end: -2
+still 1 byte

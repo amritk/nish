@@ -16,6 +16,41 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-01
+
+### Breaking changes
+
+- checker: Crypto.getRandomValues returns a Result instead of exiting, and crypto.tryGetRandomValues is removed ([#2614](https://github.com/amritk/nish/pull/2614))
+
+### Added
+
+- runtime: Std/gpu draws through handle classes ([#2372](https://github.com/amritk/nish/pull/2372))
+- checker: Prove a net-call window whose length is a guarded local ([#2602](https://github.com/amritk/nish/pull/2602))
+- interop: Run std/gpu in the browser over host imports ([#2601](https://github.com/amritk/nish/pull/2601))
+- interop: WP71 S2a — json-tls and 8gbit, HTTP/1.1 over TLS on port 8081 ([#2613](https://github.com/amritk/nish/pull/2613))
+- interop: WP71 S2b — echo-ws, echo-ws-pipeline and echo-ws-limited on /ws ([#2616](https://github.com/amritk/nish/pull/2616))
+- interop: Nish/gfx game layer over std/gpu ([#2615](https://github.com/amritk/nish/pull/2615))
+- net: NET_LISTEN_RING_SPREAD — a ring listener accepts from eight SO_REUSEPORT listeners ([#2609](https://github.com/amritk/nish/pull/2609))
+
+### Fixed
+
+- std: Give the TLS, x509, DNS and fetch callers a failure route for a failed entropy draw ([#2587](https://github.com/amritk/nish/pull/2587))
+- std: Give the HTTP server, Postgres, relay and bench callers a failure route for a failed entropy draw ([#2603](https://github.com/amritk/nish/pull/2603))
+- std: Answer an error code for an HTTP/1 window outside its buffer, and prove the h2c, upstream and serve net windows ([#2607](https://github.com/amritk/nish/pull/2607))
+
+### Performance
+
+- checker: Callee exit facts for private methods and module-local functions ([#2560](https://github.com/amritk/nish/pull/2560))
+
+### Documentation
+
+- plans: Base WP67 on TypeScript's Error through implements ([#2586](https://github.com/amritk/nish/pull/2586))
+- plan: Plan every builtin and std API that can fail returning a Result ([#2596](https://github.com/amritk/nish/pull/2596))
+- plan: WP67 S0 — the proposal for Error, Failure and cause chains ([#2600](https://github.com/amritk/nish/pull/2600))
+- plan: Fold the file-twins and map-seed decisions into the fallible-builtins plan ([#2605](https://github.com/amritk/nish/pull/2605))
+- Plan Temporal time zones as three stages ([#2612](https://github.com/amritk/nish/pull/2612))
+
+
 ## [0.53.0] - 2026-11-30
 
 ### Added
@@ -2615,3 +2650,4 @@ file per release, and each release's notes and downloads are on the
 [0.51.0]: https://github.com/amritk/nish/releases/tag/v0.51.0
 [0.52.0]: https://github.com/amritk/nish/releases/tag/v0.52.0
 [0.53.0]: https://github.com/amritk/nish/releases/tag/v0.53.0
+[0.54.0]: https://github.com/amritk/nish/releases/tag/v0.54.0

@@ -37,6 +37,14 @@ cases/arr_bounds_counter_lowered added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_per_pass added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_reset added after R6: no rewriter to freeze it with
 cases/arr_bounds_counter_twice added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_broken added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_exported added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_orreturn added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_public added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_recursive added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_refs added after R6: no rewriter to freeze it with
+cases/arr_bounds_exit_fact_via added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances_iface added after R6: no rewriter to freeze it with
 cases/arr_bounds_generic_instances_method added after R6: no rewriter to freeze it with
@@ -281,12 +289,30 @@ cases/enum_loop_for_update added after R6: no rewriter to freeze it with
 cases/enum_loop_held_several added after R6: no rewriter to freeze it with
 cases/enum_loop_join_gap added after R6: no rewriter to freeze it with
 cases/enum_narrowing added after R6: no rewriter to freeze it with
+cases/error_base_cause_string added after R6: no rewriter to freeze it with
+cases/error_base_emit_ts added after R6: no rewriter to freeze it with
+cases/error_base_implements added after R6: no rewriter to freeze it with
+cases/error_base_new added after R6: no rewriter to freeze it with
+cases/error_base_new_cause added after R6: no rewriter to freeze it with
+cases/error_base_widen added after R6: no rewriter to freeze it with
 cases/explain_memory added after R6: no rewriter to freeze it with
 cases/explain_memory_calls added after R6: no rewriter to freeze it with
 cases/export_loader_names_no_storage added after R6: no rewriter to freeze it with
 cases/export_memory_native added after R6: no rewriter to freeze it with
 cases/f32_to_bits added after R6: no rewriter to freeze it with
 cases/f64_shortest_digits stale since R6: tests/cases/f64_shortest_digits.ts changed since the rewrite was frozen (24e59407d3b91ebb -> d37080d88f89dc4f)
+cases/failure_core_from_class added after R6: no rewriter to freeze it with
+cases/failure_core_from_enum added after R6: no rewriter to freeze it with
+cases/failure_core_from_failure added after R6: no rewriter to freeze it with
+cases/failure_core_from_string added after R6: no rewriter to freeze it with
+cases/failure_core_generic added after R6: no rewriter to freeze it with
+cases/failure_core_generic_from added after R6: no rewriter to freeze it with
+cases/failure_core_generic_wrap added after R6: no rewriter to freeze it with
+cases/failure_core_internal added after R6: no rewriter to freeze it with
+cases/failure_core_location added after R6: no rewriter to freeze it with
+cases/failure_core_own_code added after R6: no rewriter to freeze it with
+cases/failure_core_public added after R6: no rewriter to freeze it with
+cases/failure_core_wrap added after R6: no rewriter to freeze it with
 cases/ffi_buffer_call_sites added after R6: no rewriter to freeze it with
 cases/ffi_buffer_count_proved added after R6: no rewriter to freeze it with
 cases/ffi_buffer_declared added after R6: no rewriter to freeze it with
@@ -560,7 +586,6 @@ cases/os_mtime added after R6: no rewriter to freeze it with
 cases/os_now added after R6: no rewriter to freeze it with
 cases/os_random added after R6: no rewriter to freeze it with
 cases/os_random_limit added after R6: no rewriter to freeze it with
-cases/os_random_try added after R6: no rewriter to freeze it with
 cases/os_signal added after R6: no rewriter to freeze it with
 cases/os_signal_import added after R6: no rewriter to freeze it with
 cases/os_spawn added after R6: no rewriter to freeze it with
@@ -666,6 +691,13 @@ cases/region_child_local_map added after R6: no rewriter to freeze it with
 cases/region_child_map added after R6: no rewriter to freeze it with
 cases/region_child_plain added after R6: no rewriter to freeze it with
 cases/region_copied_churn added after R6: no rewriter to freeze it with
+cases/res_context_class added after R6: no rewriter to freeze it with
+cases/res_context_code added after R6: no rewriter to freeze it with
+cases/res_context_enum added after R6: no rewriter to freeze it with
+cases/res_context_failure added after R6: no rewriter to freeze it with
+cases/res_context_generic_void added after R6: no rewriter to freeze it with
+cases/res_context_ok added after R6: no rewriter to freeze it with
+cases/res_context_string added after R6: no rewriter to freeze it with
 cases/res_let_reassign added after R6: no rewriter to freeze it with
 cases/res_proof_consumers added after R6: no rewriter to freeze it with
 cases/res_result_store added after R6: no rewriter to freeze it with
@@ -801,4 +833,5 @@ corpus/int_wrap stale since R6: its flags moved: the store holds `--wrapping` an
 corpus/io_panic stale since R6: tests/differential/corpus/io_panic.ts changed since the rewrite was frozen (3dca48f5cb2f1f75 -> fe96a60d2bbf92ed)
 corpus/prng_lcg stale since R6: its flags moved: the store holds `--wrapping` and `corpus/prng_lcg.args` now says `(none)`
 corpus/recursion stale since R6: its flags moved: the store holds `--wrapping` and `corpus/recursion.args` now says `(none)`
+corpus/temporal_global added after R6: no rewriter to freeze it with
 corpus/u_div_cmp stale since R6: tests/differential/corpus/u_div_cmp.ts changed since the rewrite was frozen (125da26cb0a04763 -> ab00fdaba5a0e935)

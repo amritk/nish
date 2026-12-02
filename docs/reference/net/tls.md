@@ -161,7 +161,7 @@ only for a session ticket: its age obfuscation here and its seal nonce in
 `nish/net/tls/ticket`, where a failed draw seals and sends no ticket. The
 server random and the ephemeral private key (32 bytes, the x25519 key or,
 its top bit cleared, the secp256r1 scalar) are constructor arguments, so a test injects RFC 8448's and a server draws them with
-`crypto.tryGetRandomValues`. Signing is handed off the same way: once the
+`crypto.getRandomValues`. Signing is handed off the same way: once the
 Certificate is written the server stops at `TLS_STATE_WAIT_SIGNATURE`, the
 caller signs `signatureInput()` with its own key (`tlsSignEcdsaP256` for a
 P-256 key) and hands the signature to `sign`. That keeps the private key out

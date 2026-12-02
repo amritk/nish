@@ -13,7 +13,7 @@
  *       wipe(priv);
  *     }
  *
- * **Native only.** Every function here reaches `crypto.tryGetRandomValues`, so a
+ * **Native only.** Every function here reaches `crypto.getRandomValues`, so a
  * program that imports this module does not compile for wasm32, which has no
  * entropy to reach. That is why it is a module of its own: `nish/crypto/x509`
  * takes the key and the serial as arguments and imports nothing from here, so
@@ -26,7 +26,7 @@ import { X509_MAX_SERIAL, x509MintSelfSigned } from "nish/crypto/x509"
 
 /**
  * A fresh P-256 private key: `P256_SCALAR_SIZE` bytes from
- * `crypto.tryGetRandomValues`, drawn again until they hold a scalar in [1, n),
+ * `crypto.getRandomValues`, drawn again until they hold a scalar in [1, n),
  * which `p256PublicKey` is the test of. Rejection rather than reduction mod n,
  * so every key is equally likely; a draw is refused with odds below 2^-32. A
  * refused draw is wiped before the next, and the caller wipes the one
@@ -39,7 +39,7 @@ import { X509_MAX_SERIAL, x509MintSelfSigned } from "nish/crypto/x509"
 export const x509DrawP256Key = (): Secret<u8[]> | null => {
   while (true) {
     const drawn: u8[] = new Array<u8>(P256_SCALAR_SIZE)
-    if (!crypto.tryGetRandomValues(drawn)) {
+    if (crypto.getRandomValues(drawn).isErr()) {
       secureZero(drawn)
       return null
     }
@@ -53,7 +53,7 @@ export const x509DrawP256Key = (): Secret<u8[]> | null => {
 
 /**
  * A fresh serial number for `x509MintSelfSigned`: `X509_MAX_SERIAL` (20) bytes
- * from `crypto.tryGetRandomValues` with the first one's top two bits set to `01`,
+ * from `crypto.getRandomValues` with the first one's top two bits set to `01`,
  * so the INTEGER is positive, never zero, and always twenty octets long — 158
  * random bits, past the 64 the CA/Browser Forum asks of a serial. A serial is
  * public, written into the certificate, so it is a plain array.
@@ -63,7 +63,7 @@ export const x509DrawP256Key = (): Secret<u8[]> | null => {
  */
 export const x509DrawSerial = (): u8[] | null => {
   const drawn: u8[] = new Array<u8>(X509_MAX_SERIAL)
-  if (!crypto.tryGetRandomValues(drawn)) {
+  if (crypto.getRandomValues(drawn).isErr()) {
     return null
   }
   // Copied rather than indexed: a call forgets the length the bounds proof

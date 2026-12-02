@@ -116,7 +116,7 @@ const serveQuic = (index: i32, fd: i32, count: i32, retry: boolean, args: string
   config.workerIndex = index;
   config.workerCount = count;
   const entropy: u8[] = new Array<u8>(QUIC_LISTENER_ENTROPY_SIZE);
-  crypto.getRandomValues(entropy);
+  crypto.getRandomValues(entropy).expect("no entropy");
   const server = new Http3Server(config, h3Config(), fd, n32(16), entropy);
   const names: u8[][] = [httpFieldBytes("content-type")];
   const values: u8[][] = [httpFieldBytes("text/plain")];

@@ -32,8 +32,29 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
 - Errors are queued, never called back into Nish: each device and instance
   keeps a ring of 16 reports of at most 255 bytes, and counts the ones that
   found it full.
+- Input reaches Nish as words, never as a struct: `nishgfx_event_read`
+  writes one event as `NISHGFX_EVENT_WORDS` (10) integers into a buffer whose
+  length it checks first. Keys, the mouse, touches (`NISHGFX_EVENT_TOUCH_*`)
+  and gamepads (`NISHGFX_EVENT_PAD_*`, up to `NISHGFX_PADS` (4)
+  connected at once) arrive this way; `nishgfx_events_wait` sleeps for one.
+- A pipeline's vertex buffer steps per vertex or per instance
+  (`nishgfx_pipeline_desc_step`); any other step is refused.
 - Offscreen targets read back through rows padded to 256 bytes and copy only
-  the unpadded rows into a buffer whose length is checked first.
+  the unpadded rows into a buffer whose length is checked first. An
+  offscreen target can also be sampled: `nishgfx_bind_group_offscreen` puts
+  its view in a bind group, checked as `nishgfx_bind_group_texture` is.
+- A dispatch's counts pass as given: `std/gpu` keeps each to 65535. A buffer
+  read (`nishgfx_buffer_read`) copies through a staging buffer it maps with
+  the same bounded wait, and refuses, before any GPU work, a range past the
+  buffer, a length past `dst` or off a multiple of 4, and a buffer without
+  CopySrc.
+- A window's surface presents in Fifo with vsync and, without it, in Mailbox
+  where the surface offers it, then Immediate, then Fifo;
+  `nishgfx_surface_present_mode` reports the mode it chose.
+- `nishgfx_adapter_name` copies the adapter's device name (its description
+  when the name is empty) into the caller's buffer: at most `cap - 1` bytes
+  and a NUL, and -1 with nothing written for a null adapter, a null buffer or
+  a cap of 0. `tests/gfx/harness-adapter.c` checks each bound.
 
 The security record is [`docs/security/gfx.md`](../../docs/security/gfx.md).
 

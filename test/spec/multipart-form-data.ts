@@ -33,21 +33,24 @@ const hexOrNull = (bytes: u8[] | null): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -55,12 +58,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -94,12 +98,13 @@ const strEq = (a: string | null, b: string | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: string = a;
+  const y: string = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a.charCodeAt(i) !== b.charCodeAt(i)) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x.charCodeAt(i) !== y.charCodeAt(i)) {
       return false;
     }
   }
@@ -319,8 +324,9 @@ const clause_P_DATA = (t: Suite): boolean => {
     "ce16a99ab4f017c32de61ddb176f07ca9a6b47577e685254a06acac2c3b76805a1278d875ca771cb4074ae98d3cd5c552414f5f78fb4d91c7a3b",
     "be8cc2f00a55e5c25216f89e162814ff89d3af052564abd179c39452e95ea7e4f5f687138ca51d03b223c911c1780bea892ecb",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
+  for (let i: i32 = 0; i < 96 && i < table_v.length; i += 1) {
+    const r_v: string = table_v[i];
+    const v_v: u8[] = unhex(r_v);
     const u: Unwrap = new Unwrap();
     const v_d: u8[] | null = multipartFieldData(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z", "f");
     const holds: boolean = (!isNullBytes(v_d) && bytesEq(u.get(v_d), v_v));
@@ -544,9 +550,11 @@ const clause_P_TWO = (t: Suite): boolean => {
     "22a86674af6f2d494f905ad0dd2365d3e275089dfb7b4dfb09a4",
     "7f8a5a321e",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
-    const v_w: u8[] = unhex(table_w[i]);
+  for (let i: i32 = 0; i < 96 && i < table_v.length && i < table_w.length; i += 1) {
+    const r_v: string = table_v[i];
+    const r_w: string = table_w[i];
+    const v_v: u8[] = unhex(r_v);
+    const v_w: u8[] = unhex(r_w);
     const u: Unwrap = new Unwrap();
     const v_body: u8[] = concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), concatBytes(v_v, concatBytes(unhex("0d0a2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2267220d0a0d0a"), concatBytes(v_w, unhex("0d0a2d2d587137426f756e64397a2d2d")))));
     const v_d: u8[] | null = multipartFieldData(v_body, "Xq7Bound9z", "g");
@@ -770,9 +778,11 @@ const clause_P_PREAMBLE = (t: Suite): boolean => {
     "49171ef8f1898b52c4e67174b247ac951f",
     "93e1ec193d29f85e688e649ba1cb8847c12afb1fb220c21e18",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_p: u8[] = unhex(table_p[i]);
-    const v_e: u8[] = unhex(table_e[i]);
+  for (let i: i32 = 0; i < 96 && i < table_p.length && i < table_e.length; i += 1) {
+    const r_p: string = table_p[i];
+    const r_e: string = table_e[i];
+    const v_p: u8[] = unhex(r_p);
+    const v_e: u8[] = unhex(r_e);
     const holds: boolean = (multipartPartCount(concatBytes(v_p, concatBytes(unhex("0d0a2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a68690d0a2d2d587137426f756e64397a2d2d"), v_e)), "Xq7Bound9z") === 1);
     if (!holds) {
       return t.fail("[P-PREAMBLE] a preamble and an epilogue of any octets are skipped (R-PREAMBLE, R-COUNT)", `sample ${i + 1} of 96 (len(p) = ${toI32(v_p.length)}, len(e) = ${toI32(v_e.length)}): the assertion is false`);
@@ -855,8 +865,9 @@ const clause_P_PADDING = (t: Suite): boolean => {
     "  \t",
     "    \t \t \t\t\t\t\t\t \t",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_t: string = table_t[i];
+  for (let i: i32 = 0; i < 64 && i < table_t.length; i += 1) {
+    const r_t: string = table_t[i];
+    const v_t: string = r_t;
     const holds: boolean = (multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a"), concatBytes(utf8Bytes(v_t), concatBytes(unhex("0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a68690d0a2d2d587137426f756e64397a2d2d"), utf8Bytes(v_t)))), "Xq7Bound9z") === 1);
     if (!holds) {
       return t.fail("[P-PADDING] any run of spaces and tabs after a delimiter is transport padding (R-PADDING)", `sample ${i + 1} of 64 (len(t) = ${toI32(v_t.length)}): the assertion is false`);
@@ -1074,9 +1085,11 @@ const clause_P_NEAR = (t: Suite): boolean => {
     "m8VaqoPz",
     "vJg",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
-    const v_x: string = table_x[i];
+  for (let i: i32 = 0; i < 96 && i < table_v.length && i < table_x.length; i += 1) {
+    const r_v: string = table_v[i];
+    const r_x: string = table_x[i];
+    const v_v: u8[] = unhex(r_v);
+    const v_x: string = r_x;
     const u: Unwrap = new Unwrap();
     const v_kept: u8[] = concatBytes(v_v, concatBytes(unhex("0d0a2d2d587137426f756e64397a"), utf8Bytes(v_x)));
     const v_d: u8[] | null = multipartFieldData(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), concatBytes(v_kept, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z", "f");
@@ -1172,8 +1185,9 @@ const clause_P_NAME = (t: Suite): boolean => {
     "Zn7q6bQ36Cas4rk6",
     "GP321T",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_n: string = table_n[i];
+  for (let i: i32 = 0; i < 64 && i < table_n.length; i += 1) {
+    const r_n: string = table_n[i];
+    const v_n: string = r_n;
     const u: Unwrap = new Unwrap();
     const v_body: u8[] = concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d22"), concatBytes(utf8Bytes(v_n), unhex("220d0a0d0a68690d0a2d2d587137426f756e64397a2d2d")));
     const v_d: u8[] | null = multipartFieldData(v_body, "Xq7Bound9z", v_n);
@@ -1265,8 +1279,9 @@ const clause_P_CASE = (t: Suite): boolean => {
     "fd0df1a9512a",
     "76d275aa",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
+  for (let i: i32 = 0; i < 64 && i < table_v.length; i += 1) {
+    const r_v: string = table_v[i];
+    const v_v: u8[] = unhex(r_v);
     const holds: boolean = ((multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a636f6e74656e742d646973706f736974696f6e3a20464f524d2d444154413b206e616d653d660d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z") === 1) && (multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a434f4e54454e542d444953504f534954494f4e3a20466f726d2d446174613b206e616d653d660d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z") === 1));
     if (!holds) {
       return t.fail("[P-CASE] a field name and a disposition type in another case are read (R-FIELD-CASE, R-TYPE-CASE)", `sample ${i + 1} of 64 (len(v) = ${toI32(v_v.length)}): the assertion is false`);
@@ -1415,9 +1430,11 @@ const clause_P_OTHER = (t: Suite): boolean => {
     "6D6UrPQ6auMR6sfGmI8FG3BJVxksa5YN",
     "dOEvKyk",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_n: string = table_n[i];
-    const v_x: string = table_x[i];
+  for (let i: i32 = 0; i < 64 && i < table_n.length && i < table_x.length; i += 1) {
+    const r_n: string = table_n[i];
+    const r_x: string = table_x[i];
+    const v_n: string = r_n;
+    const v_x: string = r_x;
     const u: Unwrap = new Unwrap();
     const v_d: u8[] | null = multipartFieldData(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a582d"), concatBytes(utf8Bytes(v_n), concatBytes(unhex("3a20"), concatBytes(utf8Bytes(v_x), unhex("0d0a0d0a68690d0a2d2d587137426f756e64397a2d2d"))))), "Xq7Bound9z", "f");
     const holds: boolean = (!isNullBytes(v_d) && bytesEq(u.get(v_d), utf8Bytes("hi")));
@@ -1507,8 +1524,9 @@ const clause_P_ABSENT = (t: Suite): boolean => {
     "e82515400148d779c90fe3ab495db3d473",
     "8ea4",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
+  for (let i: i32 = 0; i < 64 && i < table_v.length; i += 1) {
+    const r_v: string = table_v[i];
+    const v_v: u8[] = unhex(r_v);
     const holds: boolean = (isNullBytes(multipartFieldData(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z", "g")) && isNullStr(multipartFieldFilename(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z", "g")) && isNullBytes(multipartFieldData(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), v_v), "Xq7Bound9z", "f")));
     if (!holds) {
       return t.fail("[P-ABSENT] a name no part has, and a body refused before its part, give null (R-ABSENT)", `sample ${i + 1} of 64 (len(v) = ${toI32(v_v.length)}): the assertion is false`);
@@ -1626,8 +1644,9 @@ const clause_P_FILENAME = (t: Suite): boolean => {
     "./\\--_0a_:%a0\\9\\%ZZ-%ZZ.",
     "\\9%",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_f: string = table_f[i];
+  for (let i: i32 = 0; i < 96 && i < table_f.length; i += 1) {
+    const r_f: string = table_f[i];
+    const v_f: string = r_f;
     const u: Unwrap = new Unwrap();
     const v_g: string | null = multipartFieldFilename(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266223b2066696c656e616d653d22"), concatBytes(utf8Bytes(v_f), unhex("220d0a0d0a78780d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z", "f");
     const holds: boolean = (!isNullStr(v_g) && strEq(u.str(v_g), v_f));
@@ -1719,8 +1738,9 @@ const clause_P_FILENAME_NULL = (t: Suite): boolean => {
     "IpSoArWZAIseBsyB",
     "lSIVe",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_f: string = table_f[i];
+  for (let i: i32 = 0; i < 64 && i < table_f.length; i += 1) {
+    const r_f: string = table_f[i];
+    const v_f: string = r_f;
     const holds: boolean = (isNullStr(multipartFieldFilename(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266223b2066696c656e616d652a3d5554462d382727"), concatBytes(utf8Bytes(v_f), unhex("0d0a0d0a78780d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z", "f")) && isNullStr(multipartFieldFilename(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), concatBytes(utf8Bytes(v_f), unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z", "f")));
     if (!holds) {
       return t.fail("[P-FILENAME-NULL] a part with no filename parameter has none, even with filename* (R-FILENAME-NULL, R-FILENAME-STAR)", `sample ${i + 1} of 64 (len(f) = ${toI32(v_f.length)}): the assertion is false`);
@@ -1840,8 +1860,9 @@ const clause_P_BOUNDARY = (t: Suite): boolean => {
     "wUNP3skmeSjsy5bYTj5SZ9SgjViMEF1xB8G3hq29nxmcB3LTRKPEJnJ5Q88pjnOlH1D6m6uZKyEcWxJ",
     "xspIhH4o8ohR",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: string = table_b[i];
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: string = r_b;
     const v_n: i32 = multipartPartCount(concatBytes(unhex("2d2d"), concatBytes(utf8Bytes(v_b), concatBytes(unhex("0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d610d0a0d0a68690d0a2d2d"), concatBytes(utf8Bytes(v_b), unhex("2d2d"))))), v_b);
     const holds: boolean = ((!(toI32(v_b.length) <= 70) || (v_n === 1)) && (!(toI32(v_b.length) > 70) || (v_n === (-1))));
     if (!holds) {
@@ -1926,8 +1947,9 @@ const clause_P_BOUNDARY_CHARS = (t: Suite): boolean => {
     "ysvkO",
     "waU8M5LG",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_b: string = table_b[i];
+  for (let i: i32 = 0; i < 64 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: string = r_b;
     const holds: boolean = ((multipartPartCount(utf8Bytes("--\r\nContent-Disposition: form-data; name=a\r\n\r\nhi\r\n----"), "") === (-1)) && (multipartPartCount(concatBytes(unhex("2d2d"), concatBytes(utf8Bytes(`${v_b}${";"}`), concatBytes(unhex("0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d610d0a0d0a68690d0a2d2d"), concatBytes(utf8Bytes(`${v_b}${";"}`), unhex("2d2d"))))), `${v_b}${";"}`) === (-1)) && (multipartPartCount(concatBytes(unhex("2d2d"), concatBytes(utf8Bytes(`${v_b}${" "}`), concatBytes(unhex("0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d610d0a0d0a68690d0a2d2d"), concatBytes(utf8Bytes(`${v_b}${" "}`), unhex("2d2d"))))), `${v_b}${" "}`) === (-1)));
     if (!holds) {
       return t.fail("[P-BOUNDARY-CHARS] an empty boundary, one with a semicolon and one ending in a space are -1 (R-BOUNDARY)", `sample ${i + 1} of 64 (len(b) = ${toI32(v_b.length)}): the assertion is false`);
@@ -2140,9 +2162,11 @@ const clause_P_UNTERMINATED = (t: Suite): boolean => {
     "oWsPPmLTQVctSqGvQ",
     "tSMMW9Q6sPEEr2aNV",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
-    const v_x: string = table_x[i];
+  for (let i: i32 = 0; i < 96 && i < table_v.length && i < table_x.length; i += 1) {
+    const r_v: string = table_v[i];
+    const r_x: string = table_x[i];
+    const v_v: u8[] = unhex(r_v);
+    const v_x: string = r_x;
     const holds: boolean = ((multipartPartCount(v_v, "Xq7Bound9z") === (-2)) && (multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), v_v), "Xq7Bound9z") === (-2)) && (multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a582d4e6f74653a20"), utf8Bytes(v_x)), "Xq7Bound9z") === (-2)));
     if (!holds) {
       return t.fail("[P-UNTERMINATED] no opening delimiter, data to the end and header lines to the end are -2 (R-UNTERMINATED)", `sample ${i + 1} of 96 (len(v) = ${toI32(v_v.length)}, len(x) = ${toI32(v_x.length)}): the assertion is false`);
@@ -2226,8 +2250,9 @@ const clause_P_HEADER = (t: Suite): boolean => {
     "rSxNAMkGdW",
     "hEluthGaz",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_n: string = table_n[i];
+  for (let i: i32 = 0; i < 64 && i < table_n.length; i += 1) {
+    const r_n: string = table_n[i];
+    const v_n: string = r_n;
     const v_head: u8[] = utf8Bytes("--Xq7Bound9z\r\nContent-Disposition: form-data; name=\"f\"\r\n");
     const v_tail: u8[] = utf8Bytes("\r\n\r\nhi\r\n--Xq7Bound9z--");
     const holds: boolean = ((multipartPartCount(concatBytes(v_head, concatBytes(utf8Bytes(v_n), v_tail)), "Xq7Bound9z") === (-3)) && (multipartPartCount(concatBytes(v_head, concatBytes(unhex("20582d"), concatBytes(utf8Bytes(v_n), concatBytes(unhex("3a2031"), v_tail)))), "Xq7Bound9z") === (-3)) && (multipartPartCount(concatBytes(v_head, concatBytes(unhex("582d"), concatBytes(utf8Bytes(v_n), concatBytes(unhex("3a20310a582d4e6f74653a2031"), v_tail)))), "Xq7Bound9z") === (-3)) && (multipartPartCount(concatBytes(v_head, concatBytes(unhex("436f6e74656e742d547970653a20746578742f"), concatBytes(utf8Bytes(v_n), concatBytes(unhex("0d0a436f6e74656e742d547970653a20746578742f706c61696e"), v_tail)))), "Xq7Bound9z") === (-3)));
@@ -2280,8 +2305,9 @@ const clause_P_HEADERS = (t: Suite): boolean => {
     "9d067a23a406dccf3219059186f62268de",
     "b33f6b07f4cd6276d83821ecd2d1f9707b1e36c695d51fd968dd33080d2647",
   ];
-  for (let i: i32 = 0; i < 32; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
+  for (let i: i32 = 0; i < 32 && i < table_v.length; i += 1) {
+    const r_v: string = table_v[i];
+    const v_v: u8[] = unhex(r_v);
     const holds: boolean = ((multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a583a20310d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z") === (-4)) && (multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a583a20"), concatBytes(fillBytes(97, 8190), concatBytes(unhex("0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))))), "Xq7Bound9z") === (-4)));
     if (!holds) {
       return t.fail("[P-HEADERS] 17 header lines, or a line past 8192 octets of them, are -4 (R-HEADERS)", `sample ${i + 1} of 32 (len(v) = ${toI32(v_v.length)}): the assertion is false`);
@@ -2374,8 +2400,9 @@ const clause_P_DISPOSITION = (t: Suite): boolean => {
     "7ddf14515e",
     "d54b079dbbc981",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
+  for (let i: i32 = 0; i < 64 && i < table_v.length; i += 1) {
+    const r_v: string = table_v[i];
+    const v_v: u8[] = unhex(r_v);
     const holds: boolean = ((multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a582d4e6f74653a20310d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z") === (-5)) && (multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a206174746163686d656e743b206e616d653d660d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z") === (-5)) && (multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b2066696c656e616d653d780d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z") === (-5)) && (multipartPartCount(concatBytes(unhex("2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266220d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d670d0a0d0a"), concatBytes(v_v, unhex("0d0a2d2d587137426f756e64397a2d2d"))), "Xq7Bound9z") === (-5)));
     if (!holds) {
       return t.fail("[P-DISPOSITION] no disposition, another type, no name or two dispositions are -5 (R-DISPOSITION, R-NAME, R-DISPOSITION-REFUSED)", `sample ${i + 1} of 64 (len(v) = ${toI32(v_v.length)}): the assertion is false`);
@@ -2413,8 +2440,9 @@ const clause_P_PARTS = (t: Suite): boolean => {
     "9d6a",
     "517877",
   ];
-  for (let i: i32 = 0; i < 16; i += 1) {
-    const v_v: u8[] = unhex(table_v[i]);
+  for (let i: i32 = 0; i < 16 && i < table_v.length; i += 1) {
+    const r_v: string = table_v[i];
+    const v_v: u8[] = unhex(r_v);
     const v_p1: u8[] = concatBytes(unhex("0d0a2d2d587137426f756e64397a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d610d0a0d0a"), v_v);
     const v_p4: u8[] = concatBytes(concatBytes(v_p1, v_p1), concatBytes(v_p1, v_p1));
     const v_p16: u8[] = concatBytes(concatBytes(v_p4, v_p4), concatBytes(v_p4, v_p4));
@@ -2454,7 +2482,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_DISPOSITION(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_PARTS(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

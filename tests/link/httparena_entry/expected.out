@@ -1,5 +1,5 @@
 PASS  the stand-in PostgreSQL listens
-PASS  the entry starts and listens on both ports
+PASS  the entry starts and listens on all four ports
 PASS  GET /baseline11 answers 200
 PASS  with the sum of a random a and b
 PASS  as text/plain
@@ -42,6 +42,14 @@ PASS  h2c /baseline2 answers :status 200
 PASS  with the sum
 PASS  h2c /json/2?m=3 answers :status 200
 PASS  with the exact body
+PASS  h2c GetSum answers :status 200
+PASS  with content-type application/grpc
+PASS  with a SumReply holding the sum
+PASS  and trailers carrying grpc-status 0
+PASS  a SumRequest whose field 1 is not a varint answers grpc-status 3
+PASS  in a head and then trailers, for its grpc-message
+PASS  a sum past int32's range answers grpc-status 11
+PASS  a negative operand, a 10-byte varint, sums to a 10-byte -2
 PASS  GET /baseline11 on 127.0.0.2 answers 55
 PASS  GET /baseline11 on 127.0.0.32 answers 55
 PASS  GET /baseline11 on 127.0.0.160 answers 55
@@ -58,8 +66,121 @@ PASS  a share that does not divide evenly rounds up
 PASS  244 workers' share is above the fewest
 PASS  245 workers' is raised to it
 PASS  and slots above 0 are as given
+PASS  the TLS 1.3 handshake on the TLS port completes
+PASS  settling on the http/1.1 it offered
+PASS  with a TLS 1.3 suite
+PASS  the server's chain is the RSA-2048 certificate it was given
+PASS  and its rsa_pss_rsae_sha256 signature verifies under that key
+PASS  /json/2?m=3 over TLS answers 200
+PASS  with the exact body
+PASS  as application/json
+PASS  a chunked 10240-byte POST /echo over TLS answers 200
+PASS  with its body byte for byte
+PASS  as application/octet-stream
+PASS  a chunked 102400-byte POST /echo over TLS answers 200
+PASS  with its body byte for byte
+PASS  as application/octet-stream
+PASS  a 1024-byte Content-Length POST /echo answers 200
+PASS  and comes back byte for byte
+PASS  as application/octet-stream
+PASS  an empty POST /echo answers 200
+PASS  with an empty body
+PASS  as application/octet-stream
+PASS  an empty chunked POST /echo answers 200
+PASS  with an empty body
+PASS  as application/octet-stream
+PASS  the TLS 1.3 handshake on the secure port completes
+PASS  settling on the h2 it offered
+PASS  with a TLS 1.3 suite there
+PASS  the server's chain there is the RSA-2048 certificate
+PASS  and its rsa_pss_rsae_sha256 signature verifies
+PASS  HTTP/2 over TLS /baseline2 answers :status 200
+PASS  with the sum
+PASS  HTTP/2 over TLS GetSum answers :status 200
+PASS  with content-type application/grpc
+PASS  with a SumReply holding the sum
+PASS  and trailers carrying grpc-status 0
+PASS  an HTTP/1.1 answer advertises HTTP/3 on the secure port
+PASS  the HTTP/3 handshake on the secure port's UDP completes
+PASS  the server's QUIC Certificate is exactly the RSA-2048 certificate
+PASS  and its RSA-PSS signature verifies under that key
+PASS  HTTP/3 /baseline2 answers 200 and the sum
+PASS  HTTP/2 over TLS /static/reset.css answers :status 200
+PASS  as text/css
+PASS  with no coding when none is offered
+PASS  and the file's exact bytes
+PASS  offered gzip, it is gzip
+PASS  still text/css
+PASS  whose inflation is the file
+PASS  offered br and gzip, it is br
+PASS  the br sibling's bytes
+PASS  /static/app.js is text/javascript
+PASS  /static/manifest.json is application/json
+PASS  /static/nonexistent.txt answers 404
+PASS  a .. path out of the static root answers 404
+PASS  HTTP/3 /static/reset.css offered br answers 200
+PASS  as br
+PASS  as text/css
+PASS  the br sibling's bytes
+PASS  GET /ws with a WebSocket key answers 101
+PASS  upgrading to websocket
+PASS  with the key's Sec-WebSocket-Accept
+PASS  a masked text hello comes back as one final text frame
+PASS  saying hello
+PASS  256 random bytes are drawn
+PASS  256 random bytes come back as one final binary frame
+PASS  byte for byte
+PASS  16 text messages in one write come back in the order sent
+PASS  a 40000-byte message comes back as binary
+PASS  whole, byte for byte
+PASS  in 3 frames
+PASS  none over 16384 bytes
+PASS  a close with 1000 is answered with a close carrying 1000
+PASS  3 connections held open together each upgrade
+PASS  and echo 10 messages each, interleaved, and close
+PASS  an upgrade asking for version 8 answers 426
+PASS  naming version 13
+PASS  GET /ws with no upgrade answers 400
+PASS  and the connection answers the next request
 PASS  SIGTERM stops the server
-PASS  slots 0 gave its one worker the most HTTP/1.1 slots
+PASS  slots 0 gave its one worker the most slots, less TLS's, for HTTP/1.1
 PASS  and h2c 16384
+PASS  and TLS 16384
+PASS  and HTTP/2 over TLS 16384
+PASS  and HTTP/3 256
 PASS  and it exits 0
-httparena entry: 64 passed, 0 failed, 0 skipped
+tls off: no certificate at build/httparena-entry-certs/missing.crt
+PASS  with no certificate the entry still starts
+PASS  and serves no TLS
+PASS  and no HTTP/2 over TLS
+PASS  while GET /baseline11 still answers
+PASS  advertising no HTTP/3
+PASS  its HTTP/1.1 keeps every slot
+PASS  and TLS has none
+PASS  nor HTTP/2 over TLS
+PASS  nor HTTP/3
+PASS  and it exits 0
+tls off: no certificate at none
+PASS  with h2c port -1 the entry starts
+PASS  with no h2c port of its own
+PASS  GetSum over h2c on its HTTP/1.1 port answers :status 200
+PASS  with content-type application/grpc
+PASS  with a SumReply holding the sum
+PASS  and trailers carrying grpc-status 0
+PASS  while GET /baseline11 answers on that port
+PASS  and a chunked POST cut after its "PO" answers 200
+PASS  with the sum and its body added
+PASS  its HTTP/1.1 has the 64 slots asked
+PASS  and h2c none of its own
+PASS  and it exits 0
+tls off: no certificate at none
+PASS  with port -1 the entry starts
+PASS  with no HTTP/1.1 port
+PASS  and GetSum over its h2c port answers the sum
+PASS  with grpc-status 0
+PASS  it has no HTTP/1.1 slots
+PASS  and h2c the 64 asked
+PASS  and it exits 0
+no listener: the port and the h2c port are both -1
+PASS  with both ports -1 the entry exits 1
+httparena entry: 181 passed, 0 failed, 0 skipped

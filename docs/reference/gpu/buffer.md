@@ -7,9 +7,11 @@ import {
   Buffer,
   GPU_BUFFER_INDEX,
   GPU_BUFFER_MAX,
+  GPU_BUFFER_STORAGE,
   GPU_BUFFER_UNIFORM,
   GPU_BUFFER_VERTEX,
   createBuffer,
+  takeRead,
 } from "nish/gpu/buffer";
 ```
 
@@ -18,6 +20,12 @@ import {
 <scalar-card title="create​Buffer" icon="phosphor/regular/function" href="#createbuffer">
 
 Opens a buffer of `size` bytes, rounded up to a multiple of 4, on `gpu`'s device.
+
+</scalar-card>
+
+<scalar-card title="take​Read" icon="phosphor/regular/function" href="#takeread">
+
+Takes the oldest read `Buffer.readInto` started on a page and has not taken yet, copying its floats into `dst`.
 
 </scalar-card>
 
@@ -58,8 +66,8 @@ its size in bytes, 1 to `GPU_BUFFER_MAX`
 
 <scalar-field name="usage" type="i32" required>
 
-`GPU_BUFFER_VERTEX`, `GPU_BUFFER_INDEX` or `GPU_BUFFER_UNIFORM`,
-or several of them or'd together
+`GPU_BUFFER_VERTEX`, `GPU_BUFFER_INDEX`, `GPU_BUFFER_UNIFORM`
+or `GPU_BUFFER_STORAGE`, or several of them or'd together
 
 </scalar-field>
 
@@ -67,6 +75,31 @@ or several of them or'd together
 
 the buffer, or an Err for a lost device, a size out of range or a
 use not listed
+
+</scalar-field>
+
+### takeRead
+
+Takes the oldest read `Buffer.readInto` started on a page and has not taken
+yet, copying its floats into `dst`. Natively `readInto` fills its `dst`
+before it returns and leaves nothing to take, so this answers Ok(false); a
+program that runs on both calls it from the export a page calls once its
+reads have landed (`runGpu`'s `after`).
+
+```ts
+const takeRead: (dst: f32[]) => Result<boolean, GpuError>
+```
+
+<scalar-field name="dst" type="f32[]" required>
+
+the floats to fill: as many as the read copied
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;boolean, GpuError&gt;">
+
+Ok(true) when `dst` holds the read's floats, Ok(false) when no
+read has landed, or an Err when the read failed or `dst` is not its length
 
 </scalar-field>
 
@@ -86,6 +119,7 @@ class Buffer
 | `new Buffer(gpu: GpuContext, size: u64, usage: u32)` | Opens a buffer of `size` bytes for `usage` on `gpu`'s device. `createBuffer` calls it once it has checked both. |
 | `size: u64` | Its size in bytes, a multiple of 4. |
 | `[Symbol.dispose](): void` | Releases the buffer: what `using` calls when the block ends. |
+| `readInto(gpu: GpuContext, dst: f32[], offset: i32): Result<boolean, GpuError>` | Copies `dst.length` floats of the buffer, from byte `offset`, into `dst`, once the queue's work so far is done. Natively it waits for the copy and answers Ok(true). On a page, where nothing may wait, it starts the copy and answers Ok(false), leaving `dst` as it was: the floats land after the export returns, and a later export takes them with `takeRead`. |
 | `ready(): boolean` | Whether the device gave it a buffer. |
 | `writeF32(gpu: GpuContext, offset: i32, data: f32[]): Result<boolean, GpuError>` | Copies `data` into the buffer at byte `offset`. |
 | `writeU16(gpu: GpuContext, offset: i32, data: u16[]): Result<boolean, GpuError>` | Copies `data` into the buffer at byte `offset`. WebGPU writes whole 4-byte words, so an odd count also writes two zero bytes after the last integer, and those must fit too. |
@@ -110,6 +144,14 @@ The largest buffer `createBuffer` opens: WebGPU's default `maxBufferSize`, 256 M
 `GPU_BUFFER_INDEX: i32`
 
 A buffer's use: indices a render pass reads (WGPUBufferUsage_Index).
+
+</scalar-card>
+
+<scalar-card title="0x80" icon="phosphor/regular/hash">
+
+`GPU_BUFFER_STORAGE: i32`
+
+A buffer's use: storage a compute shader reads and writes (WGPUBufferUsage_Storage).
 
 </scalar-card>
 

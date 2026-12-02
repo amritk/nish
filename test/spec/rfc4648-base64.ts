@@ -35,21 +35,24 @@ const hexOrNull = (bytes: u8[] | null): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -57,12 +60,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -101,7 +105,9 @@ const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   }
   const out: u8[] = [];
   for (let i: i32 = lo; i < hi; i += 1) {
-    out.push(b[i]);
+    if (i >= 0 && i < b.length) {
+      out.push(b[i]);
+    }
   }
   return out;
 };
@@ -132,12 +138,13 @@ const strEq = (a: string | null, b: string | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: string = a;
+  const y: string = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a.charCodeAt(i) !== b.charCodeAt(i)) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x.charCodeAt(i) !== y.charCodeAt(i)) {
       return false;
     }
   }
@@ -242,7 +249,9 @@ class OutFault {
     }
     const out: u8[] = []
     for (let i: i32 = at; i < end; i += 1) {
-      out.push(o[i])
+      if (i >= 0 && i < o.length) {
+        out.push(o[i])
+      }
     }
     return out
   }
@@ -252,7 +261,7 @@ class OutFault {
 const plain_base64EncodeInto = (of: OutFault, a_src: u8[]): u8[] => {
   const w_src: u8[] = concatBytes(concatBytes(fillBytes(0xa5, 3), a_src), fillBytes(0x5a, 3));
   const o_cap: i32 = of.cap("base64EncodeInto", toF64(2) * toF64(a_src.length) + toF64(4));
-  if (o_cap < 0) {
+  if (o_cap < 0 || o_cap > 1048576) {
     return fillBytes(0, 0);
   }
   const o_out: u8[] = fillBytes(0xa5, o_cap + 10);
@@ -271,7 +280,7 @@ const plain_base64StdPadDecodedLength = (a_text: u8[]): i32 => {
 const plain_base64StdPadEncodeInto = (of: OutFault, a_data: u8[]): u8[] => {
   const w_data: u8[] = concatBytes(concatBytes(fillBytes(0xa5, 3), a_data), fillBytes(0x5a, 3));
   const o_cap: i32 = of.cap("base64StdPadEncodeInto", toF64(2) * toF64(a_data.length) + toF64(4));
-  if (o_cap < 0) {
+  if (o_cap < 0 || o_cap > 1048576) {
     return fillBytes(0, 0);
   }
   const o_out: u8[] = fillBytes(0xa5, o_cap + 10);
@@ -755,8 +764,9 @@ const clause_P_STD_LENGTH = (t: Suite): boolean => {
     "8663fe9d52190bab",
     "e118a1bc174bbe6f49b8e080e2ecc17d1393f53156ae6f9f2335182769e0c51cd263de6872de383a7dcee286c9fdce24ea30fe1d13c6c3d129b0",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const holds: boolean = (wrappingMul(3, toI32(base64StdPadEncode(v_b).length)) === wrappingMul(4, wrappingAdd(toI32(v_b.length), remI32(wrappingSub(3, remI32(toI32(v_b.length), 3)), 3))));
     if (!holds) {
       return t.fail("[P-STD-LENGTH] the standard encoding of n bytes is 4 * ceil(n / 3) characters (R-NO-LF, R-PAD)", `sample ${i + 1} of 96 (len(b) = ${toI32(v_b.length)}): the assertion is false`);
@@ -872,8 +882,9 @@ const clause_P_URL_LENGTH = (t: Suite): boolean => {
     "0e43",
     "22e9a3cf75b220eed3bd3c6bcbd5bae33eb64e579d484e712ee63705df6d6ca0bdde5edf89135812fb01098275e2047ded",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const holds: boolean = (wrappingMul(3, toI32(base64urlEncode(v_b).length)) === wrappingAdd(wrappingMul(4, toI32(v_b.length)), remI32(wrappingSub(3, remI32(wrappingMul(4, toI32(v_b.length)), 3)), 3)));
     if (!holds) {
       return t.fail("[P-URL-LENGTH] the URL encoding of n bytes is ceil(4 * n / 3) characters, with no padding (R-NO-LF)", `sample ${i + 1} of 96 (len(b) = ${toI32(v_b.length)}): the assertion is false`);
@@ -989,8 +1000,9 @@ const clause_P_STD_PAD = (t: Suite): boolean => {
     "294b72f13017158ef34acb099f6a67b5c6dc2b4567404dd6e2efec24037addc4f595fd911e9e7828532a4b9497d0370cf679c83eb0f90219bc506c3fefe4fb",
     "6db467514892345ffe067c89bde04cc522d4a92ea3b879d816cc362a3568e9794caba59561eddd0a6d3e8918294101dd28",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const v_e: string = base64StdPadEncode(v_b);
     const v_p: i32 = remI32(wrappingSub(3, remI32(toI32(v_b.length), 3)), 3);
     const holds: boolean = (bytesEq(sliceBytes(utf8Bytes(v_e), wrappingSub(toI32(v_e.length), v_p), toI32(v_e.length)), sliceBytes(utf8Bytes("=="), 0, v_p)) && !strEq(charAtStr(v_e, wrappingSub(wrappingSub(toI32(v_e.length), v_p), 1)), "="));
@@ -1113,8 +1125,9 @@ const clause_P_ENCODED_LENGTH = (t: Suite): boolean => {
     "3d1fdab81e97804d231ee5d99a21d0b9cdc254d96e70776a8d290433e1d080b0556f9a2ee9a45556afddbc9d192bd976f9674bed503b65ef2c817d2db661",
     "2e6e35dfdb1a7a19217c7e3fde5da41827",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const holds: boolean = (base64EncodedLength(toI32(v_b.length)) === toI32(base64StdPadEncode(v_b).length));
     if (!holds) {
       return t.fail("[P-ENCODED-LENGTH] base64EncodedLength(n) is the length of the standard encoding of n bytes (R-NO-LF, R-PAD)", `sample ${i + 1} of 96 (len(b) = ${toI32(v_b.length)}): the assertion is false`);
@@ -1523,10 +1536,13 @@ const clause_P_STD_OTHER = (t: Suite): boolean => {
     "ZYHPeWPqEEp5",
     "92xuUs",
   ];
-  for (let i: i32 = 0; i < 128; i += 1) {
-    const v_a: string = table_a[i];
-    const v_x: string = table_x[i];
-    const v_z: string = table_z[i];
+  for (let i: i32 = 0; i < 128 && i < table_a.length && i < table_x.length && i < table_z.length; i += 1) {
+    const r_a: string = table_a[i];
+    const r_x: string = table_x[i];
+    const r_z: string = table_z[i];
+    const v_a: string = r_a;
+    const v_x: string = r_x;
+    const v_z: string = r_z;
     const holds: boolean = (isNullBytes(base64StdPadDecode(`${v_a}${`${v_x}${v_z}`}`)) && (plain_base64StdPadDecodedLength(utf8Bytes(`${v_a}${`${v_x}${v_z}`}`)) === (-1)));
     if (!holds) {
       return t.fail("[P-STD-OTHER] a character outside the standard alphabet, whitespace included, anywhere, is refused (R-REJECT)", `sample ${i + 1} of 128 (len(a) = ${toI32(v_a.length)}, len(x) = ${toI32(v_x.length)}, len(z) = ${toI32(v_z.length)}): the assertion is false`);
@@ -1806,10 +1822,13 @@ const clause_P_STD_HIGH_BYTE = (t: Suite): boolean => {
     "u1pj",
     "qRQAgKwElEWw8",
   ];
-  for (let i: i32 = 0; i < 128; i += 1) {
-    const v_a: string = table_a[i];
-    const v_x: i32 = table_x[i];
-    const v_z: string = table_z[i];
+  for (let i: i32 = 0; i < 128 && i < table_a.length && i < table_x.length && i < table_z.length; i += 1) {
+    const r_a: string = table_a[i];
+    const r_x: i32 = table_x[i];
+    const r_z: string = table_z[i];
+    const v_a: string = r_a;
+    const v_x: i32 = r_x;
+    const v_z: string = r_z;
     const holds: boolean = (plain_base64StdPadDecodedLength(concatBytes(concatBytes(utf8Bytes(v_a), fillBytes(v_x, 1)), utf8Bytes(v_z))) === (-1));
     if (!holds) {
       return t.fail("[P-STD-HIGH-BYTE] a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength (R-REJECT)", `sample ${i + 1} of 128 (len(a) = ${toI32(v_a.length)}, x = ${v_x}, len(z) = ${toI32(v_z.length)}): the assertion is false`);
@@ -2218,10 +2237,13 @@ const clause_P_URL_OTHER = (t: Suite): boolean => {
     "pJbLjkZkFDutcq",
     "YTFTSiS2h",
   ];
-  for (let i: i32 = 0; i < 128; i += 1) {
-    const v_a: string = table_a[i];
-    const v_x: string = table_x[i];
-    const v_z: string = table_z[i];
+  for (let i: i32 = 0; i < 128 && i < table_a.length && i < table_x.length && i < table_z.length; i += 1) {
+    const r_a: string = table_a[i];
+    const r_x: string = table_x[i];
+    const r_z: string = table_z[i];
+    const v_a: string = r_a;
+    const v_x: string = r_x;
+    const v_z: string = r_z;
     const holds: boolean = isNullBytes(base64urlDecode(`${v_a}${`${v_x}${v_z}`}`));
     if (!holds) {
       return t.fail("[P-URL-OTHER] a character outside the URL alphabet, \"+\", \"/\", \"=\" and whitespace included, anywhere, is refused (R-REJECT)", `sample ${i + 1} of 128 (len(a) = ${toI32(v_a.length)}, len(x) = ${toI32(v_x.length)}, len(z) = ${toI32(v_z.length)}): the assertion is false`);
@@ -2631,9 +2653,11 @@ const clause_P_STD_CANONICAL = (t: Suite): boolean => {
     "s",
     "3",
   ];
-  for (let i: i32 = 0; i < 192; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
-    const v_c: string = table_c[i];
+  for (let i: i32 = 0; i < 192 && i < table_b.length && i < table_c.length; i += 1) {
+    const r_b: string = table_b[i];
+    const r_c: string = table_c[i];
+    const v_b: u8[] = unhex(r_b);
+    const v_c: string = r_c;
     const u: Unwrap = new Unwrap();
     const v_e: string = base64StdPadEncode(v_b);
     const v_p: i32 = remI32(wrappingSub(3, remI32(toI32(v_b.length), 3)), 3);
@@ -3052,9 +3076,11 @@ const clause_P_URL_CANONICAL = (t: Suite): boolean => {
     "h",
     "7",
   ];
-  for (let i: i32 = 0; i < 192; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
-    const v_c: string = table_c[i];
+  for (let i: i32 = 0; i < 192 && i < table_b.length && i < table_c.length; i += 1) {
+    const r_b: string = table_b[i];
+    const r_c: string = table_c[i];
+    const v_b: u8[] = unhex(r_b);
+    const v_c: string = r_c;
     const u: Unwrap = new Unwrap();
     const v_e: string = base64urlEncode(v_b);
     const v_t: string = `${u.str(asciiOrNull(sliceBytes(utf8Bytes(v_e), 0, wrappingSub(toI32(v_e.length), 1))))}${v_c}`;
@@ -3213,8 +3239,9 @@ const clause_P_STD_ROUND_TRIP = (t: Suite): boolean => {
     "471cf365d5",
     "36926640a4d85c8759b1092587a04380915af178",
   ];
-  for (let i: i32 = 0; i < 128; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 128 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const u: Unwrap = new Unwrap();
     const v_d: u8[] | null = base64StdPadDecode(base64StdPadEncode(v_b));
     const holds: boolean = (!isNullBytes(v_d) && bytesEq(u.get(v_d), v_b));
@@ -3335,8 +3362,9 @@ const clause_P_STD_DECODED_LENGTH = (t: Suite): boolean => {
     "09a482a2dff4fdceb7b8ab243ed00a7d99e1aa91fcf45dc233186576b9963e457f50ad26884073df06a1895573c8182c19272408133374311966307ed3",
     "1c87c57a3d610c02f53fc1e3ce252a685869c0bd0af7e26e6d6424d7bee30358b47bea5f0ebc401dc3af574bd6418aa315756399e2a51abfdc6c247a97306e00aa28725f8479b9950f7b6eef51ba8a4f34fca12080",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const holds: boolean = (plain_base64StdPadDecodedLength(utf8Bytes(base64StdPadEncode(v_b))) === toI32(v_b.length));
     if (!holds) {
       return t.fail("[P-STD-DECODED-LENGTH] base64StdPadDecodedLength of the standard encoding of b is the length of b (R-GROUPS)", `sample ${i + 1} of 96 (len(b) = ${toI32(v_b.length)}): the assertion is false`);
@@ -3458,8 +3486,9 @@ const clause_P_STD_ENCODE_INTO = (t: Suite): boolean => {
     "c562aeb4177a",
     "e38cef524ac3bdfb",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const of: OutFault = new OutFault();
     const holds: boolean = bytesEq(plain_base64StdPadEncodeInto(of, v_b), utf8Bytes(base64StdPadEncode(v_b)));
     if (of.why.length > 0) {
@@ -3585,8 +3614,9 @@ const clause_P_BASE64_ENCODE = (t: Suite): boolean => {
     "13ac8f4cce7a70c65fcfe80526c4dd159606587f114daf1104092b4afe2727775e2cb0cabb6b66bca878a0100e1ae6b3201830f0db1cc8fff144c171",
     "e291e3c1945e7c46647a8edf91904381b9fdf5402be80c62f59f137900c0037f73a7a9e38333da3d2552a7e6d98eedb39091d7a2f90735ffd10fa4eab08ad783bb9cfa9c412b29",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const u: Unwrap = new Unwrap();
     const v_e: string | null = base64Encode(v_b);
     const holds: boolean = (!isNullStr(v_e) && strEq(u.str(v_e), base64StdPadEncode(v_b)));
@@ -3714,8 +3744,9 @@ const clause_P_BASE64_ENCODE_INTO = (t: Suite): boolean => {
     "40b949d1231c3d059bd63c12f198c7726dac825d4ad2fa2f2afcd21883be2afb097d958f1a1857450355574d265dea4c186df6116ed12fe17dc8521aa5aa80e7c7122cdcf62a39b33c5ea18e9cc7",
     "a01d2829accb65949b83b2dbe16b82d396874921fa51f981467b748489d850",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const of: OutFault = new OutFault();
     const holds: boolean = bytesEq(plain_base64EncodeInto(of, v_b), utf8Bytes(base64StdPadEncode(v_b)));
     if (of.why.length > 0) {
@@ -3834,8 +3865,9 @@ const clause_P_STD_LENGTH_1 = (t: Suite): boolean => {
     "VQg2M",
     "qtS/X7g",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_t: string = table_t[i];
+  for (let i: i32 = 0; i < 96 && i < table_t.length; i += 1) {
+    const r_t: string = table_t[i];
+    const v_t: string = r_t;
     const holds: boolean = (isNullBytes(base64StdPadDecode(v_t)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_t)) === (-1)));
     if (!holds) {
       return t.fail("[P-STD-LENGTH-1] a standard text whose length is not a multiple of four is refused (R-CASES)", `sample ${i + 1} of 96 (len(t) = ${toI32(v_t.length)}): the assertion is false`);
@@ -3918,8 +3950,9 @@ const clause_P_STD_LENGTH_1_ZERO = (t: Suite): boolean => {
     "OvPN1NMFv+IawFyZ",
     "nkyXEm3UF/Yxz5uF+m+BCSVeX0O5kWf8",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_t: string = table_t[i];
+  for (let i: i32 = 0; i < 64 && i < table_t.length; i += 1) {
+    const r_t: string = table_t[i];
+    const v_t: string = r_t;
     const holds: boolean = (isNullBytes(base64StdPadDecode(`${v_t}${"A"}`)) && (plain_base64StdPadDecodedLength(utf8Bytes(`${v_t}${"A"}`)) === (-1)));
     if (!holds) {
       return t.fail("[P-STD-LENGTH-1-ZERO] a standard text one character past a whole number of groups is refused even when that character is \"A\", whose six zero bits would pass the pad-bit test (R-CASES)", `sample ${i + 1} of 64 (len(t) = ${toI32(v_t.length)}): the assertion is false`);
@@ -4070,9 +4103,11 @@ const clause_P_STD_MISPLACED_PAD = (t: Suite): boolean => {
     "8JiocH8f",
   ];
   const table_i: i32[] = [0, 0, 1, 2, 2, 11, 0, 1, 30, 1, 10, 8, 1, 12, 0, 14, 19, 8, 8, 9, 16, 4, 13, 11, 13, 3, 0, 21, 16, 8, 9, 3, 11, 10, 14, 13, 9, 13, 23, 4, 6, 13, 2, 22, 2, 2, 3, 2, 30, 8, 14, 5, 2, 30, 5, 7, 9, 9, 1, 16, 22, 1, 9, 15, 22, 4, 17, 16, 6, 21, 19, 16, 11, 26, 3, 17, 1, 12, 6, 5, 3, 0, 19, 18, 24, 8, 13, 7, 24, 4, 2, 7, 12, 8, 15, 8, 2, 28, 3, 17, 8, 23, 1, 2, 2, 14, 15, 13, 1, 8, 20, 7, 20, 5, 16, 10, 10, 29, 0, 10, 13, 9, 26, 26, 0, 20, 13, 4];
-  for (let i: i32 = 0; i < 128; i += 1) {
-    const v_t: string = table_t[i];
-    const v_i: i32 = table_i[i];
+  for (let i: i32 = 0; i < 128 && i < table_t.length && i < table_i.length; i += 1) {
+    const r_t: string = table_t[i];
+    const r_i: i32 = table_i[i];
+    const v_t: string = r_t;
+    const v_i: i32 = r_i;
     const u: Unwrap = new Unwrap();
     const v_s: string = `${u.str(asciiOrNull(sliceBytes(utf8Bytes(v_t), 0, v_i)))}${`${"="}${u.str(asciiOrNull(sliceBytes(utf8Bytes(v_t), wrappingAdd(v_i, 1), toI32(v_t.length))))}`}`;
     const holds: boolean = (isNullBytes(base64StdPadDecode(v_s)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_s)) === (-1)));
@@ -4227,9 +4262,11 @@ const clause_P_STD_THREE_PADS = (t: Suite): boolean => {
     "y",
     "x",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_t: string = table_t[i];
-    const v_c: string = table_c[i];
+  for (let i: i32 = 0; i < 64 && i < table_t.length && i < table_c.length; i += 1) {
+    const r_t: string = table_t[i];
+    const r_c: string = table_c[i];
+    const v_t: string = r_t;
+    const v_c: string = r_c;
     const v_s: string = `${v_t}${`${v_c}${"==="}`}`;
     const holds: boolean = (isNullBytes(base64StdPadDecode(v_s)) && (plain_base64StdPadDecodedLength(utf8Bytes(v_s)) === (-1)));
     if (!holds) {
@@ -4447,9 +4484,11 @@ const clause_P_URL_FROM_STD = (t: Suite): boolean => {
     "58cb6a8b84d77be35537d9566479f1d805d6777723141cfbcc0815e143ecfded9ab794c68b1d9dc312bb",
   ];
   const table_i: i32[] = [56, 33, 63, 47, 10, 0, 1, 62, 63, 56, 61, 44, 11, 5, 52, 32, 58, 8, 61, 9, 2, 6, 59, 49, 0, 14, 42, 36, 47, 55, 33, 2, 13, 50, 0, 56, 59, 2, 53, 9, 57, 57, 14, 0, 9, 9, 10, 25, 63, 13, 13, 14, 30, 21, 15, 47, 54, 58, 51, 33, 14, 57, 29, 39, 2, 5, 52, 63, 24, 28, 46, 0, 8, 15, 26, 7, 55, 16, 7, 44, 55, 13, 63, 6, 34, 6, 2, 51, 25, 32, 58, 56, 8, 31, 32, 4, 6, 59, 50, 50, 3, 49, 8, 63, 43, 42, 1, 21, 32, 54, 62, 50, 1, 25, 33, 36, 27, 8, 46, 1, 0, 16, 28, 48, 4, 1, 3, 29, 22, 10, 9, 19, 54, 19, 54, 54, 46, 60, 15, 27, 9, 59, 63, 4, 53, 11, 1, 8, 13, 10, 22, 60, 58, 1, 3, 49, 0, 2, 17, 60, 40, 30, 8, 19, 1, 55, 63, 41, 9, 61, 59, 7, 3, 7, 47, 9, 22, 50, 13, 58, 6, 60, 3, 30, 51, 59, 10, 29, 25, 10, 32, 17];
-  for (let i: i32 = 0; i < 192; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
-    const v_i: i32 = table_i[i];
+  for (let i: i32 = 0; i < 192 && i < table_b.length && i < table_i.length; i += 1) {
+    const r_b: string = table_b[i];
+    const r_i: i32 = table_i[i];
+    const v_b: u8[] = unhex(r_b);
+    const v_i: i32 = r_i;
     const v_s: string = base64StdPadEncode(v_b);
     const v_u: string = base64urlEncode(v_b);
     const v_c: string = charAtStr(v_s, v_i);
@@ -4600,8 +4639,9 @@ const clause_P_URL_ROUND_TRIP = (t: Suite): boolean => {
     "1d32dbcb9c20201dbc88736f2ad4e3dfb89825e41a61da74ed95c2f12b33e8ce63fa9d6eacabe9a4019e16",
     "a081b317fcae5f9263",
   ];
-  for (let i: i32 = 0; i < 128; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 128 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const u: Unwrap = new Unwrap();
     const v_d: u8[] | null = base64urlDecode(base64urlEncode(v_b));
     const holds: boolean = (!isNullBytes(v_d) && bytesEq(u.get(v_d), v_b));
@@ -4726,8 +4766,9 @@ const clause_P_URL_LENGTH_1 = (t: Suite): boolean => {
     "wzzUwouZDTxlB",
     "tq3aXsfYMjTILywXPZKX2_UvS",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_t: string = table_t[i];
+  for (let i: i32 = 0; i < 96 && i < table_t.length; i += 1) {
+    const r_t: string = table_t[i];
+    const v_t: string = r_t;
     const holds: boolean = isNullBytes(base64urlDecode(v_t));
     if (!holds) {
       return t.fail("[P-URL-LENGTH-1] a URL text of length 1 modulo 4 is refused (R-URL, R-CASES)", `sample ${i + 1} of 96 (len(t) = ${toI32(v_t.length)}): the assertion is false`);
@@ -4847,8 +4888,9 @@ const clause_P_URL_PADDED = (t: Suite): boolean => {
     "dd9212ebd341d95e78f6e6f6385726e5cb976d5eaa",
     "d2e7416c74b1c5aa2ddc9d7911cbf1d891eb9d",
   ];
-  for (let i: i32 = 0; i < 96; i += 1) {
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 96 && i < table_b.length; i += 1) {
+    const r_b: string = table_b[i];
+    const v_b: u8[] = unhex(r_b);
     const holds: boolean = (isNullBytes(base64urlDecode(`${base64urlEncode(v_b)}${"="}`)) && isNullBytes(base64urlDecode(`${base64urlEncode(v_b)}${"=="}`)));
     if (!holds) {
       return t.fail("[P-URL-PADDED] a URL text with \"=\" anywhere, padding included, is refused (R-URL, R-PAD)", `sample ${i + 1} of 96 (len(b) = ${toI32(v_b.length)}): the assertion is false`);
@@ -4904,7 +4946,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_URL_LENGTH_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_URL_PADDED(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

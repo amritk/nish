@@ -53,7 +53,7 @@
  * **Randomness is the caller's.** `accept` takes the 32-byte server random and
  * the 32-byte x25519 private key the handshake uses, as `TlsServer` does, so a
  * test replays RFC 8448's trace and a server draws them with
- * `crypto.tryGetRandomValues`. `accept` copies both into the slot and wipes the
+ * `crypto.getRandomValues`. `accept` copies both into the slot and wipes the
  * caller's key array, so one buffer of each refilled for every `accept` is
  * safe, and refuses either when it is not 32 bytes before taking a connection;
  * the slot's copy of the key is wiped once the ServerHello is written, when the
@@ -575,7 +575,12 @@ export class TlsTcpServer {
     while (true) {
       const room: i32 = conn.space()
       const want: i32 = room < toI32(this.scratch.length) ? room : toI32(this.scratch.length)
-      if (want <= 0 || conn.state === TLS_RECORD_STATE_FAILED || conn.peerClosed) {
+      if (
+        want <= 0 ||
+        want > toI32(this.scratch.length) ||
+        conn.state === TLS_RECORD_STATE_FAILED ||
+        conn.peerClosed
+      ) {
         break
       }
       const n: i32 = netRead(fd, this.scratch, TLS_TCP_FROM, want)
@@ -640,13 +645,18 @@ export class TlsTcpServer {
       return TLS_RECORD_DONE
     }
     const fd: i32 = this.fd(slot)
-    while (conn.outputEnd > conn.outputStart) {
-      const n: i32 = netWrite(
-        fd,
-        conn.output,
-        conn.outputStart,
-        tlsTcpPending(conn.outputStart, conn.outputEnd)
-      )
+    while (true) {
+      const start: i32 = conn.outputStart
+      const end: i32 = conn.outputEnd
+      if (end <= start) {
+        break
+      }
+      const out: u8[] = conn.output
+      if (start < 0 || end > toI32(out.length)) {
+        conn.abort() // never taken: the record layer keeps its output window inside `output`
+        break
+      }
+      const n: i32 = netWrite(fd, out, start, end - start)
       if (n <= 0) {
         if (n !== TLS_RECORD_AGAIN) {
           conn.abort()
@@ -1061,7 +1071,7 @@ export class TlsTcpServer {
  *
  * **Randomness is the CSPRNG's.** The client random and both ephemeral keys
  * (x25519, and P-256 for a server that asks for that group) are drawn from
- * `crypto.tryGetRandomValues` in the constructor; `TlsClient` copies the keys
+ * `crypto.getRandomValues` in the constructor; `TlsClient` copies the keys
  * into its own `Secret`s and the arrays they were drawn into are zeroed. A
  * draw the operating system refuses leaves the client failed before any
  * socket is made, `failure()` `TLS_TCP_NO_ENTROPY`.
@@ -1109,9 +1119,9 @@ export class TlsTcpClient {
     const x25519: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const p256: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
     const drawn: boolean =
-      crypto.tryGetRandomValues(random) &&
-      crypto.tryGetRandomValues(x25519) &&
-      crypto.tryGetRandomValues(p256)
+      crypto.getRandomValues(random).isOk() &&
+      crypto.getRandomValues(x25519).isOk() &&
+      crypto.getRandomValues(p256).isOk()
     // `TlsClient` copies both keys and zeroes these arrays, drawn or not.
     this.conn = new TlsRecordClient(new TlsClient(config, random, x25519, p256))
     this.trust = trust
@@ -1216,7 +1226,12 @@ export class TlsTcpClient {
     while (true) {
       const room: i32 = conn.space()
       const want: i32 = room < toI32(this.scratch.length) ? room : toI32(this.scratch.length)
-      if (want <= 0 || conn.state === TLS_RECORD_STATE_FAILED || conn.peerClosed) {
+      if (
+        want <= 0 ||
+        want > toI32(this.scratch.length) ||
+        conn.state === TLS_RECORD_STATE_FAILED ||
+        conn.peerClosed
+      ) {
         break
       }
       const n: i32 = netRead(this.socket, this.scratch, TLS_TCP_FROM, want)
@@ -1265,13 +1280,18 @@ export class TlsTcpClient {
       tlsClientAuthenticate(this.conn, this.trust, wallClockNanos() / TLS_TCP_NANOS_PER_MS)
     }
     const conn: TlsRecordClient = this.conn
-    while (conn.outputEnd > conn.outputStart) {
-      const n: i32 = netWrite(
-        this.socket,
-        conn.output,
-        conn.outputStart,
-        tlsTcpPending(conn.outputStart, conn.outputEnd)
-      )
+    while (true) {
+      const start: i32 = conn.outputStart
+      const end: i32 = conn.outputEnd
+      if (end <= start) {
+        break
+      }
+      const out: u8[] = conn.output
+      if (start < 0 || end > toI32(out.length)) {
+        conn.abort() // never taken: the record layer keeps its output window inside `output`
+        break
+      }
+      const n: i32 = netWrite(this.socket, out, start, end - start)
       if (n <= 0) {
         if (n !== TLS_RECORD_AGAIN) {
           conn.abort()
@@ -1568,14 +1588,6 @@ const tlsTcpDeadline = (timeoutMs: i32): i64 => {
   const left: i64 = room - span
   return left > 0 ? TLS_TCP_CLOCK_MAX - left : TLS_TCP_CLOCK_MAX
 }
-
-/**
- * How many output bytes wait between `start` and `end`, for a loop that runs
- * while `end > start`. A record layer's output start is never negative; a
- * pair out of that order has none waiting.
- */
-const tlsTcpPending = (start: i32, end: i32): i32 =>
-  start >= 0 && end >= 0 && end >= start ? end - start : 0
 
 /**
  * Opens a TLS 1.3 connection to the server at `addr` (`nish:net`'s 18-byte

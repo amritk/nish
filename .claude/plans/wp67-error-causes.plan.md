@@ -34,46 +34,46 @@ stages:
     todos:
       - id: error-interface
         content: Make Error a built-in interface in the checker with the prefix name, message, cause (Error or null), so a class that implements Error is checked as WP25's prefix and widens to Error with no copy — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: new-error
         content: Lower new Error(message) and new Error(message, { cause }) as a builtin constructor, the options literal typed from context and the cause any error type widened to Error — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: lang-rule
         content: Add the Error base, the error-type rule and the Failure core surface to docs/LANGUAGE.md under Result and error handling, and drop Error from its refused names — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: rule-codes
         content: Add the new code to src/codes.ts for an error builtin or Failure conversion on a non-error type, with a tests/link negative and expected.err (the findCause code moved to S2, where Q2 put the declared-type form) — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: name-readonly
         content: Make Error's name readonly and refuse an object literal or spread typed as Error or an implementer, each with a tests/link negative (design note §10, added by the tag) — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-type
         content: Declare Failure, FailureCode and FailureField in runtime/nish.d.ts with a doc comment per member and place them where P6 decides, with any layout in src/runtime.ts and its runtime/nish.h twin — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-readonly
         content: Declare every Failure field readonly and refuse new Failure(...) in favour of the factories — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-location
         content: Record the call site of each factory, wrap and context call as a constant module-relative file colon line colon column string — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-factories
         content: Add Failure.internal, Failure.public and Failure.from(e, code, message) as members of the built-in Failure, keeping e as the cause — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-wrap
         content: Add e.wrap(code, message) and e.wrapPublic(code, message), each a new Failure whose cause is e widened to Error — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: context-method
         content: Add r.context(message) and r.context(code, message) to the Result surface beside expect in src/result.ts and src/emit-result.ts, allocating only on the error arm — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: s1-emit-ts
         content: Give Error, Failure and r.context an --emit-ts lowering through walk.typeAt, new Error as the native Error and runtime/nish.mjs defining Failure as a subclass of Error with the native cause — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: s1-cases
         content: Add tests/cases/error_base_*, failure_core_* and res_context_* with .ll goldens, llvm-as and .out, and register them with node tests/differential/goldens.js --update — see Tests
-        status: pending
+        status: completed
       - id: s1-docs
         content: Add the IR cookbook entries and a docs/guide section, and regenerate docs/reference with node scripts/gen-reference.mjs — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
   - id: s2-context-queries
     title: WP67 S2 — the class tag, context, timestamp and chain queries
     goal: An error object carries the class tag P3 chose; a Failure carries key-value context added with withContext and an opt-in creation time stamped by withTime (D9); hasCode and findCause answer across the whole chain.

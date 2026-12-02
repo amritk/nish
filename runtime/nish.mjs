@@ -186,6 +186,7 @@ provide("NET_UNIX_STREAM", 1);
 provide("NET_UNIX_SEQPACKET", 2);
 provide("NET_LISTEN_RING", 8);
 provide("NET_LISTEN_RING_WIDE", 16);
+provide("NET_LISTEN_RING_SPREAD", 32);
 
 // `nish:term`. Whether a descriptor is a terminal and how big stdout's is have
 // Node's answers; reading stdin, waiting for it and raw mode throw, each naming
@@ -201,7 +202,8 @@ provide("setTerminalRestore", shim.setTerminalRestore);
 // `crypto.getRandomValues(bytes)` (WP34 N3). Node has the global, but it
 // takes only a typed array and a `u8[]` is a plain `Array` here, so the one
 // method is replaced on Node's own `crypto` object by one that fills a plain
-// array too (and hands a typed array to the original).
+// array too, answering the `Result` the native builtin answers (and hands a
+// typed array to the original, which answers it as the web's does).
 Object.defineProperty(globalThis.crypto, "getRandomValues", {
   value: shim.getRandomValues,
   writable: true,

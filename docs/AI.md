@@ -110,8 +110,17 @@ program back out and run both:
 
 ```bash
 nish program.ts --emit-ts out/    # the program as TypeScript, plus out/entry.ts
+npm install --no-save nish@"$(nish --version | cut -d' ' -f2)"   # once, in the directory that holds out/
 node out/entry.ts                 # Node 22.18 or newer; compare with the binary
 ```
+
+The emitted files import `nish/runtime` and `nish/runtime/node`, and Node finds
+them only through the `nish` npm package from `out/`. A compiler installed by
+`install.sh` ships no `package.json`, so without that install `node out/entry.ts`
+stops with `ERR_MODULE_NOT_FOUND: Cannot find package 'nish'`; one installed with
+`npm install -g nish` still needs the package resolvable from `out/` (a local
+install, as above). Install the version `nish --version` prints, so the runtime
+matches the compiler.
 
 The two must print the same and exit the same, a panic included: `--emit-ts`
 keeps the overflow and bounds checks the native build makes, but not a ranged
@@ -2841,11 +2850,11 @@ link answers for itself), `geteuid()` (`i64`) and `isExecutableSync(path)`
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are
-refused), `crypto.getRandomValues(bytes)` (a statement over a `u8[]` only, at
-most 65,536 bytes a call, from the kernel's CSPRNG; more panics, and so does a
-failing source), its twin `crypto.tryGetRandomValues(bytes)` (a `boolean`:
-`false` for more than 65,536 bytes or a failing source, never an exit, so it
-is the one a program built without `--allow-panics` calls),
+refused), `crypto.getRandomValues(bytes)` (a `u8[]` only, at most 65,536
+bytes a call, from the kernel's CSPRNG; it answers a `Result<u8[], i32>` that
+must be handled: `Ok` holds the same array, filled, `Err` an errno, 22 past
+65,536 bytes or the failing source's own; it never exits, so a program built
+without `--allow-panics` calls it),
 `statMtimeSync(path)` (an `f64` of milliseconds, **NaN** — not `null` — when the
 path cannot be stat'd, so test `m !== m`), and `signalFd()` / `readSignal(fd)`:
 call `signalFd()` once at the top of `main`, then `readSignal(fd)` blocks until

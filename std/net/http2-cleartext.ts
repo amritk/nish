@@ -412,8 +412,17 @@ export class Http2CleartextServer {
     const preface: u8[] = s.preface
     const want: string = H2C_PREFACE
     let have: i32 = s.got
-    while (have >= 0 && have < H2C_PREFACE_SIZE) {
-      const n: i32 = netRead(s.fd, preface, have, H2C_PREFACE_SIZE - have)
+    // Spelled with the literal 24 (`H2C_PREFACE_SIZE`), and the buffer's
+    // length tested each turn after the last call, so the prover holds
+    // `[have, 24)` inside `preface`. The constructor makes it 24 bytes and
+    // `have` only grows from 0, so the test never fails; were it to, the
+    // slot is closed as for a failed read, never admitted short.
+    while (have < 24) {
+      if (have < 0 || toI32(preface.length) < 24) {
+        this.close(slot)
+        return false
+      }
+      const n: i32 = netRead(s.fd, preface, have, 24 - have)
       if (n === H2C_AGAIN) {
         return false
       }
@@ -497,11 +506,18 @@ export class Http2CleartextServer {
     // The socket is read straight into the connection's input, so a byte is
     // copied once on its way in.
     while (!s.ended) {
-      const room: i32 = conn.inputTail()
-      if (room <= 0) {
+      // `inputTail` compacts the input and answers the room past its end:
+      // `input.length - end`, spelled here after the call so the prover
+      // holds the read's window inside the input.
+      if (conn.inputTail() <= 0) {
         break
       }
-      const n: i32 = netRead(s.fd, conn.input, conn.inputEnd, room)
+      const input: u8[] = conn.input
+      const end: i32 = conn.inputEnd
+      if (end < 0 || end >= toI32(input.length)) {
+        break
+      }
+      const n: i32 = netRead(s.fd, input, end, toI32(input.length) - end)
       if (n === H2C_AGAIN) {
         break
       }
@@ -545,7 +561,7 @@ export class Http2CleartextServer {
     while (conn.wantsWrite()) {
       const start: i32 = conn.outputStart
       const end: i32 = conn.outputEnd
-      if (start < 0 || end < start) {
+      if (start < 0 || end < start || end > toI32(conn.output.length)) {
         break
       }
       // Both ends checked just above, so the difference is the span's length and cannot overflow.

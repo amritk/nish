@@ -1326,6 +1326,9 @@ const sessionClock = byFinding("session clock")
 /** The changelog words of the loop-guarded additions (`emitAddGuards`, src/emit-arrays.ts). */
 const LOOP_GUARD = "counted loop's x + i for overflow once"
 const loopGuard = byFinding(LOOP_GUARD)
+/** The release-note words of the JSON feed S3 stage, which adds the decimal writers to nish/bytes. */
+const PUT_DECIMAL = "putDecimalI32 and putDecimalI64"
+const putDecimal = byFinding(PUT_DECIMAL)
 
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
@@ -1446,18 +1449,105 @@ const typedBuffers = () =>
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
 
-/** The changelog words of examples-strict S7e, an entropy builtin that answers instead of exiting. */
-const TRY_RANDOM = "add crypto.tryGetRandomValues"
-const tryRandom = () =>
+/** The changelog words of WP67 S1: the Error base, the error-type rule, `Failure` and `r.context`. */
+const FAILURE_CORE = "the Error base, the error-type rule and the Failure core"
+const failureCore = () =>
   [
-    "tests/cases/os_random_try.ts",
-    "docs/cookbook/builtin-host-entropy-try.ts",
-    "tests/link/deny_panics_entropy_try/main.ts",
+    "tests/cases/error_base_cause_string.ts",
+    "tests/cases/error_base_emit_ts.ts",
+    "tests/cases/error_base_implements.ts",
+    "tests/cases/error_base_new.ts",
+    "tests/cases/error_base_new_cause.ts",
+    "tests/cases/error_base_widen.ts",
+    "tests/cases/failure_core_from_class.ts",
+    "tests/cases/failure_core_from_enum.ts",
+    "tests/cases/failure_core_from_failure.ts",
+    "tests/cases/failure_core_from_string.ts",
+    "tests/cases/failure_core_generic.ts",
+    "tests/cases/failure_core_generic_from.ts",
+    "tests/cases/failure_core_generic_wrap.ts",
+    "tests/cases/failure_core_internal.ts",
+    "tests/cases/failure_core_location.ts",
+    "tests/cases/failure_core_own_code.ts",
+    "tests/cases/failure_core_public.ts",
+    "tests/cases/failure_core_wrap.ts",
+    "tests/cases/res_context_class.ts",
+    "tests/cases/res_context_code.ts",
+    "tests/cases/res_context_enum.ts",
+    "tests/cases/res_context_failure.ts",
+    "tests/cases/res_context_generic_void.ts",
+    "tests/cases/res_context_ok.ts",
+    "tests/cases/res_context_string.ts",
+    "docs/cookbook/err-error-base.ts",
+    "docs/cookbook/err-failure-context.ts",
+    "tests/link/error_cross_module/main.ts",
+    "bench/std-failure.ts",
   ].map((program) => ({
     program,
     file: "exit",
-    changelog: TRY_RANDOM,
-    why: "the program calls crypto.tryGetRandomValues, which is new in this release, so the candidate compiles it and the reference refuses it",
+    changelog: FAILURE_CORE,
+    why: "the program names the Error base, `new Error`, `Failure` or `r.context`, which are new in this release, so the reference refuses it",
+  }))
+
+/**
+ * The compiler modules WP67 S1 adds as corpus programs, whose IR the callee
+ * exit facts (#2560) move as they move every other `src/` program's.
+ */
+const failureCoreExitFacts = () =>
+  Object.entries({
+    "src/emit-ts-failure.ts": [
+      "bounds.ll",
+      "emit-ts-control.ll",
+      "emit-ts-edits.ll",
+      "parallel.ll",
+      ...EXIT_FACTS_SRC,
+    ],
+    "src/failure.ts": ["bounds.ll", "parallel.ll", ...EXIT_FACTS_SRC],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: EXIT_FACTS,
+      why: "a compiler module new with WP67 S1, in which a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+    }))
+  )
+
+/** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
+const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
+const entropyResult = () =>
+  [
+    "tests/cases/os_random.ts",
+    "tests/cases/os_random_limit.ts",
+    "tests/cases/panics_io_exit.ts",
+    "docs/cookbook/builtin-host-entropy-result.ts",
+    "docs/cookbook/builtin-host-facts.ts",
+    "bench/httparena/main.ts",
+    "bench/postgres/main.ts",
+    "tests/link/deny_panics_entropy/main.ts",
+    "tests/link/httparena_entry/main.ts",
+    "tests/link/net_tls_ticket/main.ts",
+    "tests/link/net_tls_ticket_f64/main.ts",
+    "tests/link/tfb_entry/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: ENTROPY_RESULT,
+    why: "the program reads the Result crypto.getRandomValues now answers, which the reference refuses because its getRandomValues returns void and is a statement only",
+  }))
+
+/** The changelog words of WP64 S2, the global `Temporal` bound to `nish/temporal`. */
+const TEMPORAL_GLOBAL = "the global Temporal bound to nish/temporal"
+const temporalGlobal = () =>
+  [
+    "docs/cookbook/builtin-temporal.ts",
+    "tests/differential/corpus/temporal_global.ts",
+    "tests/link/temporal_global/main.ts",
+    "tests/link/temporal_global_shadow/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: TEMPORAL_GLOBAL,
+    why: "the program names Temporal.PlainDate as a type and calls the global Temporal, which the reference refuses because its Temporal is no binding and a dotted type must be an enum member",
   }))
 
 /** The changelog words of std-panics-downstream S4, a decompress that answers a bad window. */
@@ -1549,6 +1639,12 @@ const routesTlsClients = () =>
       changelog: ROUTES_TLS_CLIENTS,
       why: "TlsRecordServer.issue draws its ticket age-add with crypto.tryGetRandomValues before it seals and answers false when the draw fails, so tls.ll declares nish_random_try_fill in place of nish_random_fill and gains the branch",
     }))
+    .concat({
+      program: "tests/link/httparena_entry/main.ts",
+      file: "std_net_tls.ll",
+      changelog: ROUTES_TLS_CLIENTS,
+      why: "the HttpArena link test reaches std/net/tls through its TLS client, so its std_net_tls.ll takes the same TlsRecordServer.issue change: nish_random_try_fill in place of nish_random_fill, and the branch",
+    })
     .concat(
       ["tests/link/std_dns/main.ts", "tests/link/std_dns_caps/main.ts", "tests/link/std_dns_soak/main.ts"].map(
         (program) => ({
@@ -1735,6 +1831,16 @@ const gpuCore = () => [
     why: "std/gpu/sys.ts gains the shim's texture, sampler, bind group, index buffer and device-lost bindings, so the module's declared structs and functions move",
   },
 ]
+
+/** The changelog words of #2625, nish/gfx's dynamic resolution and frame benches. */
+const GFX_FRAME_BENCHES = "nish/gfx dynamic resolution, present modes and frame benches"
+const gfxFrameBenches = () =>
+  ["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: GFX_FRAME_BENCHES,
+    why: "the bench imports nish/gfx, which the reference's standard library does not have, so the reference refuses it; a default run hides this behind the sidecar build both compilers refuse",
+  }))
 
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
@@ -12079,6 +12185,18 @@ const cursorReadRow = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_READ_ROW, why }))
   )
 
+/** The changelog words of the sqlite-step-rowid S1 stage, which adds `Cursor.nextRowid` and `Cursor.previousRowid`. */
+const CURSOR_STEP_ROWID = "Cursor.nextRowid and previousRowid — step and read the rowid in one call"
+/**
+ * The mains that reach nish/sqlite's Cursor move when it gains nextRowid,
+ * previousRowid and the step-status read behind them. Compared only under
+ * `--no-sidecars`, where the wasm sidecar no longer hides them.
+ */
+const cursorStepRowid = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
+  )
+
 /** The release-note words of `jsonPutString` (std/json.ts). */
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
@@ -12137,6 +12255,9 @@ const S14_DECLARED = [
     why: "the router tests call RouteHandle.added, which the reference's RouteHandle does not have, so the reference refuses what the candidate compiles",
   })),
 ]
+
+/** WP88 S3's release-note words, lower-case as in its subject. */
+const S3_WINDOW_ANSWERS = "window guards answer a code"
 
 /** WP80 S13's release-note words, from its squash subject, which 0.52.0 shipped before it and so left in the pending notes. */
 const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
@@ -13585,12 +13706,67 @@ const LOOP_CARRIED_DECLARED = Object.entries({
       : "a counter raised at most once a pass of a bounded loop is now proven, so its overflow check goes and the module's IR moves",
   }))
 )
+
+/** Router perf S3's release-note words: a caller assumes the facts every return of a private method or module-local function leaves. The change's commit subject carries them verbatim. */
+const EXIT_FACTS = "callee exit facts for private methods and module-local functions"
+/** The compiler modules whose module-local functions and private methods now leave exit facts their callers read, so an index or overflow check goes and the module's IR moves. */
+const EXIT_FACTS_SRC = [
+  "checker.ll",
+  "defaults.ll",
+  "emit-parallel.ll",
+  "generics.ll",
+  "handles.ll",
+  "overloads.ll",
+  "panics.ll",
+  "validator.ll",
+]
+/** Router perf S3: a fact every return of a private method or module-local function leaves is assumed after its call, so the listed modules drop checks the callee already made. */
+const EXIT_FACTS_DECLARED = Object.entries({
+  "tests/cases/arr_bounds_exit_fact.ts": ["arr_bounds_exit_fact.ll"],
+  "tests/cases/arr_bounds_exit_fact_exported.ts": ["arr_bounds_exit_fact_exported.ll"],
+  "tests/cases/arr_bounds_exit_fact_via.ts": ["arr_bounds_exit_fact_via.ll"],
+  "tests/cases/arr_bounds_exit_fact_recursive.ts": ["arr_bounds_exit_fact_recursive.ll"],
+  "tests/cases/panics_overflow_via.ts": ["panics_overflow_via.ll"],
+  "tests/cases/union_narrowing_index_const.ts": ["union_narrowing_index_const.ll"],
+  "tests/link/net_http_direct_strict/main.ts": ["router.ll"],
+  "tests/link/thread_scope_region_own_handoff/main.ts": ["main.ll"],
+  "src/caller-contract.ts": EXIT_FACTS_SRC,
+  "src/contract-violation.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
+  "src/fault-contract.ts": EXIT_FACTS_SRC,
+  "src/fault-eval.ts": ["bounds.ll", ...EXIT_FACTS_SRC],
+  "src/proto-cli.ts": EXIT_FACTS_SRC,
+  "src/window-contract.ts": EXIT_FACTS_SRC,
+  "tests/link/module_target_std_twin/main.ts": EXIT_FACTS_SRC,
+}).flatMap(([program, files]) =>
+  files.map((file) => ({
+    program,
+    file,
+    changelog: EXIT_FACTS,
+    why: program.startsWith("tests/cases/arr_bounds_exit_fact")
+      ? "a case new with this change, whose callee exit facts the reference cannot use"
+      : program === "tests/link/net_http_direct_strict/main.ts"
+        ? "Router.lookup no longer repeats the target-range guard its private enter() leaves as an exit fact, so router.ll moves"
+        : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+  }))
+)
+/** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
+const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
+
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
+  ...EXIT_FACTS_DECLARED,
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  // #2496: the case that drives openHttp3Server's config check is a corpus
+  // program new with that PR, so the reference builds it against its own std/.
+  ...["http3-frame.ll", "main.ll", "peer.ll", "tls.ll"].map((file) => ({
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file,
+    changelog: "openHttp3Server refuses a config its connections refuse",
+    why: "a program new with this change, pinning the Err openHttp3Server answers for each rule a slot's Http3Connection checks; the reference builds it against its own std/, whose QpackEncoder.encodeField returns nothing, whose tls.ll has no nish_result.arr.u8.i32 and whose http3-frame.ll still formats its window panic, so each file differs as the same file of net_http3 and net_http3_server_bad_config, which import the same modules, does",
+  })),
   // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
   ...["json-value.ll", "main.ll"].map((file) => ({
     program: "tests/link/json_s3_no_panic/main.ts",
@@ -14883,6 +15059,19 @@ const DECLARED = [
     {
       "bench/sqlite/main.ts": ["exit"],
       "tests/link/std_sqlite_cursor_row/main.ts": ["exit"],
+    }
+  ),
+  ...cursorStepRowid(
+    "std/sqlite.ts's Cursor gains nextRowid and previousRowid, which call nishsqlite_cursor_next_rowid or _previous_rowid and, on no row, _step_status, so a main that reaches a Cursor moves",
+    {
+      "tests/link/std_sqlite_cursor_count/main.ts": ["main.ll"],
+      "tests/link/std_sqlite_cursor_record/main.ts": ["main.ll"],
+    }
+  ),
+  ...cursorStepRowid(
+    "the program calls Cursor.nextRowid, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
     }
   ),
   ...wp84Deflate(
@@ -16585,9 +16774,12 @@ const DECLARED = [
   ...protobufModule(),
   ...protoClasses(),
   ...typedBuffers(),
+  ...failureCore(),
+  ...failureCoreExitFacts(),
   ...targetFiles(),
   ...exportedBindings(),
-  ...tryRandom(),
+  ...entropyResult(),
+  ...temporalGlobal(),
   {
     program: "tests/cases/net_window_guarded_len.ts",
     file: "exit",
@@ -16629,6 +16821,7 @@ const DECLARED = [
   ...ownedHandles(),
   ...lentHandles(),
   ...gpuCore(),
+  ...gfxFrameBenches(),
   ...storageIndex(),
   ...arenaStrict(),
   {
@@ -17699,6 +17892,71 @@ const DECLARED = [
     changelog: "TC39 Temporal's dates, times, instants and durations",
     why: "the bench imports `nish/temporal`, which is new in this release, so the 0.40.1 seed refuses it (WP64 S1)",
   },
+  // WP64 S3a: `nish/temporal-tzif` and `nish/temporal-tzif-load` are new
+  // modules, so the seed's standard library has neither and refuses every
+  // program that imports them.
+  ...["tests/link/std_temporal_tzif/main.ts", "bench/temporal-tzif.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "the TZif and POSIX TZ zone reader",
+    why: "`nish/temporal-tzif` is new in this release, so the seed's standard library has no such module (WP64 S3a)",
+  })),
+  // WP64 S3b: `nish/temporal` gains ZonedDateTime, which loads its zone with
+  // `nish/temporal-tzif-load`, so every program that imports `nish/temporal`
+  // now writes both tzif modules, and its header lists the new class.
+  {
+    program: "tests/link/std_temporal_zoned/main.ts",
+    file: "exit",
+    changelog: "ZonedDateTime over UTC, offset and IANA zones",
+    why: "the program imports ZonedDateTime from `nish/temporal`, which is new in this release (WP64 S3b), so the seed's standard library refuses it",
+  },
+  ...["arith", "format", "parse"].flatMap((row) =>
+    [`std-temporal-${row}.h`, "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+      program: `bench/std-temporal-${row}.ts`,
+      file,
+      changelog: "ZonedDateTime over UTC, offset and IANA zones",
+      why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), which imports `nish/temporal-tzif-load` and `nish/temporal-tzif`, so the program writes both modules and its header declares the new class and its conversions",
+    }))
+  ),
+  ...[
+    "std_temporal",
+    "std_temporal_duration_min",
+    "std_temporal_duration_min_ns",
+    "std_temporal_hours_range",
+    "std_temporal_result",
+  ].flatMap((name) =>
+    ["main.h", "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+      program: `tests/link/${name}/main.ts`,
+      file,
+      changelog: "ZonedDateTime over UTC, offset and IANA zones",
+      why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), which imports `nish/temporal-tzif-load` and `nish/temporal-tzif`, so the program writes both modules and its header declares the new class and its conversions",
+    }))
+  ),
+  {
+    program: "tests/link/std_temporal_result/main.ts",
+    file: "main.ll",
+    changelog: "ZonedDateTime over UTC, offset and IANA zones",
+    why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), so the program's IR declares the new class's struct types and the methods of it the module exports, and nothing else moves",
+  },
+  // WP64 S3c: `nish/temporal` gains the local zone and the Now ISO
+  // functions, so the seed refuses the grant cases that call them or parse a
+  // zoned string, and the one that uses only PlainDate writes the new
+  // exports and both tzif modules.
+  ...[
+    ["caps_temporal_now", "nowTimeZoneId"],
+    ["caps_temporal_zone", "ZonedDateTime"],
+  ].map(([name, fn]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "the local time zone and Temporal.Now ISO functions",
+    why: `the program calls \`${fn}\` from \`nish/temporal\`, which the seed's standard library does not export, so the seed refuses it (WP64 S3c)`,
+  })),
+  ...["main.h", "main.ll", "temporal.ll", "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+    program: "tests/link/caps_temporal_plain/main.ts",
+    file,
+    changelog: "the local time zone and Temporal.Now ISO functions",
+    why: "the program imports `nish/temporal`, which gains ZonedDateTime and the Now functions (WP64 S3b, S3c), so it writes both tzif modules, the module's IR and the header gain the new exports, and main's IR declares their types",
+  })),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -27756,6 +28014,241 @@ const DECLARED = [
     file: "exit",
     changelog: S13_ROUTE_SEAL,
     why: "a negative test new with this change: new RouteHandle takes the RouteSeal only std/net/router.ts can make, so a program that builds one with the reference's two arguments, router and id, is refused, where the reference compiles it",
+  },
+  {
+    program: "tests/link/deny_panics_async/main.ts",
+    file: "exit",
+    changelog: "count the runtime's environment exits as panic sites",
+    why: "a negative test new with this change: a descriptor wait's poller create and wait failures exit, so an await of readable is an async-poller and async-wait panic site and --deny-panics refuses it, where the reference compiles it",
+  },
+  {
+    program: "tests/link/deny_panics_thread_stack/main.ts",
+    file: "exit",
+    changelog: "count the runtime's environment exits as panic sites",
+    why: "a negative test new with this change: a sized scope's join exits when a thread cannot get its stack, so scopeWithStack is a thread-stack panic site and --deny-panics refuses it, where the reference compiles it",
+  },
+  ...[
+    "examples/http-app/main.ts",
+    "tests/link/net_grpc/main.ts",
+    "tests/link/net_grpc_interop/main.ts",
+    "tests/link/net_http3_server_ctor_timeout/main.ts",
+    "tests/link/net_http3_server_listen_wide/main.ts",
+    "tests/link/net_http_app/main.ts",
+    "tests/link/net_http_server_h1_tls/main.ts",
+    "tests/link/net_http_server_h1_tls_slots/main.ts",
+    "tests/link/net_http_server_h1_tls_twice/main.ts",
+    "tests/link/net_http_server_h1_tls_wait/main.ts",
+    "tests/link/net_http_server_h2c_default_refused/main.ts",
+    "tests/link/net_http_server_h2c_preface/main.ts",
+    "tests/link/net_http_server_h2c_preface_drain/main.ts",
+    "tests/link/net_http_server_h2c_preface_ended/main.ts",
+    "tests/link/net_http_server_h2c_preface_full/main.ts",
+    "tests/link/net_http_server_h2c_preface_h1/main.ts",
+    "tests/link/net_http_server_h2c_preface_late/main.ts",
+    "tests/link/net_http_server_h2c_preface_partial/main.ts",
+    "tests/link/net_http_server_h2c_preface_pri/main.ts",
+    "tests/link/net_http_server_h2c_preface_silent/main.ts",
+    "tests/link/net_http_server_steps/main.ts",
+    "tests/link/net_http_server_steps_full/main.ts",
+    "tests/link/net_http_server_steps_split/main.ts",
+    "tests/link/net_http_server_stream/main.ts",
+    "tests/link/net_http_server_trailers_after_end/main.ts",
+    "tests/link/net_http_server_trailers_ended/main.ts",
+    "tests/link/net_http_server_trailers_fields/main.ts",
+    "tests/link/net_http_server_trailers_h1/main.ts",
+    "tests/link/net_http_server_trailers_h3/main.ts",
+    "tests/link/net_http_server_trailers_short/main.ts",
+    "tests/link/net_http_server_trailers_unstarted/main.ts",
+    "tests/link/net_http_server_ws/main.ts",
+    "tests/link/net_static/main.ts",
+    "tests/link/net_tls_rsa_server/main.ts",
+  ].map((program) => ({
+    program,
+    file: "http3-frame.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "h3ReadFrameHeader, h3ReadSettings and h3ReadIdPayload test their window inline and answer -1, H3_INTERNAL_ERROR or H3_FRAME_NONE where the reference calls h3CheckWindow, so the module drops their three name strings and every global and function after them moves",
+  })),
+  {
+    program: "tests/link/net_http3_frame_bad_window/main.ts",
+    file: "main.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the program now calls h3ReadIdPayload, whose inline window test answers H3_FRAME_NONE where the reference calls h3CheckWindow, so its declaration takes the attribute group of functions that cannot reach a panic",
+  },
+  {
+    program: "tests/link/net_hpack_bad_prefix_decode/main.ts",
+    file: "main.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "HpackCursor.reset answers whether the window fits, so its declaration returns i1 where the reference's returns void, and the cursor's methods no longer reach a panic, so they take the attribute group of functions that cannot",
+  },
+  ...[
+    "tests/link/net_hpack_bad_huffman_window/main.ts",
+    "tests/link/net_qpack_bad_field_window/main.ts",
+    "tests/link/net_qpack_bad_value_window/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the HPACK Huffman functions and QpackEncoder.encodeField answer HPACK_ERR_WINDOW or QPACK_BAD_WINDOW for a window outside their buffer where the reference panics in a window-contract guard, so a constant window the reference refuses at build time now compiles and answers the code",
+  })),
+  ...[
+    ["bench/httparena/main.ts", "grpc.ll"],
+    ["bench/httparena/main.ts", "static.ll"],
+    ["tests/link/httparena_entry/main.ts", "bench_httparena_server.ll"],
+    ["tests/link/httparena_entry/main.ts", "grpc.ll"],
+    ["tests/link/httparena_entry/main.ts", "net_tls_rsa_server_h3.ll"],
+    ["tests/link/httparena_entry/main.ts", "static.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares QpackEncoder.encodeField, which returns i64 (its QPACK_BAD_WINDOW answer) where the reference's returns void, and HpackCursor.reset, which returns i1 where the reference's returns void; HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  })),
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "h3.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares QpackEncoder.encodeField, which returns i64 (its QPACK_BAD_WINDOW answer) where the reference's returns void",
+  },
+  {
+    program: "tests/link/httparena_entry/main.ts",
+    file: "net_http2_peer.ll",
+    changelog: S3_WINDOW_ANSWERS,
+    why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  },
+  // #2660 added this program and #2661 moved hkdf.ll; the two landed on main
+  // apart, so neither declared the other's file.
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a program that links hkdf.ts, which gains hkdfLabelAscii for hkdfLabelOrNull and hkdfExpandLabelInto to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program and the refusal landed in separate changes, so neither declared the pair",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_into_output_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_label_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_context_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_label_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_length_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_secret_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_sha512_tls_refusals/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_quic_reset_token_window/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_tls_transcript_refused/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_expand_label_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_expand_label_secret_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  ...putDecimal(
+    "nish/bytes gains putDecimalI32, putDecimalI64, their helpers and the 200-byte digit-pair table, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings after the table",
+    {
+      "bench/brotli/main.ts": ["bytes.ll"],
+      "tests/link/compress_compress_window/main.ts": ["bytes.ll"],
+      "tests/link/compress_decompress_window/main.ts": ["bytes.ll"],
+      "tests/link/compress_stream_window/main.ts": ["bytes.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["bytes.ll"],
+      "tests/link/net_http_compressor_direct/main.ts": ["bytes.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["bytes.ll"],
+      "tests/link/net_quic_reset_token_window/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_copy_held_gzip/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_copy_proved/main.ts": ["bytes.ll"],
+      "tests/link/std_gzip_window_codes/main.ts": ["bytes.ll"],
+      "tests/link/std_http_compress_window/main.ts": ["bytes.ll"],
+      "tests/link/std_json_field_closed_world/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_lengths/main.ts": ["bytes.ll"],
+    }
+  ),
+  {
+    program: "tests/link/std_bytes_decimal/main.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "a test program new in this change, pinning putDecimalI32 and putDecimalI64; the reference builds it against its own std/, whose nish/bytes has no such export, and refuses it",
+  },
+  {
+    program: "bench/wp68-decimal.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "the bench imports putDecimalI32 and putDecimalI64, which the seed's nish/bytes does not export",
+  },
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program landed on main beside that change, which declared hkdf.ll only for the programs it knew",
   },
 ]
 

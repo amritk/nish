@@ -130,6 +130,9 @@ declare function nishsqlite_cursor_column_type(h: i32, c: i32): i32
 declare function nishsqlite_cursor_column_i64(h: i32, c: i32): i64
 declare function nishsqlite_cursor_column_into(h: i32, c: i32, buf: u8[], n: u64, at: i32): i32
 declare function nishsqlite_cursor_rowid(h: i32): i64
+declare function nishsqlite_cursor_next_rowid(h: i32): i64
+declare function nishsqlite_cursor_previous_rowid(h: i32): i64
+declare function nishsqlite_cursor_step_status(h: i32): i32
 declare function sqlite3_errstr(code: i32): string | null
 declare function sqlite3_libversion_number(): i32
 
@@ -284,6 +287,27 @@ const messageFor = (code: i32, connection: string | null): string => {
   return connection
 }
 
+/** -2^53, the widest `i64` literal, which `NO_ROWID` scales to -2^63. */
+const NO_ROWID_LO: i64 = -9007199254740992
+/** The least `i64`, -2^63: the adapter's answer to a step that found no row. */
+const NO_ROWID: i64 = NO_ROWID_LO * 1024
+
+/**
+ * A `nextRowid` or `previousRowid` step's answer: the rowid, or the
+ * adapter's no-row answer, `NO_ROWID`, which `step_status` reads the status
+ * for (`SQLITE_ROW` for a row whose rowid is that value).
+ */
+const steppedRowid = (h: i32, r: i64): Result<i64, i32> => {
+  if (r !== NO_ROWID) {
+    return Ok(r)
+  }
+  const status: i32 = nishsqlite_cursor_step_status(h)
+  if (status === SQLITE_ROW) {
+    return Ok(r)
+  }
+  return Err(status)
+}
+
 /** A cursor move's answer: 1 on a row, 0 for none, the negated code. */
 const moved = (r: i32): Result<boolean, i32> => {
   if (r < 0) {
@@ -372,8 +396,8 @@ export class Database {
   }
 
   /**
-   * Starts a read transaction: `BEGIN`, then a read of the schema, which takes
-   * the main database's read lock. Its snapshot is what every cursor of this
+   * Starts a read transaction: `BEGIN`, then `PRAGMA main.schema_version`,
+   * which takes the main database's read lock. Its snapshot is what every cursor of this
    * connection reads until `endRead`, and `openCursor` needs one.
    *
    * @returns `Ok()`, or `Err` with `SQLITE_MISUSE` inside a transaction
@@ -786,6 +810,18 @@ declare function nishsqlite_cursor_count_range(h: i32, lo: i64, hi: i64, n: u64)
 declare function nishsqlite_cursor_count_at(h: i32, i: u64): i64
 declare function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[], ntext: u64): i32
 declare function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32
+declare function nishsqlite_lend_code(): i32
+
+// Cursor.withRecord's intrinsics (`src/shm-window.ts`): each body is a call of
+// itself, which the compiler replaces with `nishsqlite_cursor_lend` or
+// `nishsqlite_cursor_give_back`. They are not `declare function`s because C
+// answers the `nish_array` header itself, which FFI cannot answer as a `u8[]`.
+
+/** `nishsqlite_cursor_lend`: the current row's record in place, null on a refusal. */
+const sqliteLend = (h: i32): u8[] | null => sqliteLend(h)
+
+/** `nishsqlite_cursor_give_back`: empties `window` and ends the lend. */
+const sqliteGiveBack = (window: u8[]): i32 => sqliteGiveBack(window)
 
 /**
  * The SQLite result code the adapter answered as `n`, minus that code: `-n`,
@@ -882,7 +918,52 @@ export class Cursor {
   }
 
   /**
-   * Moves a table cursor to the row whose rowid is `rowid`.
+   * Moves to the next row and answers its rowid, in one call: what `next`
+   * then `rowid` answer, for a loop that needs each row's rowid, such as a
+   * scan that pages by rowid, exports rows with their keys, joins another
+   * table on rowid, or walks an index and fetches each row it names. A
+   * loop that reads only columns calls `next`. The row's columns read as
+   * after `next`.
+   *
+   * ```ts
+   * let row = cur.first()
+   * let more: boolean = row.isOk() && row.value
+   * while (more) {
+   *   use(cur.rowid())
+   *   const id = cur.nextRowid()
+   *   more = id.isOk()
+   *   if (id.isOk()) {
+   *     use(id.value)
+   *   } else if (id.error !== SQLITE_DONE) {
+   *     fail(id.error)
+   *   }
+   * }
+   * ```
+   *
+   * @returns The next row's rowid (a table row's key, an index entry's
+   *   `rowid`), or `Err` with `SQLITE_DONE` past the last row, or the code
+   *   `next` answers: `SQLITE_MISUSE` when the cursor has no row to move
+   *   from or is closed, or SQLite's, such as `SQLITE_CORRUPT`.
+   */
+  nextRowid(): Result<i64, i32> {
+    return steppedRowid(this.handle, nishsqlite_cursor_next_rowid(this.handle))
+  }
+
+  /**
+   * Moves to the row before and answers its rowid, in one call: what
+   * `previous` then `rowid` answer, as `nextRowid` is for `next`.
+   *
+   * @returns The rowid of the row before, or `Err` with `SQLITE_DONE` before
+   *   the first row, or the code `previous` answers, as for `nextRowid`.
+   */
+  previousRowid(): Result<i64, i32> {
+    return steppedRowid(this.handle, nishsqlite_cursor_previous_rowid(this.handle))
+  }
+
+  /**
+   * Moves a table cursor to the row whose rowid is `rowid`. From the row just
+   * after it, that is one step back, as from the row just before it is one
+   * step on; any other seek descends from the table's root.
    *
    * @param rowid The row's rowid.
    * @returns `true` when the row is there, `false` when not, or `Err` with
@@ -1017,6 +1098,34 @@ export class Cursor {
       return Err(sqliteNegated(n))
     }
     return Ok(n)
+  }
+
+  /**
+   * Calls `fn` with the current row's record, as `record` copies it, read in
+   * place: the bytes on SQLite's page, or the cursor's own copy for a record
+   * longer than its page holds. Nothing is copied for a record on its page,
+   * which saves `record`'s copy on rows of a kilobyte and more. While `fn`
+   * runs, every other SQLite call the thread makes answers `SQLITE_MISUSE`,
+   * so nothing can move the cursor or end its read under the view, and the
+   * view is emptied when `fn` returns. The checker keeps the view inside the
+   * call: `fn` may index it, read its length and pass it to a parameter that
+   * is itself only read, never keep it.
+   *
+   * @param fn Reads the record; its answer is `withRecord`'s.
+   * @returns `Ok` with what `fn` answered, or `Err` with the code, `fn` not
+   *   called: `SQLITE_MISUSE` with no row, a closed cursor, or inside another
+   *   `withRecord`, `SQLITE_ABORT` when the row has moved, `SQLITE_CORRUPT`
+   *   for a record longer than SQLite allows, or SQLite's, such as
+   *   `SQLITE_IOERR`, when an overflow page cannot be read.
+   */
+  withRecord<R>(fn: (record: readonly u8[]) => R): Result<R, i32> {
+    const view = sqliteLend(this.handle)
+    if (view === null) {
+      return Err(nishsqlite_lend_code())
+    }
+    const answer = fn(view)
+    sqliteGiveBack(view)
+    return Ok(answer)
   }
 
   /**

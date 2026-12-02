@@ -4,10 +4,20 @@
 // one window of three words each, so the page builds the descriptor in one
 // call. It imports its sibling twin by path, so TypeScript reads the page's
 // `GpuContext` here, as the wasm32 build does.
-import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "./context.wasm32"
 import {
+  GpuContext,
+  GpuError,
+  GPU_ERROR_DEVICE_LOST,
+  GPU_ERROR_USAGE,
+  GPU_FORMAT_RGBA8,
+  GPU_FORMAT_RGBA8_SRGB,
+} from "./context.wasm32"
+import {
+  GpuHostComputePipeline,
   GpuHostPipeline,
   GpuHostShader,
+  gpuComputePipelineCreate,
+  gpuComputePipelineRelease,
   gpuPipelineCreate,
   gpuPipelineRelease,
   gpuShaderCreate,
@@ -35,12 +45,18 @@ export const GPU_BLEND_NONE: i32 = 0
 /** A pipeline blends its colour over what is there by its alpha. */
 export const GPU_BLEND_ALPHA: i32 = 1
 
+/** A pipeline's vertex buffer advances once a vertex, the default. */
+export const GPU_STEP_VERTEX: i32 = 1
+/** A pipeline's vertex buffer advances once an instance: what `perInstance()` sets. */
+export const GPU_STEP_INSTANCE: i32 = 2
+
 /** The most vertex attributes a pipeline takes: the shim's NISHGFX_MAX_ATTRIBUTES. */
 export const GPU_MAX_ATTRIBUTES: i32 = 16
 
 // The page's handles, spelled as pipeline.ts spells its pointers'.
 type GpuShaderRef = GpuHostShader
 type GpuPipelineRef = GpuHostPipeline
+type GpuComputePipelineRef = GpuHostComputePipeline
 
 /** The longest vertex stride `createRenderPipeline` takes: WebGPU's `maxVertexBufferArrayStride`. */
 const MAX_STRIDE: i32 = 2048
@@ -123,6 +139,13 @@ export class RenderPipelineBuilder {
   topology: i32
   /** The `GPU_BLEND_*` value it writes with. */
   blend: i32
+  /** The `GPU_STEP_*` value its vertex buffer advances by. */
+  step: i32
+  /**
+   * The `GPU_FORMAT_*` value it writes: a `RenderTexture`'s, for a pass that
+   * draws into one. 0, the default, writes the context's frames' format.
+   */
+  colorFormat: i32
   /** @internal Each attribute's `GPU_VERTEX_*` format. */
   formats: i32[]
   /** @internal Each attribute's byte offset in a vertex. */
@@ -144,6 +167,8 @@ export class RenderPipelineBuilder {
     this.stride = stride
     this.topology = GPU_TOPOLOGY_TRIANGLES
     this.blend = GPU_BLEND_NONE
+    this.step = GPU_STEP_VERTEX
+    this.colorFormat = 0
     this.formats = []
     this.offsets = []
     this.locations = []
@@ -160,6 +185,16 @@ export class RenderPipelineBuilder {
     this.formats.push(format)
     this.offsets.push(offset)
     this.locations.push(location)
+  }
+
+  /**
+   * Makes the vertex buffer advance once an instance rather than once a
+   * vertex: each instance reads the next record, and every vertex of that
+   * instance reads the same one. The vertex stage tells its vertices apart by
+   * `@builtin(vertex_index)`.
+   */
+  perInstance(): void {
+    this.step = GPU_STEP_INSTANCE
   }
 }
 
@@ -196,6 +231,12 @@ const builderProblem = (b: RenderPipelineBuilder): string => {
   }
   if (b.blend !== GPU_BLEND_NONE && b.blend !== GPU_BLEND_ALPHA) {
     return "a blend is a GPU_BLEND_* value"
+  }
+  if (b.step !== GPU_STEP_VERTEX && b.step !== GPU_STEP_INSTANCE) {
+    return "a step is a GPU_STEP_* value"
+  }
+  if (b.colorFormat !== 0 && b.colorFormat !== GPU_FORMAT_RGBA8 && b.colorFormat !== GPU_FORMAT_RGBA8_SRGB) {
+    return "a colour format is 0, GPU_FORMAT_RGBA8 or GPU_FORMAT_RGBA8_SRGB"
   }
   const n: i32 = toI32(b.formats.length)
   if (n > GPU_MAX_ATTRIBUTES || toI32(b.offsets.length) !== n || toI32(b.locations.length) !== n) {
@@ -252,7 +293,7 @@ export class RenderPipeline {
       words.push(loc)
     }
     // The page answers 0 for a device or shader of 0, and for an entry name,
-    // stride, topology, blend or attribute it would refuse.
+    // stride, topology, blend, step or attribute it would refuse.
     const d = gpu.device
     const s = shader.shader
     this.pipeline = gpuPipelineCreate(
@@ -260,10 +301,11 @@ export class RenderPipeline {
       s,
       b.vertexEntry,
       b.fragmentEntry,
-      gpu.colorFormat(),
+      b.colorFormat !== 0 ? toU32(b.colorFormat) : gpu.colorFormat(),
       toU32(b.stride),
       toU32(b.topology),
       toU32(b.blend),
+      toU32(b.step),
       words,
       0,
       toU32(words.length)
@@ -297,7 +339,7 @@ export class RenderPipeline {
  * @param shader the module its stages are in
  * @param b what it draws with
  * @returns the pipeline, or an Err for a lost device or a builder whose
- * entry names, stride, topology, blend or attributes are out of range
+ * entry names, stride, topology, blend, step or attributes are out of range
  */
 export const createRenderPipeline = (
   gpu: GpuContext,
@@ -315,4 +357,74 @@ export const createRenderPipeline = (
     return Err(new GpuError(GPU_ERROR_USAGE, problem))
   }
   return Ok(new RenderPipeline(gpu, shader, b))
+}
+
+/**
+ * A compute pipeline: one `@compute` entry point of a shader module, with the
+ * layout the device reads from it. Open one with `createComputePipeline` and
+ * `using`, after the context and the module.
+ */
+export class ComputePipeline {
+  /** @internal Read by std/gpu. */
+  readonly pipeline: GpuComputePipelineRef
+
+  /**
+   * Builds the pipeline from `entry` in `shader` on `gpu`'s device.
+   * `createComputePipeline` calls it once it has checked the name.
+   *
+   * @param gpu the context whose device builds it
+   * @param shader the module its entry point is in
+   * @param entry the `@compute` function's name
+   */
+  constructor(gpu: GpuContext, shader: ShaderModule, entry: string) {
+    const d = gpu.device
+    const s = shader.shader
+    // The page answers 0 for a device or shader of 0, and for an entry name
+    // it would refuse.
+    this.pipeline = gpuComputePipelineCreate(d, s, entry)
+  }
+
+  /**
+   * Whether the device gave it a pipeline.
+   *
+   * @returns false when the device refused it
+   */
+  ready(): boolean {
+    const p = this.pipeline
+    return p !== 0
+  }
+
+  /** Releases the pipeline: what `using` calls when the block ends. */
+  [Symbol.dispose](): void {
+    const p = this.pipeline
+    if (p !== 0) {
+      gpuComputePipelineRelease(p)
+    }
+  }
+}
+
+/**
+ * Builds a compute pipeline from the `@compute` function `entry` in `shader`.
+ *
+ * @param gpu the context whose device builds it
+ * @param shader the module its entry point is in
+ * @param entry the `@compute` function's name
+ * @returns the pipeline, or an Err for a lost device, a module that did not
+ * compile or an entry name that is empty or holds a NUL byte
+ */
+export const createComputePipeline = (
+  gpu: GpuContext,
+  shader: ShaderModule,
+  entry: string
+): Result<ComputePipeline, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  if (!shader.ready()) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "the shader module did not compile"))
+  }
+  if (!isEntryName(entry)) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "an entry point is a name with no NUL byte"))
+  }
+  return Ok(new ComputePipeline(gpu, shader, entry))
 }

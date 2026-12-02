@@ -368,11 +368,17 @@ struct ur_send {
  * a head+body write fits one buffer and leaves as one SEND, and NR_AREA's
  * 256 KiB is 16 of them. Bytes that outgrow it go on in further buffers
  * chained behind it on the slot's queue, each its own SEND: a 64 KiB body
- * behind a head is five (NURING-51). A ring keeps at most UR_SENDPOOL_MAX
- * buffers free, 512 KiB, and frees what comes back past that (NURING-41). */
+ * behind a head is five (NURING-51). A ring keeps free at most one buffer
+ * for each of its live connections, never fewer than UR_SENDPOOL_MIN (512 KiB)
+ * nor more than UR_SENDPOOL_MAX (16 MiB), and frees what comes back past that
+ * and what a close leaves past it (NURING-41). Keyed to the live count, a
+ * ring whose every connection has one response in flight takes each record
+ * from the list and gives it back there: with a fixed 32, 64 connections
+ * freed and reallocated about half their records each request. */
 #define UR_CHUNK 16384
 #define UR_CHUNK_DATA ((uint32_t)(UR_CHUNK - sizeof(struct ur_send)))
-#define UR_SENDPOOL_MAX 32
+#define UR_SENDPOOL_MIN 32
+#define UR_SENDPOOL_MAX 1024
 
 struct ur_slot {
   uint32_t st;           /* its state bits and generation */
@@ -414,7 +420,14 @@ struct ur_ring {
   uint32_t nmarked;
   struct ur_send *pool; /* free send buffers, linked by `next` */
   uint32_t npool;
+  /* ur_pool_cap(r), kept with `live`: only an accept and a close move `live`,
+   * and each sets this after it, so a release reads one field (NURING-41). */
+  uint32_t pool_cap;
 };
+
+/* The most listeners one set accepts from: SO_REUSEPORT sockets of one
+ * port, each with its own accept queue (`nish_uring_add_listener`). */
+#define UR_LISTENERS_MAX 8
 
 struct nish_uring_set {
   int listener, ep;
@@ -445,6 +458,13 @@ struct nish_uring_set {
   uint64_t events_seen, events_at_direct;
   int32_t poll_revents;
   struct nish_uring_stats stats;
+  /* Every listener the set accepts from, the first `listener`, and the
+   * accepts in flight on each: a burst of connections fills each socket's
+   * queue, capped at net.core.somaxconn, so several hold that many times as
+   * many before the kernel drops a handshake's last ACK. */
+  int listeners[UR_LISTENERS_MAX];
+  uint32_t nlisteners;
+  uint32_t lin[UR_LISTENERS_MAX];
 };
 
 static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
@@ -635,7 +655,6 @@ static struct ur_sqe *ur_sqe(struct ur_ring *r) {
   uint32_t i = r->sq_local_tail & *r->sq_mask;
   struct ur_sqe *e = &r->sqes[i];
   memset(e, 0, sizeof *e);
-  r->sq_array[i] = i;
   r->sq_local_tail++;
   __atomic_store_n(r->sq_tail, r->sq_local_tail, __ATOMIC_RELEASE);
   r->to_submit++;
@@ -759,6 +778,7 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   if (!r) return -ENOMEM;
   r->fd = -1;
   r->efd = -1;
+  r->pool_cap = UR_SENDPOOL_MIN;
   int rc = 0;
   struct ur_params p;
   /* The ring itself, and the two features the layer cannot do without. */
@@ -811,6 +831,9 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
     goto fail;
   }
   r->sq_local_tail = *r->sq_tail;
+  /* SQ index i always names SQE i, so the index array is filled once here
+   * and ur_sqe never writes it. */
+  for (uint32_t i = 0; i < p.sq_entries; i++) r->sq_array[i] = i;
 
   /* The sparse file table: one entry per slot, filled by FILE_INDEX_ALLOC. */
   struct ur_rsrc_register files;
@@ -1000,8 +1023,9 @@ static int64_t ur_now_ms(void) {
   return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-/* Keep min(ACCEPT_DEPTH, free slots) accepts in flight on the accepting ring,
- * and only there (behaviours 2 and 3). A full acceptor with nothing in flight
+/* Keep min(ACCEPT_DEPTH on each listener, free slots) accepts in flight on
+ * the accepting ring (behaviours 2 and 3); a ring the job left with several
+ * listeners may keep some of its own until they complete. A full acceptor with nothing in flight
  * hands the job to the next ring with a free slot, making one when none has
  * and the set may grow; with `rings_max` reached and every ring full,
  * connections wait in the listener's backlog until a close frees a slot. */
@@ -1012,11 +1036,19 @@ static void ur_top_up(struct nish_uring_set *s) {
     s->accept_paused = 0;
   }
   struct ur_ring *r = s->rings[s->acceptor];
-  if (r->live + r->accepting >= (long)s->slots && r->accepting == 0) {
+  /* A ring with no room for another accept hands the job on once nothing
+   * is in flight there, or, with several listeners, once one of them has
+   * nothing in flight: the accepts left on this ring wait on listeners no
+   * client is reaching while clients queue on that one, and only a fresh
+   * accept drains a queue (behaviour 3). They stay this ring's, inside its
+   * free slots (behaviour 2), and complete into it as connections come. */
+  int starved = r->accepting == 0;
+  for (uint32_t i = 0; i < s->nlisteners && !starved; i++) starved = s->lin[i] == 0;
+  if (r->live + r->accepting >= (long)s->slots && starved) {
     int moved = 0;
     for (int i = 1; i <= s->nrings; i++) {
       int j = (s->acceptor + i) % s->nrings;
-      if (s->rings[j]->live < (long)s->slots) {
+      if (j != s->acceptor && s->rings[j]->live + s->rings[j]->accepting < (long)s->slots) {
         s->acceptor = j;
         moved = 1;
         break;
@@ -1029,14 +1061,22 @@ static void ur_top_up(struct nish_uring_set *s) {
     }
     r = s->rings[s->acceptor];
   }
-  while (r->accepting < ACCEPT_DEPTH && r->live + r->accepting < (long)s->slots) {
+  /* ACCEPT_DEPTH on each listener, each new accept on the one with the
+   * fewest in flight, tagged with its index so its completion is counted
+   * back to it. */
+  long depth = (long)ACCEPT_DEPTH * (long)s->nlisteners;
+  while (r->accepting < depth && r->live + r->accepting < (long)s->slots) {
+    uint32_t li = 0;
+    for (uint32_t i = 1; i < s->nlisteners; i++)
+      if (s->lin[i] < s->lin[li]) li = i;
     struct ur_sqe *e = ur_sqe(r);
     if (!e) break;
     e->opcode = UR_OP_ACCEPT;
-    e->fd = s->listener;
+    e->fd = s->listeners[li];
     e->file_index = UR_FILE_INDEX_ALLOC;
-    e->user_data = UR_ACCEPT;
+    e->user_data = UR_ACCEPT | ((uint64_t)li << 8);
     r->accepting++;
+    s->lin[li]++;
   }
   long accepting = 0, rings = 0;
   for (int i = 0; i < s->nrings; i++) {
@@ -1112,12 +1152,20 @@ static struct ur_send *ur_record(struct nish_uring_set *s, struct ur_ring *r) {
   return q;
 }
 
+/* How many free buffers a ring keeps: one for each live connection, within
+ * [UR_SENDPOOL_MIN, UR_SENDPOOL_MAX] (NURING-41). */
+static uint32_t ur_pool_cap(const struct ur_ring *r) {
+  if (r->live <= UR_SENDPOOL_MIN) return UR_SENDPOOL_MIN;
+  if (r->live >= UR_SENDPOOL_MAX) return UR_SENDPOOL_MAX;
+  return (uint32_t)r->live;
+}
+
 /* Give a record's memory back: to its ring's free list while that holds
- * fewer than UR_SENDPOOL_MAX, else to the allocator. Only a record the kernel
+ * fewer than `pool_cap`, else to the allocator. Only a record the kernel
  * no longer holds comes here (NURING-42). */
 static void ur_release(struct nish_uring_set *s, struct ur_ring *r, struct ur_send *q) {
   s->stats.pool_held--;
-  if (r->npool < UR_SENDPOOL_MAX) {
+  if (r->npool < r->pool_cap) {
     q->next = r->pool;
     r->pool = q;
     r->npool++;
@@ -1219,6 +1267,7 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
   uint32_t slot = (uint32_t)(ud >> 32);
   if (op == UR_ACCEPT) {
     r->accepting--;
+    if (gen < s->nlisteners && s->lin[gen] > 0) s->lin[gen]--;
     res = UR_ACCEPT_RES(res);
     int wrote = 0;
     if (res >= 0 && (uint32_t)res < s->slots) {
@@ -1226,6 +1275,7 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
       s->backoff_ms = 0;
       r->sl[at].st = (r->sl[at].st & ~(ST_ARMED | ST_PARKED | ST_HELD | ST_HUP)) | ST_OPEN;
       r->live++;
+      r->pool_cap = ur_pool_cap(r);
       s->stats.live++;
       ur_arm(r, at);
       ur_event(ev, NISH_URING_ACCEPTED, ri, at, 0, NULL);
@@ -1400,6 +1450,8 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
   struct nish_uring_set *s = calloc(1, sizeof *s);
   if (!s) return -ENOMEM;
   s->listener = listener;
+  s->listeners[0] = listener;
+  s->nlisteners = 1;
   s->slots = (uint32_t)d.slots;
   s->rings_max = d.rings_max;
   s->sq_entries = (uint32_t)d.sq_entries;
@@ -1450,11 +1502,29 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
  * descriptor became readable. */
 int32_t nish_uring_fd(const struct nish_uring_set *s) { return s->ep; }
 
+/* Accept from `fd` too: another listening socket of the set's port, bound
+ * with SO_REUSEPORT, whose queue the kernel fills beside the first's. The
+ * set does not close it. Answers 0, or -ENOSPC past UR_LISTENERS_MAX. */
+int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd) {
+  if (s->nlisteners >= UR_LISTENERS_MAX) return -ENOSPC;
+  s->listeners[s->nlisteners++] = fd;
+  ur_top_up(s);
+  return 0;
+}
+
 /* Whether the kernel holds work for one of the ring's completions to post:
  * deferred task work (IORING_SQ_TASKRUN) or completions the CQ had no room
  * for (IORING_SQ_CQ_OVERFLOW). Its eventfd may say nothing of either. */
 static int ur_flagged(const struct ur_ring *r) {
   return (__atomic_load_n(r->sq_flags, __ATOMIC_ACQUIRE) & (UR_SQ_TASKRUN | UR_SQ_CQ_OVERFLOW)) != 0;
+}
+
+/* Whether servicing the ring could do anything: completions to reap, work
+ * the kernel flagged (every ring has TASKRUN_FLAG, so deferred task work
+ * shows here), or submissions and marked sends to hand over. A ring with none
+ * would reap nothing, flush nothing and enter nothing in `ur_service`. */
+static int ur_has_work(const struct ur_ring *r) {
+  return r->to_submit || r->nmarked || ur_flagged(r) || *r->cq_head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
 }
 
 /* The longest sleep on a set: the kernel's eventfd signal can be lost
@@ -1548,7 +1618,8 @@ int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nis
 again:
   ur_catch_up(s);
   int n = 0;
-  for (int ri = 0; ri < s->nrings && n < cap; ri++) n += ur_service(s, ri, ev + n, cap - n);
+  for (int ri = 0; ri < s->nrings && n < cap; ri++)
+    if (ur_has_work(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
   ur_submit_queued(s);
   s->events_seen += (uint64_t)n;
   if (n > 0) return n;
@@ -1844,7 +1915,16 @@ int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot) {
   ur_drop_sends(s, r, (uint32_t)slot);
   r->sl[slot].st = (((ST_GEN(st) + 1) & GEN_MASK) << 8) | (st & ST_MARKED);
   r->live--;
+  r->pool_cap = ur_pool_cap(r);
   s->stats.live--;
+  /* A close lowers the cap by at most one: free what the list holds past it. */
+  while (r->npool > r->pool_cap) {
+    struct ur_send *q = r->pool;
+    r->pool = q->next;
+    r->npool--;
+    s->stats.pool_cached--;
+    free(q);
+  }
   ur_top_up(s);
   return 0;
 }

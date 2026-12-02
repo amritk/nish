@@ -232,7 +232,11 @@ takes the Wayland row or the X11 row from it. `wgpuSurfaceConfigure`
 (`webgpu.h:6654`) picks the present mode from the `vsync` option: with
 `vsync` on (the default) `Fifo`, which every surface offers; with it off, `Mailbox` when the
 surface's capabilities list it, else `Immediate` when they list that, else
-`Fifo`. A frame takes `wgpuSurfaceGetCurrentTexture`
+`Fifo`. `nishgfx_surface_present_mode` reports the mode it configured, and
+`runApp` stores it in `App.presentMode` (`GFX_PRESENT_FIFO` 1,
+`GFX_PRESENT_IMMEDIATE` 3, `GFX_PRESENT_MAILBOX` 4; 0 offscreen); the wasm32
+twin leaves it 0, as the browser picks its own. S9's window checks open a
+window under Xvfb on lavapipe with `vsync` on and off and read it. A frame takes `wgpuSurfaceGetCurrentTexture`
 (`webgpu.h:6680`): on `SuccessOptimal` or `SuccessSuboptimal` it draws and
 presents (`wgpuSurfacePresent`, `webgpu.h:6688`); on `Timeout` or `Outdated`
 it reconfigures at the window's new size and skips the frame; on `Lost` it
@@ -260,14 +264,21 @@ export const step = (): void => { /* one fixed step: physics, input */ };
 export const update = (dt: f64): void => { /* once a frame, dt in seconds */ };
 export const draw = (alpha: f64): void => { /* once a frame */ };
 
-export const main = (): void => {
+export const start = (): i32 => {
   const app = new App(draw);
   app.step = step;
   app.update = update;
   app.stepsPerSecond = 60;
-  runApp(app);
+  return runApp(app);
 };
+
+export const main = (): number => start();
 ```
+
+`start` is the entry both targets share: natively `main` calls it, and
+`runApp` runs the loop until the window closes and answers the exit code (77,
+`GFX_EXIT_NO_ADAPTER`, when no GPU adapter answers); in the browser a wasm32
+module's loader does not export `main`, so the page calls `start` itself.
 
 **Natively** the hooks are function references
 ([LANGUAGE.md](LANGUAGE.md#function-references), WP51 S1/S2), held in the
@@ -312,6 +323,21 @@ in module storage, where the page reads them from the module's `layout`,
 and returns. That is why the hooks must be exported: S8's
 `nish/page/gfx` (`runtime/page-gfx.mjs`) refuses to start a module with no `draw` export.
 
+**Drawing** is one instanced draw a texture. `SpriteBatch` (`std/gfx/sprite.ts`)
+collects a frame's sprites; `end()` stable-sorts them by texture and writes
+one 64-byte record a sprite (16 `f32`: world position, turn and texture;
+its rectangle about its origin; its rectangle of the texture; its tint) into `GFX_INSTANCES`, with a run list of
+`(texture, firstInstance, count)`. The runner owns one `perInstance()`
+pipeline and an instance ring of `framesInFlight` parts, writes the frame's
+part with one `queue_write`, and issues `drawFrom(6, count, 0, firstInstance)`
+a run, so `firstInstance` is the run's offset in the part. `Camera2D` is a
+uniform of 8 floats at binding 3 (position, zoom, rotation, the view's
+size), not a transform applied to each record. `nish/page/gfx` reads the same
+records from the module's memory and draws them with the same layout, one
+`pass.draw(6, n, 0, first)` a run; `nish/gfx/framebuffer`'s pixels are a
+record naming texture 256, a quad over the whole window, kept as the last
+record of each part and drawn first, under the sprites.
+
 `nish/page/game` is left as it is. A `nish/page/game` game exports
 `init(seed)`, `step(nowMs)` and `draw(alpha, frameMs)`
 ([browser-games.md](guide/using-nish/browser-games.md#the-three-exports));
@@ -319,10 +345,46 @@ and returns. That is why the hooks must be exported: S8's
 
 | `nish/page/game` | `nish/page/gfx` |
 | --- | --- |
-| `init(seed)` once | `main()` once, after the adapter and device are awaited; a seed is the program's own (`nish/random`'s `Rng`) |
+| `init(seed)` once | `start()` once, after the adapter and device are awaited; a seed is the program's own (`nish/random`'s `Rng`) |
 | `step(nowMs)` per fixed step | `step()`: the step's time is its count times the interval, so it is not passed |
 | — | `update(dt)` once per frame, `dt` the clamped frame time in seconds |
 | `draw(alpha, frameMs)` per frame | `draw(alpha)`; the frame time is `update`'s `dt` |
+
+### Waiting for events
+
+A game that only moves when its player does sets
+`app.mode = GFX_RUN_WAIT_EVENTS` (from `nish/gfx/clock`) before it returns
+from `start()`. The issue's spec named a `RunMode` enum; the API is that
+number on `GfxApp.mode`, with `GFX_RUN_CONTINUOUS` the default: both runners
+read the app's settings from `GFX_APP`'s numbered slots, and the mode is one
+more slot (`GFX_APP_MODE`).
+
+- **What wakes it.** Natively the runner sleeps in `nishgfx_events_wait`
+  (`SDL_WaitEventTimeout` with no timeout) until an event arrives; the page
+  queues no `requestAnimationFrame` callback at all until one does. A game
+  asks for a frame of its own with `requestRedraw()`, which sets a word in
+  `GFX_APP` the runner reads after the frame.
+- **Coalescing.** Any number of asks (events, `requestRedraw()` calls)
+  before a frame are one frame: three key presses in a wait draw one frame,
+  not three. A `requestRedraw()` from `draw` asks for exactly one more frame,
+  so a chain of them keeps the loop running and stopping the chain stops it.
+- **The wake reset.** The first frame after a wait is a first frame:
+  `FrameClock.wake` clears the clock's start and its accumulator, so the frame
+  runs no `step` and counts no time. An hour's sleep is not an hour of steps
+  to catch up, and a frame an event woke runs `update` and `draw` but no
+  `step`. A waiting game reacts to its input in `update`; one that wants its
+  fixed steps to run keeps the clock going with a `requestRedraw()` chain.
+
+The checks, all in `tests/gfx/checks/game.js`: "gfx: nish/gfx/clock and
+nish/page/gfx's clock agree that wait-events mode draws its first frame,
+waits 3 turns, draws one frame for 3 asks with no step after an hour, then
+waits", "gfx: nish/page/gfx's
+createGfxLoop under GFX_RUN_WAIT_EVENTS queues no callback while nothing
+asks: no idle frames", "... draws one frame for three asks", "... runs no
+step on the frame after an hour's wait: no burst" and "... draws one more
+frame for a requestRedraw from draw, then stops", and "gfx: runApp under
+GFX_RUN_WAIT_EVENTS offscreen draws one frame, waits out the other 4 turns,
+and runs no step" for the native runner.
 
 ## 5. The web transport
 
@@ -483,7 +545,25 @@ target is allocated at the largest scale of the surface's size and drawn
 through a viewport, so changing `s` allocates nothing; only a resize
 allocates it again.
 
-- **Input.** GPU time per frame where the adapter has
+- **Input, as S9 ships it: CPU time only.** The controller reads
+  `frameCpuMs`, the loop thread's time from the turn's start through
+  `update`, `draw` and the sprite upload, up to recording the frame's
+  commands; the GPU's time and the wait for the next surface image are not
+  in it. The GPU timestamps below are deferred. What that costs: a frame the
+  GPU is slow to draw while the CPU is quick, a fill-bound scene, is a frame
+  the CPU timer cannot see, so the scale holds and the game misses its
+  refresh where the timestamps would have lowered it. `dynamicResolution` is
+  off by default, so no game pays for this without asking. The design it
+  defers:
+- **Target, as S9 ships it.** Natively, `runApp` reads the display's
+  rate (`nishgfx_display_refresh_millihz`) when the loop starts and again
+  on `NISHGFX_EVENT_DISPLAY_CHANGED`, SDL's
+  `SDL_EVENT_WINDOW_DISPLAY_CHANGED`, sets `App.refreshHz` and hands it to
+  the controller, which budgets against 60 Hz while it reads 0. The browser
+  twin leaves `refreshHz` at 0: its scale stays 1. No display here reports
+  a rate, so the nonzero path is untested (GFX-13 in
+  `docs/security/gfx.md`).
+- **Input, deferred.** GPU time per frame where the adapter has
   `WGPUFeatureName_TimestampQuery` (`webgpu.h:650`; `"timestamp-query"` in
   the browser): a pair of timestamp writes at the scene pass's start and end,
   resolved into a buffer (`wgpuCommandEncoderResolveQuerySet`,
@@ -509,6 +589,12 @@ Those constants are this note's choices, not measurements. S9's test feeds
 the controller synthetic frame times (a load step up, then down) and asserts
 that `s` converges inside its bounds and changes at most once per hold.
 
+The wasm32 twin keeps `dynamicResolution` and its bounds as fields it never
+reads and holds `scale` at 1: the page draws at the canvas's size. That was
+the cheaper option against carrying an offscreen target and its upscale pass
+through the command transport (§5), and S9's checks pin that the twin reads
+none of the fields.
+
 ## 7. The budgets S9 pins
 
 `bench/gfx-sprites` (S9) draws 10,000 sprites through `SpriteBatch`:
@@ -527,6 +613,52 @@ It pins two numbers, each a failing check:
   error message buffer, the scale target) is made before the first frame;
   the scale target is made again only on a resize, never in a steady-state
   frame.
+
+**What S9 measured.** The counter is the arena's mark (`Arena.mark`), read at
+the start of each `draw`: the bench reports the bytes a frame leaves behind
+from frame 1 to the last. To reach zero, a frame no longer builds an array of
+sprites: `SpriteBatch.end` writes each instance straight into the shim's
+staging buffer through `GfxNative`'s methods, and a frame's error message
+lands in a buffer of `GFX_MESSAGE_BYTES` (256) made once. The figures, on a
+4-core container under lavapipe, three runs of 1,000 frames:
+
+| Bound | Pinned | Measured | Margin |
+| --- | --- | --- | --- |
+| `frameCpuMs` median, 10,000 sprites | at most 1 ms | 0.398, 0.437, 0.466 ms (p90 at most 0.598 ms) | about 2x |
+| Arena bytes a frame leaves | 0 | 0 | none: any byte fails |
+| Sprites dropped | 0 | 0 | none |
+
+The CI `gfx (macos-latest, Metal)` job runs the same bench on GitHub's 3-core
+macOS VM, whose Metal is paravirtualized. One run measured a median of
+1.44 ms with a p90 of 3.05 ms, so there `tests/gfx/checks/bench.js` pins the
+median at 4 ms (about 2.8x). That figure is a single run on GitHub's
+paravirtualized Metal and is not a claim about any Mac's hardware. The 1 ms
+bound holds under lavapipe. On real hardware it is the owner's run in
+`docs/BENCHMARKS.md`.
+
+The cap on a frame's sprites rose from 4,096 to `GFX_MAX_SPRITES` 16,384 so
+that 10,000 fit. The cost is staging memory: each part of the instance
+buffer holds 16,385 records of 64 bytes, 1,048,640 bytes, and three parts
+are in flight, 3,145,920 bytes in all.
+
+`bench/gfx-idle` (S9) pins what a `GFX_RUN_WAIT_EVENTS` app costs at rest and
+how fast it answers, for WP92 S4 to read. `tests/gfx/idle-x11.c` drives it
+under Xvfb: it reads the app's CPU time from `/proc/<pid>/stat` over 10 idle
+seconds, then presses space and times, from the window's pixels, the press to
+its presented frame and the `requestRedraw()` that frame makes to the next
+presented one.
+
+| Bound | Pinned | Measured, three runs | Margin |
+| --- | --- | --- | --- |
+| CPU over 10 idle seconds | at most 100 ms | 0 ms (counted in 10 ms ticks) | 10 ticks |
+| Input to presented frame | at most 100 ms | 2.14 to 2.34 ms | about 40x |
+| `requestRedraw()` to presented frame | at most 100 ms | 0.57 to 1.15 ms | about 85x |
+| Frames drawn for one press | at most 8 | 3 | 5 |
+
+The idle budgets are loose on purpose: Xvfb and lavapipe on a shared runner
+are noisy, and the failure each one guards against is large. A loop that
+polls instead of waiting spent 9,850 ms of CPU over the 10 seconds when the
+wait's timeout was set to 0. The checks are Linux only (X11, Xvfb, `/proc`).
 
 ## 8. Capabilities and the security scope
 
@@ -599,6 +731,161 @@ Open questions:
 - `nish:` builtin modules have no twin lookup; their source is the
   compiler's.
 
+## 11. The demo harness (S12)
+
+Every demo under `examples/gfx/` runs on `examples/gfx/demos/harness.ts`,
+which owns the flags, the frame timing and the one line `--bench` prints, and
+`examples/gfx/demos/hud.ts`, the overlay F1 shows. `examples/gfx/demos/sprites.ts`,
+the sprites game's native entry, is the first on it; `examples/gfx/sprites.ts`
+stays the page module, because a wasm32 build has no argv or stdout for the
+harness.
+
+- **Default.** Borderless fullscreen at the display's size, vsync off. The
+  present mode the surface gave is reported, never assumed: `framePresentMode`
+  reads it back after configure.
+- **Flags.** `--bench SECONDS`, `--vsync`, `--windowed`, `--offscreen`,
+  `--size WxH`, `--time T`, `--frames N`, `--hud`, `--style NAME`,
+  `--cycle N`
+  ([the guide's table](guide/using-nish/gfx-games.md#measuring-a-demo)).
+- **The ring.** The last 4,096 frame times and each frame's `frameCpuMs`, in
+  module storage allocated before the first frame: a hook reaches no object
+  made outside it. The first two draws are left out: the first has no frame
+  before it, and the second times the first frame, which holds the
+  pipelines' and the textures' first use. A run of N frames has N - 2. The times are `frameTimeMs`, which `runFrame`
+  (and the page's loop on `wasm32`, where `monotonicNanos` is refused) sets
+  from the loop's own clock: 0 on the first frame, and unclamped, so a stall
+  past the steps' 250 ms limit reads as itself.
+- **The line.** One JSON object of 17 fields: `demo`, `adapter`,
+  `presentMode`, `width`, `height`, `displayHz`, `frames`, `fpsMedian`,
+  `fpsLow1`, `frameP99Ms`, `cpuMsMedian`, `gpuMsMedian`, `style`,
+  `chainGpuMs`, `scale`, `allocsPerFrame`, `drawArenaBytes`. `style` is the
+  style chain the run ended on, `none` in a demo that declares no chain;
+  `chainGpuMs` is `null`, since the chain's passes are not timed on the GPU. `fpsLow1` is 1000 over the mean of the slowest 1% (at
+  least one frame), `frameP99Ms` the 99th percentile by nearest rank.
+  `gpuMsMedian` is `null`: no timestamp query is read back.
+  `allocsPerFrame` is the arena bytes a frame leaves behind: the growth of
+  `Arena.mark` at `demoFrame` from the second draw to the last, over the
+  draws between, the figure `bench/gfx-sprites` pins as its arena per
+  frame. It is 0, and `tests/gfx/checks/harness.js` checks that it is.
+  `drawArenaBytes` is the arena bytes a timed draw holds while it runs:
+  the mark at `demoFrameEnd`, which a demo calls last in `draw`, less the
+  mark at `demoFrame`, read before the draw's scope frees them. It is 536
+  for `sprites.ts` with the HUD shown, the ceiling the same file pins.
+- **Bad flags.** A missing value and one out of range (a flag, an empty
+  string or NaN in its place reads as not a number, and an infinity is past
+  every range; `--bench`
+  or `--time` outside 0 to 86400 seconds, `--frames` not a whole 0 to
+  2147483647, a `--size` side not a whole 1 to 16384, a `--style` not one of
+  the six names, a `--cycle` not a whole 0 to 2147483647) answer a line on stderr from
+  `demoArgs`, and the demo exits 2 before it opens the GPU.
+- **Ending a run.** `--bench` ends a run with `stopApp`, which `runApp`'s loop
+  reads after the turn's present. The wasm32 twin's `stopApp` does nothing:
+  the browser's loop is the page's, so `--bench` ends a run only natively.
+- **What the shim adds.** `nishgfx_adapter_name` copies the adapter's device
+  name (its description when the name is empty) into a caller's buffer, at
+  most `cap - 1` bytes and a NUL, and answers -1 with nothing written for a
+  null adapter, a null buffer or a cap of 0. `std/gfx` reads it once into
+  module storage, so `adapterName(out)` copies at most `out.length` bytes
+  from Nish. `frameScale`, `framePresentMode` and `frameRefreshHz` read what
+  the loop already held; the wasm32 twin answers 1, 0 and 0, and
+  `adapterName` 0. `frameTimeMs` is the one getter both targets answer from
+  the loop.
+- **The checks.** `tests/gfx/checks/harness.js`: the statistics over
+  synthetic times (`tests/gfx/harness-stats.ts`), the shim's bounds in C
+  (`tests/gfx/harness-adapter.c`), the bench line field by field from an
+  offscreen run of 600 frames with the HUD shown, `--size`, and
+  `--bench 1` with no frame limit, which only `stopApp` ends.
+
+## 12. Render passes (S12b)
+
+`std/gfx/pass.ts` lets a `runApp` game draw its own WGSL into the scene and
+chain post passes into the surface. Every target, pipeline and bind group is
+made before the first frame; a frame writes only fixed tables, and allocates
+nothing.
+
+- **The hooks.** `App.setup` runs once after the GPU opens and declares the
+  targets (`gfxTarget`, `gfxTargetScaled`) and shaders (`gfxShader`);
+  `App.scene` and `App.post` record a frame's passes.
+- **The frame.** `update` and `draw`; the scene hook; the sprites into the
+  scene, kept when the scene hook recorded a pass into `GFX_TARGET_SCENE`
+  and cleared when it did not (a scene hook that draws only into its own
+  targets leaves the sprites a cleared scene); the post
+  hook and `gfxPassPresent` (the scene unless it names another target); the
+  upscale of the presented target to the surface; the overlay last, at the
+  surface's size and unstyled.
+- **The bindings.** One group 0 for every shader: 0 a linear sampler, 1 to 3
+  the targets `gfxBind` names, 4 a 64-byte uniform block read at a dynamic
+  offset (64 slots of 256 bytes, one per draw), 5 a nearest
+  sampler. Entries `vs` and `fs`, no vertex buffer.
+- **The capacities.** 8 targets, 16 shaders and 65,536 bytes of WGSL, 256
+  records and 64 draws a frame, 65,536 vertices a draw, a side of 1 to
+  16,384 (`GFX_MAX_*`).
+- **The refusals.** A declaration past a capacity, a side of 0, a divisor of
+  0 or an empty shader answers -1. A draw with no pass open, of a dead
+  shader, of a shader whose format is not its target's, of 0 or too many
+  vertices, or sampling its own target, a bind outside 1 to 3, and a frame
+  past a cap answer false and mark the frame not ready. A frame that is not
+  ready draws none of its passes: the sprites go into a cleared scene and
+  the scene is presented.
+- **The replay.** Natively, `std/gfx` replays the records through `std/gpu`
+  after re-checking them (`gfxPassesDrawable`); on a page,
+  `runtime/page-gfx.mjs` replays the same records on WebGPU and refuses the
+  same frames (`passesDrawable`).
+- **The viewport.** Under dynamic resolution the frame draws only the top
+  left `gfxPassScale()` of each side of the scene and of a scaled target, so
+  a pass into either draws through a viewport over that part, and the texels
+  past it keep their clear or an earlier frame's draw. A pass into a fixed
+  target draws all of it. A shader that samples a scaled target clamps its
+  coordinates to that part (`docs/guide/using-nish/gfx-games.md`). The page
+  draws at a scale of 1, so its viewport is the whole target.
+- **What the shim adds.** `nishgfx_pipeline_desc_pass_layout` gives a
+  pipeline the shared layout, `nishgfx_bind_group_new_pass` makes the
+  group, `nishgfx_pass_set_bind_group_offset` sets it at a dynamic offset,
+  and `nishgfx_pass_set_viewport` sets the pass's viewport. `nish-gfx.c`'s
+  `.text` at -O2 (clang 18, x86-64) goes from 16,922 to 18,250 bytes
+  (+1,328); the shim has no ceiling in `tests/runtime-budgets.js`.
+- **The checks.** `tests/gfx/checks/passes.js`: each refusal, a 16 by 9 grid
+  of the presented frame matched natively under lavapipe and in Chromium
+  (`tests/gfx/grids/`), and 600 frames natively that leave the arena as they
+  found it after the first. `tests/gfx/passes-scale.ts`, at a forced scale
+  of 0.5, checks the viewport, the per-draw uniform offset and
+  `gfxShaderError`'s answer for an id out of range. A resize is
+  checked by no case (GFX-15 in `docs/security/gfx.md`).
+
+## 13. The demo style chains (S13)
+
+`examples/gfx/demos/styles.ts` draws `examples/gfx/demos/test-scene.ts`, a
+fixed scene of flat shapes over a gradient, into the scene target, and
+restyles it through a chain of `std/gfx/pass.ts` passes into the surface.
+Its six styles, each original WGSL:
+
+| Style | Chain |
+| --- | --- |
+| `none` | The scene presented as drawn. |
+| `neon` | A threshold into a half-size target, a bloom blurred down to an eighth and back up, added to the scene with a chromatic fringe and film grain. |
+| `ink` | Four bands of light on paper noise, then dark outlines where the scene's colour jumps between neighbouring pixels (the scene writes no depth). |
+| `pixel` | A quarter-size image in a 16-colour palette under a 4 by 4 Bayer dither, drawn back up with a nearest sampler. |
+| `riso` | Three spot inks, pink, teal and yellow, each a halftone screen at its own angle, printed a little out of register on paper. |
+| `crt` | Barrel curvature, scanlines, an aperture mask and the half-size target as a phosphor glow. |
+
+- **Targets.** Two surface-size targets the chains ping-pong through and
+  five scaled ones (a half, a quarter, an eighth and the bloom's two
+  up-sampled levels), all made in `App.setup`,
+  before the first frame. A switch writes the style's index in module
+  storage and allocates nothing that outlives its draw.
+- **Switching.** `--style NAME` starts on a style, Tab moves to the next,
+  and `--cycle N` moves to the next every `N` draws, for a run with no
+  input. The HUD names the style, and the `--bench` line reports the one
+  the run ended on.
+- **The checks.** `tests/gfx/checks/styles.js`: each style at 320x180 and
+  `--time 2`, read back as a 16 by 9 grid of cell means and matched within
+  3 a channel against `tests/gfx/grids/styles-<name>.txt`; a build with
+  one pass of each chain changed, which must miss every golden; and 600
+  frames of `--cycle 50` with the HUD shown, which must leave no arena
+  bytes behind and hold at most 48 arena bytes a draw (the figure on lavapipe
+  and Metal, with or without switching), against a build whose switch keeps a string
+  in the frame, which must hold more.
+
 ## Stages
 
 | Stage | What |
@@ -611,5 +898,9 @@ Open questions:
 | S6 | `<name>.wasm32.ts` variants through the `nish-wasm32` export condition. |
 | S7 | `runtime/page-gpu.mjs`, `nish/page/gpu`: WebGPU objects in `HostTable`s, one import per call (§5). |
 | S8 | `std/gfx`: `runApp`, input, `SpriteBatch`, the framebuffer. |
-| S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites` and its budgets. |
+| S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites`, `bench/gfx-idle` and their budgets. |
 | S10 | Windows, on WP79. |
+| S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts` natively and `examples/gfx/compute-page.ts` on a page, both running `examples/gfx/saxpy.ts`. |
+| S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
+| S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
+| S13 | `examples/gfx/demos/styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |

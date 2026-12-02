@@ -164,7 +164,7 @@ const tampering = (t: Suite): void => {
   t.ok("a flipped bit in the tag: refused", !tlsTicketOpen(key, info, flipped(ticket, last), START, out));
   t.eqI32("and after a tag that does not verify, the state's PSK array reads zero", held(out.psk, 48), toI32(0));
   const unknown: u8[] = new Array<u8>(toI32(ticket.length));
-  crypto.getRandomValues(unknown);
+  crypto.getRandomValues(unknown).expect("no entropy");
   t.ok("a ticket of random bytes, under an unknown key id: refused", !tlsTicketOpen(key, info, unknown, START, out));
   t.ok("a ticket cut short: refused", !tlsTicketOpen(key, info, range(ticket, 0, last), START, out));
 

@@ -397,7 +397,7 @@ class Driver {
       }
       if (pool.wanted() === 0) {
         const nonce = new Array<u8>(18)
-        if (!crypto.tryGetRandomValues(nonce)) {
+        if (crypto.getRandomValues(nonce).isErr()) {
           console.log("connect failed: the operating system gave no randomness for the SCRAM nonce")
           return false
         }

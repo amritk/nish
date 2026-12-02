@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: fbf819d886e07e0568105b4aab814aa02a4549727b57fbbf941b59e047642a45
+// vector-contract-sha256: 1c9e8355552f1b73ebb934470b8652e28681a991ddbdb44f68e1f9f0479a6b0d
 
 import { Suite } from "nish/testing";
 import { pbkdf2HmacSha256 } from "nish/crypto/hmac";
@@ -35,21 +35,24 @@ const hexOrNull = (bytes: u8[] | null): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -57,12 +60,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -90,7 +94,9 @@ const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   }
   const out: u8[] = [];
   for (let i: i32 = lo; i < hi; i += 1) {
-    out.push(b[i]);
+    if (i >= 0 && i < b.length) {
+      out.push(b[i]);
+    }
   }
   return out;
 };
@@ -242,12 +248,17 @@ const clause_P_PREFIX = (t: Suite): boolean => {
   const table_n: i32[] = [1, 1, 2, 3, 1, 1, 2, 1, 2, 1, 2, 3, 1, 2, 1, 3, 2, 2, 3, 2, 3, 1, 1, 3, 2, 3, 2, 2, 3, 1, 1, 2];
   const table_a: i32[] = [15, 24, 11, 29, 26, 12, 1, 35, 9, 39, 14, 7, 1, 2, 39, 40, 39, 38, 1, 16, 31, 32, 37, 28, 17, 11, 15, 17, 24, 15, 30, 37];
   const table_b: i32[] = [16, 20, 13, 5, 31, 5, 36, 23, 6, 16, 30, 33, 32, 1, 29, 2, 0, 1, 39, 40, 33, 6, 11, 10, 27, 12, 34, 2, 0, 2, 20, 30];
-  for (let i: i32 = 0; i < 32; i += 1) {
-    const v_pw: u8[] = unhex(table_pw[i]);
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_n: i32 = table_n[i];
-    const v_a: i32 = table_a[i];
-    const v_b: i32 = table_b[i];
+  for (let i: i32 = 0; i < 32 && i < table_pw.length && i < table_salt.length && i < table_n.length && i < table_a.length && i < table_b.length; i += 1) {
+    const r_pw: string = table_pw[i];
+    const r_salt: string = table_salt[i];
+    const r_n: i32 = table_n[i];
+    const r_a: i32 = table_a[i];
+    const r_b: i32 = table_b[i];
+    const v_pw: u8[] = unhex(r_pw);
+    const v_salt: u8[] = unhex(r_salt);
+    const v_n: i32 = r_n;
+    const v_a: i32 = r_a;
+    const v_b: i32 = r_b;
     const u: Unwrap = new Unwrap();
     const v_k: u8[] | null = plain_pbkdf2HmacSha256(v_pw, v_salt, v_n, wrappingAdd(v_a, v_b));
     const holds: boolean = (!isNullBytes(v_k) && (toI32(u.get(v_k).length) === wrappingAdd(v_a, v_b)) && bytesEq(u.get(plain_pbkdf2HmacSha256(v_pw, v_salt, v_n, v_a)), sliceBytes(u.get(v_k), 0, v_a)));
@@ -372,11 +383,15 @@ const clause_P_REFUSE = (t: Suite): boolean => {
   ];
   const table_n: i32[] = [1, 0, 1, 2, 1, 0, -2, -1, -1, -1, -2, 0, -2, 0, -2, -2, -1, 1, 2, 2, -2, 2, 2, 0, -1, 0, 1, -2, 0, -2, 2, 1, 1, 2, 1, 1, 2, -2, -2, 0, 1, 2, -2, -1, 2, 1, 1, 1];
   const table_len: i32[] = [2, -2, 0, -1, 0, 1, 2, 2, 1, -1, 2, 2, 0, -2, 0, -2, 0, -1, 2, -2, -1, 1, 2, 0, -2, -2, 2, 0, 1, 1, 0, -1, -1, -1, -1, 0, 2, 2, 0, -1, 0, -2, -1, 0, 0, 0, 1, 2];
-  for (let i: i32 = 0; i < 48; i += 1) {
-    const v_pw: u8[] = unhex(table_pw[i]);
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_n: i32 = table_n[i];
-    const v_len: i32 = table_len[i];
+  for (let i: i32 = 0; i < 48 && i < table_pw.length && i < table_salt.length && i < table_n.length && i < table_len.length; i += 1) {
+    const r_pw: string = table_pw[i];
+    const r_salt: string = table_salt[i];
+    const r_n: i32 = table_n[i];
+    const r_len: i32 = table_len[i];
+    const v_pw: u8[] = unhex(r_pw);
+    const v_salt: u8[] = unhex(r_salt);
+    const v_n: i32 = r_n;
+    const v_len: i32 = r_len;
     const holds: boolean = ((!((v_n < 1) || (v_len < 1)) || isNullBytes(plain_pbkdf2HmacSha256(v_pw, v_salt, v_n, v_len))) && (!((v_n >= 1) && (v_len >= 1)) || !isNullBytes(plain_pbkdf2HmacSha256(v_pw, v_salt, v_n, v_len))));
     if (!holds) {
       return t.fail("[P-REFUSE] a count or a length below 1 is null (R-REFUSE)", `sample ${i + 1} of 48 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, n = ${v_n}, len = ${v_len}): the assertion is false`);
@@ -393,7 +408,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_PREFIX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_REFUSE(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

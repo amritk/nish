@@ -182,7 +182,7 @@ export class CheckContext {
   /**
    * The build is for wasm: `--target wasm32…` or `--profile wasi`, the test
    * `src/visibility.ts` makes. The WP34 N3 host builtins (`Date.now`,
-   * `crypto.getRandomValues` and its twin, `statMtimeSync`, `signalFd`, `readSignal`) read
+   * `crypto.getRandomValues`, `statMtimeSync`, `signalFd`, `readSignal`) read
    * it to refuse themselves there, since `runtime-host.c` is empty on that
    * target; set by the driver after construction, and false everywhere else.
    */
@@ -214,6 +214,12 @@ export class CheckContext {
    * function` is refused. Set with `wasm`, and false everywhere else.
    */
   pageModule: boolean
+  /**
+   * The module as a failure's `location` names it (WP67): a library module by
+   * its package-relative name (`std/failure.ts`), any other by its path from
+   * the root package's directory, so the string names no machine.
+   */
+  sitePath: string
   /**
    * `--deterministic` (WP50 §9): every transcendental and float `%` is
    * `std/math.ts`'s, as on a page module, and a NaN's bits are the quiet one.
@@ -452,6 +458,7 @@ export class CheckContext {
     this.compactNames = new StringSet()
     this.wasmFreestanding = false
     this.pageModule = false
+    this.sitePath = ""
     this.deterministic = false
     this.compat = false
     this.compatFeatures = []

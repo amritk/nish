@@ -90,6 +90,7 @@ import {
   isStringMethodCall,
   isTemplateExpression,
   rangedStoreOf,
+  isTemporalStaticCall,
   receiverIsValue,
   methodReceiver,
   storesInlineElements,
@@ -120,6 +121,7 @@ import {
   isGuardedAccess,
   isLockMethod,
   isRegionEntry,
+  isSizedScope,
   isSpawnEntry,
   isThreadsModule,
   isVoidSpawn,
@@ -178,6 +180,7 @@ import {
   isMapRoute,
   mapIntrinsicOf,
   routeCalleesOf,
+  seedsHashKey,
   valueReaderOf,
   walkMethodsOf,
 } from "./emit-map"
@@ -185,6 +188,7 @@ import { isCollectionStruct } from "./generics"
 import { isSimdAccess, isSimdLoad } from "./simd"
 import {
   builtinPanicKind,
+  builtinTwinKind,
   PANIC_ARRAY_LENGTH,
   PANIC_CALL,
   PANIC_DIVIDE,
@@ -193,6 +197,7 @@ import {
   PANIC_FFI_NUL,
   PANIC_FFI_NULL,
   PANIC_INDEX,
+  PANIC_MAP_SEED,
   PANIC_OVERFLOW,
   PANIC_PARALLEL_LENGTH,
   PANIC_POP,
@@ -200,6 +205,7 @@ import {
   PANIC_REGION,
   PANIC_SLICE,
   PANIC_SPAWN_SLOT,
+  PANIC_THREAD_STACK,
   PANIC_CONTRACT,
   PANIC_FAULT,
   PANIC_WINDOW,
@@ -1311,6 +1317,29 @@ const indexInList = (list: Node, node: Node): i32 => {
 }
 
 /**
+ * Whether a builtin call that writes an argument also hands it back:
+ * `crypto.getRandomValues(p)`'s `Result` holds `p` as its `Ok`, unless the
+ * call is only asked `.isOk()` or `.isErr()`, which read the tag and drop the
+ * `Result`.
+ */
+const keepsWrittenArgument = (unit: AnalysisUnit, table: TypeTable, call: Node): boolean => {
+  if (!table.isResult(unit.program.nodeTypes[call.id])) {
+    return false
+  }
+  const access = unit.parents.parentOf(call)
+  if (access === null || access.kind !== NodeKind.Member || access.children[0] !== call) {
+    return true
+  }
+  const test = unit.parents.parentOf(access)
+  return (
+    test === null ||
+    test.kind !== NodeKind.Call ||
+    test.children[0] !== access ||
+    (access.text !== "isOk" && access.text !== "isErr")
+  )
+}
+
+/**
  * Classify a reference to a parameter by walking up through the transparent
  * wrappers (parentheses, ternary arms, single-hole templates) to the construct
  * that consumes the value. Anything not explicitly harmless escapes.
@@ -1635,12 +1664,13 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
     if (isResultConstructorCall(program, table, owner) || isSpawnCall(program, owner)) {
       return use(USE_ESCAPE)
     }
-    // WP34 N3 and N5: `crypto.getRandomValues(p)` (and its twin
-    // `crypto.tryGetRandomValues(p)`) writes every element of
+    // WP34 N3 and N5: `crypto.getRandomValues(p)` writes every element of
     // `p`, and `netRead(fd, p, off, len)` the range it reads into, and each
     // keeps nothing, as `p.fill(v)` would; without this `p` would be `readonly`.
+    // `crypto.getRandomValues`'s `Result` holds `p` as its `Ok`, so `p` is
+    // kept unless the call's one reader is `.isOk()` or `.isErr()`.
     if (isWrittenArgument(builtinArgumentLetters(program, owner), index)) {
-      return use(USE_WRITE)
+      return use(keepsWrittenArgument(unit, table, owner) ? USE_ESCAPE : USE_WRITE)
     }
     // `uncheckedGet(p, i)` (`nish:unsafe`) is one load of an element of `p`,
     // inline, and the element is a number, so `p` is read and kept by nothing
@@ -2258,7 +2288,9 @@ class FactCollector {
    * method's index, proven by the guard or loop test around the call
    * (`PANIC_INDEX`, #2206). A window contract's check is one more
    * (`PANIC_WINDOW`, #2296), a fault contract's (`PANIC_FAULT`), and a
-   * caller contract's leading tests (`PANIC_CONTRACT`).
+   * caller contract's leading tests (`PANIC_CONTRACT`). Two calls are sites
+   * no caller proves: a sized scope's (`PANIC_THREAD_STACK`) and a seeded
+   * `hashKey` instance's (`PANIC_MAP_SEED`).
    */
   noteCall(node: Node, callee: FunctionSig): void {
     const proven = this.unit.program.nodeProvenIndex[node.id]
@@ -2275,6 +2307,16 @@ class FactCollector {
     }
     if (isAtomicArrayMethod(callee)) {
       this.noteSite(node, PANIC_INDEX, proven, "")
+    }
+    // A sized scope's join exits when a thread cannot have its stack
+    // (`nish_stack_fail`); the call that sizes the scope is the site.
+    if (isSizedScope(callee)) {
+      this.noteSite(node, PANIC_THREAD_STACK, false, "")
+    }
+    // A key the process's secret hashes is seeded before `main`, which exits
+    // when the entropy source fails (`seedHashKey`).
+    if (seedsHashKey(this.table, callee)) {
+      this.noteSite(node, PANIC_MAP_SEED, false, "")
     }
     // A window contract's check (#2296), proven where the window is, and at a
     // forwarding method's own call into its guard, whose callers hold it.
@@ -4015,7 +4057,8 @@ class FactCollector {
     if (
       node.kind === NodeKind.Call &&
       node.children[0].kind === NodeKind.Member &&
-      !receiverIsValue(program, node.children[0].children[0])
+      !receiverIsValue(program, node.children[0].children[0]) &&
+      !isTemporalStaticCall(program, node)
     ) {
       const name = dottedName(node.children[0])
       const dotted = builtinCalleesNamed(program, table, this.opts, node, name)
@@ -4028,6 +4071,10 @@ class FactCollector {
       // WP34 N3: the entropy fill writes its argument's elements, which is
       // a write to a shared array unless the array is this function's own.
       this.noteWrittenArguments(node)
+      // Its `Result` is built where `Ok(v)` would build it.
+      if (name === "crypto.getRandomValues" && !this.facts.isStackSite(node)) {
+        this.facts.callees.add("nish_alloc_struct")
+      }
       return
     }
     if (node.kind === NodeKind.Binary && program.nodeTypes[node.children[0].id] === T_STRING) {
@@ -4497,6 +4544,10 @@ class FactCollector {
     if (kind >= 0) {
       const checked = isSimdAccess(name) || kind === PANIC_SLICE
       this.noteSite(call, kind, checked && this.unit.program.nodeProvenIndex[call.id], "")
+      const twin = builtinTwinKind(kind)
+      if (twin >= 0) {
+        this.noteSite(call, twin, false, "")
+      }
     }
   }
 
@@ -4554,6 +4605,7 @@ class FactCollector {
     if (isExecutorCall(imported)) {
       this.facts.effect = EFFECT_WRITE
       this.facts.willReturn = false
+      this.noteBuiltinSite(node, imported)
       return
     }
     this.noteBuiltinSite(node, imported.length > 0 ? imported : node.children[0].text)

@@ -1542,8 +1542,9 @@ export class HttpServer {
    * `quic.maxStreamsBidi` requests and a quarter of `limits.requests`; a
    * stream past that is rejected with H3_REQUEST_REJECTED. Panics on a second
    * HTTP/3 listener, a `maxFieldSectionSize` past `limits.maxHead`,
-   * `webtransportSessions` above 0, or a `slots` or timeout `openHttp3Server`
-   * refuses (slots 1 to 65536, timeouts at least 1). Serve it with `waitSigned`.
+   * `webtransportSessions` above 0, or a `slots`, timeout or configuration
+   * `openHttp3Server` refuses (slots 1 to 65536, timeouts at least 1, and the
+   * rules each connection checks, `http3ConfigFault`). Serve it with `waitSigned`.
    * @param fd the UDP socket's descriptor, still the program's to close
    * @param quic the QUIC and TLS settings
    * @param config the HTTP/3 caps
@@ -1936,7 +1937,7 @@ export class HttpServer {
    * key buffer zeroed: no handshake may start on what was not drawn.
    */
   private drawHandshake(): boolean {
-    if (crypto.tryGetRandomValues(this.rnd) && crypto.tryGetRandomValues(this.keyBuf)) {
+    if (crypto.getRandomValues(this.rnd).isOk() && crypto.getRandomValues(this.keyBuf).isOk()) {
       return true
     }
     secureZero(this.keyBuf)
@@ -4961,6 +4962,9 @@ export class HttpServer {
     const rx: u8[] = this.h3Rx
     let count: i32 = 0
     for (let burst: i32 = 0; burst < H3_SERVER_RECEIVE_BURST; burst++) {
+      if (toI32(rx.length) < HTTP_SERVER_UDP_SIZE) {
+        return count // never taken: `h3Rx` is empty or `HTTP_SERVER_UDP_SIZE` long
+      }
       const n: i32 = udpRecvFrom(
         this.h3Fd,
         rx,

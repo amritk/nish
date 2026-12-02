@@ -198,6 +198,26 @@ interface ResultMethods<T, E> {
    * @returns the success payload.
    */
   expect(message: string): T;
+  /**
+   * The same `Result` on its success arm, and on its failure arm a new
+   * `Failure` with `code` and `message` whose cause is the error: the original
+   * is kept, not replaced. `E` is `Error`, a class that implements it, a
+   * `Failure`, a `string` or a string enum; a string or an enum error becomes
+   * a `new Error` link whose message is its text. Capability: none.
+   *
+   * @param code the new head's code, a member of a string enum or a `string`.
+   * @param message the new head's message.
+   * @returns the value, or a `Failure` that wraps the error.
+   */
+  context<C>(code: C, message: string): Result<T, Failure<C>>;
+  /**
+   * `context(FailureCode.Internal, message)`: the new head's code is
+   * `FailureCode.Internal`. Capability: none.
+   *
+   * @param message the new head's message.
+   * @returns the value, or a `Failure` that wraps the error.
+   */
+  context(message: string): Result<T, Failure<FailureCode>>;
 }
 
 /**
@@ -234,6 +254,111 @@ declare function Ok<E>(): Result<void, E>;
  * @returns a `Result` on its failure arm.
  */
 declare function Err<T, E>(error: E): Result<T, E>;
+
+// ---- Failure (docs/LANGUAGE.md -> Result and error handling) ----------------
+//
+// `Error` is lib's own and is not redeclared here: a class that implements it
+// declares its own `cause: Error | null`, which lib's `cause?: unknown`
+// accepts. `nish` holds `Error` as the prefix `name`, `message`, `cause`, and
+// loads these from `nish/failure` when a module names them. `nish` takes
+// `e.wrap` and `e.wrapPublic` on any error, where `tsc` knows them only on a
+// `Failure`: lib's `Error` cannot gain a method every implementer would then
+// have to write, so `Failure.from(e, code, message)` is the spelling both take.
+
+/** The code a bare `Failure` carries: `Failure` is `Failure<FailureCode>`. */
+declare enum FailureCode {
+  /** A failure inside the program, with nothing a caller can act on. */
+  Internal = "INTERNAL",
+}
+
+/** One key and value a `Failure` carries beside its message. */
+declare class FailureField {
+  /** The field's name. */
+  readonly key: string;
+  /** The field's text. */
+  readonly value: string;
+  /**
+   * A field. Capability: none.
+   *
+   * @param key the field's name.
+   * @param value the field's text.
+   */
+  constructor(key: string, value: string);
+}
+
+/**
+ * An error with a code from `C` (a string enum, or `string`), a message, the
+ * error it wraps and the call site that built it. It implements `Error`, so it
+ * widens to one with no copy. Every field is `readonly`: a change is a new
+ * head. `new Failure(...)` is refused; build one with `Failure.internal`,
+ * `Failure.public` or `Failure.from`.
+ */
+declare class Failure<C = FailureCode> implements Error {
+  private constructor();
+  /** `"Failure"`, the class's tag. */
+  readonly name: string;
+  /** What went wrong, in words. */
+  readonly message: string;
+  /** The error this one wraps, or `null` for the first link of a chain. */
+  readonly cause: Error | null;
+  /** The failure's code. */
+  readonly code: C;
+  /** Whether `code` and `message` may be shown to a caller outside the program. */
+  readonly public: boolean;
+  /** The call site that built it, `file:line:col`, a constant string. */
+  readonly location: string;
+  /** The keys and values carried beside the message; empty when built. */
+  readonly context: readonly FailureField[];
+  /** Whether `time` holds a time; `false` when built. */
+  readonly timed: boolean;
+  /** Unix milliseconds, meaningful only where `timed` is `true`. */
+  readonly time: f64;
+  /**
+   * A failure whose message stays inside the program. Capability: none.
+   *
+   * @param code the failure's code.
+   * @param message the failure's message.
+   * @returns a new `Failure` with no cause, `public` false.
+   */
+  static internal<C>(code: C, message: string): Failure<C>;
+  /**
+   * A failure whose code and message a caller may be shown. Capability: none.
+   *
+   * @param code the failure's code.
+   * @param message the failure's message.
+   * @returns a new `Failure` with no cause, `public` true.
+   */
+  static public<C>(code: C, message: string): Failure<C>;
+  /**
+   * A failure that wraps `cause`. A string or a string enum cause becomes a
+   * `new Error` link whose message is its text. Capability: none.
+   *
+   * @param cause the error the new head wraps: an `Error`, a class that
+   * implements it, a `Failure`, a `string` or a string enum member.
+   * @param code the new head's code.
+   * @param message the new head's message.
+   * @returns a new `Failure` whose cause is `cause`, `public` false.
+   */
+  static from<C>(cause: Error | string, code: C, message: string): Failure<C>;
+  /**
+   * A new head over this failure, whose message stays inside the program.
+   * Capability: none.
+   *
+   * @param code the new head's code.
+   * @param message the new head's message.
+   * @returns a new `Failure` whose cause is this one.
+   */
+  wrap<D>(code: D, message: string): Failure<D>;
+  /**
+   * A new head over this failure, whose code and message a caller may be
+   * shown. Capability: none.
+   *
+   * @param code the new head's code.
+   * @param message the new head's message.
+   * @returns a new `Failure` whose cause is this one, `public` true.
+   */
+  wrapPublic<D>(code: D, message: string): Failure<D>;
+}
 
 // ---- Disposable (docs/LANGUAGE.md -> `using a = arena()`) --------------------
 
@@ -1700,13 +1825,16 @@ declare function tcpListen(host: string, port: i32, backlog: i32): i32;
  * the flag is accepted and does nothing. Flag 16 (`NET_LISTEN_RING_WIDE`), with 8, makes each
  * ring hold as many slots as the descriptor limit allows, up to 65,536 rather than 16,384: fewer
  * rings for a busy loop to enter, at about 110 bytes a slot per ring up front.
+ * Flag 32 (`NET_LISTEN_RING_SPREAD`), with 8 and 1, has the rings accept from eight listeners of
+ * the port, each with its own accept queue, so a burst of connections waits in eight queues
+ * rather than overflowing one.
  *
  * @param host the numeric address to bind.
  * @param port the port, 0 for any.
  * @param backlog the kernel's queue of unaccepted connections.
- * @param flags 1, 2, 4, 8 and 16 as above.
+ * @param flags 1, 2, 4, 8, 16 and 32 as above.
  * @returns the listener's descriptor, or a negative errno: -22 for any other bit (a negative
- *   `flags` included), 4 without 1 or 16 without 8, before a socket is made; -95 for flag 4 off Linux; -98
+ *   `flags` included), 4 without 1, 16 without 8 or 32 without 8 and 1, before a socket is made; -95 for flag 4 off Linux; -98
  *   for a port in use; -23 once the process has opened 31 ring listeners, closed or not.
  */
 declare function tcpListenFlags(host: string, port: i32, backlog: i32, flags: i32): i32;
@@ -2312,6 +2440,16 @@ declare const NET_LISTEN_RING: i32;
  */
 declare const NET_LISTEN_RING_WIDE: i32;
 /**
+ * `tcpListenFlags` flag 32, with `NET_LISTEN_RING` and flag 1 (`SO_REUSEPORT`): the listener's
+ * rings accept from eight listening sockets of its port rather than one, the seven others bound
+ * beside it. Each socket has its own accept queue, capped at `net.core.somaxconn` (4,096 by
+ * default), so a burst of connections that one queue could not hold waits in eight; a queue that
+ * is full makes the kernel drop a handshake's last ACK, and that client's first request waits
+ * out retransmits. A socket that cannot be made is done without. Without flags 8 and 1 it is
+ * -22. Inert where rings are refused, and on Darwin. Capability: none.
+ */
+declare const NET_LISTEN_RING_SPREAD: i32;
+/**
  * Whether listeners opened with `NET_LISTEN_RING` accept into rings: 1 when they do, 0 until a
  * listener has found rings or a refusal, or the negative errno the kernel refused rings with (-1
  * when a seccomp filter refuses `io_uring_setup`, -38 for a kernel without it), in which case they
@@ -2511,45 +2649,35 @@ interface DateConstructor {
   now(): number;
 }
 
-/** The system's random source, with its one member and that member's answering twin. */
+/** The system's random source, with its one member. */
 declare var crypto: {
   /**
    * Every byte of `bytes` from the kernel's CSPRNG (`getrandom(2)` on Linux,
    * looping over `EINTR` and short reads; `getentropy(3)` in 256-byte chunks on
    * macOS); at most 65,536 bytes a call. A `u8[]` only, where the Web API takes
    * any integer typed array: the byte is the unit a key or a nonce is written
-   * in, and anything else is refused at compile time (NL2402). A statement,
-   * where the Web API also answers its argument, which the caller already
-   * holds. An empty array is filled with nothing.
+   * in, and anything else is refused at compile time (NL2402). An empty array
+   * is filled with nothing and answers `Ok`.
    *
    * The array is written, so a `readonly u8[]` is refused (and, inside a
-   * `scope()` region, an array a task may read). More than 65,536 bytes is a
-   * panic, `crypto.getRandomValues: <n> bytes asked for, and one call fills at
-   * most 65536`, exit 1. A source that fails is a panic too; nothing weaker is
-   * ever substituted. It is the source for a key. `crypto` has no other member
-   * but its twin `tryGetRandomValues` (NL2403, for example `crypto.randomUUID`). Refused at compile time on
-   * wasm32 and the WASI profile (NL2404). Under Node the prelude fills a plain
-   * `u8[]` too and panics past 65,536 with the same words; without the prelude
-   * it takes only a typed array. Capability: entropy.
+   * `scope()` region, an array a task may read). It never exits: more than
+   * 65,536 bytes answers `Err(22)` (`EINVAL`) having drawn nothing, and a
+   * source that fails answers `Err` with its errno, which may leave a prefix
+   * of `bytes` written. Nothing weaker is ever substituted. It is no panic
+   * site, so code built without `--allow-panics` calls it and turns the `Err`
+   * into its own; like every `Result`, it must be handled. It is the source
+   * for a key. `crypto` has no other member (NL2403, for example
+   * `crypto.randomUUID`). Refused at compile time on wasm32 and the WASI
+   * profile (NL2404). Under Node the prelude fills a plain `u8[]` too and
+   * answers the same `Result`; without the prelude it takes only a typed
+   * array. Capability: entropy.
    *
    * @param bytes the buffer filled.
+   * @returns `Ok(bytes)`, the array it was handed (not a copy) with every byte
+   *   filled, or `Err(errno)`, a positive errno: the source's, or 22 past
+   *   65,536 bytes.
    */
-  getRandomValues(bytes: u8[]): void;
-  /**
-   * `getRandomValues`'s twin for code built without `--allow-panics`: the same
-   * fill from the same source under the same rules (a `u8[]` only, written,
-   * refused on wasm32 and the WASI profile, capability entropy), but where
-   * `getRandomValues` exits it answers `false`: more than 65,536 bytes, or a
-   * source that fails, which may leave a prefix of `bytes` written. Nothing
-   * weaker is ever substituted. An expression, so a caller can turn the
-   * `false` into its own `Result`; it is no panic site. `--emit-ts` writes it
-   * as a length test and the runtime's fill; the Node prelude that runs a
-   * source file as TypeScript does not define it.
-   *
-   * @param bytes the buffer filled.
-   * @returns `true` when every byte of `bytes` was filled, `false` otherwise.
-   */
-  tryGetRandomValues(bytes: u8[]): boolean;
+  getRandomValues(bytes: u8[]): Result<u8[], i32>;
 };
 
 // ---- The builtin modules (`nish:`) ---------------------------------------------
@@ -3271,6 +3399,9 @@ declare module "nish:net" {
    *
    * Flag 16, `NET_LISTEN_RING_WIDE`, with flag 8, makes each ring hold as
    * many slots as `RLIMIT_NOFILE` allows, up to 65,536 rather than 16,384.
+   * Flag 32, `NET_LISTEN_RING_SPREAD`, with flags 8 and 1, accepts from
+   * eight `SO_REUSEPORT` listeners of the port, eight accept queues for a
+   * burst of connections rather than one.
    *
    * @param host A numeric host, as for `tcpListen`.
    * @param port The port.
@@ -3278,8 +3409,8 @@ declare module "nish:net" {
    * @param flags The sum of the flags: `3` is both, `5` and `7` steer, `8`
    *   accepts into rings, `24` into wide ones, and `0` is `tcpListen` exactly.
    * @returns The listener's descriptor or the failure: `-22` for any other
-   *   bit, a negative `flags`, flag 4 without 1, or flag 16 without 8, before
-   *   a socket is made;
+   *   bit, a negative `flags`, flag 4 without 1, flag 16 without 8, or flag
+   *   32 without 8 and 1, before a socket is made;
    *   `-95` for flag 4 off Linux; `-23` once the process has opened 31 ring
    *   listeners, closed or not.
    */
@@ -3738,6 +3869,8 @@ declare module "nish:net" {
   export const NET_LISTEN_RING: i32;
   /** `tcpListenFlags` flag 16, with flag 8: rings of up to 65,536 slots rather than 16,384. */
   export const NET_LISTEN_RING_WIDE: i32;
+  /** `tcpListenFlags` flag 32, with flags 8 and 1: the rings accept from eight `SO_REUSEPORT` listeners of the port. */
+  export const NET_LISTEN_RING_SPREAD: i32;
   /**
    * Whether `NET_LISTEN_RING` listeners accept into rings.
    *
@@ -6548,3 +6681,523 @@ interface Set<T> {
 // the standard `Array<T>` would need a global augmentation that changed the
 // method for every array in the project, including a host's, so this one is
 // left as it is: `tsc` asks for a null check that `nish` does not need.
+
+/**
+ * The global `Temporal`: the subset of TC39's Temporal that this version binds
+ * to `nish/temporal` (docs/LANGUAGE.md -> `Temporal`). `Temporal.PlainDate.from(s)`,
+ * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
+ * `Temporal.PlainDate` are that module's functions and classes, so a program
+ * that names them prints the same lines natively and under Node's own
+ * `Temporal`. The subset is the ISO 8601 calendar with no time zones: each
+ * method takes Temporal's defaults, and an options argument, a property bag or
+ * a string where a `Temporal.Duration` or another value is taken is refused at
+ * compile time with a message naming the spelling the subset has. A value out
+ * of range, or a string `from` cannot parse, panics with a message starting
+ * `RangeError:`, as Temporal throws one.
+ *
+ * `lib.esnext.temporal` declares the whole of `Temporal`; this file is checked
+ * against `lib.es2022`, which has none, so this is the declaration `tsc` reads.
+ * An editor or `tsconfig.json` that also loads an esnext lib with Temporal in
+ * it sees two declarations of `Temporal` that disagree: keep the lib at
+ * `es2022`, as this repository's does, to read Nish's.
+ */
+declare namespace Temporal {
+  /** The current time, read from the wall clock. */
+  namespace Now {
+    /**
+     * The current instant. Capability: `clock`.
+     * @returns The instant the wall clock reads, to the nanosecond it gives.
+     */
+    function instant(): Instant;
+  }
+
+  /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
+  class PlainDate {
+    /**
+     * The date with these ISO fields; one out of range panics. Capability: none.
+     * @param isoYear The year; the date must fall in Temporal's range, -271821-04-19 to +275760-09-13.
+     * @param isoMonth The month, 1 to 12.
+     * @param isoDay The day of the month, 1 to its last day.
+     */
+    constructor(isoYear: i32, isoMonth: i32, isoDay: i32);
+    /**
+     * Parse an ISO 8601 date, `"2024-02-29"`; a string it cannot read panics.
+     * Capability: none.
+     * @param text The date, which may carry a time, an offset and annotations it ignores.
+     * @returns The date it names.
+     */
+    static from(text: string): PlainDate;
+    /**
+     * Order two dates. Capability: none.
+     * @param a The first date.
+     * @param b The second date.
+     * @returns -1, 0 or 1 as `a` is before, equal to or after `b`.
+     */
+    static compare(a: PlainDate, b: PlainDate): i32;
+    /** The year. */
+    readonly year: i32;
+    /** The month, 1 to 12. */
+    readonly month: i32;
+    /** The month as Temporal's code, `"M02"`. */
+    readonly monthCode: string;
+    /** The day of the month. */
+    readonly day: i32;
+    /** The calendar, always `"iso8601"`. */
+    readonly calendarId: string;
+    /** The day of the week, 1 for Monday to 7 for Sunday. */
+    readonly dayOfWeek: i32;
+    /** The day of the year, from 1. */
+    readonly dayOfYear: i32;
+    /** The ISO week of the year, 1 to 53. */
+    readonly weekOfYear: i32;
+    /** The year that ISO week belongs to. */
+    readonly yearOfWeek: i32;
+    /** The days in a week, 7. */
+    readonly daysInWeek: i32;
+    /** The days in this date's month. */
+    readonly daysInMonth: i32;
+    /** The days in this date's year, 365 or 366. */
+    readonly daysInYear: i32;
+    /** The months in a year, 12. */
+    readonly monthsInYear: i32;
+    /** Whether this date's year is a leap year. */
+    readonly inLeapYear: boolean;
+    /**
+     * The date as ISO 8601, `"2024-02-29"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`, which `JSON.stringify` writes. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * Whether two dates are the same day. Capability: none.
+     * @param other The other date.
+     * @returns `true` for the same day.
+     */
+    equals(other: PlainDate): boolean;
+    /**
+     * The date a duration later, constraining a day past a month's end. Capability: none.
+     * @param duration The duration to add.
+     * @returns The later date.
+     */
+    add(duration: Duration): PlainDate;
+    /**
+     * The date a duration earlier. Capability: none.
+     * @param duration The duration to subtract.
+     * @returns The earlier date.
+     */
+    subtract(duration: Duration): PlainDate;
+    /**
+     * The days from this date to `other`. Capability: none.
+     * @param other The later date.
+     * @returns The difference, in days.
+     */
+    until(other: PlainDate): Duration;
+    /**
+     * The days from `other` to this date. Capability: none.
+     * @param other The earlier date.
+     * @returns The difference, in days.
+     */
+    since(other: PlainDate): Duration;
+    /**
+     * This date at a time of day. Capability: none.
+     * @param time The time.
+     * @returns The date-time.
+     */
+    toPlainDateTime(time: PlainTime): PlainDateTime;
+  }
+
+  /** A wall-clock time of day, with no date and no time zone. */
+  class PlainTime {
+    /**
+     * The time with these fields; one out of range panics. Capability: none.
+     * @param hour The hour, 0 to 23.
+     * @param minute The minute, 0 to 59.
+     * @param second The second, 0 to 59.
+     * @param millisecond The millisecond, 0 to 999.
+     * @param microsecond The microsecond, 0 to 999.
+     * @param nanosecond The nanosecond, 0 to 999.
+     */
+    constructor(hour?: i32, minute?: i32, second?: i32, millisecond?: i32, microsecond?: i32, nanosecond?: i32);
+    /**
+     * Parse an ISO 8601 time, `"13:05"`; a string it cannot read panics. Capability: none.
+     * @param text The time, or a date-time whose time it takes.
+     * @returns The time it names.
+     */
+    static from(text: string): PlainTime;
+    /**
+     * Order two times. Capability: none.
+     * @param a The first time.
+     * @param b The second time.
+     * @returns -1, 0 or 1 as `a` is before, equal to or after `b`.
+     */
+    static compare(a: PlainTime, b: PlainTime): i32;
+    /** The hour. */
+    readonly hour: i32;
+    /** The minute. */
+    readonly minute: i32;
+    /** The second. */
+    readonly second: i32;
+    /** The millisecond. */
+    readonly millisecond: i32;
+    /** The microsecond. */
+    readonly microsecond: i32;
+    /** The nanosecond. */
+    readonly nanosecond: i32;
+    /**
+     * The time as ISO 8601, `"13:05:00"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * Whether two times are the same. Capability: none.
+     * @param other The other time.
+     * @returns `true` for the same time.
+     */
+    equals(other: PlainTime): boolean;
+    /**
+     * The time a duration later, wrapping past midnight. Capability: none.
+     * @param duration The duration to add.
+     * @returns The later time.
+     */
+    add(duration: Duration): PlainTime;
+    /**
+     * The time a duration earlier, wrapping past midnight. Capability: none.
+     * @param duration The duration to subtract.
+     * @returns The earlier time.
+     */
+    subtract(duration: Duration): PlainTime;
+    /**
+     * The time from this one to `other`. Capability: none.
+     * @param other The other time.
+     * @returns The difference, in hours and smaller units.
+     */
+    until(other: PlainTime): Duration;
+    /**
+     * The time from `other` to this one. Capability: none.
+     * @param other The other time.
+     * @returns The difference, in hours and smaller units.
+     */
+    since(other: PlainTime): Duration;
+  }
+
+  /** A calendar date and a wall-clock time, with no time zone. */
+  class PlainDateTime {
+    /**
+     * The date-time with these fields; one out of range panics. Capability: none.
+     * @param isoYear The year.
+     * @param isoMonth The month, 1 to 12.
+     * @param isoDay The day of the month.
+     * @param hour The hour, 0 to 23.
+     * @param minute The minute, 0 to 59.
+     * @param second The second, 0 to 59.
+     * @param millisecond The millisecond, 0 to 999.
+     * @param microsecond The microsecond, 0 to 999.
+     * @param nanosecond The nanosecond, 0 to 999.
+     */
+    constructor(
+      isoYear: i32,
+      isoMonth: i32,
+      isoDay: i32,
+      hour?: i32,
+      minute?: i32,
+      second?: i32,
+      millisecond?: i32,
+      microsecond?: i32,
+      nanosecond?: i32
+    );
+    /**
+     * Parse an ISO 8601 date-time, `"2024-02-29T13:05"`; a string it cannot read
+     * panics. Capability: none.
+     * @param text The date-time; a date alone is taken at midnight.
+     * @returns The date-time it names.
+     */
+    static from(text: string): PlainDateTime;
+    /**
+     * Order two date-times. Capability: none.
+     * @param a The first date-time.
+     * @param b The second date-time.
+     * @returns -1, 0 or 1 as `a` is before, equal to or after `b`.
+     */
+    static compare(a: PlainDateTime, b: PlainDateTime): i32;
+    /** The year. */
+    readonly year: i32;
+    /** The month, 1 to 12. */
+    readonly month: i32;
+    /** The month as Temporal's code, `"M02"`. */
+    readonly monthCode: string;
+    /** The day of the month. */
+    readonly day: i32;
+    /** The calendar, always `"iso8601"`. */
+    readonly calendarId: string;
+    /** The day of the week, 1 for Monday to 7 for Sunday. */
+    readonly dayOfWeek: i32;
+    /** The day of the year, from 1. */
+    readonly dayOfYear: i32;
+    /** The ISO week of the year, 1 to 53. */
+    readonly weekOfYear: i32;
+    /** The year that ISO week belongs to. */
+    readonly yearOfWeek: i32;
+    /** The days in a week, 7. */
+    readonly daysInWeek: i32;
+    /** The days in this date's month. */
+    readonly daysInMonth: i32;
+    /** The days in this date's year, 365 or 366. */
+    readonly daysInYear: i32;
+    /** The months in a year, 12. */
+    readonly monthsInYear: i32;
+    /** Whether this date's year is a leap year. */
+    readonly inLeapYear: boolean;
+    /** The hour. */
+    readonly hour: i32;
+    /** The minute. */
+    readonly minute: i32;
+    /** The second. */
+    readonly second: i32;
+    /** The millisecond. */
+    readonly millisecond: i32;
+    /** The microsecond. */
+    readonly microsecond: i32;
+    /** The nanosecond. */
+    readonly nanosecond: i32;
+    /**
+     * The date-time as ISO 8601, `"2024-02-29T13:05:00"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * The date part. Capability: none.
+     * @returns The date.
+     */
+    toPlainDate(): PlainDate;
+    /**
+     * The time part. Capability: none.
+     * @returns The time.
+     */
+    toPlainTime(): PlainTime;
+    /**
+     * The same date at another time. Capability: none.
+     * @param time The time.
+     * @returns The date-time.
+     */
+    withPlainTime(time: PlainTime): PlainDateTime;
+    /**
+     * Whether two date-times are the same. Capability: none.
+     * @param other The other date-time.
+     * @returns `true` for the same date and time.
+     */
+    equals(other: PlainDateTime): boolean;
+    /**
+     * The date-time a duration later. Capability: none.
+     * @param duration The duration to add.
+     * @returns The later date-time.
+     */
+    add(duration: Duration): PlainDateTime;
+    /**
+     * The date-time a duration earlier. Capability: none.
+     * @param duration The duration to subtract.
+     * @returns The earlier date-time.
+     */
+    subtract(duration: Duration): PlainDateTime;
+    /**
+     * The time from this date-time to `other`. Capability: none.
+     * @param other The other date-time.
+     * @returns The difference, in days and smaller units.
+     */
+    until(other: PlainDateTime): Duration;
+    /**
+     * The time from `other` to this date-time. Capability: none.
+     * @param other The other date-time.
+     * @returns The difference, in days and smaller units.
+     */
+    since(other: PlainDateTime): Duration;
+  }
+
+  /** An amount of time in calendar and clock units, all of one sign. */
+  class Duration {
+    /**
+     * The duration with these fields; mixed signs or a field out of range panic.
+     * Capability: none.
+     * @param years The years.
+     * @param months The months.
+     * @param weeks The weeks.
+     * @param days The days.
+     * @param hours The hours.
+     * @param minutes The minutes.
+     * @param seconds The seconds.
+     * @param milliseconds The milliseconds.
+     * @param microseconds The microseconds.
+     * @param nanoseconds The nanoseconds.
+     */
+    constructor(
+      years?: i64,
+      months?: i64,
+      weeks?: i64,
+      days?: i64,
+      hours?: i64,
+      minutes?: i64,
+      seconds?: i64,
+      milliseconds?: i64,
+      microseconds?: i64,
+      nanoseconds?: i64
+    );
+    /**
+     * Parse an ISO 8601 duration, `"P1DT2H"`; a string it cannot read panics.
+     * Capability: none.
+     * @param text The duration.
+     * @returns The duration it names.
+     */
+    static from(text: string): Duration;
+    /**
+     * Order two durations by length; one with calendar units other than days panics.
+     * Capability: none.
+     * @param a The first duration.
+     * @param b The second duration.
+     * @returns -1, 0 or 1 as `a` is shorter than, as long as or longer than `b`.
+     */
+    static compare(a: Duration, b: Duration): i32;
+    /** The years. */
+    readonly years: i64;
+    /** The months. */
+    readonly months: i64;
+    /** The weeks. */
+    readonly weeks: i64;
+    /** The days. */
+    readonly days: i64;
+    /** The hours. */
+    readonly hours: i64;
+    /** The minutes. */
+    readonly minutes: i64;
+    /** The seconds. */
+    readonly seconds: i64;
+    /** The milliseconds. */
+    readonly milliseconds: i64;
+    /** The microseconds. */
+    readonly microseconds: i64;
+    /** The nanoseconds. */
+    readonly nanoseconds: i64;
+    /** -1, 0 or 1: the sign every field shares. */
+    readonly sign: i32;
+    /** Whether every field is zero. */
+    readonly blank: boolean;
+    /**
+     * The duration as ISO 8601, `"P1DT2H"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * The duration with its sign flipped. Capability: none.
+     * @returns The negated duration.
+     */
+    negated(): Duration;
+    /**
+     * The duration made positive. Capability: none.
+     * @returns The absolute duration.
+     */
+    abs(): Duration;
+    /**
+     * The sum of two durations; calendar units other than days panic. Capability: none.
+     * @param other The duration to add.
+     * @returns The sum, balanced up to its largest unit.
+     */
+    add(other: Duration): Duration;
+    /**
+     * The difference of two durations; calendar units other than days panic.
+     * Capability: none.
+     * @param other The duration to subtract.
+     * @returns The difference, balanced up to its largest unit.
+     */
+    subtract(other: Duration): Duration;
+  }
+
+  /** An exact point in time, counted from the Unix epoch in nanoseconds. */
+  class Instant {
+    /**
+     * Temporal's constructor takes a `bigint`, which Nish has no type for, so
+     * `new Temporal.Instant` is refused: write `Temporal.Instant.from` or
+     * `Temporal.Instant.fromEpochMilliseconds`.
+     */
+    private constructor();
+    /**
+     * Parse an ISO 8601 instant, which needs an offset or `Z`; a string it cannot
+     * read panics. Capability: none.
+     * @param text The instant, `"2024-02-29T12:00:00Z"`.
+     * @returns The instant it names.
+     */
+    static from(text: string): Instant;
+    /**
+     * The instant some milliseconds from the epoch; a fraction or a value out of
+     * range panics. Capability: none.
+     * @param epochMilliseconds The milliseconds since 1970-01-01T00:00:00Z.
+     * @returns The instant.
+     */
+    static fromEpochMilliseconds(epochMilliseconds: f64): Instant;
+    /**
+     * Order two instants. Capability: none.
+     * @param a The first instant.
+     * @param b The second instant.
+     * @returns -1, 0 or 1 as `a` is before, equal to or after `b`.
+     */
+    static compare(a: Instant, b: Instant): i32;
+    /** The milliseconds since the epoch, rounded toward negative infinity. */
+    readonly epochMilliseconds: f64;
+    /**
+     * The instant as ISO 8601 in UTC, `"2024-02-29T12:00:00Z"`. Capability: none.
+     * @returns The string.
+     */
+    toString(): string;
+    /**
+     * The same string as `toString`. Capability: none.
+     * @returns The string.
+     */
+    toJSON(): string;
+    /**
+     * Whether two instants are the same. Capability: none.
+     * @param other The other instant.
+     * @returns `true` for the same nanosecond.
+     */
+    equals(other: Instant): boolean;
+    /**
+     * The instant a duration later; days or a larger unit panic. Capability: none.
+     * @param duration The duration to add, in hours and smaller units.
+     * @returns The later instant.
+     */
+    add(duration: Duration): Instant;
+    /**
+     * The instant a duration earlier; days or a larger unit panic. Capability: none.
+     * @param duration The duration to subtract, in hours and smaller units.
+     * @returns The earlier instant.
+     */
+    subtract(duration: Duration): Instant;
+    /**
+     * The time from this instant to `other`. Capability: none.
+     * @param other The other instant.
+     * @returns The difference, in seconds and smaller units.
+     */
+    until(other: Instant): Duration;
+    /**
+     * The time from `other` to this instant. Capability: none.
+     * @param other The other instant.
+     * @returns The difference, in seconds and smaller units.
+     */
+    since(other: Instant): Duration;
+  }
+}
