@@ -155,7 +155,12 @@ class RowRecord {                     // a record `record` copied, decoded
   holds the cursor's lock and hides the thread's three handle tables, so
   every other SQLite call on the thread, on any connection, answers
   `MISUSE` (`rowid` 0): nothing can move the page under the view. On return
-  the view is emptied (length 0, no data) before the tables come back. The
+  the view is emptied (length 0, no data) before the tables come back. On
+  wasm32 it lends in place too, not a copy as the plan first said: the
+  `wasm` and `wasm-host` profiles cannot link SQLite at all
+  (`scripts/build.sh` refuses them), and under `--profile wasi` the same
+  `nish-sqlite.c` runs in linear memory, so the view points into the page
+  there as it does natively. The
   checker keeps the view in `fn` (NL2842,
   [docs/LANGUAGE.md](LANGUAGE.md#function-parameters)): `fn` reads it by
   index, `length`, `for of`, the read-only methods and `slice` or

@@ -4176,11 +4176,15 @@ export const main = (): i32 => {
   these, or lending it to an `async` function is
   `` The record view `record` is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record` ``
   (NL2842, `tests/link/reject_with_record_view`; the reader that only reads
-is `tests/link/std_sqlite_with_record`). The check keys on the callee being
-  `withRecord`, not on the reader's name or shape, and a call through an
-  interface is refused, since the method it reaches is not known. The reader
-  is an arrow written at the call, or a top-level function named there
-  (`cur.withRecord(firstByte)`), whose own body is judged the same way. Any
+  is `tests/link/std_sqlite_with_record`). The check keys on the callee being
+  `withRecord`, not on the reader's name or shape. A method of another module
+  that the view is lent to is judged by its own body, and one that keeps the
+  view is refused (`hoard.take(record)` in
+  `tests/link/reject_with_record_routes`, with a reader named through a
+  `const` alias, an imported reader, an assignment to an outer variable, a
+  push onto an outer array and a capture in the reader's own nested arrow).
+  The reader is an arrow written at the call, or a top-level function named
+  there (`cur.withRecord(firstByte)`), whose own body is judged the same way. Any
   other reader, such as a function's own parameter `fn` it forwards
   (`return c.withRecord(fn)`), has a body the check cannot see at the call, and is refused there with
   `` The record view passed to `fn` is lent only while the reader runs: ... ``

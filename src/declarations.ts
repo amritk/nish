@@ -41,7 +41,7 @@ import {
   Node,
   NodeKind,
 } from "./nodes"
-import { FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION } from "./program"
+import { FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION, ROLE_METHOD } from "./program"
 import { checkLiteralInitializer, foreignCountWidth, layoutClass, rejectOpaque } from "./structs"
 import {
   isForeignBuffer,
@@ -101,8 +101,11 @@ export const collectParams = (
       }
       // Two methods may take one: `ThreadScope.spawn` in `nish/threads`, whose
       // task is named at the call like a data-parallel body (WP29 P2), and
-      // `Cursor.withRecord` in `nish/sqlite`, whose callee reads the lent record.
-      if ((owner >= 0 && !isThreadsSource(ctx.program) && !isSqliteSource(ctx.program)) || foreign) {
+      // `Cursor.withRecord` in `nish/sqlite`, whose callee reads the lent
+      // record; no other method of `nish/sqlite` may.
+      const recordReader =
+        isSqliteSource(ctx.program) && sig.role === ROLE_METHOD && sig.decl.children[0].text === "withRecord"
+      if ((owner >= 0 && !isThreadsSource(ctx.program) && !recordReader) || foreign) {
         const what = foreign ? "a `declare function`" : "a method or a constructor"
         ctx.error(param.children[1], functionTypeHereMessage(name, what))
         continue

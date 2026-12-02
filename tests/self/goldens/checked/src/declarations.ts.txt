@@ -37,6 +37,7 @@ import FieldInfo from "./program" -> struct FieldInfo
 import FunctionSig from "./program" -> struct FunctionSig
 import ImportBinding from "./program" -> struct ImportBinding
 import ROLE_FUNCTION from "./program" -> const ROLE_FUNCTION
+import ROLE_METHOD from "./program" -> const ROLE_METHOD
 import checkLiteralInitializer from "./structs" -> function @checkLiteralInitializer
 import foreignCountWidth from "./structs" -> function @foreignCountWidth
 import layoutClass from "./structs" -> function @layoutClass
@@ -76,42 +77,43 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   callee +13:26 functionParameterFormMessage -> @functionParameterFormMessage
   callee +15:9 CheckContext.error -> @CheckContext.error
   callee +15:26 followsDefaultMessage -> @followsDefaultMessage
-  callee +20:27 isThreadsSource -> @isThreadsSource
-  callee +20:60 isSqliteSource -> @isSqliteSource
-  local +21:15 what: string (const)
-  callee +22:9 CheckContext.error -> @CheckContext.error
-  callee +22:38 functionTypeHereMessage -> @functionTypeHereMessage
-  callee +26:9 CheckContext.error -> @CheckContext.error
-  local +39:11 untypedDefault: boolean (const)
-  local +44:9 annotation: Node (let)
-  local +45:9 counted: string (let)
-  local +47:13 args: Node (const)
-  local +48:13 pair: boolean (const)
-  callee +50:9 CheckContext.error -> @CheckContext.error
-  callee +57:9 CheckContext.error -> @CheckContext.error
-  local +61:15 count: string (const)
-  callee +66:11 CheckContext.error -> @CheckContext.error
-  local +71:11 type: i32 (const)
-  callee +71:79 resolveType -> @resolveType
-  callee +72:48 isForeignBuffer -> @isForeignBuffer
-  callee +73:7 CheckContext.error -> @CheckContext.error
-  local +75:9 duplicate: boolean (let)
-  local +76:16 seen: string (const)
-  callee +82:7 CheckContext.error -> @CheckContext.error
-  callee +86:7 rejectForeignPointer -> @rejectForeignPointer
-  callee +87:7 rejectOpaque -> @rejectOpaque
-  local +91:13 where: string (const)
-  callee +92:7 rejectStoredMask -> @rejectStoredMask
-  callee +96:38 TypeTable.isOpaque -> @TypeTable.isOpaque
-  callee +96:57 TypeTable.stripNull -> @TypeTable.stripNull
-  local +97:13 where: string (const)
-  callee +99:7 deferExportedLayout -> @deferExportedLayout
-  callee +101:9 isCompatOptional -> @isCompatOptional
-  callee +102:7 collectOptional -> @collectOptional
-  local +112:13 before: i32 (const)
-  callee +113:7 collectParamForm -> @collectParamForm
-  callee +114:7 nameLiftedFeature -> @nameLiftedFeature
-  callee +117:3 refuseMixedForms -> @refuseMixedForms
+  local +21:13 recordReader: boolean (const)
+  callee +22:9 isSqliteSource -> @isSqliteSource
+  callee +23:27 isThreadsSource -> @isThreadsSource
+  local +24:15 what: string (const)
+  callee +25:9 CheckContext.error -> @CheckContext.error
+  callee +25:38 functionTypeHereMessage -> @functionTypeHereMessage
+  callee +29:9 CheckContext.error -> @CheckContext.error
+  local +42:11 untypedDefault: boolean (const)
+  local +47:9 annotation: Node (let)
+  local +48:9 counted: string (let)
+  local +50:13 args: Node (const)
+  local +51:13 pair: boolean (const)
+  callee +53:9 CheckContext.error -> @CheckContext.error
+  callee +60:9 CheckContext.error -> @CheckContext.error
+  local +64:15 count: string (const)
+  callee +69:11 CheckContext.error -> @CheckContext.error
+  local +74:11 type: i32 (const)
+  callee +74:79 resolveType -> @resolveType
+  callee +75:48 isForeignBuffer -> @isForeignBuffer
+  callee +76:7 CheckContext.error -> @CheckContext.error
+  local +78:9 duplicate: boolean (let)
+  local +79:16 seen: string (const)
+  callee +85:7 CheckContext.error -> @CheckContext.error
+  callee +89:7 rejectForeignPointer -> @rejectForeignPointer
+  callee +90:7 rejectOpaque -> @rejectOpaque
+  local +94:13 where: string (const)
+  callee +95:7 rejectStoredMask -> @rejectStoredMask
+  callee +99:38 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee +99:57 TypeTable.stripNull -> @TypeTable.stripNull
+  local +100:13 where: string (const)
+  callee +102:7 deferExportedLayout -> @deferExportedLayout
+  callee +104:9 isCompatOptional -> @isCompatOptional
+  callee +105:7 collectOptional -> @collectOptional
+  local +115:13 before: i32 (const)
+  callee +116:7 collectParamForm -> @collectParamForm
+  callee +117:7 nameLiftedFeature -> @nameLiftedFeature
+  callee +120:3 refuseMixedForms -> @refuseMixedForms
 function collectParamForm(ctx: CheckContext, sig: FunctionSig, param: Node, type: i32, list: Node): void -> @collectParamForm
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

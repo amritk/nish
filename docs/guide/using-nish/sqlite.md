@@ -436,10 +436,11 @@ export const main = (): i32 => {
   named there, as above; a function that takes its own reader and passes it
   on to `withRecord` is refused at that call, since the check cannot see what
   the reader will be. It answers what `record` does with no row, a closed
-  cursor or a moved row. Use it for rows of a kilobyte and more: there it saves about
-  250 instructions a row, while on small rows the call costs about what the
-  copy saves, and a record too long for its page (an overflow record) is
-  copied either way, so `record` stays the reader for those.
+  cursor or a moved row. Use it for rows of a kilobyte and more: it saves
+  about 77 instructions a row at 1 KB and about 250 at 2.8 KB, while on
+  small rows the call costs about what the copy saves, and a record too long
+  for its page (an overflow record) is copied either way, so `record` stays
+  the reader for those.
 - **Anything that could change what a cursor reads closes it.** That includes
   `exec`, `commit`, `rollback`, stepping a statement that writes, and
   `endRead`. A closed cursor answers `Err(SQLITE_MISUSE)`, and `rowid` and
