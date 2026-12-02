@@ -48,6 +48,7 @@ import {
   GPU_ERROR_DEVICE_LOST,
   GPU_ERROR_USAGE,
   GPU_FORMAT_RGBA8,
+  GPU_FORMAT_RGBA8_SRGB,
   GpuContext,
   GpuError,
   openGpu,
@@ -462,11 +463,11 @@ fn fs(i: V) -> @location(0) vec4<f32> {
 }
 `
 
-// The window formats that store sRGB: WebGPU's RGBA8UnormSrgb and BGRA8UnormSrgb.
-// On one, dynamic resolution's scene target is RGBA8UnormSrgb too, so the
-// sprites blend and store as they would in the window, and the upscale's
-// samples decode back to the linear values the window encodes again.
-const GFX_FORMAT_RGBA8_SRGB: i32 = 0x17
+// The window formats that store sRGB: WebGPU's RGBA8UnormSrgb
+// (`GPU_FORMAT_RGBA8_SRGB`) and BGRA8UnormSrgb. On one, dynamic resolution's
+// scene target is RGBA8UnormSrgb too, so the sprites blend and store as they
+// would in the window, and the upscale's samples decode back to the linear
+// values the window encodes again.
 const GFX_FORMAT_BGRA8_SRGB: i32 = 0x1c
 
 // Dynamic resolution's second pass: one triangle pair over the window that
@@ -845,8 +846,8 @@ const gfxLoop = (
   // in the window's encoding, and the upscale's into the window. Without
   // one the sprites' is not built; the upscale's is, and stays unused.
   const format = gpu.colorFormat()
-  const srgb = format === toU32(GFX_FORMAT_RGBA8_SRGB) || format === toU32(GFX_FORMAT_BGRA8_SRGB)
-  const sceneFormat: u32 = srgb ? toU32(GFX_FORMAT_RGBA8_SRGB) : toU32(GPU_FORMAT_RGBA8)
+  const srgb = format === toU32(GPU_FORMAT_RGBA8_SRGB) || format === toU32(GFX_FORMAT_BGRA8_SRGB)
+  const sceneFormat: u32 = srgb ? toU32(GPU_FORMAT_RGBA8_SRGB) : toU32(GPU_FORMAT_RGBA8)
   using scenePipeline = new GfxScenePipeline(gpu, shader, sceneFormat, useOff)
   using upShader = createShaderModule(gpu, GFX_UPSCALE_WGSL).orReturn()
   const upLayout = new RenderPipelineBuilder("vs", "fs", toI32(0))

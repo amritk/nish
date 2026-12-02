@@ -563,7 +563,7 @@ const passMarkPost = (s) => {
   const split = st[PASS_COMMANDS];
   const commands = s.GFX_PASS_COMMANDS;
   let drawn = 0;
-  for (let c = 0; c < split; c++) {
+  for (let c = 0; c < split && c < PASS_MAX_COMMANDS; c++) {
     const at = c * PASS_COMMAND_FLOATS;
     if (
       commands[at] === PASS_OP_PASS &&

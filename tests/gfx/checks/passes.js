@@ -330,6 +330,98 @@ const trailPlaces = (pixels) =>
     return r < OFF && g < OFF && b < OFF ? "0" : "?"
   }).join("")
 
+/** The colour at the centre of a 64 by 36 frame, as tests/gfx/passes-full.ts's `report` names it. */
+const fullColour = (pixels) => {
+  const at = (18 * 64 + 32) * 4
+  const [r, g, b] = [pixels[at], pixels[at + 1], pixels[at + 2]]
+  if (r < OFF && g > LIT && b < OFF) {
+    return "green"
+  }
+  if (r > LIT && g < OFF && b < OFF) {
+    return "red"
+  }
+  return r < OFF && g < OFF && b < OFF ? "black" : "?"
+}
+
+/**
+ * tests/gfx/passes-full.ts natively and in headless Chromium: a frame of
+ * exactly 256 commands, 64 of them draws, is drawn, and its 64th draw reads
+ * the last uniform slot, at byte 16128, so the frame is green.
+ */
+const fullChecks = (helpers) => {
+  const { has, check, skip, shown, root } = helpers
+  const ran = nativeRun(helpers, "passes-full-native.ts", "passes-full")
+  if (ran !== null) {
+    const lines = ran.stdout.split("\n")
+    check(
+      "gfx: natively, a frame records exactly 256 commands, 64 of them draws, with none refused",
+      lines.includes("commands 256 draws 64"),
+      ran.stdout
+    )
+    check(
+      "gfx: natively, every frame of exactly 256 commands and 64 draws is drawn",
+      lines.includes("frames 4 unready 0"),
+      ran.stdout
+    )
+    check(
+      "gfx: natively, the 64th draw of a frame reads the last uniform slot: the frame is green",
+      lines.includes("colour green"),
+      ran.stdout
+    )
+  }
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/passes-full.ts is not built for the browser")
+    return
+  }
+  const dir = pageBuild(helpers, "passes-full.ts", "gfx-passes-full-web")
+  if (dir === null) {
+    return
+  }
+  const read = spawnSync(
+    process.execPath,
+    [path.join(root, "tests", "gfx", "chromium.js"), dir, "--gfx", "--frames", "4", "--after", "counts"],
+    { cwd: root, encoding: "utf8", timeout: 180000, maxBuffer: 64 * 1024 * 1024 }
+  )
+  let answer = null
+  try {
+    answer = JSON.parse(read.stdout)
+  } catch {
+    answer = { error: shown(read) }
+  }
+  if (answer.skip !== undefined) {
+    skip(`gfx: ${answer.skip}, so tests/gfx/passes-full.ts is not drawn in the browser`)
+    return
+  }
+  if (answer.adapter === false) {
+    skip(
+      "gfx: no GPU adapter answered (Chromium's WebGPU), so tests/gfx/passes-full.ts is not drawn in the browser"
+    )
+    return
+  }
+  const pixels = answer.pixels ?? []
+  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
+  const lines = String(answer.answered ?? "").split("\n")
+  const frames = /^frames (\d+) unready (\d+)$/.exec(lines[1] ?? "")
+  check(
+    "gfx: nish/page/gfx draws 4 frames or more of exactly 256 commands and 64 draws with no device error, none of them unready",
+    answer.error === undefined &&
+      answer.running === true &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      lines[0] === "commands 256 draws 64" &&
+      frames !== null &&
+      Number(frames[1]) >= 4 &&
+      frames[2] === "0",
+    detail
+  )
+  const colour = pixels.length === 64 * 36 * 4 ? fullColour(pixels) : "?"
+  check(
+    "gfx: in the browser, the 64th draw of a frame reads the last uniform slot: the frame is green",
+    colour === "green",
+    `colour ${colour}\n${detail}`
+  )
+}
+
 /**
  * tests/gfx/passes-trail.ts natively and in headless Chromium: a scene hook
  * that records a pass only into its own target leaves the sprites to clear
@@ -578,6 +670,7 @@ export default (helpers) => {
   const nativeGrid = nativeChecks(helpers)
   scaleChecks(helpers)
   capsChecks(helpers)
+  fullChecks(helpers)
   trailChecks(helpers)
   browserChecks(helpers, nativeGrid)
 }
