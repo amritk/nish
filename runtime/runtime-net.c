@@ -245,14 +245,18 @@ int32_t nish_net_address(nish_array *out, const nish_str *host, int32_t port) {
    `nish_net_raise_nofile` stops the soft limit at 2^20 on Linux. At or above
    it, `2^20 + set * 2^26 + ring * 2^B + field` names a slot: each ring
    listener's set has 2^26 handles, split into 2^(26 - B) rings of 2^B, and
-   `field` is `slot + slots * (gen % G)`, with `G = 2^B / slots` the
-   generations a slot's handles cycle through. B is the least that is at
-   least 20 and leaves G at 64 or more: 20 for a ring of up to 16,384 slots,
-   so 64 rings (`NR_RINGS`) a set, and 22 for one of 65,536, so 16. A set
+   `field` is `slot | (gen % G) << S`, with S the least power of two's
+   exponent that holds `slots` and `G = 2^(B - S)` the generations a slot's
+   handles cycle through, so decoding is a shift and two masks, no division,
+   and a slot field at or past `slots` (possible when `slots` is not a power
+   of two) is refused. B is `max(20, S + 6)`, which leaves G at 64 or more:
+   20 for a ring of up to 16,384 slots, so 64 rings (`NR_RINGS`) a set, and
+   22 for one of 65,536, so 16. A set
    holds about 2^20 connections either way. A close moves the slot's
    generation on, so the handle a program closed answers -9 at once and does
    not reach the next connection in that slot until the slot has been reused
-   G times (1,024 at a limit of 1,024; never fewer than 64; NURING-54). At
+   G times (1,024 at a limit of 1,024, 64 at one of 20,000; never fewer
+   than 64; NURING-54). At
    most `NR_SETS` ring listeners exist in a process, which keeps every handle
    below 2^31; their ids are not reused, so a closed listener's handles
    answer -9 for good.
@@ -377,8 +381,10 @@ struct nr_conn {
 struct nr_set {
   struct nish_uring_set *u;
   struct nr_vent v; /* the listener's own entry */
-  int32_t listener, port, slots, gens, dead, accept_err;
+  int32_t listener, port, slots, dead, accept_err;
   int32_t rbits; /* B above: log2 of each ring's share of the set's 2^26 handles */
+  int32_t sbits; /* S above: the bits of `field` that hold the slot */
+  uint32_t smask, gmask; /* 2^S - 1 and G - 1 */
   int32_t accept_once; /* an accept that found memory short, answered by the next tcpAccept */
   int32_t extra[NR_SPREAD - 1], nextra; /* the listeners past the first the set accepts from (flag 32), closed with it */
   struct nr_conn *conns[NR_RINGS];
@@ -497,9 +503,10 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
   uint32_t y = x & ((1u << 26) - 1);
   uint32_t ri = y >> S->rbits, field = y & ((1u << S->rbits) - 1);
   if (ri >= NR_RINGS || S->dead || !S->conns[ri]) return NULL;
-  uint32_t sl = field % (uint32_t)S->slots, gm = field / (uint32_t)S->slots;
+  uint32_t sl = field & S->smask, gm = field >> S->sbits;
+  if (sl >= (uint32_t)S->slots) return NULL;
   struct nr_conn *c = &S->conns[ri][sl];
-  if (gm >= (uint32_t)S->gens || !c->open || c->lingering || c->gen % (uint32_t)S->gens != gm) return NULL;
+  if (!c->open || c->lingering || (c->gen & S->gmask) != gm) return NULL;
   *set = S;
   *ring = (int32_t)ri;
   *slot = (int32_t)sl;
@@ -508,7 +515,7 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
 
 static int32_t nr_encode(const struct nr_set *S, int32_t si, uint32_t ring, uint32_t slot) {
   const struct nr_conn *c = &S->conns[ring][slot];
-  uint32_t field = slot + (uint32_t)S->slots * (c->gen % (uint32_t)S->gens);
+  uint32_t field = slot | (c->gen & S->gmask) << S->sbits;
   return (int32_t)((uint32_t)NR_BASE + ((uint32_t)si << 26) + (ring << S->rbits) + field);
 }
 
@@ -734,6 +741,18 @@ static int32_t nr_slots(int wide) {
   return n < 1 ? 1 : n;
 }
 
+/* A set's handle layout for `slots` slots a ring: S and B above, so each
+   ring's handles hold 2^(B - S), at least 64, generations of every slot. */
+static void nr_layout(struct nr_set *S, int32_t slots) {
+  int32_t sbits = 0;
+  while (((int64_t)1 << sbits) < (int64_t)slots) sbits++;
+  S->slots = slots;
+  S->sbits = sbits;
+  S->rbits = sbits + 6 > 20 ? sbits + 6 : 20;
+  S->smask = (1u << sbits) - 1;
+  S->gmask = (1u << (S->rbits - sbits)) - 1;
+}
+
 static int32_t nr_open(int32_t fd, int32_t port, int wide) {
   if (nr_state < 0) return 0;
   /* Under `--sandbox` every set takes the rings made before the filter, so
@@ -752,12 +771,10 @@ static int32_t nr_open(int32_t fd, int32_t port, int wide) {
   memset(&o, 0, sizeof o);
   o.slots = pooled > 0 ? pooled : nr_slots(wide);
   if (o.slots < 0) return 0;
-  /* B above: each ring's handles hold 64 generations of every slot. */
-  int32_t rbits = 20;
-  while (((int64_t)1 << rbits) < (int64_t)o.slots * 64) rbits++;
-  o.rings_max = 1 << (26 - rbits);
   struct nr_set *S = calloc(1, sizeof *S);
   if (!S) return 0;
+  nr_layout(S, o.slots);
+  o.rings_max = 1 << (26 - S->rbits);
   int32_t r = nish_uring_open(&S->u, fd, &o);
   if (r < 0) {
     free(S);
@@ -770,9 +787,6 @@ static int32_t nr_open(int32_t fd, int32_t port, int wide) {
   nr_stats_setup();
   S->listener = fd;
   S->port = port;
-  S->slots = o.slots;
-  S->rbits = rbits;
-  S->gens = (1 << rbits) / o.slots;
   S->v.loop = -1;
   S->v.is_listener = 1;
   nr_sets[nr_nsets++] = S;

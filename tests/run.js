@@ -21492,6 +21492,68 @@ if (dealtHere("runtimeChecks")) {
         }
         check(`uring: runtime-uring.c ${mode}: ${what}`, run.status === 0, `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`)
       }
+      // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
+      // a harness written here includes runtime-net.c and decodes handles of
+      // a set it lays out by hand, with no kernel. Each ring's conns array is
+      // 1,024 wide whatever the set's `slots`, so a slot field past `slots`
+      // reads a live entry of the harness's own and only nr_decode's
+      // `sl >= slots` refusal answers it NULL.
+      {
+        const src = path.join(buildDir, "ring-decode-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#include "runtime-net.c"
+#define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
+int32_t nish_signal_fd_made(void) { return -1; }
+void nish_signal_fd_closing(int32_t fd) { (void)fd; }
+static struct nr_conn wide[1024];
+int main(void) {
+  static struct nr_set S;
+  nr_layout(&S, 1000);
+  if (S.sbits != 10 || S.rbits != 20 || S.gmask != 1023) FAIL("1000 slots: S %d, B %d, G-1 %u", S.sbits, S.rbits, S.gmask);
+  S.conns[3] = wide;
+  nr_sets[0] = &S;
+  nr_nsets = 1;
+  for (int i = 0; i < 1024; i++) { wide[i].open = 1; wide[i].gen = 7; }
+  struct nr_set *s; int32_t ring, slot;
+  int32_t last = nr_encode(&S, 0, 3, 999);
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("the last slot, 999 of 1000, does not round-trip");
+  for (uint32_t sl = 1000; sl < 1024; sl++) {
+    int32_t forged = NR_BASE + (3 << 20) + (int32_t)(sl | 7u << 10);
+    if (nr_decode(forged, &s, &ring, &slot)) FAIL("slot field %u of a 1000-slot ring decodes", sl);
+  }
+  wide[999].gen = 8;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle of the slot's last generation decodes");
+  wide[999].gen = 7 + 1024;
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("the generation does not cycle at G = 1024");
+  for (uint32_t g = 0; g < 4096; g += 333) {
+    wide[5].gen = g;
+    if (nr_encode(&S, 0, 3, 5) != NR_BASE + (3 << 20) + (int32_t)(5 | (g % 1024) << 10)) FAIL("1000 slots: gen %u encodes off the layout", g);
+  }
+  static struct nr_set W;
+  nr_layout(&W, 20000);
+  if (W.sbits != 15 || W.rbits != 21 || W.gmask != 63) FAIL("20000 slots: S %d, B %d, G-1 %u", W.sbits, W.rbits, W.gmask);
+  static struct nr_set P;
+  nr_layout(&P, 1024);
+  if (P.sbits != 10 || P.rbits != 20 || P.gmask != 1023) FAIL("1024 slots: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  nr_layout(&P, 65536);
+  if (P.sbits != 16 || P.rbits != 22 || P.gmask != 63) FAIL("65536 slots: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  nr_layout(&P, 1);
+  if (P.sbits != 0 || P.rbits != 20 || P.gmask != (1u << 20) - 1) FAIL("1 slot: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-decode-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-uring.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
+        check(
+          "uring: a ring of 1,000 slots lays its handles out by shift and mask: slot 999 round-trips, a slot field of 1,000 to 1,023 is refused, a stale generation is refused and G is 1,024 (64 at 20,000 and 65,536 slots)",
+          run !== null && run.status === 0 && run.stdout === "ok\n",
+          built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+        )
+      }
     }
   }
 
