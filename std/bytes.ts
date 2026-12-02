@@ -1032,7 +1032,7 @@ const bytesDigitCount32 = (m: u32): integer<1, 10> => {
 const bytesPutDigits32 = (dst: u8[], end: i32, m: u32): void => {
   let rest: u32 = m
   let k: i32 = end
-  while (rest >= 100 && k >= 2 && k <= dst.length) {
+  while (rest >= 100 && k >= 2 && k <= toI32(dst.length)) {
     const pair: i32 = toI32(rest % 100)
     // The pair is taken off first: under Node a `u32` is a `number`, whose
     // `/` does not truncate.
@@ -1044,10 +1044,10 @@ const bytesPutDigits32 = (dst: u8[], end: i32, m: u32): void => {
   }
   // Below 100 now; the `%` is what proves the index.
   const p: i32 = toI32(rest % 100) * 2
-  if (rest >= 10 && k >= 2 && k <= dst.length) {
+  if (rest >= 10 && k >= 2 && k <= toI32(dst.length)) {
     dst[k - 2] = BYTES_DIGIT_PAIRS[p]
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
-  } else if (k >= 1 && k <= dst.length) {
+  } else if (k >= 1 && k <= toI32(dst.length)) {
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
   }
 }
@@ -1060,12 +1060,12 @@ const bytesSpanEnd = (dst: u8[], at: i32, width: i32): i32 => {
   if (at < 0 || width < 0) {
     return -1
   }
-  const room: i32 = dst.length - at
+  const room: i32 = toI32(dst.length) - at
   if (room < 0) {
     return -1
   }
   const gap: i32 = room - width
-  return gap < 0 ? -1 : dst.length - gap
+  return gap < 0 ? -1 : toI32(dst.length) - gap
 }
 
 /**
@@ -1102,7 +1102,7 @@ export const putDecimalI32 = (dst: u8[], at: i32, v: i32): i32 => {
   if (end < 0) {
     return -1
   }
-  if (sign === 1 && at >= 0 && at < dst.length) {
+  if (sign === 1 && at >= 0 && at < toI32(dst.length)) {
     dst[at] = toU8(BYTES_MINUS)
   }
   bytesPutDigits32(dst, end, m)
@@ -1147,13 +1147,13 @@ export const putDecimalI64 = (dst: u8[], at: i32, v: i64): i32 => {
   if (end < 0) {
     return -1
   }
-  if (sign === 1 && at >= 0 && at < dst.length) {
+  if (sign === 1 && at >= 0 && at < toI32(dst.length)) {
     dst[at] = toU8(BYTES_MINUS)
   }
   // Down to nine digits, which a `u32` holds.
   let left: i32 = count
   let k: i32 = end
-  while (left > 9 && k >= 2 && k <= dst.length) {
+  while (left > 9 && k >= 2 && k <= toI32(dst.length)) {
     const pair: i32 = toI32(rest % hundred)
     rest = rest / hundred
     const p: i32 = pair * 2
