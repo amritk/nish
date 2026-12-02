@@ -1766,6 +1766,16 @@ const gpuCore = () => [
   },
 ]
 
+/** The changelog words of #2625, nish/gfx's dynamic resolution and frame benches. */
+const GFX_FRAME_BENCHES = "nish/gfx dynamic resolution, present modes and frame benches"
+const gfxFrameBenches = () =>
+  ["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: GFX_FRAME_BENCHES,
+    why: "the bench imports nish/gfx, which the reference's standard library does not have, so the reference refuses it; a default run hides this behind the sidecar build both compilers refuse",
+  }))
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -16707,6 +16717,7 @@ const DECLARED = [
   ...ownedHandles(),
   ...lentHandles(),
   ...gpuCore(),
+  ...gfxFrameBenches(),
   ...storageIndex(),
   ...arenaStrict(),
   {
