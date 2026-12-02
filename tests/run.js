@@ -1838,6 +1838,7 @@ const LINK_READ_LATER = [
   "std_json_tokenizer",
   "std_json_typed",
   "std_json_value",
+  "std_temporal_zoned",
   "thread_channel_string_many",
   "thread_scope_reclaim",
   "thread_task_release",
@@ -52031,6 +52032,44 @@ if (!only || "std_temporal_zoned".includes(only)) {
     zoned.status === 1 && /`getenv` reaches the operating system, and a wasm32 build has none/.test(zoned.stderr),
     `${zoned.stdout}${zoned.stderr}`
   )
+}
+
+// Only code that resolves a named zone reaches the TZif loader, so a linked
+// program that names none reaches no capability at all, `env` and `fs.read`
+// included. An open build judges every exported std method, toZonedDateTime
+// among them, which is why the std_temporal args files grant both.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const dir = path.join(buildDir, "temporal_no_zone")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const plainDateOnly = path.join(dir, "plain_date.ts")
+  fs.writeFileSync(
+    plainDateOnly,
+    [
+      'import { PlainDate, plainDateFrom } from "nish/temporal"',
+      "",
+      "export const main = (): i32 => {",
+      '  const date: PlainDate = plainDateFrom("2024-02-28")',
+      "  console.log(date.add(plainDateFrom(\"2024-03-01\").since(date)).toString())",
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  for (const [label, entry, exe] of [
+    ["a PlainDate-only program", plainDateOnly, "plain_date"],
+    ["a Duration-only program (std_temporal_duration_min)", path.join(linkDir, "std_temporal_duration_min", "main.ts"), "duration"],
+  ]) {
+    const r = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", path.join(dir, exe), "--deny", "env,fs.read", "--capabilities"]), {
+      cwd: root,
+      encoding: "utf8",
+    })
+    check(
+      `link/std_temporal_zoned: ${label}, linked, reaches no capability: no env, no fs.read`,
+      r.status === 0 && /^capabilities: none \(deterministic\)$/m.test(r.stderr),
+      `exit ${r.status}\n${r.stdout}${r.stderr}`
+    )
+  }
 }
 
 // nish/temporal-tzif reads no file and no environment, so it builds for

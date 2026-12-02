@@ -3713,28 +3713,26 @@ const temporalZoneFolded = (id: string): string | null => {
   let start: i32 = 0
   const n: i32 = toI32(id.length)
   for (let i: i32 = 0; i <= n; i++) {
-    if (i === n || temporalCharAt(id, i) === 47) {
-      if (!(start >= 0 && start <= id.length && i <= id.length)) {
-        return null
-      }
-      const part: string = id.substring(start, i)
-      const dir: string = found.length === 0 ? root : `${root}/${found.join("/")}`
-      const entries: string[] | null = readdirSync(dir)
-      if (entries === null) {
-        return null
-      }
-      let match: string | null = null
-      for (const e of entries) {
-        if (match === null && temporalSameFolded(e, part)) {
-          match = e
-        }
-      }
-      if (match === null) {
-        return null
-      }
-      found.push(match)
-      start = i + 1
+    if (i < n && temporalCharAt(id, i) !== 47) {
+      continue
     }
+    const part: string = id.slice(start, i)
+    start = i + 1
+    const dir: string = found.length === 0 ? root : `${root}/${found.join("/")}`
+    const entries: string[] | null = readdirSync(dir)
+    if (entries === null) {
+      return null
+    }
+    let match: string | null = null
+    for (const e of entries) {
+      if (match === null && temporalSameFolded(e, part)) {
+        match = e
+      }
+    }
+    if (match === null) {
+      return null
+    }
+    found.push(match)
   }
   const out: string = found.join("/")
   return out
