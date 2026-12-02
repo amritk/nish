@@ -320,8 +320,31 @@ const report = (label, bin, shape, calls) => {
   if (!new RegExp(`^rows ${rows} `).test(got)) {
     fail(`${label} read ${got.trim()}, not ${rows} rows`)
   }
+  // A failed read takes another path through the adapter, so a run with one
+  // does not measure the read.
+  const failed = /\bfailed (\d+)\b/.exec(got)
+  if (failed === null || failed[1] !== "0") {
+    fail(`${label} printed ${got.trim()}, not failed 0`)
+  }
   const { steps, total, records } = breakdown(out)
   const sum = [...steps.values()].reduce((a, b) => a + b, 0)
+  // Every row is one Cursor.record call, and one more each time NoteRecord's
+  // buffer grows (a handful a run): far more or fewer means the breakdown
+  // counted another function's calls.
+  if (records < rows || records > rows + calls + 1) {
+    fail(
+      `${label} made ${records} Cursor.record calls for ${rows} rows: the breakdown read the wrong function`
+    )
+  }
+  // Every read passes these steps; a zero is a breakdown that lost its lines.
+  const placed = (k) => (steps.get(k) ?? 0) > 0
+  const missing = ["record", "lookup", "size", "fetch"].filter((k) => !placed(k))
+  if (!placed("memcpy") && !placed("overflow")) {
+    missing.push("memcpy or overflow")
+  }
+  if (sum === 0 || total === 0 || missing.length > 0) {
+    fail(`${label}: an empty breakdown (${sum} of ${total} Ir; no ${missing.join(", ")})`)
+  }
   const per = (n) => (n / rows).toFixed(1).padStart(7)
   console.log(
     `${label}: ${rows} rows, ${records} record calls; Cursor.record ${sum} Ir (${per(sum).trim()} a row) of the run's ${total} (${per(total).trim()} a row)`

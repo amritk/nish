@@ -1234,7 +1234,7 @@ function NoteRecord.read(this: NoteRecord, cur: Cursor, f: Fold): boolean -> @No
   calls: Fold.add Fold.span NoteRecord.varint be32 intAt isText nish.Cursor.record nish.Cursor.rowid nish_panic nish_panic_index nish_panic_overflow serialSize
   pointer this: size=32 writesThrough=true captured=false passedTo=NoteRecord.varint#0 NoteRecord.varint#0
   pointer cur: size=16 writesThrough=false captured=false passedTo=nish.Cursor.record#0 nish.Cursor.record#0 nish.Cursor.rowid#0
-  pointer f: size=16 writesThrough=true captured=false passedTo=Fold.add#0 Fold.add#0 Fold.add#0 Fold.add#0 Fold.span#0 Fold.span#0 Fold.add#0 Fold.span#0
+  pointer f: size=16 writesThrough=true captured=false passedTo=Fold.add#0 Fold.add#0 Fold.add#0 Fold.add#0 Fold.span#0 Fold.span#0 Fold.add#0 Fold.span#0 Fold.span#0
   stackSites=2 stackLocals=0
   local -2:9 r: Result<i32, i32> (let)
   callee -2:13 Cursor.record -> @nish.Cursor.record
@@ -1270,6 +1270,7 @@ function NoteRecord.read(this: NoteRecord, cur: Cursor, f: Fold): boolean -> @No
   callee +45:29 serialSize -> @serialSize
   callee +46:5 Fold.add -> @Fold.add
   callee +47:5 Fold.span -> @Fold.span
+  callee +49:5 Fold.span -> @Fold.span
 function serialSize(t: u64): i64 -> @serialSize
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

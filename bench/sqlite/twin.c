@@ -266,10 +266,19 @@ static int notes_seed(const char *path, const char *name) {
     fprintf(stderr, "twin notes-seed: no shape %s (small, kb or overflow)\n", name);
     return 2;
   }
+  /* Each shape keeps every record on its page or spills every one: a record
+   * is its body plus at most NOTE_REST bytes, and a page keeps up to
+   * NOTE_LOCAL of it. A change to SHAPES that puts a shape across the line
+   * stops here. */
+  enum { NOTE_LOCAL = 4061, NOTE_REST = 128 };
+  if (!(sh->body_max + NOTE_REST <= NOTE_LOCAL || sh->body_min > NOTE_LOCAL)) {
+    fprintf(stderr, "twin notes-seed: shape %s straddles the %d-byte local maximum\n", name, NOTE_LOCAL);
+    return 2;
+  }
   remove(path);
   sqlite3 *db = NULL;
   if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK) die(db, path);
-  exec(db, "PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF");
+  exec(db, "PRAGMA page_size=4096; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF");
   exec(db, NOTES_SQL);
   exec(db, "BEGIN");
   const int64_t start = 1735689600000; /* 2025-01-01T00:00:00Z */
@@ -315,7 +324,8 @@ static uint32_t fold_span(uint32_t sum, const unsigned char *p, int n) {
 }
 
 /* One note as the record walk folds it: id, user_id, the score's bits high
- * word first, title, created_at, then body's length and its first 16 bytes.
+ * word first, title, created_at, then body's length, its first 16 bytes and
+ * its last 16.
  * Text is folded where SQLite answers it, with no copy: what a C reader of
  * the API does. */
 static uint32_t fold_note(uint32_t sum, sqlite3_stmt *st) {
@@ -331,7 +341,9 @@ static uint32_t fold_note(uint32_t sum, sqlite3_stmt *st) {
   const unsigned char *body = sqlite3_column_text(st, 4);
   int n = sqlite3_column_bytes(st, 4);
   sum = fold(sum, (uint32_t)n);
-  return fold_span(sum, body, n < 16 ? n : 16);
+  sum = fold_span(sum, body, n < 16 ? n : 16);
+  /* The last 16 bytes too, which an overflow record keeps on its last page. */
+  return fold_span(sum, n < 16 ? body : body + n - 16, n < 16 ? n : 16);
 }
 
 static int options(const char *path) {
@@ -458,6 +470,10 @@ int main(int argc, char **argv) {
     sqlite3_stmt *st = prepare(db, "SELECT id, user_id, score, title, body, created_at FROM notes"
                                    " WHERE id >= ? ORDER BY id LIMIT 20");
     uint32_t x = 2463534242u;
+    /* One read transaction across the timed loop, untimed, as main.ts's
+     * beginRead: without it each call would take and drop the file's lock and
+     * check for a hot journal, which the Nish side does not. */
+    exec(db, "BEGIN; SELECT 1 FROM notes LIMIT 1");
     t0 = nanos();
     for (int i = 0; i < count; i++) {
       x ^= x << 13;
@@ -474,6 +490,7 @@ int main(int argc, char **argv) {
     }
     t1 = nanos();
     sqlite3_finalize(st);
+    exec(db, "COMMIT");
   } else {
     fprintf(stderr, "twin: unknown workload %s\n", mode);
     return 2;

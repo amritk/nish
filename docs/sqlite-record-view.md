@@ -25,10 +25,16 @@ the following:
 3. walks each record's header in Nish (`NoteRecord` in
    `bench/sqlite/main.ts`);
 4. folds the id, `user_id`, the score, `title`, `created_at`, and `body`'s
-   length and first 16 bytes.
+   length, first 16 bytes and last 16.
 
+The Nish side holds one read transaction (`beginRead`) across the timed loop.
 `twin.c` reads the same rows with SQLite's C API (`sqlite3_column_*`, with no
-copy). The three databases differ only in `body`'s length, on SQLite's
+copy), inside one untimed `BEGIN` and `COMMIT`, so neither side takes the
+file's lock a call. `RowRecord.read` in `std/sqlite.ts` reads a row with the
+same `Cursor.record` call and the same grow-and-retry, so the breakdown below
+is also where its read goes.
+
+The three databases differ only in `body`'s length, on SQLite's
 default 4,096-byte page:
 
 | Shape | `body` | Where a record lives |
@@ -39,7 +45,8 @@ default 4,096-byte page:
 
 The profile confirms the placement of every row. In the kb run, SQLite's
 `accessPayload`, the overflow read, is called 0 times. In the overflow run,
-it is called for every row (4,000 of 4,000).
+it is called for every row (4,000 of 4,000). `twin notes-seed` also refuses
+a shape whose longest record would fit on its page while its shortest spills.
 
 ## Where the instructions go
 
@@ -76,7 +83,7 @@ growth costs a handful of calls per run.
 | overflow | | | 760.8 | |
 | unplaced | 8.0 | 8.0 | 7.0 | 8.0 |
 | **`Cursor.record`** | **187.4** | **432.6** | **903.5** | **195.4** |
-| the whole run | 1,712.0 | 2,533.1 | 2,958.6 | 1,741.0 |
+| the whole run | 1,917.0 | 2,738.1 | 3,163.6 | 1,946.0 |
 
 Ir a row. A blank cell is a step the run never took. The last row is the run's
 total over its rows: the walk with its decode and the seek, plus opening the
@@ -111,8 +118,8 @@ is the memcpy step and the buffer's growth.
 
 | Shape | memcpy step, Ir a row | Of `Cursor.record` | Of the whole run |
 | --- | ---: | ---: | ---: |
-| small | 55.0 | 29.3% | 3.2% |
-| kb | 302.6 | 70.0% | 11.9% |
+| small | 55.0 | 29.3% | 2.9% |
+| kb | 302.6 | 70.0% | 11.1% |
 | overflow | 0 | 0% | 0% |
 
 The small shape's 55.0 Ir is mostly the call into `memcpy` and its setup, not
@@ -125,37 +132,64 @@ row) and reads the overflow pages through the page cache. A record that spans
 pages has no contiguous bytes to lend, so `with-record` copies it as `record`
 does today.
 
+### The saving by record length
+
+The two on-page shapes give the memcpy step at two record lengths. The
+records are the body plus about 60 bytes of header, `user_id`, score, `title`
+and `created_at`. Over each table the mean record is 280.2 bytes for small
+and 2,812.3 bytes for kb. A line through the two points is
+
+    memcpy step ≈ 27.6 Ir + 0.0978 Ir a byte
+
+that is, about 28 Ir to call `memcpy` and about 98 Ir for each 1,000 bytes it
+copies. It is two points, not a fit, so read it between 280 and 2,812 bytes,
+and only as a guide up to the 4,061-byte local maximum. The rest of
+`Cursor.record` stays at 130.0 to 132.4 Ir a row on a page, whatever the
+length. So the share an in-place read can drop grows with the record:
+
+| Record | Saving, Ir a row | Of `Cursor.record` |
+| ---: | ---: | ---: |
+| 280 bytes (small's mean) | 55.0, measured | 29.3% |
+| 1,000 bytes | about 125 | about 49% |
+| 2,812 bytes (kb's mean) | 302.6, measured | 70.0% |
+| 4,061 bytes | about 425 | about 76% |
+
+The 1,000-byte and 4,061-byte rows come from the line. Their shares take the
+rest of the read as 131 Ir, the mean of the two measured shapes.
+
 ## The timed walk
 
 `node bench/sqlite/run.mjs` timed the walk at the base commit, 12 rounds, on
-SQLite 3.54.1. The figures are ns a call of 20 rows. The noise band is the
-build against its byte-identical copy.
+SQLite 3.54.1, with both sides in one read transaction. The figures are ns a
+call of 20 rows. The noise band is the build against its byte-identical copy.
 
 | Workload | Nish median (min) | C median (min) | Nish − C, median | Noise band, min / median |
 | --- | ---: | ---: | ---: | ---: |
-| notes-small | 3,776 (3,297) | 6,894 (6,163) | −45.2% | 2.7% / 1.8% |
-| notes-kb | 18,776 (14,177) | 22,230 (17,536) | −15.5% | 3.3% / 8.3% |
-| notes-overflow | 43,028 (37,429) | 64,782 (45,383) | −33.6% | 9.7% / 6.4% |
+| notes-small | 4,586 (3,668) | 5,012 (4,465) | −8.5% | 1.5% / 1.8% |
+| notes-kb | 17,943 (14,798) | 19,316 (14,445) | −7.1% | 5.2% / 7.3% |
+| notes-overflow | 48,277 (35,984) | 65,798 (45,206) | −26.6% | 1.7% / 4.0% |
 
-Nish's walk is already faster than `twin.c`'s, which steps a prepared
-statement and reads six columns a row through `sqlite3_column_*`. This note
-does not break down where `twin.c`'s time goes. The kb and
-overflow medians are noisy: their bands are 8.3% and 6.4% at the median,
-so a time saving smaller than that cannot be shown on this machine. The
-instruction counts above are the measure the verdict rests on.
+On small rows Nish's walk is 8.5% faster than `twin.c`'s at the median,
+outside the 1.8% band. `twin.c` steps a prepared statement and reads six
+columns a row through `sqlite3_column_*`, and this note does not break down
+where its time goes. On kb rows the −7.1% is inside the 7.3% band at the
+median, and at the minimum C is faster by 353 ns: the two sides cannot be told
+apart there. On overflow rows Nish is 26.6% faster, outside the 4.0% band. A
+time saving smaller than a shape's band cannot be shown on this machine, so
+the instruction counts above are the measure the verdict rests on.
 
 The other workloads of the same run, at the base commit:
 
 | Workload | Nish median | C median | Nish − C, median | Noise band, median |
 | --- | ---: | ---: | ---: | ---: |
-| lookup | 5,782 | 5,126 | +12.8% | 15.0% |
-| feed | 14,874 | 14,002 | +6.2% | 0.4% |
-| insert | 15,097 | 15,217 | −0.8% | 2.5% |
-| insert-txn | 4,307 | 4,398 | −2.1% | 3.9% |
+| lookup | 5,163 | 5,228 | −1.3% | 1.5% |
+| feed | 15,659 | 14,552 | +7.6% | 2.4% |
+| insert | 15,008 | 15,085 | −0.5% | 5.0% |
+| insert-txn | 4,453 | 4,594 | −3.1% | 1.2% |
 
-The feed's cursor variants, Nish only: `feed-cursor-walk` 9,990,
-`feed-cursor-count` 8,140, `feed-cursor-row` 10,302 and `feed-cursor`
-11,643 ns a call at the median, each with a band of at most 1.2%.
+The feed's cursor variants, Nish only: `feed-cursor-walk` 10,065,
+`feed-cursor-count` 8,122, `feed-cursor-row` 10,577 and `feed-cursor`
+11,959 ns a call at the median, each with a band of at most 0.9%.
 
 ## The other benches at the base commit
 
@@ -240,27 +274,37 @@ so the PR's own shards answer for the gate.
 
 ## Verdict
 
-An in-place read can save, a row:
+The readers `with-record` is for are ordinary SQLite readers whose rows stay
+on their page but are not small: a row with a JSON document, a text body or a
+blob of one to four KB, under the 4,061-byte local maximum of a 4,096-byte
+page. For them the copy is most of the read. On kb rows, 2,812 bytes on
+average, it is 302.6 of `Cursor.record`'s 432.6 Ir a row (70.0%) and 11.1% of
+the whole walk's row. By the line above it is about 125 Ir a row at 1,000
+bytes and about 425 Ir at the local maximum, roughly 98 Ir for each further
+1,000 bytes, while the rest of the read stays at about 131 Ir.
 
-- **small**: at most the memcpy step, 55.0 Ir. That is 29.3% of
-  `Cursor.record` and 3.2% of the walk's row. A closure call can take back
-  much of it. A 3.2% saving in instructions is too close to notes-small's
-  time band, 1.8% to 2.7%, to show as a time saving. This shape alone would
-  not justify the stage.
-- **kb**: 302.6 Ir, 70.0% of `Cursor.record` and 11.9% of the walk's row. It
-  grows with the record's length, up to the 4,061 bytes a page holds.
-- **overflow**: nothing. The record spans pages, and `with-record` copies it.
+What an in-place read cannot touch is about the same for every shape, 130 to
+143 Ir a row: the lookup, `CursorHasMoved`, the payload size, the fetch and the
+`Result`. The size step alone is 64 to 78 Ir.
 
-What stays is about the same for every shape, 130 to 143 Ir a row: the
-lookup, `CursorHasMoved`, the payload size, the fetch and the `Result`. The
-size step alone is 64 to 78 Ir. An in-place read does not touch that part.
-The contest's figure, a record fetch at about 2.4K instructions a feed
-against 0.8K for a C reader, is mostly not the copy: on small rows the copy
-is 55 of 187 Ir.
+Small-row readers stand to gain little and could lose. On small rows, 280
+bytes on average, the copy is 55.0 Ir, of which about 28 Ir is the call to
+`memcpy` whatever the length: 29.3% of `Cursor.record` and 2.9% of the walk's
+row. That is too close to notes-small's time band, 1.5% to 1.8%, to show as a
+time saving. A `withRecord(fn)` call pays for its closure call, which this
+note does not measure. Where that costs more than the 28 Ir plus about 0.1 Ir
+a byte it saves, a small-row reader gets slower by switching, and below
+about 300 bytes even a 55 Ir closure takes it all back. The contest's figure,
+a record fetch at about 2.4K instructions a feed against 0.8K for a C reader,
+is mostly not the copy: on small rows the copy is 55 of 187 Ir.
 
-**Verdict: worth it for on-page rows of several KB; go on to the
-`with-record` stage.** Its gate is notes-kb's instruction count, which should
-fall by most of the memcpy step's 302.6 Ir a row. notes-small should not
-rise: if the closure costs more than the 55.0 Ir it saves there, the stage
-records that and keeps `record` as the reader for small rows. notes-overflow
-should not move.
+Rows that spill save nothing. Their 760.8 Ir go to `accessPayload`, and a
+record that spans pages has no contiguous bytes to lend, so `with-record`
+copies it as `record` does.
+
+**Verdict: worth it for ordinary readers of on-page rows of one KB or more;
+go on to the `with-record` stage, and keep `record` for small rows.** Its gate
+is notes-kb's instruction count, which should fall by most of the memcpy
+step's 302.6 Ir a row. notes-small should not rise: if the closure costs more
+than the 55.0 Ir it saves there, the stage records that and keeps `record` as
+the reader for small rows. notes-overflow should not move.

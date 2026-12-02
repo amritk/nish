@@ -35,8 +35,12 @@
 //   KB-sized or overflowing rows): one cursor on the notes table, opened
 //   before the timed loop; a call seeks a random id and reads 20 consecutive
 //   rows, each with one `Cursor.record` call, decoding the fields it folds
-//   with its own walk of the record header (NoteRecord). twin.c's `notes`
-//   reads the same rows with `id >= ? ORDER BY id LIMIT 20`.
+//   with its own walk of the record header (NoteRecord). std/sqlite.ts's
+//   RowRecord.read reads its record with the same `Cursor.record` call, grown
+//   and retried the same way, so where this walk's instructions go is where
+//   RowRecord's go. twin.c's `notes` reads the same rows with
+//   `id >= ? ORDER BY id LIMIT 20`, inside one read transaction as this side's
+//   beginRead.
 // - insert: `INSERT … RETURNING id, created_at` in autocommit, WAL with
 //   `synchronous=NORMAL`; `insert-txn` the same calls inside one transaction,
 //   which tells a call's cost from its commit's.
@@ -357,7 +361,7 @@ class NoteRecord {
   /**
    * The current row read and folded as twin.c's fold_note folds it: id,
    * user_id, the score's eight bytes as two big-endian words, title,
-   * created_at, then body's length and its first 16 bytes.
+   * created_at, then body's length, its first 16 bytes and its last 16.
    *
    * @returns false when the read failed or the record is not a note's.
    */
@@ -412,6 +416,8 @@ class NoteRecord {
     const body: i32 = toI32(serialSize(types[4]))
     f.add(toU32(body))
     f.span(buf, offsets[4], body < 16 ? body : 16)
+    // The last 16 bytes too, which an overflow record keeps on its last page.
+    f.span(buf, body < 16 ? offsets[4] : offsets[4] + body - 16, body < 16 ? body : 16)
     return true
   }
 }
@@ -491,7 +497,7 @@ const feedByCursors = (db: Database, f: Fold): i32 => {
 export const main = (): number => {
   if (toI32(process.argv.length) !== 4) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|insert|insert-txn> <db> <count>"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|notes|insert|insert-txn> <db> <count>"
     )
     return 2
   }
