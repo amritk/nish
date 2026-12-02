@@ -14608,6 +14608,87 @@ int main(void) {
         shapesRun.stdout === fs.readFileSync(path.join(root, shapesDir, "expected.out"), "utf8"),
       shapesDebug.stderr + (shapesRun ? shapesRun.stdout.slice(-2000) + shapesRun.stderr : "")
     )
+
+    // SQLITE_OMIT_UTF16 is not a default: a program may declare SQLite's
+    // UTF-16 functions, and the default SQLite must still define them. The
+    // calls take null handles, which SQLite answers without a connection
+    // (columnMem's null value, errmsg16's static out-of-memory text).
+    const utf16Source = path.join(sqDir, "utf16.ts")
+    fs.writeFileSync(
+      utf16Source,
+      [
+        "declare function sqlite3_column_text16(stmt: CPtr | null, i: i32): CPtr | null;",
+        "declare function sqlite3_errmsg16(db: CPtr | null): CPtr | null;",
+        "declare function sqlite3_compileoption_used(name: string): i32;",
+        'console.log(`OMIT_UTF16 ${sqlite3_compileoption_used("OMIT_UTF16")}`);',
+        'console.log(`column_text16 null ${sqlite3_column_text16(null, 0) === null ? 1 : 0}`);',
+        'console.log(`errmsg16 set ${sqlite3_errmsg16(null) !== null ? 1 : 0}`);',
+        "",
+      ].join("\n")
+    )
+    const utf16 = link(utf16Source, "utf16")
+    const utf16Run = utf16.status === 0 ? runOut("utf16") : null
+    check(
+      "sqlite-link: the default SQLite keeps its UTF-16 functions: a program declaring sqlite3_column_text16 and sqlite3_errmsg16 links and runs",
+      utf16Run !== null &&
+        utf16Run.status === 0 &&
+        utf16Run.stdout === "OMIT_UTF16 0\ncolumn_text16 null 1\nerrmsg16 set 1\n",
+      utf16.stderr + (utf16Run ? utf16Run.stdout + utf16Run.stderr : "")
+    )
+    // -DSQLITE_OMIT_UTF16 is the opt-in (docs/guide/using-nish/cli.md): the
+    // whole statement API of nish/sqlite answers as it does by default
+    // (std_sqlite's expected output), the option reads 1, and a cursor, whose
+    // guard reads `PRAGMA main.encoding` (a pragma the option removes, so it
+    // answers no row), is refused with SQLITE_DONE, the cost the guide records.
+    const omit = { NISH_SQLITE_CFLAGS: "-DSQLITE_OMIT_UTF16" }
+    const stdSqliteDir = path.join("tests", "link", "std_sqlite")
+    const stdOmit = link(path.join(stdSqliteDir, "main.ts"), "std-omit-utf16", [], omit)
+    const stdOmitRun = stdOmit.status === 0 ? runOut("std-omit-utf16") : null
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected output",
+      stdOmitRun !== null &&
+        stdOmitRun.status === 0 &&
+        stdOmitRun.stdout === fs.readFileSync(path.join(root, stdSqliteDir, "expected.out"), "utf8"),
+      stdOmit.stderr + (stdOmitRun ? stdOmitRun.stdout.slice(-2000) + stdOmitRun.stderr : "")
+    )
+    const optInSource = path.join(sqDir, "omit-utf16.ts")
+    fs.writeFileSync(
+      optInSource,
+      [
+        'import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";',
+        'const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");',
+        'db.exec("CREATE TABLE t(a INTEGER PRIMARY KEY, b TEXT); INSERT INTO t VALUES (1, \'ünïcödé\')").expect("exec");',
+        "const st = db",
+        "  .prepare(\"SELECT sqlite_compileoption_used('OMIT_UTF16'), upper(b), length(b), hex(b), b < 'z' FROM t\")",
+        '  .expect("prepare");',
+        'st.step().expect("step");',
+        'console.log(`OMIT_UTF16 ${st.columnI64(0)}`);',
+        'console.log(`${st.columnText(1) ?? "null"} ${st.columnI64(2)} ${st.columnText(3) ?? "null"} ${st.columnI64(4)}`);',
+        'st.finalize().expect("finalize");',
+        'db.beginRead().expect("beginRead");',
+        'const cur = db.openCursor("t", "a,b");',
+        'console.log(cur.isOk() ? "cursor opens" : `cursor refused ${cur.error.code}`);',
+        "",
+      ].join("\n")
+    )
+    const optInDefault = link(optInSource, "omit-utf16-default")
+    const optIn = link(optInSource, "omit-utf16", [], omit)
+    const optInDefaultRun = optInDefault.status === 0 ? runOut("omit-utf16-default") : null
+    const optInRun = optIn.status === 0 ? runOut("omit-utf16") : null
+    const optInRows = "üNïCöDé 7 C3BC6EC3AF63C3B664C3A9 0\n"
+    check(
+      "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links nish/sqlite, reads OMIT_UTF16 1, answers SQL as the default does and refuses a cursor with SQLITE_DONE",
+      optInDefaultRun !== null &&
+        optInDefaultRun.status === 0 &&
+        optInDefaultRun.stdout === `OMIT_UTF16 0\n${optInRows}cursor opens\n` &&
+        optInRun !== null &&
+        optInRun.status === 0 &&
+        optInRun.stdout === `OMIT_UTF16 1\n${optInRows}cursor refused 101\n`,
+      optInDefault.stderr +
+        optIn.stderr +
+        (optInDefaultRun ? optInDefaultRun.stdout + optInDefaultRun.stderr : "") +
+        (optInRun ? optInRun.stdout + optInRun.stderr : "")
+    )
     // countRange's program with SQLite's counters and asserts on. Its steady
     // seek and count loop is then measured, not trivially flat: its last line
     // says the counters ran, and the rest is the default build's output.

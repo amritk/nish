@@ -16,7 +16,7 @@ stages:
         status: pending
       - id: ou-test
         content: Add tests/run.js checks that (a) a default build of a program declaring sqlite3_column_text16 links and runs, failing if OMIT_UTF16 enters the defaults, and (b) a nish/sqlite program built with NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links, reports sqlite_compileoption_used('OMIT_UTF16')=1 and prints the same output as the default build — see Opt-in, not default
-        status: pending
+        status: done
       - id: ou-measure
         content: Measure bench/sqlite's SQL modes (main.ts and twin.c) with and without the opt-in, interleaved, at least 5 runs each, plus the cachegrind gate; report the contest route only as a second data point if available — see Measurement
         status: pending
