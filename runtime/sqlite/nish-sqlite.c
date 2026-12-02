@@ -79,26 +79,35 @@
  * To bring it down after a split's swap, a page that takes a key above every
  * other is "parked": `below` bounds every other page's key. When the parked
  * page moves again, `bound` becomes the larger of `below` and its new key.
+ * With no page parked, `below` equals `bound`. So `below` bounds every page
+ * but the parked one, whose key is `bound`, and a fetch at or under `below`
+ * changes neither: that one compare is all a fetch pays on the read path,
+ * where every hit lands (a resident page is the parked one or at or under
+ * `below`). Only a key above `below` takes the call that parks it or raises
+ * `below`. The pager's reads fetch with a create flag set (getPageNormal
+ * passes 3), so testing that flag instead would skip nothing.
  * Pages that leave (a discard, a shrink, a page pcache1 recycles) only make
- * `bound` looser, never wrong. SQLite calls a cache's methods one at a time
- * (each cache belongs to one pager, used under its connection's mutex), so
- * the handle needs no lock of its own. */
+ * `bound` and `below` looser, never wrong. SQLite calls a cache's methods one
+ * at a time (each cache belongs to one pager, used under its connection's
+ * mutex), so the handle needs no lock of its own. */
 typedef struct nishsqlite_pcache {
   sqlite3_pcache *base; /* the default cache's own handle */
   unsigned int bound;   /* no page's key is above this */
   unsigned int parked;  /* the key of a page above every other; 0 when none */
-  unsigned int below;   /* with a page parked, no other page's key is above this */
+  unsigned int below;   /* no page's key but the parked one's is above this; `bound` when none is parked */
 } nishsqlite_pcache;
 
 static sqlite3_pcache_methods2 nishsqlite_pcache_base;
 
-/* A page now holds `key`. */
-static inline void nishsqlite_pcache_holds(nishsqlite_pcache *c, unsigned int key) {
+/* A page now holds `key`, which is above `below`: with no page parked that
+ * is above `bound` too, so the second branch has a page parked. Kept out of
+ * line, so a fetch at or under `below` runs one compare and no call. */
+static __attribute__((noinline)) void nishsqlite_pcache_raise(nishsqlite_pcache *c, unsigned int key) {
   if (key > c->bound) {
     c->below = c->bound;
     c->parked = key;
     c->bound = key;
-  } else if (c->parked != 0 && key != c->parked && key > c->below) {
+  } else if (key != c->parked) {
     c->below = key;
   }
 }
@@ -128,7 +137,7 @@ static int nishsqlite_pcache_pagecount(sqlite3_pcache *p) {
 static sqlite3_pcache_page *nishsqlite_pcache_fetch(sqlite3_pcache *p, unsigned int key, int create) {
   nishsqlite_pcache *c = (nishsqlite_pcache *)p;
   sqlite3_pcache_page *page = nishsqlite_pcache_base.xFetch(c->base, key, create);
-  if (page != NULL) nishsqlite_pcache_holds(c, key);
+  if (page != NULL && key > c->below) nishsqlite_pcache_raise(c, key);
   return page;
 }
 
@@ -145,7 +154,7 @@ static void nishsqlite_pcache_rekey(sqlite3_pcache *p, sqlite3_pcache_page *page
     c->parked = 0;
     c->bound = c->below;
   }
-  nishsqlite_pcache_holds(c, to);
+  if (to > c->below) nishsqlite_pcache_raise(c, to);
 }
 
 static void nishsqlite_pcache_truncate(sqlite3_pcache *p, unsigned int limit) {
@@ -153,6 +162,7 @@ static void nishsqlite_pcache_truncate(sqlite3_pcache *p, unsigned int limit) {
   if (limit > c->bound) return;
   nishsqlite_pcache_base.xTruncate(c->base, limit);
   c->bound = limit > 0 ? limit - 1 : 0;
+  c->below = c->bound;
   c->parked = 0;
 }
 
