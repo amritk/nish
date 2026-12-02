@@ -1,0 +1,1 @@
+main.ts:10:47: error: The cause `i32` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`

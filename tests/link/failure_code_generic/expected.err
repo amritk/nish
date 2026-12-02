@@ -1,0 +1,1 @@
+main.ts:7:60: error: A `Failure`'s code is a string enum member or a `string`, not `i32`

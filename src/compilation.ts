@@ -549,6 +549,12 @@ export class Compilation {
    */
   rootPackageDir: string
   /**
+   * The directory a failure's `location` names a program module from: the
+   * root package's, the `package.json` nearest above the entry, or the
+   * entry's own when there is none (`CheckContext.sitePath`).
+   */
+  siteRoot: string
+  /**
    * Per module, in `modules` order: whether it is in the no-panic scope, by
    * default (every module of the root package, unless `--allow-panics`) or
    * by the root package's `"nish".noPanic` (`readNoPanic`).
@@ -620,6 +626,7 @@ export class Compilation {
     this.facts = null
     this.analysisUnits = []
     this.rootPackageDir = ""
+    this.siteRoot = ""
     this.panicScope = []
     this.panicListed = []
     this.manifestAllow = -1
@@ -719,6 +726,35 @@ export class Compilation {
   }
 
   /**
+   * Pass 1 of `std/failure.ts`, when this load brought it in: it declares the
+   * `Error` every implementer's `implements Error` reads (`bindTypeImports`
+   * binds that interface before pass 1, the one import that may be
+   * implemented).
+   */
+  collectFailureSignatures(first: i32): void {
+    for (let i = first; i < this.modules.length; i++) {
+      const unit = this.modules[i]
+      if (!unit.refused && unit.checker.program.isFailure()) {
+        this.collectUnitSignatures(unit)
+      }
+    }
+  }
+
+  /** Pass 1 of one module, noting whether it reported against itself. */
+  collectUnitSignatures(unit: ModuleUnit): void {
+    const before = this.sink.count()
+    unit.checker.collectSignatures()
+    // Only what it reported against itself: an imported alias is resolved
+    // in its own module, so a broken one is that module's diagnostic, and
+    // the walk has to reach that module to keep it.
+    let k = before
+    while (k < this.sink.count() && !unit.signaturesFailed) {
+      unit.signaturesFailed = this.sink.items[k].source === unit.source
+      k = k + 1
+    }
+  }
+
+  /**
    * Load `path` and everything it imports. Answers false when a file could not
    * be read or a module failed to parse or Phase 0. A module's own errors are
    * in the sink; a *root* that could not be opened is in `unreadableRoot`,
@@ -776,20 +812,14 @@ export class Compilation {
       }
       i = i + 1
     }
+    // WP67: `std/failure.ts` first, so `Error`'s fields are collected before
+    // a class in any other module checks its `implements Error` against them.
+    this.collectFailureSignatures(first)
     i = first
     while (i < this.modules.length) {
       const unit = this.modules[i]
-      if (!unit.refused) {
-        const before = this.sink.count()
-        unit.checker.collectSignatures() // pass 1
-        // Only what it reported against itself: an imported alias is resolved
-        // in its own module, so a broken one is that module's diagnostic, and
-        // the walk has to reach that module to keep it.
-        let k = before
-        while (k < this.sink.count() && !unit.signaturesFailed) {
-          unit.signaturesFailed = this.sink.items[k].source === unit.source
-          k = k + 1
-        }
+      if (!unit.refused && !unit.checker.program.isFailure()) {
+        this.collectUnitSignatures(unit)
       }
       i = i + 1
     }
@@ -918,6 +948,8 @@ export class Compilation {
     const isEntry = this.modules.length === 0
     if (isEntry) {
       this.rootPackageDir = packageDirOf(name)
+      const manifest = this.manifestDirAbove(path)
+      this.siteRoot = manifest === null ? dirname(normalizePath(path)) : manifest
     }
     // Whose file this is, settled before anything can report against it, so a
     // dependency's syntax error says it is the dependency's too (WP21 S3).
@@ -988,6 +1020,9 @@ export class Compilation {
     checker.ctx.wasm = isWasmBuild(this.opts)
     checker.ctx.wasmFreestanding = isFreestandingWasmBuild(this.opts)
     checker.ctx.pageModule = buildsPageModule(this.opts)
+    checker.ctx.sitePath = isStdModule(this.libraryRoot(), name, path)
+      ? name
+      : relativePath(this.siteRoot, path)
     // WP48: a page module runs on the wasm runtime, whose root traces read
     // each link as a pointer and which reserves no range, so its links stay
     // full pointers, as on wasm32. `NISH_ASAN` is read from the environment,
@@ -4601,7 +4636,8 @@ export class Compilation {
    * WP32: the modules that write no `.ll` and are copied into each module that
    * uses them instead: `std/collections.ts`, once a module names `Map` or
    * `Set`, `std/secret.ts`, once one imports `nish:secret`, and `std/math.ts`,
-   * once one calls `Math.atan2`, `Math.tan` or `Math.hypot`. Each is
+   * once one calls `Math.atan2`, `Math.tan` or `Math.hypot`, and `std/failure.ts`,
+   * once one names `Error` or `Failure`. Each is
    * checked like any module; what a module uses of it is emitted into that
    * module (docs/wp32-map.md §4.1).
    */
@@ -4614,7 +4650,8 @@ export class Compilation {
         program.isCollections() ||
         program.isSecretLibrary() ||
         program.isRegionLibrary() ||
-        program.isMathLibrary()
+        program.isMathLibrary() ||
+        program.isFailure()
       ) {
         out.push(units[i])
       }

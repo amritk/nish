@@ -1432,6 +1432,7 @@ still costs something against C and Rust, are in
 | `r.orReturn()` | `T` when ok; otherwise `return Err(r.error)` from the enclosing function — Rust's `?` | `res_propagate`, `res_by_value_propagate`; `reject_result_propagate_plain`, `reject_result_propagate_error_type` |
 | `r.unwrapOr(d)` | `T` when ok, `d` otherwise | `res_unwrap` |
 | `r.expect(message)` | `T` when ok; otherwise `message` on stderr and exit 1, the same ending `panic` has | `res_unwrap`, `res_void` |
+| `r.context(code, message)`, `r.context(message)` | the same `Result` when ok; otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
 
 There is deliberately no `unwrap()`: `expect(message)` says the same thing and
 insists on a reason. There is no `map` / `andThen` / `orElse` either — they
@@ -1520,8 +1521,109 @@ function that itself returns a `Result` whose error arm accepts `E`
 returns Result<i32, string> ``). A function that propagates a callee's failure
 therefore has to admit it in its own signature. There is no implicit error
 conversion — Rust's `From<E>` needs a trait and Nish has none — so a
-mismatch is named rather than papered over; convert it by hand with
-`if (r.isErr()) { return Err(...); }`.
+mismatch is named rather than papered over; convert it with
+`r.context(code, message)`, which keeps the original as the new error's
+`cause`, or by hand with `if (r.isErr()) { return Err(...); }`.
+
+### The Error base and Failure
+
+`Error` is a built-in interface, TypeScript's own, and its three fields are
+the prefix every error class starts with (WP67;
+[wp67-error-causes.md](wp67-error-causes.md)):
+
+```ts
+interface Error {
+  readonly name: string;
+  readonly message: string;
+  readonly cause: Error | null;
+}
+```
+
+- **A class becomes an error by `implements Error`.** It declares `name`,
+  `message` and `cause` as its first three fields, in that order, then its own
+  ([`implements` is a prefix](#interfaces-and-object-literals)), so it widens to `Error` with
+  no copy, and a walk of a chain of causes reads only the prefix whatever class
+  each link is (`tests/cases/error_base_implements`, `error_base_widen`). A
+  class whose fields start in another order is refused: `` Class `DbError` does
+  not implement `Error`: field 1 is `name: string` in `Error` but `message:
+  string` in `DbError` `` (`tests/link/error_prefix_order`).
+- **Each field is `readonly` through `Error`**, so writing through an `Error`
+  cannot change an implementer's `name`: `` Cannot assign to readonly field
+  `name` of `Error` `` (`tests/cases/error_base_readonly`). An implementer may
+  keep its own `message` writable.
+- **`new Error(message)` and `new Error(message, { cause })`** build an
+  `Error` named `"Error"`; `cause` is an error type, and a string or string enum
+  cause becomes a `new Error` link whose message is its text
+  (`error_base_new`, `error_base_new_cause`, `error_base_cause_string`). Any
+  other argument list is refused: `` `new Error` takes a message and,
+  optionally, `{ cause }` `` (`tests/link/error_new_args`).
+- **An error is built by `new`**, never by an object literal or spread: `` `Error`
+  is an error type, and an error is built by `new`, by `new Error(message)` or
+  by a `Failure` factory, never by an object literal or spread ``
+  (`tests/link/error_literal`). Under Node a literal is a plain object, not an
+  `Error`.
+
+**The error-type rule.** An *error type* is `Error`, a class that implements
+it, or `Failure<C>`. Where WP67's builtins take an error (the cause of
+`new Error`, `Failure.from`, `r.context`), a `string` or a string-enum error is
+accepted too and becomes a `new Error` link whose message is its text. Any
+other type is refused: `` The cause `i32` is not an error type: an error is a
+`string`, a string enum, `Error` or a class that `implements Error` ``
+(`tests/link/failure_not_error_type`). The `E` of a plain `Result<T, E>` is
+not restricted: the rule applies where a cause is kept.
+
+**A union of error classes is refused.** `Result<T, NotFound | Denied>`, where
+both implement `Error`, is `` `NotFound` cannot be a union variant: its first
+field must be its tag `` (NL2523, `tests/link/error_union`): an implementer's
+first field is `name`, not an enum tag. The route is one class with a kind
+enum field after the prefix, or a `Failure<C>` whose code enum is the kind.
+
+**`Failure<C>`** is the built-in error class for applications. It implements
+`Error` and adds a code `C`, a string enum (or `string`), and where the
+failure came from:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | `"Failure"` |
+| `message`, `cause` | the `Error` prefix |
+| `code` | the failure's code, a member of `C` |
+| `public` | whether `code` and `message` may be shown to a caller outside the program; `false` unless built by `Failure.public` or `wrapPublic` |
+| `location` | the call site of the factory, `wrap` or `context` that built it, `file:line:col`; a constant string. The path is the one a runtime panic message names: a `std/` module by its name, any other relative to the directory of the `package.json` nearest above the entry, or the entry's own directory where there is none |
+| `context` | keys and values carried beside the message (`FailureField[]`); empty when built |
+| `timed`, `time` | whether `time` holds a time, and the time in Unix milliseconds; `false` and `0` when built |
+
+Every field is `readonly`: a change is a new head
+(`` Cannot assign to readonly field `message` of `Failure<AppCode>` outside its
+constructor ``, `tests/cases/failure_core_readonly`). The bare name `Failure`
+is `Failure<FailureCode>`, whose one member is `FailureCode.Internal =
+"INTERNAL"`. A code of any other type is refused: `` A `Failure`'s code is a
+string enum member or a `string`, not `i32` `` (`tests/link/failure_code`).
+
+| Spelling | Builds | Test |
+| --- | --- | --- |
+| `Failure.internal(code, message)` | a `Failure` with no cause, `public` false | `failure_core_internal` |
+| `Failure.public(code, message)` | the same, `public` true | `failure_core_public` |
+| `Failure.from(e, code, message)` | a `Failure` whose cause is `e`, an error type, a `string` or a string enum | `failure_core_from_class`, `failure_core_from_failure`, `failure_core_from_string`, `failure_core_from_enum` |
+| `e.wrap(code, message)`, `e.wrapPublic(code, message)` | a `Failure` whose cause is `e`; `wrapPublic`'s is `public` | `failure_core_wrap` |
+| `r.context(code, message)` | on a `Result`, the same wrap of its error ([the surface](#the-surface)) | `res_context_*` |
+
+Inside a generic, `e.wrap` and `e.wrapPublic` need a receiver whose type is
+an error type, a `string`, a string enum or a `Failure`: on a bare or
+`Error`-constrained type parameter they are refused (`` Unknown method `wrap`
+on interface `Error`, the constraint of `E` `` for `<E extends Error>`), and `Failure.from(e, code,
+message)` is the spelling that takes one.
+
+`new Failure(...)` is refused in favour of the factories, which record the
+call site (`tests/link/failure_new`), and each factory takes exactly a code
+and a message (`` `Failure.internal` takes a code and a message ``,
+`tests/link/failure_arity`). The `location` costs a pointer: the checker
+passes the call site as a constant (`failure_core_location`).
+
+A program does not import any of this. Naming `Error`, `Failure`,
+`FailureCode` or `FailureField`, or calling one of the spellings above, loads
+the bodies from an internal standard module, `std/failure.ts`, which is
+compiled into each module that uses it; a program that names none of them
+loads nothing.
 
 ### It is still TypeScript
 
@@ -4528,6 +4630,12 @@ they were made (`async_sleep`, `tests/link/async_timer_order`,
 closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](security/async.md),
 ASYNC-4).
+
+A `readable`, `writable`, `readableWithin` or `writableWithin` call is an
+[`async-poller` and an `async-wait` panic site](#panic-sites), because the
+runtime exits when the system's poller cannot be made or its wait fails, so
+the default panic rule refuses it and the program builds only with
+`--allow-panics`. `sleep` is neither.
 
 ```ts
 import { readable, sleep, spawn } from "nish:async"
@@ -17089,6 +17197,47 @@ exit inside the runtime on failure
   `crypto.getRandomValues` is not one: it answers a `Result`
   (`tests/link/deny_panics_entropy`)
 
+**`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
+scope's join exits inside the runtime when the system cannot give a task's
+thread the stack it asks for. `scope()` asks for none and is not a site. The
+site is the call's on every target, `wasm32` included, where the size has no
+effect and the exit cannot happen
+
+- *What proves it away:* nothing yet; a later release has the thread start
+  answer a `Result` (`tests/link/panics_thread_stack`,
+  `tests/link/deny_panics_thread_stack`)
+
+**`async-poller`**: `readable`, `writable`, `readableWithin` and
+`writableWithin` from `nish:async`, which register their descriptor with the
+system's poller; the runtime creates it at the first such wait and exits when
+it cannot. `sleep` waits without it and is not a site
+
+- *What proves it away:* nothing yet; a later release wakes the awaiting task
+  with an error instead (`tests/link/panics_async_exits`,
+  `tests/link/deny_panics_async`)
+
+**`async-wait`**: the scheduler's wait for the descriptors those waits
+registered, which exits inside the runtime when the poller's wait fails. It is
+reached only while a descriptor wait is pending, so each descriptor wait is
+also an `async-wait` site, at the same place as its `async-poller` one
+
+- *What proves it away:* nothing yet; a later release wakes the awaiting task
+  with an error instead (`tests/link/panics_async_exits`,
+  `tests/link/deny_panics_async`)
+
+**`map-seed`**: the `hashKey` call inside `std/collections.ts` for a `Map` or
+`Set` key the process's secret hashes: a `string`, an integer, a `boolean` or
+an enum. The secret is drawn from the system's entropy source before `main`,
+and a program whose source fails exits there. An `f64`, `f32` or class key
+hashes without it and is not a site. Every seeded key type shares the one
+call in `std/collections.ts`, so `tests/std-panics.json` counts it once
+
+- *What proves it away:* nothing, and nothing needs to: the program fails
+  closed at startup, before any of its code runs, so no caller has an error to
+  answer. It is listed with `"allowed": true` and, like `oom`, never makes a
+  function one that may panic; `tests/std-panics.json` still counts the
+  standard library's (`tests/link/panics_map_seed`)
+
 **`parallel-length`**: a `parallelMapInto` call whose `dst` is shorter than
 its `src`
 
@@ -17408,7 +17557,7 @@ only a wrong program reaches
   `"proven"` for a check, `"obligation": true` for the unproven `panic` of a
   caller contract, window guard or fault guard (its callers must prove it; see
   [Panics the standard library keeps](#panics-the-standard-library-keeps)),
-  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked` and `misuse` (not under `--deny-misuse`). Lines and
+  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked`, `map-seed` and `misuse` (not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it
@@ -17574,8 +17723,9 @@ the IR of a program that compiles.
 **`std/` is not panic-free yet, and the number of its panic sites only
 falls.** `node tests/run.js std-panics` compiles every git-tracked `std/`
 module with `--emit-panics` and counts, per module and per kind, the sites the
-report leaves standing: not proven, not `allowed`, not an obligation (see
-below), and not `call`, `oom` or `unchecked`. `tests/std-panics.json` holds those counts. A count that rises
+report leaves standing: not proven, not `allowed` (but for `map-seed`, which
+is counted though allowed), not an obligation (see below), and not `call`,
+`oom` or `unchecked`. `tests/std-panics.json` holds those counts. A count that rises
 fails and names the new sites, a module that gains its first site fails, and
 a count that falls fails until the file is rewritten to it with
 `--update-std-panics`, so a fixed site cannot be traded for a new one.
