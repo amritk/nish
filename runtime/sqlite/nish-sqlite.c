@@ -953,17 +953,16 @@ static int object_of(nishsqlite_conn *c, const char *name, int32_t *is_index, Pg
 }
 
 /* The encoding of `main` is UTF-8: the cursor's reads answer the stored bytes
- * as they are, so text in any other encoding is refused at open. */
+ * as they are, so text in any other encoding is refused at open. It reads the
+ * file's own text-encoding header (1 UTF-8, 2 and 3 UTF-16, 0 for a file with
+ * nothing written yet) rather than `PRAGMA main.encoding`, which
+ * SQLITE_OMIT_UTF16 compiles out and whose ENC(db) that build pins to UTF-8
+ * whatever the file holds. The caller holds a transaction on `main`. */
 static int main_is_utf8(nishsqlite_conn *c) {
-  sqlite3_stmt *st = NULL;
-  int rc = internal_prepare(c, "PRAGMA main.encoding", NULL, &st);
-  if (rc == SQLITE_OK) {
-    rc = internal_step(c, st);
-    const char *enc = rc == SQLITE_ROW ? (const char *)sqlite3_column_text(st, 0) : NULL;
-    rc = rc == SQLITE_ROW ? (enc && strcmp(enc, "UTF-8") == 0 ? SQLITE_OK : SQLITE_SCHEMA) : rc;
-  }
-  sqlite3_finalize(st);
-  return rc;
+  u32 enc = 0;
+  sqlite3BtreeGetMeta(sqlite3DbNameToBtree(c->db, "main"), BTREE_TEXT_ENCODING, &enc);
+  enc &= 3;
+  return enc == 0 || enc == SQLITE_UTF8 ? SQLITE_OK : SQLITE_SCHEMA;
 }
 
 /* Builds a cursor on `name`, a table or index of `main`, once its columns are
