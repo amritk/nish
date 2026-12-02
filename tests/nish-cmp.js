@@ -28097,6 +28097,12 @@ const DECLARED = [
     changelog: PUT_DECIMAL,
     why: "a test program new in this change, pinning putDecimalI32 and putDecimalI64; the reference builds it against its own std/, whose nish/bytes has no such export, and refuses it",
   },
+  {
+    program: "bench/wp68-decimal.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "the bench imports putDecimalI32 and putDecimalI64, which the seed's nish/bytes does not export",
+  },
 ]
 
 /**
