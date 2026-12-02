@@ -1127,14 +1127,21 @@ export const SQLITE_BUILD_DEFINES = [
  * 47 and `nishsqlite_cursor_step_status` 24; with the step and the rowid read each called
  * from two exports, clang keeps them out of line at -Oz (`nishsqlite_cursor_next` and
  * `_previous` 73 to 12 + 68 each, `nishsqlite_cursor_rowid` 340 to 12 + 335, +21 in all).
- * Measured **11,503 bytes** on 2026-12-02 (565,742 for the unit), 11,261 on `main`
- * before it, once a cursor call on the handle its thread used last runs one compare and
- * one load, the slot lookup out of line in `cursor_lookup` and the cached pair cleared
- * where a slot is given back (69), and an index cursor's rowid is read in place from its
- * record's last bytes (173), in `unlocked_cursor_rowid`, which `nextRowid` and
- * `previousRowid` read through too.
+ * Measured **11,476 bytes** on 2026-12-02 (565,715 for the unit), 11,157 on `main` before
+ * it, and **11,580** (565,819) once merged over `main`'s 11,261, `nextRowid` in, with
+ * `Cursor.withRecord`'s lend (docs/sqlite-cursor.md): `nishsqlite_cursor_lend` 198, which
+ * takes the lend mutex, checks the row and hides the three handle tables;
+ * `nishsqlite_cursor_give_back` 88, which empties the window and restores them;
+ * `nishsqlite_lend_code` 7; and `nishsqlite_open` +26, its refusal while a record is lent
+ * (319). Raised to the next 256-byte boundary.
+ * Then **11,840 bytes** on 2026-12-02 (566,079 for the unit), over that 11,580, once a
+ * cursor call on the handle its thread used last runs one compare and one load, the slot
+ * lookup out of line in `cursor_lookup` and the cached pair cleared where a slot is given
+ * back and where the lend hides the tables (87), and an index cursor's rowid is read in
+ * place from its record's last bytes (173), in `unlocked_cursor_rowid`, which `nextRowid`
+ * and `previousRowid` read through too. Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 11520
+const RUNTIME_SQLITE_TEXT_BUDGET = 12032
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

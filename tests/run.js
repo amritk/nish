@@ -13210,7 +13210,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 61
+  const EXEMPT_LINES = 62
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -14285,7 +14285,7 @@ int main(void) {
       )
       const ran = built.status === 0 ? spawnSync(exe, [path.join(sqDir, "rowid-cache.db")], { encoding: "utf8" }) : null
       check(
-        "sqlite-link: an index cursor's rowid is SQL's at every integer width, and a cached cursor handle answers SQLITE_MISUSE once closed, its read ended, from another thread or forged",
+        "sqlite-link: an index cursor's rowid is SQL's at every integer width, and a cached cursor handle answers SQLITE_MISUSE once closed, its read ended, from another thread, lent or forged",
         ran !== null && ran.status === 0 && ran.stdout === "156\n",
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )

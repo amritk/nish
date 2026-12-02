@@ -62,6 +62,9 @@ messages are exact for the cases cited; other entries quote the checker
   or a function type**:
   `` `f` cannot have a function type here: ... `` (`reject_fnarg_method`,
   `reject_fnarg_nested`)
+- **a `Cursor.withRecord` view that leaves its reader**:
+  `` The record view `record` is lent only while the reader runs: ... ``
+  (NL2842, `tests/link/reject_with_record_view`)
 - **a function reference to a function it cannot hold, or used other than
   called, compared, stored or passed**: NL2725, NL2726, NL2727, NL2728,
   NL2729, NL2730, NL2732, NL2733, NL2734, NL2735, NL2736, NL2737, NL2739,

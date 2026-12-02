@@ -7,12 +7,16 @@ import {
   ComputePass,
   GPU_INDEX_U16,
   GPU_INDEX_U32,
+  GPU_LOAD_CLEAR,
+  GPU_LOAD_KEEP,
   GPU_MAX_WORKGROUPS,
   RenderPass,
   RenderTarget,
   beginCompute,
   beginFrame,
+  beginPass,
   createRenderTarget,
+  createRenderTexture,
 } from "nish/gpu/frame.wasm32";
 ```
 
@@ -30,9 +34,21 @@ Begins a frame on `target`, cleared to (r, g, b, a).
 
 </scalar-card>
 
+<scalar-card title="begin​Pass" icon="phosphor/regular/function" href="#beginpass">
+
+Begins a pass that draws into `target`, a texture a later pass samples.
+
+</scalar-card>
+
 <scalar-card title="create​Render​Target" icon="phosphor/regular/function" href="#createrendertarget">
 
 Opens the target `gpu`'s frames draw into: its window's surface, or offscreen a texture of its size to read back.
+
+</scalar-card>
+
+<scalar-card title="create​Render​Texture" icon="phosphor/regular/function" href="#createrendertexture">
+
+Opens a `width` x `height` texture in `format` that a pass draws into and a later pass samples.
 
 </scalar-card>
 
@@ -50,7 +66,7 @@ One frame's draws into a target, cleared to a colour first.
 
 <scalar-card title="Render​Target" icon="phosphor/regular/cube" href="#rendertarget">
 
-What a frame draws into: windowed, the context's surface; offscreen, an RGBA8 texture of the context's size that `read` copies back.
+What a pass draws into.
 
 </scalar-card>
 
@@ -138,6 +154,73 @@ the frame's pass, or an Err for a lost device
 
 </scalar-field>
 
+### beginPass
+
+Begins a pass that draws into `target`, a texture a later pass samples.
+It clears `target` to (r, g, b, a) first, or with `GPU_LOAD_KEEP` draws
+over what it holds. Closing it submits the pass.
+
+```ts
+const beginPass: (
+  gpu: GpuContext,
+  target: RenderTarget,
+  load: i32,
+  r: f64,
+  g: f64,
+  b: f64,
+  a: f64,
+) => Result<RenderPass, GpuError>
+```
+
+<scalar-field name="gpu" type="GpuContext" required>
+
+the context whose device records it
+
+</scalar-field>
+
+<scalar-field name="target" type="RenderTarget" required>
+
+the render texture it draws into, from `createRenderTexture`
+
+</scalar-field>
+
+<scalar-field name="load" type="i32" required>
+
+`GPU_LOAD_CLEAR` or `GPU_LOAD_KEEP`
+
+</scalar-field>
+
+<scalar-field name="r" type="f64" required>
+
+the clear colour's red, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="g" type="f64" required>
+
+the clear colour's green, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="b" type="f64" required>
+
+the clear colour's blue, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="a" type="f64" required>
+
+the clear colour's alpha, 0 to 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;RenderPass, GpuError&gt;">
+
+the pass, or an Err for a lost device, a frame's target or another
+`load`
+
+</scalar-field>
+
 ### createRenderTarget
 
 Opens the target `gpu`'s frames draw into: its window's surface, or
@@ -158,6 +241,51 @@ the context whose frames it takes
 <scalar-field name="returns" type="Result&lt;RenderTarget, GpuError&gt;">
 
 the target, or an Err for a lost device
+
+</scalar-field>
+
+### createRenderTexture
+
+Opens a `width` x `height` texture in `format` that a pass draws into and
+a later pass samples.
+
+```ts
+const createRenderTexture: (
+  gpu: GpuContext,
+  width: i32,
+  height: i32,
+  format: i32,
+) => Result<RenderTarget, GpuError>
+```
+
+<scalar-field name="gpu" type="GpuContext" required>
+
+the context whose device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="i32" required>
+
+the width in pixels, 1 to `GPU_TEXTURE_MAX`
+
+</scalar-field>
+
+<scalar-field name="height" type="i32" required>
+
+the height in pixels, 1 to `GPU_TEXTURE_MAX`
+
+</scalar-field>
+
+<scalar-field name="format" type="i32" required>
+
+`GPU_FORMAT_RGBA8` or `GPU_FORMAT_RGBA8_SRGB`
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;RenderTarget, GpuError&gt;">
+
+the texture, or an Err for a lost device, a side out of range or
+another format
 
 </scalar-field>
 
@@ -195,7 +323,7 @@ class RenderPass
 
 | Member | |
 | --- | --- |
-| `new RenderPass(gpu: GpuContext, target: RenderTarget, r: f64, g: f64, b: f64, a: f64)` | Takes the target's texture for this frame and begins a pass on it, cleared to (r, g, b, a). `beginFrame` calls it. |
+| `new RenderPass(gpu: GpuContext, target: RenderTarget, load: i32, r: f64, g: f64, b: f64, a: f64)` | Begins a pass on `target`'s texture, or on the surface's texture for this frame, cleared to (r, g, b, a) or kept. `beginFrame` and `beginPass` call it. |
 | `[Symbol.dispose](): void` | Ends the pass and submits its frame: what `using` calls when the block ends. |
 | `draw(vertices: i32, instances: i32): Result<boolean, GpuError>` | Draws `vertices` vertices from the vertex buffer, `instances` times. |
 | `drawFrom(vertices: i32, instances: i32, firstVertex: i32, firstInstance: i32): Result<boolean, GpuError>` | Draws `vertices` vertices, `instances` times, starting at vertex `firstVertex` and instance `firstInstance`: a per-instance buffer's records are read from record `firstInstance` on, and the vertex stage's `@builtin(instance_index)` counts from it. |
@@ -208,9 +336,12 @@ class RenderPass
 
 ### RenderTarget
 
-What a frame draws into: windowed, the context's surface; offscreen, an
-RGBA8 texture of the context's size that `read` copies back. Open one with
-`createRenderTarget` and `using`, after the `GpuContext` it borrows.
+What a pass draws into. A frame's target is windowed the context's surface,
+offscreen an RGBA8 texture of the context's size that `read` copies back:
+open it with `createRenderTarget`. A render texture is one a pass draws into
+with `beginPass` and a later pass samples through `BindGroup.bindTarget`:
+open it with `createRenderTexture`. Open either with `using`, after the
+`GpuContext` it borrows.
 
 ```ts
 class RenderTarget
@@ -218,12 +349,14 @@ class RenderTarget
 
 | Member | |
 | --- | --- |
-| `new RenderTarget(gpu: GpuContext)` | The target `gpu`'s frames draw into: windowed its surface, or offscreen a texture of its size. `createRenderTarget` calls it. |
+| `new RenderTarget(gpu: GpuContext, width: u32, height: u32, format: i32, surface: boolean)` | A `width` x `height` texture in `format` on `gpu`'s device, or with `surface` the context's surface. `createRenderTarget` and `createRenderTexture` call it once they have checked what they pass. |
+| `format: i32` | Its `GPU_FORMAT_*` value. |
 | `height: u32` | Its height in pixels. |
+| `surface: boolean` | Whether it is a windowed frame's surface, which has no texture of its own. |
 | `width: u32` | Its width in pixels. |
 | `[Symbol.dispose](): void` | Releases an offscreen target's texture: what `using` calls when the block ends. |
 | `read(pixels: u8[]): Result<boolean, GpuError>` | Copies the last frame's pixels into `pixels`, RGBA one byte a channel, `width * 4` bytes a row, top row first. Call it after the frame's pass has closed. |
-| `readable(): boolean` | Whether frames are read back from it. |
+| `readable(): boolean` | Whether it has a texture of its own, which a frame reads back and a pass samples. |
 
 ## Limits
 
@@ -252,6 +385,22 @@ An index buffer holds u16s (WGPUIndexFormat_Uint16).
 `GPU_INDEX_U32: i32`
 
 An index buffer holds u32s (WGPUIndexFormat_Uint32).
+
+</scalar-card>
+
+<scalar-card title="0" icon="phosphor/regular/hash">
+
+`GPU_LOAD_CLEAR: i32`
+
+A pass clears its target to its colour before it draws.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`GPU_LOAD_KEEP: i32`
+
+A pass keeps what its target holds and draws over it.
 
 </scalar-card>
 

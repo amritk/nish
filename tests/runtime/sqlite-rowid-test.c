@@ -17,7 +17,8 @@
  *
  * Handles: a cursor call answers SQLITE_MISUSE for a cursor closed while it is
  * the cached one, after its read ends while cached, from another thread while
- * cached on this one, for a handle with the cached cursor's slot and another
+ * cached on this one, while it is lent (`nishsqlite_cursor_lend`, which
+ * hides the tables) after being cached, for a handle with the cached cursor's slot and another
  * generation, and for 0, negative and out-of-range handles; a cursor that
  * takes a closed one's slot is answered as itself.
  *
@@ -189,6 +190,16 @@ int main(int argc, char **argv) {
   if (nishsqlite_last_h != d) return 19;
   if (pthread_create(&t, 0, other_thread, &handed) != 0 || pthread_join(t, 0) != 0 || handed != 0) return 20;
   if (nishsqlite_cursor_next(d) != 1) return 21;
+
+  /* Lent while cached: inside the lend (withRecord's callback) the tables
+   * are hidden, and the cached pair must not answer past them. */
+  if (nishsqlite_last_h != d) return 25;
+  nish_array *lent = nishsqlite_cursor_lend(d);
+  if (lent == 0) return 25;
+  if (nishsqlite_cursor_next(d) != MISUSE || nishsqlite_cursor_rowid(d) != 0 ||
+      nishsqlite_cursor_close(d) != SQLITE_MISUSE)
+    return 26;
+  if (nishsqlite_cursor_give_back(lent) != 0 || nishsqlite_cursor_next(d) != 1) return 27;
 
   /* The read ends while cached. */
   if (nishsqlite_last_h != d || nishsqlite_end_read(db) != 0) return 22;

@@ -226,6 +226,7 @@ class RenderPipelineBuilder
 | --- | --- |
 | `new RenderPipelineBuilder(vertexEntry: string, fragmentEntry: string, stride: i32)` | A pipeline of the two entry points that draws triangles with no blend, from vertices `stride` bytes apart with no attributes yet. |
 | `blend: i32` | The `GPU_BLEND_*` value it writes with. |
+| `colorFormat: i32` | The `GPU_FORMAT_*` value it writes: a `RenderTexture`'s, for a pass that draws into one. 0, the default, writes the context's frames' format. |
 | `fragmentEntry: string` | The fragment stage's entry point in the module. |
 | `step: i32` | The `GPU_STEP_*` value its vertex buffer advances by. |
 | `stride: i32` | The bytes from one vertex to the next. |

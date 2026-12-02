@@ -54,6 +54,7 @@ class Cursor {
   selectRow(cols: readonly i32[]): Result<void, i32>
   readRow(ints: i64[], spans: i32[], text: u8[]): Result<i32, i32>
   record(buf: u8[]): Result<i32, i32> // the row's record, as stored, into buf
+  withRecord<R>(fn: (record: readonly u8[]) => R): Result<R, i32> // fn over the record in place
   close(): Result<void, i32>
 }
 
@@ -153,6 +154,35 @@ class RowRecord {                     // a record `record` copied, decoded
   reads many fields of many rows. A table row's record holds NULL for an
   INTEGER PRIMARY KEY column, whose value is `rowid()`; an index entry's ends
   with its rowid.
+- `withRecord(fn)` calls `fn` with the current row's record where SQLite
+  holds it, with no copy: a view into the page for a record on one page, or
+  into the cursor's own buffer, which `sqlite3BtreePayload` fills, for one on
+  overflow pages. It answers `Ok(fn(view))`; `MISUSE` with no row, on a
+  closed cursor or for a call inside another `withRecord`, `ABORT` when the
+  row moved and `CORRUPT` for a record longer than SQLite allows, as
+  `record` does, and then `fn` is not called. While `fn` runs the runtime
+  holds the cursor's lock and hides the thread's three handle tables, so
+  every other SQLite call on the thread, on any connection, answers
+  `MISUSE` (`rowid` 0): nothing can move the page under the view. On return
+  the view is emptied (length 0, no data) before the tables come back. On
+  wasm32 it lends in place too, not a copy as the plan first said: the
+  `wasm` and `wasm-host` profiles cannot link SQLite at all
+  (`scripts/build.sh` refuses them), and under `--profile wasi` the same
+  `nish-sqlite.c` runs in linear memory, so the view points into the page
+  there as it does natively. The
+  checker keeps the view in `fn` (NL2842,
+  [docs/LANGUAGE.md](LANGUAGE.md#function-parameters)): `fn` reads it by
+  index, `length`, `for of`, the read-only methods and `slice` or
+  `String.fromBytes`, which copy, and may lend it on to a function that does
+  the same; it may not bind, return, store or capture it. `fn` is an arrow
+  written at the call or a top-level function named there; one forwarded as a
+  value, such as a caller's own parameter, is refused, since its body is not
+  known at the call. The lend, the
+  closure call and the give-back cost about 51 instructions a row, which the
+  dropped copy repays from about 235 bytes of record on, and an overflow
+  record is copied either way
+  ([docs/sqlite-record-view.md](sqlite-record-view.md)); `record` and
+  `RowRecord` are unchanged.
 - `RowRecord` is the decoder for it in `nish/sqlite`: `read(cur)` takes the
   record into its own buffer, growing it when a record is longer, and reads
   the header as `sqlite3VdbeRecordUnpack` does, bound for bound (a last field
@@ -550,7 +580,11 @@ names a live cursor or nothing: a closed, invalidated or other thread's cursor
 misses the cache and the slot check answers `SQLITE_MISUSE`, and a forged
 handle equals the cached one only if it is that cursor's own handle. Handle 0
 compares equal to the cleared pair, whose cursor is NULL, so it is
-`SQLITE_MISUSE` too.
+`SQLITE_MISUSE` too. `withRecord`'s lend (`nishsqlite_cursor_lend`) hides the
+thread's tables for its callback by setting their lengths to 0, which the pair
+would answer past, so the lend clears it too; inside the callback every handle,
+the lent cursor's own included, misses and the slot check answers
+`SQLITE_MISUSE`.
 
 `clang -O2 -S -Iruntime -Iruntime/sqlite -DSQLITE_OMIT_SHARED_CACHE
 -DSQLITE_THREADSAFE=0` gives `nishsqlite_cursor_next` (the default build):
