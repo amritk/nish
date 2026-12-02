@@ -12109,6 +12109,18 @@ const cursorReadRow = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_READ_ROW, why }))
   )
 
+/** The changelog words of the sqlite-step-rowid S1 stage, which adds `Cursor.nextRowid` and `Cursor.previousRowid`. */
+const CURSOR_STEP_ROWID = "Cursor.nextRowid and previousRowid — step and read the rowid in one call"
+/**
+ * The mains that reach nish/sqlite's Cursor move when it gains nextRowid,
+ * previousRowid and stepStatus. Compared only under `--no-sidecars`, where the
+ * wasm sidecar no longer hides them.
+ */
+const cursorStepRowid = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
+  )
+
 /** The release-note words of `jsonPutString` (std/json.ts). */
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
@@ -14960,6 +14972,19 @@ const DECLARED = [
     {
       "bench/sqlite/main.ts": ["exit"],
       "tests/link/std_sqlite_cursor_row/main.ts": ["exit"],
+    }
+  ),
+  ...cursorStepRowid(
+    "std/sqlite.ts's Cursor gains nextRowid, previousRowid and stepStatus, which call nishsqlite_cursor_next_rowid, _previous_rowid and _step_status, so a main that reaches a Cursor moves",
+    {
+      "tests/link/std_sqlite_cursor_count/main.ts": ["main.ll"],
+      "tests/link/std_sqlite_cursor_record/main.ts": ["main.ll"],
+    }
+  ),
+  ...cursorStepRowid(
+    "the program calls Cursor.nextRowid, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
     }
   ),
   ...wp84Deflate(
