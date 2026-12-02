@@ -2,8 +2,9 @@
 // (docs/wp67-error-causes.md D4), and stops at a link it has read before.
 // `chain(n)` wraps a `Failure<DeepCode>` in `n` `Failure<WrapCode>` links, so
 // the deep link is the chain's link `n + 1`: the 64th is found, the 65th is
-// not. Two `Loop`s whose writable `cause`s name each other make a cycle, and
-// both walks over it stop with no match.
+// not. Two `Loop`s whose writable `cause`s name each other make a cycle: its
+// line pins only that a cyclic chain ends with no match, which both queries
+// answer the same whether the visited check or the cap stops them.
 enum DeepCode { Bottom = "BOTTOM" }
 enum WrapCode { Wrap = "WRAP" }
 

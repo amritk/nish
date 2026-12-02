@@ -10,9 +10,9 @@
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"deep\00" }, align 8
-@.str.1 = private unnamed_addr constant { i64, [47 x i8] } { i64 46, [47 x i8] c"tests/cases/failure_query_chain_limit.ts:23:18\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [47 x i8] } { i64 46, [47 x i8] c"tests/cases/failure_query_chain_limit.ts:24:18\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"wrap\00" }, align 8
-@.str.3 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"tests/cases/failure_query_chain_limit.ts:25:9\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [46 x i8] } { i64 45, [46 x i8] c"tests/cases/failure_query_chain_limit.ts:26:9\00" }, align 8
 @.str.4 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c" links: \00" }, align 8
 @.str.5 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"BOTTOM\00" }, align 8
 @.str.6 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"true\00" }, align 8
