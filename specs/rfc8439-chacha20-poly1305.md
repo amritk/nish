@@ -72,10 +72,10 @@ their state words to the RFC, but not their four word positions, which
   quarter round on four bare words.
 - Section 2.2.1 prints 2, 7, 8 and 13 only in prose and in the line
   `After applying QUARTERROUND(2, 7, 8, 13)` above the result. vector
-  0.6.0 cannot cite them: a label may hold a joined group with commas only
+  0.7.0 cannot cite them: a label may hold a joined group with commas only
   as an alias after `, `, so that line cannot be written as the result's
-  label, and a call label pairs an integer only by the name printed before
-  it (`c=1`), where these are printed bare.
+  label, and a call label, which pairs bare integers in the order it
+  prints them, is read only from the label the result carries.
 
 # Interface
 
