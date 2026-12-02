@@ -372,8 +372,8 @@ export class Database {
   }
 
   /**
-   * Starts a read transaction: `BEGIN`, then a read of the schema, which takes
-   * the main database's read lock. Its snapshot is what every cursor of this
+   * Starts a read transaction: `BEGIN`, then `PRAGMA main.schema_version`,
+   * which takes the main database's read lock. Its snapshot is what every cursor of this
    * connection reads until `endRead`, and `openCursor` needs one.
    *
    * @returns `Ok()`, or `Err` with `SQLITE_MISUSE` inside a transaction
@@ -894,7 +894,9 @@ export class Cursor {
   }
 
   /**
-   * Moves a table cursor to the row whose rowid is `rowid`.
+   * Moves a table cursor to the row whose rowid is `rowid`. From the row just
+   * after it, that is one step back, as from the row just before it is one
+   * step on; any other seek descends from the table's root.
    *
    * @param rowid The row's rowid.
    * @returns `true` when the row is there, `false` when not, or `Err` with

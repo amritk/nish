@@ -194,7 +194,7 @@ class RowRecord {                     // a record `record` copied, decoded
 
 A cursor reads one snapshot, so it lives inside a read transaction:
 
-- `db.beginRead()` runs `BEGIN` and then a read of `sqlite_schema`, so the main
+- `db.beginRead()` runs `BEGIN` and then `PRAGMA main.schema_version`, so the main
   database's read transaction is current (`sqlite3_txn_state(db, "main")` is
   `SQLITE_TXN_READ`) and the snapshot and schema it reads are fixed.
 - `db.openCursor` answers `MISUSE` unless the main database is in a read
@@ -317,7 +317,7 @@ committed change of as many DDL statements reaches the same cookie. This is
 SQLite's own test of whether a prepared statement still matches the schema.
 `nishsqlite_close` releases the kept references under the connection's mutex.
 
-`beginRead` and `endRead` prepare their `BEGIN`, schema read and `COMMIT`
+`beginRead` and `endRead` prepare their `BEGIN`, `PRAGMA schema_version` and `COMMIT`
 once per connection (`SQLITE_PREPARE_PERSISTENT`) and reset them after each
 run. On `bench/sqlite`'s database, one read transaction per call, that took a
 point lookup from 72.0 to 6.2 µs and a feed read from 84.5 to 16.1 µs; the same
@@ -425,7 +425,8 @@ sets before an unpack; and the cursor's seek `UnpackedRecord`, zeroed at open
 and given `pKeyInfo` and `aMem` then, and `nField`, `default_rc`, `errCode` and
 `eqSeen` before each seek or count, as the VDBE's `OP_SeekGE` fills its own.
 It writes no member of `BtCursor`, `Btree`, `BtShared`, `Mem` (only through
-`sqlite3VdbeMem*`) or `sqlite3`.
+`sqlite3VdbeMem*`) or `sqlite3`. Of `BtCursor` it reads `eState`, `curFlags`
+and `info.nKey`, for `seekRowid`'s step back.
 
 The seek follows `OP_SeekGE`/`OP_SeekGT`/`OP_SeekLE`/`OP_SeekLT`:
 `sqlite3BtreeIndexMoveto` with `default_rc` +1 for GE and LT and -1 for GT and
@@ -439,6 +440,93 @@ it) is compared with the one-value key: equal counts it, after it moves `k` on
 in index order and compares again, and past the last `k` the walk ends. A
 NULL sorts before every number and a TEXT or BLOB after, so neither is
 counted, and a REAL compares with `k` by value; `col = k` counts the same.
+
+## What a read fetches
+
+Every page a B-tree call reads is one `sqlite3PagerGet`, and one
+`sqlite3PcacheFetch` under it, a hit or a miss. A cursor keeps its table's
+root page, so a seek from elsewhere fetches one page per level below the root
+and a step within a leaf fetches none. Beyond that:
+
+- `beginRead`'s `PRAGMA main.schema_version` takes the read lock, which
+  fetches page 1, and reads the cookie from it. It replaced a
+  `SELECT 1 FROM main.sqlite_schema LIMIT 1`, whose cursor fetched page 1 a
+  second time. The schema needs no check here: an open checks the cookie under
+  the transaction (see "The schema check").
+- `seekRowid(r)` from the row `r + 1` steps back with `sqlite3BtreePrevious`,
+  the mirror of `sqlite3BtreeTableMoveto`'s own step on from `r - 1`: a walk
+  down the rowids fetches a page only at a leaf's edge. When the row before is
+  not `r` (a gap) or there is none (the first row), it seeks from the root as
+  before.
+
+The step back can cost more than the plain descent it replaces. At a gap
+where `r + 1` is the first cell of its leaf, `sqlite3BtreePrevious` fetches
+the previous leaf (and the interior page above it) to find the row before
+`r` is not there. The fallback seek then starts from that row, `r - 1`, so
+`sqlite3BtreeTableMoveto`'s own step on from `r - 1` fetches the leaf of
+`r + 1` again before it descends. A seek to such a gap fetches two pages more
+than a descent from elsewhere; `feed-fetches.c` pins exactly that (exit 20).
+Where `r + 1` begins a subtree rather than a leaf, each step crosses the
+levels above it too: on a three-level table the scratch run measured four
+pages more, and the bound is 2 × (levels − 1). Such a seek answers 0 either
+way. A step back that lands below `r` already proves `r` absent, so answering
+0 there without the fallback seek would remove the cost; it is not made here.
+
+The counts below are those of the page cache path, which `:memory:` and a
+file database take unless a caller sets `PRAGMA mmap_size` (the adapter sets
+none). A file read through mmap fetches its pages above page 1 with
+`getPageMMap`, which bumps neither count, so there they read lower.
+
+A feed read (20 index entries newest first, 20 posts down the rowids, 20
+authors, one like count) on the contest seed, each suspect measured on its
+own under `sqlite3_db_status` (`CACHE_HIT + CACHE_MISS`). "previous" moves to
+the next post with `previous()`; "seek-only" with `seekRowid`, as
+`bench/sqlite`'s `walkFeed` does. A 0 is a measured zero:
+
+| Cursor op | Before, previous | Before, seek-only | After, previous | After, seek-only |
+| --- | ---: | ---: | ---: | ---: |
+| `beginRead` | 2 | 2 | 1 | 1 |
+| `reopenCursor`, 4 per pass | 0 | 0 | 0 | 0 |
+| index `first` (3 levels) | 3 | 3 | 3 | 3 |
+| index `next` × 19, index `rowid` × 20 | 0 | 0 | 0 | 0 |
+| `countRange`: its index seek | 3 | 3 | 3 | 3 |
+| `countRange`: its walk | 0 | 0 | 0 | 0 |
+| posts: first `seekRowid` | 3 | 3 | 3 | 3 |
+| posts: 19 moves on | 1 (`previous`) | 38 | 1 (`previous`) | 1 |
+| authors: 20 `seekRowid`s | 41 | 41 | 41 | 41 |
+| moved and restore checks | 0 | 0 | 0 | 0 |
+| record, `columnI64`, `columnInto`, `readRow` | 0 | 0 | 0 | 0 |
+| `endRead` | 0 | 0 | 0 | 0 |
+| **Total** | **53** | **90** | **52** | **52** |
+
+On `bench/sqlite`'s database the index has four levels, so `first` costs 4
+and the totals are 54 and 91 before, 53 after. Why each kept source is
+inherent:
+
+- **`beginRead`, 1:** the read lock fetches page 1 and the cookie is read from
+  it; no read can take the lock without it.
+- **`reopenCursor`, 0:** a close and an open. The open's shape check is keyed
+  on the cookie, which page 1 already gave, and opening fetches no page until
+  the first move.
+- **Index `first`, one per level:** a descent from a fresh cursor fetches the
+  root and every level below it. `next` and `rowid` then stay in the leaf.
+- **`countRange`, one per level:** all of it is the seek to `k`; the walk over
+  the like entries stays in the leaf it lands in.
+- **Posts, 3 + 1:** the first post is a fresh descent, root and two levels;
+  the 19 after it step back within leaves and cross one leaf edge.
+- **Authors, 41:** 20 unrelated rowids. The first descent is 3; each of the
+  19 after it restarts at the held root and fetches an interior page and a
+  leaf, 2. Saving them would mean keeping positions beyond one cursor's own,
+  or writing SQLite's cursor, which the adapter does not do.
+- **Moved and restore checks, 0:** `sqlite3BtreeCursorHasMoved` reads the
+  cursor's state only, and the adapter never calls `sqlite3BtreeCursorRestore`:
+  with no write in the read transaction, no cursor is left needing a reseek.
+- **Column and record reads, 0:** they read the cell on the page the cursor
+  holds. A record that overflows would fetch its overflow pages; the feed's do
+  not.
+
+`tests/link/std_sqlite_cursor_feed/feed-fetches.c` counts `beginRead`, the
+walk down the rowids and the leaf-edge gap with `sqlite3_db_status`.
 
 ## The build decision
 

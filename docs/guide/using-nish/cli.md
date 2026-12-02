@@ -322,6 +322,27 @@ $ nish run version.ts
   first line is read, and it is split on whitespace: quotes are not removed,
   so a word cannot hold a space. A relative `-I` path is taken from
   `runtime/sqlite/`, where SQLite is compiled, so give an absolute one.
+- **`NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16` drops UTF-16 support.** It is
+  not a default because it changes what a program gets:
+  - the `sqlite3_*16` functions (`sqlite3_column_text16`,
+    `sqlite3_open16` and the rest; by an `nm` of the build, 20 of the 22,
+    with `sqlite3_column_bytes16` and `sqlite3_value_bytes16` kept) are gone,
+    so a program that declares one fails to link;
+  - SQLite takes every database file to be UTF-8, so a file stored as UTF-16
+    (one the default build or another tool wrote) is not read as UTF-16. The
+    case that is tested, a `UTF-16le` file with a table in it, fails a query
+    with `SQLITE_CORRUPT` (11). A `UTF-16be` file is untested, and so is a
+    UTF-16 file with no tables yet, which is expected not to be refused at
+    all.
+
+  Statements and `nish/sqlite`'s cursors answer as they do without it. What
+  it saves is small: about 3 KB of a linked program's code (3,344 bytes of
+  `.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`), and it can
+  cost time: in `bench/sqlite` the `insert` workload's median was 6.3%
+  higher with it, though the copy of the same program rose 1.5% on
+  `insert` and the copy's `lookup` rose 4.9%, so how much it costs is not
+  settled. Use it for a program that
+  creates its own databases and declares no `*16` function.
 - **`--profile napi` links it with hidden visibility.** The addon uses SQLite
   but does not export its functions to Node or to other addons.
 - **`--profile wasi` links it.** There SQLite locks a database with lock
