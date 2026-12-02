@@ -802,6 +802,10 @@ const STD_COUNTED = [
     name: "temporal-tzif",
     what: "tzifParse of three zic builds of two zones and an edited file, and each zone's offsets, transitions and candidates",
   },
+  {
+    name: "json-feed",
+    what: "feeds of twenty post objects written from copyBytes fragments, jsonPutString strings and putDecimalI32 ids",
+  },
 ]
 
 /**
