@@ -19471,10 +19471,17 @@ if (dealtHere("arrayChecks")) {
     const returnPart = (fn) =>
       fn.signature.slice("declare ".length, fn.signature.indexOf(`@${fn.name}(`)).trim()
 
-    /** A fresh allocation per call: `noalias` on a pointer return, as the runtime table uses it. */
+    /**
+     * A fresh allocation per call: `noalias` on a pointer return, as the runtime
+     * table uses it, or a string stored through a `writeonly` out-pointer, as
+     * `nish_read_file` hands back the text of `readFileSync`'s `Ok`.
+     */
     const allocatesFreshMemory = (fn) => {
       const ret = returnPart(fn)
-      return /\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)
+      return (
+        (/\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)) ||
+        /i8\*\* noundef nonnull nocapture writeonly\)$/.test(fn.signature)
+      )
     }
 
     /** builtin -> the first runtime symbol whose entry says the lowering allocates. */

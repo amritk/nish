@@ -6,7 +6,7 @@ export const main = (): number => {
   if (writeFileSync("build/test/io_nish_import.txt", "imported\n").isErr()) {
     return 1;
   }
-  write(readFileSync("build/test/io_nish_import.txt"));
+  write(readFileSync("build/test/io_nish_import.txt").unwrapOr(""));
   write(`argv: ${process.argv.length > 0}\n`);
   return 0;
 };

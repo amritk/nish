@@ -8,7 +8,9 @@ import { argv as args, exit } from "nish:process";
 import { write as out } from "nish:io";
 
 export const main = (): number => {
-  spill("build/test/io_nish_rename.txt", `args: ${args.length > 0}\n`);
-  out(slurp("build/test/io_nish_rename.txt"));
+  if (spill("build/test/io_nish_rename.txt", `args: ${args.length > 0}\n`).isErr()) {
+    exit(1);
+  }
+  out(slurp("build/test/io_nish_rename.txt").unwrapOr(""));
   exit(0);
 };
