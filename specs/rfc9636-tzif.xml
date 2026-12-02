@@ -67,7 +67,7 @@ candidates. The module's own interface answers null in those places; the
 flat functions answer a number because a <tt>ts-interface</tt> type of <tt>i64 | null</tt>
 is one the Nish compiler refuses as a nullable scalar.</t>
       <t>Out of scope: TZIF_MAX_BYTES, an <tt>i32</tt> constant a vector cannot call; it caps a file at 1 MiB, far above any vector here</t>
-      <t>Out of scope: TzifZone, the class tzifParse answers, which vector 0.6.0 refuses in a ts-interface block; the flat functions answer what its offsetAt, nextTransition, previousTransition and candidates answer</t>
+      <t>Out of scope: TzifZone, the class tzifParse answers, which vector 0.7.0 refuses in a ts-interface block; the flat functions answer what its offsetAt, nextTransition, previousTransition and candidates answer</t>
       <t>Out of scope: tzifParse, which answers the class TzifZone; tzifValid is whether it answers non-null, and the other flat functions read through it</t>
       <t>Out of scope: TZIF_REFUSED, an <tt>i64</tt> constant a vector cannot call; the BAD-MAGIC vectors pin its value</t>
     </section>
@@ -2134,7 +2134,7 @@ VRwE1Msu+8KCRYzyhoweT90P4gXlxClYCyQAUA+mQkO9abYAjUkqO4g4m0/h
 u+gNvaggT2QrXXjidMSR2T0X6AYX/ogjLXkxgAMsVJQwf/gNm/1FBfxRgw5C
 lkLKkZnpBadzoHcoqR+hqnbpXncEciUCrnBD6KL+IsZ3RV6AZq+g537n03/+
 19vPw+4AAQvlWCYynIKitHaRirMAiTmdvkGCgVmAZQg5F4NG2vffAqOB3eCO
-QFjCq87VowjLpbKhL9ANEDwJXRYBv6KkQBGqyKm6WL5H32ps6UkTCUFZWgnF
+QFjCq87VowjLpbKhL9ANEDwJXRYBv6KkQBGqyKm6WL5H32pu6UkTCUFZWgnF
 90aI01JqnwkjNZIM0wFpOMuJvTrY3EVJRWyVsoF8V7E9Sd1VnRVHpM1TTX7D
 En2ASFNaAE10xUXBTMPOqxfxkW8Van74NgwWxyfweHn3SrjIvm3Yl/YtFve2
 s6vtd37q7cg7IjYHciPlvrrThbKcBdlrtf/+7//OdUTt9WuJk1LnjX+Dk1hU
@@ -2456,7 +2456,7 @@ ET/sK+AqCGvIuSRVwC4Nkn7KDLr+ALcQYwleUNfH/mSCcoCYJV1SRNwLgmvz
 Iy1nONjvDHfev5JTVWuq6xMRFuH6IwugLqgR4KudqXuK8mGLdaGgcyVeBbtz
 unQGsk3zgIxfqI11ZEsPH0McBjVgl0YmBavOcqdgRWREcojZt3UVPvcJaNMg
 +AJvWszf1BIiCVENaAGBK7BFBUJ9kfqKIgYbUa1I1qbkSwatoy/+fI7QTUQ3
-lCPZngiTeYbeRBpEZZOA9FNIYRLpcQB03Kr9f1+MAqF+UQIA
+lCPZngiTeYbeRBpEZZOA9FNIYRLpcQB03Kr9fyO8i0R+UQIA
 
 -->
 

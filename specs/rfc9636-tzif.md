@@ -59,7 +59,7 @@ is one the Nish compiler refuses as a nullable scalar.
 
 Out of scope: TZIF\_MAX\_BYTES, an `i32` constant a vector cannot call; it caps a file at 1 MiB, far above any vector here
 
-Out of scope: TzifZone, the class tzifParse answers, which vector 0.6.0 refuses in a ts-interface block; the flat functions answer what its offsetAt, nextTransition, previousTransition and candidates answer
+Out of scope: TzifZone, the class tzifParse answers, which vector 0.7.0 refuses in a ts-interface block; the flat functions answer what its offsetAt, nextTransition, previousTransition and candidates answer
 
 Out of scope: tzifParse, which answers the class TzifZone; tzifValid is whether it answers non-null, and the other flat functions read through it
 
