@@ -351,8 +351,12 @@ const walkMode = (mode: string): i32 => {
     "walk-seek-down",
   ]
   for (let k: i32 = 0; k < names.length; k += 1) {
-    if (mode === names[k]) return k
-    if (mode === `${names[k]}-wide`) return k + WALK_COUNT
+    if (mode === names[k]) {
+      return k
+    }
+    if (mode === `${names[k]}-wide`) {
+      return k + WALK_COUNT
+    }
   }
   return -1
 }
@@ -376,43 +380,57 @@ const walkOnce = (k: i32, posts: Cursor, s: i64, n: i32, f: Fold): i32 => {
   if (k < 4) {
     // A step walk: one seek to its first row, then n - 1 steps.
     const at = posts.seekRowid(k < 2 ? s : e)
-    if (at.isErr() || !at.value) return -1
+    if (at.isErr() || !at.value) {
+      return -1
+    }
     sum = sum + toU32(k < 2 ? s : e)
   }
   if (k === 0) {
     for (let j: i32 = 1; j < n; j += 1) {
       const r = posts.next()
-      if (r.isErr() || !r.value) return -1
+      if (r.isErr() || !r.value) {
+        return -1
+      }
       sum = sum + toU32(posts.rowid())
     }
   } else if (k === 1) {
     for (let j: i32 = 1; j < n; j += 1) {
       const r = posts.nextRowid()
-      if (r.isErr()) return -1
+      if (r.isErr()) {
+        return -1
+      }
       sum = sum + toU32(r.value)
     }
   } else if (k === 2) {
     for (let j: i32 = 1; j < n; j += 1) {
       const r = posts.previous()
-      if (r.isErr() || !r.value) return -1
+      if (r.isErr() || !r.value) {
+        return -1
+      }
       sum = sum + toU32(posts.rowid())
     }
   } else if (k === 3) {
     for (let j: i32 = 1; j < n; j += 1) {
       const r = posts.previousRowid()
-      if (r.isErr()) return -1
+      if (r.isErr()) {
+        return -1
+      }
       sum = sum + toU32(r.value)
     }
   } else if (k === 4) {
     for (let id: i64 = s; id <= e; id += 1) {
       const at = posts.seekRowid(id)
-      if (at.isErr() || !at.value) return -1
+      if (at.isErr() || !at.value) {
+        return -1
+      }
       sum = sum + toU32(id)
     }
   } else {
     for (let id: i64 = e; id >= s; id -= 1) {
       const at = posts.seekRowid(id)
-      if (at.isErr() || !at.value) return -1
+      if (at.isErr() || !at.value) {
+        return -1
+      }
       sum = sum + toU32(id)
     }
   }

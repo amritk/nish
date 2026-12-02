@@ -179,17 +179,31 @@ if (baseRev !== null) {
 // (`same`), and each reports ns per row (`perRow`). They time Cursor calls
 // alone, so they also run on the --threads build (`mt`), where every call
 // takes the connection's mutex.
+/** A walk's name at its width. */
+const walkName = (name, wide) => (wide ? `${name}-wide` : name)
+/** A walk's calls: 200 of 5,000 rows or 20,000 of 20, 5 to validate. */
+const walkCount = (wide) => {
+  if (validate) {
+    return 5
+  }
+  return wide ? 200 : 20000
+}
 const walks = (wide) =>
-  ["walk-next", "walk-next-rowid", "walk-previous", "walk-previous-rowid", "walk-seek-up", "walk-seek-down"].map(
-    (name, k) => ({
-      name: wide ? `${name}-wide` : name,
-      count: validate ? 5 : wide ? 200 : 20000,
-      same: k === 0 ? undefined : wide ? "walk-next-wide" : "walk-next",
-      perRow: wide ? 5000 : 20,
-      noTwin: true,
-      mt: true,
-    })
-  )
+  [
+    "walk-next",
+    "walk-next-rowid",
+    "walk-previous",
+    "walk-previous-rowid",
+    "walk-seek-up",
+    "walk-seek-down",
+  ].map((name, k) => ({
+    name: walkName(name, wide),
+    count: walkCount(wide),
+    same: k === 0 ? undefined : walkName("walk-next", wide),
+    perRow: wide ? 5000 : 20,
+    noTwin: true,
+    mt: true,
+  }))
 const WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
@@ -562,7 +576,12 @@ if (spec?.native === true) {
 // variant leaves the THREADSAFE=2 group out (cargo is null), and is index 3.
 const mtSide = cargo !== null ? [3] : []
 /** The binaries that run workload `w`: index into `bins`. */
-const ranBy = (w) => (w.noTwin ? (w.mt === true ? [...nishSide, ...mtSide] : nishSide) : bins.map((_, k) => k))
+const ranBy = (w) => {
+  if (!w.noTwin) {
+    return bins.map((_, k) => k)
+  }
+  return w.mt === true ? [...nishSide, ...mtSide] : nishSide
+}
 const byName = new Map(WORKLOADS.map((w, i) => [w.name, i]))
 
 if (validate) {
