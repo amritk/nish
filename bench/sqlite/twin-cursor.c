@@ -198,6 +198,8 @@ static int64_t serial_int(u32 t, const u8 *b) {
   }
 }
 
+static int field(cursor *c, int n, uint64_t *v, int bytes, uint8_t *out, uint64_t room);
+
 /* Field `n` of the current entry, read as the adapter's `column_field` and
  * `field_value` read it: `*v` a TEXT or BLOB field's length (its bytes copied
  * to `out` when they fit `room`) with `bytes` set, else the integer
@@ -214,6 +216,12 @@ static int value(cursor *c, int n, int alias, uint64_t *v, int bytes, uint8_t *o
   int rc = unpack(c);
   if (rc != SQLITE_OK) return -rc;
   if (n >= c->nfields) return -SQLITE_SCHEMA;
+  return field(c, n, v, bytes, out, room);
+}
+
+/* Field `n` of the unpacked row, as the adapter's `field_value` reads it:
+ * the caller has checked the row is unpacked and `n` below `nfields`. */
+static int field(cursor *c, int n, uint64_t *v, int bytes, uint8_t *out, uint64_t room) {
   u32 t = c->ftype[n];
   const u8 *b = c->rec + c->foff[n];
   if (t >= 12 && bytes) {
@@ -264,7 +272,8 @@ static int64_t index_rowid(cursor *c) {
     }
   }
   if (unpack(c) != SQLITE_OK || c->nfields < c->ncol) return 0;
-  return column_i64(c, c->ncol - 1, -1);
+  uint64_t v;
+  return field(c, c->ncol - 1, &v, 0, NULL, 0) < 0 ? 0 : (int64_t)v;
 }
 
 static uint8_t buf[1024];
