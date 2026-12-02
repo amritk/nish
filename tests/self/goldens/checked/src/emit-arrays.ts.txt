@@ -83,6 +83,7 @@ const MEMSET: string = "llvm.memset.p0i8.i64"
 const MEMCPY: string = "llvm.memcpy.p0i8.p0i8.i64"
 const MEMMOVE: string = "llvm.memmove.p0i8.p0i8.i64"
 const I32_MAX: i32 = 2147483647
+const COPY_SHORT_MAX: i32 = 32
 struct ArrayPath (class) size=24 align=8
   field root: Local | null index=0 offset=0
   field path: string index=1 offset=8
@@ -2257,8 +2258,8 @@ function emitBytesKernel(emitter: Emitter, walk: i32, values: string[]): string 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via bytePointer
   escaping: walk
-  calls: Emitter.declare Emitter.useRuntime IRFunction.emit IRFunction.emitValue bytePointer bytesKernelOf elementAccess loadData nish_panic_index nish_str_concat
-  pointer emitter: size=432 writesThrough=false captured=false passedTo=bytePointer#0 bytePointer#0 Emitter.declare#0 elementAccess#0 loadData#0 Emitter.useRuntime#0
+  calls: Emitter.useRuntime IRFunction.emitValue bytePointer bytesKernelOf emitCopyBytes loadData nish_panic_index nish_str_concat
+  pointer emitter: size=432 writesThrough=false captured=false passedTo=bytePointer#0 bytePointer#0 emitCopyBytes#0 loadData#0 Emitter.useRuntime#0
   pointer values: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
@@ -2266,22 +2267,19 @@ function emitBytesKernel(emitter: Emitter, walk: i32, values: string[]): string 
   callee +2:16 bytePointer -> @bytePointer
   local +3:11 from: string (const)
   callee +3:18 bytePointer -> @bytePointer
-  local +4:11 count: string (const)
-  callee +4:19 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +5:5 Emitter.declare -> @Emitter.declare
-  callee +8:5 IRFunction.emit -> @IRFunction.emit
-  callee +8:85 elementAccess -> @elementAccess
-  local +11:9 data: string (const)
-  callee +11:16 loadData -> @loadData
-  local +12:9 from: string (const)
-  callee +12:16 IRFunction.emitValue -> @IRFunction.emitValue
-  local +13:9 to: string (const)
-  callee +13:14 IRFunction.emitValue -> @IRFunction.emitValue
-  local +14:9 stop: string (const)
-  callee +14:16 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +15:17 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +15:36 bytesKernelOf -> @bytesKernelOf
-  callee +17:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +4:5 emitCopyBytes -> @emitCopyBytes
+  callee +4:38 IRFunction.emitValue -> @IRFunction.emitValue
+  local +7:9 data: string (const)
+  callee +7:16 loadData -> @loadData
+  local +8:9 from: string (const)
+  callee +8:16 IRFunction.emitValue -> @IRFunction.emitValue
+  local +9:9 to: string (const)
+  callee +9:14 IRFunction.emitValue -> @IRFunction.emitValue
+  local +10:9 stop: string (const)
+  callee +10:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +11:17 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +11:36 bytesKernelOf -> @bytesKernelOf
+  callee +13:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitJsonPutF64Kernel(emitter: Emitter, values: string[]): string -> @emitJsonPutF64Kernel [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via loadData
@@ -2318,6 +2316,118 @@ function emitJsonPutStringKernel(emitter: Emitter, values: string[]): string -> 
   callee +5:14 IRFunction.emitValue -> @IRFunction.emitValue
   callee +6:10 IRFunction.emitValue -> @IRFunction.emitValue
   callee +7:17 Emitter.useRuntime -> @Emitter.useRuntime
+function emitCopyBytes(emitter: Emitter, to: string, from: string, count: string): void -> @emitCopyBytes
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via elementAccess
+  escaping: count from to
+  calls: Emitter.declare IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock copyPair copyPieces elementAccess nish_str_concat nish_str_from_i32
+  pointer emitter: size=432 writesThrough=false captured=false passedTo=elementAccess#0 Emitter.declare#0 Emitter.declare#0 copyPieces#0 copyPair#0 copyPair#0 copyPair#0
+  stackSites=1 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  local +1:9 scope: string (const)
+  callee +1:17 elementAccess -> @elementAccess
+  callee +2:3 Emitter.declare -> @Emitter.declare
+  callee +3:3 Emitter.declare -> @Emitter.declare
+  local +4:9 moveBlock: IRBlock (const)
+  callee +4:21 IRFunction.newBlock -> @IRFunction.newBlock
+  local +5:9 shortBlock: IRBlock (const)
+  callee +5:22 IRFunction.newBlock -> @IRFunction.newBlock
+  local +6:9 upTo16Block: IRBlock (const)
+  callee +6:23 IRFunction.newBlock -> @IRFunction.newBlock
+  local +7:9 upTo7Block: IRBlock (const)
+  callee +7:22 IRFunction.newBlock -> @IRFunction.newBlock
+  local +8:9 upTo3Block: IRBlock (const)
+  callee +8:22 IRFunction.newBlock -> @IRFunction.newBlock
+  local +9:9 threeBlock: IRBlock (const)
+  callee +9:22 IRFunction.newBlock -> @IRFunction.newBlock
+  local +10:9 fourBlock: IRBlock (const)
+  callee +10:21 IRFunction.newBlock -> @IRFunction.newBlock
+  local +11:9 eightBlock: IRBlock (const)
+  callee +11:22 IRFunction.newBlock -> @IRFunction.newBlock
+  local +12:9 sixteenBlock: IRBlock (const)
+  callee +12:24 IRFunction.newBlock -> @IRFunction.newBlock
+  local +13:9 endBlock: IRBlock (const)
+  callee +13:20 IRFunction.newBlock -> @IRFunction.newBlock
+  local +14:9 known: string (const)
+  callee +14:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +15:9 long: string (const)
+  callee +15:16 IRFunction.emitValue -> @IRFunction.emitValue
+  local +16:9 move: string (const)
+  callee +16:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +17:3 IRFunction.emit -> @IRFunction.emit
+  callee +19:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +20:3 IRFunction.emit -> @IRFunction.emit
+  callee +21:3 IRFunction.emit -> @IRFunction.emit
+  callee +23:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +24:9 over16: string (const)
+  callee +24:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +25:3 IRFunction.emit -> @IRFunction.emit
+  callee +26:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +27:9 over7: string (const)
+  callee +27:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +28:3 IRFunction.emit -> @IRFunction.emit
+  callee +29:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +30:9 over3: string (const)
+  callee +30:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +31:3 IRFunction.emit -> @IRFunction.emit
+  callee +32:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +33:9 none: string (const)
+  callee +33:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +34:3 IRFunction.emit -> @IRFunction.emit
+  callee +36:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +37:9 middle: string (const)
+  callee +37:18 IRFunction.emitValue -> @IRFunction.emitValue
+  local +38:9 last: string (const)
+  callee +38:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +39:3 copyPieces -> @copyPieces
+  callee +40:3 IRFunction.emit -> @IRFunction.emit
+  callee +41:3 copyPair -> @copyPair
+  callee +42:3 copyPair -> @copyPair
+  callee +44:3 copyPair -> @copyPair
+  callee +45:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+function copyPair(emitter: Emitter, block: IRBlock, end: IRBlock, to: string, from: string, count: string, ty: string, width: i32): void -> @copyPair
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.placeBlock
+  escaping: from to ty
+  calls: IRFunction.emit IRFunction.emitValue IRFunction.placeBlock copyPieces elementAccess nish_str_concat nish_str_from_i32
+  pointer emitter: size=432 writesThrough=false captured=false passedTo=copyPieces#0 elementAccess#0
+  pointer block: size=16 writesThrough=true captured=true passedTo=IRFunction.placeBlock#1
+  pointer end: size=16 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  callee +1:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +2:9 tail: string (const)
+  callee +2:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +3:3 copyPieces -> @copyPieces
+  callee +3:50 elementAccess -> @elementAccess
+  callee +4:3 IRFunction.emit -> @IRFunction.emit
+function copyPieces(emitter: Emitter, to: string, from: string, ty: string, offsets: string[], scope: string): void -> @copyPieces
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: from to ty
+  calls: IRFunction.emit IRFunction.emitValue nish_array_grow nish_panic_index nish_str_concat piece
+  pointer emitter: size=432 writesThrough=false captured=false passedTo=piece#0 piece#0
+  pointer offsets: size=0 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  local +0:9 fn: IRFunction (const)
+  local +1:9 values: string[] (const)
+  local +2:14 offset: string (const)
+  callee +3:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +3:52 piece -> @piece
+  local +5:12 i: i32 (let)
+  callee +6:5 IRFunction.emit -> @IRFunction.emit
+  callee +6:49 piece -> @piece
+function piece(emitter: Emitter, base: string, offset: string, ty: string): string -> @piece
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: base
+  calls: IRFunction.emitValue nish_str_concat nish_str_eq
+  pointer emitter: size=432 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  local +1:9 at: string (const)
+  callee +1:38 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +2:29 IRFunction.emitValue -> @IRFunction.emitValue
 function bytePointer(emitter: Emitter, arr: string, at: string): string -> @bytePointer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via loadData
