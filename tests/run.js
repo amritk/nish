@@ -52080,7 +52080,7 @@ if (!only || "std_temporal_zoned".includes(only)) {
       "--link",
       path.join(dir, "zoned"),
       "--deny",
-      "entropy,exit,ffi,fs.write,net,process.spawn,signal,tty,unsafe",
+      "clock,entropy,exit,ffi,fs.write,net,process.spawn,signal,tty,unsafe",
       "--capabilities",
     ]),
     { cwd: root, encoding: "utf8" }
@@ -52089,6 +52089,136 @@ if (!only || "std_temporal_zoned".includes(only)) {
     "link/std_temporal_zoned: the zoned program, linked, reaches env and fs.read and no other capability",
     zoned.status === 0 && /^capabilities: env, fs\.read \(not deterministic\)$/m.test(zoned.stderr),
     `exit ${zoned.status}\n${zoned.stdout}${zoned.stderr}`
+  )
+}
+
+// The local zone (docs/security/temporal-tz.md, "The local zone"): a program
+// prints nowTimeZoneId and the Now functions' answers under each $TZ form,
+// with TZDIR at std_temporal_zoned's vendored zoneinfo/. A name loads; a
+// path, an offset, a POSIX rule or a `..` id answers the fallback, which the
+// check works out as the program should: the /etc/localtime link's part after
+// its last `/zoneinfo/` where that zone loads, else UTC. `../zoneinfo/...`
+// names a real TZif file, so it loads (and the case fails) without the `..`
+// refusal in tzifPathFor; `+05:30` loads without the offset refusal; and
+// `:Europe/Berlin` falls through without the colon strip.
+if (!only || "std_temporal_now".includes(only)) {
+  const dir = path.join(buildDir, "temporal_now")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(dir, "now.ts")
+  fs.writeFileSync(
+    entry,
+    [
+      'import { nowPlainDateISO, nowPlainDateTimeISO, nowPlainTimeISO, nowTimeZoneId, nowZonedDateTimeISO } from "nish/temporal"',
+      "",
+      "export const main = (): i32 => {",
+      "  console.log(nowTimeZoneId())",
+      "  console.log(nowZonedDateTimeISO().timeZoneId)",
+      '  console.log(`${nowZonedDateTimeISO("UTC").epochMilliseconds}`)',
+      '  console.log(nowZonedDateTimeISO("+05:30").toString())',
+      '  console.log(nowPlainDateTimeISO("+05:30").toString())',
+      '  console.log(nowPlainDateISO("+05:30").toString())',
+      '  console.log(nowPlainTimeISO("+05:30").toString())',
+      '  console.log(nowPlainDateISO("Asia/Kolkata").toString())',
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  const exe = path.join(dir, "now")
+  const built = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", exe]), { cwd: root, encoding: "utf8" })
+  check("link/std_temporal_now: a program that calls the Now functions links", built.status === 0, `${built.stdout}${built.stderr}`)
+  const zoneinfo = path.join(linkDir, "std_temporal_zoned", "zoneinfo")
+  /** What the program's fallback should answer when the zones load from `tzdir`. */
+  const fallback = (tzdir) => {
+    let link = ""
+    try {
+      link = fs.realpathSync("/etc/localtime")
+    } catch {
+      return "UTC"
+    }
+    const at = link.lastIndexOf("/zoneinfo/")
+    const id = at < 0 ? "" : link.slice(at + "/zoneinfo/".length)
+    if (/^utc$/i.test(id)) {
+      return "UTC"
+    }
+    if (id === "" || /^[+-]/.test(id) || id.split("/").some((p) => p === "" || p === "." || p === "..")) {
+      return "UTC"
+    }
+    try {
+      return fs.readFileSync(path.join(tzdir, id)).subarray(0, 4).toString("latin1") === "TZif" ? id : "UTC"
+    } catch {
+      return "UTC"
+    }
+  }
+  const vendored = fallback(zoneinfo)
+  const cases = [
+    ["TZ unset", undefined, vendored],
+    ["TZ=America/New_York", "America/New_York", "America/New_York"],
+    ["TZ=:Europe/Berlin", ":Europe/Berlin", "Europe/Berlin"],
+    ["TZ=america/new_york", "america/new_york", "America/New_York"],
+    ["TZ=UTC", "UTC", "UTC"],
+    ["TZ=", "", vendored],
+    ["TZ=/etc/passwd", "/etc/passwd", vendored],
+    ["TZ=<absolute path of a vendored zone>", path.join(zoneinfo, "America", "New_York"), vendored],
+    ["TZ=../zoneinfo/America/New_York", "../zoneinfo/America/New_York", vendored],
+    ["TZ=../../etc/passwd", "../../etc/passwd", vendored],
+    ["TZ=EST5EDT", "EST5EDT", vendored],
+    ["TZ=EST5EDT,M3.2.0,M11.1.0", "EST5EDT,M3.2.0,M11.1.0", vendored],
+    ["TZ=+05:30", "+05:30", vendored],
+    ["TZ=Nowhere/Zone", "Nowhere/Zone", vendored],
+  ]
+  for (const [label, tz, want] of cases) {
+    const env = { ...process.env, TZDIR: zoneinfo }
+    delete env.TZ
+    if (tz !== undefined) {
+      env.TZ = tz
+    }
+    const r = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env }) : null
+    const lines = r === null ? [] : r.stdout.split("\n")
+    check(
+      `link/std_temporal_now: with ${label}, nowTimeZoneId and nowZonedDateTimeISO() answer ${want}`,
+      r !== null && r.status === 0 && lines[0] === want && lines[1] === want,
+      r === null ? "not built" : `exit ${r.status}\n${r.stderr}\n${r.stdout}`
+    )
+  }
+  // The system's zoneinfo: the fallback is the /etc/localtime zone wherever
+  // the host has that link (CI's runner does), so the link half is run too.
+  const sysEnv = { ...process.env }
+  delete sysEnv.TZ
+  delete sysEnv.TZDIR
+  const before = Date.now()
+  const sys = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env: sysEnv }) : null
+  const after = Date.now()
+  const out = sys === null ? [] : sys.stdout.split("\n")
+  const local = fallback("/usr/share/zoneinfo")
+  check(
+    `link/std_temporal_now: with TZ and TZDIR unset, nowTimeZoneId answers the /etc/localtime zone (${local} here)`,
+    sys !== null && sys.status === 0 && out[0] === local && out[1] === local,
+    sys === null ? "not built" : `exit ${sys.status}\n${sys.stderr}\n${sys.stdout}`
+  )
+  // The Now functions read the clock once and place it in the zone: each
+  // answer lies between the wall clock before and after the run, as +05:30
+  // spells it.
+  const at530 = (ms) => new Date(ms + 330 * 60000).toISOString().slice(0, 23)
+  const lo = at530(before)
+  const hi = at530(after + 1)
+  const ms = Number(out[2])
+  check(
+    "link/std_temporal_now: nowZonedDateTimeISO, nowPlainDateTimeISO, nowPlainDateISO and nowPlainTimeISO answer the clock now in their zone",
+    sys !== null &&
+      ms >= before - 1 &&
+      ms <= after + 1 &&
+      out[3].endsWith("+05:30[+05:30]") &&
+      out[3].slice(0, -"+05:30[+05:30]".length) >= lo.slice(0, 19) &&
+      out[3].slice(0, 19) <= hi &&
+      out[4] >= lo.slice(0, 19) &&
+      out[4].slice(0, 19) <= hi &&
+      out[5] >= lo.slice(0, 10) &&
+      out[5] <= hi.slice(0, 10) &&
+      (lo.slice(0, 10) !== hi.slice(0, 10) || (out[6] >= lo.slice(11, 19) && out[6].slice(0, 8) <= hi.slice(11))) &&
+      out[7] === out[5],
+    `${before}..${after} (${lo}..${hi})\n${out.join("\n")}`
   )
 }
 

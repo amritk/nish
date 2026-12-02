@@ -211,6 +211,33 @@ reports. It needs the `clock` capability, as `Date.now()` does.
 `Temporal.Instant.fromEpochMilliseconds(Date.now())` gives the same instant to
 the millisecond.
 
+`nish/temporal` also has the rest of `Temporal.Now` as free functions:
+`nowZonedDateTimeISO`, `nowPlainDateTimeISO`, `nowPlainDateISO` and
+`nowPlainTimeISO` read the clock once and answer it in the zone they are
+given, and `nowTimeZoneId` answers the system's own zone. With no argument,
+the Now functions use that local zone:
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { nowPlainDateISO, nowTimeZoneId, nowZonedDateTimeISO } from "nish/temporal";
+
+export const main = (): number => {
+  console.log(nowTimeZoneId()); // America/New_York, say
+  console.log(nowZonedDateTimeISO().toString()); // the time here, with its offset and zone
+  console.log(nowPlainDateISO("Asia/Tokyo").toString()); // today's date in Tokyo
+  return 0;
+};
+```
+
+The local zone is the zone `TZ` names, as `America/New_York` or
+`:America/New_York`. When `TZ` is unset, or is not a zone name that loads, it
+is the zone the `/etc/localtime` link points at, read from its path after
+`/zoneinfo/`; when that does not load either, it is `UTC`. A path, an offset
+such as `+05:30` or a POSIX rule such as `EST5EDT,M3.2.0,M11.1.0` in `TZ` is
+skipped, so finding the local zone never fails. Reading it needs the `env` and
+`fs.read` capabilities, and the Now functions also need `clock`.
+
 ## What the compiler refuses
 
 The global is the part of `Temporal` that `nish/temporal` implements. A call
@@ -224,7 +251,7 @@ outside it does not compile, and the error names the spelling that does:
   `d.add(Temporal.Duration.from("P1D"))`.
 - **A member the global does not have**, such as `Temporal.ZonedDateTime`
   (import `ZonedDateTime` from `nish/temporal`) or
-  `Temporal.Now.plainDateISO()`.
+  `Temporal.Now.plainDateISO()` (import `nowPlainDateISO` from `nish/temporal`).
 - **`new Temporal.Instant(...)`**, which takes a `bigint`. Use
   `Temporal.Instant.from` or `Temporal.Instant.fromEpochMilliseconds`.
 
@@ -246,7 +273,8 @@ These parts of `Temporal` are not in this module yet:
   from `nish/temporal` only, and does not build for `wasm32`. An `Instant`
   writes itself in UTC, and a bracketed zone in an `Instant` string is read
   and then ignored, as Temporal does. `Temporal.Now.zonedDateTimeISO` and
-  the system's own zone are missing.
+  the other zoned `Temporal.Now` members are missing from the global: import
+  `nowZonedDateTimeISO` and its siblings from `nish/temporal`.
 - **Option bags.** `until` with `{ largestUnit: "year" }`, `round`, `total`
   and `with` are missing. Each method uses Temporal's defaults.
 - **Other calendars.** Only `iso8601` is read: a `[u-ca=japanese]` annotation
