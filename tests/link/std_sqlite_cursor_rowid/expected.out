@@ -1,5 +1,5 @@
 PASS  the pages are 1024 bytes
-PASS  the short records alone outgrow three leaf pages
+PASS  the short records' payload alone is more than three pages' bytes
 PASS  the least rowid is -2^63
 PASS  1125 rows
 PASS  beginRead
@@ -24,6 +24,7 @@ PASS  index, backward: the end is Err(SQLITE_DONE)
 PASS  index, backward: a step past the end is MISUSE
 PASS  index, backward: next's own step past the end is MISUSE
 PASS  index, backward: every entry
+PASS  index, backward: -2^63 is an entry, through the step's status
 PASS  seekRowid(699)
 PASS  nextRowid after 699 is 801
 PASS  previousRowid from 801 is 699
@@ -35,4 +36,4 @@ PASS  endRead
 PASS  nextRowid after endRead is MISUSE
 PASS  previousRowid after endRead is MISUSE
 PASS  close
-std/sqlite Cursor.nextRowid and previousRowid: 37 passed, 0 failed, 0 skipped
+std/sqlite Cursor.nextRowid and previousRowid: 38 passed, 0 failed, 0 skipped

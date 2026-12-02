@@ -1,8 +1,8 @@
 // `Cursor.nextRowid` and `previousRowid` against `next` and `previous` then
 // `rowid`, in lockstep on two cursors over one table and over its index. The
-// table's pages are 1024 bytes and its short records alone outgrow three of
-// them, so the walk crosses leaf pages (the program checks the sum, it does
-// not assume it). Its rowids have gaps, and include 0, negatives, the greatest
+// table's pages are 1024 bytes and its short records' payload alone is more
+// than three pages' bytes, so the walk must cross leaf pages (the program
+// checks that sum; this build has no dbstat to count the pages). Its rowids have gaps, and include 0, negatives, the greatest
 // i64 and the least, -2^63: the adapter's no-row answer, which `nextRowid`
 // then tells from a real row by asking for the step's status. Every 97th
 // record spills onto overflow pages; `record` after each step must answer the
@@ -130,7 +130,7 @@ export const main = (): i32 => {
   const pageSize = scalar(db, "PRAGMA page_size");
   t.eqI64("the pages are 1024 bytes", pageSize, toI64(1024));
   t.ok(
-    "the short records alone outgrow three leaf pages",
+    "the short records' payload alone is more than three pages' bytes",
     scalar(db, "SELECT sum(length(pad)) FROM t WHERE length(pad) < 100") > toI64(3) * pageSize
   );
   t.eqI64("the least rowid is -2^63", scalar(db, "SELECT min(id) FROM t"), MIN_ROWID);
@@ -149,6 +149,7 @@ export const main = (): i32 => {
   const tc = pair(t, db, "t", "id,name,pad");
   if (tc.length === 2) {
     t.eqI32("table, forward: every row", walk(t, "table, forward", tc[0], tc[1], true, sawMin), count);
+    sawMin[0] = false;
     t.eqI32("table, backward: every row", walk(t, "table, backward", tc[0], tc[1], false, sawMin), count);
     t.ok("table, backward: -2^63 is a row, through the step's status", sawMin[0]);
   }
@@ -157,7 +158,9 @@ export const main = (): i32 => {
   if (ic.length === 2) {
     t.eqI32("index, forward: every entry", walk(t, "index, forward", ic[0], ic[1], true, sawMin), count);
     t.ok("index, forward: -2^63 is an entry, through the step's status", sawMin[0]);
+    sawMin[0] = false;
     t.eqI32("index, backward: every entry", walk(t, "index, backward", ic[0], ic[1], false, sawMin), count);
+    t.ok("index, backward: -2^63 is an entry, through the step's status", sawMin[0]);
   }
 
   // A step from a seek: the row after 699 is 701, after a gap of 100.

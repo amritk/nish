@@ -410,11 +410,17 @@ that lands on no row they answer `INT64_MIN`, and keep the step's status
 second call, `nishsqlite_cursor_step_status`, which reads that kept slot
 (`SQLITE_MISUSE` for a closed cursor), so a row whose rowid really is -2^63
 answers `Ok` and every other row costs one call. The status does not ride
-in a `Result<i64, i32>` across the FFI, which is a heap value in Nish, and a
-status call on every step would cost what `next` then `rowid` does. The slot is the
-cursor's own, written by every `nextRowid` or `previousRowid`, so it holds
-nothing across a close or an `endRead`; the two calls are made back to
+in a `Result<i64, i32>` across the FFI, which is a heap value in Nish. The slot
+is the cursor's own, written by every `nextRowid` or `previousRowid`, so it
+holds nothing across a close or an `endRead`; the two calls are made back to
 back in `std/sqlite.ts`, with no other call on the cursor between them.
+
+The step and the status read are two calls, and each takes and releases the
+mutex on its own, so the pair is not one locked section. Under `--threads`
+that leaves no window another thread can use: the cursor table is the
+thread's own (above), so a handle carried to another thread names that
+thread's cursor or answers `MISUSE`, and no other thread's call can write
+this cursor's `step_rc` between the two.
 
 What it writes, all of it: its own allocations, and the caller's buffers a
 `readRow` passes; in the `KeyInfo` it allocated,
@@ -502,18 +508,22 @@ There are four ways to read a run of rows by rowid: step and read
 (`nextRowid`, `previousRowid`), seek each rowid in ascending order, and seek
 each rowid in descending order.
 
-An ascending seek costs no more than a step because of a fast path in
-`sqlite3BtreeTableMoveto`, which `seekRowid` reaches through
-`nishsqlite_cursor_seek_rowid`. When the cursor is valid and its cached key is
-current (`BTCF_ValidNKey`):
+Where the rowids are dense, an ascending seek costs no more than a step,
+because of a fast path in `sqlite3BtreeTableMoveto`, which `seekRowid`
+reaches through `nishsqlite_cursor_seek_rowid`. When the cursor is valid and
+its cached key is current (`BTCF_ValidNKey`):
 
 - a seek to the key it is on returns at once;
-- a seek past the last row returns at once (`BTCF_AtLast`);
+- a seek past the last row returns at once (`BTCF_AtLast`), when the cached
+  key is also below the target;
 - a seek to the cached key plus one calls `sqlite3BtreeNext` and returns if
   the row it lands on has that key.
 
 If a rowid is missing, so the target is a gap, the `Next` it took is wasted
-and it then does the full search from the root. There is no fast path for the
+and it then does the full search from the root. `BTCF_ValidNKey` is set only
+by a seek that hits its key exactly on a leaf or by reading the cell's info,
+so a seek that misses leaves it clear and the next seek is a full descent
+too. There is no fast path for the
 cached key minus one, so a descending seek always searches from the root.
 
 `bench/sqlite/run.mjs` (the `walk-*` workloads, `bench/README.md`) times all
