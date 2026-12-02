@@ -637,6 +637,14 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * `NET_LISTEN_RING_SPREAD` (NURING-57; 13,568 to 13,824): `nish_tcp_listen_flags` +122,
  * the flag's check and the seven listeners bound and handed to the set; `nish_net_close`
  * +31, which closes them with it. The budget is the next 256-byte boundary, leaving 236.
+ * **13,638 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,588 on `main` before,
+ * once a set lays its handles out by shift and mask (NURING-54): `nish_tcp_listen_flags`
+ * +71, the slot field's width and masks found once with `nr_open` inlined; `nr_decode`
+ * -23, a shift and two masks where it divided; `nish_tcp_accept` +2. The budget is
+ * unchanged, leaving 186.
+ * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
+ * `nr_decode` drops its ring-index range test, which the layout makes unreachable
+ * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
  */
 const NET_TEXT_BUDGET = 13824
 /**
@@ -968,8 +976,22 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * where the accept completion it inlines counts the accept back to its listener;
  * `nish_uring_add_listener` 45; `nish_uring_open` +18, the first listener recorded. The
  * budget is the next 256-byte boundary, leaving 235.
+ * **10,569 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 10,517 on `main` before,
+ * once a wait services only a ring with completions, flags or queued work (NURING-54):
+ * `nish_uring_wait` +52, `ur_has_work` inlined in its loop. The budget is unchanged,
+ * leaving 183.
+ * **10,732 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 10,569 before, once a
+ * ring keeps its send records on a free list sized by its live connections and fills
+ * its SQ array once at setup (NURING-41): `nish_uring_close` +96, which frees the list;
+ * `ur_make_ring` +43, the SQ array's fill; `ur_release` +34, the push and the cap;
+ * `ur_sqe` -10, the array store it no longer makes. The budget is unchanged, leaving 20.
+ * **10,757 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 10,732 before, once a
+ * ring caches its free list's cap in a field an accept and a close set (NURING-41), so a
+ * release reads one field: `ur_service` +42, the cap computed at the accept;
+ * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
+ * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
  */
-const RUNTIME_URING_TEXT_BUDGET = 10752
+const RUNTIME_URING_TEXT_BUDGET = 11008
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

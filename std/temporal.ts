@@ -4342,3 +4342,130 @@ export const tryZonedDateTimeFrom = (text: string): Result<ZonedDateTime, string
  */
 export const zonedDateTimeCompare = (a: ZonedDateTime, b: ZonedDateTime): i32 =>
   temporalZonedSpan(b, a).sign()
+
+// ---------------------------------------------------------------------------
+// Temporal.Now in a zone: the local zone is `$TZ`, then the `/etc/localtime`
+// link, then UTC; a value that does not name a loadable zone falls through.
+// ---------------------------------------------------------------------------
+
+/**
+ * The zone a local-zone source names: `UTC` or an IANA name `temporalZoneFor`
+ * loads, or `null`. An offset is refused because POSIX reads `$TZ=+05` as five
+ * hours west, the opposite of Temporal's `+05:00`.
+ */
+const temporalLocalNamed = (id: string): TemporalZone | null => {
+  if (id.length === 0) {
+    return null
+  }
+  const first: i32 = temporalCharAt(id, 0)
+  if (first === 43 || first === 45) {
+    return null
+  }
+  return temporalZoneFor(id)
+}
+
+/**
+ * The local zone: `$TZ` as `Name` or `:Name`, then the zone the
+ * `/etc/localtime` link resolves to under a `zoneinfo/` directory, then UTC.
+ * A path, a POSIX rule with a rule part or an unknown name in `$TZ` falls
+ * through, so `$TZ` never names a file outside the zoneinfo directory.
+ */
+const temporalLocalZone = (): TemporalZone => {
+  const tz: string | null = getenv("TZ")
+  if (tz !== null) {
+    const colon: boolean = tz.length > 0 && temporalCharAt(tz, 0) === 58
+    const zone: TemporalZone | null = temporalLocalNamed(colon ? tz.substring(1) : tz)
+    if (zone !== null) {
+      return zone
+    }
+  }
+  const link: string | null = realpathSync("/etc/localtime")
+  if (link !== null) {
+    // The last `/zoneinfo/` in the path. `indexOf` answers -1 or a start
+    // inside `link`, which bounds `next + 1`; the name is what follows the
+    // match's 10 bytes.
+    const length: i32 = toI32(link.length)
+    let at: i32 = -1
+    let next: i32 = toI32(link.indexOf("/zoneinfo/"))
+    while (next >= 0 && next < length) {
+      at = next
+      next = toI32(link.indexOf("/zoneinfo/", next + 1))
+    }
+    if (at >= 0) {
+      const zone: TemporalZone | null = temporalLocalNamed(link.substring(at).substring(10))
+      if (zone !== null) {
+        return zone
+      }
+    }
+  }
+  return new TemporalZone("UTC", 0, null)
+}
+
+/**
+ * `Temporal.Now.timeZoneId()`: the local time zone: `$TZ` when that is `UTC`
+ * or a zone name with a file (`America/New_York`, `:America/New_York`, or a
+ * bare `EST5EDT`), then the zone `/etc/localtime` links to inside a
+ * `zoneinfo/` directory, then `UTC`. A `$TZ` that is a path, an offset, a
+ * POSIX rule with a rule part (`EST5EDT,M3.2.0,M11.1.0`) or a name with no
+ * zone file falls through to the next source. Capabilities: env and fs.read.
+ *
+ * @returns the zone's id, its case as the zoneinfo directory spells it
+ */
+export const nowTimeZoneId = (): string => temporalLocalZone().id
+
+/** The zone `id` names, or the local zone when `id` is empty; panics with a `RangeError` on any other id that is not a zone. */
+const temporalNowZone = (id: string): TemporalZone =>
+  id.length === 0 ? temporalLocalZone() : temporalZoneOf(id)
+
+/**
+ * `Temporal.Now.zonedDateTimeISO(timeZoneId)`: the wall clock now in a zone.
+ * Leaving the zone out, or passing `""`, means the local zone
+ * (`nowTimeZoneId`). Panics with a `RangeError` on an id that is not a zone.
+ * Capabilities: clock, env and fs.read.
+ *
+ * @param timeZoneId `UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+ * @returns the current moment in the zone
+ */
+export const nowZonedDateTimeISO = (timeZoneId: string = ""): ZonedDateTime => {
+  const zone: TemporalZone = temporalNowZone(timeZoneId)
+  const ns: i64 = wallClockNanos()
+  return new ZonedDateTime(
+    temporalFloorDiv(ns, TEMPORAL_NS_PER_SECOND),
+    temporalFloorMod(ns, TEMPORAL_NS_PER_SECOND),
+    zone.id,
+    zone
+  )
+}
+
+/**
+ * `Temporal.Now.plainDateTimeISO(timeZoneId)`: the wall-clock date and time
+ * now in a zone, the local zone when it is left out or `""`. Panics with a
+ * `RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+ *
+ * @param timeZoneId `UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+ * @returns the current date and time in the zone
+ */
+export const nowPlainDateTimeISO = (timeZoneId: string = ""): PlainDateTime =>
+  nowZonedDateTimeISO(timeZoneId).toPlainDateTime()
+
+/**
+ * `Temporal.Now.plainDateISO(timeZoneId)`: today's date in a zone, the local
+ * zone when it is left out or `""`. Panics with a `RangeError` on an id that
+ * is not a zone. Capabilities: clock, env and fs.read.
+ *
+ * @param timeZoneId `UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+ * @returns the current date in the zone
+ */
+export const nowPlainDateISO = (timeZoneId: string = ""): PlainDate =>
+  nowZonedDateTimeISO(timeZoneId).toPlainDate()
+
+/**
+ * `Temporal.Now.plainTimeISO(timeZoneId)`: the wall-clock time now in a
+ * zone, the local zone when it is left out or `""`. Panics with a
+ * `RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+ *
+ * @param timeZoneId `UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+ * @returns the current time of day in the zone
+ */
+export const nowPlainTimeISO = (timeZoneId: string = ""): PlainTime =>
+  nowZonedDateTimeISO(timeZoneId).toPlainTime()
