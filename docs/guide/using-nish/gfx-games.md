@@ -361,6 +361,8 @@ it got. Its flags:
 | `--time T` | Fix the clock at `T` seconds, 0 to 86400, so every frame is the same. |
 | `--frames N` | Stop after `N` turns of the loop, a whole number from 0 (no limit) to 2147483647. |
 | `--hud` | Start with the HUD shown; F1 toggles it. |
+| `--style NAME` | Start on a style chain, one of `none`, `neon`, `ink`, `pixel`, `riso` and `crt`; Tab moves to the next. A demo that declares no chain draws `none`. |
+| `--cycle N` | Move to the next style every `N` draws, a whole number from 0 (never) to 2147483647. |
 
 A flag that takes a value refuses a missing one and one out of the range
 the table gives (a flag, an empty string or `NaN` in its place is no number,
@@ -373,7 +375,7 @@ NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/sprites.ts -
 ```
 
 ```json
-{"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"scale":1,"allocsPerFrame":0,"drawArenaBytes":...}
+{"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"style":"none","chainGpuMs":null,"scale":1,"allocsPerFrame":0,"drawArenaBytes":...}
 ```
 
 The statistics cover the last 4,096 frame times, read from `frameTimeMs()`,
@@ -383,17 +385,46 @@ textures' first use), so a run of `N` frames has `N - 2`: `fpsMedian` is 1000 ov
 the mean of the slowest 1% (at least one frame), `frameP99Ms` is the 99th
 percentile by nearest rank, and `cpuMsMedian` is the median of
 `frameCpuMs()`. `gpuMsMedian` is `null`: no GPU timestamp is read.
+`style` is the style chain the run ended on (`none` in a demo that declares
+no chain), and `chainGpuMs` is `null`: the chain's passes are not timed on
+the GPU either.
 `allocsPerFrame` is the arena bytes a frame leaves behind, the growth of
 `Arena.mark` at `demoFrame` across the timed draws over their count: 0 when
 every draw frees what it made. `drawArenaBytes` is the arena bytes a draw
 holds while it runs, the mean of `Arena.mark` at `demoFrameEnd` less
 `Arena.mark` at `demoFrame`; the draw's scope frees them when it returns. The HUD shows the frame rate, a graph of the last 240 frames,
-the CPU time, the scale, the present mode and the adapter, in a bitmap font
-drawn with `SpriteBatch`.
+the CPU time, the scale, the present mode, the adapter and the style, in a
+bitmap font drawn with `SpriteBatch`.
 
 `--bench` ends a run through `stopApp`, so it ends a run only natively. In a
 browser the page keeps drawing, and a demo there stops with `--frames` or
 not at all.
+
+### Style chains
+
+`examples/gfx/demos/styles.ts` draws a fixed test scene
+(`examples/gfx/demos/test-scene.ts`) into the scene target, then restyles it
+with a chain of [render passes](#your-own-shaders) into the window:
+
+| Style | What it draws |
+| --- | --- |
+| `none` | The scene as drawn. |
+| `neon` | A bloom blurred down to an eighth and back up, a colour fringe and film grain. |
+| `ink` | Four bands of light on paper, outlined where the colour jumps. |
+| `pixel` | A quarter-size image in a 16-colour palette under a Bayer dither, scaled up with a nearest sampler. |
+| `riso` | Three spot inks as halftone screens, a little out of register. |
+| `crt` | Barrel curvature, scanlines, an aperture mask and a glow. |
+
+Every target and shader is made in `App.setup`, before the first frame, so
+switching style with Tab or `--cycle` allocates nothing. With `--grid`, an
+offscreen run prints its last frame after the `--bench` line as a 16 by 9
+grid of each cell's mean colour, a row a line.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/styles.ts --link styles
+./styles --windowed --style neon
+./styles --offscreen --frames 600 --cycle 50 --bench 0
+```
 
 ## In a browser
 
