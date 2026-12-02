@@ -309,15 +309,15 @@ nish_str *nish_str_from_i64(int64_t v);
    symbol serves every unsigned width. */
 nish_str *nish_str_from_u64(uint64_t v);
 
-/* Process and file I/O (WP7). `nish_exit` never returns; the file functions
- * print a message to stderr and `_exit(1)` on a fatal error, the first panic
- * of a process only (`nish_panic_claim`).
+/* Process and file I/O (WP7). `nish_exit` never returns; `nish_read_file`,
+ * `nish_write_file` and `nish_append_file` answer 0 or a positive errno, which
+ * the builtin makes its `Result`, and never exit.
  *
  * Every function here that takes a path, a name or an argument vector refuses
  * one holding a NUL, answering as it answers a path that does not exist: the
  * kernel would read only the bytes before the NUL, which is a different path
  * from the one the program checked (docs/security/runtime.md, RT-3). A file
- * longer than 2^31 - 1 bytes is unreadable, as it is to `nish_read_file_or_null`
+ * longer than 2^31 - 1 bytes is unreadable (`EFBIG`), as it is to `nish_read_file_or_null`
  * and `nish_read_file_bytes` too, because no string or array may be longer
  * (RT-1). The two writers refuse a symbolic link as the last component of the
  * path rather than follow it (RT-4). Everything from here
@@ -328,11 +328,12 @@ nish_str *nish_str_from_u64(uint64_t v);
  * word, per process or — under `-DNISH_THREADS` — per thread. */
 double nish_random(void);
 void nish_exit(int32_t code);
-nish_str *nish_read_file(const nish_str *path);
-/* As above, but NULL instead of exiting when the file cannot be read. */
+/* 0 and the file in `*out`, or a positive errno and a null `*out`. */
+int32_t nish_read_file(const nish_str *path, nish_str **out);
+/* As above, but NULL where `nish_read_file` answers an errno. */
 nish_str *nish_read_file_or_null(const nish_str *path);
-void nish_write_file(const nish_str *path, const nish_str *data);
-void nish_append_file(const nish_str *path, const nish_str *data);
+int32_t nish_write_file(const nish_str *path, const nish_str *data);
+int32_t nish_append_file(const nish_str *path, const nish_str *data);
 
 /* ---- Arrays (WP4) -------------------------------------------------------
  * An Nish `T[]` (also spelled `Int32Array` / `Float64Array` /

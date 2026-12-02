@@ -173,10 +173,12 @@ const construct = (
 }
 
 /**
- * The `Result` a builtin answers from a runtime status (`crypto.getRandomValues`):
- * `Ok(value)` when `status` is 0, `Err(status)` otherwise. Both payloads are
- * stored and the discriminant is the comparison, so the call is straight-line
- * code with no branch; the arm the discriminant rules out is never read.
+ * The `Result` a builtin answers from a runtime status (`crypto.getRandomValues`,
+ * `readFileSync`): `Ok(value)` when `status` is 0, `Err(status)` otherwise.
+ * Both payloads are stored and the discriminant is the comparison, so the call
+ * is straight-line code with no branch; the arm the discriminant rules out is
+ * never read. A `Result<void, E>` (`writeFileSync`) has no value slot, and
+ * `value` is unused.
  */
 export const emitStatusResult = (
   emitter: Emitter,
@@ -190,7 +192,9 @@ export const emitStatusResult = (
   const object = allocateResult(emitter, layout, site)
   const ok = emitter.fn.emitValue(`icmp eq i32 ${status}, 0`)
   storeSlot(emitter, layout, object, layout.okIndex, T_BOOL, ok)
-  storeSlot(emitter, layout, object, layout.valueIndex, layout.valueType, value)
+  if (layout.hasValue) {
+    storeSlot(emitter, layout, object, layout.valueIndex, layout.valueType, value)
+  }
   storeSlot(emitter, layout, object, layout.errorIndex, layout.errorType, status)
   return object
 }

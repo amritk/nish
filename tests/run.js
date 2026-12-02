@@ -1586,9 +1586,6 @@ if (SHARD === 1) {
     "  call void @nish_panic_slice(i64 %0, i64 %1, i64 %2)",
     "  call void @nish_panic_div(i1 zeroext %0)",
     "  call void @nish_panic_overflow(i32 0)",
-    "  %1 = call i8* @nish_read_file(i8* %0)",
-    "  call void @nish_write_file(i8* %0, i8* %1)",
-    "  call void @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_write(i8* %0, i32 2, i1 true)\n  call void @nish_exit(i32 1)",
     "ffi.nul:\n  call void @nish_panic(i8* %0)",
     "ffi.nul.3:\n  call void @nish_panic(i8* %0)",
@@ -1599,6 +1596,9 @@ if (SHARD === 1) {
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
     "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
     "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
+    "  %2 = call i32 @nish_read_file(i8* %0, i8** %1)",
+    "  %2 = call i32 @nish_write_file(i8* %0, i8* %1)",
+    "  %2 = call i32 @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_exit(i32 %0)",
   ].filter((line) => panicOracle(define([line]), clean, null).failures.length > 0)
   check(
