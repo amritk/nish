@@ -110,8 +110,17 @@ program back out and run both:
 
 ```bash
 nish program.ts --emit-ts out/    # the program as TypeScript, plus out/entry.ts
+npm install --no-save nish@"$(nish --version | cut -d' ' -f2)"   # once, in the directory that holds out/
 node out/entry.ts                 # Node 22.18 or newer; compare with the binary
 ```
+
+The emitted files import `nish/runtime` and `nish/runtime/node`, and Node finds
+them only through the `nish` npm package from `out/`. A compiler installed by
+`install.sh` ships no `package.json`, so without that install `node out/entry.ts`
+stops with `ERR_MODULE_NOT_FOUND: Cannot find package 'nish'`; one installed with
+`npm install -g nish` still needs the package resolvable from `out/` (a local
+install, as above). Install the version `nish --version` prints, so the runtime
+matches the compiler.
 
 The two must print the same and exit the same, a panic included: `--emit-ts`
 keeps the overflow and bounds checks the native build makes, but not a ranged

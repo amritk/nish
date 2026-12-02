@@ -14,14 +14,26 @@ import {
   GFX_PRESENT_MAILBOX,
   GfxFrameHook,
   GfxHook,
+  adapterName,
   appScheduler,
   frameCpuMs,
+  framePresentMode,
+  frameRefreshHz,
+  frameScale,
+  frameTimeMs,
   runApp,
   runFrame,
+  stopApp,
 } from "nish/gfx.wasm32";
 ```
 
 <scalar-grid cols="2">
+
+<scalar-card title="adapter​Name" icon="phosphor/regular/function" href="#adaptername">
+
+Copies the GPU adapter's name into `out`: the page names none, so in the browser it copies nothing, as `App.adapter` is "".
+
+</scalar-card>
 
 <scalar-card title="app​Scheduler" icon="phosphor/regular/function" href="#appscheduler">
 
@@ -32,6 +44,30 @@ The scheduler `runApp` drives `app` with, for a test that turns the loop itself 
 <scalar-card title="frame​Cpu​Ms" icon="phosphor/regular/function" href="#framecpums">
 
 The last frame's CPU time in milliseconds natively.
+
+</scalar-card>
+
+<scalar-card title="frame​Present​Mode" icon="phosphor/regular/function" href="#framepresentmode">
+
+How the window presents: the canvas presents itself, so in the browser it is always 0, as `App.presentMode` is.
+
+</scalar-card>
+
+<scalar-card title="frame​Refresh​Hz" icon="phosphor/regular/function" href="#framerefreshhz">
+
+The display's refresh rate: the page reports none, so in the browser it is always 0, as `App.refreshHz` is.
+
+</scalar-card>
+
+<scalar-card title="frame​Scale" icon="phosphor/regular/function" href="#framescale">
+
+The scale the last frame was drawn at: the page always draws at the canvas's size, so in the browser it is always 1, as `App.scale` is.
+
+</scalar-card>
+
+<scalar-card title="frame​Time​Ms" icon="phosphor/regular/function" href="#frametimems">
+
+The time from the start of the frame before this one to the start of this one, in milliseconds, as the loop's own clock read it: monotonic natively, the page's animation-frame time in the browser.
 
 </scalar-card>
 
@@ -47,6 +83,12 @@ Runs one due frame of `app` at `nowMs`: its steps, `update` and `draw`.
 
 </scalar-card>
 
+<scalar-card title="stop​App" icon="phosphor/regular/function" href="#stopapp">
+
+Ends the running loop natively.
+
+</scalar-card>
+
 <scalar-card title="App" icon="phosphor/regular/cube" href="#app">
 
 A game: its hooks and settings, which `runApp` runs.
@@ -56,6 +98,27 @@ A game: its hooks and settings, which `runApp` runs.
 </scalar-grid>
 
 ## Functions
+
+### adapterName
+
+Copies the GPU adapter's name into `out`: the page names none, so in the
+browser it copies nothing, as `App.adapter` is "".
+
+```ts
+const adapterName: (out: u8[]) => i32
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+the bytes the name would be copied into
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0
+
+</scalar-field>
 
 ### appScheduler
 
@@ -90,6 +153,70 @@ const frameCpuMs: () => f64
 <scalar-field name="returns" type="f64">
 
 0
+
+</scalar-field>
+
+### framePresentMode
+
+How the window presents: the canvas presents itself, so in the browser it
+is always 0, as `App.presentMode` is.
+
+```ts
+const framePresentMode: () => i32
+```
+
+<scalar-field name="returns" type="i32">
+
+0
+
+</scalar-field>
+
+### frameRefreshHz
+
+The display's refresh rate: the page reports none, so in the browser it is
+always 0, as `App.refreshHz` is.
+
+```ts
+const frameRefreshHz: () => f64
+```
+
+<scalar-field name="returns" type="f64">
+
+0
+
+</scalar-field>
+
+### frameScale
+
+The scale the last frame was drawn at: the page always draws at the
+canvas's size, so in the browser it is always 1, as `App.scale` is.
+
+```ts
+const frameScale: () => f64
+```
+
+<scalar-field name="returns" type="f64">
+
+1
+
+</scalar-field>
+
+### frameTimeMs
+
+The time from the start of the frame before this one to the start of this
+one, in milliseconds, as the loop's own clock read it: monotonic natively,
+the page's animation-frame time in the browser. Unlike `update`'s `dt` it
+is not clamped to `GFX_LONGEST_FRAME_MS`, so a stall shows at its length.
+Under `GFX_RUN_WAIT_EVENTS` it includes the wait for the event that woke
+the loop. Read in a hook, it is this frame's.
+
+```ts
+const frameTimeMs: () => f64
+```
+
+<scalar-field name="returns" type="f64">
+
+the milliseconds, 0 on the first frame
 
 </scalar-field>
 
@@ -152,6 +279,16 @@ how many steps it ran
 
 </scalar-field>
 
+### stopApp
+
+Ends the running loop natively. The page runs the browser's loop and has
+no way in from here, so in the browser it does nothing and the page keeps
+drawing.
+
+```ts
+const stopApp: () => void
+```
+
 ## Classes
 
 ### App
@@ -166,6 +303,7 @@ class App
 | Member | |
 | --- | --- |
 | `new App(draw: GfxFrameHook)` | A game of one hook, `draw`, with every setting at its default. |
+| `adapter: string` | The name of the GPU adapter: always "" in the browser, where the page names none. |
 | `draw: GfxFrameHook` | Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. |
 | `dynamicResolution: boolean` | Natively, draw each frame at a scale its CPU time sets and stretch it over the window. The page ignores it: a browser build always draws at the canvas's size, and `scale` stays 1. |
 | `fakeFrameMs: f64` | Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. |

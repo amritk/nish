@@ -13671,6 +13671,9 @@ const EXIT_FACTS_DECLARED = Object.entries({
         : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
   }))
 )
+/** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
+const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
+
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
@@ -13678,6 +13681,14 @@ const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  // #2496: the case that drives openHttp3Server's config check is a corpus
+  // program new with that PR, so the reference builds it against its own std/.
+  ...["http3-frame.ll", "main.ll", "peer.ll", "tls.ll"].map((file) => ({
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file,
+    changelog: "openHttp3Server refuses a config its connections refuse",
+    why: "a program new with this change, pinning the Err openHttp3Server answers for each rule a slot's Http3Connection checks; the reference builds it against its own std/, whose QpackEncoder.encodeField returns nothing, whose tls.ll has no nish_result.arr.u8.i32 and whose http3-frame.ll still formats its window panic, so each file differs as the same file of net_http3 and net_http3_server_bad_config, which import the same modules, does",
+  })),
   // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
   ...["json-value.ll", "main.ll"].map((file) => ({
     program: "tests/link/json_s3_no_panic/main.ts",
@@ -17797,6 +17808,43 @@ const DECLARED = [
     changelog: "the TZif and POSIX TZ zone reader",
     why: "`nish/temporal-tzif` is new in this release, so the seed's standard library has no such module (WP64 S3a)",
   })),
+  // WP64 S3b: `nish/temporal` gains ZonedDateTime, which loads its zone with
+  // `nish/temporal-tzif-load`, so every program that imports `nish/temporal`
+  // now writes both tzif modules, and its header lists the new class.
+  {
+    program: "tests/link/std_temporal_zoned/main.ts",
+    file: "exit",
+    changelog: "ZonedDateTime over UTC, offset and IANA zones",
+    why: "the program imports ZonedDateTime from `nish/temporal`, which is new in this release (WP64 S3b), so the seed's standard library refuses it",
+  },
+  ...["arith", "format", "parse"].flatMap((row) =>
+    [`std-temporal-${row}.h`, "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+      program: `bench/std-temporal-${row}.ts`,
+      file,
+      changelog: "ZonedDateTime over UTC, offset and IANA zones",
+      why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), which imports `nish/temporal-tzif-load` and `nish/temporal-tzif`, so the program writes both modules and its header declares the new class and its conversions",
+    }))
+  ),
+  ...[
+    "std_temporal",
+    "std_temporal_duration_min",
+    "std_temporal_duration_min_ns",
+    "std_temporal_hours_range",
+    "std_temporal_result",
+  ].flatMap((name) =>
+    ["main.h", "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+      program: `tests/link/${name}/main.ts`,
+      file,
+      changelog: "ZonedDateTime over UTC, offset and IANA zones",
+      why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), which imports `nish/temporal-tzif-load` and `nish/temporal-tzif`, so the program writes both modules and its header declares the new class and its conversions",
+    }))
+  ),
+  {
+    program: "tests/link/std_temporal_result/main.ts",
+    file: "main.ll",
+    changelog: "ZonedDateTime over UTC, offset and IANA zones",
+    why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), so the program's IR declares the new class's struct types and the methods of it the module exports, and nothing else moves",
+  },
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -27954,6 +28002,90 @@ const DECLARED = [
     file: "net_http2_peer.ll",
     changelog: S3_WINDOW_ANSWERS,
     why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_into_output_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_label_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_context_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_label_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_length_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_secret_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_sha512_tls_refusals/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_quic_reset_token_window/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_tls_transcript_refused/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_expand_label_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_expand_label_secret_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
   },
 ]
 
