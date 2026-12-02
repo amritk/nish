@@ -4,12 +4,12 @@
 // passes: the scene halved into a target of half its size, then that
 // target and the scene mixed into a full-size one, which it presents. An
 // overlay sprite, staged after SpriteBatch.overlay, is drawn on the window
-// last and unstyled. It prints a 16 by 9 grid of the frame's pixels, the
-// arena bytes the loop left behind over the frames after the first, how
-// many frames were not ready, and the refusals the pass API answers, for
-// tests/gfx/checks/passes.js to compare. It answers runApp's status when that is not 0:
-// `GFX_EXIT_NO_ADAPTER` when no GPU adapter answers, which the check reads
-// as a skip.
+// last and unstyled. `counts` answers the arena bytes the loop left behind
+// over the frames after the first, how many frames were not ready, and the
+// refusals the pass API answers, and `report` adds a 16 by 9 grid of the
+// frame's pixels. A page runs it through nish/page/gfx and reads `counts`;
+// tests/gfx/passes-native.ts prints `report` natively, for
+// tests/gfx/checks/passes.js to compare.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import {
@@ -31,22 +31,21 @@ import {
   gfxTargetScaled,
   gfxUniform,
 } from "nish/gfx/pass"
-import { argv } from "nish:process"
 
 const WIDTH: i32 = 128
 const HEIGHT: i32 = 72
-const WORLD_W: f64 = 128.0
-const WORLD_H: f64 = 72.0
 const COLUMNS: i32 = 16
 const ROWS: i32 = 9
+// A grid cell's side in pixels: `WIDTH / COLUMNS` and `HEIGHT / ROWS`.
+const CELL: i32 = 8
+const WORLD_W: f64 = 128.0
+const WORLD_H: f64 = 72.0
 const NONE: f64 = 0.0
 const FULL: f64 = 1.0
 const TINT: f64 = 0.5
 const SQUARE: f64 = 16.0
 const WHITE_X: f64 = 96.0
 const WHITE_Y: f64 = 40.0
-// A grid cell's side in pixels: `WIDTH / COLUMNS` and `HEIGHT / ROWS`.
-const CELL: i32 = 8
 
 // The gradient: red across, green down, from the pixel's position and the
 // target's size in the uniform block's first vector.
@@ -103,6 +102,8 @@ const MIX_WGSL: string = `
 // [0] the gradient, [1] the half, [2] the mix, [3] a shader that does not
 // compile, [4] the half target, [5] the full one.
 const IDS = new Int32Array(6)
+// [0] what `report`'s runApp answered.
+const STATUS = new Int32Array(1)
 // [0] the frames drawn, [1] the frames not ready, [2] the arena bytes the
 // loop left over the frames after the first.
 const STATE = new Float64Array(3)
@@ -112,7 +113,7 @@ const MARK = new Float64Array(1)
 const REFUSED = new Int32Array(8)
 
 /** Declares the targets and shaders, and tries the declarations it must refuse. */
-const setup = (): void => {
+export const setup = (): void => {
   IDS[0] = gfxShader(SCENE_WGSL, GFX_FORMAT_SCENE)
   IDS[1] = gfxShader(HALF_WGSL, GFX_FORMAT_SCENE)
   IDS[2] = gfxShader(MIX_WGSL, GFX_FORMAT_SCENE)
@@ -132,7 +133,7 @@ const setup = (): void => {
  * leftover: the loop releases a frame's own bytes, so what stays is what
  * the frame kept.
  */
-const draw = (alpha: f64): void => {
+export const draw = (alpha: f64): void => {
   if (STATE[0] >= 1.0 && !gfxPassesReady()) {
     STATE[1] = STATE[1] + FULL
   }
@@ -151,7 +152,7 @@ const draw = (alpha: f64): void => {
 }
 
 /** Fills the scene with the gradient. */
-const scene = (alpha: f64): void => {
+export const scene = (alpha: f64): void => {
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
   gfxUniform(0, toF64(gfxPassWidth()))
   gfxUniform(1, toF64(gfxPassHeight()))
@@ -163,7 +164,7 @@ const scene = (alpha: f64): void => {
  * the first frame only it also tries the records it must refuse, which
  * leave that frame not ready.
  */
-const post = (alpha: f64): void => {
+export const post = (alpha: f64): void => {
   gfxPass(IDS[4], GFX_LOAD_CLEAR, NONE, NONE, NONE, FULL)
   gfxBind(1, GFX_TARGET_SCENE)
   gfxUniform(0, toF64(gfxPassWidth()))
@@ -189,6 +190,8 @@ const post = (alpha: f64): void => {
     // Nor draw a shader that did not compile.
     gfxBind(1, -1)
     REFUSED[6] = !gfxDraw(IDS[3], 3) ? 1 : 0
+    // Nor draw no vertices.
+    REFUSED[7] = !gfxDraw(IDS[2], 0) ? 1 : 0
   }
 }
 
@@ -204,10 +207,14 @@ const pixelAt = (pixels: u8[], x: i32, y: i32): string => {
   return `${pixels[at]},${pixels[at + 1]},${pixels[at + 2]}`
 }
 
-/** Runs `frames` frames and prints the grid and the counts. */
-export const main = (): i32 => {
-  const args = argv
-  const frames: i32 = toI32(args.length) > 1 && args[1] === "--long" ? toI32(600) : toI32(3)
+/**
+ * The app for `frames` frames, its hooks set: what `main` runs, and, with
+ * the hooks exported by name, what nish/page/gfx calls in a page.
+ *
+ * @param frames how many frames an offscreen run draws
+ * @returns the app, not yet run
+ */
+const appFor = (frames: i32): App => {
   const app = new App(draw)
   app.offscreen = true
   app.width = WIDTH
@@ -217,22 +224,50 @@ export const main = (): i32 => {
   app.setup = setup
   app.scene = scene
   app.post = post
-  const status = runApp(app)
-  if (status !== 0) {
-    return status
+  return app
+}
+
+/**
+ * Starts the app: in a page, which draws the frames itself.
+ *
+ * @returns what `runApp` answers
+ */
+export const start = (): i32 => runApp(appFor(3))
+
+/** The counts a page reads once its frames are drawn: dead, the refusals, then frames, unready and leftover. */
+export const counts = (): string =>
+  `dead ${gfxShaderError(IDS[3]).length > 0 ? 1 : 0}\nrefused ${REFUSED[0]}${REFUSED[1]}${REFUSED[2]}${REFUSED[3]}${REFUSED[4]}${REFUSED[5]}${REFUSED[6]}${REFUSED[7]}\nframes ${STATE[0]} unready ${STATE[1]} leftover ${STATE[2]}`
+
+/**
+ * Runs the app offscreen for `frames` frames and answers the counts, then a
+ * 16 by 9 grid of the frame's pixels, each cell's centre as `r,g,b`, a row a
+ * line. It answers "" when runApp does not answer 0, and `status` answers
+ * what it did.
+ *
+ * @param frames how many frames to draw
+ * @returns the counts and the grid, or ""
+ */
+export const report = (frames: i32): string => {
+  const app = appFor(frames)
+  STATUS[0] = runApp(app)
+  if (STATUS[0] !== 0) {
+    return ""
   }
-  console.log(`dead ${gfxShaderError(IDS[3]).length > 0 ? 1 : 0}`)
-  console.log(`refused ${REFUSED[0]}${REFUSED[1]}${REFUSED[2]}${REFUSED[3]}${REFUSED[4]}${REFUSED[5]}${REFUSED[6]}`)
-  console.log(`frames ${STATE[0]} unready ${STATE[1]} leftover ${STATE[2]}`)
+  const lines: string[] = [counts()]
   const pixels = app.pixels
   for (let row: i32 = 0; row < ROWS; row++) {
-    let line = ""
+    const cells: string[] = []
     for (let column: i32 = 0; column < COLUMNS; column++) {
-      const x: i32 = column * CELL + CELL / 2
-      const y: i32 = row * CELL + CELL / 2
-      line = line + (column > 0 ? " " : "") + pixelAt(pixels, x, y)
+      cells.push(pixelAt(pixels, column * CELL + CELL / 2, row * CELL + CELL / 2))
     }
-    console.log(line)
+    lines.push(cells.join(" "))
   }
-  return 0
+  return lines.join("\n")
 }
+
+/**
+ * What the last `report`'s runApp answered.
+ *
+ * @returns runApp's status
+ */
+export const status = (): i32 => STATUS[0]

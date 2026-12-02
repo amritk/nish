@@ -291,7 +291,13 @@ export class RenderPipeline {
     const fs = b.fragmentEntry
     const desc: NishGfxPipelineDesc | null =
       d !== null && s !== null && vs.indexOf("\u0000") < 0 && fs.indexOf("\u0000") < 0
-        ? nishgfx_pipeline_desc_new(s, vs, fs, b.colorFormat !== 0 ? toU32(b.colorFormat) : gpu.colorFormat(), toU64(b.stride))
+        ? nishgfx_pipeline_desc_new(
+            s,
+            vs,
+            fs,
+            b.colorFormat !== 0 ? toU32(b.colorFormat) : gpu.colorFormat(),
+            toU64(b.stride)
+          )
         : null
     if (desc !== null) {
       for (let i = 0; i < b.formats.length && i < b.offsets.length && i < b.locations.length; i++) {

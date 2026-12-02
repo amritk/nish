@@ -256,13 +256,13 @@ Drops the page's hold on the instance.
 
 <scalar-card title="gpu​Offscreen​Create" icon="phosphor/regular/function" href="#gpuoffscreencreate">
 
-Creates an RGBA8 texture a pass draws into.
+Creates a texture a pass draws into and a later pass samples.
 
 </scalar-card>
 
 <scalar-card title="gpu​Pass​Begin" icon="phosphor/regular/function" href="#gpupassbegin">
 
-Begins a pass that clears to (r, g, b, a) and draws into the surface's current texture, or, when `surface` is 0, into `offscreen`.
+Begins a pass that clears to (r, g, b, a), or keeps what it holds, and draws into the surface's current texture, or, when `surface` is 0, into `offscreen`.
 
 </scalar-card>
 
@@ -1260,13 +1260,14 @@ the instance
 
 ### gpuOffscreenCreate
 
-Creates an RGBA8 texture a pass draws into.
+Creates a texture a pass draws into and a later pass samples.
 
 ```ts
 const gpuOffscreenCreate: (
   device: GpuHostDevice,
   width: u32,
   height: u32,
+  format: u32,
 ) => GpuHostTexture
 ```
 
@@ -1288,22 +1289,31 @@ the height in pixels
 
 </scalar-field>
 
+<scalar-field name="format" type="u32" required>
+
+`GPU_FORMAT_RGBA8` or `GPU_FORMAT_RGBA8_SRGB`
+
+</scalar-field>
+
 <scalar-field name="returns" type="GpuHostTexture">
 
-the texture, or 0 when `width` is 0 or the device threw
+the texture, or 0 when `width` is 0, `format` is another, or the
+device threw
 
 </scalar-field>
 
 ### gpuPassBegin
 
-Begins a pass that clears to (r, g, b, a) and draws into the surface's
-current texture, or, when `surface` is 0, into `offscreen`.
+Begins a pass that clears to (r, g, b, a), or keeps what it holds, and
+draws into the surface's current texture, or, when `surface` is 0, into
+`offscreen`.
 
 ```ts
 const gpuPassBegin: (
   encoder: GpuHostEncoder,
   surface: GpuHostSurface,
   offscreen: GpuHostTexture,
+  load: i32,
   r: f64,
   g: f64,
   b: f64,
@@ -1326,6 +1336,12 @@ the canvas's context, or 0
 <scalar-field name="offscreen" type="GpuHostTexture" required>
 
 the offscreen texture, or 0
+
+</scalar-field>
+
+<scalar-field name="load" type="i32" required>
+
+1 keeps what the target held, any other value clears it
 
 </scalar-field>
 

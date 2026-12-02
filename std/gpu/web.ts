@@ -454,7 +454,12 @@ export function gpuTextureCreate(device: GpuHostDevice, width: u32, height: u32)
  * @returns the texture, or 0 when `width` is 0, `format` is another, or the
  * device threw
  */
-export function gpuOffscreenCreate(device: GpuHostDevice, width: u32, height: u32, format: u32): GpuHostTexture {
+export function gpuOffscreenCreate(
+  device: GpuHostDevice,
+  width: u32,
+  height: u32,
+  format: u32
+): GpuHostTexture {
   return unbound(device, width, height, format)
 }
 

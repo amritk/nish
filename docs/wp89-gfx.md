@@ -792,6 +792,50 @@ harness.
   offscreen run of 600 frames with the HUD shown, `--size`, and
   `--bench 1` with no frame limit, which only `stopApp` ends.
 
+## 12. Render passes (S12b)
+
+`std/gfx/pass.ts` lets a `runApp` game draw its own WGSL into the scene and
+chain post passes into the surface. Every target, pipeline and bind group is
+made before the first frame; a frame writes only fixed tables, and allocates
+nothing.
+
+- **The hooks.** `App.setup` runs once after the GPU opens and declares the
+  targets (`gfxTarget`, `gfxTargetScaled`) and shaders (`gfxShader`);
+  `App.scene` and `App.post` record a frame's passes.
+- **The frame.** `update` and `draw`; the scene hook; the sprites into the
+  scene, kept when the scene hook ran and cleared when it did not; the post
+  hook and `gfxPassPresent` (the scene unless it names another target); the
+  upscale of the presented target to the surface; the overlay last, at the
+  surface's size and unstyled.
+- **The bindings.** One group 0 for every shader: 0 a linear sampler, 1 to 3
+  the targets `gfxBind` names, 4 a 64-byte uniform block read at a dynamic
+  offset (65 slots of 256 bytes: one per draw, and one for the upscale), 5 a nearest
+  sampler. Entries `vs` and `fs`, no vertex buffer.
+- **The capacities.** 8 targets, 16 shaders and 65,536 bytes of WGSL, 256
+  records and 64 draws a frame, 65,536 vertices a draw, a side of 1 to
+  16,384 (`GFX_MAX_*`).
+- **The refusals.** A declaration past a capacity, a side of 0, a divisor of
+  0 or an empty shader answers -1. A draw with no pass open, of a dead
+  shader, of a shader whose format is not its target's, of 0 or too many
+  vertices, or sampling its own target, a bind outside 1 to 3, and a frame
+  past a cap answer false and mark the frame not ready. A frame that is not
+  ready draws none of its passes: the sprites go into a cleared scene and
+  the scene is presented.
+- **The replay.** Natively, `std/gfx` replays the records through `std/gpu`
+  after re-checking them (`gfxPassesDrawable`); on a page,
+  `runtime/page-gfx.mjs` replays the same records on WebGPU and refuses the
+  same frames (`passesDrawable`).
+- **What the shim adds.** `nishgfx_pipeline_desc_pass_layout` gives a
+  pipeline the shared layout, and `nishgfx_pass_set_bind_group_offset` sets
+  a group at a dynamic offset. `nish-gfx.c`'s `.text` at -O2 goes from
+  16,922 to 18,202 bytes (+1,280); the shim has no ceiling in
+  `tests/runtime-budgets.js`.
+- **The checks.** `tests/gfx/checks/passes.js`: each refusal, a 16 by 9 grid
+  of the presented frame matched natively under lavapipe and in Chromium
+  (`tests/gfx/grids/`), and 600 frames natively that leave the arena as they
+  found it after the first. A resize is
+  checked by no case (GFX-15 in `docs/security/gfx.md`).
+
 ## Stages
 
 | Stage | What |
@@ -808,3 +852,4 @@ harness.
 | S10 | Windows, on WP79. |
 | S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts` natively and `examples/gfx/compute-page.ts` on a page, both running `examples/gfx/saxpy.ts`. |
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
+| S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |

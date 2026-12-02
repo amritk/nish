@@ -14,10 +14,11 @@ draws its own pixels instead of sprites can still use the loop, through
 | an image of your own on the GPU | [`gfxAddTexture`, `gfxUpdateTexture`](#textures) |
 | keys, the mouse, touches and gamepads | [`gfxReadInput`](#input) |
 | a frame painted pixel by pixel | [`gfxPresent`, `gfxPresentPixels`](#a-frame-of-pixels) |
+| your own WGSL, into the scene and after it | [`gfxShader`, `gfxPass`, `gfxDraw`](#your-own-shaders) |
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
-`nish/gfx/input`, `nish/gfx/framebuffer` and `nish/gfx/clock`.
+`nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass` and `nish/gfx/clock`.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
@@ -173,6 +174,106 @@ over the window, under the frame's sprites; `gfxPresentPixels(pixels, width,
 height)` copies a frame of your own there first. Both answer `false`, and
 draw nothing, for a size larger than 960 by 540 or a buffer shorter than the
 size.
+
+## Your own shaders
+
+`nish/gfx/pass` lets a game draw its own WGSL: into the scene under the
+sprites, and after them in a chain of post passes that ends on the window.
+`App` has three hooks for it, each null by default:
+
+- `app.setup` runs once, after the GPU opens and before the first frame.
+  Declare every target and shader there: `gfxTarget(width, height, format)`
+  makes a fixed-size target, `gfxTargetScaled(divisor, format)` one that
+  follows the scene's size divided by `divisor` (and is made again when the
+  window is resized), and `gfxShader(wgsl, format)` a shader. Each answers
+  an id, or -1 for a refused declaration. A game has at most 8 targets and
+  16 shaders, 64 KiB of WGSL in all, and a side of 1 to 16384.
+- `app.scene` runs each frame after `draw`. Its passes draw into the scene,
+  and the sprites are then drawn over what they left.
+- `app.post` runs after the sprites are in the scene. Its passes read the
+  scene, and `gfxPassPresent(target)` names the one the window shows (the
+  scene unless it names another).
+
+A frame runs `update` and `draw`, then `scene`, then the sprites, then
+`post`; the presented target is stretched over the window, and the sprites
+staged after `batch.overlay()` are drawn over it last, at the window's size.
+
+In a hook, `gfxPass(target, load, r, g, b, a)` opens a pass into a target or
+`GFX_TARGET_SCENE`, cleared to the colour with `GFX_LOAD_CLEAR` or kept with
+`GFX_LOAD_KEEP`. `gfxBind(binding, target)` names the target binding 1, 2
+or 3 samples, `gfxUniform(index, value)` sets float 0 to 15 of the next
+draw's uniform block, and `gfxDraw(shader, vertexCount)` draws. A shader's
+bindings are fixed, in group 0:
+
+| Binding | What |
+| --- | --- |
+| 0 | a linear sampler |
+| 1, 2, 3 | the targets `gfxBind` names, `texture_2d<f32>` |
+| 4 | the uniform block, `var<uniform> u: array<vec4<f32>, 4>` |
+| 5 | a nearest sampler |
+
+Its entries are `vs` and `fs`, and it writes the format it was declared
+with. A full-target triangle needs no vertex buffer:
+
+```ts
+import { App, runApp } from "nish/gfx"
+import { GFX_FORMAT_SCENE, GFX_LOAD_CLEAR, GFX_TARGET_SCENE, gfxDraw, gfxPass, gfxPassHeight, gfxPassWidth, gfxShader, gfxUniform } from "nish/gfx/pass"
+
+const SKY: string = `
+@group(0) @binding(4) var<uniform> u: array<vec4<f32>, 4>;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+  let x = f32((i << 1u) & 2u);
+  let y = f32(i & 2u);
+  return vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
+}
+@fragment fn fs(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
+  return vec4<f32>(0.2, 0.4, p.y / u[0].y, 1.0);
+}
+`
+const IDS = new Int32Array(1)
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  IDS[0] = gfxShader(SKY, GFX_FORMAT_SCENE)
+}
+
+const scene = (alpha: f64): void => {
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxUniform(0, toF64(gfxPassWidth()))
+  gfxUniform(1, toF64(gfxPassHeight()))
+  gfxDraw(IDS[0], 3)
+}
+
+export const main = (): i32 => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+A record the pass API refuses answers false (or -1) and marks the frame not
+ready: a draw with no pass open, of a shader that did not compile or whose
+format is not its target's, of 0 or more than 65536 vertices, or sampling
+the target its own pass draws into; a bind past 1 to 3; or a frame past 256
+records or 64 draws. A frame that is not ready draws none of its passes:
+the sprites go into a cleared scene and the window shows it.
+`gfxPassesReady()` says whether this frame's passes will be drawn.
+
+WGSL that does not compile does not end the game: the shader is dead, a draw
+of it marks the frame not ready, and `gfxShaderError(shader)` reads the
+device's message (it allocates, so read it once). Under
+`app.dynamicResolution` the sprites fill only the top left `gfxPassScale()`
+of each side of the scene, so a shader that samples the scene scales its
+coordinates by it.
+
+A frame's records go into fixed tables, and the targets, pipelines and bind
+groups are made before the first frame, so the passes allocate nothing. In a
+browser, `nish/page/gfx` draws the same records on WebGPU and refuses the
+same frames.
 
 ## Frame rate and resolution
 

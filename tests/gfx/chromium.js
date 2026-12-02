@@ -8,7 +8,7 @@
 // context, which WebGPU requires.
 //
 // `readCanvas` is the export later stages import. Run as a script,
-// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx]` prints its answer as JSON, so a
+// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx [--frames N] [--after name]]` prints its answer as JSON, so a
 // synchronous check in tests/gfx/checks/ can spawn it.
 import fs from "node:fs"
 import http from "node:http"
@@ -49,7 +49,9 @@ export const findChromium = () => {
       }
       continue
     }
-    const found = spawnSync("sh", ["-c", `command -v ${c}`], { encoding: "utf8" })
+    const found = spawnSync("sh", ["-c", `command -v ${c}`], {
+      encoding: "utf8",
+    })
     if (found.status === 0 && found.stdout.trim() !== "") {
       return found.stdout.trim()
     }
@@ -152,10 +154,13 @@ window.__done = (async () => {
  * The page of a game over `nish/gfx` (WP89 S8): starts `/app/main.wasm` with
  * runtime/page-gfx.mjs's `startGfx` on the same stand-in canvas, lets the
  * loop draw `frames` frames, reads the last one back and stops the game.
+ * With `after`, it then calls that export of the module, before the stop,
+ * and answers what it returned as `answered`. The wait for the frames ends
+ * at a deadline that grows with `frames`, for a page that stopped drawing.
  * The stand-in also takes the listener and focus calls `startGfx` makes, and
  * the page has no `ResizeObserver`, which observes only a real element.
  */
-const gfxPageOf = (frames) => `<!doctype html>
+const gfxPageOf = (frames, after) => `<!doctype html>
 <meta charset="utf-8">
 <script type="module">
 import { startGfx } from "/runtime/page-gfx.mjs";
@@ -175,15 +180,17 @@ window.__done = (async () => {
   }
   const errors = [];
   game.device.addEventListener("uncapturederror", (e) => errors.push(String(e.error.message)));
-  const deadline = performance.now() + 20000;
+  const deadline = performance.now() + 20000 + ${frames} * 50;
   while (game.stats.frames < ${frames} && game.running && performance.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   const stats = { ...game.stats };
   const running = game.running;
   const read = frame.texture === null ? { width: 0, height: 0, pixels: [] } : await readFrame(frame);
+  const after = ${JSON.stringify(after)};
+  const answered = after === null ? null : String(game.module[after]());
   game.stop();
-  return { adapter: true, running, stats, settings: game.settings, format: frame.format, ...read, errors, failures };
+  return { adapter: true, running, stats, settings: game.settings, format: frame.format, ...read, answered, errors, failures };
 })().catch((error) => ({ error: String((error && error.stack) || error) }));
 </script>
 `
@@ -210,7 +217,9 @@ const serve = async (dir, html) => {
       res.end()
       return
     }
-    res.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream" })
+    res.writeHead(200, {
+      "content-type": TYPES[path.extname(file)] ?? "application/octet-stream",
+    })
     res.end(fs.readFileSync(file))
   })
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
@@ -268,8 +277,9 @@ const connect = async (url) => {
  * (pixels as RGBA bytes, row by row), `{ skip }` when no Chromium is
  * installed, or `{ error }`. With `page` "gfx" it starts the module as a
  * `nish/gfx` game through runtime/page-gfx.mjs instead, waits for `frames`
- * frames and answers `{ adapter, running, stats, settings, format, width,
- * height, pixels, errors, failures }`, or `{ adapter: false }`.
+ * frames, calls `after` when it is not null, and answers `{ adapter,
+ * running, stats, settings, format, width, height, pixels, answered,
+ * errors, failures }`, or `{ adapter: false }`.
  */
 export const readCanvas = async ({
   dir,
@@ -278,14 +288,19 @@ export const readCanvas = async ({
   side = 32,
   page = "gpu",
   frames = 3,
-  timeoutMs = 60000,
+  timeoutMs = 60000 + frames * 50,
   chromium = findChromium(),
 }) => {
   if (chromium === null) {
-    return { skip: "no Chromium found (NISH_CHROMIUM, google-chrome or chromium)" }
+    return {
+      skip: "no Chromium found (NISH_CHROMIUM, google-chrome or chromium)",
+    }
   }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "nish-chromium-"))
-  const { server, origin } = await serve(dir, page === "gfx" ? gfxPageOf(frames) : pageOf(entry, side, after))
+  const { server, origin } = await serve(
+    dir,
+    page === "gfx" ? gfxPageOf(frames, after) : pageOf(entry, side, after)
+  )
   const browser = spawn(
     chromium,
     [
@@ -322,15 +337,24 @@ export const readCanvas = async ({
       })
       const cdp = await connect(ws)
       try {
-        const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" })
-        const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true })
+        const { targetId } = await cdp.send("Target.createTarget", {
+          url: "about:blank",
+        })
+        const { sessionId } = await cdp.send("Target.attachToTarget", {
+          targetId,
+          flatten: true,
+        })
         await cdp.send("Page.enable", {}, sessionId)
         const loaded = cdp.once("Page.loadEventFired")
         await cdp.send("Page.navigate", { url: `${origin}/` }, sessionId)
         await loaded
         const answer = await cdp.send(
           "Runtime.evaluate",
-          { expression: "window.__done", awaitPromise: true, returnByValue: true },
+          {
+            expression: "window.__done",
+            awaitPromise: true,
+            returnByValue: true,
+          },
           sessionId
         )
         if (answer.exceptionDetails) {
@@ -360,7 +384,12 @@ export const readCanvas = async ({
     // A helper that outlived the kill can still be writing the profile; a
     // temporary directory left behind must not replace the run's answer.
     try {
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+      fs.rmSync(profile, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      })
     } catch {
       // The directory stays in os.tmpdir().
     }
@@ -368,12 +397,23 @@ export const readCanvas = async ({
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [dir, entry = "run", flag, after] = process.argv.slice(2)
-  // `<dir> --gfx` starts the module as a nish/gfx game through runtime/page-gfx.mjs.
+  const [dir, entry = "run", ...rest] = process.argv.slice(2)
+  const option = (name) => {
+    const at = rest.indexOf(name)
+    return at === -1 || at + 1 >= rest.length ? null : rest[at + 1]
+  }
+  const after = option("--after")
+  // `<dir> --gfx [--frames N] [--after name]` starts the module as a nish/gfx
+  // game through runtime/page-gfx.mjs.
   const answer =
     entry === "--gfx"
-      ? await readCanvas({ dir: path.resolve(dir), page: "gfx" })
-      : await readCanvas({ dir: path.resolve(dir), entry, after: flag === "--after" ? after : null })
+      ? await readCanvas({
+          dir: path.resolve(dir),
+          page: "gfx",
+          after,
+          frames: Number(option("--frames") ?? 3),
+        })
+      : await readCanvas({ dir: path.resolve(dir), entry, after })
   // Exit once the answer is flushed: a piped stdout is written asynchronously,
   // and a frame's pixels are megabytes of it.
   process.stdout.write(`${JSON.stringify(answer)}\n`, () => process.exit(0))

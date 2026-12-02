@@ -100,7 +100,8 @@ export class RenderTarget {
     const d = gpu.device
     // Windowed, frames go to the surface even when it did not open: a context
     // that is not ready() draws nothing, and is never read back.
-    this.offscreen = d !== null && !surface ? nishgfx_offscreen_create_format(d, width, height, toU32(format)) : null
+    this.offscreen =
+      d !== null && !surface ? nishgfx_offscreen_create_format(d, width, height, toU32(format)) : null
     this.width = width
     this.height = height
     this.format = format
@@ -189,7 +190,9 @@ export const createRenderTexture = (
     return Err(new GpuError(GPU_ERROR_USAGE, "a render texture's sides are 1 to GPU_TEXTURE_MAX"))
   }
   if (format !== GPU_FORMAT_RGBA8 && format !== GPU_FORMAT_RGBA8_SRGB) {
-    return Err(new GpuError(GPU_ERROR_USAGE, "a render texture's format is GPU_FORMAT_RGBA8 or GPU_FORMAT_RGBA8_SRGB"))
+    return Err(
+      new GpuError(GPU_ERROR_USAGE, "a render texture's format is GPU_FORMAT_RGBA8 or GPU_FORMAT_RGBA8_SRGB")
+    )
   }
   return Ok(new RenderTarget(gpu, toU32(width), toU32(height), format, false))
 }
@@ -219,15 +222,7 @@ export class RenderPass {
    * @param b the clear colour's blue, 0 to 1
    * @param a the clear colour's alpha, 0 to 1
    */
-  constructor(
-    gpu: GpuContext,
-    target: RenderTarget,
-    load: i32,
-    r: f64,
-    g: f64,
-    b: f64,
-    a: f64
-  ) {
+  constructor(gpu: GpuContext, target: RenderTarget, load: i32, r: f64, g: f64, b: f64, a: f64) {
     const d = gpu.device
     const s = gpu.surface
     // Windowed, a null view is a frame to skip: the surface has no texture.

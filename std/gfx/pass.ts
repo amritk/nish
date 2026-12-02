@@ -288,9 +288,9 @@ const gfxPassSizeTarget = (id: i32): void => {
   }
   const w: f64 = Math.ceil(GFX_PASS_STATE[GFX_PASS_SCENE_WIDTH_AT] / divisor)
   const h: f64 = Math.ceil(GFX_PASS_STATE[GFX_PASS_SCENE_HEIGHT_AT] / divisor)
-  GFX_PASS_TARGETS[at] = w >= 1.0 ? (w > toF64(GFX_MAX_TARGET_SIDE) ? toF64(GFX_MAX_TARGET_SIDE) : w) : 1.0
-  GFX_PASS_TARGETS[at + 1] =
-    h >= 1.0 ? (h > toF64(GFX_MAX_TARGET_SIDE) ? toF64(GFX_MAX_TARGET_SIDE) : h) : 1.0
+  const side: f64 = toF64(GFX_MAX_TARGET_SIDE)
+  GFX_PASS_TARGETS[at] = Math.min(Math.max(w, 1.0), side)
+  GFX_PASS_TARGETS[at + 1] = Math.min(Math.max(h, 1.0), side)
 }
 
 /**

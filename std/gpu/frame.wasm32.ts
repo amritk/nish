@@ -181,7 +181,9 @@ export const createRenderTexture = (
     return Err(new GpuError(GPU_ERROR_USAGE, "a render texture's sides are 1 to GPU_TEXTURE_MAX"))
   }
   if (format !== GPU_FORMAT_RGBA8 && format !== GPU_FORMAT_RGBA8_SRGB) {
-    return Err(new GpuError(GPU_ERROR_USAGE, "a render texture's format is GPU_FORMAT_RGBA8 or GPU_FORMAT_RGBA8_SRGB"))
+    return Err(
+      new GpuError(GPU_ERROR_USAGE, "a render texture's format is GPU_FORMAT_RGBA8 or GPU_FORMAT_RGBA8_SRGB")
+    )
   }
   return Ok(new RenderTarget(gpu, toU32(width), toU32(height), format, false))
 }
@@ -211,15 +213,7 @@ export class RenderPass {
    * @param b the clear colour's blue, 0 to 1
    * @param a the clear colour's alpha, 0 to 1
    */
-  constructor(
-    gpu: GpuContext,
-    target: RenderTarget,
-    load: i32,
-    r: f64,
-    g: f64,
-    b: f64,
-    a: f64
-  ) {
+  constructor(gpu: GpuContext, target: RenderTarget, load: i32, r: f64, g: f64, b: f64, a: f64) {
     const d = gpu.device
     // Only a windowed frame's target draws into the surface; a texture the
     // device refused (0) draws nowhere.

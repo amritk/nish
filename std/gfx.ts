@@ -987,8 +987,7 @@ const gfxLoop = (
         }
         const fullWidth: i32 = toI32(sceneWidth)
         const fullHeight: i32 = toI32(sceneHeight)
-        const sx: f64 =
-          resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
+        const sx: f64 = resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
         const sy: f64 =
           resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
         app.scale = resizing ? controller.scale : 1.0
@@ -1763,7 +1762,6 @@ class GfxNative {
   }
 }
 
-
 /**
  * Dynamic resolution's sprite pipeline: `GFX_WGSL` drawing into the scene
  * target rather than the window, in the target's format. Built once, and
@@ -1925,7 +1923,15 @@ class GfxScene {
     if (v === null || e === null) {
       return
     }
-    const pass = nishgfx_pass_begin(e, v, keep ? 1 : 0, GFX_FRAME[0], GFX_FRAME[1], GFX_FRAME[2], GFX_FRAME[3])
+    const pass = nishgfx_pass_begin(
+      e,
+      v,
+      keep ? 1 : 0,
+      GFX_FRAME[0],
+      GFX_FRAME[1],
+      GFX_FRAME[2],
+      GFX_FRAME[3]
+    )
     if (pass !== null) {
       nishgfx_pass_set_pipeline(pass, p)
       nishgfx_pass_set_bind_group(pass, 0, g)
@@ -2262,8 +2268,9 @@ class GfxPassShaders {
     return false
   }
 
-  /** Each pipeline releases its own. */
-  [Symbol.dispose](): void {}
+  [Symbol.dispose](): void {
+    // Each pipeline releases its own.
+  }
 }
 
 /** Whether target `i` was declared, with sides of 1 or more and a format. */
@@ -2552,7 +2559,8 @@ class GfxPassGroup {
     const ls = linear.sampler
     const ns = nearest.sampler
     const u = uniforms.buffer
-    this.group = on && d !== null && ls !== null && ns !== null && u !== null ? nishgfx_bind_group_new_pass(d) : null
+    this.group =
+      on && d !== null && ls !== null && ns !== null && u !== null ? nishgfx_bind_group_new_pass(d) : null
     const g = this.group
     if (g !== null && ls !== null && ns !== null && u !== null) {
       nishgfx_bind_group_sampler(g, 0, ls)
@@ -2695,7 +2703,14 @@ class GfxPassGroups {
    *
    * @returns whether it was bound
    */
-  bindAt(k: i32, binding: i32, t: i32, targets: GfxPassTargets, scene: GfxScene, placeholder: Texture): boolean {
+  bindAt(
+    k: i32,
+    binding: i32,
+    t: i32,
+    targets: GfxPassTargets,
+    scene: GfxScene,
+    placeholder: Texture
+  ): boolean {
     if (k === 0) {
       return this.g0.bind(binding, t, targets, scene, placeholder)
     }
@@ -2813,8 +2828,9 @@ class GfxPassGroups {
     return false
   }
 
-  /** Each group releases its own. */
-  [Symbol.dispose](): void {}
+  [Symbol.dispose](): void {
+    // Each group releases its own.
+  }
 }
 
 /** One encoder for a frame's passes, submitted when it is disposed. */
@@ -3072,7 +3088,11 @@ const gfxReplay = (
       let more = true
       while (more && c < to && c < GFX_MAX_COMMANDS) {
         const dat: i32 = c * GFX_COMMAND_FLOATS
-        if (dat < 0 || dat + 7 >= toI32(GFX_PASS_COMMANDS.length) || GFX_PASS_COMMANDS[dat] !== toF64(GFX_OP_DRAW)) {
+        if (
+          dat < 0 ||
+          dat + 7 >= toI32(GFX_PASS_COMMANDS.length) ||
+          GFX_PASS_COMMANDS[dat] !== toF64(GFX_OP_DRAW)
+        ) {
           more = false
         } else {
           gfxReplayDraw(run, dat, shaders, targets, groups, scene, placeholder)
@@ -3082,4 +3102,3 @@ const gfxReplay = (
     }
   }
 }
-

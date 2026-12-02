@@ -473,7 +473,16 @@ const boundChecks = (check) => {
     // A draw's first vertex and first instance: whole numbers from 0 to the
     // largest u32 reach the pass; anything else is refused before it.
     const { host, tables, d } = opened()
-    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, host.gpuOffscreenCreate(d, 4, 4, 0x16), 0, 0, 0, 0, 1)
+    const pass = host.gpuPassBegin(
+      host.gpuEncoderCreate(d),
+      0,
+      host.gpuOffscreenCreate(d, 4, 4, 0x16),
+      0,
+      0,
+      0,
+      0,
+      1
+    )
     const bad = [
       [-1, 0],
       [0, -1],
@@ -749,7 +758,16 @@ const boundChecks = (check) => {
       pipelineMissed.length === 0,
       JSON.stringify(pipelineMissed)
     )
-    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, host.gpuOffscreenCreate(d, 4, 4, 0x16), 0, 0, 0, 0, 1)
+    const pass = host.gpuPassBegin(
+      host.gpuEncoderCreate(d),
+      0,
+      host.gpuOffscreenCreate(d, 4, 4, 0x16),
+      0,
+      0,
+      0,
+      0,
+      1
+    )
     const ranges = []
     for (const size of [-4, 4.5]) {
       host.gpuPassSetVertexBuffer(pass, b, size)
