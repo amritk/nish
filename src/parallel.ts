@@ -2865,6 +2865,22 @@ export const scopeSymbol = (programs: CheckedProgram[]): string => {
 }
 
 /**
+ * Whether `sig` is `std/threads.ts`'s `scopeWithStack`: its scope's join
+ * starts each task on a thread with the stack it names, and the runtime exits
+ * when the system cannot give one (`nish_stack_fail`).
+ */
+export const isSizedScope = (sig: FunctionSig): boolean => {
+  const origin = sig.origin
+  return (
+    sig.sourceName === "scopeWithStack" &&
+    sig.instance === null &&
+    sig.owner === null &&
+    origin !== null &&
+    origin.path === threadsModuleName()
+  )
+}
+
+/**
  * Whether `call` is `scope()` or `scopeWithStack(bytes)` from `nish/threads`:
  * a call of a free function answering a `ThreadScope`.
  */
