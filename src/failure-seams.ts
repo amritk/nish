@@ -28,6 +28,7 @@ import {
   errorTagName,
   FAILURE_TAG,
   loadField,
+  structBodyLine,
   structInfoOf,
 } from "./emit-classes"
 import { emitEnumStringOf } from "./emit-strings"
@@ -159,6 +160,9 @@ export const emitFailureSeam = (emitter: Emitter, seam: i32, sig: FunctionSig, v
   const view = structInfoOf(emitter, sig.paramTypes[0])
   if (seam === FAILURE_SEAM_LINK) {
     const info = structInfoOf(emitter, emitter.table.stripNull(sig.returnType))
+    // `Failure<string>` is named only in `std/failure.ts`, which writes no
+    // `.ll`, so a program whose own codes are all enums has no body for it.
+    emitter.module.addTypeDecl(structBodyLine(emitter, info))
     return castWhen(emitter, view, values[0], info, tagIs(emitter, view, values[0], info))
   }
   const info = structInfoOf(emitter, typeArgOf(sig))

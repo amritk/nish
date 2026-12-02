@@ -1561,15 +1561,11 @@ const instantiateHere = (
  * arrow's parameters can take their types from `xs` and its body can bind `U`.
  * What it resolves to is part of the request, beside the type arguments.
  */
-export const checkGenericCall = (
-  ctx: CheckContext,
-  expr: Node,
-  template: TemplateInfo,
-  scope: Scope
-): i32 => checkGenericCallBound(ctx, expr, template, scope, "", -1)
+export const checkGenericCall = (ctx: CheckContext, expr: Node, template: TemplateInfo, scope: Scope): i32 =>
+  checkGenericCallBound(ctx, expr, template, scope, "", -1)
 
 /**
- * `checkGenericCall` with the type parameter `preset` bound to `type` before
+ * `checkGenericCall` with the type parameter `preset` bound to `presetType` before
  * any argument is unified, or with nothing bound where `preset` is empty: the
  * one way a call's type argument comes from somewhere other than its
  * arguments, which WP67's `findCause` takes from the declared type at its use
@@ -1581,7 +1577,7 @@ export const checkGenericCallBound = (
   template: TemplateInfo,
   scope: Scope,
   preset: string,
-  type: i32
+  presetType: i32
 ): i32 => {
   if (refuseUnawaitedCall(ctx, expr, (template.decl.flags & FLAG_ASYNC) !== 0)) {
     return T_ERROR
@@ -1599,7 +1595,7 @@ export const checkGenericCallBound = (
   const names = typeParamSet(template)
   const bindings = new StringMap()
   if (preset.length > 0) {
-    bindings.set(preset, type)
+    bindings.set(preset, presetType)
   }
   let argTypes: i32[] = []
   // Which arguments are checked after the others: a function argument, and a

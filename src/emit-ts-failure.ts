@@ -111,7 +111,7 @@ export const failureCallRow = (walk: Walk, node: Node): string | null => {
   }
   if (callee.text === FAILURE_FIND_CAUSE_TEXT_LOCAL) {
     // A string or enum head has no link to find.
-    return `(${argument(walk, list, 0)}, null)`
+    return `((_: unknown): null => null)(${argument(walk, list, 0)})`
   }
   if (walk.inInstance && callee.text === FAILURE_HAS_CODE_LOCAL) {
     // One copy for every instance: a string or enum head, which another
@@ -163,7 +163,7 @@ const seamCall = (walk: Walk, name: string, list: Node): string | null => {
     return `String(${argument(walk, list, 0)})`
   }
   if (name === "failureCodeType") {
-    return `(${argument(walk, list, 0)}, "")`
+    return `((_: unknown): string => "")(${argument(walk, list, 0)})`
   }
   if (name === "failureLink") {
     return `((l: Error): Failure<string> | null => l instanceof Failure ? l as Failure<string> : null)(${argument(walk, list, 0)})`
@@ -185,7 +185,7 @@ const findCauseCall = (walk: Walk, node: Node, head: string): string | null => {
   }
   const target = walk.table.stripNull(type)
   const info = walk.program.struct(walk.table.nameOf(target))
-  const tag = info === null ? "" : tagText(info)
+  const tag = info === null ? "" : emittedTagText(info)
   if (tag === "") {
     walk.fail(
       `--emit-ts: the \`findCause\` at ${walk.source.path}:${walk.source.lineOf(node.start)} names no class with a tag`
@@ -196,7 +196,7 @@ const findCauseCall = (walk: Walk, node: Node, head: string): string | null => {
   const match = `l.name === ${jsonQuote(tag)}${codeMatch(walk, info)}`
   const walkBody =
     `let l = typeof h === "object" ? h as ${error} | null : null; const seen: ${error}[] = []; ` +
-    `while (l !== null && seen.length < 64) { if (seen.includes(l)) return null; ` +
+    "while (l !== null && seen.length < 64) { if (seen.includes(l)) return null; " +
     `if (${match}) return l as unknown as C; seen.push(l); l = l.cause } return null`
   return `(<C>(h: unknown): C | null => { ${walkBody} })(${head})`
 }
@@ -231,7 +231,7 @@ const codeMatch = (walk: Walk, info: StructInfo | null): string => {
 }
 
 /** The class tag text of the error class `info`: `Failure` for an instance, else its `name` literal. */
-const tagText = (info: StructInfo): string => {
+const emittedTagText = (info: StructInfo): string => {
   if (info.instance !== null) {
     return "Failure"
   }

@@ -568,12 +568,15 @@ export const checkFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32, 
   const head = access.children[0]
   if (access.text === "withContext") {
     if (args.length !== 2) {
-      return ctx.errorType(expr, "`withContext` is a query of an error, called as `e.withContext(key, value)`")
+      return ctx.errorType(
+        expr,
+        "`withContext` is a query of an error, called as `e.withContext(key, value)`"
+      )
     }
     return query(ctx, expr, access, FAILURE_WITH_CONTEXT_LOCAL, [head, args[0], args[1]], scope)
   }
   if (access.text === "withTime") {
-    if (args.length !== 0) {
+    if (args.length > 0) {
       return ctx.errorType(expr, "`withTime` is a query of an error, called as `e.withTime()`")
     }
     // `Date.now()` is the stamp, and a wasm32 build has no clock to read.
@@ -585,12 +588,20 @@ export const checkFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32, 
   if (args.length !== 1) {
     return ctx.errorType(expr, "`hasCode` is a query of an error, called as `e.hasCode(code)`")
   }
-  const local = errorKind(ctx, receiver) === ERROR_OBJECT ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
+  const local =
+    errorKind(ctx, receiver) === ERROR_OBJECT ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
   return query(ctx, expr, access, local, [head, args[0]], scope)
 }
 
 /** `expr` rewritten in place into the call of the template under `local` with `written`. */
-const query = (ctx: CheckContext, expr: Node, access: Node, local: string, written: Node[], scope: Scope): i32 => {
+const query = (
+  ctx: CheckContext,
+  expr: Node,
+  access: Node,
+  local: string,
+  written: Node[],
+  scope: Scope
+): i32 => {
   const name = new Node(NodeKind.Ident, access.start, access.end)
   name.id = access.id
   name.text = local
@@ -650,7 +661,10 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
   const cls = ctx.table.stripNull(want)
   const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.struct(ctx.table.nameOf(cls)) : null
   if (info === null || info.kind !== STRUCT_CLASS || errorKind(ctx, cls) !== ERROR_OBJECT) {
-    return ctx.errorType(expr, `\`${ctx.table.typeName(cls)}\` is not a class that implements \`Error\`; ${FIND_CAUSE_RULE}`)
+    return ctx.errorType(
+      expr,
+      `\`${ctx.table.typeName(cls)}\` is not a class that implements \`Error\`; ${FIND_CAUSE_RULE}`
+    )
   }
   const head = args.children[0]
   const type = checkExpression(ctx, head, scope, -1)
@@ -677,7 +691,7 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
 // ---- The class tag (WP67 S2) ----------------------------------------------------------
 
 /** Whether `iface` is `std/failure.ts`'s `Error`, seen from `ctx`'s module or from that file itself. */
-export const isStdError = (ctx: CheckContext, iface: StructInfo): boolean => {
+const isStdError = (ctx: CheckContext, iface: StructInfo): boolean => {
   const error = failureError(ctx)
   if (error !== null) {
     return iface === error
@@ -686,7 +700,7 @@ export const isStdError = (ctx: CheckContext, iface: StructInfo): boolean => {
 }
 
 /** Whether the class `info` lists `std/failure.ts`'s `Error` in its `implements` clause. */
-export const implementsStdError = (ctx: CheckContext, info: StructInfo): boolean => {
+const implementsStdError = (ctx: CheckContext, info: StructInfo): boolean => {
   for (const iface of info.implementsInfos) {
     if (isStdError(ctx, iface)) {
       return true
@@ -696,7 +710,7 @@ export const implementsStdError = (ctx: CheckContext, info: StructInfo): boolean
 }
 
 /** Whether `info` is an instantiation of `std/failure.ts`'s `Failure<C>`, the one generic error class. */
-export const isFailureInstance = (info: StructInfo): boolean => {
+const isFailureInstance = (info: StructInfo): boolean => {
   const instance = info.instance
   return (
     instance !== null &&

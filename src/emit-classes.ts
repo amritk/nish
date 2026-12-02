@@ -721,16 +721,13 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
       continue
     }
     declared.push(info.name)
-    const types: string[] = []
     for (const field of info.fields) {
-      types.push(fieldLLVMType(emitter, field))
       const nested = field.nested
       if (nested !== null) {
         infos.push(nested)
       }
     }
-    const body = types.length > 0 ? ` ${types.join(", ")} ` : ""
-    lines.push(`%struct.${info.name} = type {${body}}`)
+    lines.push(structBodyLine(emitter, info))
     for (const field of info.fields) {
       noteStruct(emitter, referenced, results, headers, field.type)
     }
@@ -780,6 +777,20 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
  * member, so no field's index moves: the header, then its `K` slots
  * (`src/inline-arrays.ts`). A nested layout is its whole body, by value.
  */
+/**
+ * `%struct.<info> = type { ... }`, the body line `structTypeDeclarations`
+ * writes, for a seam that reads a struct no declaration of the module names
+ * (`src/failure-seams.ts`); `addTypeDecl` keeps one copy of the same text.
+ */
+export const structBodyLine = (emitter: Emitter, info: StructInfo): string => {
+  const types: string[] = []
+  for (const field of info.fields) {
+    types.push(fieldLLVMType(emitter, field))
+  }
+  const body = types.length > 0 ? ` ${types.join(", ")} ` : ""
+  return `%struct.${info.name} = type {${body}}`
+}
+
 const fieldLLVMType = (emitter: Emitter, field: FieldInfo): string => {
   if (field.boxed) {
     return SLICE_TYPE
