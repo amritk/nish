@@ -222,6 +222,76 @@ stages:
       - id: codec-varied-browser
         content: Explain or fix varied at +1.1 percent wall time and browser-shaped /json at c=256 — see WP39 H1 plaintext codec
         status: pending
+  - id: h3-config-refusal
+    title: WP39 H3 — openHttp3Server answers an Err naming the rule each connection would refuse (H3-12)
+    goal: openHttp3Server checks the whole Http3Config its connections will be built with (caps in range, WebTransport only with QUIC datagrams, a large enough request-stream window) and answers an Err naming the broken rule before it allocates, instead of starting and closing every client with H3_INTERNAL_ERROR.
+    issue: 2496
+    verification: node tests/run.js net && node tests/run.js link && node tests/run.js std-panics && node tests/run.js instructions && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js
+    todos:
+      - id: h3-config-check
+        content: Check the Http3Connection constructor's rules in openHttp3Server in std/net/http3-server.ts before allocating, sharing one check with the constructor — see WP39 H3 config refusal
+        status: pending
+      - id: h3-config-test
+        content: Add a tests/link case through openHttp3Server for each rule, failing when the check is removed; move H3-12 in docs/security/http3.md to Fixed with the before and after test and update its docs/security/README.md row — see WP39 H3 config refusal
+        status: pending
+      - id: h3-config-review
+        content: Count handleWindow's drop, make the fault tests assert what docs/security/http3.md claims, and add an Http3Connection importer to the nish-cmp corpus — see WP39 H3 config refusal
+        status: pending
+  - id: h3-review-leftovers
+    title: WP39 H3 — HTTP/3 and WebTransport review leftovers from the examples-strict run
+    goal: 'The non-blocking HTTP/3 and WebTransport findings from #2464''s review (via #2497) are fixed or recorded - listenHttp3''s zero-timeout branch, the WT-5 cite, the ctor_timeout wording, the seccomp helper, H3-10''s single check and the WebTransport sessions below 1 answer.'
+    after: [h3-config-refusal]
+    verification: node tests/run.js net && node tests/run.js link && node tests/run.js std-panics && node tests/run.js instructions && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js
+    issue: 2647
+    todos:
+      - id: h3-zero-timeout
+        content: Add a test for listenHttp3's zero-timeout branch and a second check under H3-10 — see WP39 H3 review leftovers
+        status: pending
+      - id: h3-records
+        content: Cite the WT_BUFFERED_STREAM_REJECTED check from WT-5, fix the ctor_timeout wording, and note the WebTransport sessions below 1 answer of 501 in the guide and record — see WP39 H3 review leftovers
+        status: pending
+      - id: h3-seccomp-helper
+        content: Make the seccomp helper the review found brittle prove its result by its exit status, and say where it is Linux-only — see WP39 H3 review leftovers
+        status: pending
+  - id: json-bisect
+    title: 'WP39 H1 — bisect the explicit /json loss at 128 to 512 connections between #1460 and #1457'
+    goal: 'On a quiet multi-core machine, an interleaved bench of the commits before and after #1460 (section scan) and #1457 (head state) either names the commit behind the explicit /json loss at 128 to 512 connections or records that neither reproduces it, with the noise band (owner decision on #2401, 2026-11-28).'
+    after: [plaintext-codec-followup]
+    verification: the docs/BENCHMARKS.md follow-up names the machine, the commits, each cell's figure and its band, and a main-reachable commit for the bench code; npm run lint && node docs/check-links.mjs
+    issue: 2648
+    todos:
+      - id: json-bisect-run
+        content: Run bench/techempower explicit /json at 128, 256 and 512 connections interleaved across the four builds on a quiet multi-core machine — see WP39 H1 json bisect
+        status: pending
+      - id: json-bisect-record
+        content: Record the result in docs/BENCHMARKS.md under the plaintext codec follow-up and fix the cause if one is named — see WP39 H1 json bisect
+        status: pending
+  - id: plaintext-profile
+    title: 'WP39 H1 — profile /plaintext at the commit before #1532 against main'
+    goal: 'A cachegrind profile of /plaintext at the commit before #1532 and at main confirms or rules out urlIsHostPort''s 412.3 Ir of self time as the cause of the rise from 3,873 to 4,125 Ir per request, and cuts it if it is the cause (owner decision on #2401, 2026-11-28).'
+    after: [plaintext-codec-followup]
+    verification: the profile diff and Ir per request at both commits are recorded in docs/BENCHMARKS.md; node bench/run.mjs --instructions --check; npm run lint && node docs/check-links.mjs
+    issue: 2649
+    todos:
+      - id: plaintext-profile-run
+        content: 'Profile /plaintext with cachegrind at the parent of #1532 and at main and diff by function — see WP39 H1 plaintext profile'
+        status: pending
+      - id: plaintext-profile-fix
+        content: Cut urlIsHostPort's cost if it is the cause, or record what is — see WP39 H1 plaintext profile
+        status: pending
+  - id: soa-hot-block-stage
+    title: WP39 H1 — a built and measured slot-indexed struct-of-arrays hot block for Http1Server
+    goal: 'A slot-indexed struct-of-arrays hot block for Http1Server is built and measured with bench/http1-conn against the current server, and adopted with a gain beyond the noise band or recorded as no gain (owner decision on #2401, 2026-11-28; #2394 measured only a stand-in).'
+    after: [http1-hot-block]
+    verification: node tests/run.js net_http1_server && bash bench/http1-conn/misses.sh && node bench/run.mjs --instructions --check && npm run lint && node docs/check-links.mjs
+    issue: 2650
+    todos:
+      - id: soa-build
+        content: Build the struct-of-arrays hot block in std/net/http1-server.ts on a branch, with the public API and idle connection size unchanged — see WP39 H1 SoA hot block
+        status: pending
+      - id: soa-measure
+        content: Measure D1 misses and ns per request interleaved against main and record it in bench/http1-conn/README.md and docs/BENCHMARKS.md — see WP39 H1 SoA hot block
+        status: pending
 ---
 
 # WP39 — the HTTP server, follow-ups and open decisions
@@ -311,6 +381,47 @@ Likely files: `bench/syscall-cost/`, `bench/quickack/`, the Conduit submission's
 ## WP39 H1 — the http1 plaintext codec follow-up, the /plaintext Ir target and the /json regression
 Issue #1525 (after #1416). Open: explicit `/plaintext` at 3,873 to 3,883 Ir against the 3,251 target (the owner accepted the miss); explicit `/json` worse in four cells from 128 to 512 connections, as low as −18.7%, cause not isolated (candidates #1460's section scan and #1457's head state); `varied` +1.1% wall against a ±0.9% band; `node bench/http1-parse/run.mjs` refuses to run on main because `new`'s checksum 5937a130 no longer matches the pinned `b29eddcc`; browser-shaped `/json` at c=256 is −5.9% and −11.7%. Fuzz sanitizer replays did not run in the acceptance container.
 Likely files: `std/net/http1-server.ts`, `bench/http1-parse/`, `bench/techempower/`, `docs/BENCHMARKS.md`.
+
+## WP39 H3 — openHttp3Server answers an Err naming the rule each connection would refuse (H3-12)
+
+Issue #2496, from #2490's review (examples-strict S8c), where it was blocking but did not land. [`docs/security/http3.md`](../../docs/security/http3.md) H3-12 (Low, Open, untested): `openHttp3Server` in [`std/net/http3-server.ts`](../../std/net/http3-server.ts) checks only the slot count and the two timeouts. An `Http3Connection` refuses a config that breaks one of its constructor's rules (a cap out of range, WebTransport without QUIC datagrams, a request-stream window that is too small). Under such a config the server answers `Ok`, then closes every connection it accepts with H3_INTERNAL_ERROR, and nothing reads `fault`.
+
+- `openHttp3Server` answers an `Err` naming the rule, before it allocates. One check is shared with the constructor so the two cannot drift.
+- A `tests/link` case through `openHttp3Server` for each rule, failing when the check is removed. H3-12 moves to Fixed with the before and after test; its [`docs/security/README.md`](../../docs/security/README.md) row updates.
+- From the same review (non-blocking): count `handleWindow`'s drop; make the fault tests assert what `http3.md` claims; add an `Http3Connection` importer to the nish-cmp corpus.
+- A guide sentence for the new `Err` in [`docs/guide/`](../../docs/guide/index.md), if the HTTP/3 page shows `openHttp3Server`.
+
+## WP39 H3 — HTTP/3 and WebTransport review leftovers from the examples-strict run
+
+From #2497 (the #2464 relay-handoff review). Confirm each is still live on `main` first.
+
+- `listenHttp3`'s zero-timeout branch is untested: add a `tests/run.js` check or `tests/link` case.
+- WT-5 in `docs/security/webtransport.md` does not cite the WT_BUFFERED_STREAM_REJECTED check.
+- The other `Http3Connection` caps are still checked at the first Initial, so the `ctor_timeout` wording overclaims: reword it to what the code checks.
+- The seccomp helper the review flagged is brittle and Linux-only: it proves its result by a built helper's exit status (CLAUDE.md, "CI's runners are not this container") and says it is Linux-only.
+- H3-10 rests on one check: add a second, independent one.
+- WebTransport `sessions < 1` now answers 501. That is a contract change: note it in the guide page and the record.
+
+## WP39 H1 — bisect the explicit /json loss at 128 to 512 connections between #1460 and #1457
+
+Owner decision on #2401 (2026-11-28), from the second WP39 run's acceptance (#2324, criterion 7). The explicit `/json` loss at 128 to 512 connections (as low as −18.7%) did not reproduce on a shared 4-core VM within ±2.4% and ±3.4%, and neither candidate was isolated: #1460's section scan or #1457's head state. This stage needs a quiet multi-core machine; a shared VM cannot answer it.
+
+- Build the commits before and after #1460 and #1457 and run `bench/techempower` explicit `/json` at 128, 256 and 512 connections, interleaved, enough rounds for a band below the loss.
+- Record the machine, commits, figures and band in [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md) under "Follow-up at `9533b5d5`", naming a main-reachable commit for the bench code. Fix the cause if one is named, as its own PR.
+
+## WP39 H1 — profile /plaintext at the commit before #1532 against main
+
+Owner decision on #2401 (2026-11-28), criterion 7. `/plaintext` measures 4,125 Ir per request, 242 (+6.2%) above the accepted 3,873 to 3,883. `urlIsHostPort` (#1532) costs 412.3 Ir of self time, but no pre-#1532 build was profiled, so the cause is unproven.
+
+- Profile `/plaintext` with cachegrind at the parent of #1532 and at `main`, and diff by function.
+- If `urlIsHostPort` is the cause, cut it (no `bench/instructions.json` row may rise); otherwise record what is. Either way the figures go into [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md).
+
+## WP39 H1 — a built and measured slot-indexed struct-of-arrays hot block for Http1Server
+
+Owner decision on #2401 (2026-11-28), criterion 8. #2394 measured only a stand-in for the inline offsets (a private `parked` flag: 15.28 against 15.27 D1 misses per idle request) and did not build the slot-indexed struct-of-arrays hot block. `Http1Server` already keeps resting slots in slot-indexed arrays and lends warm spare connections LIFO ([`bench/http1-conn/README.md`](../../bench/http1-conn/README.md)).
+
+- Build the struct-of-arrays hot block in [`std/net/http1-server.ts`](../../std/net/http1-server.ts), with the public API unchanged and an idle connection still about 1.1 KiB.
+- Measure it with `node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base <main>` and `bash bench/http1-conn/misses.sh`, interleaved. Adopt it only with a gain beyond the noise band; otherwise record "no gain" with the figures in [`bench/http1-conn/README.md`](../../bench/http1-conn/README.md) and [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md).
 
 ## Out of scope
 - **E9, submitting the entry to TechEmpower.** TechEmpower archived TechEmpower/FrameworkBenchmarks on 2026-03-24 ([its issue 10932](https://github.com/TechEmpower/FrameworkBenchmarks/issues/10932)) and takes no entries; #1859 is closed as not planned. The entry stays in `bench/techempower/` as this repository's benchmark, and a public number goes through [WP71](https://github.com/amritk/nish/pull/1809)'s HttpArena entry.

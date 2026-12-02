@@ -107,6 +107,25 @@ stages:
       - id: middleware-docs
         content: Write the guide section, reference and handler security record rows for steps — see WP43 S5 middleware
         status: pending
+  - id: s6-acceptance-gaps
+    title: WP43 S6 — the acceptance gaps, h3 Content-Type for every static type and HttpServer's no-step cost
+    goal: tests/link/net_static asks for all seven static types over HTTP/3, a bench side calling HttpServer.before and after on a no-step route is recorded in docs/BENCHMARKS.md, and the review carry-overs of S3, S4 and S5 are fixed, so WP43's criteria 1 and 9 are met.
+    issue: 2171
+    verification: node tests/run.js static && node tests/run.js net_http_server && node tests/run.js net_handler && node tests/run.js std_http_compress && node tests/run.js link && node scripts/gen-reference.mjs --check && node docs/check-links.mjs && npm run lint
+    status: pending
+    todos:
+      - id: s6-h3-types
+        content: Add HTTP/3 Content-Type checks for .js, .html, .woff2, .svg, .webp and .json beside site.css in tests/link/net_static/main.ts — see WP43 S6
+        status: pending
+      - id: s6-server-bench
+        content: Add a bench side that calls HttpServer.before and after on a route bound to no step and record its interleaved figure in docs/BENCHMARKS.md — see WP43 S6
+        status: pending
+      - id: s6-docs
+        content: Fix ROUTE-8's planned-not-built wording, the stale http-server.ts pin and the gzip-only doc comments in std/net/http1-server.ts — see WP43 S6
+        status: pending
+      - id: s6-test-gaps
+        content: Close the test gaps from the S3, S4 and S5 reviews listed under WP43 S6
+        status: pending
 ---
 
 # WP43 — the HTTP application layer
@@ -154,3 +173,27 @@ Settled by the owner on [#2007](https://github.com/amritk/nish/issues/2007) (202
 
 Applies to `HttpHandler` and `HttpServer` alike, so one rule serves every version. Measured on `bench/http1-server.ts` against `main`, interleaved, before it lands.
 Likely files: `std/net/handler.ts`, `std/net/http-server.ts`, `std/net/router.ts`, `tests/link/`, `docs/guide/`, `docs/security/handler.md`.
+
+## WP43 S6 — the acceptance gaps, h3 Content-Type for every static type and HttpServer's no-step cost
+
+Issue #2171. The owner decided on 2026-11-22 (via `/decide`) to add this stage. It is one small PR before WP43 is called accepted. WP43's parent #1857 was closed after that decision and is reopened for it.
+
+- **Criterion 1.** `tests/link/net_static/main.ts` checks only `.css` over HTTP/3 ("HTTP/3: a GET of site.css, 200 as text/css with its body"), because the container's curl has no HTTP/3. Ask for `.js`, `.html`, `.woff2`, `.svg`, `.webp` and `.json` the same way, through the suite's own h3 client.
+- **Criterion 9.** `HttpServer` (the h2/h3 façade) has no before/after cost. Add a bench side that calls `HttpServer.before`/`after` on a route bound to no step, interleaved against main. Record its figure in [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md) beside "Steps on a route bound to none (WP43 S5)", naming a commit `main` can reach.
+- **Docs carry-overs.**
+  - ROUTE-8 in [`docs/security/router.md`](../../docs/security/router.md) still says static files are "planned, not built".
+  - Correct this plan's pin `http-server.ts:219:14` to the current line.
+  - In [`std/net/http1-server.ts`](../../std/net/http1-server.ts), the doc comments on `respondEncoded`, `enc`, `acceptEncoding` and `required` describe gzip only. Name deflate, or say why `acceptEncoding()` offers gzip only.
+- **Test gaps.**
+  - From #2166 (static):
+    - the h2/h2c/h3 traversal checks do not read `rig.files.refused`;
+    - the changed-file check passes on a size change alone;
+    - a large file streams only on h1;
+    - `tests/link` has no symlink negative.
+  - From #2165 (steps):
+    - h2c has no "bound to no step" row;
+    - the `HANDLER_ANSWERED` branch of an after-step is never reached;
+    - HANDLER-15's "a load and a compare" wording understates the no-step path.
+  - From #2169 (request bodies):
+    - add multi-member gzip, empty-body and parked-body tests;
+    - record that the body is decoded before routing, and that `serve()` and `HttpServer` do not decode request bodies (only `HttpHandler` does).
