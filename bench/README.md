@@ -1956,11 +1956,31 @@ Each function's self cost, Ir per request:
 
 `ur_service` rose by 7. `ur_release` is inlined into it on both sides, and on
 the new side it pushes more of the records it is given back onto the free
-list, where the base handed them to `free`; the 7 was not split further. Halving would take `runtime+` from 1,128 to 564; the
+list, where the base handed them to `free`. `annotate.sh` (below) splits it,
+from one run of the base at 4a982fe8 and one of the branch at 10bf71ea, Ir a request:
+giving one record back costs 8.1 on the base and 18.0 on the branch. Of the
+10.0 more, 7.0 is `ur_pool_cap`'s first line (`r->live` loaded and compared,
+where the base compared `npool` with a constant), and the rest is the push
+that now takes every record where the base freed about half: `free` itself
+left `runtime+` with the `malloc+free` line. Halving would take `runtime+` from 1,128 to 564; the
 branch reaches 910, 19% down, and the `runtime` line alone is 1.6% down. No
 single function is half of what is left, so halving it needs a change to the
 request path's shape (fewer passes over the completion queue, the read's copy
 out of the ring's buffer), not to the decode or the records.
+
+`http-server-ring/annotate.sh` prints the same per-request count line by
+line. It runs `callgrind_annotate --auto=yes` on the two outputs a
+`callgrind.sh --out` directory holds and prints, for each line of
+`runtime/runtime-uring.c` and `runtime/runtime-net.c`, `(Ir at N2 - Ir at
+N1) / (N2 - N1)` beside the source. An inlined line counts where it is
+written, not where it was inlined, and line 0 is what the compiler gave no
+line (spills, moves and prologues). Run it from the checkout whose
+`runtime/` the outputs were built from, since it reads the source there:
+
+```bash
+bash bench/http-server-ring/callgrind.sh --out /tmp/cg
+bash bench/http-server-ring/annotate.sh --out /tmp/cg --min 0.3
+```
 
 ## Ring in place
 
