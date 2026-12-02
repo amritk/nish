@@ -4420,36 +4420,36 @@ The last two columns are as the script printed them, from unrounded timings, so 
 
 `bench/sqlite/twin-cursor.c` is `feed-cursor-walk` written in C against SQLite's B-tree functions (`sqlite3BtreeFirst`, `sqlite3BtreeNext`, `sqlite3BtreeTableMoveto`, `sqlite3BtreeIndexMoveto`, `sqlite3BtreePayloadFetch`), with no adapter between: those functions are static in the amalgamation, so it `#include`s `sqlite3.c` and is compiled as one unit with the flags and `SQLITE_*` options the C twin compiles `sqlite3.c` with, in each threading mode. It finds each root page through `sqlite_schema` with the public API, opens one read transaction and four cursors before the timed loop, as the Nish side does, and must print `feed`'s line: every run here printed `rows 200000 checksum 1510587328`. It keeps the adapter's per-cursor state and does the adapter's work on it: a move drops the row's header, the first column read of a row checks `sqlite3BtreeCursorHasMoved` and walks the header once (to the cursor's key columns and one more), each column read makes the adapter's range, alias and field-count checks, an index entry's rowid is read off its record's end, and the seek key's `Mem` is cleared and set as `keyReset` and `keyI64` do. What still differs is the adapter's work around those calls and the Nish side's own: each exported call's handle-table lookup and the connection mutex it enters and leaves, the adapter's NULL-handle and no-row checks on a move, the module's calls into the adapter and the `Result` around each answer, and the Nish-compiled walk and fold. Two of the twin's paths are never taken on this database, and match the adapter only by reading the same code: a NULL text column (length 0, as `columnInto` answers) and a column read as an integer that holds text or a REAL (converted through `sqlite3VdbeSerialGet`, as the adapter converts it). The twin stops when `BEGIN` did not take the read lock (`sqlite3_txn_state`).
 
-Three runs of `node bench/sqlite/run.mjs` (30 rounds each after a warm-up round: the default 12 rounded up to a multiple of every workload's number of sides) with the bench code of the commit that adds this section, on the compiler, `std/`, runtime and SQLite 3.54.1 of `4a982fe8`, which the bench code leaves unchanged; Intel Xeon @ 2.10GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3. `feed-cursor-walk`, ns per call, min / median (IQR); the band is the build against its byte-identical copy:
+Three runs of `node bench/sqlite/run.mjs` (30 rounds each after a warm-up round: the default 12 rounded up to a multiple of every workload's number of sides) with the bench code of the commit that adds this section, on the compiler, `std/`, runtime and SQLite 3.54.1 of `b3aa934a`, which the bench code leaves unchanged; Intel Xeon @ 2.10GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3. `feed-cursor-walk`, ns per call, min / median (IQR); the band is the build against its byte-identical copy:
 
 | Run | Build | Copy | C cursor | Band, min / median | Build − C cursor, min / median |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 9,544 / 10,067 (518) | 9,536 / 10,077 (519) | 7,883 / 8,448 (260) | 7 / 10 | +1,660 / +1,620 (19.2%) |
-| 2 | 9,548 / 10,041 (457) | 9,547 / 10,143 (896) | 8,012 / 8,430 (385) | 1 / 102 | +1,536 / +1,610 (19.1%) |
-| 3 | 9,653 / 10,149 (260) | 9,593 / 10,098 (336) | 8,011 / 8,401 (387) | 60 / 51 | +1,642 / +1,748 (20.8%) |
+| 1 | 9,455 / 10,090 (976) | 9,638 / 10,067 (518) | 7,989 / 8,456 (885) | 183 / 23 | +1,467 / +1,634 (19.3%) |
+| 2 | 9,644 / 10,069 (521) | 9,631 / 10,125 (426) | 8,000 / 8,308 (406) | 13 / 57 | +1,644 / +1,760 (21.2%) |
+| 3 | 9,575 / 9,825 (565) | 9,539 / 9,960 (460) | 7,997 / 8,170 (389) | 37 / 136 | +1,578 / +1,655 (20.3%) |
 
 The same runs' `SQLITE_THREADSAFE=2` group, the `--threads` build against the cursor twin built in that mode:
 
 | Run | `--threads` build | C cursor mt | `--threads` build − C cursor mt, min / median |
 | --- | --- | --- | --- |
-| 1 | 9,639 / 10,305 (569) | 7,911 / 8,440 (340) | +1,728 / +1,866 (22.1%) |
-| 2 | 9,681 / 10,126 (491) | 7,962 / 8,385 (361) | +1,719 / +1,742 (20.8%) |
-| 3 | 9,694 / 10,215 (594) | 8,080 / 8,503 (430) | +1,614 / +1,711 (20.1%) |
+| 1 | 9,768 / 10,371 (459) | 7,925 / 8,278 (452) | +1,843 / +2,093 (25.3%) |
+| 2 | 9,857 / 10,322 (431) | 7,936 / 8,243 (371) | +1,921 / +2,079 (25.2%) |
+| 3 | 9,872 / 10,221 (449) | 7,919 / 8,077 (219) | +1,953 / +2,144 (26.5%) |
 
-The gap columns are as the script printed them, from unrounded timings, so one can differ by 1 ns from the difference of the rounded figures (run 1's min, 1,661 from the table); the percentages are of the cursor twin's median. Each call returns 20 rows, and the script also prints each side per walked row (ns per call over 20): at the median the build is 502 to 507 ns a row over the three runs and the cursor twin 420 to 422; in the `THREADSAFE=2` group, 506 to 515 and 419 to 425.
+The gap columns are as the script printed them, from unrounded timings, so one can differ by 1 ns from the difference of the rounded figures (run 1's min, 1,466 from the table); the percentages are of the cursor twin's median. Each call returns 20 rows, and the script also prints each side per walked row (ns per call over 20): at the median the build is 491 to 504 ns a row over the three runs and the cursor twin 408 to 423; in the `THREADSAFE=2` group, 511 to 519 and 404 to 414.
 
-**The build is 1,610 to 1,748 ns a call slower than the C cursor twin at the median, and 1,536 to 1,660 ns at the min, over three runs.** In every run the median gap is larger than the noise band and than both sides' IQRs; in the `THREADSAFE=2` group it is 1,711 to 1,866 ns at the median and 1,614 to 1,728 at the min, larger in every run than both sides' IQRs; the group has no copy, so no band. The runs agree closely: the build's median ranges over 108 ns (10,041 to 10,149), the cursor twin's over 47 (8,401 to 8,448) and the gap's over 138 (1,610 to 1,748).
+**The build is 1,634 to 1,760 ns a call slower than the C cursor twin at the median, and 1,467 to 1,644 ns at the min, over three runs.** In every run the median gap is larger than the noise band and than both sides' IQRs; in the `THREADSAFE=2` group it is 2,079 to 2,144 ns at the median and 1,843 to 1,953 at the min, larger in every run than both sides' IQRs; the group has no copy, so no band. Over the runs the build's median ranges over 265 ns (9,825 to 10,090), the cursor twin's over 286 (8,170 to 8,456) and the gap's over 126 (1,634 to 1,760).
 
 `node bench/sqlite/run.mjs --instructions` runs `feed-cursor-walk` under valgrind 3.22's cachegrind at 100 and at 1,100 calls on each side and prints the difference over the 1,000 calls between, so start-up, the open and the cursors' setup cancel. Three runs printed the same figures:
 
 | Side | Instructions per call | Per walked row |
 | --- | --- | --- |
-| Build | 152,151 | 7,607.6 |
+| Build | 151,584 | 7,579.2 |
 | C cursor | 121,498 | 6,074.9 |
-| `--threads` build | 156,421 | 7,821.1 |
+| `--threads` build | 155,851 | 7,792.6 |
 | C cursor mt | 121,714 | 6,085.7 |
 
-**The build executes 30,653 more instructions a call than the C cursor twin (25.2% of the twin's count), 1,532.65 a walked row; the `--threads` build 34,707 more than its twin (28.5%), 1,735.35 a row.** Both sides walk the same B-tree with the same moves and seeks, so the difference is what the Nish side runs around them.
+**The build executes 30,086 more instructions a call than the C cursor twin (24.8% of the twin's count), 1,504.3 a walked row; the `--threads` build 34,137 more than its twin (28.0%), 1,706.85 a row.** Both sides walk the same B-tree with the same moves and seeks, so the difference is what the Nish side runs around them.
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->
