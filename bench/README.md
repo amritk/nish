@@ -438,7 +438,7 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the sixty-seven programs: the
+`bench/instructions.json` holds one count for each of the sixty-nine programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, twelve crypto kernels (the nine of
 `bench/crypto/`'s families with HMAC-SHA-256 and HKDF-SHA-256, and
@@ -474,7 +474,7 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all sixty-seven and print them against the baseline
+node bench/run.mjs --instructions            # count all sixty-nine and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
@@ -566,7 +566,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all sixty-seven restamps them. `--update --only Queens` stamps a `commit` and
+all sixty-nine restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:
@@ -2009,6 +2009,17 @@ fills it from one fixed generator with 50,000 users, 500,000 posts and
 again only when `schema.sql`, `twin.c`, `sqlite3.c`, the compiler or its flags
 change. Nothing is downloaded.
 
+The record walk reads three more databases, which `twin notes-seed` makes
+beside it on the same terms. Each holds one `notes` table (`id`, `user_id`,
+`score`, `title`, `body`, `created_at`) at one row size, on SQLite's default
+4,096-byte page:
+
+| Shape | Rows | `body` | Where a record lives |
+| --- | --- | --- | --- |
+| `small` | 100,000 | 40 to 400 bytes | on its page |
+| `kb` | 20,000 | 2,000 to 3,500 bytes | on its page, which holds at most 4,061 bytes of one |
+| `overflow` | 5,000 | 6,000 to 24,000 bytes | every one spills to overflow pages |
+
 **The workloads.** Each call binds, steps, reads every column and resets, on a
 statement prepared once. Text is copied into one reused buffer, with
 `columnInto` on the Nish side and `memcpy` on the C side.
@@ -2019,6 +2030,7 @@ statement prepared once. Text is copied into one reused buffer, with
 | `feed` | 10,000 | Reads the 20 newest posts: 20 rows of five columns. |
 | `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Nish only. |
 | `feed-cursor` | 10,000 | Does the same walk, but opens the read transaction and the four cursors on every call. Nish only. |
+| `notes-small`, `notes-kb`, `notes-overflow` | 20,000, 5,000, 2,000 | Reads 20 consecutive notes from a random id: Nish with one `Cursor.record` call a row, C with `id >= ? ORDER BY id LIMIT 20`. |
 | `insert` | 20,000 | Runs `INSERT … RETURNING id, created_at` in autocommit. |
 | `insert-txn` | 100,000 | Makes the same calls inside one transaction, which separates the cost of a call from the cost of its commit. |
 
@@ -2041,6 +2053,22 @@ Neither twin has a cursor path, so `run.mjs` runs both on the build and its
 copy only. Its report sets each against
 `feed`'s build times from the same rounds, not against C. Its figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#the-feed-through-cursors-against-sql).
+
+**The record walk** (`notes-*`) is what [`Cursor.record`](../docs/sqlite-cursor.md)
+costs a reader that decodes SQLite's record format itself. The Nish side opens
+one cursor on `notes` before the timed loop. Each call seeks a random id and
+reads 20 rows with `record`, growing its buffer when a record is longer, and
+walks each header (`NoteRecord` in `main.ts`): the header's length and each
+field's serial type as varints, then the fields it folds, read in place.
+`RowRecord.read` in `std/sqlite.ts` makes the same `record` call, so its read
+costs what this one does. The C side reads the same rows through
+`sqlite3_column_*`, folding text where SQLite answers it, with no copy, inside
+one untimed `BEGIN` and `COMMIT` as the Nish side's `beginRead` and `endRead`.
+Both fold the id, `user_id`, the score's eight bytes, `title`, `created_at`,
+then `body`'s length, its first 16 bytes and its last 16. twin.rs has
+no such mode, so the Rust side does not run these. What the walk costs and
+where its instructions go is in
+[docs/sqlite-record-view.md](../docs/sqlite-record-view.md).
 
 **The builds.**
 

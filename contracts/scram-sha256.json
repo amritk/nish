@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/scram — the SCRAM-SHA-256 client computation",
     "main": "scram-sha256",
-    "sha256": "23fdd4a6d8ac83ffd3cd75c1172914cb1417144ac30d722756f9916bb9263a41"
+    "sha256": "a756f82a6e16c7ea95120b3a1e709e2cf4540bdefe4449208f8f9ead2007ac30"
   },
   "sources": [
     {

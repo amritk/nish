@@ -809,8 +809,17 @@ const RUNTIME_TERM_TEXT_BUDGET = 2048
  * `nish_plain_base` 110 to 216, whose last partial block is now one overlapping load
  * rather than a byte loop. It is a fifth class beside the four, so no program that
  * does not write JSON strings this way carries more than the base path's growth.
+ * **5,062 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 2,961 before, with
+ * `nish_json_put_string` scanning and copying in one pass (3,072 to 5,120): the entry
+ * point 964 to 57, and out of line beside it a string under 4 bytes a byte at a time
+ * 134, 4 to 32 bytes copied whole with no loop 524, the 16-byte walk 656, the 32-byte
+ * AVX2 walk 824 and the walk's first resolve 97, the shared escape 131, the 16-byte
+ * find 172, the scalar find 321 and the overlapping copy 113; the resolver hands its
+ * level to both pointers through `nish_run_level` 158 (`nish_run_resolve` 249 to 136,
+ * `nish_run_avx2` 228 to 222, `nish_run_base` 8 to 5). The AVX2 walk takes an 8,192-byte
+ * plain string from 13,004 Ir to 4,038.
  */
-const RUNTIME_BYTES_TEXT_BUDGET = 3072
+const RUNTIME_BYTES_TEXT_BUDGET = 5120
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-sandbox.c`
  * -- the confinement `--sandbox` applies (WP37, docs/security/sandbox.md):
@@ -1086,6 +1095,9 @@ export const SQLITE_BUILD_DEFINES = [
  * is the default one behind a handle of the adapter's own, called through the methods
  * `SQLITE_CONFIG_GETPCACHE2` hands out, rather than pcache1's functions with `iMaxKey`
  * written back: the nine pass-through methods and the handle's create and destroy (271).
+ * Measured **11,157 bytes** on 2026-12-02 (565,396 for the unit), 11,144 on `main` before
+ * it, once a fetch at or under the page cache's second bound, `below`, runs one compare
+ * and the rest is out of line in `nishsqlite_pcache_raise` (13).
  */
 const RUNTIME_SQLITE_TEXT_BUDGET = 11264
 

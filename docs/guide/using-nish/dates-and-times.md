@@ -161,12 +161,86 @@ two's largest unit (`P1D` plus `PT25H` is `P2DT1H`). A duration with years,
 months or weeks cannot be added or compared that way, because how long a
 month is depends on which one.
 
+## Time zones
+
+A `ZonedDateTime` is an exact instant read in a time zone: the date and time a
+clock there shows, its offset, and the zone's id. Import it from
+`nish/temporal`; the global `Temporal.ZonedDateTime` is not there yet.
+`zonedDateTimeFrom` reads a string with the zone in brackets, and
+`PlainDate.toZonedDateTime`, `PlainDateTime.toZonedDateTime` and
+`Instant.toZonedDateTimeISO` place a value in a zone:
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Duration, ZonedDateTime, zonedDateTimeFrom } from "nish/temporal";
+
+export const main = (): number => {
+  // 02:30 does not exist that night in New York: the clocks skip to 03:00.
+  const z: ZonedDateTime = zonedDateTimeFrom("2024-03-10T02:30:00[America/New_York]");
+  console.log(z.toString()); // 2024-03-10T03:30:00-04:00[America/New_York]
+  console.log(`${z.hoursInDay}`); // 23
+  const next: ZonedDateTime = z.add(new Duration(0, 0, 0, 1)); // one day
+  console.log(next.toString()); // 2024-03-11T03:30:00-04:00[America/New_York]
+  console.log(z.withTimeZone("UTC").toString()); // 2024-03-10T07:30:00+00:00[UTC]
+  return 0;
+};
+```
+
+A zone is `UTC`, a fixed offset such as `+05:30`, or an IANA id such as
+`Europe/Paris`. A local time a zone skips or repeats is resolved as Temporal's
+default, `disambiguation: "compatible"`, does: a skipped time moves forward by
+the gap, and a repeated one takes the earlier instant. Days and larger units
+move the clock time, so a day can be 23 or 25 hours; hours and smaller units
+move the instant. `until` and `since` answer hours and smaller, and work
+between two zones.
+
+An IANA zone is read from its TZif file in the directory `TZDIR` names, or
+`/usr/share/zoneinfo` when it is unset, each time a string or a call names it.
+A program that does so needs the `env` and `fs.read`
+[capabilities](cli.md#asking-what-a-program-can-do), and a zone the directory
+lacks is a `RangeError`, or `null` from `zonedDateTimeFromOrNull`. The value
+keeps its zone, so arithmetic on it reads no file. A `wasm32` build refuses a
+program that reaches `ZonedDateTime`, because it would read the zone at run
+time.
+
 ## The current time
 
 `Temporal.Now.instant()` is the wall clock, to the nanosecond the system
 reports. It needs the `clock` capability, as `Date.now()` does.
 `Temporal.Instant.fromEpochMilliseconds(Date.now())` gives the same instant to
 the millisecond.
+
+`nish/temporal` also has the rest of `Temporal.Now` as free functions:
+`nowZonedDateTimeISO`, `nowPlainDateTimeISO`, `nowPlainDateISO` and
+`nowPlainTimeISO` read the clock once and answer it in the zone they are
+given, and `nowTimeZoneId` answers the system's own zone. With no argument,
+or with `""`, the Now functions use that local zone. A zone they are given
+that is not one, such as `"Nowhere/Zone"`, is a panic whose message starts
+`RangeError:`, as it is in a `ZonedDateTime` string:
+
+<!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { nowPlainDateISO, nowTimeZoneId, nowZonedDateTimeISO } from "nish/temporal";
+
+export const main = (): number => {
+  console.log(nowTimeZoneId()); // America/New_York, say
+  console.log(nowZonedDateTimeISO().toString()); // the time here, with its offset and zone
+  console.log(nowPlainDateISO("Asia/Tokyo").toString()); // today's date in Tokyo
+  return 0;
+};
+```
+
+The local zone is the zone `TZ` names, as `America/New_York` or
+`:America/New_York`. When `TZ` is unset, or is not a zone name that loads, it
+is the zone the `/etc/localtime` link points at, read from its path after
+`/zoneinfo/`; when that does not load either, it is `UTC`. A path, an offset
+such as `+05:30` or a POSIX rule with its rule part, such as
+`EST5EDT,M3.2.0,M11.1.0`, in `TZ` is skipped, so finding the local zone never
+fails. A bare `EST5EDT` is a zone name, and is used where the system has that
+zone file. Reading it needs the `env` and
+`fs.read` capabilities, and the Now functions also need `clock`.
 
 ## What the compiler refuses
 
@@ -179,8 +253,9 @@ outside it does not compile, and the error names the spelling that does:
   `new Temporal.PlainDate(2024, 2, 29)`.
 - **A string where Temporal would parse one**, as in `d.add("P1D")`. Write
   `d.add(Temporal.Duration.from("P1D"))`.
-- **A member the global does not have**, such as `Temporal.ZonedDateTime` or
-  `Temporal.Now.plainDateISO()`.
+- **A member the global does not have**, such as `Temporal.ZonedDateTime`
+  (import `ZonedDateTime` from `nish/temporal`) or
+  `Temporal.Now.plainDateISO()` (import `nowPlainDateISO` from `nish/temporal`).
 - **`new Temporal.Instant(...)`**, which takes a `bigint`. Use
   `Temporal.Instant.from` or `Temporal.Instant.fromEpochMilliseconds`.
 
@@ -198,9 +273,12 @@ export const main = (): number => {
 
 These parts of `Temporal` are not in this module yet:
 
-- **Time zones.** There is no `ZonedDateTime`, and no zone but UTC. An
-  `Instant` writes itself in UTC, and an offset in a string is applied to it,
-  but a bracketed zone such as `[Europe/Paris]` is read and then ignored.
+- **Time zones on the global and on `wasm32`.** `ZonedDateTime` is imported
+  from `nish/temporal` only, and does not build for `wasm32`. An `Instant`
+  writes itself in UTC, and a bracketed zone in an `Instant` string is read
+  and then ignored, as Temporal does. `Temporal.Now.zonedDateTimeISO` and
+  the other zoned `Temporal.Now` members are missing from the global: import
+  `nowZonedDateTimeISO` and its siblings from `nish/temporal`.
 - **Option bags.** `until` with `{ largestUnit: "year" }`, `round`, `total`
   and `with` are missing. Each method uses Temporal's defaults.
 - **Other calendars.** Only `iso8601` is read: a `[u-ca=japanese]` annotation

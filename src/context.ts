@@ -215,6 +215,12 @@ export class CheckContext {
    */
   pageModule: boolean
   /**
+   * The module as a failure's `location` names it (WP67): a library module by
+   * its package-relative name (`std/failure.ts`), any other by its path from
+   * the root package's directory, so the string names no machine.
+   */
+  sitePath: string
+  /**
    * `--deterministic` (WP50 §9): every transcendental and float `%` is
    * `std/math.ts`'s, as on a page module, and a NaN's bits are the quiet one.
    */
@@ -452,6 +458,7 @@ export class CheckContext {
     this.compactNames = new StringSet()
     this.wasmFreestanding = false
     this.pageModule = false
+    this.sitePath = ""
     this.deterministic = false
     this.compat = false
     this.compatFeatures = []

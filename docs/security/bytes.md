@@ -3,7 +3,10 @@
 The record of the byte-class runs of `nish/bytes` (#862): `skipBlank`,
 `skipDigits`, `skipJsonText` and `skipJsonPlain` (#892). Each of these lowers
 to a runtime kernel in `runtime/runtime-bytes.c` with scalar, SSE2, NEON and
-wasm simd128 paths, and AVX2 paths for the first three. The record also covers `copyBytes`, which lowers to `llvm.memmove`. It
+wasm simd128 paths, and AVX2 paths for the first three. The record also covers `copyBytes`, which lowers to `llvm.memmove`, and the walks
+of `nish_json_put_string` in the same file, which `jsonPutString`
+(`std/json.ts`) lowers to (#2653; its contract row is in
+[`runtime.md`](runtime.md)). It
 says what each function refuses and with what, where each bound is checked,
 and the test that pins each property. It is written against `main` at
 `804120e` and cites functions rather than lines.
@@ -29,6 +32,7 @@ nothing. Two Low findings are recorded, both fixed:
 | File | Functions |
 | --- | --- |
 | `runtime/runtime-bytes.c` | `nish_bytes_skip_blank`, `nish_bytes_skip_digits`, `nish_bytes_skip_json_text`, `nish_bytes_skip_json_plain`; the helpers `nish_run_in`, `nish_run_utf8`, `nish_run_wide`, `nish_run_scalar`, `nish_run_resume`, `nish_run_bad_sse2`, `nish_run_cut`, `nish_run_sse2`, `nish_run_avx2_utf8`, `nish_plain_scalar`, `nish_plain_base`, the SSE2/AVX2/NEON/wasm block walkers, `nish_cpu_has_avx2`, `nish_run_choose`, `nish_run_settle` and the resolver |
+| `runtime/runtime-bytes.c` | `nish_json_put_string`'s walks: the entry's split by length, `nish_json_put_tiny` (under 4 bytes), `nish_json_put_short` (4 to 32, no loop), `nish_json_put_base` (16-byte SSE2 blocks), `nish_json_put_avx2` (32-byte blocks), `nish_json_put_rest` (the two-pass walk where there is no SSE2), the shared escape and the overlapping copy; the cached long walk `nish_json_long`, its first call `nish_json_long_first` and `nish_run_level`, which it shares with the run kernels' chooser |
 | `std/bytes.ts` | `bytesRunEnd`, `bytesRunStart`, `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes`, `tryCopyBytes`, and the walkers they lower from |
 | `std/bytes.ts` | `getU64BE` and `getU64BEByByte`: the single range check of an eight-byte big-endian read, which `getI64BE` and `getF64BE` call |
 | `src/kernels.ts`, `src/emit-arrays.ts`, `src/std-modules.ts` | `bytesWalkOf`, `bytesKernelOf`, `emitBytesKernel`, `bytePointer`, `isBytesModule` |
@@ -188,6 +192,60 @@ N-API check, above). A C host is bound by `nish.h`'s contract instead.
 (`simd: the freestanding --profile wasm link of nish/bytes's runs compiled
 ${kind} adds runtime-bytes.c once, and answers as Node does`).
 
+**`nish_json_put_string` stores nothing outside `buf[at, len)`, on every
+walk.** Each walk checks that the room left holds the whole block, escape or
+closing quote before it stores it, and answers `-1` when it does not. Three
+checks fail when a store lands past `len`. `tests/simd/byte-runs.c` places
+the destination's end at a `PROT_NONE` page natively, so a store past it
+faults, and on wasm32 it checks 64 guard bytes after it; it does this for each
+walk called on its own and for the entry under each long walk, with room to
+the byte and one and more bytes short (`simd: byte-runs native
+${process.arch}: ...` and its wasm32 and aarch64 labels).
+`tests/runtime-test.c` fills the destination with `#` and asserts no byte
+past `len` or before `at` moves, at every length 0 to 64 and 128, 1K, 4K and
+8K, plain and with each escape kind at each position (the runtime unit test
+check, `runtime.c, runtime-os.c, ... pass the runtime unit test`).
+
+**A destination one byte short answers `-1`, on every walk.** The same
+three checks: byte-runs and runtime-test assert `-1` for one byte short, and
+`tests/link/std_json_writer_lengths` asserts it for every string it writes
+(`link/std_json_writer_lengths: exits with 0 and stdout matches
+expected.out`).
+
+**Every walk writes what `JSON.stringify` writes.** byte-runs holds each walk
+and the entry to a reference writer kept apart from the runtime's, over every
+length to 96 bytes with each escape kind at every position, long lengths,
+dense escapes and fuzzed strings; runtime-test holds the entry to a
+byte-at-a-time encoder; `std_json_writer_lengths` hashes every byte it
+writes against `generate.mjs`'s output from `JSON.stringify`.
+
+**No walk reads past `src + to`.** byte-runs places the source's end at a
+`PROT_NONE` page natively, so a block load past `to` faults. A read before
+`from` is not guarded the same way: see the open items below.
+
+**`NISH_SIMD` pins the long walk.** `resolves()` in byte-runs resets
+`nish_json_long`, writes a 40-byte string, and fails unless the stored walk is
+`nish_json_put_avx2` where `nish_cpu_has_avx2()` says the CPU has it and no
+pin says otherwise, and `nish_json_put_base` under `scalar`, `base` and on a
+machine without AVX2 (the resolver line of the byte-runs summary, `the
+resolver picks every pin`). On x86-64 `NISH_SIMD=scalar` pins the 16-byte
+base walk: the writer has no byte-loop walk there.
+
+Open, untested:
+- `nish_json_long` is read and written with relaxed atomics, so racing first
+  calls each store a walk the same chooser picked. No test races them.
+- `std_json_writer_lengths`'s one-short write checks the answer and the byte
+  before the cursor only. A store past `len` there lands in heap slack and
+  is not seen; byte-runs' guard page and runtime-test's canary are the checks
+  that catch it.
+- A read before `from` hits mapped memory in byte-runs, so a walk that read
+  below its window would not fault. The walks' loads start at `from` by
+  construction ([`runtime.md`](runtime.md)'s row), and nothing fails if one
+  did not.
+- The NEON and wasm simd128 builds have no long walk of their own: they take
+  `nish_json_put_rest`. Their agreement runs are the aarch64 binfmt and
+  wasm32 labels above, which a host without binfmt or the WASI sysroot skips.
+
 Tests:
 `simd: byte-runs native ${process.arch}: ...` — the template
 `simd: ${label}: ${said}`, with labels `byte-runs native ${process.arch}`,
@@ -195,6 +253,10 @@ Tests:
 `byte-runs wasm32-wasi -msimd128` and
 `byte-runs aarch64 through binfmt, the NEON path`;
 `link/std_bytes_runs: exits with 0 and stdout matches expected.out`,
+`link/std_json_writer_lengths: exits with 0 and stdout matches expected.out`,
+`runtime.c, runtime-os.c, runtime-text.c, ... and runtime-region.c compile
+warning-free together and pass the runtime unit test` (the writer's rows in
+`tests/runtime-test.c`),
 `link/std_bytes_copy_outside: exits with 1 and stdout matches expected.out`,
 `link/std_bytes_read_be_end: exits with 0 and stdout matches expected.out`,
 `link/std_bytes_read_be_short: exits with 1 and stdout matches expected.out`,

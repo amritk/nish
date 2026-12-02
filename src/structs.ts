@@ -1717,6 +1717,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
         continue
       }
       info.implementsNames.push(target.name)
+      info.implementsInfos.push(target)
       if (prefix === null || declaredFieldCount(target) > declaredFieldCount(prefix)) {
         prefix = target
       }

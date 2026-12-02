@@ -1,9 +1,10 @@
 # WP67: Error as the base, Failure for applications, and every error keeps its cause
 
-**Status: proposed, design only (S0).** The stages are in §10 and on
+**Status: S1 built** (the `Error` base, the error-type rule, the `Failure`
+core and `r.context`); S2 to S8 proposed. The stages are in §10 and on
 [the tracking issue](https://github.com/amritk/nish/issues/2576).
-[LANGUAGE.md](LANGUAGE.md#result-and-error-handling) stays normative until S1
-changes it.
+[LANGUAGE.md](LANGUAGE.md#the-error-base-and-failure) is normative for what S1
+built.
 
 Every claim about today's code is anchored at commit `39662e98`, on `main`,
 and was checked against the released 0.53.0 compiler (`build/seed`) on x86-64
@@ -175,7 +176,7 @@ The sites S5 changes:
 | flattens | `std/net/handler.ts:2727` | `` Err(`HttpHandler: pollCreate failed: ${loop}`) `` |
 | flattens | `std/regex.ts:6041`, `6046` | `` Err(`regex: ${p.error} at byte ${p.errorAt}`) ``, `` Err(`regex: ${error}`) `` |
 | drops | `std/crypto/bcrypt.ts:374` | `Err("bcrypt: the salt is not bcrypt base64")` after a failed decode |
-| drops | `std/temporal.ts:1944` | `Err(temporalDateParseError(text))` after a failed lower parse |
+| drops | `std/temporal.ts:1961` | `Err(temporalDateParseError(text))` after a failed lower parse |
 | drops | `std/term-io.ts:928` | `Err("the terminal refused raw mode")` |
 | drops | `std/term-pixels.ts:371` | `Err(pixelsSizeProblem("tryFramebuffer", width, height))` |
 
@@ -287,8 +288,9 @@ the lowering calls `walk.missType()` because "An untyped body binds no call"
 (`src/emit-ts-control.ts:110-142`; other `missType()` calls at lines 82, 134,
 255 and `src/emit-ts-edits.ts:602`). `walk.typeAt(node)` answers -1 and misses
 when untyped (`src/emit-ts-edits.ts:440-447`). Every new member and builtin
-follows the same pattern; under `--emit-ts`, `Failure` is a class in
-`runtime/nish.mjs` that `extends Error` with the native `cause`.
+follows the same pattern; under `--emit-ts`, `Failure` is a class in the
+emitted `nish/failure` module that extends the native `Error` with the native
+`cause` (§S1, "As built").
 
 **P5, a chain print without allocating.** `nish_panic` writes a `nish_str`
 directly (`runtime/runtime.c:835`). A chain print writes each link's `name`
@@ -308,8 +310,10 @@ are ordinary Nish. S1 places it.
 
 **P7, the factories.** User classes still refuse `static` (§3). The checker
 resolves `Failure.internal`, `Failure.public` and `Failure.from` as members of
-the built-in name, the way it resolves `Date.now`; `--emit-ts` spells them as
-JavaScript statics on the `runtime/nish.mjs` class.
+the built-in name, the way it resolves `Date.now`. As built, `--emit-ts`
+spells each as a function of the emitted `nish/failure` module, whose `Failure`
+and `PlainError` extend the platform's `Error` (S1's as-built note, §10);
+`runtime/nish.mjs` gains nothing.
 
 **P8, the typed code.** A probe class `Fl<C>` holding `code: C`, instantiated
 with two string enums, printed `String(f.code)` as `TIMEOUT` and `BAD`: a
@@ -497,7 +501,7 @@ was checked against `main` (§3, §5):
 | Sketch | In Nish | Why |
 | --- | --- | --- |
 | A generic class `<TCode extends string>` that extends `Error` | `class Failure<C> implements Error`, built in. `C` is a string enum. Bare `Failure` is `Failure<FailureCode>` | `extends` is refused (WP25); `implements` gives the same prefix (D14). No string literal types (NL2674), so a string enum is the closed set. No default type arguments (NL2292), so the bare name is a special case (P8) |
-| Extends `Error`, for tooling | Under `--emit-ts`, `runtime/nish.mjs`'s `Failure` extends the native `Error` | Native tooling is `toLogJson` and `expect`'s chain |
+| Extends `Error`, for tooling | Under `--emit-ts`, the emitted `nish/failure` module's `Failure` extends the native `Error` | Native tooling is `toLogJson` and `expect`'s chain |
 | Readonly fields; builders return a new instance | Every field `readonly`; `new Failure(...)` refused in favour of the factories | A chain of `Failure` links cannot loop (D4) |
 | `name` | `readonly name: string`, `"Failure"` | Field 0 of the prefix, and the class tag (§6) |
 | `code: TCode` | `readonly code: C` | — |
@@ -558,6 +562,31 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   Q1 (P1) is S1's to settle. **Added by the tag (§6):** `Error`'s `name` is
   `readonly`, and an object literal or spread typed as `Error` or an
   implementer is refused, each with a negative.
+  **As built:** the bodies are `std/failure.ts`, an `@internal` module copied
+  into each module that names `Error` or `Failure` (as `std/math.ts` is), so it
+  writes no `.ll` of its own. `r.context` lowers through templates there, one
+  per error kind (an error type, a string, an enum) and one set for a
+  `Result<void, E>`, not through `src/emit-result.ts`. Under `--emit-ts`,
+  `new Error` is the platform's, an `r.context` inside a generic is written
+  inline over `failureWrap` (`contextCall`, one copy right for every
+  instance), and every other call is the template it became, imported from the
+  emitted `nish/failure` module, so `runtime/nish.mjs` gains nothing. That module's `Failure` and the `PlainError` a `new Error` builds
+  extend the platform's `Error` with the native `cause`
+  (`failureClassRow`, checked by "emit-ts: nish/failure's Error and Failure
+  extend the platform's Error with its native cause"), and `Failure`'s `C`
+  defaults to `FailureCode` there, so a bare `Failure` an uninstantiated
+  generic's signature keeps is `Failure<FailureCode>`. A `Failure`'s `location`
+  is the compiled program's site path (`checker.ctx.sitePath`), the one a
+  runtime panic message names (`--emit-panics` names modules from the working
+  directory instead): a `std/` module by its name, any other by its path
+  relative to `siteRoot`, the directory of the `package.json` nearest above the entry,
+  or the entry's own directory where there is none, so a dependency that lives
+  outside that root reads `../dep/src/x.ts:4:9`. That is decided, not
+  missed: one root for every module keeps the machine's own directories out of
+  a location and keeps the dependency's directory in it, where a path relative
+  to the dependency's own root would read `src/x.ts` and drop which package it
+  is. A
+  union of implementers is refused with NL2523 (`tests/link/error_union`).
 - **S2 — the class tag and enrichment.** Uses option (b) (§6), with tag
   constants emitted without `unnamed_addr`. **Added:** an implementer's
   `name` is assigned nowhere but its own initialiser; a generic implementer
@@ -615,8 +644,12 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
 
 ## 12. Open questions
 
-- **Q1 (S1).** Keep lib's `Error` unredeclared and write every walk through
-  builtins (recommended), or drop `es2022.error` from `tsconfig.json`'s lib
-  and declare `cause: Error | null` in `runtime/nish.d.ts` (P1).
+- **Q1 (S1), decided.** lib's `Error` stays unredeclared: `runtime/nish.d.ts`
+  declares `Failure`, `FailureCode` and `FailureField` and leaves `Error` to
+  `lib: ["ES2022"]`, whose `cause?: unknown` accepts an implementer's own
+  `cause: Error | null`. Every walk is a builtin or a class's own `cause`
+  field (P1). `nish` takes `e.wrap` and `e.wrapPublic` on any error, where
+  `tsc` knows them only on a `Failure`, because lib's `Error` cannot gain a
+  method; `Failure.from(e, code, message)` is the spelling both accept.
 - **Q2 (S2, S3).** `findCause`'s spelling: the class from the declared type
   (recommended) or an exception that admits `findCause<C>(e)` (P11).

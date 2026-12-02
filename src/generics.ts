@@ -3283,12 +3283,18 @@ const satisfiesConstraint = (asker: CheckContext, home: CheckContext, arg: i32, 
  * imported interface is refused today (NL2079, a pass-1 ordering limit rather
  * than a rule; wp18 §15.6), so the names agreeing and `iface` being declared
  * there is identity. An instantiated interface's name is unique across the
- * program (`generic_class_clash`). If NL2079 is ever lifted this refuses the
- * newly legal case rather than accepting a stranger; recording the resolved
- * `StructInfo` beside the name is the fix then.
+ * program (`generic_class_clash`). The one imported interface a class may
+ * implement, WP67's `Error`, is matched by its record in `implementsInfos`.
  */
 export const implementsDeclaration = (cls: StructInfo, iface: StructInfo): boolean => {
   if (iface.instance === null && iface.origin !== cls.origin) {
+    // WP67: `std/failure.ts`'s `Error`, the one imported interface a class
+    // may implement (`prebindFailureType`), matched by record.
+    for (const info of cls.implementsInfos) {
+      if (info === iface) {
+        return true
+      }
+    }
     return false
   }
   for (const name of cls.implementsNames) {

@@ -102,7 +102,7 @@ export const isStdModuleName = (name: string): boolean => {
  * against `package.json`.
  */
 export const stdModuleNames = (): string =>
-  "array, base64, bytes, cli, cli-args, cli-flags, collections, compress/checksum, compress/deflate, compress/gzip, compress/zlib, crypto/aes, crypto/base64url, crypto/bcrypt, crypto/bcrypt-batch, crypto/chacha20poly1305, crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/jwt, crypto/p256, crypto/p384, crypto/pki, crypto/pki-roots, crypto/rsa, crypto/rsa-sign, crypto/scram, crypto/sha1, crypto/sha256, crypto/sha512, crypto/x25519, crypto/x509, crypto/x509-random, gfx, gfx/clock, gfx/framebuffer, gfx/input, gfx/pass, gfx/scale, gfx/sprite, gfx/texture, gpu/buffer, gpu/context, gpu/frame, gpu/pipeline, gpu/sys, gpu/texture, gpu/web, host/game, host/ring, host/text, input, json, json-equal, json-format, json-number, json-pointer, json-tokenizer, json-typed, json-value, map, math, net/buffer-pool, net/dns, net/dns-config, net/dns-message, net/dns-resolver, net/fetch, net/grpc, net/handler, net/hpack, net/http-compress, net/http-fields, net/http-server, net/http1-client-codec, net/http1-codec, net/http1-server, net/http2, net/http2-cleartext, net/http2-frame, net/http2-tls, net/http3, net/http3-frame, net/http3-server, net/multipart, net/oidc, net/outbound, net/postgres, net/postgres-async, net/postgres-carrier, net/prefork, net/protobuf, net/qpack, net/quic, net/quic-conn-ack, net/quic-conn-cid, net/quic-conn-params, net/quic-datagram, net/quic-frame, net/quic-listener, net/quic-packet, net/quic-recovery, net/quic-stream, net/router, net/serve, net/static, net/tls, net/tls-tcp, net/tls/client, net/tls/codec, net/tls/record, net/tls/record-client, net/tls/record-server, net/tls/schedule, net/tls/ticket, net/tls/verify, net/upstream, net/url, net/websocket, net/webtransport, pair, random, raster, regex, region, release, secret, sort, sqlite, sync/ring, sync/shm, synth, temporal, temporal-tzif, temporal-tzif-load, term, term-io, term-pixels, term-probe, term-rate, testing, text, threads, yaml, yaml-json, yaml-lines, yaml-write"
+  "array, base64, bytes, cli, cli-args, cli-flags, collections, compress/checksum, compress/deflate, compress/gzip, compress/zlib, crypto/aes, crypto/base64url, crypto/bcrypt, crypto/bcrypt-batch, crypto/chacha20poly1305, crypto/ct, crypto/ed25519, crypto/hkdf, crypto/hmac, crypto/jwt, crypto/p256, crypto/p384, crypto/pki, crypto/pki-roots, crypto/rsa, crypto/rsa-sign, crypto/scram, crypto/sha1, crypto/sha256, crypto/sha512, crypto/x25519, crypto/x509, crypto/x509-random, failure, gfx, gfx/clock, gfx/framebuffer, gfx/input, gfx/pass, gfx/scale, gfx/sprite, gfx/texture, gpu/buffer, gpu/context, gpu/frame, gpu/pipeline, gpu/sys, gpu/texture, gpu/web, host/game, host/ring, host/text, input, json, json-equal, json-format, json-number, json-pointer, json-tokenizer, json-typed, json-value, map, math, net/buffer-pool, net/dns, net/dns-config, net/dns-message, net/dns-resolver, net/fetch, net/grpc, net/handler, net/hpack, net/http-compress, net/http-fields, net/http-server, net/http1-client-codec, net/http1-codec, net/http1-server, net/http2, net/http2-cleartext, net/http2-frame, net/http2-tls, net/http3, net/http3-frame, net/http3-server, net/multipart, net/oidc, net/outbound, net/postgres, net/postgres-async, net/postgres-carrier, net/prefork, net/protobuf, net/qpack, net/quic, net/quic-conn-ack, net/quic-conn-cid, net/quic-conn-params, net/quic-datagram, net/quic-frame, net/quic-listener, net/quic-packet, net/quic-recovery, net/quic-stream, net/router, net/serve, net/static, net/tls, net/tls-tcp, net/tls/client, net/tls/codec, net/tls/record, net/tls/record-client, net/tls/record-server, net/tls/schedule, net/tls/ticket, net/tls/verify, net/upstream, net/url, net/websocket, net/webtransport, pair, random, raster, regex, region, release, secret, sort, sqlite, sync/ring, sync/shm, synth, temporal, temporal-tzif, temporal-tzif-load, term, term-io, term-pixels, term-probe, term-rate, testing, text, threads, yaml, yaml-json, yaml-lines, yaml-write"
 
 /**
  * `nish/collections`: the module the global `Map` and `Set` are declared in
@@ -121,6 +121,53 @@ export const COLLECTIONS_SPECIFIER: string = "nish/collections"
  */
 export const isCollectionsModule = (packageName: string, name: string): boolean =>
   packageName === CLI && name === stdModuleName(COLLECTIONS_SPECIFIER)
+
+/**
+ * `nish/failure`: the `Error` base and the `Failure` class (docs/wp67-error-causes.md).
+ * A program never imports it: naming `Error`, `Failure`, `FailureCode` or
+ * `FailureField`, or calling `new Error`, `Failure.*`, `wrap`, `wrapPublic`
+ * or `context`, is what loads it (the checker's `importFailure`).
+ */
+export const FAILURE_SPECIFIER: string = "nish/failure"
+
+/** The local `new Error(...)` is checked as a call to: `std/failure.ts`'s `newError`. */
+export const ERROR_NEW_LOCAL: string = "Error.new"
+/** `newErrorText`: `new Error(message, { cause })` with a string cause. */
+export const ERROR_TEXT_LOCAL: string = "Error.text"
+/** `newErrorEnum`: `new Error(message, { cause })` with an enum cause. */
+export const ERROR_ENUM_LOCAL: string = "Error.enum"
+/**
+ * The local `std/failure.ts`'s `FailureCode` is bound by in a module that
+ * declares or imports a `FailureCode` of its own: bare `Failure`'s default and
+ * the code a one-argument `r.context` gives are the library's, never the
+ * module's (`tests/cases/failure_core_own_code`).
+ */
+export const FAILURE_CODE_LOCAL: string = "FailureCode#library"
+/** `failureNew`: `Failure.internal(...)` and `Failure.public(...)`. */
+export const FAILURE_NEW_LOCAL: string = "Failure.new"
+/** `failureWrap`: a `Failure` whose cause is an `Error`. */
+export const FAILURE_WRAP_LOCAL: string = "Failure.wrap"
+/** `failureWrapText`: a `Failure` whose cause is a string. */
+export const FAILURE_WRAP_TEXT_LOCAL: string = "Failure.wrapText"
+/** `failureWrapEnum`: a `Failure` whose cause is a string enum. */
+export const FAILURE_WRAP_ENUM_LOCAL: string = "Failure.wrapEnum"
+
+/** `resultContext`: `r.context(...)` on a `Result` whose error is an `Error`. */
+export const RESULT_CONTEXT_LOCAL: string = "Result.context"
+/** `resultContextText`: `r.context(...)` on a `Result` whose error is a `string`. */
+export const RESULT_CONTEXT_TEXT_LOCAL: string = "Result.contextText"
+/** `resultContextEnum`: `r.context(...)` on a `Result` whose error is an enum. */
+export const RESULT_CONTEXT_ENUM_LOCAL: string = "Result.contextEnum"
+/** `resultContextVoid`: `r.context(...)` on a `Result<void, E>` whose error is an `Error`. */
+export const RESULT_CONTEXT_VOID_LOCAL: string = "Result.contextVoid"
+/** `resultContextTextVoid`: `r.context(...)` on a `Result<void, string>`. */
+export const RESULT_CONTEXT_TEXT_VOID_LOCAL: string = "Result.contextTextVoid"
+/** `resultContextEnumVoid`: `r.context(...)` on a `Result<void, E>` whose error is an enum. */
+export const RESULT_CONTEXT_ENUM_VOID_LOCAL: string = "Result.contextEnumVoid"
+
+/** Whether a module is the standard library's `std/failure.ts`: the package is part of the test, as for `isCollectionsModule`. */
+export const isFailureModule = (packageName: string, name: string): boolean =>
+  packageName === CLI && name === stdModuleName(FAILURE_SPECIFIER)
 
 /**
  * `nish/map`: `reserve` and `getOrInsert` (docs/wp32-map.md §9.2). Their

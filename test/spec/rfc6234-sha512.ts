@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: dfbf0c4d907e1f1811928dd1a80ca207ee020633a8f0d63412f6176f821f7ba5
+// vector-contract-sha256: 1c8e96e6b5557566d0eecf685084ca4fe50ee214e68e1ccc42d0577472215a98
 
 import { Suite } from "nish/testing";
 import { sha384, sha512 } from "nish/crypto/sha512";
@@ -25,21 +25,24 @@ const hexOf = (bytes: u8[]): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -47,12 +50,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -89,7 +93,9 @@ const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   }
   const out: u8[] = [];
   for (let i: i32 = lo; i < hi; i += 1) {
-    out.push(b[i]);
+    if (i >= 0 && i < b.length) {
+      out.push(b[i]);
+    }
   }
   return out;
 };
@@ -318,8 +324,9 @@ const clause_P_LEN_512 = (t: Suite): boolean => {
     "3b0837294b3447993385060ae10c27dda35af692f0acf2e51620a6532615bedab8831ee735a37268f044bca01b590947677f61ffc130375bd978c2e2e468a63dfed24b3835312370a5da0e3019272ba2a1cc3ef72b49f8694e3f5adf1e3feeef342bcb3251431dd5e49f6ee9b108638ab2d73af59feb54f8013efb0b632c6a072824b0839be77337523ceff7c697252f9a103e0a9d07762d7258e0db5730c6871fadf59eb6e25f68380e1e5df12b6f81f4f572b01580b826595803fe268ba572b5b39b118b8fed14b5059d3e4656ea74f116295e9f9a3a1da9424603289e2ebea64939cb819fa611b5fe0d7d0fef087f05478ac253dba0aa6bb3da413ab54445b4f8afb46b7690cd0bd6a86a51a55c4e5d03583a27aaad47da9e34374d",
     "97982649d94a03eed474502d35d00b7e53ec4d295d7ece3833d5975ba76c96113e5ad2fb0361838a5b0264c9b18f8c45a4345d5cb310cdbc2fc3dfa5f49d9e7cb3bb0f5b74d635ee124eb8fab5705a82654e96498f775877db9906fdbe1c217390fca958743a05d40c23ff2d92c68d3b1105310743b652a4c5447a72c4637863c830cc4329d7a8a1d304f6c304aa24adcd753b948ad121c023fcc1e158ccd4310306504cfd3ee27ac4694622294169b1d60304ad60ebdef064e5f796e0eaab04adc7cbbaf7d7d240bb26d9278a406f45de8983c636c7de8d294e10f577606ae26d4120cd0ddeefdafaa2aa2a3e57bf86b8574685e354f543fd92271bff3ddfbea3118b546aa89edb545a407e9aa890b2dbf62343b6ba3437ed5d0d0c7bcd46148b6c965d0e68cf2011ab96",
   ];
-  for (let i: i32 = 0; i < 29; i += 1) {
-    const v_m: u8[] = unhex(table_m[i]);
+  for (let i: i32 = 0; i < 29 && i < table_m.length; i += 1) {
+    const r_m: string = table_m[i];
+    const v_m: u8[] = unhex(r_m);
     const holds: boolean = (toI32(sha512(v_m).length) === 64);
     if (!holds) {
       return t.fail("[P-LEN-512] sha512 gives 64 bytes for any message (R-DIGEST, R-SHA512-OUT)", `sample ${i + 1} of 29 (len(m) = ${toI32(v_m.length)}): the assertion is false`);
@@ -371,8 +378,9 @@ const clause_P_LEN_384 = (t: Suite): boolean => {
     "6c7a036708a300affa09",
     "eac92e495c5e69c7eac73aba0b2231ebdbab866a28bbf3561112a0160fcb4b042b5edb4b5de3d0a2a4fff2b14b37dcfa7c",
   ];
-  for (let i: i32 = 0; i < 29; i += 1) {
-    const v_m: u8[] = unhex(table_m[i]);
+  for (let i: i32 = 0; i < 29 && i < table_m.length; i += 1) {
+    const r_m: string = table_m[i];
+    const v_m: u8[] = unhex(r_m);
     const holds: boolean = (toI32(sha384(v_m).length) === 48);
     if (!holds) {
       return t.fail("[P-LEN-384] sha384 gives 48 bytes for any message (R-DIGEST, R-SHA384-OUT)", `sample ${i + 1} of 29 (len(m) = ${toI32(v_m.length)}): the assertion is false`);
@@ -420,8 +428,9 @@ const clause_P_384_IV = (t: Suite): boolean => {
     "050b8fe21b4990fe8708c5e17f4abe5841ed8932d1002d4db31f459d1ad0b5ae4504782741da75058aa059190781e59e3d552c4cde5aa521fb67c91c7c98325c5fcb49e7c8b653bcac1b1f3fccf22285622d5fe7178264c17a702f62f3437272245baee81d43fedb7ab6fe231101ca73337766b714db59d32c9dba3227604541bc7d795935c601190af6cdde46484ebf3e97",
     "6e",
   ];
-  for (let i: i32 = 0; i < 29; i += 1) {
-    const v_m: u8[] = unhex(table_m[i]);
+  for (let i: i32 = 0; i < 29 && i < table_m.length; i += 1) {
+    const r_m: string = table_m[i];
+    const v_m: u8[] = unhex(r_m);
     const holds: boolean = !bytesEq(sha384(v_m), sliceBytes(sha512(v_m), 0, 48));
     if (!holds) {
       return t.fail("[P-384-IV] SHA-384 starts from its own initial hash value, so it is not SHA-512 cut to 48 bytes (R-SHA384-IV)", `sample ${i + 1} of 29 (len(m) = ${toI32(v_m.length)}): the assertion is false`);
@@ -503,9 +512,11 @@ const clause_P_CHUNK = (t: Suite): boolean => {
     "51",
     "34",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_m: u8[] = unhex(table_m[i]);
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 30 && i < table_m.length && i < table_b.length; i += 1) {
+    const r_m: string = table_m[i];
+    const r_b: string = table_b[i];
+    const v_m: u8[] = unhex(r_m);
+    const v_b: u8[] = unhex(r_b);
     const holds: boolean = !bytesEq(sha512(v_m), sha512(concatBytes(v_m, v_b)));
     if (!holds) {
       return t.fail("[P-CHUNK] the digest depends on every byte: appending one byte changes it (R-DIGEST)", `sample ${i + 1} of 30 (len(m) = ${toI32(v_m.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
@@ -534,7 +545,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_384_IV(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CHUNK(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };
