@@ -288,7 +288,7 @@ class Cursor
 | `record(buf: u8[]): Result<i32, i32>` | Copies the current row's record into `buf`: SQLite's record format, whole, as it is stored (https://sqlite.org/fileformat2.html#record_format), a header of varints giving each field's serial type, then the fields' bytes. It converts nothing, so a program that decodes the format itself reads a row with one call and one copy. An index entry's record ends with its rowid; a table row's holds NULL for an INTEGER PRIMARY KEY column, whose value is the row's key (`rowid`). It allocates nothing. |
 | `rowid(): i64` | The current row's rowid: a table row's key, an index entry's `rowid`. |
 | `seek(op: i32): Result<boolean, i32>` | Moves an index cursor by its seek key, compared with each entry's first key columns, so a key with fewer values than the index is a prefix: `SEEK_GE` and `SEEK_GT` land on the first entry at or after the key, `SEEK_LE` and `SEEK_LT` on the last at or before it, the `E` forms counting an equal entry. The key stays, for the next seek. |
-| `seekRowid(rowid: i64): Result<boolean, i32>` | Moves a table cursor to the row whose rowid is `rowid`. |
+| `seekRowid(rowid: i64): Result<boolean, i32>` | Moves a table cursor to the row whose rowid is `rowid`. From the row just after it, that is one step back, as from the row just before it is one step on; any other seek descends from the table's root. |
 | `selectRow(cols: readonly i32[]): Result<void, i32>` | Chooses the columns `readRow` reads, in order; a column may repeat. The list holds until the next `selectRow`, so a loop chooses it once and calls `readRow` per row. It allocates one buffer of 11 bytes per column and checks no index: `readRow` answers `SQLITE_RANGE` for one outside the cursor's columns. |
 
 ### Database
@@ -303,7 +303,7 @@ class Database
 | --- | --- |
 | `new Database(handle: i32)` | Wraps an adapter handle. A program gets a `Database` from `openDatabase` rather than building one. With a handle that names no connection, a call that can fail fails with `SQLITE_MISUSE`; `lastInsertRowid` and `changes` answer 0, and `error` answers a message. |
 | `begin(): Result<void, i32>` | Starts a transaction: `exec("BEGIN")`. |
-| `beginRead(): Result<void, i32>` | Starts a read transaction: `BEGIN`, then a read of the schema, which takes the main database's read lock. Its snapshot is what every cursor of this connection reads until `endRead`, and `openCursor` needs one. |
+| `beginRead(): Result<void, i32>` | Starts a read transaction: `BEGIN`, then `PRAGMA main.schema_version`, which takes the main database's read lock. Its snapshot is what every cursor of this connection reads until `endRead`, and `openCursor` needs one. |
 | `changes(): i64` | How many rows the last INSERT, UPDATE or DELETE on this connection changed. |
 | `close(): Result<void, i32>` | Finalizes every statement of this connection and closes it; the handles name nothing after. A close that fails has still finalized the statements, but leaves the connection open, its message readable through `error`. |
 | `commit(): Result<void, i32>` | Commits the open transaction: `exec("COMMIT")`. |

@@ -1856,6 +1856,149 @@ median over the rounds, with the lowest and highest beside it. When `strace`
 is installed, one more run of `stream` and `idle` under `strace -f -c` counts
 the system calls a message costs: a busy ring's target is 0.
 
+## Ring runtime instructions per request
+
+`http-server-ring/callgrind.sh` counts what one HTTP request costs the ring
+runtime in user space. It builds `http-server-ring/server.ts` on an io_uring
+listener with one ring and runs it under `valgrind --tool=callgrind` twice:
+once while `http-server-ring/reqs.c` sends N1 keep-alive requests of
+`GET /baseline11?a=1&b=2` over C connections, and once for N2 requests. Per
+request is `(Ir at N2 - Ir at N1) / (N2 - N1)`, so start-up, the accepts and
+the shutdown cancel out. Linux only, and it needs `valgrind`. It prints four
+lines, each per request:
+
+- `process`: every instruction the server retires;
+- `runtime`: the self cost (inlined code included, callees' cost not) of every
+  function defined in `runtime/runtime-net.c` or `runtime/runtime-uring.c`,
+  each listed above the line;
+- `runtime+`: that, plus the inclusive cost of each call those functions make
+  outside the two files (libc's `malloc`, `free` and `syscall`), each listed;
+- `malloc+free`: every call to `malloc`, `free`, `calloc`, `realloc`,
+  `posix_memalign` or `aligned_alloc` from anywhere in the process.
+
+Callgrind runs with `--cache-sim=yes --branch-sim=yes`, and each line also
+gives a cycle estimate: Ir + 10 × (L1 misses + mispredicted branches) + 100 ×
+LL misses. That is callgrind's model of a cache and a predictor, not a
+measured cycle count, and it charges every instruction one cycle, a `div`
+included.
+
+```bash
+npm run build
+bash bench/http-server-ring/callgrind.sh                  # build/nish, C 64, N1 2000, N2 22000
+bash bench/http-server-ring/callgrind.sh --compiler /base/build/nish --out /tmp/cg-base
+```
+
+A link reads `runtime/` from the root that the compiler's path implies. A base
+side is therefore a compiler built in a checkout of the base, not the working
+tree's compiler pointed at an older runtime. Leave `runtime/` unedited while a
+run is going. Run the sides interleaved, base then new.
+
+The figures below are from 2026-12-02, clang 18.1.3, valgrind 3.22.0,
+linux-x64, C 64, N1 2,000 and N2 22,000, four rounds of base then new. The
+base is `main` at 4a982fe8. The new side is the ring decode-fastpath branch
+(#2638) at 9158363b:
+
+- ring handles decoded by shift and mask;
+- a wait that services only a ring with work (NURING-54);
+- the submission queue's index array filled once at setup;
+- send records kept on a free list of one a live connection, 32 to 1,024
+  (NURING-41), where the list kept at most 32.
+
+Each cell is the mean of the four runs, the lowest and highest in brackets.
+
+| line | base Ir | new Ir | change | base cycles~ | new cycles~ |
+| --- | --- | --- | --- | --- | --- |
+| process | 9,655.2 [9,654.4–9,655.7] | 9,439.4 [9,438.5–9,440.3] | −2.2% | 11,033.1 | 10,781.6 |
+| runtime | 923.4 [923.2–923.7] | 908.4 [907.5–909.2] | −1.6% | 1,033.4 | 1,026.5 |
+| runtime+ | 1,127.9 [1,127.1–1,128.4] | 910.1 [909.2–911.0] | −19.3% | 1,255.5 | 1,028.5 |
+| malloc+free | 202.8 [202.1–203.5] | 0.0 | −100% | 220.3 | 0.0 |
+
+With cache and branch simulation on, the four runs of a side lie within
+about ±1 of their mean; earlier runs without it moved by about ±40.
+
+The base's `malloc+free` was the send records: a burst of 64 connections
+answering at once freed more records than the list's fixed 32 kept, so each
+round allocated the rest again. Keeping one a live connection takes that to
+0: 203 of the 218 that `runtime+` drops.
+
+The base's decode divided by `slots` and by the generation count, both runtime
+fields of the set, so `nr_decode` compiled to two 32-bit `div` instructions
+wherever it was inlined: `nish_net_read`, `nish_net_write`, `nish_net_close`
+and `nish_net_shutdown`. A request reads and writes once, so it ran four.
+Callgrind counts each as 1 Ir and its cycle estimate as 1 cycle. On the CPU
+a 32-bit `div` costs far more: Agner Fog's instruction tables give it a
+latency of 26 cycles on Skylake and 14 to 30 on Zen 2, so the four cost about
+60 to 120 cycles a request that neither column above shows. The new decode is
+a shift, two masks and a compare, and the built server has no `div` left in
+those four functions (`objdump -d`); the 8 and 7 Ir that `nish_net_read` and
+`nish_net_write` lost are the rest of the old sequence.
+
+A one-entry cache of the last decoded handle, re-checked on every hit, was
+tried and not shown to help. Its two runs counted 43 and 61 runtime Ir a
+request more than the base run before each, from runs without cache
+simulation whose base spread from 924 to 1,000. It was dropped.
+
+One run of each side gives every function's self cost: the base at 4a982fe8
+and the branch at 8d8411ca, which keeps a ring's send-record cap in a field
+(below), with the same settings as the table above. That pair's four lines,
+Ir a request: `process` 9,656.3 and 9,431.1, `runtime` 924.0 and 900.2,
+`runtime+` 1,129.0 and 901.9, `malloc+free` 203.2 and 0.0.
+
+| function | file | base | new |
+| --- | --- | --- | --- |
+| `ur_service` | runtime-uring.c | 239.5 | 238.5 |
+| `nr_pump` | runtime-net.c | 153.3 | 153.3 |
+| `nr_send` | runtime-uring.c | 153.0 | 148.0 |
+| `nish_net_read` | runtime-net.c | 143.0 | 135.0 |
+| `nr_collect_from` | runtime-net.c | 67.7 | 67.4 |
+| `nish_net_write` | runtime-net.c | 62.0 | 55.0 |
+| `nr_send` | runtime-net.c | 35.0 | 35.0 |
+| `ur_sqe` | runtime-uring.c | 34.0 | 31.0 |
+| `nr_pump` | runtime-uring.c | 28.1 | 28.6 |
+| the rest (5 functions) | | 8.3 | 8.3 |
+| `malloc` and `free` (libc, from the runtime) | | 203.2 | 0.0 |
+
+`ur_release` is inlined into `ur_service` on both sides, and on the new side
+it pushes onto the free list the records the base handed to `free`. Giving one
+record back costs 8.0 Ir a request on the base and 10.0 on the branch, from
+those two runs' lines 1147 to 1155 and 1167 to 1175 of `runtime-uring.c`. The
+cap's compare is 3.0 on both: the base compared `npool` with a constant, and
+the branch compares it with the ring's `pool_cap` field, which an accept and a
+close set from the live count. The push is 3.0 more, since it now takes every
+record where the base freed about half, and the call to `free` (1.0) is gone;
+`free` itself left `runtime+` with the `malloc+free` line. That is 2.0
+more, and the rest of `ur_service` is 3.0 lower, for the table's 1.0: 2.2 of
+the 3.0 is its unlined code (line 0, 1.1), the `UR_CQE_F_MORE` test (1.0) and
+three lines of 0.36 each, less 1.0 more on `ev->ring = ring`, and the other
+0.8 is lines that moved by under 0.3 each. An earlier branch head, which called
+`ur_pool_cap` on every release, counted `ur_service` at 7 more than the base;
+7.0 of it was that call's first line.
+
+Halving would take `runtime+` from 1,129 to 565; the branch reaches 902, 20%
+down, and the `runtime` line alone is 2.6% down. No single function is half
+of what is left, so halving it needs a change to the request path's shape
+(fewer passes over the completion queue, the read's copy out of the ring's
+buffer), not to the decode or the records.
+
+`http-server-ring/annotate.sh` prints the same per-request count line by
+line. It runs `callgrind_annotate --auto=yes` on the two outputs a
+`callgrind.sh --out` directory holds and prints, for each line of
+`runtime/runtime-uring.c` and `runtime/runtime-net.c`, `(Ir at N2 - Ir at
+N1) / (N2 - N1)` beside the source. An inlined line counts where it is
+written, not where it was inlined, and line 0 is what the compiler gave no
+line (spills, moves and prologues). It prints no function: a
+line two functions share (`nish_net_read` and `nr_pump` both inline lines of
+`nr_decode`, and `ur_service` and the close path both inline `ur_release`) is
+one figure, and line 0 is one figure for each file. The function split above
+was made by hand, from the `fn=` records of the same callgrind outputs. Run it
+from the checkout whose `runtime/` the outputs were built from, since it reads
+the source there:
+
+```bash
+bash bench/http-server-ring/callgrind.sh --out /tmp/cg
+bash bench/http-server-ring/annotate.sh --out /tmp/cg --min 0.3
+```
+
 ## Ring in place
 
 `ring-inplace/run.mjs` compares JSON records of 1, 4 and 10 KB sent from a
