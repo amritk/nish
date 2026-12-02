@@ -4505,6 +4505,84 @@ In the C row, "base" is the C twin and "copy" is the twin's byte-identical copy.
 - PGO's effect on the multi-threaded rusqlite group, which `--variant` leaves out.
 <!-- sqlite-pgo:end -->
 
+<!-- sqlite-record-view:begin -->
+## `Cursor.withRecord` against `Cursor.record`
+
+`bench/run.mjs` does not measure this section; it carries the section over unchanged. It records the adopt stage of [docs/sqlite-record-view.md](https://github.com/amritk/nish/blob/main/docs/sqlite-record-view.md#the-closures-cost-measured-by-the-adopt-stage), which reads its figures and gives the verdict: `bench/sqlite`'s record walk read with `Cursor.withRecord` against `Cursor.record`, the contest feed in `bench/sqlite-feed` read both ways, and the benches the read path could reach, against the commit before `withRecord`.
+
+**The run.**
+
+- **Bench code:** this PR's bench code (its squash commit on `main`). The PR changes only `bench/` and documentation, so its compiler, `std/` and runtime are `main`'s at `14be0bfe`.
+- **Before:** `main` at `7752edf1`, the commit before `Cursor.withRecord` landed, built from its own tree with its own bench code.
+- **CPU:** this container, `Intel(R) Xeon(R) Processor @ 2.10GHz`, 4 CPUs, Linux 6.18.44.
+- **Toolchain:** Ubuntu clang 18.1.3, SQLite 3.54.1, valgrind 3.22.0.
+
+```bash
+npm run build
+node bench/sqlite/run.mjs --no-rust --only notes-small,notes-kb,notes-overflow,notes-small-view,notes-kb-view,notes-overflow-view
+node bench/sqlite/run.mjs --no-rust --only notes-small,notes-kb,notes-overflow   # in the 7752edf1 tree
+node bench/sqlite-feed/run.mjs
+valgrind --tool=callgrind build/bench/sqlite/nish notes|notesview build/bench/sqlite/notes-<shape>.db <calls>
+valgrind --tool=callgrind build/bench/sqlite-feed/nish before|after build/bench/sqlite-feed/<db> <feeds>
+node bench/sqlite/profile.mjs
+node bench/json-writer/run.mjs --base <7752edf1>/build/nish
+node bench/jwt-verify/run.mjs --binary base=<jwt-verify linked by 7752edf1's compiler>
+node bench/runtime-copies/run.mjs --base-compiler <7752edf1>/build/nish
+node bench/ring-inplace/run.mjs                                     # in each tree
+bash bench/http-server-ring/run.sh --rounds 3 [--compiler <7752edf1>/build/nish]
+node bench/run.mjs --instructions --check
+```
+
+**Instructions.** Callgrind's whole-run count on the `--link` binary, divided by rows (small: 2,000 calls of 20 rows; kb: 500; overflow: 200). The three runs of a shape print one checksum.
+
+| Shape | `record`, `7752edf1` | `record`, this PR | `withRecord`, this PR | `withRecord` − `record` |
+| --- | ---: | ---: | ---: | ---: |
+| small | 1,915.7 | 1,909.6 | 1,910.2 | +0.6 (+0.03%) |
+| kb | 2,726.7 | 2,720.5 | 2,473.6 | −246.9 (−9.1%) |
+| overflow | 3,154.0 | 3,147.9 | 3,200.3 | +52.4 (+1.7%) |
+
+**Time.** ns a call of 20 rows, 12 rounds. The band is the build against its byte-identical copy, at the min and at the median.
+
+| Workload | `7752edf1` median (min), IQR | Band | This PR median (min), IQR | Band |
+| --- | ---: | ---: | ---: | ---: |
+| notes-small | 3,754 (3,600), 180 | 1.2% / 2.4% | 3,662 (3,545), 421 | 1.1% / 4.1% |
+| notes-kb | 15,671 (13,732), 3,008 | 0.0% / 5.3% | 16,257 (13,308), 2,960 | 0.8% / 6.2% |
+| notes-overflow | 41,234 (35,024), 6,105 | 6.4% / 0.1% | 39,574 (34,402), 7,691 | 0.6% / 0.3% |
+| notes-small-view | | | 3,684 (3,522), 429 | 0.8% / 1.3% |
+| notes-kb-view | | | 16,380 (14,190), 2,987 | 3.1% / 9.2% |
+| notes-overflow-view | | | 38,006 (33,376), 5,756 | 2.8% / 0.1% |
+
+The copy path at this PR reads 6.1 to 6.2 Ir a row fewer than at `7752edf1`, and its medians move −2.5%, +3.7% and −4.0%, each inside the two runs' larger median band or, for overflow, inside their IQRs. Each view's median is within its IQR of its copying twin's: +22, +122 and −1,568 ns.
+
+**The contest feed.** Callgrind, 2,000 feeds of 20 posts on `feed.db` and 200 on `overflow.db`, Ir a post; then `run.mjs`'s 12 rounds, ns a feed. Both forms print one checksum on each database (2684643718 and 3774960132).
+
+| Database | `before` Ir/post | `after` Ir/post | `before` median (min), IQR | `after` median (min), IQR | after / before | Band, before; after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| feed.db | 4,357.2 | 4,469.3 (+2.6%) | 4,890.1 (4,615.6), 271.0 | 5,004.2 (4,711.5), 416.7 | 1.023 | −0.4%; +0.2% |
+| overflow.db | 110,886.7 | 108,074.7 (−2.5%) | 302,370 (294,786), 12,823 | 294,970 (284,448), 5,484 | 0.976 | +0.7%; +1.9% |
+
+On the contest's own rows, reading in place loses: 2.3% at the median, outside both bands, though inside `after`'s IQR. Where its overflow rows spill, it wins 2.4%, outside both bands.
+
+**The benches the read path could reach**, at this PR against `7752edf1`. Each exited 0. This PR changes no code they build, so a difference here is the machine's.
+
+| Bench | Figure | `7752edf1` | This PR |
+| --- | --- | ---: | ---: |
+| json-writer | median, minified / pretty / f64 (ns) | 38.9 / 50.2 / 302.0 | 39.2 / 50.1 / 302.7 |
+| jwt-verify | `7752edf1`'s binary against this PR's, median | | −1.4% to +4.4% over 10 cases; bands ±0.0% to ±2.5% |
+| runtime-copies | `7752edf1`'s build against this PR's, median | | −0.3% to +3.9% over 5 cases; bands ±0.0% to ±2.8% |
+| ring-inplace | 1 KB copied p50 | 945 | 825 |
+| http-server-ring | `srv_us_med` at 10k / 100k a second, ring | 9.50 / 7.48 | 10.50 / 7.83 |
+
+json-writer's three changes are −0.8%, +0.3% and −0.2%, none larger than the larger of its case's two bands (0.3% and 0.8%, 1.1% and 0.4%, 0.4% and 1.5%). In jwt-verify and runtime-copies a positive figure is `7752edf1` slower. Outside its band, jwt-verify's decode-old at 507 bytes (+4.4%, ±1.5%), midstate at 104 bytes (+3.7%, ±2.5%) and runtime-copies' small-copies (+3.9%, ±0.1% and ±2.8% for the base's own copy) are `7752edf1` slower, and jwt-verify's decode-std at 148 bytes (−1.4%, ±0.5%) is this PR slower. ring-inplace's binary is the same size at both commits (136,856 bytes), and http-server-ring's three rounds spread more than the change.
+
+**The instructions gate.** `node bench/run.mjs --instructions --check` exits 1 in this container at both commits, on the same 29 of its 69 rows, so the failure is the container's, not this PR's. The two commits' counts differ by at most 0.000127% a row (`crypto-p256-verify`). CI's run is the gate.
+
+**Not measured here:**
+
+- A record length between small's (280.2 bytes on average) and kb's (2,812.3).
+- The feed's `withRecord` cost broken into the lend, the closure and the writer's frames: a `-g` build inlines differently, so its self costs place the difference and do not size it.
+<!-- sqlite-record-view:end -->
+
 <!-- crypto:begin -->
 ## Crypto against other languages
 
