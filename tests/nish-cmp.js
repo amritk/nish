@@ -13661,6 +13661,9 @@ const EXIT_FACTS_DECLARED = Object.entries({
         : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
   }))
 )
+/** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
+const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
+
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
@@ -27931,6 +27934,90 @@ const DECLARED = [
     file: "net_http2_peer.ll",
     changelog: S3_WINDOW_ANSWERS,
     why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_into_output_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_label_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_context_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_label_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_length_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_secret_try/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_sha512_tls_refusals/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_http_direct_strict/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_quic_reset_token_window/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_tls_transcript_refused/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/crypto_hkdf_expand_label_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_expand_label_secret_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_held_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/crypto_hkdf_scratch_label_ascii/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
   },
 ]
 
