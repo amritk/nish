@@ -9,6 +9,15 @@
  * and seeded, fuzzed corpora exactly as a plain reference loop does, and the
  * resolver picks the path `NISH_SIMD` and the CPU say it should.
  *
+ * It holds `nish_json_put_string`'s walks to the same standard (JSON feed
+ * S2): the entry under each pin and each walk called directly -- the
+ * two-pass one, the tiny, short, base and AVX2 ones -- write every length up
+ * to 96 bytes plain and with each escape class at every position, the long
+ * lengths plain and with spread escapes, dense escapes and fuzzed strings
+ * exactly as a plain reference writer does, and answer -1 for a destination
+ * one byte short and for one shorter still, with the destination's end at an
+ * unmapped page so a store past it faults.
+ *
  * The reference is written apart from the kernel: it decodes a sequence's code
  * point and rejects an overlong form, a surrogate and anything past U+10FFFF
  * by value, where the kernel narrows the second byte's range (RFC 3629 §4).
@@ -215,9 +224,224 @@ static int64_t dense(uint8_t *bytes, int64_t j, int64_t end) {
   return end;
 }
 
+/* The JSON writer: a reference written apart from the runtime's, and the
+   walks of `nish_json_put_string` beside it. */
+
+/* `s[from, to)` as a JSON string into `out`: the length written. */
+static int64_t json_reference(uint8_t *out, const uint8_t *s, int64_t from, int64_t to) {
+  static const char hex[] = "0123456789abcdef";
+  int64_t o = 0;
+  out[o++] = '"';
+  for (int64_t i = from; i < to; i++) {
+    uint8_t c = s[i];
+    const char *short_form = c == '"'    ? "\\\""
+                             : c == '\\' ? "\\\\"
+                             : c == '\n' ? "\\n"
+                             : c == '\t' ? "\\t"
+                             : c == '\r' ? "\\r"
+                             : c == '\b' ? "\\b"
+                             : c == '\f' ? "\\f"
+                                         : NULL;
+    if (short_form != NULL) {
+      out[o++] = (uint8_t)short_form[0];
+      out[o++] = (uint8_t)short_form[1];
+    } else if (c < 0x20) {
+      out[o++] = '\\';
+      out[o++] = 'u';
+      out[o++] = '0';
+      out[o++] = '0';
+      out[o++] = (uint8_t)hex[c >> 4];
+      out[o++] = (uint8_t)hex[c & 15];
+    } else {
+      out[o++] = c;
+    }
+  }
+  out[o++] = '"';
+  return o;
+}
+
+/* One of the writer's walks, called as the entry calls it: the opening quote
+   written, `o` past it. `min` and `max` bound the lengths it is called for. */
+typedef int32_t (*json_walk)(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i, int64_t to);
+typedef struct {
+  const char *name;
+  json_walk fn;   /* NULL: the entry itself */
+  json_walk long_walk; /* for the entry, the walk it finds stored for a long string */
+  int64_t min, max;
+} json_path_t;
+
+static int32_t json_two_pass(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i, int64_t to) {
+  return nish_json_put_rest(buf, o, (int32_t)cap, s, i, to);
+}
+
+#define JSON_MAX 8200
+#define JSON_OUT (JSON_MAX * 6 + 8)
+static json_path_t json_paths[10];
+static int njson_paths;
+static long json_cases;
+static uint8_t *json_src_end, *json_dst_end;
+static uint8_t json_want[JSON_OUT];
+
+/* The destination of `cap` bytes, ending where a store past it faults, or,
+   on WASI, where a canary after it says whether one was made. */
+static uint8_t *json_dst(int64_t cap) {
+#if !defined(__wasi__)
+  return json_dst_end - cap;
+#else
+  memset(json_dst_end, 0xa5, 64);
+  return json_dst_end - cap;
+#endif
+}
+
+static int json_overran(void) {
+#if defined(__wasi__)
+  for (int k = 0; k < 64; k++)
+    if (json_dst_end[k] != 0xa5) return 1;
+#endif
+  return 0;
+}
+
+static int32_t json_call(const json_path_t *w, uint8_t *buf, int64_t cap, int64_t at, const uint8_t *s, int64_t from, int64_t to) {
+  if (w->fn == NULL) {
+#if defined(NISH_SIMD_SSE2)
+    __atomic_store_n(&nish_json_long, w->long_walk, __ATOMIC_RELAXED);
+#endif
+    return nish_json_put_string(buf, (int32_t)cap, (int32_t)at, s, from, to);
+  }
+  if (at < 0 || at >= cap) return -1;
+  buf[at] = '"';
+  return w->fn(buf, at + 1, cap, s, from, to);
+}
+
+static int json_fail(const json_path_t *w, const char *what, const uint8_t *s, int64_t from, int64_t to, int64_t cap,
+                     int32_t got, int64_t want, uint64_t seed) {
+  printf("FAIL seed %llu: json writer %s %s: answered %d, want %lld (from %lld, to %lld, len %lld)\n  bytes:",
+         (unsigned long long)seed, w->name, what, got, (long long)want, (long long)from, (long long)to, (long long)cap);
+  for (int64_t j = from; j < to && j < from + 48; j++) printf(" %02x", s[j]);
+  printf("\n");
+  return 0;
+}
+
+/* Every walk against the reference on `bytes[from, to)`, written from `at`:
+   with room to the byte, one byte short, and `short_by` bytes short. The
+   destination is placed afresh for each, so its end is the end of the room. */
+static int json_check(const uint8_t *bytes, int64_t from, int64_t to, int64_t at, int64_t short_by, uint64_t seed) {
+  uint8_t *s = json_src_end - to;
+  memcpy(s, bytes, (size_t)to);
+  int64_t need = at + json_reference(json_want + at, s, from, to);
+  for (int k = 0; k < njson_paths; k++) {
+    const json_path_t *w = &json_paths[k];
+    if (to - from < w->min || to - from > w->max) continue;
+    uint8_t *buf = json_dst(need);
+    int32_t got = json_call(w, buf, need, at, s, from, to);
+    if (got != need || memcmp(buf + at, json_want + at, (size_t)(need - at)) != 0 || json_overran())
+      return json_fail(w, got != need ? "with room" : "with room, its bytes", s, from, to, need, got, need, seed);
+    for (int64_t cut = 1; cut <= short_by && cut <= need; cut = cut == 1 && short_by > 1 ? short_by : cut + 1) {
+      int64_t cap = need - cut;
+      buf = json_dst(cap);
+      got = json_call(w, buf, cap, at, s, from, to);
+      if (got != -1 || json_overran()) return json_fail(w, "short of room", s, from, to, cap, got, -1, seed);
+    }
+  }
+  json_cases++;
+  return 1;
+}
+
+/* The bytes a string is made of when nothing is planted: plain, varied, a
+   high byte now and then. */
+static uint8_t json_plain(uint64_t j) {
+  if (j % 11 == 10) return (uint8_t)(0x80 + j % 0x7f);
+  uint8_t c = (uint8_t)(0x20 + (j * 7 + 1) % 0x5f);
+  return c == '"' || c == '\\' ? (uint8_t)'q' : c;
+}
+
+static int json_writer(uint64_t seed) {
+  static uint8_t bytes[JSON_MAX];
+#if !defined(__wasi__)
+  size_t page = (size_t)sysconf(_SC_PAGESIZE);
+  size_t src_len = (JSON_MAX + page - 1) / page * page, dst_len = (JSON_OUT + page - 1) / page * page;
+  uint8_t *map = mmap(NULL, src_len + dst_len + 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (map == MAP_FAILED || mprotect(map + src_len, page, PROT_NONE) != 0 ||
+      mprotect(map + src_len + page + dst_len, page, PROT_NONE) != 0) {
+    perror("byte-runs: mmap");
+    return 0;
+  }
+  json_src_end = map + src_len;
+  json_dst_end = map + src_len + page + dst_len;
+#else
+  static uint8_t src[JSON_MAX], dst[JSON_OUT + 64];
+  json_src_end = src + JSON_MAX;
+  json_dst_end = dst + JSON_OUT;
+#endif
+
+  /* The kinds of byte planted: each escape, and the plain bytes beside them. */
+  uint8_t kinds[0x20 + 6];
+  int nkinds = 0;
+  for (int c = 0; c < 0x20; c++) kinds[nkinds++] = (uint8_t)c;
+  kinds[nkinds++] = '"';
+  kinds[nkinds++] = '\\';
+  kinds[nkinds++] = 0x7f;
+  kinds[nkinds++] = 0x80;
+  kinds[nkinds++] = 0xff;
+  kinds[nkinds++] = 0x21;
+
+  /* Every length to 96 bytes, plain and with each kind at every position;
+     from a later start and written from an offset, with a quote, a control
+     byte and a high byte at every position. */
+  static const uint8_t few[] = {'"', 0x01, 0x80};
+  for (int64_t n = 0; n <= 96; n++) {
+    for (int64_t from = 0; from < 3; from++) {
+      int64_t at = (n + from) & 1;
+      for (int64_t j = 0; j < from + n; j++) bytes[j] = json_plain((uint64_t)j);
+      if (!json_check(bytes, from, from + n, at, 3, seed)) return 0;
+      for (int64_t p = 0; p < n; p++) {
+        for (int e = 0; e < (from == 0 ? nkinds : (int)sizeof few); e++) {
+          for (int64_t j = 0; j < from + n; j++) bytes[j] = json_plain((uint64_t)j);
+          bytes[from + p] = from == 0 ? kinds[e] : few[e];
+          if (!json_check(bytes, from, from + n, at, 1 + (p + e) % 7, seed)) return 0;
+        }
+      }
+    }
+  }
+
+  /* The long lengths: plain, and with escapes spread at every gap from 1 to
+     70 bytes, each kind in turn. */
+  static const int64_t longs[] = {97, 127, 128, 129, 200, 255, 256, 1024, 1025, 4096, 8192};
+  for (size_t l = 0; l < sizeof longs / sizeof longs[0]; l++) {
+    int64_t n = longs[l];
+    for (int64_t j = 0; j < n; j++) bytes[j] = json_plain((uint64_t)j);
+    if (!json_check(bytes, 0, n, 0, 40, seed) || !json_check(bytes, 1, n, 1, 3, seed)) return 0;
+    for (int64_t gap = 1; gap <= 70; gap += gap < 40 ? 1 : 7) {
+      for (int64_t j = 0; j < n; j++) bytes[j] = json_plain((uint64_t)j);
+      for (int64_t j = gap - 1, e = 0; j < n; j += gap, e++) bytes[j] = kinds[e % 34];
+      if (!json_check(bytes, 0, n, 0, 13, seed)) return 0;
+    }
+    for (int64_t p = 0; p < n; p += n / 31 + 1) {
+      for (int64_t j = 0; j < n; j++) bytes[j] = json_plain((uint64_t)j);
+      bytes[p] = '"';
+      bytes[n - 1 - p] = 0x01;
+      if (!json_check(bytes, 0, n, 0, 3, seed)) return 0;
+    }
+  }
+
+  /* Fuzzed: random lengths, starts and escape rates, and room cut short by
+     a random amount. */
+  for (int trial = 0; trial < 20000; trial++) {
+    int64_t n = (int64_t)(rnd() % (trial % 8 == 0 ? 2000 : 300));
+    uint64_t rate = 1 + rnd() % 64;
+    for (int64_t j = 0; j < n + 2; j++) {
+      uint64_t r = rnd();
+      bytes[j] = r % rate != 0 ? json_plain(r >> 8) : (uint8_t)(r >> 16);
+    }
+    int64_t from = (int64_t)(rnd() % 3);
+    if (!json_check(bytes, from, from + n, (int64_t)(rnd() % 4), 1 + (int64_t)(rnd() % 64), seed)) return 0;
+  }
+  return 1;
+}
+
 /* The resolver, once per pin, as index-of-any.c checks `nish_any`'s: the first
    call, made through the plain kernel, sets both pointers. */
-static int resolves(const char *pin, nish_run_path want, nish_run_path want_plain, const char *want_name) {
+static int resolves(const char *pin, nish_run_path want, nish_run_path want_plain, const char *want_name, int want_avx2_json) {
   if (pin == NULL) {
     unsetenv("NISH_SIMD");
   } else {
@@ -225,6 +449,20 @@ static int resolves(const char *pin, nish_run_path want, nish_run_path want_plai
   }
   __atomic_store_n(&nish_run, nish_run_resolve, __ATOMIC_RELAXED);
   __atomic_store_n(&nish_plain, nish_run_resolve, __ATOMIC_RELAXED);
+#if defined(NISH_SIMD_SSE2)
+  /* The writer's long walk, chosen on the first string over 32 bytes. */
+  __atomic_store_n(&nish_json_long, nish_json_long_first, __ATOMIC_RELAXED);
+  static const uint8_t long_text[] = "0123456789012345678901234567890123456789";
+  uint8_t out[48];
+  int32_t wrote = nish_json_put_string(out, (int32_t)sizeof out, 0, long_text, 0, 40);
+  json_walk long_walk = __atomic_load_n(&nish_json_long, __ATOMIC_RELAXED);
+  if (wrote != 42 || long_walk != (want_avx2_json ? nish_json_put_avx2 : nish_json_put_base)) {
+    printf("FAIL resolver: NISH_SIMD=%s did not store the %s JSON walk\n", pin ? pin : "<unset>", want_avx2_json ? "avx2" : "base");
+    return 0;
+  }
+#else
+  (void)want_avx2_json;
+#endif
   static const uint8_t text[] = "  \t 1234567890123456789012345678901234567890x";
   int64_t plain = nish_bytes_skip_json_plain(text, 0, 44);
   nish_run_path got = __atomic_load_n(&nish_run, __ATOMIC_RELAXED);
@@ -273,6 +511,24 @@ int main(int argc, char **argv) {
 #else
   avx2_note = "avx2 not built: not an x86 target";
 #endif
+
+  /* The JSON writer's walks: the entry with each long walk stored (the
+     resolver below checks which one each pin stores), and each walk alone
+     over the lengths it takes. */
+  json_paths[njson_paths++] = (json_path_t){"two-pass", json_two_pass, NULL, 0, JSON_MAX};
+#if defined(NISH_SIMD_SSE2)
+  json_paths[njson_paths++] = (json_path_t){"entry, base walk", NULL, nish_json_put_base, 0, JSON_MAX};
+  json_paths[njson_paths++] = (json_path_t){"tiny", nish_json_put_tiny, NULL, 0, JSON_MAX};
+  json_paths[njson_paths++] = (json_path_t){"short", nish_json_put_short, NULL, 4, 32};
+  json_paths[njson_paths++] = (json_path_t){"base", nish_json_put_base, NULL, 0, JSON_MAX};
+  if (nish_cpu_has_avx2()) {
+    json_paths[njson_paths++] = (json_path_t){"entry, avx2 walk", NULL, nish_json_put_avx2, 0, JSON_MAX};
+    json_paths[njson_paths++] = (json_path_t){"avx2", nish_json_put_avx2, NULL, 0, JSON_MAX};
+  }
+#else
+  json_paths[njson_paths++] = (json_path_t){"entry", NULL, NULL, 0, JSON_MAX};
+#endif
+  if (!json_writer(seed)) return 1;
 
   uint8_t bytes[RUN_MAX];
   const uint8_t *stops[NCLASSES] = {blank_stops, digit_stops, text_stops, plain_stops};
@@ -409,15 +665,18 @@ int main(int argc, char **argv) {
 
   /* The resolver: each pin, and the best path for no pin, `avx2` and a value
      it does not know. */
-  if (!resolves("scalar", nish_run_scalar, nish_plain_scalar, "scalar") ||
-      !resolves("base", nish_run_base, nish_plain_base, base_name) ||
-      !resolves(NULL, best, nish_plain_base, "the best path") ||
-      !resolves("avx2", best, nish_plain_base, "the best path") ||
-      !resolves("sse9", best, nish_plain_base, "the best path"))
+  int avx2_json = best != nish_run_base;
+  if (!resolves("scalar", nish_run_scalar, nish_plain_scalar, "scalar", 0) ||
+      !resolves("base", nish_run_base, nish_plain_base, base_name, 0) ||
+      !resolves(NULL, best, nish_plain_base, "the best path", avx2_json) ||
+      !resolves("avx2", best, nish_plain_base, "the best path", avx2_json) ||
+      !resolves("sse9", best, nish_plain_base, "the best path", avx2_json))
     return 1;
 
   printf("byte-runs: %ld cases agree across", cases);
   for (int k = 0; k < npaths; k++) printf(" %s", paths[k].name);
-  printf(" (plain: scalar base)%s%s; the resolver picks every pin\n", avx2_note ? "; " : "", avx2_note ? avx2_note : "");
+  printf(" (plain: scalar base); %ld JSON writer cases agree across", json_cases);
+  for (int k = 0; k < njson_paths; k++) printf(" %s%s", json_paths[k].name, k + 1 < njson_paths ? "," : "");
+  printf("%s%s; the resolver picks every pin\n", avx2_note ? "; " : "", avx2_note ? avx2_note : "");
   return 0;
 }

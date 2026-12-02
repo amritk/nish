@@ -3,7 +3,7 @@
 // through SQLite's own C API (twin.c) and through rusqlite (twin.rs), on the
 // same database, and how much of a difference this machine can see at all.
 //
-//   npm run build && node bench/sqlite/run.mjs [--validate] [--rounds N] [--no-rust] [--variant V | --base REV] [--compiler <nish>]
+//   npm run build && node bench/sqlite/run.mjs [--validate] [--rounds N] [--no-rust] [--variant V | --base REV] [--only W,...] [--compiler <nish>]
 //     --validate  one run of each side at small counts: rows, checksums and
 //                 failures must agree, nothing is timed
 //     --rounds N  timed rounds, rounded up to a multiple of the number of
@@ -11,6 +11,8 @@
 //                 warm-up round
 //     --no-rust   leave out the THREADSAFE=2 group: twin.rs, its C twin and
 //                 the --threads build
+//     --only W,.. run only the workloads named (below), in their usual order;
+//                 a feed-cursor workload needs feed with it
 //     --variant V one more binary, timed in the same rounds against what it
 //                 varies and that binary's byte-identical copy, whose
 //                 difference is the comparison's noise band; the THREADSAFE=2
@@ -61,14 +63,23 @@
 // SQLite options, THREADSAFE=0 among them), sqlite3.c as a native object of
 // its own as the link has it, and linked with the link's flags on Linux; the
 // twin must then pass scripts/check-hardening.mjs, as a Nish binary does.
-// NISH_SQLITE_CFLAGS, which changes how the build compiles SQLite, is refused:
-// the twin would not have it. Both open the database with the same flags and
-// PRAGMAs and prepare each statement once.
+// NISH_SQLITE_CFLAGS, which changes how the build compiles SQLite, reaches the
+// twins too, read as scripts/build.sh reads it: its first line, split on
+// whitespace, appended to the options, a -D or -U in it for one of their
+// names replacing it, and each sqlite3.c and twin.c then compiled from inside
+// runtime/sqlite/ so a relative -I names the same directory. Unset, every side
+// is compiled as a plain `--link` compiles it, and the twins from the repo
+// root as before. Run once with it and once
+// without to time an option such as -DSQLITE_OMIT_UTF16 against the default
+// (docs/guide/using-nish/cli.md). Both open the database with the same flags
+// and PRAGMAs and prepare each statement once.
 //
 // The database is the challenge's schema.sql filled by `twin seed`: 50,000
 // users, 500,000 posts and 2,000,000 likes from one fixed generator, in WAL
 // mode, made once in build/bench/sqlite/ and made again only when schema.sql,
-// twin.c, sqlite3.c or the flags change. Nothing is downloaded.
+// twin.c, sqlite3.c or the flags change. Each NISH_SQLITE_CFLAGS value has
+// databases of its own (this one and the notes ones below), so runs that
+// alternate two values reuse both sets. Nothing is downloaded.
 //
 // Each round runs every workload on every binary, in an order that rotates by
 // round, so over a multiple of their number each goes first equally often;
@@ -117,6 +128,7 @@ let validate = false
 let rust = true
 let variant = null
 let baseRev = null
+let only = null
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--rounds") {
@@ -129,6 +141,11 @@ for (let i = 2; i < argv.length; i++) {
     baseRev = argv[++i]
     if (baseRev === undefined) {
       fail("--base needs a commit")
+    }
+  } else if (argv[i] === "--only") {
+    only = (argv[++i] ?? "").split(",").filter((w) => w !== "")
+    if (only.length === 0) {
+      fail("--only needs a workload")
     }
   } else if (argv[i] === "--variant") {
     variant = argv[++i]
@@ -179,7 +196,7 @@ if (baseRev !== null) {
 // `twin notes-seed` makes): a call seeks a random id and reads 20 consecutive
 // rows, Nish with one Cursor.record call a row and its own header walk, C
 // with `id >= ? ORDER BY id LIMIT 20`. twin.rs has no such mode (`noRust`).
-const WORKLOADS = [
+const ALL_WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
   { name: "feed-cursor-walk", count: validate ? 50 : 10000, same: "feed", noTwin: true },
@@ -192,6 +209,17 @@ const WORKLOADS = [
   { name: "insert", count: validate ? 500 : 20000 },
   { name: "insert-txn", count: validate ? 2000 : 100000 },
 ]
+for (const name of only ?? []) {
+  if (!ALL_WORKLOADS.some((w) => w.name === name)) {
+    fail(`--only takes ${ALL_WORKLOADS.map((w) => w.name).join(", ")}, not ${name}`)
+  }
+}
+const WORKLOADS = only === null ? ALL_WORKLOADS : ALL_WORKLOADS.filter((w) => only.includes(w.name))
+for (const w of WORKLOADS) {
+  if (w.same !== undefined && !WORKLOADS.some((o) => o.name === w.same)) {
+    fail(`--only: ${w.name} is checked against ${w.same}; name ${w.same} too`)
+  }
+}
 
 // scripts/build.sh: the speed profile's `optimise` less -flto (sqlite3.c is
 // native there, and twin.c calls nothing it could inline), `elf`, and the
@@ -233,9 +261,20 @@ const HARDEN = (() => {
   }
 })()
 const HARDEN_CC = HARDEN.filter((f) => !f.startsWith("-Wl,") && !f.startsWith("-fuse-ld="))
-if ((process.env.NISH_SQLITE_CFLAGS ?? "").trim() !== "") {
-  fail("NISH_SQLITE_CFLAGS is set: the build would compile SQLite with it and the twin would not; unset it")
-}
+// NISH_SQLITE_CFLAGS as scripts/build.sh reads it: the first line's words,
+// each replacing the default it names with -D or -U.
+const SQLITE_EXTRA = (process.env.NISH_SQLITE_CFLAGS ?? "")
+  .split("\n")[0]
+  .split(/\s+/)
+  .filter((w) => w !== "")
+/** The defaults in `defs` that no word of NISH_SQLITE_CFLAGS names, then its words. */
+const withExtra = (defs) => [
+  ...defs.filter((d) => {
+    const name = d.slice(2).split("=")[0]
+    return !SQLITE_EXTRA.some((e) => e === `-D${name}` || e.startsWith(`-D${name}=`) || e === `-U${name}`)
+  }),
+  ...SQLITE_EXTRA,
+]
 // scripts/build.sh's ELF link: gc, lld when there is one, stripped.
 const LDFLAGS =
   process.platform === "linux"
@@ -249,8 +288,8 @@ const LDFLAGS =
       ]
     : []
 
-const run = (cmd, args, what, env = process.env) => {
-  const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26, env })
+const run = (cmd, args, what, env = process.env, cwd = root) => {
+  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 1 << 26, env })
   if (r.status !== 0) {
     fail(`${what} failed (exit ${r.status})\n${r.stdout}${r.stderr}`)
   }
@@ -299,11 +338,13 @@ const cTwin = (mode, out, extra = []) => {
   for (const unit of ["sqlite3.c", "twin.c"]) {
     const src = unit === "twin.c" ? path.join(here, unit) : path.join(sqliteDir, unit)
     const obj = path.join(outDir, unit.replace(/\.c$/, `-${mode}${tag}.o`))
-    const defs = [...SQLITE_DEFS, THREADSAFE[mode]]
+    const defs = withExtra([...SQLITE_DEFS, THREADSAFE[mode]])
     run(
       cc,
       [...CFLAGS, ...extra, ...HARDEN_CC, ...defs, "-I", sqliteDir, "-c", src, "-o", obj],
-      `${cc} ${unit} (${mode}${tag})`
+      `${cc} ${unit} (${mode}${tag})`,
+      process.env,
+      SQLITE_EXTRA.length === 0 ? root : sqliteDir
     )
     objects.push(obj)
   }
@@ -486,13 +527,17 @@ if (cargo !== null) {
 }
 
 // The seed, made again when what makes it changes.
-const db = path.join(outDir, "feed.db")
-const stamp = path.join(outDir, "feed.db.stamp")
+const extraTag =
+  SQLITE_EXTRA.length === 0
+    ? ""
+    : `-${createHash("sha256").update(SQLITE_EXTRA.join(" ")).digest("hex").slice(0, 12)}`
+const db = path.join(outDir, `feed${extraTag}.db`)
+const stamp = path.join(outDir, `feed${extraTag}.db.stamp`)
 const hash = createHash("sha256")
 for (const f of [schema, path.join(here, "twin.c"), path.join(sqliteDir, "sqlite3.c")]) {
   hash.update(fs.readFileSync(f))
 }
-hash.update([cc, ...CFLAGS, ...HARDEN, ...SQLITE_DEFS, THREADSAFE.st].join(" "))
+hash.update([cc, ...CFLAGS, ...HARDEN, ...withExtra([...SQLITE_DEFS, THREADSAFE.st])].join(" "))
 const want = hash.digest("hex")
 if (!fs.existsSync(db) || !fs.existsSync(stamp) || fs.readFileSync(stamp, "utf8") !== want) {
   for (const f of [db, `${db}-wal`, `${db}-shm`, stamp]) {
@@ -502,7 +547,7 @@ if (!fs.existsSync(db) || !fs.existsSync(stamp) || fs.readFileSync(stamp, "utf8"
   fs.writeFileSync(stamp, want)
 }
 // The record walk's databases, one a shape, made again with the seed's stamp.
-const notesDb = (shape) => path.join(outDir, `notes-${shape}.db`)
+const notesDb = (shape) => path.join(outDir, `notes-${shape}${extraTag}.db`)
 for (const shape of new Set(WORKLOADS.flatMap((w) => (w.db === undefined ? [] : [w.db])))) {
   const file = notesDb(shape)
   const notesStamp = `${file}.stamp`
@@ -643,7 +688,10 @@ const signed = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(0)} ns`
 const version = /#define SQLITE_VERSION\s+"([^"]+)"/.exec(
   fs.readFileSync(path.join(sqliteDir, "sqlite3.h"), "utf8")
 )
-console.log(`sqlite: ${timed} rounds; SQLite ${version?.[1] ?? "of unknown version"}`)
+console.log(
+  `sqlite: ${timed} rounds; SQLite ${version?.[1] ?? "of unknown version"}` +
+    (SQLITE_EXTRA.length > 0 ? `; NISH_SQLITE_CFLAGS ${SQLITE_EXTRA.join(" ")}` : "")
+)
 if (variant !== null) {
   const what = baseAt === null ? variant : `base, main.ts on ${baseRev}'s std/ and runtime/ (${baseAt})`
   console.log(`  variant: ${what}, against ${labels[against.base]} and its copy`)

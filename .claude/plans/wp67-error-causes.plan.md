@@ -28,49 +28,52 @@ stages:
         status: done
   - id: s1-failure-core
     title: WP67 S1 — the Error base, the error-type rule and the Failure core
-    goal: Error is a built-in interface (name, message, cause) that classes implement and new Error builds; the error-type rule is enforced with two new codes; Failure implements Error with readonly code, visibility and location; Failure.internal, Failure.public, Failure.from, wrap, wrapPublic and r.context build one and keep the original as the cause.
+    goal: Error is a built-in interface (name, message, cause) that classes implement and new Error builds; the error-type rule is enforced with a new code; Failure implements Error with readonly code, visibility and location; Failure.internal, Failure.public, Failure.from, wrap, wrapPublic and r.context build one and keep the original as the cause.
     verification: node tests/run.js error_base && node tests/run.js failure_ && node tests/run.js res_context && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint, each summary read for a nonzero case count
     issue: 2578
     todos:
       - id: error-interface
         content: Make Error a built-in interface in the checker with the prefix name, message, cause (Error or null), so a class that implements Error is checked as WP25's prefix and widens to Error with no copy — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: new-error
         content: Lower new Error(message) and new Error(message, { cause }) as a builtin constructor, the options literal typed from context and the cause any error type widened to Error — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: lang-rule
         content: Add the Error base, the error-type rule and the Failure core surface to docs/LANGUAGE.md under Result and error handling, and drop Error from its refused names — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: rule-codes
-        content: Add the two new codes to src/codes.ts (an error builtin or Failure conversion on a non-error type, a findCause type argument that does not implement Error), each with a tests/link negative and expected.err — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        content: Add the new code to src/codes.ts for an error builtin or Failure conversion on a non-error type, with a tests/link negative and expected.err (the findCause code moved to S2, where Q2 put the declared-type form) — see WP67 S1 — the Error base, the error-type rule and the Failure core
+        status: completed
+      - id: name-readonly
+        content: Make Error's name readonly and refuse an object literal or spread typed as Error or an implementer, each with a tests/link negative (design note §10, added by the tag) — see WP67 S1 — the Error base, the error-type rule and the Failure core
+        status: completed
       - id: failure-type
         content: Declare Failure, FailureCode and FailureField in runtime/nish.d.ts with a doc comment per member and place them where P6 decides, with any layout in src/runtime.ts and its runtime/nish.h twin — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-readonly
         content: Declare every Failure field readonly and refuse new Failure(...) in favour of the factories — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-location
         content: Record the call site of each factory, wrap and context call as a constant module-relative file colon line colon column string — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-factories
         content: Add Failure.internal, Failure.public and Failure.from(e, code, message) as members of the built-in Failure, keeping e as the cause — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: failure-wrap
         content: Add e.wrap(code, message) and e.wrapPublic(code, message), each a new Failure whose cause is e widened to Error — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: context-method
         content: Add r.context(message) and r.context(code, message) to the Result surface beside expect in src/result.ts and src/emit-result.ts, allocating only on the error arm — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: s1-emit-ts
         content: Give Error, Failure and r.context an --emit-ts lowering through walk.typeAt, new Error as the native Error and runtime/nish.mjs defining Failure as a subclass of Error with the native cause — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
       - id: s1-cases
         content: Add tests/cases/error_base_*, failure_core_* and res_context_* with .ll goldens, llvm-as and .out, and register them with node tests/differential/goldens.js --update — see Tests
-        status: pending
+        status: completed
       - id: s1-docs
         content: Add the IR cookbook entries and a docs/guide section, and regenerate docs/reference with node scripts/gen-reference.mjs — see WP67 S1 — the Error base, the error-type rule and the Failure core
-        status: pending
+        status: completed
   - id: s2-context-queries
     title: WP67 S2 — the class tag, context, timestamp and chain queries
     goal: An error object carries the class tag P3 chose; a Failure carries key-value context added with withContext and an opt-in creation time stamped by withTime (D9); hasCode and findCause answer across the whole chain.
@@ -84,10 +87,16 @@ stages:
         content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: failure-time
-        content: Add e.withTime(), returning a new Failure stamped with Date.now(), so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
+        content: Add e.withTime(), returning a new Failure stamped with Date.now() as timed true plus time f64 (P10, not f64 | null), refused on wasm32 with a negative, so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: has-find-code
-        content: Add e.hasCode(code) over every Failure link and findCause<C>(e) returning the first link of class C or null, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries
+        content: Add e.hasCode(code) over every Failure link and findCause(e) taking its class from the declared type at the use (const db: DbError | null = findCause(err), per Q2), returning the first link of that class or null, a bare findCause(e) with no declared type refused, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries
+        status: pending
+      - id: find-cause-code
+        content: Add the code for a findCause whose declared type does not implement Error or is missing, with a tests/link negative and expected.err (moved from S1) — see WP67 S2 — the class tag, context, timestamp and chain queries
+        status: pending
+      - id: tag-rules
+        content: Refuse an implementer's name assigned anywhere but its own initialiser, a generic Error implementer other than Failure<C> (new code), and another listed interface that does not declare name readonly (new code; negatives for a plain, a wider and a generic interface) — design note §10 — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: s2-cases
         content: Add tests/cases/error_tag_*, failure_context_* and failure_query_* with goldens, plus the emit-ts lowering of each — see Tests
@@ -141,10 +150,10 @@ stages:
     issue: 2582
     todos:
       - id: std-fetch
-        content: Export HttpClientFault with doc comments and keep it as the cause at std/net/fetch.ts:3288, deciding the text field and FetchSyncClient.errorText — see WP67 S5 — std keeps every cause
+        content: Export HttpClientFault with doc comments and keep it as the cause at std/net/fetch.ts:3587 (was 3288), deciding the text field and FetchSyncClient.errorText — see WP67 S5 — std keeps every cause
         status: pending
       - id: std-string-errors
-        content: Replace the flattened strings at std/crypto/bcrypt.ts:2005 and std/regex.ts:4968 with errors that carry the original — see WP67 S5 — std keeps every cause
+        content: Re-measure the std Err( inventory on main first (209 lines in 27 files against S0's 159), then replace the flattened strings at std/crypto/bcrypt.ts:2090, std/regex.ts:6041 and 6046 and std/net/handler.ts:2727, and fix the four drops, with errors that carry the original (sqlite.ts:428 needs no change) — see WP67 S5 — std keeps every cause
         status: pending
       - id: std-other-classes
         content: Make FetchError, SqliteError, PgError and ShmError implement Error with name, message and cause as their first fields (D12), with a cause only where S0 found an underlying failure — see WP67 S5 — std keeps every cause
@@ -406,9 +415,21 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 - **D13, decided.** The concrete type is named `Failure`, after Swift's `Result<Success, Failure>` and Scala's `Try` / `Failure`. `Error` is the base interface, not the concrete type (D14). The names weighed against it were `Report` (Rust's eyre and miette), `Problem` (RFC 9457), `NishError` (reads as an error from the compiler or runtime) and `BaseError` (implies subclassing; TypeScript's `Error` is already the base).
 - **D14, decided.** The base is TypeScript's own `Error`, reached by `implements`, not `extends`. `implements` is WP25's prefix check, so every error shares `name`, `message` and `cause` at the same offsets and widens to `Error` with no copy. The class tag (P3) recovers the class behind a link. `extends`, `super` and overriding stay removed; inheritance is revisited only after WP60 lands dynamic dispatch, in its own WP.
 
+## Owner decisions and S0's stage changes
+
+These bind S1 to S7 and override the sketch above where they differ.
+
+- **Q1 (#2578), decided: keep lib's `Error`.** No `tsconfig.json` change; `runtime/nish.d.ts` does not redeclare `Error`, and lib's `Error.cause` stays `unknown`. Errors are mostly classes that implement `Error` and declare their own typed `cause: Error | null`, as `Failure` does; a value typed only as `Error` is walked with `errorChain` and `findCause`.
+- **Q2 (#2579, #2580), decided: the class comes from the declared type.** `findCause` takes its class from the declared type at the use, `const db: DbError | null = findCause(err)`. There is no call-site type-argument exception in the language; the `.d.ts` stays tsc-compatible through a generic. A bare `findCause(err)` with no declared type is refused. Every `findCause<C>(e)` spelling above reads as this form.
+- **S1 (design note §10).** `new Error` is a checker-special constructor (P2); `Failure.internal` and friends are a built-in name special case (P7); the bare `Failure` and the string-enum constraint are special cases, not general default type arguments (P8); the bodies live in an implicitly imported std module (P6); LANGUAGE.md states that a union of `Error` implementers is refused and a kind enum field is the route (P12). Added: `Error`'s `name` is `readonly`, and an object literal or spread typed as `Error` or an implementer is refused, each with a negative. The `findCause` code moves to S2.
+- **S2 (§10).** The tag is option (b), the address of the compiler-owned `name` constant, emitted without `unnamed_addr`. Added: an implementer's `name` is assigned nowhere but its own initialiser; a generic implementer of `Error` other than `Failure<C>` is refused with a new code; every other interface an implementer lists must declare `name` `readonly` (a new code; negatives for a plain, a wider and a generic interface). Changed: `time` is `timed: boolean` plus `time: f64` (P10), and `withTime` is refused on wasm32, with a negative.
+- **S3 (§10).** `findCause`'s form per Q2; under `--emit-ts` it lowers to `instanceof`.
+- **S5 (§10).** Measured against S0's 159 lines; main now has 209 `Err(` lines in 27 files, so S5 re-measures first. The sites moved: fetch 3587, bcrypt 2090, regex 6041 and 6046; add `handler.ts:2727` (flattens) and the four drops; `sqlite.ts:428` needs no change.
+- **S6 (§10).** Reword NL2023's suggestion to offer `.context(...)`.
+
 ## WP67 S1 — the Error base, the error-type rule and the Failure core
 
-**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_base_*`, `tests/cases/failure_core_*` and `tests/cases/res_context_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+**Owns:** `src/**`, new `std/failure.ts` (the implicitly imported module P6 places the bodies in), `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_base_*`, `tests/cases/failure_core_*` and `tests/cases/res_context_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
 
 **Depends on:** S0 merged (it answers P1, P2, P4, P6 to P9 and P12, which this stage builds on).
 
@@ -426,11 +447,8 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
   - a class that `implements Error`, `Failure<C>` among them;
   - a union of such classes, if P12 allows it.
 - The rule is nominal through `implements`: a class with a `message` field that does not implement `Error` is not an error class. That is what makes `findCause` and the guard's kept forms checkable.
-- There are two new codes:
-  - one for `Failure.from`, `context`, `errorChain`, `errorText` or `findCause` on a non-error type;
-  - one for a `findCause` type argument that does not implement `Error`.
-
-  Each lands with a `tests/link` negative that has an `expected.err`.
+- There is one new code, for `Failure.from`, `context`, `errorChain`, `errorText` or `findCause` on a non-error type. It lands with a `tests/link` negative that has an `expected.err`. The `findCause` declared-type code is S2's (Q2).
+- `Error`'s `name` is `readonly`, and an object literal or spread typed as `Error` or an implementer is refused, each with a negative (§10).
 
 **`Failure`.**
 - Its shape is the Approach's sketch: `class Failure<C> implements Error`, every field `readonly`. It is declared in [`runtime/nish.d.ts`](../../runtime/nish.d.ts) with a doc comment per member and `@param` / `@returns` (`node scripts/gen-reference.mjs --check`).
@@ -466,9 +484,9 @@ This stage is one PR and changes docs only, the way WP62 and WP66 began. It writ
 
 - **The class tag.** Every object of a class that implements `Error`, `new Error` and `Failure` included, carries the tag P3 chose. A class that does not implement `Error` is unchanged, byte for byte. A class that implements `Error` and other interfaces keeps every prefix, shown by a case that widens it both ways. Under `--emit-ts` the tag is the JS class itself.
 - **`withContext`.** `e.withContext(key, value)` returns a new `Failure` with the same head and cause, and the context array copied with the pair appended. `location` stays the original creation site.
-- **`withTime`.** `e.withTime()` returns a new `Failure` with `time` set from `Date.now()` (D9). It is the only `Failure` member that reads the clock, so `CAP_CLOCK` is recorded for the programs that call it in `src/capabilities.ts`, the `tests/link/*/expected.caps.json` goldens that move, and the guide's capability page.
+- **`withTime`.** `e.withTime()` returns a new `Failure` with `timed` set and `time` from `Date.now()` (D9, P10). It is refused on wasm32, with a negative. It is the only `Failure` member that reads the clock, so `CAP_CLOCK` is recorded for the programs that call it in `src/capabilities.ts`, the `tests/link/*/expected.caps.json` goldens that move, and the guide's capability page.
 - **`hasCode`.** `e.hasCode(code)` compares `String(e.code)`, then the code of each link whose tag is `Failure`, with `code`. Other links have no code and are skipped.
-- **`findCause`.** `findCause<C>(e)` walks the head, then each `cause`, and returns the first link whose tag is `C`, narrowed to `C`, or `null` (P11). It accepts any error type for `e`; a string or enum head has no links and answers `null`.
+- **`findCause`.** `const c: C | null = findCause(e)` takes `C` from the declared type (Q2), walks the head, then each `cause`, and returns the first link whose tag is `C`, narrowed to `C`, or `null` (P11). A bare `findCause(e)` with no declared type, or a `C` that does not implement `Error`, is refused with a new code and a `tests/link` negative. It accepts any error type for `e`; a string or enum head has no links and answers `null`.
 - Both walks use D4's cycle check and 64-link cap.
 
 ## WP67 S3 — rendering a failure for people, logs and clients
@@ -526,7 +544,7 @@ It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `s
 
 ## WP67 S5 — std keeps every cause
 
-**Owns:** `std/net/fetch.ts`, `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts`, `std/regex.ts`, `std/sqlite.ts`, `std/net/postgres*.ts`, `std/sync/shm.ts`, `std/sync/ring.ts`, `std/term-io.ts`, the `docs/security/*.md` records whose scope names those files and their `docs/security/README.md` rows, the `docs/guide/` pages that quote those modules' error text, new `tests/cases/` and `tests/link/` cases for each module's chain, the `std/<file>.ts:LINE:COL` pins in `tests/` and `docs/` that its line moves shift, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`, `bench/instructions.json` (its own rows, and only a fall). Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+**Owns:** `std/net/fetch.ts`, `std/net/handler.ts`, `std/temporal.ts`, `std/term-pixels.ts`, `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts`, `std/regex.ts`, `std/sqlite.ts`, `std/net/postgres*.ts`, `std/sync/shm.ts`, `std/sync/ring.ts`, `std/term-io.ts`, the `docs/security/*.md` records whose scope names those files and their `docs/security/README.md` rows, the `docs/guide/` pages that quote those modules' error text, new `tests/cases/` and `tests/link/` cases for each module's chain, the `std/<file>.ts:LINE:COL` pins in `tests/` and `docs/` that its line moves shift, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`, `bench/instructions.json` (its own rows, and only a fall). Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
 
 **Depends on:** S3 merged (its cases reach the original through `findCause` or `errorChain`).
 
@@ -562,6 +580,8 @@ Writing `return r.context(...)` in place of the branch is the shortest kept form
 - When the function returns `Result<T, Failure<…>>`, the `--json` fix rewrites the branch to `.context(...)`.
 
 **Placement.** The check sits beside `narrowResultTest` in [`src/result.ts`](../../src/result.ts), with the next free code in `src/codes.ts`.
+
+**NL2023 (design note §10).** Its suggestion (`src/result.ts:266`, `src/codes.ts:1114`) teaches the drop; reword it to offer `.context(...)`, and grep its old wording across `tests/` and `docs/`. S0 counted nine guard hits, five of them guide snippets; `src/` has none.
 
 **Out of its reach.** A null-fault site (fetch's `res === null` with an out-parameter fault) is not a narrowed Result, so S5 fixes those by hand.
 

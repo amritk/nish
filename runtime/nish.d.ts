@@ -198,6 +198,26 @@ interface ResultMethods<T, E> {
    * @returns the success payload.
    */
   expect(message: string): T;
+  /**
+   * The same `Result` on its success arm, and on its failure arm a new
+   * `Failure` with `code` and `message` whose cause is the error: the original
+   * is kept, not replaced. `E` is `Error`, a class that implements it, a
+   * `Failure`, a `string` or a string enum; a string or an enum error becomes
+   * a `new Error` link whose message is its text. Capability: none.
+   *
+   * @param code the new head's code, a member of a string enum or a `string`.
+   * @param message the new head's message.
+   * @returns the value, or a `Failure` that wraps the error.
+   */
+  context<C>(code: C, message: string): Result<T, Failure<C>>;
+  /**
+   * `context(FailureCode.Internal, message)`: the new head's code is
+   * `FailureCode.Internal`. Capability: none.
+   *
+   * @param message the new head's message.
+   * @returns the value, or a `Failure` that wraps the error.
+   */
+  context(message: string): Result<T, Failure<FailureCode>>;
 }
 
 /**
@@ -234,6 +254,111 @@ declare function Ok<E>(): Result<void, E>;
  * @returns a `Result` on its failure arm.
  */
 declare function Err<T, E>(error: E): Result<T, E>;
+
+// ---- Failure (docs/LANGUAGE.md -> Result and error handling) ----------------
+//
+// `Error` is lib's own and is not redeclared here: a class that implements it
+// declares its own `cause: Error | null`, which lib's `cause?: unknown`
+// accepts. `nish` holds `Error` as the prefix `name`, `message`, `cause`, and
+// loads these from `nish/failure` when a module names them. `nish` takes
+// `e.wrap` and `e.wrapPublic` on any error, where `tsc` knows them only on a
+// `Failure`: lib's `Error` cannot gain a method every implementer would then
+// have to write, so `Failure.from(e, code, message)` is the spelling both take.
+
+/** The code a bare `Failure` carries: `Failure` is `Failure<FailureCode>`. */
+declare enum FailureCode {
+  /** A failure inside the program, with nothing a caller can act on. */
+  Internal = "INTERNAL",
+}
+
+/** One key and value a `Failure` carries beside its message. */
+declare class FailureField {
+  /** The field's name. */
+  readonly key: string;
+  /** The field's text. */
+  readonly value: string;
+  /**
+   * A field. Capability: none.
+   *
+   * @param key the field's name.
+   * @param value the field's text.
+   */
+  constructor(key: string, value: string);
+}
+
+/**
+ * An error with a code from `C` (a string enum, or `string`), a message, the
+ * error it wraps and the call site that built it. It implements `Error`, so it
+ * widens to one with no copy. Every field is `readonly`: a change is a new
+ * head. `new Failure(...)` is refused; build one with `Failure.internal`,
+ * `Failure.public` or `Failure.from`.
+ */
+declare class Failure<C = FailureCode> implements Error {
+  private constructor();
+  /** `"Failure"`, the class's tag. */
+  readonly name: string;
+  /** What went wrong, in words. */
+  readonly message: string;
+  /** The error this one wraps, or `null` for the first link of a chain. */
+  readonly cause: Error | null;
+  /** The failure's code. */
+  readonly code: C;
+  /** Whether `code` and `message` may be shown to a caller outside the program. */
+  readonly public: boolean;
+  /** The call site that built it, `file:line:col`, a constant string. */
+  readonly location: string;
+  /** The keys and values carried beside the message; empty when built. */
+  readonly context: readonly FailureField[];
+  /** Whether `time` holds a time; `false` when built. */
+  readonly timed: boolean;
+  /** Unix milliseconds, meaningful only where `timed` is `true`. */
+  readonly time: f64;
+  /**
+   * A failure whose message stays inside the program. Capability: none.
+   *
+   * @param code the failure's code.
+   * @param message the failure's message.
+   * @returns a new `Failure` with no cause, `public` false.
+   */
+  static internal<C>(code: C, message: string): Failure<C>;
+  /**
+   * A failure whose code and message a caller may be shown. Capability: none.
+   *
+   * @param code the failure's code.
+   * @param message the failure's message.
+   * @returns a new `Failure` with no cause, `public` true.
+   */
+  static public<C>(code: C, message: string): Failure<C>;
+  /**
+   * A failure that wraps `cause`. A string or a string enum cause becomes a
+   * `new Error` link whose message is its text. Capability: none.
+   *
+   * @param cause the error the new head wraps: an `Error`, a class that
+   * implements it, a `Failure`, a `string` or a string enum member.
+   * @param code the new head's code.
+   * @param message the new head's message.
+   * @returns a new `Failure` whose cause is `cause`, `public` false.
+   */
+  static from<C>(cause: Error | string, code: C, message: string): Failure<C>;
+  /**
+   * A new head over this failure, whose message stays inside the program.
+   * Capability: none.
+   *
+   * @param code the new head's code.
+   * @param message the new head's message.
+   * @returns a new `Failure` whose cause is this one.
+   */
+  wrap<D>(code: D, message: string): Failure<D>;
+  /**
+   * A new head over this failure, whose code and message a caller may be
+   * shown. Capability: none.
+   *
+   * @param code the new head's code.
+   * @param message the new head's message.
+   * @returns a new `Failure` whose cause is this one, `public` true.
+   */
+  wrapPublic<D>(code: D, message: string): Failure<D>;
+}
 
 // ---- Disposable (docs/LANGUAGE.md -> `using a = arena()`) --------------------
 
