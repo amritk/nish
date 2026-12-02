@@ -62,8 +62,10 @@ budget moves.
 **The cursor's encoding check.** `nish-sqlite.c`'s `main_is_utf8` reads the
 file's `BTREE_TEXT_ENCODING` header with `sqlite3BtreeGetMeta` (0, a new file,
 counts as UTF-8) instead of `PRAGMA main.encoding`, which the opt-in compiles
-out and whose answer it pins to UTF-8. So cursors work under the opt-in, and a
-UTF-16 file is still refused in both builds (round 1 review).
+out and whose answer it pins to UTF-8. So cursors work under the opt-in. The
+check pins the cursor's refusal of a UTF-16 file in the default build only;
+under the opt-in SQLite's prepare refuses that file first (`SQLITE_CORRUPT`),
+so the cursor's refusal is not reached there (round 1 and 2 reviews).
 
 **Contest rules.** Nothing touches the amalgamation, SQLite's private structs,
 or keeps state across transactions; the change is a compile option SQLite

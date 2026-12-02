@@ -14662,7 +14662,7 @@ int main(void) {
       stdOmit.stderr + (stdOmitRun ? stdOmitRun.stdout.slice(-2000) + stdOmitRun.stderr : "")
     )
     const walkSource = [
-      "function walk(db: Database, buf: u8[], label: string): void {",
+      "const walk = (db: Database, buf: u8[], label: string): void => {",
       '  const cur = db.openCursor("t", "a,b");',
       "  if (!cur.isOk()) {",
       "    console.log(`${label} cursor refused ${cur.error.code}`);",
@@ -14675,7 +14675,7 @@ int main(void) {
       "    console.log(`${label} ${c.rowid()} ${n} ${String.fromBytes(buf, 0, n)}`);",
       '    on = c.next().expect("next");',
       "  }",
-      "}",
+      "};",
     ]
     const optInSource = path.join(sqDir, "omit-utf16.ts")
     fs.writeFileSync(

@@ -329,13 +329,16 @@ $ nish run version.ts
     `sqlite3_value_bytes16` stay) are gone, so a program that declares one
     fails to link;
   - SQLite takes every database file to be UTF-8, so a file stored as UTF-16
-    (one the default build or another tool wrote) cannot be read: a query on
-    it fails with `SQLITE_CORRUPT` (11).
+    (one the default build or another tool wrote) is not read as UTF-16. The
+    case that is tested, a `UTF-16le` file with a table in it, fails a query
+    with `SQLITE_CORRUPT` (11); a `UTF-16be` file is untested, and a UTF-16
+    file with no tables yet is not refused at all.
 
   Statements and `nish/sqlite`'s cursors answer as they do without it. What
   it saves is small: about 3 KB of a linked program's code (3,344 bytes of
-  `.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`). Any change
-  in time is within `bench/sqlite`'s noise. Use it for a program that
+  `.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`), and it can
+  cost time: in `bench/sqlite` one workload, `insert`, ran 6.3% slower with
+  it, more than the bench's noise. Use it for a program that
   creates its own databases and declares no `*16` function.
 - **`--profile napi` links it with hidden visibility.** The addon uses SQLite
   but does not export its functions to Node or to other addons.

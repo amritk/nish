@@ -129,10 +129,13 @@ declared column list that differs from the schema's, and a database whose
 encoding is not UTF-8. The encoding is the file's own text-encoding header
 (`BTREE_TEXT_ENCODING`, read with `sqlite3BtreeGetMeta`; 0, a file with
 nothing written yet, counts as UTF-8), not `PRAGMA main.encoding`, so the check
-reads the same under `SQLITE_OMIT_UTF16`: "sqlite-link: a UTF-16 file the
-default build wrote reads as UTF-8 there with its cursor refused
-(SQLITE_SCHEMA), and answers SQLITE_CORRUPT to a prepare under
--DSQLITE_OMIT_UTF16" fails when the refusal is removed.
+no longer depends on a pragma `SQLITE_OMIT_UTF16` compiles out. In the default
+build, "sqlite-link: a UTF-16 file the default build wrote reads as UTF-8
+there with its cursor refused (SQLITE_SCHEMA), and answers SQLITE_CORRUPT to a
+prepare under -DSQLITE_OMIT_UTF16" fails when the refusal is removed. Under
+the opt-in that check never reaches this refusal: SQLite's own prepare refuses
+the file first (`SQLITE_CORRUPT`), so no check pins the cursor's encoding
+refusal there.
 
 A connection keeps up to eight shapes the check passed (name, declared
 columns, root page, alias, the index's `KeyInfo`), each with the schema
@@ -457,7 +460,9 @@ when the option becomes a default. Under the opt-in:
   wrote reads as UTF-8 there with its cursor refused (SQLITE_SCHEMA), and
   answers SQLITE_CORRUPT to a prepare under -DSQLITE_OMIT_UTF16". That check
   covers one file, one table and one row written as `UTF-16le`; a `UTF-16be`
-  file and a UTF-16 file whose schema happens to parse are untested.
+  file and a UTF-16 file whose schema happens to parse are untested, and a
+  UTF-16 file with no schema yet is not refused at all, as there is no
+  schema text to misread.
 
 Statements and cursors answer as the default does: "sqlite-link: under
 NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected
@@ -469,11 +474,26 @@ kept) and in a write transaction (none is kept). That
 check fails when the cursor's encoding check asks `PRAGMA main.encoding`,
 which the opt-in compiles out. It saves 3,344 bytes of `.text` (0.3%) in
 `tests/link/std_sqlite` linked under `speed` and 2,192 (0.4%) under `size`.
-Its effect on time is within the run's noise: over five interleaved
-`bench/sqlite` runs of each build, the SQL workloads' medians moved between
-−1.7% and +6.3% (the opt-in higher in 9 of 12), and the bench's
-byte-identical copy of the nish program moved as much as the program itself
-(+1.5% against +6.3% on `insert`, +4.9% against +0.2% on `lookup`).
+It costs time on `insert`. Over five interleaved runs of
+`node bench/sqlite/run.mjs --no-rust --only lookup,feed,insert,insert-txn`
+for each build (the opt-in with `NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16`),
+the median of the five per-run medians, default against opt-in, in ns per call:
+
+| workload | nish | nish copy | C | noise band, median of five |
+| --- | --- | --- | --- | --- |
+| `lookup` | 5,845 → 5,858 (+0.2%) | 5,633 → 5,908 (+4.9%) | 5,799 → 5,769 (−0.5%) | 3.7% / 0.8% |
+| `feed` | 18,074 → 18,786 (+3.9%) | 18,214 → 18,601 (+2.1%) | 17,188 → 17,696 (+3.0%) | 1.8% / 2.6% |
+| `insert` | 16,683 → 17,738 (+6.3%) | 17,396 → 17,654 (+1.5%) | 17,186 → 17,382 (+1.1%) | 3.8% / 3.4% |
+| `insert-txn` | 5,206 → 5,343 (+2.6%) | 5,240 → 5,238 (0.0%) | 5,286 → 5,194 (−1.7%) | 2.6% / 3.1% |
+
+The noise band is the bench's own (the program against its byte-identical
+copy), default / opt-in; one run's median band reached 13.1% and one run's
+minimum band 13.8%. The nish
+program's `insert` rose 6.3%, outside that band, and its five runs under each
+build do not overlap (15,493–16,954 ns against 16,996–17,955 ns), so it is a
+measured cost of the opt-in on the machine that ran it; `feed`'s +3.9% is
+also outside its band. The copy, which links the same build, rose only 1.5%
+on `insert`, so the size of that cost is not settled by this run.
 
 `SQLITE_MAX_EXPR_DEPTH=0` removes the limit, so a deeply enough nested
 expression recurses until the stack overflows and the process dies. Only SQL
@@ -532,7 +552,7 @@ In `tests/run.js`, section `sqlite-link`:
 - "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 fails to link"
   — the opt-in removes the UTF-16 functions it says it removes.
 - "sqlite-link: a UTF-16 file the default build wrote reads as UTF-8 there with its cursor refused (SQLITE_SCHEMA), and answers SQLITE_CORRUPT to a prepare under -DSQLITE_OMIT_UTF16"
-  — the cursor refuses a UTF-16 file in both builds, from the file's header.
+  — the cursor refuses a UTF-16 file in the default build, from the file's header; under the opt-in SQLite's prepare refuses it first.
 - "sqlite-link: a program that does not call SQLite compiles no C, adds no entry and links no SQLite symbol"
   — a program that never names SQLite carries none of its code.
 - "sqlite-link: a string constant that names `@sqlite3_open` does not link SQLite"
