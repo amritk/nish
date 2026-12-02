@@ -38,6 +38,8 @@ class Cursor {
   last(): Result<boolean, i32>
   next(): Result<boolean, i32>        // Ok(false) past the end
   previous(): Result<boolean, i32>    // Ok(false) before the start
+  nextRowid(): Result<i64, i32>       // next, then rowid: Err(SQLITE_DONE) past the end
+  previousRowid(): Result<i64, i32>   // previous, then rowid: Err(SQLITE_DONE) before the start
   seekRowid(rowid: i64): Result<boolean, i32>   // table cursor: Ok(true) when the row exists
   keyReset(): Result<void, i32>       // index cursor: start a new key prefix
   keyI64(v: i64): Result<void, i32>   // append an integer to the prefix
@@ -74,6 +76,13 @@ class RowRecord {                     // a record `record` copied, decoded
   and then `rowid`.
 - `rowid()` answers the current row's rowid: the key of a table cursor, the last
   field of an index record. It answers 0 when the cursor has no row.
+- `nextRowid()` and `previousRowid()` make the step `next()` and `previous()`
+  make and answer the new row's `rowid()`, in one adapter call where the pair
+  is two: `Ok(rowid)` on a row, `Err(SQLITE_DONE)` past the end, and
+  otherwise the code the step answers (`SQLITE_MISUSE` for a cursor with no
+  row or a closed one). The row's columns then read as after `next()`. How
+  the answer crosses the FFI is under
+  [What the adapter calls](#what-the-adapter-calls).
 - `columnType(n)` answers what the record stores (`SQLITE_INTEGER`,
   `SQLITE_FLOAT`, `SQLITE_TEXT`, `SQLITE_BLOB`, `SQLITE_NULL`), or `Err` with
   the code of why the column cannot be read. `columnI64(n)` answers the value as
@@ -421,6 +430,28 @@ row, it reads the header once and each chosen column with `field_value`.
 `sqlite3BtreePayloadFetch` or `sqlite3BtreePayload` and decodes nothing.
 `selectRow` calls no adapter function.
 
+`nextRowid` and `previousRowid` (`nishsqlite_cursor_next_rowid` and
+`nishsqlite_cursor_previous_rowid`) call what `next` and `previous` call, and
+on a row what `rowid` calls, under one take of the mutex. A rowid is any
+`i64`, so the one `i64` they answer cannot also carry the status: on a step
+that lands on no row they answer `INT64_MIN`, and keep the step's status
+(`SQLITE_ROW`, `SQLITE_DONE` or the failing code) in the cursor's
+`step_rc`. Only when the answer is `INT64_MIN` does `std/sqlite.ts` make a
+second call, `nishsqlite_cursor_step_status`, which reads that kept slot
+(`SQLITE_MISUSE` for a closed cursor), so a row whose rowid really is -2^63
+answers `Ok` and every other row costs one call. The status does not ride
+in a `Result<i64, i32>` across the FFI, which is a heap value in Nish. The slot
+is the cursor's own, written by every `nextRowid` or `previousRowid`, so it
+holds nothing across a close or an `endRead`; the two calls are made back to
+back in `std/sqlite.ts`, with no other call on the cursor between them.
+
+The step and the status read are two calls, and each takes and releases the
+mutex on its own, so the pair is not one locked section. Under `--threads`
+that leaves no window another thread can use: the cursor table is the
+thread's own (above), so a handle carried to another thread names that
+thread's cursor or answers `MISUSE`, and no other thread's call can write
+this cursor's `step_rc` between the two.
+
 What it writes, all of it: its own allocations, and the caller's buffers a
 `readRow` passes; in the `KeyInfo` it allocated,
 `aSortFlags` (the per-column `DESC` flags `sqlite3KeyInfoAlloc` leaves zero,
@@ -587,6 +618,99 @@ is Nish against C within one run. That gap moved by −4.9, +5.4, +7.8 and −9.
 points, in both directions, and on lookup, insert and insert-txn by more than
 either run's band. The check finds no consistent slowdown of the VDBE path; it does not
 bound a change smaller than the run-to-run spread.
+
+## Reading consecutive rows
+
+There are four ways to read a run of rows by rowid: step and read
+(`next` then `rowid`, or `previous` then `rowid`), step and read in one call
+(`nextRowid`, `previousRowid`), seek each rowid in ascending order, and seek
+each rowid in descending order.
+
+Where the rowids are dense, an ascending seek costs no more than a step,
+because of a fast path in `sqlite3BtreeTableMoveto`, which `seekRowid`
+reaches through `nishsqlite_cursor_seek_rowid`. When the cursor is valid and
+its cached key is current (`BTCF_ValidNKey`):
+
+- a seek to the key it is on returns at once;
+- a seek past the last row returns at once (`BTCF_AtLast`), when the cached
+  key is also below the target;
+- a seek to the cached key plus one calls `sqlite3BtreeNext` and returns if
+  the row it lands on has that key.
+
+If a rowid is missing, so the target is a gap, the `Next` it took is wasted
+and it then does the full search from the root. `BTCF_ValidNKey` is set only
+by a seek that hits its key exactly on a leaf or by reading the cell's info,
+so a seek that misses leaves it clear and the next seek is a full descent
+too. A seek to the cached key minus one steps back with
+`sqlite3BtreePrevious` and returns if the row it lands on has that key (the
+adapter's own step, "What a read fetches"); a gap there wastes the step and
+then searches from the root, as an ascending one does.
+
+`bench/sqlite/run.mjs` (the `walk-*` workloads, `bench/README.md`) times all
+six forms on the dense rowids of `posts`. Each walk reads the same rows and
+prints the same checksum. A walk of 20 rows includes its one opening seek; a
+walk of 5000 rows (`-wide`) spreads that seek out. The table gives the median
+ns per row over 12 rounds, for the build and its byte-identical copy, then
+the `--threads` build (SQLite `THREADSAFE=2`, where each cursor call takes
+the connection mutex). Both tables were measured with
+`node bench/sqlite/run.mjs` on a 4-core cloud container, with the bench code
+of the squash commit that added this section to `main`. The first ran before
+the adapter's step back for a descending seek was merged in:
+
+| Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| `next` + `rowid` | 149.9 | 151.7 | 143.2 | 67.2 | 67.7 | 67.3 |
+| `nextRowid` | 134.5 | 134.0 | 139.0 | 63.0 | 62.6 | 67.0 |
+| `previous` + `rowid` | 143.9 | 127.0 | 132.9 | 61.1 | 61.4 | 65.1 |
+| `previousRowid` | 132.6 | 141.3 | 132.7 | 63.4 | 64.4 | 67.1 |
+| seek, ascending | 130.1 | 123.5 | 140.3 | 64.2 | 64.7 | 66.8 |
+| seek, descending | 264.4 | 256.2 | 261.6 | 176.8 | 176.1 | 179.9 |
+
+The second ran with the step back in (`--only` the twelve `walk-*`
+workloads):
+
+| Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| `next` + `rowid` | 129.7 | 134.3 | 143.5 | 65.6 | 64.6 | 66.3 |
+| `nextRowid` | 143.7 | 132.0 | 131.9 | 63.0 | 63.5 | 65.3 |
+| `previous` + `rowid` | 131.3 | 129.9 | 130.7 | 63.1 | 64.7 | 67.9 |
+| `previousRowid` | 127.5 | 130.9 | 125.9 | 61.9 | 62.9 | 64.9 |
+| seek, ascending | 137.1 | 133.4 | 127.3 | 68.7 | 64.3 | 65.2 |
+| seek, descending | 132.6 | 131.7 | 138.0 | 64.0 | 61.2 | 65.7 |
+
+What the tables show:
+
+- **A descending seek cost about 2.8 times a step without the step back**
+  at 5000 rows (176.8 against 63.0) and about twice at 20 rows. With it, it
+  costs what a step does: 64.0 and 61.2 against `previousRowid`'s 61.9 and
+  62.9 at 5000 rows, 132.6 and 131.7 against 127.5 and 130.9 at 20.
+- **`nextRowid` is faster than `next` + `rowid` at 5000 rows in the default
+  build:** 6% in the first run (63.0 against 67.2, copies 62.6 against
+  67.7) and 4% in the second (63.0 against 65.6, copies 63.5 against 64.6),
+  outside the noise bands (build against copy: 0.6% and 0.8% for
+  `nextRowid`, 0.7% and 1.5% for `next` + `rowid`). At 20 rows the first run
+  measured 10% (134.5 against 149.9, copies 134.0 against 151.7); the second
+  did not reproduce it (143.7 and 132.0 against 129.7 and 134.3), nor did a
+  rerun of those two walks (133.6 and 131.9 against 131.6 and 132.9), so no
+  gain is claimed at 20 rows. In the `--threads` build the difference is
+  inside the rows' per-row IQRs in both runs, so no gain is claimed there.
+- **`previousRowid` shows no gain over `previous` + `rowid`.** In the first
+  run the copies cross at 20 rows (143.9 and 127.0 against 132.6 and 141.3)
+  and it measured 4 to 5% slower at 5000 (63.4 and 64.4 against 61.1 and
+  61.4); in the second it measured 2% faster at 5000 (61.9 and 62.9 against
+  63.1 and 64.7), inside the second's noise band for `previous` (2.5%).
+- **An ascending seek and `nextRowid` cost the same within each run's
+  spread:** 130.1 and 123.5 against 134.5 and 134.0 at 20 rows, 64.2 and
+  64.7 against 63.0 and 62.6 at 5000, in the first run.
+
+The rule: read forward, either with `nextRowid` or with ascending
+`seekRowid`. They cost the same where the rowids are dense. Where the rowids
+have gaps, each missing rowid costs the ascending seek a wasted step and a
+full search (read from the code; the bench has no gaps), so walk with
+`nextRowid`. Read backwards the same way: `previousRowid` and a descending
+`seekRowid` cost the same where the rowids are dense, and each missing rowid
+costs the descending seek a wasted step back and a full search, so where the
+rowids have gaps walk with `previous` or `previousRowid`.
 
 ## Out of scope
 

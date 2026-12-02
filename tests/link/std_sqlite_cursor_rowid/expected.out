@@ -1,0 +1,39 @@
+PASS  the pages are 1024 bytes
+PASS  the short records' payload alone is more than three pages' bytes
+PASS  the least rowid is -2^63
+PASS  1125 rows
+PASS  beginRead
+PASS  nextRowid with no row is MISUSE
+PASS  previousRowid with no row is MISUSE
+PASS  close the fresh cursor
+PASS  table, forward: the end is Err(SQLITE_DONE)
+PASS  table, forward: a step past the end is MISUSE
+PASS  table, forward: next's own step past the end is MISUSE
+PASS  table, forward: every row
+PASS  table, backward: the end is Err(SQLITE_DONE)
+PASS  table, backward: a step past the end is MISUSE
+PASS  table, backward: next's own step past the end is MISUSE
+PASS  table, backward: every row
+PASS  table, backward: -2^63 is a row, through the step's status
+PASS  index, forward: the end is Err(SQLITE_DONE)
+PASS  index, forward: a step past the end is MISUSE
+PASS  index, forward: next's own step past the end is MISUSE
+PASS  index, forward: every entry
+PASS  index, forward: -2^63 is an entry, through the step's status
+PASS  index, backward: the end is Err(SQLITE_DONE)
+PASS  index, backward: a step past the end is MISUSE
+PASS  index, backward: next's own step past the end is MISUSE
+PASS  index, backward: every entry
+PASS  index, backward: -2^63 is an entry, through the step's status
+PASS  seekRowid(699)
+PASS  nextRowid after 699 is 801
+PASS  previousRowid from 801 is 699
+PASS  close
+PASS  nextRowid on a closed cursor is MISUSE
+PASS  previousRowid on a closed cursor is MISUSE
+PASS  first
+PASS  endRead
+PASS  nextRowid after endRead is MISUSE
+PASS  previousRowid after endRead is MISUSE
+PASS  close
+std/sqlite Cursor.nextRowid and previousRowid: 38 passed, 0 failed, 0 skipped
