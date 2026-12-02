@@ -34,21 +34,24 @@ const hexOrNull = (bytes: u8[] | null): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -56,12 +59,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -100,7 +104,9 @@ const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   }
   const out: u8[] = [];
   for (let i: i32 = lo; i < hi; i += 1) {
-    out.push(b[i]);
+    if (i >= 0 && i < b.length) {
+      out.push(b[i]);
+    }
   }
   return out;
 };
@@ -117,14 +123,18 @@ const fillBytes = (v: i32, n: i32): u8[] => {
 /** A copy of `b` with bit `bit` (mod 8 * length) inverted. */
 const flipBit = (b: u8[], bit: i32): u8[] => {
   const out: u8[] = sliceBytes(b, 0, toI32(b.length));
-  const bits: i32 = toI32(b.length) * 8;
-  if (bits === 0) {
+  const n: i32 = toI32(b.length);
+  if (n <= 0 || n > 268435455) {
     return out;
   }
-  const at: i32 = ((bit % bits) + bits) % bits;
+  const bits: i32 = n * 8;
+  const r: i32 = bit % bits;
+  const at: i32 = r < 0 ? r + bits : r;
   const byte: i32 = at >> 3;
   const mask: i32 = 1 << (at & 7);
-  out[byte] = toU8(toI32(out[byte]) ^ mask);
+  if (byte >= 0 && byte < out.length) {
+    out[byte] = toU8(toI32(out[byte]) ^ mask);
+  }
   return out;
 };
 
@@ -145,7 +155,9 @@ const intBytes = (n: u64, w: i32, be: boolean): u8[] => {
   const out: u8[] = [];
   for (let i: i32 = 0; i < w; i += 1) {
     const k: i32 = be ? w - 1 - i : i;
-    out.push(toU8(n >> toU64(k * 8)));
+    if (k >= 0 && k < 8) {
+      out.push(toU8(n >> toU64(k * 8)));
+    }
   }
   return out;
 };
@@ -595,10 +607,13 @@ const clause_P_BLOCK_64 = (t: Suite): boolean => {
     "477a439dd2a893b7b78e94dd",
   ];
   const table_counter: i32[] = [2147483638, 478365302, 2147483641, 0, 1, 2147483646, 2147483647, 15, 955787171, 213557202, 3, 517420565, 2008112214, 1908914171, 1116018020, 2147483641, 1755553826, 149223741, 1553430801, 785197264, 1477193155, 211610770, 2093046848, 1430156099, 217017523, 13, 990833880, 1, 1205261554, 2147483638, 1271938664];
-  for (let i: i32 = 0; i < 31; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_counter: i32 = table_counter[i];
+  for (let i: i32 = 0; i < 31 && i < table_key.length && i < table_nonce.length && i < table_counter.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_counter: i32 = table_counter[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_counter: i32 = r_counter;
     const u: Unwrap = new Unwrap();
     const holds: boolean = (toI32(u.get(chacha20Block(v_key, toU32(v_counter), v_nonce)).length) === 64);
     if (u.sawNull || !holds) {
@@ -701,11 +716,15 @@ const clause_P_KEYSTREAM = (t: Suite): boolean => {
   ];
   const table_counter: i32[] = [53026, 99992, 99985, 0, 1, 99999, 100000, 2, 65899, 0, 89917, 72771, 48717, 99999, 82161, 99999, 100000, 87705, 12, 10, 4, 8, 4, 99996, 51806, 2, 99985, 10, 72106, 1, 49392, 28235, 100000, 91012, 71072];
   const table_n: i32[] = [54, 68, 110, 40, 57, 73, 126, 0, 1, 127, 128, 16, 127, 120, 17, 124, 63, 61, 0, 126, 43, 123, 112, 0, 12, 112, 27, 7, 7, 116, 125, 4, 113, 119, 45];
-  for (let i: i32 = 0; i < 35; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_counter: i32 = table_counter[i];
-    const v_n: i32 = table_n[i];
+  for (let i: i32 = 0; i < 35 && i < table_key.length && i < table_nonce.length && i < table_counter.length && i < table_n.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_counter: i32 = table_counter[i];
+    const r_n: i32 = table_n[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_counter: i32 = r_counter;
+    const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(u.get(chacha20(v_key, toU32(v_counter), v_nonce, fillBytes(0, v_n))), sliceBytes(concatBytes(u.get(chacha20Block(v_key, toU32(v_counter), v_nonce)), u.get(chacha20Block(v_key, toU32(wrappingAdd(v_counter, 1)), v_nonce))), 0, v_n));
     if (u.sawNull || !holds) {
@@ -844,11 +863,15 @@ const clause_P_XOR_INVOLUTION = (t: Suite): boolean => {
     "26630cbf59439cb22ffcceed8312dea55761c5ad16c5307155af38cecb246af7252dfb6eca6f6f7720d674e35cccedc041f3c3ef553981eced9e5031e2f1aa4ba23dc532178bab92cb193d8295260f4ed2973ed2b46ddc155f1e7164d8415ba0315969e70a8788376bfb2372ae6662c6a0974c9a90e4ce7b5f6a9f36295bae88a44b770bd09dd33c50a6f354615158d8c1ac7f6faeb3546a8fa1f86080e85579f353227021f721052eb3ab76bf53821e394012484308a5f40218e259e618f2a8e67271af4d78b4cad06cdd57c4708d7f95707d794d899b64dc449471ed9d761d2a959fdaa4539da33a6692fa86769a3118906ac56d024c909890f8d865eab30ff6fd7b726534737df54be5ef005bd82106028ef6c358a8f119570bc10e18bbffa48946e09f0fa3286a0c12",
     "887923bbf3a6d1b366c220e6",
   ];
-  for (let i: i32 = 0; i < 35; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_counter: i32 = table_counter[i];
-    const v_pt: u8[] = unhex(table_pt[i]);
+  for (let i: i32 = 0; i < 35 && i < table_key.length && i < table_nonce.length && i < table_counter.length && i < table_pt.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_counter: i32 = table_counter[i];
+    const r_pt: string = table_pt[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_counter: i32 = r_counter;
+    const v_pt: u8[] = unhex(r_pt);
     const u: Unwrap = new Unwrap();
     const holds: boolean = ((toI32(u.get(chacha20(v_key, toU32(v_counter), v_nonce, v_pt)).length) === toI32(v_pt.length)) && bytesEq(u.get(chacha20(v_key, toU32(v_counter), v_nonce, u.get(chacha20(v_key, toU32(v_counter), v_nonce, v_pt)))), v_pt));
     if (u.sawNull || !holds) {
@@ -934,9 +957,11 @@ const clause_P_POLY_16 = (t: Suite): boolean => {
     "8747c21ec4f817538f2bf4321d",
     "2cf14f1c0a207add588385b3d39c02a0b443ea8b1bffde35a306d790821ecf3f3f669aacdc66c72803e5167af95e1864a107a644e4519ce608273b6355cbb1bb0f96d45e2b523879fca8",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_otk: u8[] = unhex(table_otk[i]);
-    const v_msg: u8[] = unhex(table_msg[i]);
+  for (let i: i32 = 0; i < 30 && i < table_otk.length && i < table_msg.length; i += 1) {
+    const r_otk: string = table_otk[i];
+    const r_msg: string = table_msg[i];
+    const v_otk: u8[] = unhex(r_otk);
+    const v_msg: u8[] = unhex(r_msg);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (toI32(u.get(poly1305(v_otk, v_msg)).length) === 16);
     if (u.sawNull || !holds) {
@@ -1016,9 +1041,11 @@ const clause_P_KEYGEN_IS_BLOCK0 = (t: Suite): boolean => {
     "e21e2b0129fbcdb963420d09",
     "1c477d3de264886c6bd42443",
   ];
-  for (let i: i32 = 0; i < 27; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
+  for (let i: i32 = 0; i < 27 && i < table_key.length && i < table_nonce.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(poly1305KeyGen(v_key, v_nonce), sliceBytes(u.get(chacha20Block(v_key, toU32(0), v_nonce)), 0, 32));
     if (u.sawNull || !holds) {
@@ -1192,11 +1219,15 @@ const clause_P_SEAL_SHAPE = (t: Suite): boolean => {
     "c7edb9e8a318eb36083255d454d40425f1fc076f74f4a579071e74eab75ff1d25149d583781afb3cc740f77a56fa2a1c8b3d94eba1e0cd69ccca50bcb1fc3fc00065f6089784493c0f0526efa86a718ecef0b0a02544fdba717f8bd096f4d2e80a31bcc1edb962c6793ce1f76e69e87461d399cfc242b325426f97c1db262229207847b5eb992a95b46f6cebfdae5a6a42761b75e43acedc92a67847038ce5ab324e1c266af2c0a8b4172566cc3afb6df0e9650c2a29757850d80a120e6c9ec3a63ede7aa88544c71f9cdef241184720b4616e30330dd4467bc9b3f4437dd044b26d5f604d21dd6da89ef65052cfe9e9a1905b5c67dc4379040268f60a39bdae503ff2596dfc23baf9ff6fa9ea920d022aed38a51f142d18393ba4d6461feba43d2b10f14486b710fb6ae8d2",
     "",
   ];
-  for (let i: i32 = 0; i < 35; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_aad: u8[] = unhex(table_aad[i]);
-    const v_pt: u8[] = unhex(table_pt[i]);
+  for (let i: i32 = 0; i < 35 && i < table_key.length && i < table_nonce.length && i < table_aad.length && i < table_pt.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_aad: string = table_aad[i];
+    const r_pt: string = table_pt[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_aad: u8[] = unhex(r_aad);
+    const v_pt: u8[] = unhex(r_pt);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (toI32(u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_pt)).length) === wrappingAdd(toI32(v_pt.length), 16));
     if (u.sawNull || !holds) {
@@ -1367,11 +1398,15 @@ const clause_P_CT_IS_CHACHA20 = (t: Suite): boolean => {
     "1aa5e8a51b9b7dfbb4004a2b2faa047e5dc3b1bcf1a29cde0f3ac6689095775eeb60c49dffb753efd042615064902c344818dda7ae2f20d69f8a6c907bfb2aa2242e3c077a26536e7d4d347fe022f9303183ce6a256dac03efe1bbfc4cb09200e97bbb2d205f5d36245d258c6eec9882b23404cd54f507a79f139f316a23e4f55ab16722412615f654a30b0d0312bd740f5cdf46d111d269c4eb2375d4c6b751aed5ae27d67df186d5e5efeb80c9e31895f8fabcf60cb02b2f75ea6fbaf2c5edc962e4c0d5107e29ca3a35341fba974de0fb98b818",
     "10453d5cbc0de9651ea98b74b30b81e97e3e898c59c49d59b7ac731d793e2f48b178572a66bc30eeb90baac0fac684b049203b12708b28cdcd0f45b46173e5fb8f8ea84c1c7a93e4ebb7764dc49f7e4bfc953eb352dcec44df1af44bf83bd97b1a3f225b84889aaf404a0e5ee27a852f83e785aec87f9919b4851264c56fb9b550d34820e962d0cad07623f97d07dca0ff97f1361158552809045b263ce145e71c31f54d7c45a654c479e68813e190ef1f69e913fae69017dc5b891bc613a7981bd9728da943bfa5bf2998c4fcbecf3c16d93fe565fbe10602152750a4aec335a161d9bcfb71df3deee673e247b6ce4b3096328975c7e7c41f30a84b21cd393d4131dc74c5fc616c1f6d90ced46b2c77b41f34",
   ];
-  for (let i: i32 = 0; i < 35; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_aad: u8[] = unhex(table_aad[i]);
-    const v_pt: u8[] = unhex(table_pt[i]);
+  for (let i: i32 = 0; i < 35 && i < table_key.length && i < table_nonce.length && i < table_aad.length && i < table_pt.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_aad: string = table_aad[i];
+    const r_pt: string = table_pt[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_aad: u8[] = unhex(r_aad);
+    const v_pt: u8[] = unhex(r_pt);
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(sliceBytes(u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_pt)), 0, toI32(v_pt.length)), u.get(chacha20(v_key, toU32(1), v_nonce, v_pt)));
     if (u.sawNull || !holds) {
@@ -1550,11 +1585,15 @@ const clause_P_TAG_IS_POLY1305 = (t: Suite): boolean => {
     "44fd63a7c537d0fee67921ab6c2e7e5475fec49c2db0caaf0f0589815942ec276d9fe90510d7ac4703bf9b71c5511d56e16a971aa6d764470dd96a936ef84cf6e2ac084aee76e817737ce67b89aa030634935c937b1e002d0a1aa9db0f6ec26321b7ebf444e2a005439b913b9287e48946f5b1e4d01c6a75335a424a9135d1ce9e73ccf10f9b57f8109f5a63a08281278577e1cea55d5d41c5bb4ed48f1885259f9507083c890eb6a2ca6a074c2ce34f582eb1857a540f735120b57174d397c31e2113e102b217bc03f0611b44e9d9b460b69e7405dd6bb65984aecb29f29e482e888ad72bf88985ef746c2faccc531e1ca862352af17be5b69ed33b72c31bf56da76520a3dd04061c56eb66d84d0e0d9cf6b2e5e61fe7e259e488500fd267",
     "c02d239a2378b1b8c7e345c192acc9ff",
   ];
-  for (let i: i32 = 0; i < 35; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_aad: u8[] = unhex(table_aad[i]);
-    const v_pt: u8[] = unhex(table_pt[i]);
+  for (let i: i32 = 0; i < 35 && i < table_key.length && i < table_nonce.length && i < table_aad.length && i < table_pt.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_aad: string = table_aad[i];
+    const r_pt: string = table_pt[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_aad: u8[] = unhex(r_aad);
+    const v_pt: u8[] = unhex(r_pt);
     const u: Unwrap = new Unwrap();
     const v_sealed: u8[] = u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_pt));
     const v_ct: u8[] = sliceBytes(v_sealed, 0, toI32(v_pt.length));
@@ -1727,11 +1766,15 @@ const clause_P_ROUNDTRIP = (t: Suite): boolean => {
     "53cf3bf3dfca4aefb765cfc60ec8945062f9bc83269bd25dee90b8e68554b8154e17d211a389cc8f02be0062979b6ef4922c9df61eb06c1270e3fca56b850d95e4026a740a7a1e17bd20",
     "bed1e0c8a1d07234a5c55ad4e9982efa450dc5ba6cdd74eb7a012775ce7cee547eb93d80fc75bb7f6d957ee0da31c6e0419f8c59f7e11c6ec3f778da386d781fe900630c89e5748d1970d6a93f44e86355d6e7f878cc3ffee3141da6066c92870a3e57df3d5ce9a33a0f2785962d06783ef60543a41d788dc716efba4c8796c0c43c46377c1b035917d5acf7789b27c5b6aeff61328eb7530af496ac9077bd8197ed2dc428",
   ];
-  for (let i: i32 = 0; i < 35; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_aad: u8[] = unhex(table_aad[i]);
-    const v_pt: u8[] = unhex(table_pt[i]);
+  for (let i: i32 = 0; i < 35 && i < table_key.length && i < table_nonce.length && i < table_aad.length && i < table_pt.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_aad: string = table_aad[i];
+    const r_pt: string = table_pt[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_aad: u8[] = unhex(r_aad);
+    const v_pt: u8[] = unhex(r_pt);
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(chacha20Poly1305Open(v_key, v_nonce, v_aad, u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_pt))), v_pt);
     if (u.sawNull || !holds) {
@@ -1922,12 +1965,17 @@ const clause_P_TAMPER_SEALED = (t: Suite): boolean => {
     "dc123093ab0dc4257898714bd3a6db2beb25336ac7df0ebf57781ca6f051df77710bdc50c4dc52e5558a015d626380f988be66db18b4c82bf059f637226be28790a46725eb",
   ];
   const table_bit: i32[] = [0, 127, 569, 127, 277, 179, 321, 14, 127, 135, 44, 115, 0, 1, 926, 927, 236, 624, 176, 5, 15, 10, 9, 12, 16, 6, 4, 4, 11, 249, 1, 15, 304, 13, 191, 0, 15, 12, 263, 52];
-  for (let i: i32 = 0; i < 40; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_aad: u8[] = unhex(table_aad[i]);
-    const v_pt: u8[] = unhex(table_pt[i]);
-    const v_bit: i32 = table_bit[i];
+  for (let i: i32 = 0; i < 40 && i < table_key.length && i < table_nonce.length && i < table_aad.length && i < table_pt.length && i < table_bit.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_aad: string = table_aad[i];
+    const r_pt: string = table_pt[i];
+    const r_bit: i32 = table_bit[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_aad: u8[] = unhex(r_aad);
+    const v_pt: u8[] = unhex(r_pt);
+    const v_bit: i32 = r_bit;
     const u: Unwrap = new Unwrap();
     const holds: boolean = isNullBytes(chacha20Poly1305Open(v_key, v_nonce, v_aad, flipBit(u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_pt)), v_bit)));
     if (u.sawNull || !holds) {
@@ -2118,12 +2166,17 @@ const clause_P_TAMPER_AAD = (t: Suite): boolean => {
     "320dd8e4b15c271247489459c5c87a10305433f6e7d2d731991006917593df14abf27da6873312bf907d583a1f60699390986a0e96c54c4a3b2b25021d7808cb6d561889d8270257a5c84665e972416c86c20314a4d476",
   ];
   const table_bit: i32[] = [120, 7, 173, 31, 7, 15, 201, 2, 6, 6, 319, 10, 0, 1, 318, 319, 11, 203, 16, 7, 6, 128, 14, 4, 163, 8, 77, 197, 2, 6, 15, 60, 13, 9, 3, 3, 6, 16, 190, 41];
-  for (let i: i32 = 0; i < 40; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_aad: u8[] = unhex(table_aad[i]);
-    const v_pt: u8[] = unhex(table_pt[i]);
-    const v_bit: i32 = table_bit[i];
+  for (let i: i32 = 0; i < 40 && i < table_key.length && i < table_nonce.length && i < table_aad.length && i < table_pt.length && i < table_bit.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_aad: string = table_aad[i];
+    const r_pt: string = table_pt[i];
+    const r_bit: i32 = table_bit[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_aad: u8[] = unhex(r_aad);
+    const v_pt: u8[] = unhex(r_pt);
+    const v_bit: i32 = r_bit;
     const u: Unwrap = new Unwrap();
     const holds: boolean = isNullBytes(chacha20Poly1305Open(v_key, v_nonce, flipBit(v_aad, v_bit), u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_pt))));
     if (u.sawNull || !holds) {
@@ -2313,12 +2366,17 @@ const clause_P_NO_TRUNCATION = (t: Suite): boolean => {
     "22356b1254b1f9f43353bad35cdcdde6cf79",
   ];
   const table_cut: i32[] = [15, 9, 15, 8, 15, 4, 13, 8, 3, 9, 4, 1, 2, 15, 16, 12, 2, 15, 1, 5, 8, 6, 5, 16, 10, 9, 15, 15, 15, 1, 5, 10, 11, 11, 14, 16, 3, 10, 8];
-  for (let i: i32 = 0; i < 39; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
-    const v_aad: u8[] = unhex(table_aad[i]);
-    const v_pt: u8[] = unhex(table_pt[i]);
-    const v_cut: i32 = table_cut[i];
+  for (let i: i32 = 0; i < 39 && i < table_key.length && i < table_nonce.length && i < table_aad.length && i < table_pt.length && i < table_cut.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_aad: string = table_aad[i];
+    const r_pt: string = table_pt[i];
+    const r_cut: i32 = table_cut[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_aad: u8[] = unhex(r_aad);
+    const v_pt: u8[] = unhex(r_pt);
+    const v_cut: i32 = r_cut;
     const u: Unwrap = new Unwrap();
     const v_sealed: u8[] = u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_pt));
     const holds: boolean = isNullBytes(chacha20Poly1305Open(v_key, v_nonce, v_aad, sliceBytes(v_sealed, 0, wrappingSub(toI32(v_sealed.length), v_cut))));
@@ -2425,9 +2483,11 @@ const clause_P_SIZES = (t: Suite): boolean => {
     "aac4a1ae77b83a7e43ecd4",
     "ae14f386dc6db6a83f8be8",
   ];
-  for (let i: i32 = 0; i < 39; i += 1) {
-    const v_key: u8[] = unhex(table_key[i]);
-    const v_nonce: u8[] = unhex(table_nonce[i]);
+  for (let i: i32 = 0; i < 39 && i < table_key.length && i < table_nonce.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
     const holds: boolean = (((toI32(v_key.length) === 32) && (toI32(v_nonce.length) === 12)) === !isNullBytes(chacha20Poly1305Seal(v_key, v_nonce, unhex(""), unhex(""))));
     if (!holds) {
       return t.fail("[P-SIZES] a key other than 32 octets or a nonce other than 12 is refused (R-K-LEN, R-N-LEN)", `sample ${i + 1} of 39 (len(key) = ${toI32(v_key.length)}, len(nonce) = ${toI32(v_nonce.length)}): the assertion is false`);
@@ -2485,7 +2545,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_NO_TRUNCATION(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SIZES(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

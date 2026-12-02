@@ -64,7 +64,7 @@ Out of scope: hmacSha384Verify, an API RFC 4231 does not specify, since it defin
 
 Out of scope: hmacSha512Verify, an API RFC 4231 does not specify, since it defines the tag and not how one is checked; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify, and the compare is timingSafeEqual, whose loop tests/cases/ct_asm_k1_ct.ts holds to no branch on the data after clang -O2 (docs/security/ct-verification.md, and docs/security/crypto-k1.md K1-8)
 
-Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made"); its message is a (data, off, len) `/* window */`, but its first parameter is the class HmacKey, which vector 0.6.0 refuses in a ts-interface block ("`HmacKey` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and its tag is a (tag, tagAt) pair read in place, which neither a window nor an `/* out CAP */` write declares
+Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made"); its message is a (data, off, len) `/* window */`, but its first parameter is the class HmacKey, which vector 0.7.0 refuses in a ts-interface block ("`HmacKey` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and its tag is a (tag, tagAt) pair read in place, which neither a window nor an `/* out CAP */` write declares
 
 Out of scope: pbkdf2HmacSha256, PBKDF2 (RFC 8018), which uses HMAC-SHA-256 as its PRF but is a different function, with its own vectors and none in RFC 4231
 
@@ -80,7 +80,7 @@ Out of scope: HmacSha384Scratch, a stateful, reusable form of the same functions
 
 Out of scope: HmacKey, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)
 
-Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt; its message is a `/* window */` and its (out, at) an `/* out CAP */` write, but its first parameter is the class HmacKey, which vector 0.6.0 refuses in a ts-interface block (as for hmacKeyedVerify), and it answers a boolean (false on a wiped key or a window outside its array) where an `/* out CAP */` write returns the end offset
+Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt; its message is a `/* window */` and its (out, at) an `/* out CAP */` write, but its first parameter is the class HmacKey, which vector 0.7.0 refuses in a ts-interface block (as for hmacKeyedVerify), and it answers a boolean (false on a wiped key or a window outside its array) where an `/* out CAP */` write returns the end offset
 
 Out of scope: hmacCopySha256, copies a hasher's state into another, a helper for the stateful classes that computes no HMAC
 

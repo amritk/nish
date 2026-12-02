@@ -126,7 +126,11 @@ and need no `--allow-panics`. HTTP/3 has the same pair:
 `openHttp3Server(quicConfig, config, fd, size, entropy)` answers a slot count
 outside 1 to 65,536, or an `idleTimeout` or `headTimeout` below one
 millisecond, as an `Err`, where `new Http3Server` panics on either when the server is
-made.
+made. It also answers an `Err` for a configuration every connection would
+refuse (a cap out of range, WebTransport without QUIC datagrams, a connection
+window too small for the request streams), naming the rule as
+`http3ConfigFault(config, quicConfig)` does; `new Http3Server` accepts one,
+and then closes every connection it accepts with H3_INTERNAL_ERROR.
 `openWebTransport(config, h3)` answers a cap outside its range, or an
 `Http3Connection` with `webtransportSessions` 0, as an `Err`; over such a
 connection `new WebTransport` makes a layer with no sessions, which answers
