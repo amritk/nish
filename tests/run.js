@@ -31467,6 +31467,13 @@ if (dealtHere("releaseChecks")) {
         "`wrap` on a non-`Failure` error is nish-only; `Failure.from` is the portable spelling (docs/LANGUAGE.md)",
       ],
       [
+        "failure_core_generic_wrap.ts",
+        // WP67 S1: the same divergence as failure_core_wrap, inside a generic
+        // function (`why.wrap(code, ...)` on a `string`), so each instance's
+        // code is checked; tsc knows `wrap` and `wrapPublic` only on `Failure`.
+        "`wrap`/`wrapPublic` on a `string` in a generic is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+      ],
+      [
         "failure_core_generic_from.ts",
         // WP67 S1: nish refuses a union bound (`<E extends Error | string>`),
         // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
