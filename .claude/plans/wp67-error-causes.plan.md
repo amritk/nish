@@ -77,7 +77,7 @@ stages:
   - id: s2-context-queries
     title: WP67 S2 — the class tag, context, timestamp and chain queries
     goal: An error object carries the class tag P3 chose; a Failure carries key-value context added with withContext and an opt-in creation time stamped by withTime (D9); hasCode and findCause answer across the whole chain.
-    verification: node tests/run.js error_tag && node tests/run.js failure_context && node tests/run.js failure_query && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check
+    verification: node tests/run.js error_tag && node tests/run.js failure_context && node tests/run.js failure_query && node tests/run.js failure_time && node tests/run.js link && node tests/run.js wasi && node tests/run.js performance && npm run check
     issue: 2579
     todos:
       - id: error-tag
@@ -97,6 +97,9 @@ stages:
         status: pending
       - id: tag-rules
         content: Refuse an implementer's name assigned anywhere but its own initialiser, a generic Error implementer other than Failure<C> (new code), and another listed interface that does not declare name readonly (new code; negatives for a plain, a wider and a generic interface) — design note §10 — see WP67 S2 — the class tag, context, timestamp and chain queries
+        status: pending
+      - id: s2-plan-file
+        content: Bring this plan file from feature/wp67-error-causes/plan into the PR, so main gets the fourth run's Owns, and mark this stage's todos completed — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: pending
       - id: s2-cases
         content: Add tests/cases/error_tag_*, failure_context_* and failure_query_* with goldens, plus the emit-ts lowering of each — see Tests
@@ -121,6 +124,9 @@ stages:
         status: pending
       - id: chain-escape
         content: Escape C0 controls and DEL in each errorText link and add the docs/security record and its docs/security/README.md row, citing the check that fails without each bound — see WP67 S3 — rendering a failure for people, logs and clients
+        status: pending
+      - id: s3-plan-file
+        content: Mark this stage's todos completed in this plan file — see WP67 S3 — rendering a failure for people, logs and clients
         status: pending
       - id: s3-cases
         content: Add tests/cases/err_chain_* and failure_render_* with goldens and llvm-as, plus the emit-ts lowering of each — see Tests
@@ -478,9 +484,11 @@ These bind S1 to S7 and override the sketch above where they differ.
 
 ## WP67 S2 — the class tag, context, timestamp and chain queries
 
-**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_tag_*`, `tests/cases/failure_context_*`, `tests/cases/failure_query_*` and `tests/cases/failure_time_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, the guide's capability page, `docs/cookbook/**`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/error_tag_*`, `tests/cases/failure_context_*`, `tests/cases/failure_query_*` and `tests/cases/failure_time_*`, new `tests/link/error_*/**` and `tests/link/failure_*/**`, `std/failure.ts` (S1 placed `Failure`'s bodies there, P6), `bench/std-failure.*` and its `std-failure` row in `bench/instructions.json` (a fall, or a raise recorded with `--raise … --why`), new `tests/emit-ts/records/failure-*`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, the guide's capability page `docs/guide/using-nish/sandbox.md`, `docs/cookbook/**` and its hand-placed markers in `docs/IR_COOKBOOK.md`, `docs/wp67-error-causes.md`, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos, and the fourth run's refinement it carries to main), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `tests/emit-ts/**/*.expected.ts`.
 
 **Depends on:** S1 merged.
+
+**Refined for the fourth run.** S1 landed `Failure` in `std/failure.ts` with its `context`, `timed` and `time` fields already laid out (`timed` false, `time` 0, `context` empty), so this stage adds the members and the tag, not the fields. S1's round 1 needed the bench and emit-ts records above outside its list, so they are owned here from the start. `tests/differential/emit-ts-known.txt` is Node-version-specific: add this stage's own lines by hand, and regenerate the file only under the Node `.github/workflows/ci.yml` pins (26.13.1), never the container's Node 22.
 
 - **The class tag.** Every object of a class that implements `Error`, `new Error` and `Failure` included, carries the tag P3 chose. A class that does not implement `Error` is unchanged, byte for byte. A class that implements `Error` and other interfaces keeps every prefix, shown by a case that widens it both ways. Under `--emit-ts` the tag is the JS class itself.
 - **`withContext`.** `e.withContext(key, value)` returns a new `Failure` with the same head and cause, and the context array copied with the pair appended. `location` stays the original creation site.
@@ -491,7 +499,7 @@ These bind S1 to S7 and override the sketch above where they differ.
 
 ## WP67 S3 — rendering a failure for people, logs and clients
 
-**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/err_chain_*` and `tests/cases/failure_render_*`, new `tests/link/err_*/**` and `tests/link/failure_*/**`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, a new `docs/security/` record for the chain rendering and its `docs/security/README.md` row, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+**Owns:** `src/**`, `runtime/nish.d.ts`, `runtime/nish.mjs`, `runtime/nish.h`, new `tests/cases/err_chain_*` and `tests/cases/failure_render_*`, new `tests/link/err_*/**` and `tests/link/failure_*/**`, `std/failure.ts`, `bench/std-failure.*` and its `std-failure` row in `bench/instructions.json` (a fall, or a raise recorded with `--raise … --why`), new `tests/emit-ts/records/failure-*` and `tests/emit-ts/records/err-*`, `docs/LANGUAGE.md`, `docs/guide/language/errors.md`, `docs/cookbook/**` and its hand-placed markers in `docs/IR_COOKBOOK.md`, `docs/wp67-error-causes.md`, a new `docs/security/` record for the chain rendering and its `docs/security/README.md` row, `tests/differential/emit-ts-known.txt`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `tests/emit-ts/**/*.expected.ts`.
 
 **Depends on:** S2 merged (a `Failure` link is found by its tag).
 
