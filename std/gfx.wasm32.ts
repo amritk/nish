@@ -138,54 +138,20 @@ export class App {
   fakeFrameMs: f64
   /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
   pixels: u8[]
-  /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
-  draw: GfxFrameHook
-  /** Called `stepsPerSecond` times a second, or never when null. */
-  step: GfxHook | null
-  /** Called once a frame before `draw`, with the frame's time in seconds, or never when null. */
-  update: GfxFrameHook | null
-  /** The most steps one frame runs: 8 by default. */
-  maxStepsPerFrame: i32
-  /** The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. */
-  framesInFlight: i32
-  /** `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. */
-  mode: i32
-  /** The window's width in pixels: 960 by default. */
-  width: i32
-  /** The window's height in pixels: 540 by default. */
-  height: i32
-  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. */
-  frames: i32
-  /** The frames drawn so far. */
-  framesDrawn: i32
-  /** The steps run so far. */
-  stepsRun: i32
-  /** The turns that drew nothing and waited, under `GFX_RUN_WAIT_EVENTS`. */
-  waits: i32
-  /** Whether the window fills its display. */
-  fullscreen: boolean
-  /** Whether a frame waits for the display's refresh: true by default. */
-  vsync: boolean
-  /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
-  offscreen: boolean
-  /**
-   * Natively, draw each frame at a scale its CPU time sets and stretch it
-   * over the window. The page ignores it: a browser build always draws at
-   * the canvas's size, and `scale` stays 1.
-   */
-  dynamicResolution: boolean
   /** The lowest scale dynamic resolution draws at natively: 0.5 by default. The page ignores it. */
   minScale: f64
   /** The highest scale dynamic resolution draws at natively: 1 by default. The page ignores it. */
   maxScale: f64
   /** The scale the last frame was drawn at: always 1 in the browser. */
   scale: f64
-  /** The times dynamic resolution remade its target for a new window size: always 0 in the browser. */
-  sceneResizes: i32
-  /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
-  presentMode: i32
   /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
   refreshHz: f64
+  /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
+  draw: GfxFrameHook
+  /** Called `stepsPerSecond` times a second, or never when null. */
+  step: GfxHook | null
+  /** Called once a frame before `draw`, with the frame's time in seconds, or never when null. */
+  update: GfxFrameHook | null
   /**
    * Called once, after the GPU opens and before the first frame, or never
    * when null: where a game declares its pass targets and shaders
@@ -205,6 +171,40 @@ export class App {
    * `gfxPassPresent`.
    */
   post: GfxFrameHook | null
+  /** The most steps one frame runs: 8 by default. */
+  maxStepsPerFrame: i32
+  /** The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. */
+  framesInFlight: i32
+  /** `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. */
+  mode: i32
+  /** The window's width in pixels: 960 by default. */
+  width: i32
+  /** The window's height in pixels: 540 by default. */
+  height: i32
+  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. */
+  frames: i32
+  /** The frames drawn so far. */
+  framesDrawn: i32
+  /** The steps run so far. */
+  stepsRun: i32
+  /** The turns that drew nothing and waited, under `GFX_RUN_WAIT_EVENTS`. */
+  waits: i32
+  /** The times dynamic resolution remade its target for a new window size: always 0 in the browser. */
+  sceneResizes: i32
+  /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
+  presentMode: i32
+  /** Whether the window fills its display. */
+  fullscreen: boolean
+  /** Whether a frame waits for the display's refresh: true by default. */
+  vsync: boolean
+  /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
+  offscreen: boolean
+  /**
+   * Natively, draw each frame at a scale its CPU time sets and stretch it
+   * over the window. The page ignores it: a browser build always draws at
+   * the canvas's size, and `scale` stays 1.
+   */
+  dynamicResolution: boolean
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
