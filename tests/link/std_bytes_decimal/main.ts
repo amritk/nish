@@ -2,8 +2,10 @@
 // digit count of both signs at each power of ten and its neighbours, each
 // type's minimum and maximum, and a seeded sweep, each held to `${v}` and to
 // what `JsonWriter` writes for the same value; then the refusals, a negative
-// cursor and a destination one byte short, which answer -1 and leave every
-// byte as it was.
+// cursor, a destination one byte short, a cursor at or past the end, an empty
+// destination and a cursor near `i32`'s maximum, which answer -1 and leave
+// every byte as it was, and `JsonWriter` with no room, which fails and keeps
+// its state, for `i32`, `i64` and `u32` alike.
 import { putDecimalI32, putDecimalI64 } from "nish/bytes"
 import { JSON_WRITE_FULL, JsonWriter } from "nish/json"
 
@@ -36,6 +38,36 @@ const untouched = (b: u8[], from: i32, to: i32): boolean => {
     }
   }
   return true
+}
+
+/** The cursors with no room for a value in a filled 8-byte destination: at its end, past it, and near `i32`'s maximum, where a sum with the width would overflow. */
+const NO_ROOM: readonly i32[] = [8, 9, 1000, 2147483620, 2147483640, 2147483646, 2147483647]
+
+/**
+ * `v` at each `NO_ROOM` cursor of a filled 8-byte destination and at 0 of an
+ * empty one: whether every write answered -1 and left every byte as it was.
+ */
+const refusedI32 = (v: i32): boolean => {
+  for (const at of NO_ROOM) {
+    const b: u8[] = filled(8)
+    if (putDecimalI32(b, at, v) !== -1 || !untouched(b, 0, 0)) {
+      return false
+    }
+  }
+  const empty: u8[] = []
+  return putDecimalI32(empty, 0, v) === -1 && empty.length === 0
+}
+
+/** `refusedI32` for `putDecimalI64`. */
+const refusedI64 = (v: i64): boolean => {
+  for (const at of NO_ROOM) {
+    const b: u8[] = filled(8)
+    if (putDecimalI64(b, at, v) !== -1 || !untouched(b, 0, 0)) {
+      return false
+    }
+  }
+  const empty: u8[] = []
+  return putDecimalI64(empty, 0, v) === -1 && empty.length === 0
 }
 
 /** What `JsonWriter.i32` writes for `v`. */
@@ -97,13 +129,17 @@ const checkI32 = (t: Tally, v: i32): void => {
     console.log(`i32 ${want}: a cursor of -1 was not refused cleanly`)
     t.bad += 1
   }
+  if (!refusedI32(v)) {
+    console.log(`i32 ${want}: a cursor with no room was not refused cleanly`)
+    t.bad += 1
+  }
   const w = new JsonWriter(filled(n - 1), 0)
   w.i32(v)
   if (w.failed !== JSON_WRITE_FULL || w.end !== 0 || !untouched(w.buf, 0, 0)) {
     console.log(`i32 ${want}: JsonWriter one byte short did not fail cleanly`)
     t.bad += 1
   }
-  t.refusals += 3
+  t.refusals += 4
 }
 
 /** `checkI32` for `putDecimalI64` and `JsonWriter.i64`. */
@@ -132,22 +168,38 @@ const checkI64 = (t: Tally, v: i64): void => {
     console.log(`i64 ${want}: a cursor of -1 was not refused cleanly`)
     t.bad += 1
   }
+  if (!refusedI64(v)) {
+    console.log(`i64 ${want}: a cursor with no room was not refused cleanly`)
+    t.bad += 1
+  }
   const w = new JsonWriter(filled(n - 1), 0)
   w.i64(v)
   if (w.failed !== JSON_WRITE_FULL || w.end !== 0 || !untouched(w.buf, 0, 0)) {
     console.log(`i64 ${want}: JsonWriter one byte short did not fail cleanly`)
     t.bad += 1
   }
-  t.refusals += 3
+  t.refusals += 4
 }
 
-/** `JsonWriter.u32` held to `${v}`, below and past `i32`'s range. */
+/**
+ * `JsonWriter.u32` held to `${v}`, below and past `i32`'s range; then into a
+ * buffer a byte short, where it fails with `JSON_WRITE_FULL`, its cursor where
+ * it was and every byte as it was.
+ */
 const checkU32 = (t: Tally, v: u32): void => {
+  const want: string = `${v}`
   t.values += 1
-  if (jsonU32(v) !== `${v}`) {
+  if (jsonU32(v) !== want) {
     console.log(`u32 ${v}: json "${jsonU32(v)}"`)
     t.bad += 1
   }
+  const w = new JsonWriter(filled(toI32(want.length) - 1), 0)
+  w.u32(v)
+  if (w.failed !== JSON_WRITE_FULL || w.end !== 0 || !untouched(w.buf, 0, 0)) {
+    console.log(`u32 ${want}: JsonWriter one byte short did not fail cleanly`)
+    t.bad += 1
+  }
+  t.refusals += 1
 }
 
 /** The next draw of the Park-Miller generator, from 1 to 2147483646. */

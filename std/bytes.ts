@@ -1003,24 +1003,34 @@ const BYTES_DIGIT_PAIRS: readonly u8[] = [
 /** The `-` a negative value starts with. */
 const BYTES_MINUS: i32 = 45
 
+/** `10^t` at `t` from 1, which `bytesDigitCount32` compares against. */
+const BYTES_POW10: readonly u32[] = [
+  0, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000,
+]
+
 /**
- * How many decimal digits `m` has, from 1 to 10, by comparing it with powers
- * of ten: three or four compares, and no divide.
+ * How many decimal digits `m` has, from 1 to 10, and no divide. Below 10000 it
+ * compares, which a run of short values predicts; above, it estimates from
+ * the bit length, which is the count or one more, and compares once with a
+ * power of ten, so a run of mixed lengths has no branch on the length to miss.
+ * The type starts at 0 because the count is proved by a guard, which proves a
+ * range from 0.
  */
-const bytesDigitCount32 = (m: u32): integer<1, 10> => {
+const bytesDigitCount32 = (m: u32): integer<0, 10> => {
   if (m < 10000) {
     if (m < 100) {
       return m < 10 ? 1 : 2
     }
     return m < 1000 ? 3 : 4
   }
-  if (m < 100000000) {
-    if (m < 1000000) {
-      return m < 100000 ? 5 : 6
+  const t: i32 = ((32 - Math.clz32(m)) * 1233) >> 12
+  if (t >= 0 && t <= 9) {
+    const d: i32 = m < BYTES_POW10[t] ? t : t + 1
+    if (d >= 0 && d <= 10) {
+      return d
     }
-    return m < 10000000 ? 7 : 8
   }
-  return m < 1000000000 ? 9 : 10
+  return 10
 }
 
 /**
@@ -1034,9 +1044,10 @@ const bytesPutDigits32 = (dst: u8[], end: i32, m: u32): void => {
   let k: i32 = end
   while (rest >= 100 && k >= 2 && k <= toI32(dst.length)) {
     const pair: i32 = toI32(rest % 100)
-    // The pair is taken off first: under Node a `u32` is a `number`, whose
-    // `/` does not truncate.
-    rest = (rest - toU32(pair)) / 100
+    // The conversion truncates the quotient under Node, where a `u32` is a
+    // `number`, and emits nothing natively, where the `%` and `/` by one
+    // constant share a single divide.
+    rest = toU32(rest / 100)
     const p: i32 = pair * 2
     dst[k - 2] = BYTES_DIGIT_PAIRS[p]
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
@@ -1097,7 +1108,7 @@ export const putDecimalI32 = (dst: u8[], at: i32, v: i32): i32 => {
   const one: u32 = 1
   const m: u32 = v < 0 ? toU32(~v) + one : toU32(v)
   const sign: integer<0, 1> = v < 0 ? 1 : 0
-  const digits: integer<1, 10> = bytesDigitCount32(m)
+  const digits: integer<0, 10> = bytesDigitCount32(m)
   const end: i32 = bytesSpanEnd(dst, at, sign + digits)
   if (end < 0) {
     return -1

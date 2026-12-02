@@ -1288,7 +1288,7 @@ ways. Its security record is
 ## `nish/json-number`
 
 A JSON number is text, and some texts say more than a double holds:
-`9007199254740991` and `9007199254740992` are one `f64`, and so are `0.1` and
+`9007199254740993` and `9007199254740992` are one `f64`, and so are `0.1` and
 `0.10000000000000001`. JSON Schema's `minimum`, `maximum` and `multipleOf`
 compare values, not doubles, and `0.3` is a multiple of `0.1` though
 `0.3 / 0.1` is `2.9999999999999996`. This module reads the decimal digits
@@ -1299,7 +1299,7 @@ themselves and never makes an `f64`.
 import { JSON_NUMBER_ERR_GAP, jsonNumberCanonical, jsonNumberCompare, jsonNumberMultipleOf } from "nish/json-number";
 
 export const main = (): i32 => {
-  console.log(`${jsonNumberCompare("9007199254740991", "9007199254740992")}`); // 1
+  console.log(`${jsonNumberCompare("9007199254740993", "9007199254740992")}`); // 1
   console.log(`${jsonNumberCompare("1.0", "1e0")}`); // 0
   console.log(`${jsonNumberMultipleOf("0.3", "0.1")}`); // 1
   console.log(`${jsonNumberMultipleOf("4.5", "2")}`); // 0
