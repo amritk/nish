@@ -301,6 +301,10 @@ declare class Failure<C = FailureCode> implements Error {
   readonly message: string;
   /** The error this one wraps, or `null` for the first link of a chain. */
   readonly cause: Error | null;
+  /** The code's text: the member's string for an enum `C`, the code itself for `string`. */
+  readonly codeText: string;
+  /** A name for `C`, which `findCause` compares to tell a `Failure<A>` from a `Failure<B>`. */
+  readonly codeType: string;
   /** The failure's code. */
   readonly code: C;
   /** Whether `code` and `message` may be shown to a caller outside the program. */
@@ -358,7 +362,47 @@ declare class Failure<C = FailureCode> implements Error {
    * @returns a new `Failure` whose cause is this one, `public` true.
    */
   wrapPublic<D>(code: D, message: string): Failure<D>;
+  /**
+   * A copy of this failure carrying one more key and value. A key already
+   * there is kept, and the new pair goes after it; `location` stays the
+   * original call site. Capability: none.
+   *
+   * @param key the field's name.
+   * @param value the field's text.
+   * @returns a new `Failure` with the same code, message and cause.
+   */
+  withContext(key: string, value: string): Failure<C>;
+  /**
+   * A copy of this failure stamped with the wall clock, `Date.now()`.
+   * Capability: clock; refused on `wasm32`.
+   *
+   * @returns a new `Failure` whose `timed` is `true`.
+   */
+  withTime(): Failure<C>;
+  /**
+   * Whether this failure, or a `Failure` further down its cause chain, has a
+   * code whose text is `code`. `nish` takes it on any error, where a string or
+   * an enum error answers `false`. The walk stops at a link it has read
+   * before and after 64 links. Capability: none.
+   *
+   * @param code the code's text.
+   * @returns whether a `Failure` in the chain carries it.
+   */
+  hasCode(code: string): boolean;
 }
+
+/**
+ * The first link of `e`'s cause chain, `e` included, whose class is `C`, or
+ * `null`. `C` is read from the declared type at the use, as in
+ * `const c: DbError | null = findCause(e)`, and is a class that implements
+ * `Error` or a `Failure<X>`; a bare call is refused. A string or an enum
+ * error answers `null`. The walk stops at a link it has read before and after
+ * 64 links. Capability: none.
+ *
+ * @param e the error whose chain is searched.
+ * @returns the first link that is a `C`, or `null`.
+ */
+declare function findCause<C>(e: Error | string): C | null;
 
 // ---- Disposable (docs/LANGUAGE.md -> `using a = arena()`) --------------------
 

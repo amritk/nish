@@ -1,0 +1,1 @@
+main.ts:10:5: error: `Renamed.name` is the class tag of an error class: it is initialised where it is declared to the class's own name, `"Renamed"`, and assigned nowhere else, constructors included

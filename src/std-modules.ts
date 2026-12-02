@@ -125,8 +125,9 @@ export const isCollectionsModule = (packageName: string, name: string): boolean 
 /**
  * `nish/failure`: the `Error` base and the `Failure` class (docs/wp67-error-causes.md).
  * A program never imports it: naming `Error`, `Failure`, `FailureCode` or
- * `FailureField`, or calling `new Error`, `Failure.*`, `wrap`, `wrapPublic`
- * or `context`, is what loads it (the checker's `importFailure`).
+ * `FailureField`, or calling `new Error`, `Failure.*`, `wrap`, `wrapPublic`,
+ * `context`, `withContext`, `withTime`, `hasCode` or `findCause`, is what
+ * loads it (the checker's `importFailure`).
  */
 export const FAILURE_SPECIFIER: string = "nish/failure"
 
@@ -151,6 +152,18 @@ export const FAILURE_WRAP_LOCAL: string = "Failure.wrap"
 export const FAILURE_WRAP_TEXT_LOCAL: string = "Failure.wrapText"
 /** `failureWrapEnum`: a `Failure` whose cause is a string enum. */
 export const FAILURE_WRAP_ENUM_LOCAL: string = "Failure.wrapEnum"
+/** `failureWithContext`: `e.withContext(key, value)` (WP67 S2). */
+export const FAILURE_WITH_CONTEXT_LOCAL: string = "Failure.withContext"
+/** `failureWithTime`: `e.withTime()`. */
+export const FAILURE_WITH_TIME_LOCAL: string = "Failure.withTime"
+/** `failureHasCode`: `e.hasCode(code)` on an `Error`. */
+export const FAILURE_HAS_CODE_LOCAL: string = "Failure.hasCode"
+/** `failureHasCodeText`: `e.hasCode(code)` on a string or string enum, which holds no code. */
+export const FAILURE_HAS_CODE_TEXT_LOCAL: string = "Failure.hasCodeText"
+/** `failureFindCause`: `findCause(e)` on an `Error`. */
+export const FAILURE_FIND_CAUSE_LOCAL: string = "Failure.findCause"
+/** `failureFindCauseText`: `findCause(e)` on a string or string enum, which has no links. */
+export const FAILURE_FIND_CAUSE_TEXT_LOCAL: string = "Failure.findCauseText"
 
 /** `resultContext`: `r.context(...)` on a `Result` whose error is an `Error`. */
 export const RESULT_CONTEXT_LOCAL: string = "Result.context"

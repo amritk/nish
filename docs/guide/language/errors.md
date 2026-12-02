@@ -384,6 +384,60 @@ const find = (): Result<i32, NotFound | Denied> => Err(new NotFound());
 export const main = (): i32 => find().unwrapOr(0);
 ```
 
+### Adding detail and asking the chain
+
+A `Failure` carries more than its message, and a caller can ask a chain of
+causes what it holds:
+
+- `f.withContext(key, value)` is a new `Failure` with the pair added to
+  `f.context`. A key already there is kept, and `location` stays where `f` was
+  built.
+- `f.withTime()` is a new `Failure` with `timed` true and `time` the current
+  Unix time in milliseconds. Reading the clock is a capability, `clock`, so a
+  sandboxed program has to grant it. It is refused on `--target wasm32`.
+- `e.hasCode(code)` is whether `e`, or any `Failure` in its chain of causes,
+  has the code whose text is `code`. It works on any error, a `string` or a
+  string enum.
+- `findCause(e)` is the first link in the chain whose class is the declared
+  type, or `null`. Write the type where the result goes: a bare
+  `findCause(e)` is refused because the compiler can't tell what to look for.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+
+class DbError implements Error {
+  readonly name: string = "DbError";
+  readonly message: string;
+  readonly cause: Error | null;
+
+  constructor(message: string, cause: Error | null) {
+    this.message = message;
+    this.cause = cause;
+  }
+}
+
+export const main = (): i32 => {
+  const db = new DbError("query failed", null);
+  const top = Failure.from(db, AppCode.Load, "cannot load the user")
+    .withContext("user", "42");
+  console.log(`${top.hasCode("LOAD")}`);
+  for (const field of top.context) {
+    console.log(`${field.key}=${field.value}`);
+  }
+  const found: DbError | null = findCause(top);
+  if (found !== null) {
+    console.log(found.message);
+  }
+  return 0;
+};
+```
+
+`findCause` matches a link by its class, through the `name` every error
+class sets to its own constant, and a `Failure<C>` target matches only a
+`Failure` whose code type is `C`. The walk stops after 64 links, or when a
+link comes round again.
+
 ## When failure is not an option: `panic`
 
 `throw` is refused, with a message that names the two replacements:

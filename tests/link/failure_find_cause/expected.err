@@ -1,0 +1,1 @@
+main.ts:10:13: error: `findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`

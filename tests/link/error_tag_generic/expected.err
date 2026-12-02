@@ -1,0 +1,1 @@
+main.ts:3:7: error: Class `Boxed` is generic and implements `Error`: an error class's tag names one class, so `Failure<C>` is the only generic error class; declare a class per instantiation instead

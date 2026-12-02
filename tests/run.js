@@ -8610,6 +8610,39 @@ console.log([
     shown(native)
   )
 
+  // WP67 S2: `findCause` writes its target's tag and code texts inline, and
+  // one generic body serves every instance. A generic whose `Failure<K>`
+  // target is `A` at one instance and `B` at another is refused (NL4013),
+  // never written for one of them nor stopped by the instances ICE.
+  {
+    const dir = path.join(work, "find-cause-instances")
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "main.ts")
+    fs.writeFileSync(
+      src,
+      `enum A { X = "AX" }
+enum B { Y = "BY" }
+const pick = <K>(e: Error, _k: K): string => {
+  const f: Failure<K> | null = findCause(e)
+  return f === null ? "none" : f.message
+}
+export const main = (): i32 => {
+  const a = Failure.internal(A.X, "a-fail")
+  console.log(pick(a, A.X))
+  console.log(pick(a, B.Y))
+  return 0
+}
+`
+    )
+    const out = path.join(dir, "out")
+    const r = spawnNish([src, "--json", "--emit-ts", out], { cwd: root, encoding: "utf8" })
+    check(
+      "emit-ts: a findCause whose Failure<K> target differs between a generic's instances is refused (NL4013) and writes nothing",
+      r.status === 1 && r.stdout.includes('"code":"NL4013"') && r.stdout.includes('"line":4,') && !fs.existsSync(out),
+      shown(r)
+    )
+  }
+
   // The CRLF fixture is only a CRLF case while its line ends survive checkout;
   // a checkout that turned them into LF would leave the group passing on LF.
   check(
@@ -32066,6 +32099,26 @@ if (dealtHere("releaseChecks")) {
         // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
         // `Error | string` and refuses a bare `E` (TS2345).
         "`Failure.from` of an unconstrained `E`: nish checks each instantiation, tsc wants the `Error | string` bound nish refuses",
+      ],
+      [
+        "failure_query_has_code.ts",
+        // WP67 S2: `e.hasCode(code)` on any error, a string or an enum is
+        // nish's; lib's `Error` cannot gain a method, so runtime/nish.d.ts
+        // declares `hasCode` only on `Failure`, as with failure_core_wrap.
+        "`hasCode` on a non-`Failure` error, a string or an enum is nish-only (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_generic.ts",
+        // WP67 S2: the generic bodies type-check under tsc; `main`'s
+        // `db.hasCode` on a class error is the same divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_chain_limit.ts",
+        // WP67 S2: the walk's cap and cycle stop are read through `hasCode`
+        // on an `Error`-typed chain and on a user class in a cycle, the same
+        // divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
       ],
     ])
     // The cases whose clauses fall through on purpose, checked in a project

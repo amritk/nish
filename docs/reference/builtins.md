@@ -108,6 +108,12 @@ The file's size in bytes now, from `fstat`: a file may grow or shrink between th
 
 </scalar-card>
 
+<scalar-card title="find​Cause" icon="phosphor/regular/function" href="#findcause">
+
+The first link of `e`'s cause chain, `e` included, whose class is `C`, or `null`.
+
+</scalar-card>
+
 <scalar-card title="getenv" icon="phosphor/regular/function" href="#getenv">
 
 One environment variable, as the call runs.
@@ -1376,6 +1382,31 @@ a descriptor from `fileOpen`.
 
 the size, an `i64` past 2^31 when the file is, or a negative errno
   (`-9` EBADF for a closed descriptor).
+
+</scalar-field>
+
+### findCause
+
+The first link of `e`'s cause chain, `e` included, whose class is `C`, or
+`null`. `C` is read from the declared type at the use, as in
+`const c: DbError | null = findCause(e)`, and is a class that implements
+`Error` or a `Failure<X>`; a bare call is refused. A string or an enum
+error answers `null`. The walk stops at a link it has read before and after
+64 links. Capability: none.
+
+```ts
+const findCause: <C>(e: Error | string) => C | null
+```
+
+<scalar-field name="e" type="Error | string" required>
+
+the error whose chain is searched.
+
+</scalar-field>
+
+<scalar-field name="returns" type="C | null">
+
+the first link that is a `C`, or `null`.
 
 </scalar-field>
 
@@ -4879,6 +4910,8 @@ class Failure<C = FailureCode>
 | --- | --- |
 | `readonly cause: Error \| null` | The error this one wraps, or `null` for the first link of a chain. |
 | `readonly code: C` | The failure's code. |
+| `readonly codeText: string` | The code's text: the member's string for an enum `C`, the code itself for `string`. |
+| `readonly codeType: string` | A name for `C`, which `findCause` compares to tell a `Failure<A>` from a `Failure<B>`. |
 | `readonly context: readonly FailureField[]` | The keys and values carried beside the message; empty when built. |
 | `readonly location: string` | The call site that built it, `file:line:col`, a constant string. |
 | `readonly message: string` | What went wrong, in words. |
@@ -4886,6 +4919,9 @@ class Failure<C = FailureCode>
 | `readonly public: boolean` | Whether `code` and `message` may be shown to a caller outside the program. |
 | `readonly time: f64` | Unix milliseconds, meaningful only where `timed` is `true`. |
 | `readonly timed: boolean` | Whether `time` holds a time; `false` when built. |
+| `hasCode(code: string): boolean` | Whether this failure, or a `Failure` further down its cause chain, has a code whose text is `code`. `nish` takes it on any error, where a string or an enum error answers `false`. The walk stops at a link it has read before and after 64 links. Capability: none. |
+| `withContext(key: string, value: string): Failure<C>` | A copy of this failure carrying one more key and value. A key already there is kept, and the new pair goes after it; `location` stays the original call site. Capability: none. |
+| `withTime(): Failure<C>` | A copy of this failure stamped with the wall clock, `Date.now()`. Capability: clock; refused on `wasm32`. |
 | `wrap<D>(code: D, message: string): Failure<D>` | A new head over this failure, whose message stays inside the program. Capability: none. |
 | `wrapPublic<D>(code: D, message: string): Failure<D>` | A new head over this failure, whose code and message a caller may be shown. Capability: none. |
 | `static from<C>(cause: Error \| string, code: C, message: string): Failure<C>` | A failure that wraps `cause`. A string or a string enum cause becomes a `new Error` link whose message is its text. Capability: none. |

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 834 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 839 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16032,4 +16032,44 @@ The message of an error contains:
 
 ```log
 … is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record`
+```
+
+## NL2843
+
+The message of an error contains:
+
+```log
+….name` is the class tag of an error class: it is initialised where it is declared to the class's own name, `"
+```
+
+## NL2844
+
+The message of an error contains:
+
+```log
+` is generic and implements `Error`: an error class's tag names one class, so `Failure<C>` is the only generic error class; declare a class per instantiation instead
+```
+
+## NL2845
+
+The message of an error contains:
+
+```log
+`, whose `name` is not `readonly`: an error class's `name` is its tag, so every interface it implements declares `readonly name`
+```
+
+## NL2846
+
+The message of an error contains:
+
+```log
+`findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`
+```
+
+## NL2847
+
+The message of an error contains:
+
+```log
+` is a query of an error, called as `
 ```
