@@ -204,6 +204,11 @@ const walks = (wide) =>
     noTwin: true,
     mt: true,
   }))
+// notes-small, notes-kb and notes-overflow are the record walk (main.ts's and
+// twin.c's `notes` mode, `mode`) on a database of their own (`db`, a shape
+// `twin notes-seed` makes): a call seeks a random id and reads 20 consecutive
+// rows, Nish with one Cursor.record call a row and its own header walk, C
+// with `id >= ? ORDER BY id LIMIT 20`. twin.rs has no such mode (`noRust`).
 const WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
@@ -213,6 +218,9 @@ const WORKLOADS = [
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   ...walks(false),
   ...walks(true),
+  { name: "notes-small", mode: "notes", db: "small", count: validate ? 50 : 20000, noRust: true },
+  { name: "notes-kb", mode: "notes", db: "kb", count: validate ? 50 : 5000, noRust: true },
+  { name: "notes-overflow", mode: "notes", db: "overflow", count: validate ? 50 : 2000, noRust: true },
   { name: "insert", count: validate ? 500 : 20000 },
   { name: "insert-txn", count: validate ? 2000 : 100000 },
 ]
@@ -525,17 +533,30 @@ if (!fs.existsSync(db) || !fs.existsSync(stamp) || fs.readFileSync(stamp, "utf8"
   process.stdout.write(run(twin, ["seed", db, schema], "the seed"))
   fs.writeFileSync(stamp, want)
 }
+// The record walk's databases, one a shape, made again with the seed's stamp.
+const notesDb = (shape) => path.join(outDir, `notes-${shape}.db`)
+for (const shape of new Set(WORKLOADS.flatMap((w) => (w.db === undefined ? [] : [w.db])))) {
+  const file = notesDb(shape)
+  const notesStamp = `${file}.stamp`
+  if (!fs.existsSync(file) || !fs.existsSync(notesStamp) || fs.readFileSync(notesStamp, "utf8") !== want) {
+    fs.rmSync(notesStamp, { force: true })
+    process.stdout.write(run(twin, ["notes-seed", file, shape], `the ${shape} notes`))
+    fs.writeFileSync(notesStamp, want)
+  }
+}
 
-// What the variant binary opens: the seed as a `file:` URI on its VFS, the
-// path's `?` and `#` escaped so they stay in it. Every other binary opens
+// What the variant binary opens: the database as a `file:` URI on its VFS,
+// the path's `?` and `#` escaped so they stay in it. Every other binary opens
 // the path.
-const dbVariant =
+const dbVariant = (file) =>
   spec?.vfs === undefined
-    ? db
-    : `file:${encodeURI(db).replace(/\?/g, "%3F").replace(/#/g, "%23")}?vfs=${spec.vfs}`
+    ? file
+    : `file:${encodeURI(file).replace(/\?/g, "%3F").replace(/#/g, "%23")}?vfs=${spec.vfs}`
 /** One run of `bin` on workload `w`: what it read, and its ns per call. */
 const runOnce = (bin, w) => {
-  const m = parsed(bin, w.name, runWorkload(bin, w.name, bin === exeVariant ? dbVariant : db, w.count))
+  const file = w.db === undefined ? db : notesDb(w.db)
+  const mode = w.mode ?? w.name
+  const m = parsed(bin, w.name, runWorkload(bin, mode, bin === exeVariant ? dbVariant(file) : file, w.count))
   return { answer: `rows ${m[1]} checksum ${m[2]} count ${m[4]}`, ns: Number(m[5]) / w.count }
 }
 
@@ -575,13 +596,18 @@ if (spec?.native === true) {
 // The --threads build, for a noTwin workload that runs on it too (`mt`); a
 // variant leaves the THREADSAFE=2 group out (cargo is null), and is index 3.
 const mtSide = cargo !== null ? [3] : []
-/** The binaries that run workload `w`: index into `bins`. */
-const ranBy = (w) => {
+/** The rotation workload `w` runs in: index into `bins`. */
+const slots = (w) => {
   if (!w.noTwin) {
     return bins.map((_, k) => k)
   }
   return w.mt === true ? [...nishSide, ...mtSide] : nishSide
 }
+/**
+ * The binaries that run workload `w`: its slots less twin-rs for a noRust
+ * one, which keeps that slot empty so the rotation's period does not change.
+ */
+const ranBy = (w) => slots(w).filter((k) => !(w.noRust && bins[k] === twinRs))
 const byName = new Map(WORKLOADS.map((w, i) => [w.name, i]))
 
 if (validate) {
@@ -628,13 +654,16 @@ const answers = WORKLOADS.map(() => null)
 // Every rotation must come round equally often: all the binaries, or the
 // build and its copy alone for a noTwin workload, so the lcm of the two.
 const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b))
-const period = WORKLOADS.map((w) => ranBy(w).length).reduce((a, n) => (a * n) / gcd(a, n), 1)
+const period = WORKLOADS.map((w) => slots(w).length).reduce((a, n) => (a * n) / gcd(a, n), 1)
 const timed = Math.ceil(rounds / period) * period
 for (let round = 0; round <= timed; round++) {
   for (let w = 0; w < WORKLOADS.length; w++) {
-    const ks = ranBy(WORKLOADS[w])
+    const ks = slots(WORKLOADS[w])
     for (let j = 0; j < ks.length; j++) {
       const k = ks[(j + round) % ks.length]
+      if (!ranBy(WORKLOADS[w]).includes(k)) {
+        continue
+      }
       const r = runOnce(bins[k], WORKLOADS[w])
       const same = WORKLOADS[w].same
       const expected = answers[w] ?? (same === undefined ? null : answers[byName.get(same)])
@@ -720,7 +749,7 @@ for (let w = 0; w < WORKLOADS.length; w++) {
       ["Rust mt - C mt", rs, tm],
       ["nish mt - Rust mt", nm, rs],
       ["C mt - C", tm, t],
-    ]) {
+    ].filter(([, x, y]) => !WORKLOADS[w].noRust || (x !== rs && y !== rs))) {
       console.log(
         `  ${label.padEnd(18)} min ${signed(min(a) - min(b))}, median ${signed(median(a) - median(b))} (${pct(a, b)} of the second's median)`
       )

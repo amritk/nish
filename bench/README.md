@@ -2009,6 +2009,17 @@ fills it from one fixed generator with 50,000 users, 500,000 posts and
 again only when `schema.sql`, `twin.c`, `sqlite3.c`, the compiler or its flags
 change. Nothing is downloaded.
 
+The record walk reads three more databases, which `twin notes-seed` makes
+beside it on the same terms. Each holds one `notes` table (`id`, `user_id`,
+`score`, `title`, `body`, `created_at`) at one row size, on SQLite's default
+4,096-byte page:
+
+| Shape | Rows | `body` | Where a record lives |
+| --- | --- | --- | --- |
+| `small` | 100,000 | 40 to 400 bytes | on its page |
+| `kb` | 20,000 | 2,000 to 3,500 bytes | on its page, which holds at most 4,061 bytes of one |
+| `overflow` | 5,000 | 6,000 to 24,000 bytes | every one spills to overflow pages |
+
 **The workloads.** Each call binds, steps, reads every column and resets, on a
 statement prepared once. Text is copied into one reused buffer, with
 `columnInto` on the Nish side and `memcpy` on the C side.
@@ -2021,6 +2032,7 @@ statement prepared once. Text is copied into one reused buffer, with
 | `feed-cursor` | 10,000 | Does the same walk, but opens the read transaction and the four cursors on every call. Nish only. |
 | `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
 | the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
+| `notes-small`, `notes-kb`, `notes-overflow` | 20,000, 5,000, 2,000 | Reads 20 consecutive notes from a random id: Nish with one `Cursor.record` call a row, C with `id >= ? ORDER BY id LIMIT 20`. |
 | `insert` | 20,000 | Runs `INSERT … RETURNING id, created_at` in autocommit. |
 | `insert-txn` | 100,000 | Makes the same calls inside one transaction, which separates the cost of a call from the cost of its commit. |
 
@@ -2062,6 +2074,22 @@ cargo, the `--threads` build, where every cursor call takes the connection's
 mutex. The report adds each side's median and IQR per row. Their figures and
 what they show are in
 [docs/sqlite-cursor.md](../docs/sqlite-cursor.md#reading-consecutive-rows).
+
+**The record walk** (`notes-*`) is what [`Cursor.record`](../docs/sqlite-cursor.md)
+costs a reader that decodes SQLite's record format itself. The Nish side opens
+one cursor on `notes` before the timed loop. Each call seeks a random id and
+reads 20 rows with `record`, growing its buffer when a record is longer, and
+walks each header (`NoteRecord` in `main.ts`): the header's length and each
+field's serial type as varints, then the fields it folds, read in place.
+`RowRecord.read` in `std/sqlite.ts` makes the same `record` call, so its read
+costs what this one does. The C side reads the same rows through
+`sqlite3_column_*`, folding text where SQLite answers it, with no copy, inside
+one untimed `BEGIN` and `COMMIT` as the Nish side's `beginRead` and `endRead`.
+Both fold the id, `user_id`, the score's eight bytes, `title`, `created_at`,
+then `body`'s length, its first 16 bytes and its last 16. twin.rs has
+no such mode, so the Rust side does not run these. What the walk costs and
+where its instructions go is in
+[docs/sqlite-record-view.md](../docs/sqlite-record-view.md).
 
 **The builds.**
 
