@@ -448,10 +448,14 @@ them: "sqlite-link: the default SQLite keeps its UTF-16 functions: a program
 declaring sqlite3_column_text16 and sqlite3_errmsg16 links and runs" fails
 when the option becomes a default. Under the opt-in:
 
-- 20 of those 22 functions are gone (`sqlite3_column_bytes16` and
-  `sqlite3_value_bytes16` stay), so a program that declares one of them fails
-  to link: "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a
-  program declaring sqlite3_column_text16 fails to link";
+- the UTF-16 functions are gone, so a program that declares one fails to
+  link. The check pins two of them, `sqlite3_column_text16` and
+  `sqlite3_errmsg16`, by the linker naming each as undefined: "sqlite-link:
+  under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring
+  sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols".
+  That 20 of the 22 go (`sqlite3_column_bytes16` and `sqlite3_value_bytes16`
+  stay) is a measurement, an `nm` of the two `sqlite3.o` builds, and no check
+  pins the other 18;
 - SQLite takes every database to be UTF-8 (`sqlite3.c` compiles out the 34
   `#ifndef SQLITE_OMIT_UTF16` blocks, the encoding read and the conversions
   among them), so a UTF-16 file the default build wrote, whose schema is
@@ -460,9 +464,9 @@ when the option becomes a default. Under the opt-in:
   wrote reads as UTF-8 there with its cursor refused (SQLITE_SCHEMA), and
   answers SQLITE_CORRUPT to a prepare under -DSQLITE_OMIT_UTF16". That check
   covers one file, one table and one row written as `UTF-16le`; a `UTF-16be`
-  file and a UTF-16 file whose schema happens to parse are untested, and a
-  UTF-16 file with no schema yet is not refused at all, as there is no
-  schema text to misread.
+  file and a UTF-16 file whose schema happens to parse are untested. A
+  UTF-16 file with no schema yet has no schema text to misread, so it is
+  expected not to be refused at all; that case is untested too.
 
 Statements and cursors answer as the default does: "sqlite-link: under
 NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected
@@ -487,8 +491,9 @@ the median of the five per-run medians, default against opt-in, in ns per call:
 | `insert-txn` | 5,206 → 5,343 (+2.6%) | 5,240 → 5,238 (0.0%) | 5,286 → 5,194 (−1.7%) | 2.6% / 3.1% |
 
 The noise band is the bench's own (the program against its byte-identical
-copy), default / opt-in; one run's median band reached 13.1% and one run's
-minimum band 13.8%. The nish
+copy), default / opt-in, as the median of the five runs' median bands; the
+widest single run's median band was 13.1% (`insert`, default) and its
+minimum band reached 13.8% (`insert-txn`, default). The nish
 program's `insert` rose 6.3%, outside that band, and its five runs under each
 build do not overlap (15,493–16,954 ns against 16,996–17,955 ns), so it is a
 measured cost of the opt-in on the machine that ran it; `feed`'s +3.9% is
@@ -549,7 +554,7 @@ In `tests/run.js`, section `sqlite-link`:
 - "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected output"
   and "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links nish/sqlite, reads OMIT_UTF16 1, and answers SQL and cursors (in a read and a write transaction) byte for byte as the default does"
   — the opt-in builds and answers statements and cursors as the default does.
-- "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 fails to link"
+- "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols"
   — the opt-in removes the UTF-16 functions it says it removes.
 - "sqlite-link: a UTF-16 file the default build wrote reads as UTF-8 there with its cursor refused (SQLITE_SCHEMA), and answers SQLITE_CORRUPT to a prepare under -DSQLITE_OMIT_UTF16"
   — the cursor refuses a UTF-16 file in the default build, from the file's header; under the opt-in SQLite's prepare refuses it first.

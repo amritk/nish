@@ -14637,12 +14637,16 @@ int main(void) {
       utf16.stderr + (utf16Run ? utf16Run.stdout + utf16Run.stderr : "")
     )
     // The UTF-16 functions are what the opt-in removes: the same program
-    // built under it fails to link. Read by exit status alone.
+    // built under it fails to link, and the link names both missing
+    // symbols (lld and GNU ld both print the symbol's name).
     const omit = { NISH_SQLITE_CFLAGS: "-DSQLITE_OMIT_UTF16" }
     const utf16Omit = link(utf16Source, "utf16-omit", [], omit)
     check(
-      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 fails to link",
-      utf16Omit.status !== 0 && utf16Omit.status !== null,
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols",
+      utf16Omit.status !== 0 &&
+        utf16Omit.status !== null &&
+        /sqlite3_column_text16/.test(utf16Omit.stderr) &&
+        /sqlite3_errmsg16/.test(utf16Omit.stderr),
       `status ${utf16Omit.status}\n${utf16Omit.stderr}`
     )
     // -DSQLITE_OMIT_UTF16 is the opt-in (docs/guide/using-nish/cli.md): the

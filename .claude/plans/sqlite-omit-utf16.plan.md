@@ -65,7 +65,7 @@ counts as UTF-8) instead of `PRAGMA main.encoding`, which the opt-in compiles
 out and whose answer it pins to UTF-8. So cursors work under the opt-in. The
 check pins the cursor's refusal of a UTF-16 file in the default build only;
 under the opt-in SQLite's prepare refuses that file first (`SQLITE_CORRUPT`),
-so the cursor's refusal is not reached there (round 1 and 2 reviews).
+so the cursor's refusal is not reached there.
 
 **Contest rules.** Nothing touches the amalgamation, SQLite's private structs,
 or keeps state across transactions; the change is a compile option SQLite
@@ -80,11 +80,11 @@ the noise band, and instructions where the bench prints them. Run
 counts did not move (json-writer, jwt-verify, http-server-ring,
 ring-inplace, runtime-copies are default builds the gate covers; the change
 does not alter their compile line, so they are unchanged by construction —
-the gate run is the evidence). That run is CI's: `test (ubuntu-latest, shard
-8/9)` on ec70e75 printed "PASS  instructions: no benchmark executes more
-instructions than bench/instructions.json allows"; this container's local run
-failed, and is not the evidence. No row of
-`bench/instructions.json` links SQLite, so the round 1 change to
+the gate run is the evidence). That run is CI's: the `test (ubuntu-latest, shard N/9)` rows on
+the PR's final head, where the shard holding the `instructions` section
+prints "PASS  instructions: no benchmark executes more instructions than
+bench/instructions.json allows"; a local run in a cloud container is not the
+evidence. No row of `bench/instructions.json` links SQLite, so the change to
 `nish-sqlite.c` moves none either. `route.sh` is not in this repo; it is reported
 only if the owner supplies it.
 
