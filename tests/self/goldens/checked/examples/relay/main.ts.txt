@@ -31467,15 +31467,15 @@ function openHttp3Server(quicConfig: QuicServerConfig, config: Http3Config, fd: 
   escaping: fd size
   calls: nish.Http3Server.constructor nish.http3ConfigFault nish.http3ServerSizeFault nish.http3ServerTimeoutFault nish_alloc_struct
   pointer quicConfig: size=128 writesThrough=true captured=true passedTo=nish.http3ConfigFault#1 nish.Http3Server.constructor#1
-  pointer config: size=32 writesThrough=true captured=true passedTo=nish.http3ServerTimeoutFault#0 nish.http3ConfigFault#0 nish.Http3Server.constructor#2
+  pointer config: size=32 writesThrough=true captured=true passedTo=nish.http3ConfigFault#0 nish.http3ServerTimeoutFault#0 nish.Http3Server.constructor#2
   pointer listenerEntropy: size=0 writesThrough=true captured=false passedTo=nish.Http3Server.constructor#5
   stackSites=0 stackLocals=0
-  local +0:9 timeouts: string (const)
-  callee +0:28 http3ServerTimeoutFault -> @nish.http3ServerTimeoutFault
-  local +4:9 fault: string (const)
-  callee +4:25 http3ServerSizeFault -> @nish.http3ServerSizeFault
-  local +8:9 refused: string (const)
-  callee +8:27 http3ConfigFault -> @nish.http3ConfigFault
+  local +0:9 refused: string (const)
+  callee +0:27 http3ConfigFault -> @nish.http3ConfigFault
+  local +4:9 timeouts: string (const)
+  callee +4:28 http3ServerTimeoutFault -> @nish.http3ServerTimeoutFault
+  local +8:9 fault: string (const)
+  callee +8:25 http3ServerSizeFault -> @nish.http3ServerSizeFault
   callee +12:13 new Http3Server -> @nish.Http3Server.constructor
 module std/net/http1-server.ts [package nish]
 import Secret from "nish:secret" -> generic class Secret
