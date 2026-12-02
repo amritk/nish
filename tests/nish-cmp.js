@@ -12113,8 +12113,8 @@ const cursorReadRow = (why, filesByProgram) =>
 const CURSOR_STEP_ROWID = "Cursor.nextRowid and previousRowid — step and read the rowid in one call"
 /**
  * The mains that reach nish/sqlite's Cursor move when it gains nextRowid,
- * previousRowid and stepStatus. Compared only under `--no-sidecars`, where the
- * wasm sidecar no longer hides them.
+ * previousRowid and the step-status read behind them. Compared only under
+ * `--no-sidecars`, where the wasm sidecar no longer hides them.
  */
 const cursorStepRowid = (why, filesByProgram) =>
   Object.entries(filesByProgram).flatMap(([program, files]) =>
@@ -14975,7 +14975,7 @@ const DECLARED = [
     }
   ),
   ...cursorStepRowid(
-    "std/sqlite.ts's Cursor gains nextRowid, previousRowid and stepStatus, which call nishsqlite_cursor_next_rowid, _previous_rowid and _step_status, so a main that reaches a Cursor moves",
+    "std/sqlite.ts's Cursor gains nextRowid and previousRowid, which call nishsqlite_cursor_next_rowid or _previous_rowid and, on no row, _step_status, so a main that reaches a Cursor moves",
     {
       "tests/link/std_sqlite_cursor_count/main.ts": ["main.ll"],
       "tests/link/std_sqlite_cursor_record/main.ts": ["main.ll"],

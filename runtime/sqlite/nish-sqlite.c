@@ -1632,8 +1632,9 @@ int32_t nishsqlite_cursor_column_into(int32_t h, int32_t c, uint8_t *buf, uint64
 /* `rowid` keeps its read inline in a speed build, as it was before
  * `step_rowid` became the read's second caller and clang outlined it: the
  * extra call measured about 2% on the bench's feed-cursor-walk. A size
- * build (wasm32, -Oz) keeps the one copy. */
-#if defined(__clang__) && !defined(__OPTIMIZE_SIZE__)
+ * build (wasm32, -Oz) keeps the one copy. The statement attribute needs
+ * clang 18; an older clang, or one without C's `[[...]]`, builds the call. */
+#if defined(__clang__) && __clang_major__ >= 18 && !defined(__OPTIMIZE_SIZE__)
 #define NISH_INLINE_CALL [[clang::always_inline]]
 #else
 #define NISH_INLINE_CALL

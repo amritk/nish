@@ -523,8 +523,8 @@ walk of 5000 rows (`-wide`) spreads that seek out. The table gives the median
 ns per row over 12 rounds, for the build and its byte-identical copy, then
 the `--threads` build (SQLite `THREADSAFE=2`, where each cursor call takes
 the connection mutex). It was measured with `node bench/sqlite/run.mjs` on a
-4-core cloud container, with the bench code of the commit that added this
-section:
+4-core cloud container, with the bench code of the squash commit that added
+this section to `main`:
 
 | Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -543,7 +543,8 @@ What the table shows:
 - **`nextRowid` is faster than `next` + `rowid` in the default build:** 10%
   at 20 rows (134.5 against 149.9, with the copies 134.0 against 151.7) and
   6% at 5000 rows (63.0 against 67.2, copies 62.6 against 67.7). Both are
-  outside their noise bands (build against copy, median: 0.4% and 0.6%). In
+  outside their noise bands (build against copy: 0.4% and 0.6% for
+  `nextRowid`, 1.2% and 0.7% for `next` + `rowid`). In
   the `--threads` build the difference is 3% at 20 rows and 0.4% at 5000,
   both inside the rows' per-row IQRs (7.7 to 22.9 ns at 20, 6.7 to 8.0 at
   5000), so no gain is claimed there.
