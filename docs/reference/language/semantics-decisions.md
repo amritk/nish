@@ -1348,8 +1348,8 @@ by the caller.
 
 A compiled program can stop with exit 1 in more places than the `panic` calls
 its author wrote: a bounds check the checker could not prove away, an integer
-division, a value entering a range, `r.expect`, a `readFileSync` of a file that
-is not there. Each such place is a **panic site**, and
+division, a value entering a range, `r.expect`, an allocation that runs out
+of memory. Each such place is a **panic site**, and
 `--emit-panics <file.json>` lists them all, per function, after the checker's
 whole-program proofs have run. A site is listed exactly where the emitter
 writes a check that can fail or calls into the runtime where it exits; it is

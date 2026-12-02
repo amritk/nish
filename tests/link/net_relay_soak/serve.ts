@@ -81,8 +81,9 @@ const checkpoint = (report: string, statm: string, argv: string[], pages: i64[],
   const read: boolean = residentPages(argv, statm, pages);
   const anon: i64 = read ? (pages[1] - pages[2]) * 4096 : n64(-1);
   const file: i64 = read ? pages[2] * 4096 : n64(-1);
-  if (appendFileSync(report, `at ${closed} mark ${mark} used ${used} anon ${anon} file ${file} live ${relay.live}\n`).isErr()) {
-    return;
+  const appended = appendFileSync(report, `at ${closed} mark ${mark} used ${used} anon ${anon} file ${file} live ${relay.live}\n`);
+  if (appended.isErr()) {
+    writeError(`serve: the checkpoint at ${closed} was not written: errno ${appended.error}\n`);
   }
 };
 

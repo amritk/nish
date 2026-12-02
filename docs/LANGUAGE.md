@@ -8653,9 +8653,11 @@ A pattern over `await` is refused with ``A pattern may destructure an `await` on
 ### Expression statements
 
 Any expression may be a statement; its value is discarded *(CLI only)*.
-`console.log(...)`, `process.exit(...)`, `writeFileSync(...)` and
-`appendFileSync(...)` return `void` and may appear *only* as statements
-(`can only be used as a statement`, `tests/cases/reject_console_log_as_value`).
+`console.log(...)` and `process.exit(...)` return `void` and may appear
+*only* as statements (`can only be used as a statement`,
+`tests/cases/reject_console_log_as_value`). `writeFileSync(...)` and
+`appendFileSync(...)` answer a `Result<void, i32>`, which may not be
+discarded ([Result and error handling](#result-and-error-handling)): handle it or pass it on with `.orReturn()`.
 
 ### `return`
 
@@ -11690,11 +11692,15 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 as one arena string, or answers `Err` of the positive errno of the read that
 failed: `2` (ENOENT) for a missing path, `13` (EACCES), `20` (ENOTDIR), `21`
 (EISDIR) for a directory, `27` (EFBIG) for a file longer than 2^31 - 1 bytes.
-It never exits and never panics, and a result the program drops is refused,
-as any `Result` is: the program handles the failure, or passes it on with
+It never exits or panics on an I/O error (only running out of memory for the
+string ends the program), and a result the program drops is refused, as any
+`Result` is: the program handles the failure, or passes it on with
 `.orReturn()`. The errno is the target's own number, so a WASI build answers
 WASI's numbering (ENOENT is 44 there). Under Node and `--emit-ts` the answer
 is a Nish `Result` too, where Node's own call returns the string or throws.
+Node's longest string is shorter than native's (about 512 MiB, its
+`ERR_STRING_TOO_LONG`), so under Node a file between that and 2^31 - 1 bytes
+answers `Err(27)` where a native build reads it.
 
 - *Tests:* `io_files`, `panics_io_exit`, `rt_sec_read_cap`;
   `reject_readfile_number`
@@ -11724,8 +11730,8 @@ result is an ordinary arena `u8[]` with `length === capacity`, narrowed with
 or truncates the file (`0644`) and writes, answering `Ok()` or `Err` of the
 positive errno: `2` (ENOENT) for a missing directory, `13` (EACCES), `21`
 (EISDIR). A symbolic link as the last component of `path` is refused with
-`Err(40)` (ELOOP), where Node follows it. It never exits and never panics,
-and a dropped result is refused, as for `readFileSync`.
+`Err(40)` (ELOOP), where Node follows it. It never exits or panics on an
+I/O error, and a dropped result is refused, as for `readFileSync`.
 
 - *Tests:* `io_files`, `panics_io_exit`; `reject_write_result_discarded`.
 
@@ -11891,8 +11897,8 @@ Paths are relative to the working directory. `readFileSync`,
 `readFileSyncOrNull` and `readFileBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
-byte is refused as a missing path is — `null`, `false`, `-1` or
-`cannot …`, whichever that builtin answers — where Node refuses it by
+byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
+or `Err` of ENOENT, whichever that builtin answers — where Node refuses it by
 throwing ([docs/security/runtime.md](security/runtime.md), RT-1, RT-3, RT-4). These are globals, not
 `import { readFileSync } from "fs"` (bare imports are rejected), and so are
 `write`, `writeError` and `panic` above. A user function of the same name
@@ -14033,7 +14039,7 @@ whole.
   loop-idiom pass makes a `memset` of that loop by itself when the value is a
   repeated byte, zero above all, which `tests/run.js` checks on
   `bytes_fill_zero`.
-- **Both are statements**, as `writeFileSync` is: `` `set` returns void and
+- **Both are statements**, as `console.log` is: `` `set` returns void and
   can only be used as a statement `` (`reject_bytes_set_value`,
   `reject_bytes_fill_value_position`). `set` answers
   `undefined` in JavaScript and `fill` answers the array the program already
@@ -17059,8 +17065,8 @@ by the caller.
 
 A compiled program can stop with exit 1 in more places than the `panic` calls
 its author wrote: a bounds check the checker could not prove away, an integer
-division, a value entering a range, `r.expect`, a `readFileSync` of a file that
-is not there. Each such place is a **panic site**, and
+division, a value entering a range, `r.expect`, an allocation that runs out
+of memory. Each such place is a **panic site**, and
 `--emit-panics <file.json>` lists them all, per function, after the checker's
 whole-program proofs have run. A site is listed exactly where the emitter
 writes a check that can fail or calls into the runtime where it exits; it is

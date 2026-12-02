@@ -35,7 +35,6 @@ const parsed = (argv: string[]): string => {
   return `${o.port} ${o.bind} ${o.path} ${o.secret} ${o.certOut} ${o.cert} ${o.key} [${o.sans.join(",")}] ${o.offload} ${o.help}`;
 };
 
-/** The option checks. */
 /** Writes `text` to `path`, and fails a check when it cannot. */
 const put = (t: Suite, path: string, text: string): void => {
   if (writeFileSync(path, text).isErr()) {
@@ -43,6 +42,7 @@ const put = (t: Suite, path: string, text: string): void => {
   }
 };
 
+/** The option checks. */
 const optionChecks = (t: Suite): void => {
   const none: string[] = [];
   t.eqStr("the defaults: port 4433, no bind, /cs, the development secret", parsed(none), "4433  /cs cs-dev-secret    [] false false");

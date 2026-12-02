@@ -19,10 +19,10 @@ export const main = (): number => {
   // A missing file is ENOENT (2).
   const missing = readFileSync("build/test/io_files-no-such-file.txt");
   console.log(missing.isErr() ? missing.error : -1);
-  // A file no one may write, even root, is EACCES (13).
-  const refused = writeFileSync("/sys/kernel/notes", "x");
+  // A directory is EISDIR (21) on every host, root or not.
+  const refused = writeFileSync("build/test", "x");
   console.log(refused.isErr() ? refused.error : -1);
-  const notAppended = appendFileSync("/sys/kernel/notes", "x");
+  const notAppended = appendFileSync("build/test", "x");
   console.log(notAppended.isErr() ? notAppended.error : -1);
   return 0;
 };

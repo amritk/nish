@@ -6,7 +6,7 @@
 @.str.1 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"hello\0A\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"world\0A\00" }, align 8
 @.str.3 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"build/test/io_files-no-such-file.txt\00" }, align 8
-@.str.4 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"/sys/kernel/notes\00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"build/test\00" }, align 8
 @.str.5 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"x\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
@@ -160,7 +160,7 @@ cond.end:
   %54 = phi i32 [ %53, %cond.true ], [ -1, %cond.false ]
   %55 = call i8* @nish_str_from_i32(i32 %54)
   call void @nish_print(i8* %55)
-  %56 = call i32 @nish_write_file(i8* bitcast ({ i64, [18 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
+  %56 = call i32 @nish_write_file(i8* bitcast ({ i64, [11 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
   %57 = icmp eq i32 %56, 0
   %58 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
   store i1 %57, i1* %58, align 1
@@ -186,7 +186,7 @@ cond.end.1:
   %67 = phi i32 [ %66, %cond.true.1 ], [ -1, %cond.false.1 ]
   %68 = call i8* @nish_str_from_i32(i32 %67)
   call void @nish_print(i8* %68)
-  %69 = call i32 @nish_append_file(i8* bitcast ({ i64, [18 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
+  %69 = call i32 @nish_append_file(i8* bitcast ({ i64, [11 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
   %70 = icmp eq i32 %69, 0
   %71 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 0
   store i1 %70, i1* %71, align 1
