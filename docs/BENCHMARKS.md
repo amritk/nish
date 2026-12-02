@@ -762,7 +762,7 @@ The runs had no failures, no lost requests and no closes. In three rows the two 
 
 - **10k/s epoll-copy:** both `a70427e6` runs (10.37) sit above both `3dede2c9` runs (9.87 / 9.75), +5.7% on the mean.
 - **100k/s epoll-copy:** `a70427e6`'s 7.25 / 7.40 sit above `3dede2c9`'s 7.15 / 6.99, +3.6% on the mean.
-- **100k/s ring:** `a70427e6`'s 8.00 / 8.07 sit below `3dede2c9`'s 8.09 / 8.34, −2.3% on the mean.
+- **100k/s ring:** `a70427e6`'s 8.00 / 8.07 sit below `3dede2c9`'s 8.09 / 8.34, −2.2% on the mean.
 
 The two epoll-copy rows are recorded as unexplained rises and the ring row is not claimed as a gain. The range does not touch the server or its runtime, and none of the three was rerun to settle it. The other five rows overlap.
 
