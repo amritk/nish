@@ -1519,13 +1519,10 @@ integer, a `u32` under `--number-mode i32`)
 - *What proves it away:* nothing; `unwrapOr` and `orReturn` are not sites
   (`tests/cases/panics_expect`)
 
-**`io-exit`**: `readFileSync`, `writeFileSync` and `appendFileSync`, which
-exit inside the runtime on failure
-
-- *What proves it away:* nothing; `readFileSyncOrNull` is the twin that
-  answers `null` instead (`tests/cases/panics_io_exit`).
-  `crypto.getRandomValues` is not one: it answers a `Result`
-  (`tests/link/deny_panics_entropy`)
+There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
+`appendFileSync` answer a `Result` carrying the errno, as
+`crypto.getRandomValues` does, so none of them is a site
+(`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`).
 
 **`thread-stack`**: a `scopeWithStack(bytes)` call from `nish/threads`, whose
 scope's join exits inside the runtime when the system cannot give a task's

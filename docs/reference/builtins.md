@@ -20,7 +20,7 @@ The success value.
 
 <scalar-card title="append​File​Sync" icon="phosphor/regular/function" href="#appendfilesync">
 
-`data` added at the end of the file, created at 0644 when missing; statement position.
+`data` added at the end of the file, created at 0644 when missing.
 
 </scalar-card>
 
@@ -320,13 +320,13 @@ The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte, 
 
 <scalar-card title="read​File​Sync" icon="phosphor/regular/function" href="#readfilesync">
 
-The whole file as one string; a path that cannot be read as one — missing, a directory, a parent that cannot be searched — prints `nish: cannot read <path>` to stderr and exits 1.
+The whole file as one string, or the errno of the read that failed: `Err(2)` (ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a directory, `Err(20)` (ENOTDIR) for a parent that is not a directory.
 
 </scalar-card>
 
 <scalar-card title="read​File​Sync​Or​Null" icon="phosphor/regular/function" href="#readfilesyncornull">
 
-The same read, answering `null` for every path the other exits over: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
+The same read, answering `null` for every path `readFileSync` answers an `Err` for: a missing path, a directory, a parent that cannot be searched, a pipe with no length to ask for.
 
 </scalar-card>
 
@@ -674,7 +674,7 @@ The file's contents replaced by `bytes`, created at 0644 when missing, the array
 
 <scalar-card title="write​File​Sync" icon="phosphor/regular/function" href="#writefilesync">
 
-The file's contents replaced by `data`, created at 0644 when missing; statement position.
+The file's contents replaced by `data`, created at 0644 when missing.
 
 </scalar-card>
 
@@ -899,12 +899,15 @@ a `Result<void, E>` on its success arm.
 
 ### appendFileSync
 
-`data` added at the end of the file, created at 0644 when missing; statement
-position. A symbolic link as the last component is refused, as for
-`writeFileSync`. Capability: fs.write.
+`data` added at the end of the file, created at 0644 when missing. A
+symbolic link as the last component is refused, and a failure answers its
+errno, as for `writeFileSync`. Capability: fs.write.
 
 ```ts
-const appendFileSync: (path: string, data: string) => void
+const appendFileSync: (
+  path: string,
+  data: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -916,6 +919,12 @@ the file to extend.
 <scalar-field name="data" type="string" required>
 
 the text appended.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
 
 </scalar-field>
 
@@ -2555,7 +2564,7 @@ The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
 a byte of 0x80 or above and an invalid sequence all come back unchanged, and
 `length` is the file's size — or `null` for exactly the paths
 `readFileSyncOrNull` answers `null` for: missing, a directory, a parent that
-cannot be searched. There is no exiting twin. The array is an ordinary arena
+cannot be searched. The array is an ordinary arena
 `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
 longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
 I/O and so no `readFileBytesSync`. Under Node the answer is
@@ -2579,16 +2588,20 @@ its bytes, or `null`.
 
 ### readFileSync
 
-The whole file as one string; a path that cannot be read as one — missing, a
-directory, a parent that cannot be searched — prints `nish: cannot read
-<path>` to stderr and exits 1. A file longer than 2^31 - 1 bytes is one it
-cannot read, in both number modes, as in Node. Paths are relative to the
-working directory, and a NUL byte in `path` is refused as a missing path is.
-A `wasm32` build has no file I/O and so no `readFileSync`.
+The whole file as one string, or the errno of the read that failed: `Err(2)`
+(ENOENT) for a missing path, `Err(13)` (EACCES), `Err(21)` (EISDIR) for a
+directory, `Err(20)` (ENOTDIR) for a parent that is not a directory. Never an
+exit and never a panic; a result the program drops is refused, so it
+handles the failure or passes it on with `.orReturn()`. A file longer than
+2^31 - 1 bytes is one it cannot read (`Err(27)`, EFBIG), in both number
+modes. Paths are relative to the working directory, and a NUL byte in
+`path` is refused as a missing path is. Under Node and `--emit-ts` the
+answer is a Nish `Result` too, not the string Node's own call returns. A
+`wasm32` build has no file I/O and so no `readFileSync`.
 Capability: fs.read.
 
 ```ts
-const readFileSync: (path: string) => string
+const readFileSync: (path: string) => Result<string, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -2597,21 +2610,20 @@ the file to read.
 
 </scalar-field>
 
-<scalar-field name="returns" type="string">
+<scalar-field name="returns" type="Result&lt;string, i32&gt;">
 
-its contents.
+`Ok` of its contents, or `Err` of a positive errno.
 
 </scalar-field>
 
 ### readFileSyncOrNull
 
-The same read, answering `null` for every path the other exits over: a
-missing path, a directory, a parent that cannot be searched, a pipe with no
-length to ask for. A program can therefore report the missing file itself and
-carry on; the call subsumes an `existsSync` and has no time-of-check race.
-The result is narrowed with `if (text !== null)` like any other nullable.
-The 2^31 - 1 byte limit and the NUL rule of `readFileSync` apply.
-Capability: fs.read.
+The same read, answering `null` for every path `readFileSync` answers an
+`Err` for: a missing path, a directory, a parent that cannot be searched, a
+pipe with no length to ask for. The call subsumes an `existsSync` and has no
+time-of-check race. The result is narrowed with `if (text !== null)` like
+any other nullable. The 2^31 - 1 byte limit and the NUL rule of
+`readFileSync` apply. Capability: fs.read.
 
 ```ts
 const readFileSyncOrNull: (path: string) => string | null
@@ -4736,9 +4748,8 @@ the text written.
 
 The file's contents replaced by `bytes`, created at 0644 when missing, the
 array's bytes written as they are: `readFileBytesSync`'s other half. A
-symbolic link as the last component is refused, as for `writeFileSync`. Where
-`writeFileSync` exits, this answers, so a program can report the failure and
-carry on. Never an exit and never a panic. A `wasm32` build refuses it.
+symbolic link as the last component is refused, as for `writeFileSync`.
+Never an exit and never a panic. A `wasm32` build refuses it.
 Capability: fs.write.
 
 ```ts
@@ -4770,15 +4781,21 @@ the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
 
 ### writeFileSync
 
-The file's contents replaced by `data`, created at 0644 when missing;
-statement position. A symbolic link as the last component of the path is
-refused rather than followed, natively and under Node alike (a Node
-`writeFileSync` would follow it), and a path that cannot be written prints
-`nish: cannot write <path>` and exits 1. The string's bytes are written as
-they are. Capability: fs.write.
+The file's contents replaced by `data`, created at 0644 when missing. A
+symbolic link as the last component of the path is refused rather than
+followed, natively and under Node alike (a Node `writeFileSync` would follow
+it), with `Err(40)` (ELOOP). A path that cannot be written answers the
+errno: `Err(2)` (ENOENT) for a missing directory, `Err(13)` (EACCES),
+`Err(21)` (EISDIR). Never an exit and never a panic; a result the program
+drops is refused. The string's bytes are written as they are. Under Node
+and `--emit-ts` the answer is a Nish `Result` too, not Node's `undefined`.
+Capability: fs.write.
 
 ```ts
-const writeFileSync: (path: string, data: string) => void
+const writeFileSync: (
+  path: string,
+  data: string,
+) => Result<void, i32>
 ```
 
 <scalar-field name="path" type="string" required>
@@ -4790,6 +4807,12 @@ the file to write.
 <scalar-field name="data" type="string" required>
 
 its new contents.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
 
 </scalar-field>
 
