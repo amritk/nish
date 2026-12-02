@@ -26190,6 +26190,74 @@ constant into it, the same store a field written by name gets; the default
 costs nothing at a literal that sets the field.
 
 <!-- cookbook:begin cls-field-default -->
+```ts
+interface RoundOptions {
+  increment: f64 = 1
+  smallestUnit: string
+  roundingMode: string = "halfExpand"
+}
+
+const byHour = (): RoundOptions => ({ smallestUnit: "hour" })
+```
+
+```llvm
+%struct.RoundOptions = type { double, i8*, i8* }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"hour\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"halfExpand\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #2 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) %struct.RoundOptions* @byHour() #0 {
+entry:
+  %0 = call i8* @nish_alloc_struct(i64 24)
+  %1 = bitcast i8* %0 to %struct.RoundOptions*
+  %2 = getelementptr inbounds %struct.RoundOptions, %struct.RoundOptions* %1, i32 0, i32 1
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8** %2, align 8
+  %3 = getelementptr inbounds %struct.RoundOptions, %struct.RoundOptions* %1, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %3, align 8
+  %4 = getelementptr inbounds %struct.RoundOptions, %struct.RoundOptions* %1, i32 0, i32 2
+  store i8* bitcast ({ i64, [11 x i8] }* @.str.1 to i8*), i8** %4, align 8
+  ret %struct.RoundOptions* %1
+}
+
+attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
 <!-- cookbook:end cls-field-default -->
 
 ### Object spread: field copies

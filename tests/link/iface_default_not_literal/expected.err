@@ -1,0 +1,1 @@
+main.ts:5:18: error: Field `unit` of interface `Opts`: an interface field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores
