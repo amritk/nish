@@ -907,6 +907,18 @@ export declare function nishgfx_buffer_read(device: NishGfxDevice, buffer: NishG
  * _PAST_DST when count > cap
  */
 export declare function nishgfx_buffer_read_f32(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, dst: f32[], cap: u64, count: u64): i32
+/**
+ * Copy the adapter's name, the device name wgpu reports (its description when
+ * the device name is empty), into out as NUL-terminated UTF-8. A name longer
+ * than cap - 1 bytes is cut to cap - 1.
+ *
+ * @param adapter the adapter to name
+ * @param out the buffer the name is copied into
+ * @param cap the bytes out holds
+ * @returns the name's bytes copied, not counting the NUL; -1 (out untouched)
+ * when adapter or out is null, cap is 0, or wgpu answers no information
+ */
+export declare function nishgfx_adapter_name(adapter: NishGfxAdapter, out: u8[], cap: u64): i32
 
 /* Not bound:
  *   NISH_GFX_H: an empty macro
