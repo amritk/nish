@@ -24,8 +24,8 @@ const RUN = ["--offscreen", "--size", "320x180", "--time", "2", "--frames", "3",
 const TOLERANCE = 3
 
 // The arena bytes a draw of styles.ts holds between demoFrame and
-// demoFrameEnd: its SpriteBatch and Camera2D, 48 under lavapipe with or
-// without the HUD and with or without --cycle. A switch that keeps anything
+// demoFrameEnd: its SpriteBatch and Camera2D, 48 under lavapipe and Metal,
+// with or without the HUD and with or without --cycle. A switch that keeps anything
 // in the frame raises the mean over the 598 timed draws above it.
 const DRAW_ARENA_BYTES = 48
 

@@ -871,8 +871,8 @@ Its six styles, each original WGSL:
 - **Targets.** Two surface-size targets the chains ping-pong through and
   five scaled ones (a half, a quarter, an eighth and the bloom's two
   up-sampled levels), all made in `App.setup`,
-  before the first frame. A switch changes only the style's index in
-  module storage, so it allocates nothing.
+  before the first frame. A switch writes the style's index in module
+  storage and allocates nothing that outlives its draw.
 - **Switching.** `--style NAME` starts on a style, Tab moves to the next,
   and `--cycle N` moves to the next every `N` draws, for a run with no
   input. The HUD names the style, and the `--bench` line reports the one
@@ -882,8 +882,8 @@ Its six styles, each original WGSL:
   3 a channel against `tests/gfx/grids/styles-<name>.txt`; a build with
   one pass of each chain changed, which must miss every golden; and 600
   frames of `--cycle 50` with the HUD shown, which must leave no arena
-  bytes behind and hold at most 48 arena bytes a draw (lavapipe's figure,
-  with or without switching), against a build whose switch keeps a string
+  bytes behind and hold at most 48 arena bytes a draw (the figure on lavapipe
+  and Metal, with or without switching), against a build whose switch keeps a string
   in the frame, which must hold more.
 
 ## Stages
