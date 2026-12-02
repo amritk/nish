@@ -17870,6 +17870,25 @@ const DECLARED = [
     changelog: "ZonedDateTime over UTC, offset and IANA zones",
     why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), so the program's IR declares the new class's struct types and the methods of it the module exports, and nothing else moves",
   },
+  // WP64 S3c: `nish/temporal` gains the local zone and the Now ISO
+  // functions, so the seed refuses the grant cases that call them or parse a
+  // zoned string, and the one that uses only PlainDate writes the new
+  // exports and both tzif modules.
+  ...[
+    ["caps_temporal_now", "nowTimeZoneId"],
+    ["caps_temporal_zone", "ZonedDateTime"],
+  ].map(([name, fn]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "the local time zone and Temporal.Now ISO functions",
+    why: `the program calls \`${fn}\` from \`nish/temporal\`, which the seed's standard library does not export, so the seed refuses it (WP64 S3c)`,
+  })),
+  ...["main.h", "main.ll", "temporal.ll", "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+    program: "tests/link/caps_temporal_plain/main.ts",
+    file,
+    changelog: "the local time zone and Temporal.Now ISO functions",
+    why: "the program imports `nish/temporal`, which gains ZonedDateTime and the Now functions (WP64 S3b, S3c), so it writes both tzif modules, the module's IR and the header gain the new exports, and main's IR declares their types",
+  })),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -28125,6 +28144,12 @@ const DECLARED = [
     file: "hkdf.ll",
     changelog: HKDF_ASCII_LABEL,
     why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program landed on main beside that change, which declared hkdf.ll only for the programs it knew",
   },
 ]
 
