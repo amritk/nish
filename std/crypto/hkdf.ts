@@ -39,7 +39,9 @@
  * `label` is given without the `"tls13 "` prefix, which the function adds. An
  * argument out of range answers `null`: a length below 0 or above 255, a
  * label empty or longer than 249 bytes (the struct's 7 to 255 less the
- * prefix), a context longer than 255 bytes, and a secret shorter than HashLen.
+ * prefix), a label holding a character above U+007F, a context longer than 255
+ * bytes, and a secret shorter than HashLen. A label is ASCII, one byte per
+ * character, as every TLS 1.3 and QUIC label is.
  *
  * **Caller-owned scratch.** The functions above make their HMAC objects and
  * their output fresh on every call, which stores allocations no arena scope
@@ -417,6 +419,21 @@ export const hkdfSha384Secret = (
 }
 
 /**
+ * Whether every code unit of `label` is ASCII (at most 0x7F), so each is the
+ * one byte the `HkdfLabel` struct holds for it and the 249-byte bound counts
+ * bytes. A code unit above 0x7F would be cut to its low byte, and `"\u0161"`
+ * and `"a"` would derive one key.
+ */
+const hkdfLabelAscii = (label: string): boolean => {
+  for (let k: i32 = 0; k < toI32(label.length); k += 1) {
+    if (toI32(label.charCodeAt(k)) > 0x7f) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
  * The `HkdfLabel` struct of RFC 8446 §7.1, the `info` HKDF-Expand-Label hands
  * to `expand`, or `null` when `length`, `label` or `context` is outside the
  * range the module docs give: 249 is `label<7..255>`'s 255 less the prefix's 6
@@ -425,7 +442,14 @@ export const hkdfSha384Secret = (
  * `--number-mode f64`; so the bounds are literals rather than `i32` constants.
  */
 const hkdfLabelOrNull = (label: string, context: u8[], length: i32): u8[] | null => {
-  if (length < 0 || length > 255 || label.length === 0 || label.length > 249 || context.length > 255) {
+  if (
+    length < 0 ||
+    length > 255 ||
+    label.length === 0 ||
+    label.length > 249 ||
+    context.length > 255 ||
+    !hkdfLabelAscii(label)
+  ) {
     return null
   }
   const full: string = `${HKDF_LABEL_PREFIX}${label}`
@@ -453,7 +477,7 @@ const hkdfLabelOrNull = (label: string, context: u8[], length: i32): u8[] | null
  * 32 bytes among them.
  *
  * @param prk RFC 8446's Secret, at least 32 bytes; it is read, not kept.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, often a transcript hash; at most 255
  *   bytes.
  * @param length How many bytes to derive, 0 to 255.
@@ -472,7 +496,7 @@ export const hkdfExpandLabelSha256 = (prk: u8[], label: string, context: u8[], l
  * 48 bytes among them.
  *
  * @param prk RFC 8446's Secret, at least 48 bytes; it is read, not kept.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, often a transcript hash; at most 255
  *   bytes.
  * @param length How many bytes to derive, 0 to 255.
@@ -492,7 +516,7 @@ export const hkdfExpandLabelSha384 = (prk: u8[], label: string, context: u8[], l
  *
  * @param prk RFC 8446's Secret, at least 32 bytes, read only inside
  *   `exposeWith`.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, often a transcript hash; at most 255
  *   bytes.
  * @param length How many bytes to derive, 0 to 255.
@@ -515,7 +539,7 @@ export const hkdfExpandLabelSha256Secret = (
  *
  * @param prk RFC 8446's Secret, at least 48 bytes, read only inside
  *   `exposeWith`.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, often a transcript hash; at most 255
  *   bytes.
  * @param length How many bytes to derive, 0 to 255.
@@ -846,15 +870,15 @@ const hkdfLabelInto = (
  * (RFC 8446's Secret), `"tls13 " + label` and the context
  * `context[contextOff .. contextOff + contextLen)`, written at `out[at]`.
  * `false`, writing nothing, where `hkdfExpandLabelSha256` answers `null` — a
- * length outside 0 to 255, a label empty or past 249 bytes, a context past
- * 255, a secret shorter than HashLen — and for a context window outside its
+ * length outside 0 to 255, a label empty, past 249 bytes or not ASCII, a
+ * context past 255, a secret shorter than HashLen — and for a context window outside its
  * array or an output window outside `out`.
  *
  * @param s The scratch to compute in; what the call leaves in it is wiped.
  * @param hash The hash to run over.
  * @param prk RFC 8446's Secret, at least HashLen bytes; it is read, not
  *   kept.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The buffer holding the context.
  * @param contextOff Where the context starts in `context`.
  * @param contextLen The context's length, at most 255 bytes.
@@ -881,6 +905,7 @@ export const hkdfExpandLabelInto = (
     length > 255 ||
     label.length === 0 ||
     label.length > 249 ||
+    !hkdfLabelAscii(label) ||
     contextOff < 0 ||
     contextLen < 0 ||
     contextLen > 255 ||
@@ -903,7 +928,7 @@ export const hkdfExpandLabelInto = (
  * @param hash The hash to run over.
  * @param prk RFC 8446's Secret, at least HashLen bytes; it is read, not
  *   kept.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The buffer holding the context.
  * @param contextOff Where the context starts in `context`.
  * @param contextLen The context's length, at most 255 bytes.
@@ -1003,13 +1028,13 @@ const hkdfHeld = (
  * @param dst The `Secret` to overwrite; its length is the length derived. It
  *   may be `prk`.
  * @param prk RFC 8446's Secret, read only inside `exposeWith`.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, often a transcript hash; at most 255
  *   bytes.
  * @returns `true` once `dst` holds the output; `false`, with `dst` untouched,
  *   where `hkdfExpandLabelSha256` answers `null`: a `dst` past 255 bytes, a
- *   label empty or past 249, a context past 255 or a secret shorter than 32
- *   bytes.
+ *   label empty, past 249 or not ASCII, a context past 255 or a secret
+ *   shorter than 32 bytes.
  */
 export const hkdfExpandLabelSha256Held = (
   dst: Secret<u8[]>,
@@ -1024,7 +1049,7 @@ export const hkdfExpandLabelSha256Held = (
  * @param dst The `Secret` to overwrite; its length is the length derived. It
  *   may be `prk`.
  * @param prk RFC 8446's Secret, read only inside `exposeWith`.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, often a transcript hash; at most 255
  *   bytes.
  * @returns `true` once `dst` holds the output; `false`, with `dst` untouched,
@@ -1045,7 +1070,7 @@ export const hkdfExpandLabelSha384Held = (
  *
  * @param hash The hash to run over.
  * @param prk RFC 8446's Secret, read only inside `exposeWith`.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, at most 255 bytes.
  * @param out The caller's plain array the output is written into.
  * @param at Where the output starts in `out`.
@@ -1081,7 +1106,7 @@ export const hkdfExpandLabelHeldInto = (
  * @param dst The `Secret` to overwrite; its length is the length derived. It
  *   may be `prk`.
  * @param prk RFC 8446's Secret, read only inside `exposeWith`.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, often a transcript hash; at most 255
  *   bytes.
  * @returns What `hkdfExpandLabelSha256Held` answers.
@@ -1100,7 +1125,7 @@ export const tryHkdfExpandLabelSha256Held = (
  * @param dst The `Secret` to overwrite; its length is the length derived. It
  *   may be `prk`.
  * @param prk RFC 8446's Secret, read only inside `exposeWith`.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, often a transcript hash; at most 255
  *   bytes.
  * @returns What `hkdfExpandLabelSha384Held` answers.
@@ -1118,7 +1143,7 @@ export const tryHkdfExpandLabelSha384Held = (
  *
  * @param hash The hash to run over.
  * @param prk RFC 8446's Secret, read only inside `exposeWith`.
- * @param label The label without the `"tls13 "` prefix, 1 to 249 bytes.
+ * @param label The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
  * @param context The public context, at most 255 bytes.
  * @param out The caller's plain array the output is written into.
  * @param at Where the output starts in `out`.

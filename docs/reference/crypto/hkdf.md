@@ -254,7 +254,9 @@ const key: u8[] = hkdfExpandLabelSha256(secret, "quic key", [], 16);
 `label` is given without the `"tls13 "` prefix, which the function adds. An
 argument out of range answers `null`: a length below 0 or above 255, a
 label empty or longer than 249 bytes (the struct's 7 to 255 less the
-prefix), a context longer than 255 bytes, and a secret shorter than HashLen.
+prefix), a label holding a character above U+007F, a context longer than 255
+bytes, and a secret shorter than HashLen. A label is ASCII, one byte per
+character, as every TLS 1.3 and QUIC label is.
 
 <scalar-detail title="Caller-owned scratch">
 
@@ -437,7 +439,7 @@ RFC 8446's Secret, read only inside `exposeWith`.
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -478,8 +480,8 @@ HKDF-Expand-Label (RFC 8446 §7.1) over `hash`: `length` bytes from `prk`
 (RFC 8446's Secret), `"tls13 " + label` and the context
 `context[contextOff .. contextOff + contextLen)`, written at `out[at]`.
 `false`, writing nothing, where `hkdfExpandLabelSha256` answers `null` — a
-length outside 0 to 255, a label empty or past 249 bytes, a context past
-255, a secret shorter than HashLen — and for a context window outside its
+length outside 0 to 255, a label empty, past 249 bytes or not ASCII, a
+context past 255, a secret shorter than HashLen — and for a context window outside its
 array or an output window outside `out`.
 
 ```ts
@@ -518,7 +520,7 @@ RFC 8446's Secret, at least HashLen bytes; it is read, not
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -589,7 +591,7 @@ RFC 8446's Secret, at least 32 bytes; it is read, not kept.
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -644,7 +646,7 @@ RFC 8446's Secret, read only inside `exposeWith`.
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -659,8 +661,8 @@ The public context, often a transcript hash; at most 255
 
 `true` once `dst` holds the output; `false`, with `dst` untouched,
   where `hkdfExpandLabelSha256` answers `null`: a `dst` past 255 bytes, a
-  label empty or past 249, a context past 255 or a secret shorter than 32
-  bytes.
+  label empty, past 249 or not ASCII, a context past 255 or a secret
+  shorter than 32 bytes.
 
 </scalar-field>
 
@@ -689,7 +691,7 @@ RFC 8446's Secret, at least 32 bytes, read only inside
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -737,7 +739,7 @@ RFC 8446's Secret, at least 48 bytes; it is read, not kept.
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -789,7 +791,7 @@ RFC 8446's Secret, read only inside `exposeWith`.
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -830,7 +832,7 @@ RFC 8446's Secret, at least 48 bytes, read only inside
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -1337,7 +1339,7 @@ RFC 8446's Secret, read only inside `exposeWith`.
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -1412,7 +1414,7 @@ RFC 8446's Secret, at least HashLen bytes; it is read, not
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -1487,7 +1489,7 @@ RFC 8446's Secret, read only inside `exposeWith`.
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
@@ -1533,7 +1535,7 @@ RFC 8446's Secret, read only inside `exposeWith`.
 
 <scalar-field name="label" type="string" required>
 
-The label without the `"tls13 "` prefix, 1 to 249 bytes.
+The label without the `"tls13 "` prefix, 1 to 249 ASCII bytes.
 
 </scalar-field>
 
