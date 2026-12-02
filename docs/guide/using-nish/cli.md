@@ -328,17 +328,15 @@ $ nish run version.ts
     `sqlite3_open16` and the rest; only `sqlite3_column_bytes16` and
     `sqlite3_value_bytes16` stay) are gone, so a program that declares one
     fails to link;
-  - a database file stored as UTF-16 is read as if it were UTF-8, so its text
-    comes back as raw bytes;
-  - `nish/sqlite`'s `openCursor` is refused with `SQLITE_DONE` (101), because
-    the check that the database is UTF-8 has no `PRAGMA encoding` to ask.
-    Statements work as before.
+  - SQLite takes every database file to be UTF-8, so a file stored as UTF-16
+    (one the default build or another tool wrote) cannot be read: a query on
+    it fails with `SQLITE_CORRUPT` (11).
 
-  What it saves is small: about 3 KB of a linked program's code (3,344 bytes
-  of `.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`), and no
-  time `bench/sqlite`'s SQL workloads can measure. Use it for a program that
-  creates its own databases, reads them only through statements, and declares
-  no `*16` function.
+  Statements and `nish/sqlite`'s cursors answer as they do without it. What
+  it saves is small: about 3 KB of a linked program's code (3,344 bytes of
+  `.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`). Any change
+  in time is within `bench/sqlite`'s noise. Use it for a program that
+  creates its own databases and declares no `*16` function.
 - **`--profile napi` links it with hidden visibility.** The addon uses SQLite
   but does not export its functions to Node or to other addons.
 - **`--profile wasi` links it.** There SQLite locks a database with lock

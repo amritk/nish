@@ -1,6 +1,6 @@
 ---
 name: SQLITE_OMIT_UTF16 as a documented, tested opt-in
-overview: SQLITE_OMIT_UTF16 saves work on every TEXT result (sqlite3VdbeChangeEncoding in setResultStrOrError, sqlite3_value_text in strftime), but a Nish program can reach a UTF-16 entry point — scripts/build.sh links SQLite for any module that declares an sqlite3_* function, and the guide documents that route — and with the option a UTF-16 database file's text reads as raw bytes. So it stays out of the defaults and becomes a documented opt-in through NISH_SQLITE_CFLAGS, with a check that pins both the default and the opt-in, and a measured before/after on bench/sqlite.
+overview: SQLITE_OMIT_UTF16 saves work on every TEXT result (sqlite3VdbeChangeEncoding in setResultStrOrError, sqlite3_value_text in strftime), but a Nish program can reach a UTF-16 entry point — scripts/build.sh links SQLite for any module that declares an sqlite3_* function, and the guide documents that route — and with the option a UTF-16 database file answers SQLITE_CORRUPT. So it stays out of the defaults and becomes a documented opt-in through NISH_SQLITE_CFLAGS, with a check that pins both the default and the opt-in, and a measured before/after on bench/sqlite.
 priority: 0
 stages:
   - id: omit-utf16
@@ -45,8 +45,9 @@ omitting them would turn a linking program into a link error.
 
 **The second cost.** With the option, `sqlite3InitOne` treats every database
 as UTF-8 (`#ifndef SQLITE_OMIT_UTF16` around the encoding read in
-`sqlite3.c`): a UTF-16 database file written by another tool opens, and its
-text reads as raw UTF-16 bytes. Results would no longer be byte-identical, so
+`sqlite3.c`): a UTF-16 database file written by another tool opens, and a
+query on it answers `SQLITE_CORRUPT`, its schema being UTF-16 text. Results
+would no longer match the default's, so
 it cannot be a default, nor an automatic per-program default for programs
 that declare no `*16` function.
 
@@ -57,6 +58,12 @@ creates its own databases and declares no UTF-16 function). The comment above
 `sqlite_defs` in `scripts/build.sh` says why it is not in the list. The
 default compile line does not change, so no default-build program, bench or
 budget moves.
+
+**The cursor's encoding check.** `nish-sqlite.c`'s `main_is_utf8` reads the
+file's `BTREE_TEXT_ENCODING` header with `sqlite3BtreeGetMeta` (0, a new file,
+counts as UTF-8) instead of `PRAGMA main.encoding`, which the opt-in compiles
+out and whose answer it pins to UTF-8. So cursors work under the opt-in, and a
+UTF-16 file is still refused in both builds (round 1 review).
 
 **Contest rules.** Nothing touches the amalgamation, SQLite's private structs,
 or keeps state across transactions; the change is a compile option SQLite
@@ -71,7 +78,12 @@ the noise band, and instructions where the bench prints them. Run
 counts did not move (json-writer, jwt-verify, http-server-ring,
 ring-inplace, runtime-copies are default builds the gate covers; the change
 does not alter their compile line, so they are unchanged by construction —
-the gate run is the evidence). `route.sh` is not in this repo; it is reported
+the gate run is the evidence). That run is CI's: `test (ubuntu-latest, shard
+8/9)` on ec70e75 printed "PASS  instructions: no benchmark executes more
+instructions than bench/instructions.json allows"; this container's local run
+failed, and is not the evidence. No row of
+`bench/instructions.json` links SQLite, so the round 1 change to
+`nish-sqlite.c` moves none either. `route.sh` is not in this repo; it is reported
 only if the owner supplies it.
 
 ## Acceptance criteria

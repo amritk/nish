@@ -66,9 +66,10 @@
 // NISH_SQLITE_CFLAGS, which changes how the build compiles SQLite, reaches the
 // twins too, read as scripts/build.sh reads it: its first line, split on
 // whitespace, appended to the options, a -D or -U in it for one of their
-// names replacing it, and each sqlite3.c and twin.c compiled from inside
+// names replacing it, and each sqlite3.c and twin.c then compiled from inside
 // runtime/sqlite/ so a relative -I names the same directory. Unset, every side
-// is compiled as a plain `--link` compiles it. Run once with it and once
+// is compiled as a plain `--link` compiles it, and the twins from the repo
+// root as before. Run once with it and once
 // without to time an option such as -DSQLITE_OMIT_UTF16 against the default
 // (docs/guide/using-nish/cli.md). Both open the database with the same flags
 // and PRAGMAs and prepare each statement once.
@@ -335,7 +336,7 @@ const cTwin = (mode, out, extra = []) => {
       [...CFLAGS, ...extra, ...HARDEN_CC, ...defs, "-I", sqliteDir, "-c", src, "-o", obj],
       `${cc} ${unit} (${mode}${tag})`,
       process.env,
-      sqliteDir
+      SQLITE_EXTRA.length === 0 ? root : sqliteDir
     )
     objects.push(obj)
   }
