@@ -133,6 +133,9 @@ struct NishGfxDevice {
   WGPUQueue queue;
   NishGfxRing errors;
   uint32_t lost; /* under errors.lock: on_lost may run on wgpu's own thread */
+  /* The pass layout (nishgfx_pipeline_desc_pass_layout), made on first use. */
+  WGPUBindGroupLayout pass_group_layout;
+  WGPUPipelineLayout pass_layout;
 };
 
 struct NishGfxBuffer {
@@ -151,6 +154,7 @@ struct NishGfxPipelineDesc {
   WGPUPrimitiveTopology topology;
   uint32_t blend;
   uint32_t step;
+  WGPUPipelineLayout layout; /* null for the automatic layout */
   size_t attribute_count;
   WGPUVertexAttribute attributes[NISHGFX_MAX_ATTRIBUTES];
 };
@@ -824,6 +828,8 @@ NishGfxDevice *nishgfx_device_request(NishGfxInstance *inst, NishGfxAdapter *ada
 
 void nishgfx_device_release(NishGfxDevice *dev) {
   if (dev == NULL) return;
+  if (dev->pass_layout != NULL) wgpuPipelineLayoutRelease(dev->pass_layout);
+  if (dev->pass_group_layout != NULL) wgpuBindGroupLayoutRelease(dev->pass_group_layout);
   wgpuQueueRelease(dev->queue);
   wgpuDeviceRelease(dev->device);
   wgpuInstanceProcessEvents(dev->instance->instance);
@@ -996,7 +1002,55 @@ int32_t nishgfx_pipeline_desc_attribute(NishGfxPipelineDesc *d, uint32_t format,
   return 0;
 }
 
+/* The device's pass layout, made the first time it is asked for: group 0 of
+ * a filtering sampler at 0, a float 2D texture at each of 1 to 3, a uniform
+ * block of 64 bytes or more at 4 with a dynamic offset, and a second
+ * filtering sampler at 5, each seen by both stages. Null when the device
+ * refuses it, which its error ring reports. */
+static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
+  if (dev->pass_layout != NULL) return dev->pass_layout;
+  if (dev->pass_group_layout == NULL) {
+    WGPUBindGroupLayoutEntry entries[6];
+    for (uint32_t i = 0; i < 6; i++) {
+      WGPUBindGroupLayoutEntry init = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+      entries[i] = init;
+      entries[i].binding = i;
+      entries[i].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment;
+    }
+    entries[0].sampler.type = WGPUSamplerBindingType_Filtering;
+    for (uint32_t i = 1; i <= 3; i++) {
+      entries[i].texture.sampleType = WGPUTextureSampleType_Float;
+      entries[i].texture.viewDimension = WGPUTextureViewDimension_2D;
+    }
+    entries[4].buffer.type = WGPUBufferBindingType_Uniform;
+    entries[4].buffer.hasDynamicOffset = WGPU_TRUE;
+    entries[4].buffer.minBindingSize = NISHGFX_PASS_UNIFORM_BYTES;
+    entries[5].sampler.type = WGPUSamplerBindingType_Filtering;
+    WGPUBindGroupLayoutDescriptor desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
+    desc.entryCount = 6;
+    desc.entries = entries;
+    dev->pass_group_layout = wgpuDeviceCreateBindGroupLayout(dev->device, &desc);
+    if (dev->pass_group_layout == NULL) return NULL;
+  }
+  WGPUPipelineLayoutDescriptor desc = WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT;
+  desc.bindGroupLayoutCount = 1;
+  desc.bindGroupLayouts = &dev->pass_group_layout;
+  dev->pass_layout = wgpuDeviceCreatePipelineLayout(dev->device, &desc);
+  return dev->pass_layout;
+}
+
+int32_t nishgfx_pipeline_desc_pass_layout(NishGfxPipelineDesc *d, NishGfxDevice *dev) {
+  if (d == NULL || dev == NULL) return -1;
+  WGPUPipelineLayout layout = pass_layout(dev);
+  if (layout == NULL) return -1;
+  if (d->layout != NULL) wgpuPipelineLayoutRelease(d->layout);
+  wgpuPipelineLayoutAddRef(layout);
+  d->layout = layout;
+  return 0;
+}
+
 static void pipeline_desc_free(NishGfxPipelineDesc *d) {
+  if (d->layout != NULL) wgpuPipelineLayoutRelease(d->layout);
   wgpuShaderModuleRelease(d->module);
   free(d->vs_entry);
   free(d->fs_entry);
@@ -1037,6 +1091,7 @@ NishGfxPipeline *nishgfx_pipeline_create(NishGfxDevice *dev, NishGfxPipelineDesc
   desc.vertex.buffers = d->stride > 0 ? &layout : NULL;
   desc.primitive.topology = d->topology;
   desc.fragment = &fragment;
+  desc.layout = d->layout;
   WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(dev->device, &desc);
   pipeline_desc_free(d);
   if (pipeline == NULL) return NULL;
@@ -1122,6 +1177,17 @@ NishGfxBindGroup *nishgfx_bind_group_new(NishGfxDevice *dev, NishGfxPipeline *p,
   if (g == NULL) return NULL;
   g->device = dev;
   g->layout = wgpuRenderPipelineGetBindGroupLayout(p->pipeline, index);
+  g->dirty = 1;
+  return g;
+}
+
+NishGfxBindGroup *nishgfx_bind_group_new_pass(NishGfxDevice *dev) {
+  if (dev == NULL || pass_layout(dev) == NULL) return NULL;
+  NishGfxBindGroup *g = calloc(1, sizeof *g);
+  if (g == NULL) return NULL;
+  g->device = dev;
+  wgpuBindGroupLayoutAddRef(dev->pass_group_layout);
+  g->layout = dev->pass_group_layout;
   g->dirty = 1;
   return g;
 }
@@ -1345,6 +1411,12 @@ void nishgfx_pass_set_pipeline(NishGfxPass *p, NishGfxPipeline *pipeline) {
 void nishgfx_pass_set_bind_group(NishGfxPass *p, uint32_t index, NishGfxBindGroup *g) {
   if (g != NULL) group_build(g);
   if (p != NULL && g != NULL && g->group != NULL) wgpuRenderPassEncoderSetBindGroup(p->pass, index, g->group, 0, NULL);
+}
+
+void nishgfx_pass_set_bind_group_offset(NishGfxPass *p, uint32_t index, NishGfxBindGroup *g, uint32_t offset) {
+  if (g != NULL) group_build(g);
+  if (p != NULL && g != NULL && g->group != NULL)
+    wgpuRenderPassEncoderSetBindGroup(p->pass, index, g->group, 1, &offset);
 }
 
 void nishgfx_pass_set_vertex_buffer(NishGfxPass *p, uint32_t slot, NishGfxBuffer *b, uint64_t offset,

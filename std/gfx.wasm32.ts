@@ -186,6 +186,25 @@ export class App {
   presentMode: i32
   /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
   refreshHz: f64
+  /**
+   * Called once, after the GPU opens and before the first frame, or never
+   * when null: where a game declares its pass targets and shaders
+   * (`gfxTarget`, `gfxShader` in `nish/gfx/pass`).
+   */
+  setup: GfxHook | null
+  /**
+   * Called once a frame after `draw`, with the step fraction, or never when
+   * null: it records the game's own passes into the scene, which the sprite
+   * batch is then drawn over.
+   */
+  scene: GfxFrameHook | null
+  /**
+   * Called once a frame after the sprite batch is drawn into the scene, with
+   * the step fraction, or never when null: it records the post passes that
+   * read the scene and names the target the window shows with
+   * `gfxPassPresent`.
+   */
+  post: GfxFrameHook | null
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -220,6 +239,9 @@ export class App {
     this.presentMode = 0
     this.refreshHz = 0.0
     this.adapter = ""
+    this.setup = null
+    this.scene = null
+    this.post = null
   }
 }
 

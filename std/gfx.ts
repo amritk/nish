@@ -67,7 +67,9 @@ import {
 } from "nish/gpu/pipeline"
 import {
   GPU_FILTER_LINEAR,
+  GPU_FILTER_NEAREST,
   BindGroup,
+  Sampler,
   Texture,
   createBindGroup,
   createSampler,
@@ -79,15 +81,19 @@ import {
   NishGfxEncoder,
   NishGfxOffscreen,
   NishGfxPipeline,
+  NishGfxPass,
   NishGfxPipelineDesc,
+  NishGfxShader,
   NishGfxView,
   NISHGFX_ERROR_DEVICE_LOST,
   NISHGFX_ERROR_NONE,
   NISHGFX_EVENT_DISPLAY_CHANGED,
   nishgfx_bind_group_buffer,
   nishgfx_bind_group_new,
+  nishgfx_bind_group_new_pass,
   nishgfx_bind_group_offscreen,
   nishgfx_bind_group_release,
+  nishgfx_bind_group_sampler,
   nishgfx_bind_group_texture,
   nishgfx_device_lost,
   nishgfx_display_refresh_millihz,
@@ -104,16 +110,20 @@ import {
   nishgfx_pass_draw,
   nishgfx_pass_end,
   nishgfx_pass_set_bind_group,
+  nishgfx_pass_set_bind_group_offset,
   nishgfx_pass_set_pipeline,
   nishgfx_pass_set_vertex_buffer,
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
   nishgfx_pipeline_desc_new,
+  nishgfx_pipeline_desc_pass_layout,
   nishgfx_pipeline_desc_step,
   nishgfx_pipeline_release,
   nishgfx_queue_write_f32,
   nishgfx_queue_write_u32,
+  nishgfx_shader_create,
+  nishgfx_shader_release,
   nishgfx_surface_acquire,
   nishgfx_surface_present,
   nishgfx_surface_present_mode,
@@ -140,6 +150,7 @@ import {
 } from "nish/gfx/clock"
 import {
   GFX_FRAME,
+  GFX_FRAME_OVERLAY,
   GFX_INSTANCES,
   GFX_INSTANCE_FLOATS,
   GFX_MAX_SPRITES,
@@ -148,6 +159,39 @@ import {
   gfxBeginFrame,
 } from "nish/gfx/sprite"
 import { GFX_MAX_TEXELS, GFX_TEXELS, GFX_TEXTURES } from "nish/gfx/texture"
+import {
+  GFX_COMMAND_FLOATS,
+  GFX_MAX_COMMANDS,
+  GFX_MAX_DRAWS,
+  GFX_MAX_SHADERS,
+  GFX_MAX_TARGETS,
+  GFX_OP_DRAW,
+  GFX_OP_PASS,
+  GFX_PASS_COMMANDS,
+  GFX_PASS_COMMANDS_AT,
+  GFX_PASS_DRAWS_AT,
+  GFX_PASS_PRESENT_AT,
+  GFX_PASS_READY_AT,
+  GFX_PASS_SCENE_RAN_AT,
+  GFX_PASS_SHADERS,
+  GFX_PASS_SHADERS_AT,
+  GFX_PASS_SLOT_FLOATS,
+  GFX_PASS_SPLIT_AT,
+  GFX_PASS_STATE,
+  GFX_PASS_TARGETS,
+  GFX_PASS_TARGETS_AT,
+  GFX_PASS_UNIFORMS,
+  GFX_SHADER_INTS,
+  GFX_TARGET_FLOATS,
+  GFX_TARGET_SCENE,
+  gfxPassBeginFrame,
+  gfxPassMarkPost,
+  gfxPassReset,
+  gfxPassSceneFormat,
+  gfxPassSceneSize,
+  gfxPassShaderBuilt,
+  gfxPassShaderSource,
+} from "nish/gfx/pass"
 import { GFX_FRAMEBUFFER, GFX_FRAMEBUFFER_MAX_HEIGHT, GFX_FRAMEBUFFER_MAX_WIDTH } from "nish/gfx/framebuffer"
 import {
   GFX_WINDOW_EVENT_WORDS,
@@ -528,6 +572,25 @@ export class App {
    * is 0. 0 offscreen and where the display reports no rate.
    */
   refreshHz: f64
+  /**
+   * Called once, after the GPU opens and before the first frame, or never
+   * when null: where a game declares its pass targets and shaders
+   * (`gfxTarget`, `gfxShader` in `nish/gfx/pass`).
+   */
+  setup: GfxHook | null
+  /**
+   * Called once a frame after `draw`, with the step fraction, or never when
+   * null: it records the game's own passes into the scene, which the sprite
+   * batch is then drawn over.
+   */
+  scene: GfxFrameHook | null
+  /**
+   * Called once a frame after the sprite batch is drawn into the scene, with
+   * the step fraction, or never when null: it records the post passes that
+   * read the scene and names the target the window shows with
+   * `gfxPassPresent`.
+   */
+  post: GfxFrameHook | null
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -538,6 +601,9 @@ export class App {
     this.draw = draw
     this.step = null
     this.update = null
+    this.setup = null
+    this.scene = null
+    this.post = null
     this.stepsPerSecond = 60.0
     this.maxStepsPerFrame = GFX_MAX_STEPS_PER_FRAME
     this.framesInFlight = 2
@@ -759,18 +825,35 @@ const gfxLoop = (
   group.bindTexture(toI32(2), frame).orReturn()
   group.bindBuffer(toI32(3), cameraBuffer).orReturn()
   using target = createRenderTarget(gpu).orReturn()
-  // Dynamic resolution's own pipelines: the sprites' into the scene target,
-  // in the window's encoding, and the upscale's into the window. Without it
-  // the sprites' is not built; the upscale's is, and stays unused.
+  // A game that draws its own passes (`nish/gfx/pass`) draws the sprites
+  // into a scene target too, as dynamic resolution does, so that its passes
+  // can read them.
+  const hooks: boolean = app.scene !== null || app.post !== null
+  const useOff: boolean = dynamic || hooks
+  // The scene target's own pipelines: the sprites' into the scene target,
+  // in the window's encoding, and the upscale's into the window. Without
+  // one the sprites' is not built; the upscale's is, and stays unused.
   const format = gpu.colorFormat()
   const srgb = format === toU32(GFX_FORMAT_RGBA8_SRGB) || format === toU32(GFX_FORMAT_BGRA8_SRGB)
   const sceneFormat: u32 = srgb ? toU32(GFX_FORMAT_RGBA8_SRGB) : toU32(GPU_FORMAT_RGBA8)
-  using scenePipeline = new GfxScenePipeline(gpu, shader, sceneFormat, dynamic)
+  using scenePipeline = new GfxScenePipeline(gpu, shader, sceneFormat, useOff)
   using upShader = createShaderModule(gpu, GFX_UPSCALE_WGSL).orReturn()
   const upLayout = new RenderPipelineBuilder("vs", "fs", toI32(0))
   upLayout.blend = GPU_BLEND_NONE
   using upPipeline = createRenderPipeline(gpu, upShader, upLayout).orReturn()
   using sampler = createSampler(gpu, GPU_FILTER_LINEAR).orReturn()
+  // The passes' lifetime resources: the texture a binding no target fills
+  // reads, binding 5's sampler, and one uniform slot a draw.
+  using placeholder = createTexture(gpu, toI32(1), toI32(1)).orReturn()
+  using nearest = createSampler(gpu, GPU_FILTER_NEAREST).orReturn()
+  using uniforms = createBuffer(gpu, GFX_PASS_UNIFORM_BUFFER_BYTES, GPU_BUFFER_UNIFORM).orReturn()
+  // The overlay is drawn on the window at full size, through its own camera.
+  using overlayCamera = createBuffer(gpu, GFX_CAMERA_FLOATS * 4, GPU_BUFFER_UNIFORM).orReturn()
+  using overlayGroup = createBindGroup(gpu, pipeline, 0).orReturn()
+  overlayGroup.bindBuffer(toI32(0), table).orReturn()
+  overlayGroup.bindTexture(toI32(1), atlas).orReturn()
+  overlayGroup.bindTexture(toI32(2), frame).orReturn()
+  overlayGroup.bindBuffer(toI32(3), overlayCamera).orReturn()
   const controller = new ScaleController(app.minScale, app.maxScale, GFX_SCALE_FALLBACK_HZ)
   gfxTakeRefresh(app, controller, native.refreshMillihz(gpu))
 
@@ -798,6 +881,28 @@ const gfxLoop = (
   const chunk = new Array<f32>(GFX_CHUNK_FLOATS)
   // The device's error messages are drained into this, made once.
   const message = new Array<u8>(GFX_MESSAGE_BYTES)
+  // The uniform slots are copied here to be written: the shim takes an
+  // array, which module storage does not lend.
+  const uniformData = new Array<f32>(GFX_PASS_UNIFORM_FLOATS)
+  gfxPassReset()
+  gfxPassSceneFormat(toI32(sceneFormat))
+  gfxPassSceneSize(toI32(gpu.width), toI32(gpu.height))
+  const setup = app.setup
+  if (setup !== null) {
+    setup()
+  }
+  const setUp = native.drainErrors(gpu, message)
+  if (setUp !== null) {
+    return Err(setUp)
+  }
+  // Every shader the setup declared is built before the first frame, and a
+  // WGSL error is the shader's, not the run's: gfxShaderError reads it.
+  using passShaders = new GfxPassShaders(gpu, message)
+  using passGroups = new GfxPassGroups(gpu, hooks, sampler, nearest, uniforms)
+  const built = native.drainErrors(gpu, message)
+  if (built !== null) {
+    return Err(built)
+  }
 
   if (GFX_FRAME[0] === 0.0 && GFX_FRAME[1] === 0.0 && GFX_FRAME[2] === 0.0 && GFX_FRAME[3] === 0.0) {
     GFX_FRAME[3] = 1.0
@@ -811,7 +916,13 @@ const gfxLoop = (
     // the next turn of this one makes the target again at the new size.
     const sceneWidth = gpu.width
     const sceneHeight = gpu.height
-    using scene = new GfxScene(gpu, scenePipeline, sceneFormat, dynamic)
+    using scene = new GfxScene(gpu, scenePipeline, sceneFormat, useOff)
+    gfxPassSceneSize(toI32(sceneWidth), toI32(sceneHeight))
+    gfxPassForgetGroups()
+    using passTargets = new GfxPassTargets(gpu, hooks)
+    // The target the upscale samples, rebound only when the post hook
+    // presents another.
+    let presented: i32 = GFX_TARGET_SCENE
     scene.bind(table, atlas, frame, cameraBuffer)
     using upGroup = createBindGroup(gpu, upPipeline, 0).orReturn()
     upGroup.bindSampler(toI32(0), sampler).orReturn()
@@ -820,7 +931,8 @@ const gfxLoop = (
     // A window the scene target cannot match (a side past
     // NISHGFX_TEXTURE_MAX, or 0 while minimized) gets no target: its frames
     // take the direct path rather than an upscale with nothing bound.
-    const scaled: boolean = dynamic && scene.drawable()
+    const scaled: boolean = useOff && scene.drawable()
+    const resizing: boolean = dynamic && scaled
     if (scenes > 0 && scenes < GFX_MAX_COUNT) {
       const resizes: i32 = app.sceneResizes
       if (resizes >= 0 && resizes < GFX_MAX_COUNT) {
@@ -833,7 +945,7 @@ const gfxLoop = (
     while (
       running &&
       (app.frames <= 0 || turn < app.frames) &&
-      (!dynamic || (gpu.width === sceneWidth && gpu.height === sceneHeight))
+      (!useOff || (gpu.width === sceneWidth && gpu.height === sceneHeight))
     ) {
       native.poll(gpu)
       if (gfxTakeRedraw()) {
@@ -847,7 +959,7 @@ const gfxLoop = (
       }
       // A resize drained just now leaves the scene target at the old size:
       // the frame waits, still due, for the next outer turn to remake it.
-      const stale: boolean = dynamic && (gpu.width !== sceneWidth || gpu.height !== sceneHeight)
+      const stale: boolean = useOff && (gpu.width !== sceneWidth || gpu.height !== sceneHeight)
       if (running && !stale && sched.due()) {
         const began = monotonicNanos()
         runFrame(app, sched, gfxNow(app, turn))
@@ -875,11 +987,36 @@ const gfxLoop = (
         }
         const fullWidth: i32 = toI32(sceneWidth)
         const fullHeight: i32 = toI32(sceneHeight)
-        const sx: f64 = scaled && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
+        const sx: f64 =
+          resizing && fullWidth > 0 ? toF64(controller.side(fullWidth)) / toF64(fullWidth) : 1.0
         const sy: f64 =
-          scaled && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
-        app.scale = scaled ? controller.scale : 1.0
+          resizing && fullHeight > 0 ? toF64(controller.side(fullHeight)) / toF64(fullHeight) : 1.0
+        app.scale = resizing ? controller.scale : 1.0
         GFX_STATUS[GFX_STATUS_SCALE] = app.scale
+        // The hooks record the frame's passes, after draw staged its sprites.
+        gfxPassBeginFrame(sx)
+        const sceneHook = app.scene
+        if (sceneHook !== null) {
+          sceneHook(sched.clock.alpha)
+        }
+        gfxPassMarkPost(sceneHook !== null)
+        const postHook = app.post
+        if (postHook !== null) {
+          postHook(sched.clock.alpha)
+        }
+        const runs: i32 = GFX_RUNS[0]
+        const overlayAt: f64 = GFX_FRAME[GFX_FRAME_OVERLAY]
+        let sceneRuns: i32 = overlayAt >= 1.0 ? toI32(overlayAt - 1.0) : runs
+        if (sceneRuns < 0 || sceneRuns > runs) {
+          sceneRuns = runs
+        }
+        if (scaled) {
+          gfxFillCamera(view, 1.0, 1.0)
+          const overlaid = native.writeF32(gpu, overlayCamera, toI32(0), view)
+          if (overlaid !== null) {
+            return Err(overlaid)
+          }
+        }
         gfxFillCamera(view, sx, sy)
         const viewed = native.writeF32(gpu, cameraBuffer, toI32(0), view)
         if (viewed !== null) {
@@ -916,12 +1053,45 @@ const gfxLoop = (
         // The frame is recorded on the shim's objects directly, as
         // RenderPass and GpuContext.endFrame would, so that a frame boxes no
         // Result and allocates nothing (docs/wp89-gfx.md, section 7).
+        const framebuffer: boolean = fbw > 0 && fbh > 0
         if (scaled) {
-          scene.record(gpu, scenePipeline, instances, offset, partBytes, fbw > 0 && fbh > 0)
-        }
-        if (scaled) {
-          native.present(gpu, target, upPipeline, upGroup, true, instances, offset, partBytes, false)
+          // The passes replay only when every one can be drawn; otherwise
+          // the frame shows the sprites alone and gfxPassesReady says so.
+          const ready: boolean = hooks && gfxPassesDrawable(passShaders, passTargets, scene)
+          if (ready) {
+            native.writePassUniforms(gpu, uniforms, uniformData, toI32(GFX_PASS_STATE[GFX_PASS_DRAWS_AT]))
+            const split: i32 = toI32(GFX_PASS_STATE[GFX_PASS_SPLIT_AT])
+            const count: i32 = toI32(GFX_PASS_STATE[GFX_PASS_COMMANDS_AT])
+            const kept: boolean = GFX_PASS_STATE[GFX_PASS_SCENE_RAN_AT] !== 0.0
+            gfxReplay(gpu, toI32(0), split, passShaders, passTargets, passGroups, scene, placeholder)
+            scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, kept, sceneRuns)
+            gfxReplay(gpu, split, count, passShaders, passTargets, passGroups, scene, placeholder)
+          } else {
+            scene.record(gpu, scenePipeline, instances, offset, partBytes, framebuffer, false, sceneRuns)
+          }
+          const show: i32 = ready ? toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]) : GFX_TARGET_SCENE
+          if (show !== presented && passTargets.bindUp(upGroup, show, scene)) {
+            presented = show
+          }
+          native.present(
+            gpu,
+            target,
+            upPipeline,
+            upGroup,
+            true,
+            instances,
+            offset,
+            partBytes,
+            false,
+            pipeline,
+            overlayGroup,
+            sceneRuns,
+            runs
+          )
         } else {
+          if (hooks) {
+            GFX_PASS_STATE[GFX_PASS_READY_AT] = 0.0
+          }
           native.present(
             gpu,
             target,
@@ -931,14 +1101,18 @@ const gfxLoop = (
             instances,
             offset,
             partBytes,
-            fbw > 0 && fbh > 0
+            framebuffer,
+            pipeline,
+            overlayGroup,
+            toI32(0),
+            toI32(0)
           )
         }
         const ended = native.endFrame(gpu, message)
         if (ended !== null) {
           return Err(ended)
         }
-        if (scaled) {
+        if (resizing) {
           const ms: f64 = app.fakeFrameMs > 0.0 ? app.fakeFrameMs : GFX_CPU[0]
           controller.observe(ms)
         }
@@ -1201,6 +1375,52 @@ class GfxNative {
   }
 
   /**
+   * Drains the device's errors into `message`, made once before the first
+   * frame.
+   *
+   * @returns null, or the loss when the device is lost, else the first error
+   */
+  drainErrors(gpu: GpuContext, message: u8[]): GpuError | null {
+    const d = gpu.device
+    if (d === null) {
+      return new GpuError(GPU_ERROR_DEVICE_LOST, "no device")
+    }
+    let first: GpuError | null = null
+    let kind = nishgfx_error_next(d, message, toU64(message.length))
+    while (kind !== NISHGFX_ERROR_NONE) {
+      if (kind === NISHGFX_ERROR_DEVICE_LOST || first === null) {
+        first = new GpuError(kind, gfxMessageOf(message))
+      }
+      kind = nishgfx_error_next(d, message, toU64(message.length))
+    }
+    if (nishgfx_device_lost(d) !== 0) {
+      return first !== null && first.kind === GPU_ERROR_DEVICE_LOST
+        ? first
+        : new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost")
+    }
+    return first
+  }
+
+  /**
+   * Copies the frame's first `draws` uniform slots into `staged`, which the
+   * shim takes where a module array does not lend, and writes them.
+   */
+  writePassUniforms(gpu: GpuContext, uniforms: Buffer, staged: f32[], draws: i32): void {
+    const d = gpu.device
+    const u = uniforms.buffer
+    if (d === null || u === null || draws < 1 || draws > GFX_MAX_DRAWS) {
+      return
+    }
+    const n: i32 = draws * GFX_PASS_SLOT_FLOATS
+    for (let i: i32 = 0; i < n && i < toI32(GFX_PASS_UNIFORMS.length) && i < toI32(staged.length); i++) {
+      staged[i] = GFX_PASS_UNIFORMS[i]
+    }
+    // The whole staging buffer goes, so the count is its length: the slots
+    // past the frame's draws are stale and nothing reads them.
+    nishgfx_queue_write_f32(d, u, toU64(0), staged, toU64(staged.length))
+  }
+
+  /**
    * The refresh rate of the display `gpu`'s window is on.
    *
    * @param gpu the context
@@ -1425,31 +1645,15 @@ class GfxNative {
     if (s !== null) {
       nishgfx_surface_present(s)
     }
-    const d = gpu.device
-    if (d === null) {
-      return new GpuError(GPU_ERROR_DEVICE_LOST, "no device")
-    }
-    let first: GpuError | null = null
-    let kind = nishgfx_error_next(d, message, toU64(message.length))
-    while (kind !== NISHGFX_ERROR_NONE) {
-      if (kind === NISHGFX_ERROR_DEVICE_LOST || first === null) {
-        first = new GpuError(kind, gfxMessageOf(message))
-      }
-      kind = nishgfx_error_next(d, message, toU64(message.length))
-    }
-    if (nishgfx_device_lost(d) !== 0) {
-      return first !== null && first.kind === GPU_ERROR_DEVICE_LOST
-        ? first
-        : new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost")
-    }
-    return first
+    return this.drainErrors(gpu, message)
   }
 
   /**
    * Records and submits the frame into the window's next image, or the
-   * offscreen target: with dynamic resolution one draw of the upscale,
-   * without it the framebuffer when one is presented and then one instanced
-   * draw a run. It calls the shim as RenderPass does, with nothing to box.
+   * offscreen target: through the scene, one draw of the upscale and then
+   * the overlay's runs, unstyled; without it the framebuffer when one is
+   * presented and then one instanced draw a run. It calls the shim as
+   * RenderPass does, with nothing to box.
    *
    * @param gpu the context
    * @param target the frame's target
@@ -1460,6 +1664,10 @@ class GfxNative {
    * @param offset the byte offset of this frame's part
    * @param partBytes the bytes of one part
    * @param framebuffer whether the frame presents the framebuffer
+   * @param overlayPipeline the window's sprite pipeline, which the upscale's overlay draws with
+   * @param overlayGroup its group 0, with a camera of scale 1
+   * @param from the overlay's first run, drawn after the upscale
+   * @param to one past the overlay's last run
    */
   present(
     gpu: GpuContext,
@@ -1470,7 +1678,11 @@ class GfxNative {
     instances: Buffer,
     offset: i32,
     partBytes: i32,
-    framebuffer: boolean
+    framebuffer: boolean,
+    overlayPipeline: RenderPipeline,
+    overlayGroup: BindGroup,
+    from: i32,
+    to: i32
   ): void {
     const d = gpu.device
     const o = target.offscreen
@@ -1511,14 +1723,33 @@ class GfxNative {
             toU32(GFX_MAX_SPRITES)
           )
         }
-        const count = GFX_RUNS[0]
-        for (let k: i32 = 0; k < count && k < GFX_MAX_SPRITES; k++) {
+        // One instanced draw a run.
+        for (let k: i32 = toI32(0); k < GFX_RUNS[0] && k < GFX_MAX_SPRITES; k++) {
           const at: i32 = toI32(1) + 3 * k
           if (at + 2 < toI32(GFX_RUNS.length)) {
             const texture = GFX_RUNS[at]
             const first = GFX_RUNS[at + 1]
             const n = GFX_RUNS[at + 2]
-            if (gfxRunDrawable(texture, first, n)) {
+            if (gfxRunDrawable(texture, first, n) && first >= 0 && n > 0) {
+              nishgfx_pass_draw(p, toU32(GFX_QUAD_VERTICES), toU32(n), toU32(GFX_NO_VERTEX), toU32(first))
+            }
+          }
+        }
+      }
+      const op = overlayPipeline.pipeline
+      const og = overlayGroup.group
+      if (upscale && from < to && b !== null && op !== null && og !== null && offset >= 0 && partBytes >= 1) {
+        nishgfx_pass_set_pipeline(p, op)
+        nishgfx_pass_set_bind_group(p, 0, og)
+        nishgfx_pass_set_vertex_buffer(p, 0, b, toU64(offset), toU64(partBytes))
+        // One instanced draw a run.
+        for (let k: i32 = toI32(0); k < to && k < GFX_RUNS[0] && k < GFX_MAX_SPRITES; k++) {
+          const at: i32 = toI32(1) + 3 * k
+          if (k >= from && at + 2 < toI32(GFX_RUNS.length)) {
+            const texture = GFX_RUNS[at]
+            const first = GFX_RUNS[at + 1]
+            const n = GFX_RUNS[at + 2]
+            if (gfxRunDrawable(texture, first, n) && first >= 0 && n > 0) {
               nishgfx_pass_draw(p, toU32(GFX_QUAD_VERTICES), toU32(n), toU32(GFX_NO_VERTEX), toU32(first))
             }
           }
@@ -1531,6 +1762,7 @@ class GfxNative {
     nishgfx_encoder_finish(e)
   }
 }
+
 
 /**
  * Dynamic resolution's sprite pipeline: `GFX_WGSL` drawing into the scene
@@ -1657,8 +1889,9 @@ class GfxScene {
   /**
    * Records and submits the frame's sprite draws into the target, cleared
    * whole to `GFX_FRAME`'s colour first so nothing a smaller scale left
-   * stays past the corner: the framebuffer when one is presented, then one
-   * instanced draw a run.
+   * stays past the corner, or kept when the scene hook drew into it: the
+   * framebuffer when one is presented, then one instanced draw a run before
+   * the overlay.
    *
    * @param gpu the context
    * @param scenePipeline the sprites' pipeline
@@ -1666,6 +1899,8 @@ class GfxScene {
    * @param offset the byte offset of this frame's part
    * @param partBytes the bytes of one part
    * @param framebuffer whether the frame presents the framebuffer
+   * @param keep whether to keep what the scene hook drew rather than clear
+   * @param to one past the last run drawn into the scene
    */
   record(
     gpu: GpuContext,
@@ -1673,7 +1908,9 @@ class GfxScene {
     instances: Buffer,
     offset: i32,
     partBytes: i32,
-    framebuffer: boolean
+    framebuffer: boolean,
+    keep: boolean,
+    to: i32
   ): void {
     const d = gpu.device
     const o = this.offscreen
@@ -1688,7 +1925,7 @@ class GfxScene {
     if (v === null || e === null) {
       return
     }
-    const pass = nishgfx_pass_begin(e, v, 0, GFX_FRAME[0], GFX_FRAME[1], GFX_FRAME[2], GFX_FRAME[3])
+    const pass = nishgfx_pass_begin(e, v, keep ? 1 : 0, GFX_FRAME[0], GFX_FRAME[1], GFX_FRAME[2], GFX_FRAME[3])
     if (pass !== null) {
       nishgfx_pass_set_pipeline(pass, p)
       nishgfx_pass_set_bind_group(pass, 0, g)
@@ -1696,15 +1933,15 @@ class GfxScene {
       if (framebuffer) {
         nishgfx_pass_draw(pass, toU32(GFX_QUAD_VERTICES), toU32(1), toU32(0), toU32(GFX_MAX_SPRITES))
       }
-      const count = GFX_RUNS[0]
-      for (let k: i32 = 0; k < count && k < GFX_MAX_SPRITES; k++) {
+      // One instanced draw a run.
+      for (let k: i32 = toI32(0); k < to && k < GFX_RUNS[0] && k < GFX_MAX_SPRITES; k++) {
         const at: i32 = toI32(1) + 3 * k
         if (at + 2 < toI32(GFX_RUNS.length)) {
           const texture = GFX_RUNS[at]
           const first = GFX_RUNS[at + 1]
           const n = GFX_RUNS[at + 2]
           if (gfxRunDrawable(texture, first, n) && first >= 0 && n > 0) {
-            nishgfx_pass_draw(pass, toU32(GFX_QUAD_VERTICES), toU32(n), toU32(0), toU32(first))
+            nishgfx_pass_draw(pass, toU32(GFX_QUAD_VERTICES), toU32(n), toU32(GFX_NO_VERTEX), toU32(first))
           }
         }
       }
@@ -1725,3 +1962,1124 @@ class GfxScene {
     }
   }
 }
+
+/**
+ * The pass groups' keys: the targets bound at 1, 2 and 3 for each of
+ * `GFX_MAX_TARGETS` cached groups (-2 for an empty one), then the round
+ * robin's last slot.
+ */
+const GFX_PASS_GROUP_KEYS = new Int32Array(25)
+
+/** `GFX_PASS_GROUP_KEYS`'s slot of the group the last miss took. */
+const GFX_PASS_GROUP_CURSOR: i32 = 24
+// The first float of the last command, `(GFX_MAX_COMMANDS - 1) *
+// GFX_COMMAND_FLOATS`, spelled out: the prover folds a literal, not a
+// product of imported constants.
+const GFX_PASS_LAST_COMMAND: i32 = 2040
+
+/** The bytes from one pass uniform slot to the next, WebGPU's offset step. */
+const GFX_PASS_SLOT_BYTES: i32 = 256
+
+/** The bytes of the pass uniform buffer: one slot a draw and the upscale's. */
+const GFX_PASS_UNIFORM_BUFFER_BYTES: i32 = 16640
+
+/** The floats of the pass uniform buffer, staged to be written. */
+const GFX_PASS_UNIFORM_FLOATS: i32 = 4160
+
+/** The bytes of one draw's uniform block, binding 4's size. */
+const GFX_PASS_BLOCK_BYTES: i32 = 64
+
+/** Empties every cached pass group, for targets made again. */
+const gfxPassForgetGroups = (): void => {
+  for (let i: i32 = 0; i < GFX_PASS_GROUP_CURSOR && i < toI32(GFX_PASS_GROUP_KEYS.length); i++) {
+    GFX_PASS_GROUP_KEYS[i] = -2
+  }
+  if (GFX_PASS_GROUP_CURSOR < toI32(GFX_PASS_GROUP_KEYS.length)) {
+    GFX_PASS_GROUP_KEYS[GFX_PASS_GROUP_CURSOR] = -1
+  }
+}
+
+/**
+ * One shader's pipeline in the pass layout, built once before the first
+ * frame. WGSL the device refuses, or a pipeline it does not make, marks the
+ * shader dead with the device's first message, and it is never bound.
+ */
+class GfxPassPipeline {
+  /** The pipeline, or null for no such shader. */
+  readonly pipeline: NishGfxPipeline | null
+  /** Whether the shader built and its pipeline may be bound. */
+  usable: boolean
+
+  /**
+   * Compiles shader `i` when a game declared it, and records whether it built.
+   *
+   * @param gpu the context
+   * @param i the shader's id
+   * @param message the bytes a device error is drained into
+   */
+  constructor(gpu: GpuContext, i: i32, message: u8[]) {
+    const d = gpu.device
+    let format: i32 = -1
+    if (d !== null && i >= 0 && i < GFX_MAX_SHADERS && toF64(i) < GFX_PASS_STATE[GFX_PASS_SHADERS_AT]) {
+      const at: i32 = i * GFX_SHADER_INTS + 2
+      if (at < toI32(GFX_PASS_SHADERS.length)) {
+        format = GFX_PASS_SHADERS[at]
+      }
+    }
+    const source: string = gfxPassShaderSource(i)
+    const module: NishGfxShader | null =
+      d !== null && format >= 0 && source.indexOf("\u0000") < 0 ? nishgfx_shader_create(d, source) : null
+    const desc: NishGfxPipelineDesc | null =
+      module !== null ? nishgfx_pipeline_desc_new(module, "vs", "fs", toU32(format), toU64(0)) : null
+    const laid: i32 = d !== null && desc !== null ? nishgfx_pipeline_desc_pass_layout(desc, d) : toI32(-1)
+    // nishgfx_pipeline_create frees the builder whether or not it builds.
+    this.pipeline = d !== null && desc !== null ? nishgfx_pipeline_create(d, desc) : null
+    if (module !== null) {
+      nishgfx_shader_release(module)
+    }
+    let built = false
+    if (d !== null && format >= 0) {
+      gpu.poll()
+      if (toI32(message.length) > 0) {
+        message[0] = 0
+      }
+      // The first error is this shader's: its message is kept before the
+      // rest are drained into the same bytes.
+      let kind = nishgfx_error_next(d, message, toU64(message.length))
+      const made = this.pipeline
+      built = kind === NISHGFX_ERROR_NONE && laid === 0 && made !== null
+      gfxPassShaderBuilt(i, built, message)
+      while (kind !== NISHGFX_ERROR_NONE) {
+        kind = nishgfx_error_next(d, message, toU64(message.length))
+      }
+    }
+    this.usable = built
+  }
+
+  /**
+   * Sets the pipeline on `run`'s pass.
+   *
+   * @param run the pass being recorded
+   * @returns whether it was set: false for a shader that did not build
+   */
+  setOn(run: GfxPassRun): boolean {
+    const rp = this.pipeline
+    const p = run.pass
+    if (!this.usable || rp === null || p === null) {
+      return false
+    }
+    nishgfx_pass_set_pipeline(p, rp)
+    return true
+  }
+
+  /** Releases the pipeline. */
+  [Symbol.dispose](): void {
+    const rp = this.pipeline
+    if (rp !== null) {
+      nishgfx_pipeline_release(rp)
+    }
+  }
+}
+
+/**
+ * The pipelines of the shaders a game declared in `App.setup`, built once
+ * before the first frame, one field a shader so that a frame reads one
+ * without an array.
+ */
+class GfxPassShaders {
+  /** Shader 0's pipeline. */
+  readonly p0: GfxPassPipeline
+  /** Shader 1's pipeline. */
+  readonly p1: GfxPassPipeline
+  /** Shader 2's pipeline. */
+  readonly p2: GfxPassPipeline
+  /** Shader 3's pipeline. */
+  readonly p3: GfxPassPipeline
+  /** Shader 4's pipeline. */
+  readonly p4: GfxPassPipeline
+  /** Shader 5's pipeline. */
+  readonly p5: GfxPassPipeline
+  /** Shader 6's pipeline. */
+  readonly p6: GfxPassPipeline
+  /** Shader 7's pipeline. */
+  readonly p7: GfxPassPipeline
+  /** Shader 8's pipeline. */
+  readonly p8: GfxPassPipeline
+  /** Shader 9's pipeline. */
+  readonly p9: GfxPassPipeline
+  /** Shader 10's pipeline. */
+  readonly p10: GfxPassPipeline
+  /** Shader 11's pipeline. */
+  readonly p11: GfxPassPipeline
+  /** Shader 12's pipeline. */
+  readonly p12: GfxPassPipeline
+  /** Shader 13's pipeline. */
+  readonly p13: GfxPassPipeline
+  /** Shader 14's pipeline. */
+  readonly p14: GfxPassPipeline
+  /** Shader 15's pipeline. */
+  readonly p15: GfxPassPipeline
+
+  /**
+   * Builds every declared shader's pipeline.
+   *
+   * @param gpu the context
+   * @param message the bytes a device error is drained into
+   */
+  constructor(gpu: GpuContext, message: u8[]) {
+    this.p0 = new GfxPassPipeline(gpu, toI32(0), message)
+    this.p1 = new GfxPassPipeline(gpu, toI32(1), message)
+    this.p2 = new GfxPassPipeline(gpu, toI32(2), message)
+    this.p3 = new GfxPassPipeline(gpu, toI32(3), message)
+    this.p4 = new GfxPassPipeline(gpu, toI32(4), message)
+    this.p5 = new GfxPassPipeline(gpu, toI32(5), message)
+    this.p6 = new GfxPassPipeline(gpu, toI32(6), message)
+    this.p7 = new GfxPassPipeline(gpu, toI32(7), message)
+    this.p8 = new GfxPassPipeline(gpu, toI32(8), message)
+    this.p9 = new GfxPassPipeline(gpu, toI32(9), message)
+    this.p10 = new GfxPassPipeline(gpu, toI32(10), message)
+    this.p11 = new GfxPassPipeline(gpu, toI32(11), message)
+    this.p12 = new GfxPassPipeline(gpu, toI32(12), message)
+    this.p13 = new GfxPassPipeline(gpu, toI32(13), message)
+    this.p14 = new GfxPassPipeline(gpu, toI32(14), message)
+    this.p15 = new GfxPassPipeline(gpu, toI32(15), message)
+  }
+
+  /**
+   * Whether shader `i` built.
+   *
+   * @param i the shader's id
+   * @returns true when its pipeline may be bound
+   */
+  usable(i: i32): boolean {
+    if (i === 0) {
+      return this.p0.usable
+    }
+    if (i === 1) {
+      return this.p1.usable
+    }
+    if (i === 2) {
+      return this.p2.usable
+    }
+    if (i === 3) {
+      return this.p3.usable
+    }
+    if (i === 4) {
+      return this.p4.usable
+    }
+    if (i === 5) {
+      return this.p5.usable
+    }
+    if (i === 6) {
+      return this.p6.usable
+    }
+    if (i === 7) {
+      return this.p7.usable
+    }
+    if (i === 8) {
+      return this.p8.usable
+    }
+    if (i === 9) {
+      return this.p9.usable
+    }
+    if (i === 10) {
+      return this.p10.usable
+    }
+    if (i === 11) {
+      return this.p11.usable
+    }
+    if (i === 12) {
+      return this.p12.usable
+    }
+    if (i === 13) {
+      return this.p13.usable
+    }
+    if (i === 14) {
+      return this.p14.usable
+    }
+    if (i === 15) {
+      return this.p15.usable
+    }
+    return false
+  }
+
+  /**
+   * Sets shader `i`'s pipeline on `run`'s pass.
+   *
+   * @param i the shader's id
+   * @param run the pass being recorded
+   * @returns whether it was set
+   */
+  setOn(i: i32, run: GfxPassRun): boolean {
+    if (i === 0) {
+      return this.p0.setOn(run)
+    }
+    if (i === 1) {
+      return this.p1.setOn(run)
+    }
+    if (i === 2) {
+      return this.p2.setOn(run)
+    }
+    if (i === 3) {
+      return this.p3.setOn(run)
+    }
+    if (i === 4) {
+      return this.p4.setOn(run)
+    }
+    if (i === 5) {
+      return this.p5.setOn(run)
+    }
+    if (i === 6) {
+      return this.p6.setOn(run)
+    }
+    if (i === 7) {
+      return this.p7.setOn(run)
+    }
+    if (i === 8) {
+      return this.p8.setOn(run)
+    }
+    if (i === 9) {
+      return this.p9.setOn(run)
+    }
+    if (i === 10) {
+      return this.p10.setOn(run)
+    }
+    if (i === 11) {
+      return this.p11.setOn(run)
+    }
+    if (i === 12) {
+      return this.p12.setOn(run)
+    }
+    if (i === 13) {
+      return this.p13.setOn(run)
+    }
+    if (i === 14) {
+      return this.p14.setOn(run)
+    }
+    if (i === 15) {
+      return this.p15.setOn(run)
+    }
+    return false
+  }
+
+  /** Each pipeline releases its own. */
+  [Symbol.dispose](): void {}
+}
+
+/** Whether target `i` was declared, with sides of 1 or more and a format. */
+const gfxPassTargetMade = (on: boolean, i: i32): boolean => {
+  if (!on || i < 0 || i >= GFX_MAX_TARGETS || toF64(i) >= GFX_PASS_STATE[GFX_PASS_TARGETS_AT]) {
+    return false
+  }
+  const at: i32 = i * GFX_TARGET_FLOATS
+  if (at + 3 >= toI32(GFX_PASS_TARGETS.length)) {
+    return false
+  }
+  return GFX_PASS_TARGETS[at] >= 1.0 && GFX_PASS_TARGETS[at + 1] >= 1.0 && GFX_PASS_TARGETS[at + 3] >= 0.0
+}
+
+/** Field `field` of target `i`'s `GFX_PASS_TARGETS` record, as a `u32`. */
+const gfxPassTargetU32 = (i: i32, field: i32): u32 => {
+  if (i < 0 || i >= GFX_MAX_TARGETS || field < 0 || field >= GFX_TARGET_FLOATS) {
+    return toU32(0)
+  }
+  const at: i32 = i * GFX_TARGET_FLOATS + field
+  if (at >= toI32(GFX_PASS_TARGETS.length) || !(GFX_PASS_TARGETS[at] >= 0.0)) {
+    return toU32(0)
+  }
+  return toU32(GFX_PASS_TARGETS[at])
+}
+
+/**
+ * The targets a game declared, made at a window size and made again when
+ * it changes.
+ */
+class GfxPassTargets {
+  /** Target 0. */
+  readonly o0: NishGfxOffscreen | null
+  /** Target 1. */
+  readonly o1: NishGfxOffscreen | null
+  /** Target 2. */
+  readonly o2: NishGfxOffscreen | null
+  /** Target 3. */
+  readonly o3: NishGfxOffscreen | null
+  /** Target 4. */
+  readonly o4: NishGfxOffscreen | null
+  /** Target 5. */
+  readonly o5: NishGfxOffscreen | null
+  /** Target 6. */
+  readonly o6: NishGfxOffscreen | null
+  /** Target 7. */
+  readonly o7: NishGfxOffscreen | null
+
+  /**
+   * Makes every declared target, when `on`, at the size `GFX_PASS_TARGETS`
+   * holds now and in its format.
+   *
+   * @param gpu the context
+   * @param on whether the game draws passes
+   */
+  constructor(gpu: GpuContext, on: boolean) {
+    const d = gpu.device
+    this.o0 =
+      gfxPassTargetMade(on, toI32(0)) && d !== null
+        ? nishgfx_offscreen_create_format(
+            d,
+            gfxPassTargetU32(toI32(0), toI32(0)),
+            gfxPassTargetU32(toI32(0), toI32(1)),
+            gfxPassTargetU32(toI32(0), toI32(3))
+          )
+        : null
+    this.o1 =
+      gfxPassTargetMade(on, toI32(1)) && d !== null
+        ? nishgfx_offscreen_create_format(
+            d,
+            gfxPassTargetU32(toI32(1), toI32(0)),
+            gfxPassTargetU32(toI32(1), toI32(1)),
+            gfxPassTargetU32(toI32(1), toI32(3))
+          )
+        : null
+    this.o2 =
+      gfxPassTargetMade(on, toI32(2)) && d !== null
+        ? nishgfx_offscreen_create_format(
+            d,
+            gfxPassTargetU32(toI32(2), toI32(0)),
+            gfxPassTargetU32(toI32(2), toI32(1)),
+            gfxPassTargetU32(toI32(2), toI32(3))
+          )
+        : null
+    this.o3 =
+      gfxPassTargetMade(on, toI32(3)) && d !== null
+        ? nishgfx_offscreen_create_format(
+            d,
+            gfxPassTargetU32(toI32(3), toI32(0)),
+            gfxPassTargetU32(toI32(3), toI32(1)),
+            gfxPassTargetU32(toI32(3), toI32(3))
+          )
+        : null
+    this.o4 =
+      gfxPassTargetMade(on, toI32(4)) && d !== null
+        ? nishgfx_offscreen_create_format(
+            d,
+            gfxPassTargetU32(toI32(4), toI32(0)),
+            gfxPassTargetU32(toI32(4), toI32(1)),
+            gfxPassTargetU32(toI32(4), toI32(3))
+          )
+        : null
+    this.o5 =
+      gfxPassTargetMade(on, toI32(5)) && d !== null
+        ? nishgfx_offscreen_create_format(
+            d,
+            gfxPassTargetU32(toI32(5), toI32(0)),
+            gfxPassTargetU32(toI32(5), toI32(1)),
+            gfxPassTargetU32(toI32(5), toI32(3))
+          )
+        : null
+    this.o6 =
+      gfxPassTargetMade(on, toI32(6)) && d !== null
+        ? nishgfx_offscreen_create_format(
+            d,
+            gfxPassTargetU32(toI32(6), toI32(0)),
+            gfxPassTargetU32(toI32(6), toI32(1)),
+            gfxPassTargetU32(toI32(6), toI32(3))
+          )
+        : null
+    this.o7 =
+      gfxPassTargetMade(on, toI32(7)) && d !== null
+        ? nishgfx_offscreen_create_format(
+            d,
+            gfxPassTargetU32(toI32(7), toI32(0)),
+            gfxPassTargetU32(toI32(7), toI32(1)),
+            gfxPassTargetU32(toI32(7), toI32(3))
+          )
+        : null
+  }
+
+  /**
+   * Whether target `t` was made, or the scene's for `GFX_TARGET_SCENE`.
+   *
+   * @param t the target's id
+   * @param scene the scene
+   * @returns true when it can be drawn into or bound
+   */
+  has(t: i32, scene: GfxScene): boolean {
+    if (t === GFX_TARGET_SCENE) {
+      return scene.drawable()
+    }
+    if (t === 0) {
+      const o = this.o0
+      return o !== null
+    }
+    if (t === 1) {
+      const o = this.o1
+      return o !== null
+    }
+    if (t === 2) {
+      const o = this.o2
+      return o !== null
+    }
+    if (t === 3) {
+      const o = this.o3
+      return o !== null
+    }
+    if (t === 4) {
+      const o = this.o4
+      return o !== null
+    }
+    if (t === 5) {
+      const o = this.o5
+      return o !== null
+    }
+    if (t === 6) {
+      const o = this.o6
+      return o !== null
+    }
+    if (t === 7) {
+      const o = this.o7
+      return o !== null
+    }
+    return false
+  }
+
+  /**
+   * Binds target `t`, or the scene's, to binding 1 of the upscale's group.
+   *
+   * @param up the upscale group
+   * @param t the target's id
+   * @param scene the scene
+   * @returns whether it was bound
+   */
+  bindUp(up: BindGroup, t: i32, scene: GfxScene): boolean {
+    const g = up.group
+    if (g === null) {
+      return false
+    }
+    if (t === GFX_TARGET_SCENE) {
+      const s = scene.offscreen
+      return s !== null && nishgfx_bind_group_offscreen(g, 1, s) === 0
+    }
+    if (t === 0) {
+      const o = this.o0
+      return o !== null && nishgfx_bind_group_offscreen(g, 1, o) === 0
+    }
+    if (t === 1) {
+      const o = this.o1
+      return o !== null && nishgfx_bind_group_offscreen(g, 1, o) === 0
+    }
+    if (t === 2) {
+      const o = this.o2
+      return o !== null && nishgfx_bind_group_offscreen(g, 1, o) === 0
+    }
+    if (t === 3) {
+      const o = this.o3
+      return o !== null && nishgfx_bind_group_offscreen(g, 1, o) === 0
+    }
+    if (t === 4) {
+      const o = this.o4
+      return o !== null && nishgfx_bind_group_offscreen(g, 1, o) === 0
+    }
+    if (t === 5) {
+      const o = this.o5
+      return o !== null && nishgfx_bind_group_offscreen(g, 1, o) === 0
+    }
+    if (t === 6) {
+      const o = this.o6
+      return o !== null && nishgfx_bind_group_offscreen(g, 1, o) === 0
+    }
+    if (t === 7) {
+      const o = this.o7
+      return o !== null && nishgfx_bind_group_offscreen(g, 1, o) === 0
+    }
+    return false
+  }
+
+  /** Releases the targets. */
+  [Symbol.dispose](): void {
+    const o7 = this.o7
+    if (o7 !== null) {
+      nishgfx_offscreen_release(o7)
+    }
+    const o6 = this.o6
+    if (o6 !== null) {
+      nishgfx_offscreen_release(o6)
+    }
+    const o5 = this.o5
+    if (o5 !== null) {
+      nishgfx_offscreen_release(o5)
+    }
+    const o4 = this.o4
+    if (o4 !== null) {
+      nishgfx_offscreen_release(o4)
+    }
+    const o3 = this.o3
+    if (o3 !== null) {
+      nishgfx_offscreen_release(o3)
+    }
+    const o2 = this.o2
+    if (o2 !== null) {
+      nishgfx_offscreen_release(o2)
+    }
+    const o1 = this.o1
+    if (o1 !== null) {
+      nishgfx_offscreen_release(o1)
+    }
+    const o0 = this.o0
+    if (o0 !== null) {
+      nishgfx_offscreen_release(o0)
+    }
+  }
+}
+
+/**
+ * One cached pass group: the samplers and the uniform block bound once,
+ * the three textures bound when a draw takes it.
+ */
+class GfxPassGroup {
+  /** The group, or null without passes. */
+  readonly group: NishGfxBindGroup | null
+
+  /**
+   * Makes the group when `on`.
+   *
+   * @param gpu the context
+   * @param on whether the game draws passes
+   * @param linear binding 0's sampler
+   * @param nearest binding 5's sampler
+   * @param uniforms the uniform blocks, bound at 4 with an offset a draw
+   */
+  constructor(gpu: GpuContext, on: boolean, linear: Sampler, nearest: Sampler, uniforms: Buffer) {
+    const d = gpu.device
+    const ls = linear.sampler
+    const ns = nearest.sampler
+    const u = uniforms.buffer
+    this.group = on && d !== null && ls !== null && ns !== null && u !== null ? nishgfx_bind_group_new_pass(d) : null
+    const g = this.group
+    if (g !== null && ls !== null && ns !== null && u !== null) {
+      nishgfx_bind_group_sampler(g, 0, ls)
+      nishgfx_bind_group_sampler(g, 5, ns)
+      nishgfx_bind_group_buffer(g, 4, u, toU64(0), toU64(GFX_PASS_BLOCK_BYTES))
+    }
+  }
+
+  /**
+   * Binds target `t` at `binding`: the 1 by 1 placeholder for -1, the
+   * scene's for `GFX_TARGET_SCENE`.
+   *
+   * @param binding 1, 2 or 3
+   * @param t the target's id
+   * @param targets the declared targets
+   * @param scene the scene
+   * @param placeholder the texture an unbound slot samples
+   * @returns whether it was bound
+   */
+  bind(binding: i32, t: i32, targets: GfxPassTargets, scene: GfxScene, placeholder: Texture): boolean {
+    const g = this.group
+    if (g === null) {
+      return false
+    }
+    if (t === -1) {
+      const p = placeholder.texture
+      return p !== null && nishgfx_bind_group_texture(g, toU32(binding), p) === 0
+    }
+    if (t === GFX_TARGET_SCENE) {
+      const s = scene.offscreen
+      return s !== null && nishgfx_bind_group_offscreen(g, toU32(binding), s) === 0
+    }
+    if (t === 0) {
+      const o = targets.o0
+      return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    if (t === 1) {
+      const o = targets.o1
+      return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    if (t === 2) {
+      const o = targets.o2
+      return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    if (t === 3) {
+      const o = targets.o3
+      return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    if (t === 4) {
+      const o = targets.o4
+      return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    if (t === 5) {
+      const o = targets.o5
+      return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    if (t === 6) {
+      const o = targets.o6
+      return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    if (t === 7) {
+      const o = targets.o7
+      return o !== null && nishgfx_bind_group_offscreen(g, toU32(binding), o) === 0
+    }
+    return false
+  }
+
+  /**
+   * Sets the group on `run`'s pass with uniform slot `slot`'s offset.
+   *
+   * @param run the pass being recorded
+   * @param slot the draw's uniform slot
+   * @returns whether it was set
+   */
+  setOn(run: GfxPassRun, slot: i32): boolean {
+    const g = this.group
+    const p = run.pass
+    if (g === null || p === null || slot < 0 || slot >= GFX_MAX_DRAWS) {
+      return false
+    }
+    nishgfx_pass_set_bind_group_offset(p, 0, g, toU32(slot * GFX_PASS_SLOT_BYTES))
+    return true
+  }
+
+  /** Releases the group. */
+  [Symbol.dispose](): void {
+    const g = this.group
+    if (g !== null) {
+      nishgfx_bind_group_release(g)
+    }
+  }
+}
+
+/**
+ * The cache of groups a frame's draws sample their targets through, made
+ * once before the first frame: one group for each set of three bound
+ * targets, `GFX_MAX_TARGETS` at most, taken round robin on a miss, with
+ * its keys in `GFX_PASS_GROUP_KEYS`.
+ */
+class GfxPassGroups {
+  /** Cached group 0. */
+  readonly g0: GfxPassGroup
+  /** Cached group 1. */
+  readonly g1: GfxPassGroup
+  /** Cached group 2. */
+  readonly g2: GfxPassGroup
+  /** Cached group 3. */
+  readonly g3: GfxPassGroup
+  /** Cached group 4. */
+  readonly g4: GfxPassGroup
+  /** Cached group 5. */
+  readonly g5: GfxPassGroup
+  /** Cached group 6. */
+  readonly g6: GfxPassGroup
+  /** Cached group 7. */
+  readonly g7: GfxPassGroup
+
+  /**
+   * Makes the groups, when `on`.
+   *
+   * @param gpu the context
+   * @param on whether the game draws passes
+   * @param linear binding 0's sampler
+   * @param nearest binding 5's sampler
+   * @param uniforms the uniform blocks
+   */
+  constructor(gpu: GpuContext, on: boolean, linear: Sampler, nearest: Sampler, uniforms: Buffer) {
+    this.g0 = new GfxPassGroup(gpu, on, linear, nearest, uniforms)
+    this.g1 = new GfxPassGroup(gpu, on, linear, nearest, uniforms)
+    this.g2 = new GfxPassGroup(gpu, on, linear, nearest, uniforms)
+    this.g3 = new GfxPassGroup(gpu, on, linear, nearest, uniforms)
+    this.g4 = new GfxPassGroup(gpu, on, linear, nearest, uniforms)
+    this.g5 = new GfxPassGroup(gpu, on, linear, nearest, uniforms)
+    this.g6 = new GfxPassGroup(gpu, on, linear, nearest, uniforms)
+    this.g7 = new GfxPassGroup(gpu, on, linear, nearest, uniforms)
+  }
+
+  /**
+   * Binds target `t` at `binding` of cached group `k`.
+   *
+   * @returns whether it was bound
+   */
+  bindAt(k: i32, binding: i32, t: i32, targets: GfxPassTargets, scene: GfxScene, placeholder: Texture): boolean {
+    if (k === 0) {
+      return this.g0.bind(binding, t, targets, scene, placeholder)
+    }
+    if (k === 1) {
+      return this.g1.bind(binding, t, targets, scene, placeholder)
+    }
+    if (k === 2) {
+      return this.g2.bind(binding, t, targets, scene, placeholder)
+    }
+    if (k === 3) {
+      return this.g3.bind(binding, t, targets, scene, placeholder)
+    }
+    if (k === 4) {
+      return this.g4.bind(binding, t, targets, scene, placeholder)
+    }
+    if (k === 5) {
+      return this.g5.bind(binding, t, targets, scene, placeholder)
+    }
+    if (k === 6) {
+      return this.g6.bind(binding, t, targets, scene, placeholder)
+    }
+    if (k === 7) {
+      return this.g7.bind(binding, t, targets, scene, placeholder)
+    }
+    return false
+  }
+
+  /**
+   * The cached group with `b1`, `b2` and `b3` bound at 1, 2 and 3: a hit
+   * reuses one, a miss rebinds the next slot round robin.
+   *
+   * @param b1 the target at binding 1, -1 for the placeholder
+   * @param b2 the target at binding 2
+   * @param b3 the target at binding 3
+   * @param targets the declared targets
+   * @param scene the scene
+   * @param placeholder the texture an unbound slot samples
+   * @returns the slot, or -1 when a binding failed
+   */
+  groupFor(b1: i32, b2: i32, b3: i32, targets: GfxPassTargets, scene: GfxScene, placeholder: Texture): i32 {
+    for (let k: i32 = 0; k < GFX_MAX_TARGETS; k++) {
+      const at: i32 = k * 3
+      if (
+        at >= 0 &&
+        at + 2 < toI32(GFX_PASS_GROUP_KEYS.length) &&
+        GFX_PASS_GROUP_KEYS[at] === b1 &&
+        GFX_PASS_GROUP_KEYS[at + 1] === b2 &&
+        GFX_PASS_GROUP_KEYS[at + 2] === b3
+      ) {
+        return k
+      }
+    }
+    if (GFX_PASS_GROUP_CURSOR >= toI32(GFX_PASS_GROUP_KEYS.length)) {
+      return -1
+    }
+    const last: i32 = GFX_PASS_GROUP_KEYS[GFX_PASS_GROUP_CURSOR]
+    let k: i32 = toI32(0)
+    if (last >= 0 && last < 7) {
+      k = last + 1
+    }
+    if (k < 0 || k >= GFX_MAX_TARGETS) {
+      return -1
+    }
+    GFX_PASS_GROUP_KEYS[GFX_PASS_GROUP_CURSOR] = k
+    const at: i32 = k * 3
+    if (at + 2 >= toI32(GFX_PASS_GROUP_KEYS.length)) {
+      return -1
+    }
+    // The slot is empty until all three are bound, so a failed bind is
+    // never taken for a hit.
+    GFX_PASS_GROUP_KEYS[at] = -2
+    if (
+      !this.bindAt(k, toI32(1), b1, targets, scene, placeholder) ||
+      !this.bindAt(k, toI32(2), b2, targets, scene, placeholder) ||
+      !this.bindAt(k, toI32(3), b3, targets, scene, placeholder)
+    ) {
+      return -1
+    }
+    GFX_PASS_GROUP_KEYS[at] = b1
+    GFX_PASS_GROUP_KEYS[at + 1] = b2
+    GFX_PASS_GROUP_KEYS[at + 2] = b3
+    return k
+  }
+
+  /**
+   * Sets cached group `k` on `run`'s pass with uniform slot `slot`.
+   *
+   * @returns whether it was set
+   */
+  setOn(k: i32, run: GfxPassRun, slot: i32): boolean {
+    if (k === 0) {
+      return this.g0.setOn(run, slot)
+    }
+    if (k === 1) {
+      return this.g1.setOn(run, slot)
+    }
+    if (k === 2) {
+      return this.g2.setOn(run, slot)
+    }
+    if (k === 3) {
+      return this.g3.setOn(run, slot)
+    }
+    if (k === 4) {
+      return this.g4.setOn(run, slot)
+    }
+    if (k === 5) {
+      return this.g5.setOn(run, slot)
+    }
+    if (k === 6) {
+      return this.g6.setOn(run, slot)
+    }
+    if (k === 7) {
+      return this.g7.setOn(run, slot)
+    }
+    return false
+  }
+
+  /** Each group releases its own. */
+  [Symbol.dispose](): void {}
+}
+
+/** One encoder for a frame's passes, submitted when it is disposed. */
+class GfxPassEncoder {
+  /** The encoder, or null without a device. */
+  readonly encoder: NishGfxEncoder | null
+
+  /**
+   * Begins an encoder.
+   *
+   * @param gpu the context
+   */
+  constructor(gpu: GpuContext) {
+    const d = gpu.device
+    this.encoder = d !== null ? nishgfx_encoder_create(d) : null
+  }
+
+  /** Finishes and submits the encoder. */
+  [Symbol.dispose](): void {
+    const e = this.encoder
+    if (e !== null) {
+      nishgfx_encoder_finish(e)
+    }
+  }
+}
+
+/** One recorded pass of a frame, ended when it is disposed. */
+class GfxPassRun {
+  /** The pass, or null for a target that was not made. */
+  readonly pass: NishGfxPass | null
+
+  /**
+   * Begins the pass command `at` of `GFX_PASS_COMMANDS` records.
+   *
+   * @param enc the frame's encoder
+   * @param targets the declared targets
+   * @param scene the scene
+   * @param at the command's first float
+   */
+  constructor(enc: GfxPassEncoder, targets: GfxPassTargets, scene: GfxScene, at: i32) {
+    const e = enc.encoder
+    let t: i32 = -1
+    let keep: u32 = toU32(0)
+    let r: f64 = 0.0
+    let g: f64 = 0.0
+    let b: f64 = 0.0
+    let a: f64 = 0.0
+    if (at >= 0 && at <= GFX_PASS_LAST_COMMAND && at + 7 <= toI32(GFX_PASS_COMMANDS.length)) {
+      t = toI32(GFX_PASS_COMMANDS[at + 1])
+      keep = GFX_PASS_COMMANDS[at + 2] !== 0.0 ? toU32(1) : toU32(0)
+      r = GFX_PASS_COMMANDS[at + 3]
+      g = GFX_PASS_COMMANDS[at + 4]
+      b = GFX_PASS_COMMANDS[at + 5]
+      a = GFX_PASS_COMMANDS[at + 6]
+    }
+    let v: NishGfxView | null = null
+    if (t === GFX_TARGET_SCENE) {
+      const s = scene.offscreen
+      if (s !== null) {
+        v = nishgfx_offscreen_view(s)
+      }
+    }
+    if (t === 0) {
+      const o = targets.o0
+      if (o !== null) {
+        v = nishgfx_offscreen_view(o)
+      }
+    }
+    if (t === 1) {
+      const o = targets.o1
+      if (o !== null) {
+        v = nishgfx_offscreen_view(o)
+      }
+    }
+    if (t === 2) {
+      const o = targets.o2
+      if (o !== null) {
+        v = nishgfx_offscreen_view(o)
+      }
+    }
+    if (t === 3) {
+      const o = targets.o3
+      if (o !== null) {
+        v = nishgfx_offscreen_view(o)
+      }
+    }
+    if (t === 4) {
+      const o = targets.o4
+      if (o !== null) {
+        v = nishgfx_offscreen_view(o)
+      }
+    }
+    if (t === 5) {
+      const o = targets.o5
+      if (o !== null) {
+        v = nishgfx_offscreen_view(o)
+      }
+    }
+    if (t === 6) {
+      const o = targets.o6
+      if (o !== null) {
+        v = nishgfx_offscreen_view(o)
+      }
+    }
+    if (t === 7) {
+      const o = targets.o7
+      if (o !== null) {
+        v = nishgfx_offscreen_view(o)
+      }
+    }
+    this.pass = e !== null && v !== null ? nishgfx_pass_begin(e, v, keep, r, g, b, a) : null
+  }
+
+  /**
+   * Draws `vertices` vertices with what is set.
+   *
+   * @param vertices the vertex count
+   */
+  draw(vertices: f64): void {
+    const p = this.pass
+    if (p !== null && vertices >= 1.0) {
+      nishgfx_pass_draw(p, toU32(vertices), toU32(GFX_ONE_INSTANCE), toU32(0), toU32(0))
+    }
+  }
+
+  /** Ends the pass. */
+  [Symbol.dispose](): void {
+    const p = this.pass
+    if (p !== null) {
+      nishgfx_pass_end(p)
+    }
+  }
+}
+
+/**
+ * Whether the frame's recorded passes can all be drawn: every pass's
+ * target and every draw's pipeline and bound targets exist, the draws fit
+ * the uniform slots, and the presented target exists. A frame that cannot
+ * is marked not ready, so `gfxPassesReady` says so.
+ *
+ * @returns true to replay the frame's passes
+ */
+const gfxPassesDrawable = (shaders: GfxPassShaders, targets: GfxPassTargets, scene: GfxScene): boolean => {
+  const count: f64 = GFX_PASS_STATE[GFX_PASS_COMMANDS_AT]
+  const draws: f64 = GFX_PASS_STATE[GFX_PASS_DRAWS_AT]
+  let ok: boolean =
+    GFX_PASS_STATE[GFX_PASS_READY_AT] !== 0.0 &&
+    count >= 0.0 &&
+    count <= toF64(GFX_MAX_COMMANDS) &&
+    draws >= 0.0 &&
+    draws <= toF64(GFX_MAX_DRAWS) &&
+    targets.has(toI32(GFX_PASS_STATE[GFX_PASS_PRESENT_AT]), scene)
+  for (let c: i32 = 0; ok && toF64(c) < count && c < GFX_MAX_COMMANDS; c++) {
+    const at: i32 = c * GFX_COMMAND_FLOATS
+    if (at < 0 || at + 7 >= toI32(GFX_PASS_COMMANDS.length)) {
+      ok = false
+    } else {
+      const op: f64 = GFX_PASS_COMMANDS[at]
+      if (op === toF64(GFX_OP_PASS)) {
+        ok = targets.has(toI32(GFX_PASS_COMMANDS[at + 1]), scene)
+      } else if (op === toF64(GFX_OP_DRAW)) {
+        const slot: f64 = GFX_PASS_COMMANDS[at + 3]
+        const b1: i32 = toI32(GFX_PASS_COMMANDS[at + 4])
+        const b2: i32 = toI32(GFX_PASS_COMMANDS[at + 5])
+        const b3: i32 = toI32(GFX_PASS_COMMANDS[at + 6])
+        ok =
+          shaders.usable(toI32(GFX_PASS_COMMANDS[at + 1])) &&
+          slot >= 0.0 &&
+          slot < toF64(GFX_MAX_DRAWS) &&
+          (b1 === -1 || targets.has(b1, scene)) &&
+          (b2 === -1 || targets.has(b2, scene)) &&
+          (b3 === -1 || targets.has(b3, scene))
+      } else {
+        ok = false
+      }
+    }
+  }
+  if (!ok) {
+    GFX_PASS_STATE[GFX_PASS_READY_AT] = 0.0
+  }
+  return ok
+}
+
+/**
+ * Records draw command `at` into `run`'s pass: its pipeline, its cached
+ * group with its uniform slot's offset, then the draw.
+ */
+const gfxReplayDraw = (
+  run: GfxPassRun,
+  at: i32,
+  shaders: GfxPassShaders,
+  targets: GfxPassTargets,
+  groups: GfxPassGroups,
+  scene: GfxScene,
+  placeholder: Texture
+): void => {
+  if (at < 0 || at + 6 >= toI32(GFX_PASS_COMMANDS.length)) {
+    return
+  }
+  const k = groups.groupFor(
+    toI32(GFX_PASS_COMMANDS[at + 4]),
+    toI32(GFX_PASS_COMMANDS[at + 5]),
+    toI32(GFX_PASS_COMMANDS[at + 6]),
+    targets,
+    scene,
+    placeholder
+  )
+  const vertices: f64 = GFX_PASS_COMMANDS[at + 2]
+  const slot: i32 = toI32(GFX_PASS_COMMANDS[at + 3])
+  if (
+    k >= 0 &&
+    slot >= 0 &&
+    slot < GFX_MAX_DRAWS &&
+    vertices >= 1.0 &&
+    shaders.setOn(toI32(GFX_PASS_COMMANDS[at + 1]), run) &&
+    groups.setOn(k, run, slot)
+  ) {
+    run.draw(vertices)
+  }
+}
+
+/**
+ * Records and submits commands `from` up to `to` of the frame's passes in
+ * one encoder: each pass is ended before the next begins, and each draw
+ * binds its pipeline, its group and its uniform slot. It calls the shim
+ * directly, so it allocates nothing.
+ */
+const gfxReplay = (
+  gpu: GpuContext,
+  from: i32,
+  to: i32,
+  shaders: GfxPassShaders,
+  targets: GfxPassTargets,
+  groups: GfxPassGroups,
+  scene: GfxScene,
+  placeholder: Texture
+): void => {
+  if (from >= to) {
+    return
+  }
+  using enc = new GfxPassEncoder(gpu)
+  let c: i32 = from < 0 ? toI32(0) : from
+  while (c < to) {
+    if (c < 0 || c >= GFX_MAX_COMMANDS) {
+      return
+    }
+    const at: i32 = c * GFX_COMMAND_FLOATS
+    if (at + 7 >= toI32(GFX_PASS_COMMANDS.length)) {
+      return
+    }
+    c = c + 1
+    if (GFX_PASS_COMMANDS[at] === toF64(GFX_OP_PASS)) {
+      using run = new GfxPassRun(enc, targets, scene, at)
+      // The draws after a pass are its own, up to the next pass.
+      let more = true
+      while (more && c < to && c < GFX_MAX_COMMANDS) {
+        const dat: i32 = c * GFX_COMMAND_FLOATS
+        if (dat < 0 || dat + 7 >= toI32(GFX_PASS_COMMANDS.length) || GFX_PASS_COMMANDS[dat] !== toF64(GFX_OP_DRAW)) {
+          more = false
+        } else {
+          gfxReplayDraw(run, dat, shaders, targets, groups, scene, placeholder)
+          c = c + 1
+        }
+      }
+    }
+  }
+}
+
