@@ -1666,8 +1666,11 @@ receiver whose type is known, as `e.wrap` does: a `Failure<K>` is, a bare or
 Error` (`failure_query_generic`).
 
 Under `--emit-ts` the walk compares `name` texts, so two classes whose names
-are the same text match each other there, and a `Failure<X>` target matches
-any `Failure`.
+are the same text match each other there. A `Failure<E>` target with a string
+enum `E` matches a `Failure` whose code is one of `E`'s texts, and a
+`Failure<string>` target matches any `Failure`: an enum member is its text
+there, so a code type TypeScript cannot see is told apart only natively
+(`tests/link/failure_find_cause_code_type`).
 
 A program does not import any of this. Naming `Error`, `Failure`,
 `FailureCode` or `FailureField`, or calling one of the spellings above, loads

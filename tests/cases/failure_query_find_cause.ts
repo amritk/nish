@@ -34,8 +34,6 @@ export const main = (): i32 => {
   console.log(app === null ? "none" : `${String(app.code)} ${app.message}`);
   const deep: Failure<IoCode> | null = findCause(top);
   console.log(deep === null ? "none" : `${String(deep.code)} ${deep.message}`);
-  const raw: Failure<string> | null = findCause(top);
-  console.log(raw === null ? "none" : raw.message);
   const net: NetError | null = findCause(top);
   console.log(net === null ? "none" : net.message);
   const self: DbError | null = findCause(db);

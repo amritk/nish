@@ -174,9 +174,9 @@ const seamCall = (walk: Walk, name: string, list: Node): string | null => {
 /**
  * `const c: C | null = findCause(e)`, written inline: the chain walk of
  * `failureFindCause`, matching each link by its class tag, the `name` text
- * Nish compares by address (docs/wp67-error-causes.md §6). In TypeScript two
- * classes whose `name` is the same text are one, and a `Failure<X>` target
- * matches any `Failure`, its code type being erased (`seamCall`).
+ * Nish compares by address (docs/wp67-error-causes.md §6), and a `Failure<E>`
+ * link by its code too (`codeMatch`). In TypeScript two classes whose `name`
+ * is the same text are one.
  */
 const findCauseCall = (walk: Walk, node: Node, head: string): string | null => {
   const type = walk.typeAt(node)
@@ -193,12 +193,41 @@ const findCauseCall = (walk: Walk, node: Node, head: string): string | null => {
     return null
   }
   const error = walk.failureType("Error")
-  const match = `l.name === ${jsonQuote(tag)}`
+  const match = `l.name === ${jsonQuote(tag)}${codeMatch(walk, info)}`
   const walkBody =
     `let l = typeof h === "object" ? h as ${error} | null : null; const seen: ${error}[] = []; ` +
     `while (l !== null && seen.length < 64) { if (seen.includes(l)) return null; ` +
     `if (${match}) return l as unknown as C; seen.push(l); l = l.cause } return null`
   return `(<C>(h: unknown): C | null => { ${walkBody} })(${head})`
+}
+
+/**
+ * For a `Failure<E>` target whose `E` is a string enum, the test that a
+ * link's code is one of `E`'s member texts, written out so an imported or
+ * renamed enum needs no name here; else the empty string. Under `--emit-ts` a
+ * member is its text, so this is as near as TypeScript comes to the code type
+ * Nish compares: a `Failure<string>` target matches any `Failure`, and two
+ * enums sharing a text share a link.
+ */
+const codeMatch = (walk: Walk, info: StructInfo | null): string => {
+  if (info === null) {
+    return ""
+  }
+  const instance = info.instance
+  if (instance === null || instance.typeArgs.length !== 1) {
+    return ""
+  }
+  const code = instance.typeArgs[0]
+  for (const e of walk.program.enumList) {
+    if (e.type === code && e.isString) {
+      const texts: string[] = []
+      for (const text of e.memberStrings) {
+        texts.push(jsonQuote(text))
+      }
+      return ` && ([${texts.join(", ")}] as unknown[]).includes((l as unknown as { code: unknown }).code)`
+    }
+  }
+  return ""
 }
 
 /** The class tag text of the error class `info`: `Failure` for an instance, else its `name` literal. */
