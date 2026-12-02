@@ -11,6 +11,8 @@ to a copy for a record that spills onto overflow pages.
 
 This note measures what such an in-place read could save, for three row
 shapes, before that stage is built. Its last section gives the verdict.
+Every figure here is from the base commit, 4a982fe8, plus the bench code of
+the pull request that adds this note (its squash commit on `main`).
 
 ## The walk
 
