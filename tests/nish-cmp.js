@@ -1512,6 +1512,29 @@ const failureCoreExitFacts = () =>
     }))
   )
 
+/** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
+const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
+const failureQueries = () =>
+  [
+    "tests/cases/error_tag_class.ts",
+    "tests/cases/error_tag_failure.ts",
+    "tests/cases/error_tag_prefixes.ts",
+    "tests/cases/failure_context_fields.ts",
+    "tests/cases/failure_query_find_cause.ts",
+    "tests/cases/failure_query_generic.ts",
+    "tests/cases/failure_query_has_code.ts",
+    "tests/cases/failure_query_has_code_enum.ts",
+    "tests/cases/failure_time_stamp.ts",
+    "docs/cookbook/err-failure-find-cause.ts",
+    "tests/link/failure_find_cause_code_type/main.ts",
+    "tests/link/failure_time_caps/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_QUERIES,
+    why: "the program names the Error base, `Failure`, `withContext`, `withTime`, `hasCode` or `findCause`, which are new in this release, so the reference refuses it",
+  }))
+
 /** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
 const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
 const entropyResult = () =>
@@ -16776,6 +16799,7 @@ const DECLARED = [
   ...typedBuffers(),
   ...failureCore(),
   ...failureCoreExitFacts(),
+  ...failureQueries(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
