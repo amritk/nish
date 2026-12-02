@@ -1856,6 +1856,67 @@ median over the rounds, with the lowest and highest beside it. When `strace`
 is installed, one more run of `stream` and `idle` under `strace -f -c` counts
 the system calls a message costs: a busy ring's target is 0.
 
+## Ring runtime instructions per request
+
+`http-server-ring/callgrind.sh` counts what one HTTP request costs the ring
+runtime in user space. It builds `http-server-ring/server.ts` on an io_uring
+listener with one ring and runs it under `valgrind --tool=callgrind` twice:
+once while `http-server-ring/reqs.c` sends N1 keep-alive requests of
+`GET /baseline11?a=1&b=2` over C connections, and once for N2 requests. Per
+request is `(Ir at N2 - Ir at N1) / (N2 - N1)`, so start-up, the accepts and
+the shutdown cancel out. It prints the whole process's figure, each function
+defined in `runtime/runtime-net.c` or `runtime/runtime-uring.c` with its self
+cost (inlined code included, callees' cost not), and their sum as the
+`runtime` line. Linux only, and it needs `valgrind`.
+
+```bash
+npm run build
+bash bench/http-server-ring/callgrind.sh                  # build/nish, C 64, N1 2000, N2 22000
+bash bench/http-server-ring/callgrind.sh --compiler /base/build/nish --out /tmp/cg-base
+```
+
+A link reads `runtime/` from the root that the compiler's path implies. A base
+side is therefore a compiler built in a checkout of the base, not the working
+tree's compiler pointed at an older runtime. Leave `runtime/` unedited while a
+run is going. Sides are interleaved, base then new, because one run's figure
+moves by about ±40 from run to run.
+
+The figures below are from 2026-12-02, clang 18.1.3, valgrind 3.22.0,
+linux-x64, C 64, N1 2,000 and N2 22,000. They are runtime instructions per
+request (the `runtime` line). The base is `main` at 4a982fe8. The new side is
+this branch with both of these changes: ring handles decoded by shift and
+mask, and a wait that services only a ring with work (NURING-54). The cache
+side added a one-entry cache of the last decoded handle, re-checked on every
+hit.
+
+| side | runs | runtime Ir / request | mean | process Ir / request |
+| --- | --- | --- | --- | --- |
+| base | 6 | 944.6, 924.8, 975.5, 955.0, 924.4, 1,000.4 | 954.1 | 9,655 to 9,730 (last 3) |
+| shift and mask only | 1 | 920.4 | | |
+| with the decode cache | 2 | 987.7, 986.0 | 986.9 | |
+| new | 3 | 984.9, 958.1, 913.7 | 952.2 | 9,646 to 9,714 |
+
+The new side is inside the base's range: on this one-ring benchmark neither
+change moves the count beyond the noise. The decode was already inlined into
+its callers, and dividing by a constant cost a few multiplies. Every wait
+already found completions on the one ring, so skipping an idle ring skipped
+nothing. The cache cost 43 and 61 more per request than the base run before each
+(33 more than the six base runs' mean), because its check stopped
+`nr_decode` from being inlined. It was dropped.
+
+The runtime is about a tenth of the process. Its cost is spread over the
+request path:
+
+- `ur_service`: about 260;
+- `nr_pump` in `runtime-net.c`: about 155;
+- the ring's `nr_send`: about 150;
+- `nish_net_read`: about 140;
+- the send records' `malloc` and `free` in libc: about 200 more, outside the
+  `runtime` line.
+
+No single function is half of the line, so halving it needs a change to the
+request path's shape, not to the decode.
+
 ## Ring in place
 
 `ring-inplace/run.mjs` compares JSON records of 1, 4 and 10 KB sent from a

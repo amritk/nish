@@ -637,6 +637,11 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * `NET_LISTEN_RING_SPREAD` (NURING-57; 13,568 to 13,824): `nish_tcp_listen_flags` +122,
  * the flag's check and the seven listeners bound and handed to the set; `nish_net_close`
  * +31, which closes them with it. The budget is the next 256-byte boundary, leaving 236.
+ * **13,638 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,588 on `main` before,
+ * once a set lays its handles out by shift and mask (NURING-54): `nish_tcp_listen_flags`
+ * +71, the slot field's width and masks found once with `nr_open` inlined; `nr_decode`
+ * -23, a shift and two masks where it divided; `nish_tcp_accept` +2. The budget is
+ * unchanged, leaving 186.
  */
 const NET_TEXT_BUDGET = 13824
 /**
@@ -959,6 +964,10 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * where the accept completion it inlines counts the accept back to its listener;
  * `nish_uring_add_listener` 45; `nish_uring_open` +18, the first listener recorded. The
  * budget is the next 256-byte boundary, leaving 235.
+ * **10,569 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 10,517 on `main` before,
+ * once a wait services only a ring with completions, flags or queued work (NURING-54):
+ * `nish_uring_wait` +52, `ur_has_work` inlined in its loop. The budget is unchanged,
+ * leaving 183.
  */
 const RUNTIME_URING_TEXT_BUDGET = 10752
 /**
