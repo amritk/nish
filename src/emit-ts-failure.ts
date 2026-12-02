@@ -13,7 +13,10 @@
 // picked, and TypeScript has one copy of the body for every instance. There
 // each call is written as its object template, and the emitted classes'
 // constructors turn a cause that is no object, a string or an enum member,
-// into the link its text template would have made (`failureClassRow`).
+// into the link its text template would have made (`failureClassRow`). An
+// `r.context` there is written inline over `failureWrap` (`contextCall`), so
+// the one copy is right for a `Result<void, E>` instance and a `Result<T, E>`
+// one alike.
 
 import { Operands, splice, Walk } from "./emit-ts-edits"
 import { Node, NodeKind } from "./nodes"
@@ -136,16 +139,12 @@ const instanceTemplate = (local: string): string => {
   if (
     local === RESULT_CONTEXT_LOCAL ||
     local === RESULT_CONTEXT_TEXT_LOCAL ||
-    local === RESULT_CONTEXT_ENUM_LOCAL
-  ) {
-    return "resultContext"
-  }
-  if (
+    local === RESULT_CONTEXT_ENUM_LOCAL ||
     local === RESULT_CONTEXT_VOID_LOCAL ||
     local === RESULT_CONTEXT_TEXT_VOID_LOCAL ||
     local === RESULT_CONTEXT_ENUM_VOID_LOCAL
   ) {
-    return "resultContextVoid"
+    return "resultContext"
   }
   return ""
 }
@@ -170,7 +169,31 @@ const instanceCall = (walk: Walk, list: Node, template: string): string => {
   if (cause >= 0) {
     texts[cause] = `(${texts[cause]}) as unknown as ${walk.failureType("Error")}`
   }
+  if (template === "resultContext") {
+    return contextCall(walk, texts)
+  }
   return `${walk.failureName(template)}(${texts.join(", ")})`
+}
+
+/**
+ * An `r.context` inside a generic instance, written inline over `failureWrap`
+ * so one copy is right for every instance: a `Result<void, E>` and a
+ * `Result<T, E>` both hand their value through `Ok`, which reads the same at
+ * run time, and the error, whatever its type, goes to the `Failure`
+ * constructor, which turns one that is no object into a `PlainError`. The
+ * `std/failure.ts` templates, whose bodies call the builtins, are stubs where
+ * no native instance reaches them, so the copy calls none of them.
+ */
+const contextCall = (walk: Walk, texts: string[]): string => {
+  const result = walk.helperName("Result")
+  const ok = walk.helperName("Ok")
+  const err = walk.helperName("Err")
+  const failure = walk.failureType("Failure")
+  const wrap = walk.failureName("failureWrap")
+  const error = walk.failureType("Error")
+  const head = `<T, E, C>(r: ${result}<T, E>, c: C, m: string, s: boolean, l: string): ${result}<T, ${failure}<C>>`
+  const body = `r.isErr() ? ${err}(${wrap}(r.error as unknown as ${error}, c, m, s, l)) : ${ok}(r.value as T)`
+  return `(${head} => ${body})(${texts.join(", ")})`
 }
 
 /**

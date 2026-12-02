@@ -75,8 +75,8 @@ function instanceCall(walk: Walk, list: Node, template: string): string -> @inst
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via argument
   escaping: template
-  calls: Walk.failureName Walk.failureType argument nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer walk: size=280 writesThrough=false captured=false passedTo=argument#0 Walk.failureType#0 Walk.failureName#0
+  calls: Walk.failureName Walk.failureType argument contextCall nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
+  pointer walk: size=280 writesThrough=false captured=false passedTo=argument#0 Walk.failureType#0 contextCall#0 Walk.failureName#0
   pointer list: size=40 writesThrough=false captured=false passedTo=argument#1
   stackSites=1 stackLocals=1
   local +0:9 texts: string[] (const)
@@ -84,7 +84,29 @@ function instanceCall(walk: Walk, list: Node, template: string): string -> @inst
   callee +2:16 argument -> @argument
   local +4:7 cause: i32 (let)
   callee +11:55 Walk.failureType -> @Walk.failureType
-  callee +13:13 Walk.failureName -> @Walk.failureName
+  callee +14:12 contextCall -> @contextCall
+  callee +16:13 Walk.failureName -> @Walk.failureName
+function contextCall(walk: Walk, texts: string[]): string -> @contextCall
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Walk.helperName
+  calls: Walk.failureName Walk.failureType Walk.helperName nish_alloc_struct nish_str_concat
+  pointer walk: size=280 writesThrough=false captured=false passedTo=Walk.helperName#0 Walk.helperName#0 Walk.helperName#0 Walk.failureType#0 Walk.failureName#0 Walk.failureType#0
+  pointer texts: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 result: string (const)
+  callee +0:18 Walk.helperName -> @Walk.helperName
+  local +1:9 ok: string (const)
+  callee +1:14 Walk.helperName -> @Walk.helperName
+  local +2:9 err: string (const)
+  callee +2:15 Walk.helperName -> @Walk.helperName
+  local +3:9 failure: string (const)
+  callee +3:19 Walk.failureType -> @Walk.failureType
+  local +4:9 wrap: string (const)
+  callee +4:16 Walk.failureName -> @Walk.failureName
+  local +5:9 error: string (const)
+  callee +5:17 Walk.failureType -> @Walk.failureType
+  local +6:9 head: string (const)
+  local +7:9 body: string (const)
 function failureClassRow(walk: Walk, node: Node, operands: Operands): string | null -> @failureClassRow [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via splice

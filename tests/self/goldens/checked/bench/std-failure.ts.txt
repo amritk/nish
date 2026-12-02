@@ -119,36 +119,37 @@ function byFailure(i: i32): Result<i32, Failure<LookupCode>> -> @byFailure
   stackSites=0 stackLocals=0
   callee +0:16 failureNew<LookupCode> -> @nish.failureNew$en$LookupCode
   callee +3:16 failureNew<LookupCode> -> @nish.failureNew$en$LookupCode
-function walk(e: Error): i64 -> @walk
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: e
+function links(f: Failure<LookupCode>): i64 -> @links
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
-  pointer e: size=24 writesThrough=true captured=true
+  pointer f: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 sum: i64 (let)
-  local +1:7 at: Error | null (let)
+  local +1:9 cause: Error | null (const)
 function lookup(i: i32): i64 -> @lookup
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: i
-  calls: byEnum byFailure byText nish.failureWrap$en$LookupCode nish.newError nish.resultContextEnum$i32$en$Plain$en$LookupCode nish.resultContextText$i32$en$LookupCode nish_arena_mark nish_arena_release nish_panic_overflow walk
+  calls: byEnum byFailure byText links nish.failureWrap$en$LookupCode nish.newError nish.resultContextEnum$i32$en$Plain$en$LookupCode nish.resultContextText$i32$en$LookupCode nish_arena_mark nish_arena_release nish_panic_overflow
   stackSites=1 stackLocals=0
   local +0:7 sum: i64 (let)
   local +1:9 text: Result<i32, Failure<LookupCode>> (const)
   callee +1:16 resultContextText<i32, LookupCode> -> @nish.resultContextText$i32$en$LookupCode
   callee +1:16 byText -> @byText
-  callee +3:12 walk -> @walk
+  callee +3:12 links -> @links
   local +5:9 plain: Result<i32, Failure<LookupCode>> (const)
   callee +5:17 resultContextEnum<i32, Plain, LookupCode> -> @nish.resultContextEnum$i32$en$Plain$en$LookupCode
   callee +5:17 byEnum -> @byEnum
-  callee +7:12 walk -> @walk
-  callee +7:17 failureWrap<LookupCode> -> @nish.failureWrap$en$LookupCode
+  callee +7:12 links -> @links
+  callee +7:18 failureWrap<LookupCode> -> @nish.failureWrap$en$LookupCode
+  callee +7:67 links -> @links
   local +9:9 own: Result<i32, Failure<LookupCode>> (const)
   callee +9:15 byFailure -> @byFailure
   local +11:11 head: Failure<LookupCode> (const)
   callee +11:18 failureWrap<LookupCode> -> @nish.failureWrap$en$LookupCode
-  callee +12:12 walk -> @walk
-  callee +13:12 walk -> @walk
-  callee +13:17 newError -> @nish.newError
+  callee +12:12 links -> @links
+  local +13:11 outer: Error (const)
+  callee +13:19 newError -> @nish.newError
+  callee +14:46 links -> @links
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_print

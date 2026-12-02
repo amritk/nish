@@ -434,6 +434,7 @@ export const isRetargetable = (callee: Node): boolean => {
   const local = callee.text
   return (
     isErrorLocal(local) ||
+    local === FAILURE_NEW_LOCAL ||
     local === FAILURE_WRAP_LOCAL ||
     local === FAILURE_WRAP_TEXT_LOCAL ||
     local === FAILURE_WRAP_ENUM_LOCAL ||
@@ -452,14 +453,18 @@ const isContextLocal = (local: string): boolean =>
 /**
  * A rewritten `call` checked again: one generic body is one AST checked once
  * per instantiation, and the rewrite is made in place by the first, so each
- * later one picks its template again from its own cause's type. Whether the
- * call may go on to be checked as the call it now names; `false` once a
+ * later one picks its template again from its own cause's type and checks its
+ * own code's type, which a type parameter makes differ per instance. Whether
+ * the call may go on to be checked as the call it now names; `false` once a
  * refusal is reported.
  */
 export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): boolean => {
   const callee = call.children[0]
   const args = call.children[1]
   const local = callee.text
+  if (local === FAILURE_NEW_LOCAL) {
+    return checkCode(ctx, args.children[0], scope)
+  }
   let next = ""
   let at = args.children[0]
   if (isErrorLocal(local)) {
@@ -491,5 +496,6 @@ export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): bo
     }
   }
   callee.text = next
-  return true
+  // `new Error` takes no code; a wrap and a `context` take theirs second.
+  return isErrorLocal(local) || checkCode(ctx, args.children[1], scope)
 }

@@ -1,8 +1,8 @@
 // Error causes (std/failure.ts) under an instruction count: `n` rounds of
 // 4096 lookups, each answering a `Result` whose error is a string, an enum or
 // a `Failure`, built by `new Error`, `Failure.internal`, `Failure.public`,
-// `Failure.from`, `wrap` and `r.context`, and each chain walked to its root
-// through `cause`. It reaches every template the checker routes those calls
+// `Failure.from`, `wrap` and `r.context`, and each `Failure` read through
+// its own typed `cause`. It reaches every template the checker routes those calls
 // to, so a change to how a `Failure` is built shows here as a count that holds
 // or falls. It prints the sum of the codes, lengths and depths it read.
 
@@ -31,13 +31,17 @@ const byFailure = (i: i32): Result<i32, Failure<LookupCode>> => {
   return Ok(i)
 }
 
-/** How many links `e` has, itself included, and the length of every message on the way. */
-const walk = (e: Error): i64 => {
-  let sum: i64 = 0
-  let at: Error | null = e
-  while (at !== null) {
-    sum += toI64(at.message.length) + 1
-    at = at.cause
+/**
+ * One for `f` and for its cause, and the length of both messages. A
+ * `Failure`'s own `cause` is typed `Error | null`, so the walk reads it with
+ * no builtin and no cast; lib's `Error` types a cause `unknown`, so no walk
+ * steps past one.
+ */
+const links = (f: Failure<LookupCode>): i64 => {
+  let sum: i64 = toI64(f.message.length) + 1
+  const cause = f.cause
+  if (cause !== null) {
+    sum += toI64(cause.message.length) + 1
   }
   return sum
 }
@@ -46,17 +50,18 @@ const lookup = (i: i32): i64 => {
   let sum: i64 = 0
   const text = byText(i).context(LookupCode.Missing, "by text")
   if (text.isErr()) {
-    sum += walk(text.error)
+    sum += links(text.error)
   }
   const plain = byEnum(i).context(LookupCode.Denied, "by enum")
   if (plain.isErr()) {
-    sum += walk(plain.error.wrap(LookupCode.Missing, "again"))
+    sum += links(plain.error.wrap(LookupCode.Missing, "again")) + links(plain.error)
   }
   const own = byFailure(i)
   if (own.isErr()) {
     const head = Failure.from(own.error, LookupCode.Missing, "lookup failed")
-    sum += walk(head) + (head.code === LookupCode.Missing ? 1 : 0)
-    sum += walk(new Error("outer", { cause: head }))
+    sum += links(head) + (head.code === LookupCode.Missing ? 1 : 0)
+    const outer = new Error("outer", { cause: head })
+    sum += toI64(outer.message.length) + 1 + links(head)
   } else {
     sum += toI64(own.value)
   }

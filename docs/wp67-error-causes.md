@@ -310,8 +310,10 @@ are ordinary Nish. S1 places it.
 
 **P7, the factories.** User classes still refuse `static` (§3). The checker
 resolves `Failure.internal`, `Failure.public` and `Failure.from` as members of
-the built-in name, the way it resolves `Date.now`; `--emit-ts` spells them as
-JavaScript statics on the `runtime/nish.mjs` class.
+the built-in name, the way it resolves `Date.now`. As built, `--emit-ts`
+spells each as a function of the emitted `nish/failure` module, whose `Failure`
+and `PlainError` extend the platform's `Error` (S1's as-built note, §10);
+`runtime/nish.mjs` gains nothing.
 
 **P8, the typed code.** A probe class `Fl<C>` holding `code: C`, instantiated
 with two string enums, printed `String(f.code)` as `TIMEOUT` and `BAD`: a
@@ -572,7 +574,14 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   (`failureClassRow`, checked by "emit-ts: nish/failure's Error and Failure
   extend the platform's Error with its native cause"), and `Failure`'s `C`
   defaults to `FailureCode` there, so a bare `Failure` an uninstantiated
-  generic's signature keeps is `Failure<FailureCode>`. A `Failure`'s `location` uses the path a panic message names. A
+  generic's signature keeps is `Failure<FailureCode>`. A `Failure`'s `location` uses the path a panic message names
+  (`checker.ctx.sitePath`): a `std/` module by its name, any other by its
+  path relative to the entry's package root (`siteRoot`), so a dependency that
+  lives outside that root reads `../dep/src/x.ts:4:9`. That is decided, not
+  missed: one root for every module keeps the machine's own directories out of
+  a location and keeps the dependency's directory in it, where a path relative
+  to the dependency's own root would read `src/x.ts` and drop which package it
+  is. A
   union of implementers is refused with NL2523 (`tests/link/error_union`).
 - **S2 — the class tag and enrichment.** Uses option (b) (§6), with tag
   constants emitted without `unnamed_addr`. **Added:** an implementer's

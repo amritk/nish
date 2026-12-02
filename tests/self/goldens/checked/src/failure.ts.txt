@@ -319,7 +319,7 @@ function isRetargetable(callee: Node): boolean -> @isRetargetable [exported]
   stackSites=0 stackLocals=0
   local +0:9 local: string (const)
   callee +2:5 isErrorLocal -> @isErrorLocal
-  callee +6:5 isContextLocal -> @isContextLocal
+  callee +7:5 isContextLocal -> @isContextLocal
 function isContextLocal(local: string): boolean -> @isContextLocal
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -327,14 +327,15 @@ function isContextLocal(local: string): boolean -> @isContextLocal
 function retargetFailure(ctx: CheckContext, call: Node, scope: Scope): boolean -> @retargetFailure [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: CheckContext.errorType TypeTable.errOf TypeTable.isResult TypeTable.typeName causeLocal checkExpression contextLocal isContextLocal isErrorLocal nish_panic_index nish_str_concat nish_str_eq notErrorMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.errorType#0 contextLocal#0 CheckContext.errorType#0 notErrorMessage#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0
+  calls: CheckContext.errorType TypeTable.errOf TypeTable.isResult TypeTable.typeName causeLocal checkCode checkExpression contextLocal isContextLocal isErrorLocal nish_panic_index nish_str_concat nish_str_eq notErrorMessage
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkCode#0 checkExpression#0 CheckContext.errorType#0 contextLocal#0 CheckContext.errorType#0 notErrorMessage#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0
   pointer call: size=40 writesThrough=false captured=false
-  pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
+  pointer scope: size=56 writesThrough=true captured=true passedTo=checkCode#2 checkExpression#2 checkCode#2
   stackSites=0 stackLocals=0
-  local -33:9 callee: Node (const)
-  local -32:9 args: Node (const)
-  local -31:9 local: string (const)
+  local -36:9 callee: Node (const)
+  local -35:9 args: Node (const)
+  local -34:9 local: string (const)
+  callee -32:12 checkCode -> @checkCode
   local -30:7 next: string (let)
   local -29:7 at: Node (let)
   callee -28:7 isErrorLocal -> @isErrorLocal
@@ -352,3 +353,5 @@ function retargetFailure(ctx: CheckContext, call: Node, scope: Scope): boolean -
   callee -6:34 isErrorLocal -> @isErrorLocal
   callee -4:7 CheckContext.errorType -> @CheckContext.errorType
   callee -4:25 notErrorMessage -> @notErrorMessage
+  callee +2:10 isErrorLocal -> @isErrorLocal
+  callee +2:33 checkCode -> @checkCode
