@@ -420,6 +420,9 @@ struct ur_ring {
   uint32_t nmarked;
   struct ur_send *pool; /* free send buffers, linked by `next` */
   uint32_t npool;
+  /* ur_pool_cap(r), kept with `live`: only an accept and a close move `live`,
+   * and each sets this after it, so a release reads one field (NURING-41). */
+  uint32_t pool_cap;
 };
 
 /* The most listeners one set accepts from: SO_REUSEPORT sockets of one
@@ -775,6 +778,7 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   if (!r) return -ENOMEM;
   r->fd = -1;
   r->efd = -1;
+  r->pool_cap = UR_SENDPOOL_MIN;
   int rc = 0;
   struct ur_params p;
   /* The ring itself, and the two features the layer cannot do without. */
@@ -1157,11 +1161,11 @@ static uint32_t ur_pool_cap(const struct ur_ring *r) {
 }
 
 /* Give a record's memory back: to its ring's free list while that holds
- * fewer than `ur_pool_cap`, else to the allocator. Only a record the kernel
+ * fewer than `pool_cap`, else to the allocator. Only a record the kernel
  * no longer holds comes here (NURING-42). */
 static void ur_release(struct nish_uring_set *s, struct ur_ring *r, struct ur_send *q) {
   s->stats.pool_held--;
-  if (r->npool < ur_pool_cap(r)) {
+  if (r->npool < r->pool_cap) {
     q->next = r->pool;
     r->pool = q;
     r->npool++;
@@ -1271,6 +1275,7 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
       s->backoff_ms = 0;
       r->sl[at].st = (r->sl[at].st & ~(ST_ARMED | ST_PARKED | ST_HELD | ST_HUP)) | ST_OPEN;
       r->live++;
+      r->pool_cap = ur_pool_cap(r);
       s->stats.live++;
       ur_arm(r, at);
       ur_event(ev, NISH_URING_ACCEPTED, ri, at, 0, NULL);
@@ -1910,9 +1915,10 @@ int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot) {
   ur_drop_sends(s, r, (uint32_t)slot);
   r->sl[slot].st = (((ST_GEN(st) + 1) & GEN_MASK) << 8) | (st & ST_MARKED);
   r->live--;
+  r->pool_cap = ur_pool_cap(r);
   s->stats.live--;
   /* A close lowers the cap by at most one: free what the list holds past it. */
-  while (r->npool > ur_pool_cap(r)) {
+  while (r->npool > r->pool_cap) {
     struct ur_send *q = r->pool;
     r->pool = q->next;
     r->npool--;
