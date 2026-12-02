@@ -52127,7 +52127,7 @@ if (!only || "std_temporal_now".includes(only)) {
   )
   const exe = path.join(dir, "now")
   const built = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", exe]), { cwd: root, encoding: "utf8" })
-  check("link/std_temporal_now: a program that calls the Now functions links", built.status === 0, `${built.stdout}${built.stderr}`)
+  check("std_temporal_now: a program that calls the Now functions links", built.status === 0, `${built.stdout}${built.stderr}`)
   const zoneinfo = path.join(linkDir, "std_temporal_zoned", "zoneinfo")
   /** What the program's fallback should answer when the zones load from `tzdir`. */
   const fallback = (tzdir) => {
@@ -52151,28 +52151,43 @@ if (!only || "std_temporal_now".includes(only)) {
       return "UTC"
     }
   }
-  const vendored = fallback(zoneinfo)
+  // The path forms run against a zoneinfo directory nested two levels down,
+  // with a real zone file at each place the path would reach if `$TZ` were
+  // joined to it unguarded: `<dir>//abs/...` for the absolute form and
+  // `<dir>/../../up/...` for the climbing one. A guard that let either path
+  // through would answer that zone, not the fallback.
+  const nested = path.join(dir, "tz", "a", "b")
+  const nyZone = path.join(zoneinfo, "America", "New_York")
+  for (const target of [path.join(nested, "abs", "America"), path.join(dir, "tz", "up", "America")]) {
+    fs.mkdirSync(target, { recursive: true })
+    fs.copyFileSync(nyZone, path.join(target, "New_York"))
+  }
+  // The program also reads Asia/Kolkata by name.
+  fs.mkdirSync(path.join(nested, "Asia"), { recursive: true })
+  fs.copyFileSync(path.join(zoneinfo, "Asia", "Kolkata"), path.join(nested, "Asia", "Kolkata"))
   // A zone name answers its zone; null marks a form that falls through to the
   // fallback, named as such so the check's name does not move with the host.
+  // The fourth field is the zoneinfo directory the case runs against.
   const cases = [
-    ["TZ unset", undefined, null],
-    ["TZ=America/New_York", "America/New_York", "America/New_York"],
-    ["TZ=:Europe/Berlin", ":Europe/Berlin", "Europe/Berlin"],
-    ["TZ=america/new_york", "america/new_york", "America/New_York"],
-    ["TZ=UTC", "UTC", "UTC"],
-    ["TZ=", "", null],
-    ["TZ=/etc/passwd", "/etc/passwd", null],
-    ["TZ=<absolute path of a vendored zone>", path.join(zoneinfo, "America", "New_York"), null],
-    ["TZ=../zoneinfo/America/New_York", "../zoneinfo/America/New_York", null],
-    ["TZ=../../etc/passwd", "../../etc/passwd", null],
-    ["TZ=EST5EDT", "EST5EDT", null],
-    ["TZ=EST5EDT,M3.2.0,M11.1.0", "EST5EDT,M3.2.0,M11.1.0", null],
-    ["TZ=+05:30", "+05:30", null],
-    ["TZ=Nowhere/Zone", "Nowhere/Zone", null],
+    ["TZ unset", undefined, null, zoneinfo],
+    ["TZ=America/New_York", "America/New_York", "America/New_York", zoneinfo],
+    ["TZ=:Europe/Berlin", ":Europe/Berlin", "Europe/Berlin", zoneinfo],
+    ["TZ=america/new_york", "america/new_york", "America/New_York", zoneinfo],
+    ["TZ=UTC", "UTC", "UTC", zoneinfo],
+    ["TZ=", "", null, zoneinfo],
+    ["TZ=/etc/passwd", "/etc/passwd", null, zoneinfo],
+    ["TZ=/abs/America/New_York, a zone file under TZDIR//abs", "/abs/America/New_York", null, nested],
+    ["TZ=../zoneinfo/America/New_York", "../zoneinfo/America/New_York", null, zoneinfo],
+    ["TZ=../../up/America/New_York, a zone file two levels above TZDIR", "../../up/America/New_York", null, nested],
+    ["TZ=EST5EDT, a zone name with no file in TZDIR", "EST5EDT", null, zoneinfo],
+    ["TZ=EST5EDT,M3.2.0,M11.1.0", "EST5EDT,M3.2.0,M11.1.0", null, zoneinfo],
+    ["TZ=+05:30", "+05:30", null, zoneinfo],
+    ["TZ=-05:00", "-05:00", null, zoneinfo],
+    ["TZ=Nowhere/Zone", "Nowhere/Zone", null, zoneinfo],
   ]
-  for (const [label, tz, zone] of cases) {
-    const want = zone ?? vendored
-    const env = { ...process.env, TZDIR: zoneinfo }
+  for (const [label, tz, zone, tzdir] of cases) {
+    const want = zone ?? fallback(tzdir)
+    const env = { ...process.env, TZDIR: tzdir }
     delete env.TZ
     if (tz !== undefined) {
       env.TZ = tz
@@ -52180,7 +52195,7 @@ if (!only || "std_temporal_now".includes(only)) {
     const r = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env }) : null
     const lines = r === null ? [] : r.stdout.split("\n")
     check(
-      `link/std_temporal_now: with ${label}, nowTimeZoneId and nowZonedDateTimeISO() answer ${zone ?? "the /etc/localtime fallback"}`,
+      `std_temporal_now: with ${label}, nowTimeZoneId and nowZonedDateTimeISO() answer ${zone ?? "the /etc/localtime fallback"}`,
       r !== null && r.status === 0 && lines[0] === want && lines[1] === want,
       r === null ? "not built" : `want ${want}; exit ${r.status}\n${r.stderr}\n${r.stdout}`
     )
@@ -52196,7 +52211,7 @@ if (!only || "std_temporal_now".includes(only)) {
   const out = sys === null ? [] : sys.stdout.split("\n")
   const local = fallback("/usr/share/zoneinfo")
   check(
-    "link/std_temporal_now: with TZ and TZDIR unset, nowTimeZoneId answers the /etc/localtime zone",
+    "std_temporal_now: with TZ and TZDIR unset, nowTimeZoneId answers the /etc/localtime zone",
     sys !== null && sys.status === 0 && out[0] === local && out[1] === local,
     sys === null ? "not built" : `want ${local}; exit ${sys.status}\n${sys.stderr}\n${sys.stdout}`
   )
@@ -52208,7 +52223,7 @@ if (!only || "std_temporal_now".includes(only)) {
   const hi = at530(after + 1)
   const ms = Number(out[2])
   check(
-    "link/std_temporal_now: nowZonedDateTimeISO, nowPlainDateTimeISO, nowPlainDateISO and nowPlainTimeISO answer the clock now in their zone",
+    "std_temporal_now: nowZonedDateTimeISO, nowPlainDateTimeISO, nowPlainDateISO and nowPlainTimeISO answer the clock now in their zone",
     sys !== null &&
       ms >= before - 1 &&
       ms <= after + 1 &&
@@ -52220,7 +52235,11 @@ if (!only || "std_temporal_now".includes(only)) {
       out[5] >= lo.slice(0, 10) &&
       out[5] <= hi.slice(0, 10) &&
       (lo.slice(0, 10) !== hi.slice(0, 10) || (out[6] >= lo.slice(11, 19) && out[6].slice(0, 8) <= hi.slice(11))) &&
-      out[7] === out[5],
+      // Asia/Kolkata is +05:30 too; its date is read in a later call, so it
+      // is held to the same span rather than to out[5], which a run that
+      // crosses midnight there would split.
+      out[7] >= lo.slice(0, 10) &&
+      out[7] <= hi.slice(0, 10),
     `${before}..${after} (${lo}..${hi})\n${out.join("\n")}`
   )
 }

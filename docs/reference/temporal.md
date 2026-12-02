@@ -129,7 +129,7 @@ export const main = (): i32 => {
 
 <scalar-card title="now​Time​Zone​Id" icon="phosphor/regular/function" href="#nowtimezoneid">
 
-`Temporal.Now.timeZoneId()`: the local time zone.
+`Temporal.Now.timeZoneId()`: the local time zone: `$TZ` when that is `UTC` or a zone name with a file (`America/New_York`, `:America/New_York`, or a bare `EST5EDT`), then the zone `/etc/localtime` links to inside a `zoneinfo/` directory, then `UTC`.
 
 </scalar-card>
 
@@ -576,12 +576,12 @@ the current time of day in the zone
 
 ### nowTimeZoneId
 
-`Temporal.Now.timeZoneId()`: the local time zone. It is `$TZ` when that is
-`UTC` or an IANA name (`America/New_York`, or `:America/New_York`), then
-the zone `/etc/localtime` links to inside a `zoneinfo/` directory, then
-`UTC`. A `$TZ` that is a path, an offset, a POSIX rule string such as
-`EST5EDT,M3.2.0,M11.1.0` or a name with no zone file falls through to the
-next source; it never panics. Capabilities: env and fs.read.
+`Temporal.Now.timeZoneId()`: the local time zone: `$TZ` when that is `UTC`
+or a zone name with a file (`America/New_York`, `:America/New_York`, or a
+bare `EST5EDT`), then the zone `/etc/localtime` links to inside a
+`zoneinfo/` directory, then `UTC`. A `$TZ` that is a path, an offset, a
+POSIX rule with a rule part (`EST5EDT,M3.2.0,M11.1.0`) or a name with no
+zone file falls through to the next source. Capabilities: env and fs.read.
 
 ```ts
 const nowTimeZoneId: () => string

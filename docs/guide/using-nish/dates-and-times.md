@@ -215,7 +215,9 @@ the millisecond.
 `nowZonedDateTimeISO`, `nowPlainDateTimeISO`, `nowPlainDateISO` and
 `nowPlainTimeISO` read the clock once and answer it in the zone they are
 given, and `nowTimeZoneId` answers the system's own zone. With no argument,
-the Now functions use that local zone:
+or with `""`, the Now functions use that local zone. A zone they are given
+that is not one, such as `"Nowhere/Zone"`, is a panic whose message starts
+`RangeError:`, as it is in a `ZonedDateTime` string:
 
 <!-- allow-panics: calls `std/temporal.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
@@ -234,8 +236,10 @@ The local zone is the zone `TZ` names, as `America/New_York` or
 `:America/New_York`. When `TZ` is unset, or is not a zone name that loads, it
 is the zone the `/etc/localtime` link points at, read from its path after
 `/zoneinfo/`; when that does not load either, it is `UTC`. A path, an offset
-such as `+05:30` or a POSIX rule such as `EST5EDT,M3.2.0,M11.1.0` in `TZ` is
-skipped, so finding the local zone never fails. Reading it needs the `env` and
+such as `+05:30` or a POSIX rule with its rule part, such as
+`EST5EDT,M3.2.0,M11.1.0`, in `TZ` is skipped, so finding the local zone never
+fails. A bare `EST5EDT` is a zone name, and is used where the system has that
+zone file. Reading it needs the `env` and
 `fs.read` capabilities, and the Now functions also need `clock`.
 
 ## What the compiler refuses

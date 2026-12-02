@@ -4345,7 +4345,7 @@ export const zonedDateTimeCompare = (a: ZonedDateTime, b: ZonedDateTime): i32 =>
 
 // ---------------------------------------------------------------------------
 // Temporal.Now in a zone: the local zone is `$TZ`, then the `/etc/localtime`
-// link, then UTC; a value that does not load falls through, never panics.
+// link, then UTC; a value that does not name a loadable zone falls through.
 // ---------------------------------------------------------------------------
 
 /**
@@ -4367,8 +4367,8 @@ const temporalLocalNamed = (id: string): TemporalZone | null => {
 /**
  * The local zone: `$TZ` as `Name` or `:Name`, then the zone the
  * `/etc/localtime` link resolves to under a `zoneinfo/` directory, then UTC.
- * A path, a POSIX rule string or an unknown name in `$TZ` falls through, so
- * `$TZ` never names a file outside the zoneinfo directory.
+ * A path, a POSIX rule with a rule part or an unknown name in `$TZ` falls
+ * through, so `$TZ` never names a file outside the zoneinfo directory.
  */
 const temporalLocalZone = (): TemporalZone => {
   const tz: string | null = getenv("TZ")
@@ -4402,12 +4402,12 @@ const temporalLocalZone = (): TemporalZone => {
 }
 
 /**
- * `Temporal.Now.timeZoneId()`: the local time zone. It is `$TZ` when that is
- * `UTC` or an IANA name (`America/New_York`, or `:America/New_York`), then
- * the zone `/etc/localtime` links to inside a `zoneinfo/` directory, then
- * `UTC`. A `$TZ` that is a path, an offset, a POSIX rule string such as
- * `EST5EDT,M3.2.0,M11.1.0` or a name with no zone file falls through to the
- * next source; it never panics. Capabilities: env and fs.read.
+ * `Temporal.Now.timeZoneId()`: the local time zone: `$TZ` when that is `UTC`
+ * or a zone name with a file (`America/New_York`, `:America/New_York`, or a
+ * bare `EST5EDT`), then the zone `/etc/localtime` links to inside a
+ * `zoneinfo/` directory, then `UTC`. A `$TZ` that is a path, an offset, a
+ * POSIX rule with a rule part (`EST5EDT,M3.2.0,M11.1.0`) or a name with no
+ * zone file falls through to the next source. Capabilities: env and fs.read.
  *
  * @returns the zone's id, its case as the zoneinfo directory spells it
  */

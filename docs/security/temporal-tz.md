@@ -26,9 +26,11 @@ costs is read from the code and no check pins it (Open findings). A zone id
 that `tzifLoad` reads names a file under the zoneinfo directory: the
 `path […]` and `load …` lines of the link case flip when `tzifPathFor`'s
 checks are removed (Properties verified). `$TZ` reaches the loader only
-through the same checks, and a path, a POSIX rule or an offset in it falls
-through to the next source ("link/std_temporal_now: with TZ=../zoneinfo/America/New_York, …",
-`TZ=+05:30` and `TZ=:Europe/Berlin` each fail without their guard). That the
+through the same checks, and a path, a POSIX rule with a rule part or an
+offset in it falls through to the next source ("std_temporal_now: with
+TZ=/abs/America/New_York, …", `TZ=../zoneinfo/America/New_York`,
+`TZ=../../up/America/New_York`, `TZ=+05:30`, `TZ=-05:00` and
+`TZ=:Europe/Berlin` each fail without their guard). That the
 folded lookup lists only directories under the zoneinfo directory, and that
 the `/etc/localtime` link names a zone only past its last `/zoneinfo/`, are
 read from the code (Open findings). Three findings fixed (TZ-1, TZ-3 and TZ-4, Low), one open (TZ-2, Low).
@@ -61,9 +63,12 @@ panic, and answer either a zone every lookup of which keeps its promises or
 `$TZ` is the attacker's where a program runs in an environment someone else
 sets (a CGI script, a job a scheduler starts). `/etc/localtime` is the
 host's. The local zone reads `$TZ` only as a zone id, `Name` or `:Name`,
-through the same checks: a path, a POSIX rule or an offset, which C's
-`tzset` would take, must fall through to the link and then to `UTC`, never
-name a file outside the zoneinfo directory and never panic.
+through the same checks: a path, a POSIX rule with a rule part
+(`EST5EDT,M3.2.0,M11.1.0`) or an offset, which C's `tzset` would take, must
+fall through to the link and then to `UTC`, never name a file outside the
+zoneinfo directory and never panic. A bare rule name such as `EST5EDT` is a
+zone name, and loads where the directory holds that file, as a host's
+`/usr/share/zoneinfo` does.
 
 ## Findings
 
@@ -108,10 +113,10 @@ builds giving the same answers (`tests/link/std_temporal_tzif/regen.mjs` writes
 | No transition answers past Temporal's range: `nextTransition` stops at the first one after it. | `:690` | `past the range: next after 8640000000000 = 8640000000000, after 8639999999999 = 8640000000000` |
 | A refused or missing zone id a `ZonedDateTime` string names is a `RangeError`, not a zone: a `..` component, an id no file has, an unclosed bracket, an offset with seconds and an empty id. (Which checks an id passes before `tzifLoad` is read from the code: Open findings.) | `std/temporal.ts:3754` (`temporalZoneFor`) | "link/std_temporal_zoned: exits with 0 and stdout matches expected.out" and "link/std_temporal_zoned: with TZDIR at the vendored zoneinfo/, the program prints expected.out": `zdt\|2024-01-15T12:30:00[../etc/passwd] => RangeError`, `[Not/A_Zone]`, `[America/New_York` (unclosed), `[+05:30:10]` and `[]` each `=> RangeError` |
 | An id the directory lacks in that case is matched one `/` component at a time against the entries of the directory already matched, and answers the directory's spelling. (That it lists only directories under the zoneinfo directory is read from the code: Open findings.) | `std/temporal.ts:3709` (`temporalZoneFolded`) | the same checks: `zdt\|2024-01-15T12:30:00[america/new_york] => …[America/New_York]` |
-| `$TZ` names the local zone as `Name` or `:Name` once the zone-id checks accept it; the directory's spelling answers an id in another case. | `std/temporal.ts:4373` (`temporalLocalZone`) | "link/std_temporal_now: with TZ=America/New_York, nowTimeZoneId and nowZonedDateTimeISO() answer America/New_York", "… with TZ=:Europe/Berlin, … answer Europe/Berlin" (fails without the `:` strip) and "… with TZ=america/new_york, … answer America/New_York" |
-| A `$TZ` that is empty, a path (absolute, `../zoneinfo/…`, `../../etc/passwd`), a POSIX rule (`EST5EDT`, `EST5EDT,M3.2.0,M11.1.0`), an offset (`+05:30`) or a name no file has falls through to the `/etc/localtime` zone, and from there to `UTC`; no form panics. | `std/temporal.ts:4356` (`temporalLocalNamed`), `std/temporal-tzif-load.ts:49` | the ten "link/std_temporal_now: with TZ…, … answer the /etc/localtime fallback" checks, each requiring exit 0; `TZ=../zoneinfo/America/New_York` fails when `tzifPathFor`'s `..` refusal is removed, and `TZ=+05:30` when `temporalLocalNamed`'s offset refusal is |
-| With `$TZ` unset the local zone is the zone the `/etc/localtime` link names, or `UTC` where it names none. | `std/temporal.ts:4382` | "link/std_temporal_now: with TZ unset, … answer the /etc/localtime fallback" (the vendored zoneinfo) and "link/std_temporal_now: with TZ and TZDIR unset, nowTimeZoneId answers the /etc/localtime zone" (the host's) |
-| The `Now` functions read the clock once, in the zone given or the local one. A linked program that calls only `nowTimeZoneId` is granted `env` and `fs.read` and not `clock`; one that parses a zoned string is granted `env` and `fs.read`; one that uses only `PlainDate` is granted none. | `std/temporal.ts:4429` (`nowZonedDateTimeISO`) | "link/std_temporal_now: nowZonedDateTimeISO, nowPlainDateTimeISO, nowPlainDateISO and nowPlainTimeISO answer the clock now in their zone"; "link/caps_temporal_now: --emit-capabilities matches expected.caps.json byte for byte", and the same check of `caps_temporal_zone` and `caps_temporal_plain` |
+| `$TZ` names the local zone as `Name` or `:Name` once the zone-id checks accept it; the directory's spelling answers an id in another case. | `std/temporal.ts:4373` (`temporalLocalZone`) | "std_temporal_now: with TZ=America/New_York, nowTimeZoneId and nowZonedDateTimeISO() answer America/New_York", "… with TZ=:Europe/Berlin, … answer Europe/Berlin" (fails without the `:` strip) and "… with TZ=america/new_york, … answer America/New_York" |
+| A `$TZ` that is empty, a path (`/etc/passwd`, `/abs/…`, `../zoneinfo/…`, `../../up/…`), a POSIX rule with a rule part (`EST5EDT,M3.2.0,M11.1.0`), an offset (`+05:30`, `-05:00`) or a name no file in the zoneinfo directory has (`Nowhere/Zone`, and `EST5EDT` where the directory lacks it) falls through to the `/etc/localtime` zone, and from there to `UTC`; none of these forms panics. A bare `EST5EDT` is a zone name, not a rule: it loads where the directory has that file. | `std/temporal.ts:4356` (`temporalLocalNamed`), `std/temporal-tzif-load.ts:49` | the eleven "std_temporal_now: with TZ…, … answer the /etc/localtime fallback" checks, each requiring exit 0. `TZ=/abs/America/New_York` and `TZ=../../up/America/New_York` run against a `TZDIR` nested two levels down, with a real zone file at `<TZDIR>//abs/America/New_York` and `<TZDIR>/../../up/America/New_York`: the `../../up` case and `TZ=../zoneinfo/America/New_York` fail when `tzifPathFor`'s empty, `.` and `..` refusal is removed, and the `/abs` case when that and `temporalIsTimeZoneName`'s empty-component refusal are both removed (each alone refuses it). `TZ=+05:30` and `TZ=-05:00` fail when `temporalLocalNamed`'s offset refusal is removed. `TZ=/etc/passwd` names no file under any `TZDIR` here; `tzifPathFor`'s refusal of it is pinned by `path [/etc/passwd]: refused` in `std_temporal_tzif` (row above) |
+| With `$TZ` unset the local zone is the zone the `/etc/localtime` link names, or `UTC` where it names none. | `std/temporal.ts:4382` | "std_temporal_now: with TZ unset, … answer the /etc/localtime fallback" (the vendored zoneinfo) and "std_temporal_now: with TZ and TZDIR unset, nowTimeZoneId answers the /etc/localtime zone" (the host's) |
+| The `Now` functions read the clock once, in the zone given or the local one. A linked program that calls only `nowTimeZoneId` is granted `env` and `fs.read` and not `clock`; one that parses a zoned string is granted `env` and `fs.read`; one that uses only `PlainDate` is granted none. | `std/temporal.ts:4429` (`nowZonedDateTimeISO`) | "std_temporal_now: nowZonedDateTimeISO, nowPlainDateTimeISO, nowPlainDateISO and nowPlainTimeISO answer the clock now in their zone"; "link/caps_temporal_now: --emit-capabilities matches expected.caps.json byte for byte", and the same check of `caps_temporal_zone` and `caps_temporal_plain` |
 | A program that reaches `ZonedDateTime` does not build for wasm32, where no zoneinfo directory is read; one that names no zone still does. | the `getenv` and `readFileBytesSync` imports | "link/std_temporal_zoned: a program that reaches ZonedDateTime is refused for wasm32, naming getenv" and "link/std_temporal_zoned: a nish/temporal program that names no zone builds for wasm32" |
 | The vendored zone files the zoned checks read are `zic`'s build of `zones.zi`, unchanged. | `tests/link/std_temporal_zoned/regen.mjs` | "link/std_temporal_zoned: regen.mjs --check rebuilds zoneinfo/ from zones.zi byte for byte" |
 | Neither tzif module holds a panic site (`std/temporal.ts` holds counted ones: Result). | `std/temporal-tzif.ts`, `std/temporal-tzif-load.ts` | "std-panics: no std/ module gains its first panic site" and "std-panics: under --link, no std/ module gains its first panic site" |
@@ -183,7 +188,9 @@ zone wherever the host's directory has them, where Node's `Temporal` throws a
 `RangeError`. A `right/` zone counts leap seconds in its transitions, so its
 wall times differ from the IANA zone's by up to 27 seconds. Refusing them
 needs the list of IANA ids, which S6 embeds; until then no check pins either
-answer.
+answer. Since S3c, `$TZ` reaches them too: `TZ=localtime`,
+`TZ=posix/America/New_York` and `TZ=right/UTC` pass the zone-id checks and
+answer that zone as the local one, as C's `tzset` would load it.
 
 **Untested: zone loading cost (WP64 S3b).** Nothing caches a zone: every
 string or call that names an IANA id opens, reads and parses its TZif file
@@ -199,12 +206,20 @@ checks before `tzifLoad` reads it, so a link outside a zoneinfo tree names
 no zone. No check controls the link: the system run reads the host's, and
 no check fails when the `/zoneinfo/` search is removed.
 
-**Untested: `nowTimeZoneId` never panics on any `$TZ` (WP64 S3c).** The ten
+**Untested: `nowTimeZoneId` never panics on any `$TZ` (WP64 S3c).** The eleven
 fall-through checks run each form with exit 0, but the prover still counts
 the sites the local zone reaches in `temporalZoneFor`: the offset branch's
 (`std/temporal.ts:3765` to `:3767`), which `temporalLocalNamed` never enters,
 and the folded lookup's `end + 1` (`:3725`), which the id's length bounds.
 They stay in the 22, and no check covers a `$TZ` outside those forms.
+
+**Untested: which `/etc/localtime` zone the fall-through checks reach (WP64
+S3c).** The vendored zoneinfo has no `Etc/UTC`, so on a host whose
+`/etc/localtime` links to `Etc/UTC` (this container, and a UTC runner) the
+eleven fall-through checks answer `UTC` whether the link was read or not:
+there they pin that `$TZ` fell through, not that the link half ran. Only the
+`TZ` and `TZDIR` unset check reads the host's link against the host's
+directory.
 
 **Untested: an empty `$TZDIR`.** `tzifPathFor` takes an empty `TZDIR` as
 unset (`std/temporal-tzif-load.ts:73`); the link case runs with `TZDIR`
