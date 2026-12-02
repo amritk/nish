@@ -28,6 +28,7 @@ import { annotationSpelling } from "./arrays"
 import { functionTypeHereMessage, isContextualLiteral, isFunctionParameter } from "./generics"
 import { isScalarArgument } from "./escape"
 import { isThreadsSource } from "./parallel"
+import { isSqliteSource } from "./shm-window"
 import {
   FLAG_COMPUTED,
   FLAG_DEFAULT,
@@ -98,9 +99,10 @@ export const collectParams = (
       } else if ((param.flags & FLAG_SIGNATURE) !== 0 && sig.defaults.length > 0) {
         ctx.error(param, followsDefaultMessage(name))
       }
-      // One method may take one: `ThreadScope.spawn` in `nish/threads`, whose
-      // task is named at the call like a data-parallel body (WP29 P2).
-      if ((owner >= 0 && !isThreadsSource(ctx.program)) || foreign) {
+      // Two methods may take one: `ThreadScope.spawn` in `nish/threads`, whose
+      // task is named at the call like a data-parallel body (WP29 P2), and
+      // `Cursor.withRecord` in `nish/sqlite`, whose callee reads the lent record.
+      if ((owner >= 0 && !isThreadsSource(ctx.program) && !isSqliteSource(ctx.program)) || foreign) {
         const what = foreign ? "a `declare function`" : "a method or a constructor"
         ctx.error(param.children[1], functionTypeHereMessage(name, what))
         continue

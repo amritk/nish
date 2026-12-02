@@ -1,12 +1,12 @@
-// The bodies of `std/sync/shm.ts`'s window intrinsics (`src/shm-window.ts`),
-// each one call into `runtime/runtime-shm.c`. A window crosses as the array's
-// header, which the runtime owns: `lend` answers it, and `giveBack` and the
-// region's `close` empty it in place.
+// The bodies of the window intrinsics (`src/shm-window.ts`), each one call
+// into `runtime/runtime-shm.c` or `runtime/sqlite/nish-sqlite.c`. A window
+// crosses as the array's header, which the runtime owns: a lend answers it,
+// and a give-back (and a region's `close`) empties it in place.
 
 import { Emitter } from "./emit"
 import { paramValue } from "./ir"
 import { FunctionSig } from "./program"
-import { SHM_LEND } from "./shm-window"
+import { SHM_GIVE_BACK, SHM_LEND, SQLITE_LEND } from "./shm-window"
 
 /** The body of the intrinsic `sig`, whose role is `role` (`shmWindowRole`). */
 export const emitShmWindowBody = (emitter: Emitter, sig: FunctionSig, role: i32): void => {
@@ -20,6 +20,16 @@ export const emitShmWindowBody = (emitter: Emitter, sig: FunctionSig, role: i32)
       `call %struct.nish_array* ${emitter.useRuntime("nishshm_lend")}(i32 ${h}, i32 ${at}, i32 ${len}, %struct.nish_array* ${reuse})`
     )
     fn.emit(`ret %struct.nish_array* ${window}`)
+    return
+  }
+  if (role === SQLITE_LEND) {
+    const window = fn.emitValue(`call %struct.nish_array* ${emitter.useRuntime("nishsqlite_cursor_lend")}(i32 ${h})`)
+    fn.emit(`ret %struct.nish_array* ${window}`)
+    return
+  }
+  if (role !== SHM_GIVE_BACK) {
+    const done = fn.emitValue(`call i32 ${emitter.useRuntime("nishsqlite_cursor_give_back")}(%struct.nish_array* ${h})`)
+    fn.emit(`ret i32 ${done}`)
     return
   }
   const window = paramValue(sig.paramNames[1])

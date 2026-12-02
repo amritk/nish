@@ -55,6 +55,7 @@ import {
   spellAnnotation,
   typedArraySpelling,
 } from "./arrays"
+import { isWithRecordTemplate } from "./shm-window"
 import { StringMap, StringSet } from "./map"
 import { moduleSymbolQualifier } from "./packages"
 import {
@@ -1576,8 +1577,9 @@ export const checkGenericCall = (
   }
   // A generic method has no function parameter — its signature collector
   // refuses one, so its arguments are all values and are checked as values —
-  // except `nish/threads`'s `spawn`, whose task is one (WP29 P2).
-  const functional = template.owner === null || isSpawnTemplate(template)
+  // except `nish/threads`'s `spawn`, whose task is one (WP29 P2), and
+  // `nish/sqlite`'s `Cursor.withRecord`, whose reader is one.
+  const functional = template.owner === null || isSpawnTemplate(template) || isWithRecordTemplate(template)
   const names = typeParamSet(template)
   const bindings = new StringMap()
   let argTypes: i32[] = []

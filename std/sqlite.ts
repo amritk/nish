@@ -786,6 +786,18 @@ declare function nishsqlite_cursor_count_range(h: i32, lo: i64, hi: i64, n: u64)
 declare function nishsqlite_cursor_count_at(h: i32, i: u64): i64
 declare function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[], ntext: u64): i32
 declare function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32
+declare function nishsqlite_lend_code(): i32
+
+// Cursor.withRecord's intrinsics (`src/shm-window.ts`): each body is a call of
+// itself, which the compiler replaces with `nishsqlite_cursor_lend` or
+// `nishsqlite_cursor_give_back`. They are not `declare function`s because C
+// answers the `nish_array` header itself, which FFI cannot answer as a `u8[]`.
+
+/** `nishsqlite_cursor_lend`: the current row's record in place, null on a refusal. */
+const sqliteLend = (h: i32): u8[] | null => sqliteLend(h)
+
+/** `nishsqlite_cursor_give_back`: empties `window` and ends the lend. */
+const sqliteGiveBack = (window: u8[]): i32 => sqliteGiveBack(window)
 
 /**
  * The SQLite result code the adapter answered as `n`, minus that code: `-n`,
@@ -1017,6 +1029,34 @@ export class Cursor {
       return Err(sqliteNegated(n))
     }
     return Ok(n)
+  }
+
+  /**
+   * Calls `fn` with the current row's record, as `record` copies it, read in
+   * place: the bytes on SQLite's page, or the cursor's own copy for a record
+   * longer than its page holds. Nothing is copied for a record on its page,
+   * which saves `record`'s copy on rows of a kilobyte and more. While `fn`
+   * runs, every other SQLite call the thread makes answers `SQLITE_MISUSE`,
+   * so nothing can move the cursor or end its read under the view, and the
+   * view is emptied when `fn` returns. The checker keeps the view inside the
+   * call: `fn` may index it, read its length and pass it to a parameter that
+   * is itself only read, never keep it.
+   *
+   * @param fn Reads the record; its answer is `withRecord`'s.
+   * @returns `Ok` with what `fn` answered, or `Err` with the code, `fn` not
+   *   called: `SQLITE_MISUSE` with no row, a closed cursor, or inside another
+   *   `withRecord`, `SQLITE_ABORT` when the row has moved, `SQLITE_CORRUPT`
+   *   for a record longer than SQLite allows, or SQLite's, such as
+   *   `SQLITE_IOERR`, when an overflow page cannot be read.
+   */
+  withRecord<R>(fn: (record: readonly u8[]) => R): Result<R, i32> {
+    const view = sqliteLend(this.handle)
+    if (view === null) {
+      return Err(nishsqlite_lend_code())
+    }
+    const answer = fn(view)
+    sqliteGiveBack(view)
+    return Ok(answer)
   }
 
   /**
