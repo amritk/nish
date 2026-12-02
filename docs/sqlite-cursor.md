@@ -528,24 +528,24 @@ compares equal to the cleared pair, whose cursor is NULL, so it is
 nishsqlite_cursor_next:
 	pushq	%rbx
 	cmpl	%edi, nishsqlite_last_h(%rip)
-	jne	.LBB399_2
+	jne	.LBB416_2
 	movq	nishsqlite_last_cur(%rip), %rbx
-.LBB399_3:
+.LBB416_3:
 	movl	$-21, %eax
 	testq	%rbx, %rbx
-	je	.LBB399_6
+	je	.LBB416_6
 	cmpl	$0, 176(%rbx)
-	je	.LBB399_6
+	je	.LBB416_6
 	movq	24(%rbx), %rdi
 	callq	sqlite3BtreeNext
 	...
-.LBB399_6:
+.LBB416_6:
 	popq	%rbx
 	retq
-.LBB399_2:
+.LBB416_2:
 	callq	cursor_lookup
 	movq	%rax, %rbx
-	jmp	.LBB399_3
+	jmp	.LBB416_3
 ```
 
 `THREADSAFE=0` defines `sqlite3_mutex_enter` and `sqlite3_mutex_leave` as
@@ -556,13 +556,13 @@ cursor read at open; the same compile with `-DSQLITE_THREADSAFE=2` gives:
 ```asm
 	movq	8(%r14), %rbx
 	testq	%rbx, %rbx
-	je	.LBB403_5
+	je	.LBB420_5
 	movq	%rbx, %rdi
 	callq	*sqlite3Config+128(%rip)
 	...
 	testq	%rbx, %rbx
-	je	.LBB403_10
-.LBB403_9:
+	je	.LBB420_10
+.LBB420_9:
 	movq	%rbx, %rdi
 	callq	*sqlite3Config+144(%rip)
 ```
