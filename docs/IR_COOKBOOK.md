@@ -33689,8 +33689,9 @@ below is the same with `--emit-capabilities` and without it, and `tests/run.js`
 compiles every `caps_*` case both ways to hold that. `load` is `readFileSync`
 under another name, and `lineCount` and `main` reach it through one and two
 calls; what the flag adds is this file, written beside the IR. Each function
-also lists its `"panics"` — here the `io-exit` that `readFileSync` is, reached
-through the same calls — the sites `--emit-panics` writes:
+also lists its `"panics"`, the sites `--emit-panics` writes: `readFileSync`
+answers a `Result`, so no failure of the read is one, and what is left is
+the `oom` an allocation can raise:
 
 <!-- capabilities-report builtin-capabilities -->
 ```json
@@ -33719,7 +33720,6 @@ through the same calls — the sites `--emit-panics` writes:
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "builtin-capabilities.ts:4:16", "callee": "load", "via": "io-exit" },
                 { "kind": "overflow", "at": "builtin-capabilities.ts:6:36", "proven": true },
                 { "kind": "index", "at": "builtin-capabilities.ts:7:9", "proven": true },
                 { "kind": "overflow", "at": "builtin-capabilities.ts:8:15", "proven": true }
@@ -33737,8 +33737,7 @@ through the same calls — the sites `--emit-panics` writes:
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "builtin-capabilities.ts:15:3", "allowed": true },
-                { "kind": "call", "at": "builtin-capabilities.ts:15:15", "callee": "lineCount", "via": "io-exit" }
+                { "kind": "oom", "at": "builtin-capabilities.ts:15:3", "allowed": true }
               ]
             }
           ]

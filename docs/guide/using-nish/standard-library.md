@@ -113,9 +113,9 @@ it; it handles the failure or passes it on:
 
 <!-- nish:ok -->
 ```ts
-const load = (path: string): Result<string, i32> => {
+const size = (path: string): Result<number, i32> => {
   const text = readFileSync(path).orReturn()
-  return Ok(text.trim())
+  return Ok(text.length)
 }
 ```
 

@@ -2021,4 +2021,3 @@ const isPrologueSite = (program: CheckedProgram, site: PanicSite): boolean => {
   }
   return false
 }
-
