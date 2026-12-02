@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1020
+export const RULE_COUNT: i32 = 1023
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -343,6 +343,8 @@ const diagnosticRules = (): string[] => [
   "NL2356",
   "`: a `Mutex` reaches a task as its argument or as a field of the class its argument is, never deeper, so which tasks share a lock is a question the checker can answer",
   "NL2473",
+  "` is generic and implements `Error`: an error class's tag names one class, so `Failure<C>` is the only generic error class; declare a class per instantiation instead",
+  "NL2844",
   "` the program holds: a nullable foreign parameter takes the literal `null` or a pointer narrowed with `!== null`, so C is never handed a null by a path nobody tested",
   "NL2539",
   "A `Secret` cannot be interpolated into a template literal: what it holds would leave in the string. Compute with it inside `expose` and interpolate what that returns",
@@ -541,6 +543,8 @@ const diagnosticRules = (): string[] => [
   "NL2716",
   "` to a key that is not valid UTF-8: the decoder reads every key as UTF-8 and refuses a lone surrogate, so no input could give it",
   "NL2499",
+  "`, whose `name` is not `readonly`: an error class's `name` is its tag, so every interface it implements declares `readonly name`",
+  "NL2845",
   "` implements both `Compact` and `Wide`, which ask for its links to be 32-bit offsets and full pointers at once; keep one marker",
   "NL2819",
   "An optional call `f?.()` is not supported, with or without `--compat`: call `f()` directly, or narrow `f` with `!== null` first",
@@ -653,6 +657,8 @@ const diagnosticRules = (): string[] => [
   "NL2785",
   "Spread arguments are not supported: pass the array itself to a parameter of array type, or write each argument",
   "NL2606",
+  ".name` is the class tag of an error class: it is initialised where it is declared to the class's own name, `\"",
+  "NL2843",
   "` and cannot have a default in this version: a default is a number, a `boolean`, a `string` or an enum member",
   "NL2607",
   "` can leave this `wipe()` unwiped: a holder's `wipe()` ends every `Secret` field it holds itself, with `wipe(",

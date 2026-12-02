@@ -499,3 +499,101 @@ export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): bo
   // `new Error` takes no code; a wrap and a `context` take theirs second.
   return isErrorLocal(local) || checkCode(ctx, args.children[1], scope)
 }
+
+// ---- The class tag (WP67 S2) ----------------------------------------------------------
+
+/** Whether `iface` is `std/failure.ts`'s `Error`, seen from `ctx`'s module or from that file itself. */
+export const isStdError = (ctx: CheckContext, iface: StructInfo): boolean => {
+  const error = failureError(ctx)
+  if (error !== null) {
+    return iface === error
+  }
+  return ctx.program.isFailure() && iface.instance === null && iface.name === "Error"
+}
+
+/** Whether the class `info` lists `std/failure.ts`'s `Error` in its `implements` clause. */
+export const implementsStdError = (ctx: CheckContext, info: StructInfo): boolean => {
+  for (const iface of info.implementsInfos) {
+    if (isStdError(ctx, iface)) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Whether `info` is an instantiation of `std/failure.ts`'s `Failure<C>`, the one generic error class. */
+export const isFailureInstance = (info: StructInfo): boolean => {
+  const instance = info.instance
+  return (
+    instance !== null &&
+    instance.template.sourceName === "Failure" &&
+    instance.template.home.program.isFailure()
+  )
+}
+
+/** The refusal of an error class's `name` given any value but its own name's literal, or assigned. */
+export const errorTagMessage = (cls: string, name: string): string =>
+  `\`${cls}.name\` is the class tag of an error class: it is initialised where it is declared to the class's own name, \`"${name}"\`, and assigned nowhere else, constructors included`
+
+/**
+ * The text a non-generic error class's tag holds: its own name, except that
+ * `std/failure.ts`'s `PlainError`, what `new Error(m)` builds, is named
+ * `Error` as JavaScript names it.
+ * @param ctx The checker context.
+ * @param info The error class.
+ * @returns The text its `name` must be initialised to.
+ */
+const tagText = (ctx: CheckContext, info: StructInfo): string =>
+  ctx.program.isFailure() && info.name === "PlainError" ? "Error" : info.name
+
+/**
+ * Mark the `name` field of a class that implements `Error` as its class tag,
+ * whose `@.errname` constant the emitter stores (`FieldInfo.errorClass`), and
+ * refuse the two ways a class could keep a tag that is not its own: a `name`
+ * initialised to any other text, and a generic class other than `Failure<C>`,
+ * whose instantiations would share one initialiser (docs/wp67-error-causes.md
+ * §6). Called once a class's members are collected.
+ */
+export const markErrorTag = (ctx: CheckContext, info: StructInfo): void => {
+  if (!implementsStdError(ctx, info)) {
+    return
+  }
+  const failure = isFailureInstance(info)
+  const instance = info.instance
+  if (instance !== null && !failure) {
+    ctx.error(
+      info.decl.children[0],
+      `Class \`${instance.template.sourceName}\` is generic and implements \`Error\`: an error class's tag names one class, so \`Failure<C>\` is the only generic error class; declare a class per instantiation instead`
+    )
+    return
+  }
+  const field = info.field("name")
+  // A class with no `name` is refused by the prefix check (`checkImplements`).
+  if (field === null) {
+    return
+  }
+  const name = failure ? "Failure" : tagText(ctx, info)
+  const init = field.initializer
+  if (init === null || init.kind !== NodeKind.String || init.text !== name) {
+    ctx.error(init !== null ? init : field.decl, errorTagMessage(name, name))
+    return
+  }
+  field.errorClass = info
+}
+
+/**
+ * The refusal of a writable `name` in another interface a class implementing
+ * `Error` lists: a write through that view would put another class's tag in
+ * the slot (docs/wp67-error-causes.md §6). `null` when `iface` is no such
+ * interface for `cls`.
+ */
+export const writableNameMessage = (ctx: CheckContext, cls: StructInfo, iface: StructInfo): string | null => {
+  if (isStdError(ctx, iface) || !implementsStdError(ctx, cls)) {
+    return null
+  }
+  const field = iface.field("name")
+  if (field === null || field.readonly) {
+    return null
+  }
+  return `Class \`${ctx.table.typeName(cls.type)}\` implements \`Error\` and \`${ctx.table.typeName(iface.type)}\`, whose \`name\` is not \`readonly\`: an error class's \`name\` is its tag, so every interface it implements declares \`readonly name\``
+}

@@ -39,6 +39,7 @@ import {
 import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builtins"
 import { checkResultMethod, checkResultProperty } from "./result"
 import { CheckContext } from "./context"
+import { errorTagMessage } from "./failure"
 import { Edit } from "./diagnostics"
 import { internalErrorFor } from "./ice"
 import { isOptionalChain, unwrapParens } from "./emit-util"
@@ -1342,6 +1343,13 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     return ctx.errorType(
       target,
       `Cannot assign to \`${ctx.textOf(target)}\`: a fixed-length array inside a \`declare class\` is written element by element (\`${ctx.textOf(target)}[i] = ...\`)`
+    )
+  }
+  if (field.errorClass !== null) {
+    const init = field.initializer
+    return ctx.errorType(
+      target,
+      errorTagMessage(ctx.table.typeName(info.type), init !== null ? init.text : "")
     )
   }
   if (field.readonly && !assignableReadonly(ctx, info, target, receiverExpr, expr.text)) {

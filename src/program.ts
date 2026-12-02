@@ -1194,9 +1194,17 @@ export class FieldInfo {
    * default, as at any call.
    */
   initArgs: FieldInfo[]
+  /**
+   * WP67 S2: on an `Error` implementer's `name` field, the class whose tag it
+   * holds; `null` on any other field. The emitter stores the address of that
+   * class's `@.errname.<tag>` constant, not a private copy of the literal, so
+   * a pointer compare names the class (`errorTagName` in `src/emit-classes.ts`).
+   */
+  errorClass: StructInfo | null
 
   constructor(name: string, type: i32, decl: Node) {
     this.name = name
+    this.errorClass = null
     this.initNew = null
     this.initArgs = []
     this.nested = null

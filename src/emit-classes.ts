@@ -51,6 +51,7 @@ import { isGuardedAccess } from "./parallel"
 import { Node, NodeKind } from "./nodes"
 import { FieldInfo, FunctionSig, StructInfo } from "./program"
 import { ARRAY_TYPE } from "./runtime"
+import { irEscape } from "./strings"
 import { ARRAY_STRUCT, isFloat, T_I32, T_STRING, T_VOID, UNION_TYPE } from "./types"
 
 // ---- Helpers ------------------------------------------------------------------------
@@ -193,6 +194,35 @@ const arenaObject = (emitter: Emitter, info: StructInfo): string => {
  * (an imported class `new`ed without a constructor), whose type table and
  * enums this emitter does not have.
  */
+/**
+ * WP67 S2: the class tag `@.errname.<tag>` of an `Error` implementer, whose
+ * address its `name` field holds. Unlike every other string constant it is
+ * not `unnamed_addr`, so LLVM never merges it with an equal literal and its
+ * address names the class; `linkonce_odr` keeps one copy per program, so every
+ * module that builds the class stores, and every query compares, the same
+ * address (docs/wp67-error-causes.md §6).
+ */
+/**
+ * The name of `cls`'s tag constant after `@.errname.`: its symbol, unique
+ * program-wide once WP57 has qualified a clashing private class, or
+ * `std.Failure` for every instance of `Failure<C>`, which share one tag. No
+ * symbol has a dot without a `$` before it, so a user class named `Failure`
+ * keeps a tag of its own.
+ */
+export const errorTagName = (cls: StructInfo): string => (cls.instance !== null ? FAILURE_TAG : cls.symbol)
+
+/** The tag every `Failure<C>` shares (`errorTagName`). */
+export const FAILURE_TAG: string = "std.Failure"
+
+export const errorTagConstant = (emitter: Emitter, tag: string, text: string): string => {
+  const array = `[${text.length + 1} x i8]`
+  const type = `{ i64, ${array} }`
+  emitter.declareGlobal(
+    `@.errname.${tag} = linkonce_odr constant ${type} { i64 ${text.length}, ${array} c"${irEscape(text)}\\00" }, align 8`
+  )
+  return `bitcast (${type}* @.errname.${tag} to i8*)`
+}
+
 const initializerConstant = (emitter: Emitter, field: FieldInfo): string => {
   const init = field.initializer
   if (init === null) {
@@ -211,7 +241,10 @@ const initializerConstant = (emitter: Emitter, field: FieldInfo): string => {
     return emitter.table.isFnRef(emitter.table.stripNull(field.type)) ? "0" : "null"
   }
   if (literal.kind === NodeKind.String) {
-    return emitter.stringConstant(literal.text)
+    const tagged = field.errorClass
+    return tagged !== null
+      ? errorTagConstant(emitter, errorTagName(tagged), literal.text)
+      : emitter.stringConstant(literal.text)
   }
   if (literal.kind === NodeKind.Template) {
     // A template with no holes is a string literal; its one text part is the value.
