@@ -21731,6 +21731,93 @@ int main(void) {
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
       }
+      // A send the kernel still holds at close comes back later, through
+      // ur_complete's stale branch into ur_release, after the close has
+      // lowered the ring's live count (NURING-41). Four clients never read,
+      // so each slot's head send waits on a full socket while most of 16 MiB
+      // queues behind it; closing all four returns the queued records to a
+      // list already at the floor of 32, and the four cancelled heads arrive
+      // after that. ur_release's cap must free them: with its test replaced
+      // by `if (1)` the list ends at 36.
+      {
+        const src = path.join(buildDir, "ring-poolcap-late-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define main uring_test_main
+#include "${path.join(root, "tests/runtime/uring-test.c")}"
+#undef main
+#define LT_CLIENTS 4
+#define LT_BYTES (16 << 20)
+int main(void) {
+  int p = nish_uring_probe();
+  if (p < 0) { printf("skip: no ring (%d)\n", p); return 0; }
+  alarm(120);
+  struct nish_uring_set *s;
+  int l, fd[LT_CLIENTS], ring[LT_CLIENTS], slot[LT_CLIENTS];
+  struct sockaddr_in a;
+  if (inproc_open(LT_CLIENTS, &s, &l, &a) != 0) return 1;
+  for (int c = 0; c < LT_CLIENTS; c++) {
+    if (move_accept(s, c, &a, &fd[c], &ring[c], &slot[c]) != 0) return 1;
+    int small = 4096;
+    (void)setsockopt(fd[c], SOL_SOCKET, SO_RCVBUF, &small, sizeof small);
+  }
+  static uint8_t out[LT_BYTES];
+  memset(out, 'x', sizeof out);
+  for (int c = 0; c < LT_CLIENTS; c++)
+    if (nish_uring_send(s, ring[c], slot[c], out, LT_BYTES) != LT_BYTES) return fail("a send was refused");
+  /* Let the heads go to the kernel and the sockets fill. */
+  for (int i = 0; i < 20; i++) {
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  for (int c = 0; c < LT_CLIENTS; c++)
+    if (nish_uring_queued(s, ring[c], slot[c]) <= 0) return fail("a slot's sends all went before the close");
+  long long deadline = now_ms() + 10000;
+  for (int c = 0; c < LT_CLIENTS; c++) {
+    int rc;
+    while ((rc = nish_uring_close(s, ring[c], slot[c])) == -EAGAIN) {
+      if (now_ms() > deadline) return fail("a close was refused");
+      struct nish_uring_event ev[EVENTS_MAX];
+      if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+    }
+    if (rc != 0) return fail("a close answered an error");
+  }
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  if (st.pool_held != LT_CLIENTS) {
+    printf("after the closes the kernel holds %ld records, not %d\n", (long)st.pool_held, LT_CLIENTS);
+    return 1;
+  }
+  deadline = now_ms() + 10000;
+  while (st.pool_held > 0) {
+    if (now_ms() > deadline) { printf("%ld sends never came back\n", (long)st.pool_held); return 1; }
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+    nish_uring_stats(s, &st);
+  }
+  if (st.pool_cached != 32) {
+    printf("the late completions leave %ld cached, not the floor of 32\n", (long)st.pool_cached);
+    return 1;
+  }
+  nish_uring_destroy(s);
+  for (int c = 0; c < LT_CLIENTS; c++) close(fd[c]);
+  close(l);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-poolcap-late-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: a send completing after its close: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: four sends the kernel still holds at close complete afterwards and are freed past the cap, leaving the free list at its floor of 32, not 36",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+      }
     }
   }
 

@@ -15,11 +15,10 @@
 #   process   every instruction the server retires;
 #   runtime   the self cost (its own instructions and what was inlined into
 #             it, not its callees') of every function defined in
-#             runtime/runtime-net.c or runtime/runtime-uring.c, each listed:
-#             the figure the plan halves;
+#             runtime/runtime-net.c or runtime/runtime-uring.c, each listed;
 #   runtime+  that, plus the inclusive cost of every call those functions make
 #             to code outside the two files (libc's malloc, free and syscall
-#             stub), each callee listed.
+#             stub), each callee listed: the figure the plan halves.
 #   malloc+free  the inclusive cost of every call to malloc, free, calloc,
 #             realloc, posix_memalign or aligned_alloc from anywhere in the
 #             process (the compiled program included), each listed: part of

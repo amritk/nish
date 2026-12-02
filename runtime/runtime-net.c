@@ -332,6 +332,11 @@ void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *s
 
 #define NR_BASE (1 << 20)
 #define NR_RINGS 64
+/* The layout's widths, as the comment above gives them: 2^26 handles a set,
+   B at least 20, and at least 6 bits of generation, so B = max(20, S + 6). */
+#define NR_SET_BITS 26
+#define NR_RBITS_MIN 20
+#define NR_GEN_BITS_MIN 6
 #define NR_SETS 31
 /* The most bytes one slot may have queued and not yet sent (NURING-2), and
    the receive queue at which the slot's receive is held (NURING-9). */
@@ -497,14 +502,17 @@ static int nr_push(uint32_t **a, uint32_t *n, uint32_t *cap, uint32_t x) {
 static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, int32_t *slot) {
   if (h < NR_BASE) return NULL;
   uint32_t x = (uint32_t)h - NR_BASE;
-  uint32_t si = x >> 26;
+  uint32_t si = x >> NR_SET_BITS;
   if (si >= (uint32_t)nr_nsets) return NULL;
   struct nr_set *S = nr_sets[si];
-  uint32_t y = x & ((1u << 26) - 1);
+  uint32_t y = x & ((1u << NR_SET_BITS) - 1);
   uint32_t ri = y >> S->rbits, field = y & ((1u << S->rbits) - 1);
-  /* No `ri >= NR_RINGS` test: y is under 2^26 and rbits at least 20
-     (nr_layout), so ri is at most 63. */
-  _Static_assert(NR_RINGS == 1 << (26 - 20), "a ring index fits NR_RINGS");
+  /* No `ri >= NR_RINGS` test: y is under 2^NR_SET_BITS and nr_layout keeps
+     rbits within [NR_RBITS_MIN, NR_SET_BITS], so ri is under NR_RINGS. The
+     floor is nr_layout's own; the cap holds while the widest slot count
+     leaves NR_GEN_BITS_MIN bits of generation inside a set's handles. */
+  _Static_assert(NR_RINGS == 1 << (NR_SET_BITS - NR_RBITS_MIN), "a ring index under the floor of rbits fits NR_RINGS");
+  _Static_assert(NR_SLOTS_WIDE <= 1 << (NR_SET_BITS - NR_GEN_BITS_MIN), "nr_layout's rbits for the widest ring stays within a set's handles");
   if (S->dead || !S->conns[ri]) return NULL;
   uint32_t sl = field & S->smask, gm = field >> S->sbits;
   if (sl >= (uint32_t)S->slots) return NULL;
@@ -519,7 +527,7 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
 static int32_t nr_encode(const struct nr_set *S, int32_t si, uint32_t ring, uint32_t slot) {
   const struct nr_conn *c = &S->conns[ring][slot];
   uint32_t field = slot | (c->gen & S->gmask) << S->sbits;
-  return (int32_t)((uint32_t)NR_BASE + ((uint32_t)si << 26) + (ring << S->rbits) + field);
+  return (int32_t)((uint32_t)NR_BASE + ((uint32_t)si << NR_SET_BITS) + (ring << S->rbits) + field);
 }
 
 /* Ends a slot for good: the set closes it and the slot goes back to the
@@ -751,7 +759,7 @@ static void nr_layout(struct nr_set *S, int32_t slots) {
   while (((int64_t)1 << sbits) < (int64_t)slots) sbits++;
   S->slots = slots;
   S->sbits = sbits;
-  S->rbits = sbits + 6 > 20 ? sbits + 6 : 20;
+  S->rbits = sbits + NR_GEN_BITS_MIN > NR_RBITS_MIN ? sbits + NR_GEN_BITS_MIN : NR_RBITS_MIN;
   S->smask = (1u << sbits) - 1;
   S->gmask = (1u << (S->rbits - sbits)) - 1;
 }
@@ -777,7 +785,7 @@ static int32_t nr_open(int32_t fd, int32_t port, int wide) {
   struct nr_set *S = calloc(1, sizeof *S);
   if (!S) return 0;
   nr_layout(S, o.slots);
-  o.rings_max = 1 << (26 - S->rbits);
+  o.rings_max = 1 << (NR_SET_BITS - S->rbits);
   int32_t r = nish_uring_open(&S->u, fd, &o);
   if (r < 0) {
     free(S);
