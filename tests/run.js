@@ -14249,6 +14249,37 @@ int main(void) {
       }
     }
 
+    // The pages a feed read asks the pager for: begin_read asks for page 1
+    // once, and a seek to the row before the cursor's steps back within the
+    // leaf instead of descending from the root, falling back to the full seek
+    // at a gap or the first row. tests/link/std_sqlite_cursor_feed/feed-fetches.c
+    // counts them with sqlite3_db_status and prints the table's depth.
+    {
+      const exe = path.join(sqDir, "feed-fetches")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=1",
+          path.join(root, "tests", "link", "std_sqlite_cursor_feed", "feed-fetches.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
+      check(
+        "sqlite-link: begin_read fetches one page, and a seek to the row before steps back within its leaf but at a gap or the first row",
+        ran !== null && ran.status === 0 && Number(ran.stdout) >= 2,
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
     // What ships of runtime/sqlite/: its units, its headers and its notice.
     // The README's SHA3-256 lines name the two vendored files' bytes, and each
     // of release.yml's presence gates names every shipped file.

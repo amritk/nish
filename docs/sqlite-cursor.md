@@ -169,7 +169,7 @@ class RowRecord {                     // a record `record` copied, decoded
 
 A cursor reads one snapshot, so it lives inside a read transaction:
 
-- `db.beginRead()` runs `BEGIN` and then a read of `sqlite_schema`, so the main
+- `db.beginRead()` runs `BEGIN` and then `PRAGMA main.schema_version`, so the main
   database's read transaction is current (`sqlite3_txn_state(db, "main")` is
   `SQLITE_TXN_READ`) and the snapshot and schema it reads are fixed.
 - `db.openCursor` answers `MISUSE` unless the main database is in a read
@@ -292,7 +292,7 @@ committed change of as many DDL statements reaches the same cookie. This is
 SQLite's own test of whether a prepared statement still matches the schema.
 `nishsqlite_close` releases the kept references under the connection's mutex.
 
-`beginRead` and `endRead` prepare their `BEGIN`, schema read and `COMMIT`
+`beginRead` and `endRead` prepare their `BEGIN`, `PRAGMA schema_version` and `COMMIT`
 once per connection (`SQLITE_PREPARE_PERSISTENT`) and reset them after each
 run. On `bench/sqlite`'s database, one read transaction per call, that took a
 point lookup from 72.0 to 6.2 µs and a feed read from 84.5 to 16.1 µs; the same
@@ -400,7 +400,8 @@ sets before an unpack; and the cursor's seek `UnpackedRecord`, zeroed at open
 and given `pKeyInfo` and `aMem` then, and `nField`, `default_rc`, `errCode` and
 `eqSeen` before each seek or count, as the VDBE's `OP_SeekGE` fills its own.
 It writes no member of `BtCursor`, `Btree`, `BtShared`, `Mem` (only through
-`sqlite3VdbeMem*`) or `sqlite3`.
+`sqlite3VdbeMem*`) or `sqlite3`. Of `BtCursor` it reads `eState`, `curFlags`
+and `info.nKey`, for `seekRowid`'s step back.
 
 The seek follows `OP_SeekGE`/`OP_SeekGT`/`OP_SeekLE`/`OP_SeekLT`:
 `sqlite3BtreeIndexMoveto` with `default_rc` +1 for GE and LT and -1 for GT and
@@ -414,6 +415,32 @@ it) is compared with the one-value key: equal counts it, after it moves `k` on
 in index order and compares again, and past the last `k` the walk ends. A
 NULL sorts before every number and a TEXT or BLOB after, so neither is
 counted, and a REAL compares with `k` by value; `col = k` counts the same.
+
+## What a read fetches
+
+Every page a B-tree call reads is one `sqlite3PagerGet`, and one
+`sqlite3PcacheFetch` under it, a hit or a miss. A cursor keeps its table's
+root page, so a seek from elsewhere fetches one page per level below the root
+and a step within a leaf fetches none. Beyond that:
+
+- `beginRead`'s `PRAGMA main.schema_version` takes the read lock, which
+  fetches page 1, and reads the cookie from it. It replaced a
+  `SELECT 1 FROM main.sqlite_schema LIMIT 1`, whose cursor fetched page 1 a
+  second time. The schema needs no check here: an open checks the cookie under
+  the transaction (see "The schema check").
+- `seekRowid(r)` from the row `r + 1` steps back with `sqlite3BtreePrevious`,
+  the mirror of `sqlite3BtreeTableMoveto`'s own step on from `r - 1`: a walk
+  down the rowids fetches a page only at a leaf's edge. When the row before is
+  not `r` (a gap) or there is none (the first row), it seeks from the root as
+  before.
+
+On `bench/sqlite`'s database, a feed read (20 index entries, 20 posts down
+the rowids, 20 authors, one like count) fetched 53 pages through `previous`
+and 91 through `seekRowid` alone; both now fetch 52. The 52 are page 1, 4 for
+`first` on the four-level index, 3 for `countRange`, and 44 for the seeks: 2
+for the first post, 2 for each author on the three-level table, and the two
+tables' roots once each. `tests/link/std_sqlite_cursor_feed/feed-fetches.c`
+counts them with `sqlite3_db_status`.
 
 ## The build decision
 
