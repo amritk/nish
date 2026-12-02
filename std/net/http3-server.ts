@@ -125,7 +125,7 @@ import { udpRecvFrom, udpSendTo } from "nish:net"
 import { Secret } from "nish:secret"
 import { BufferPool } from "nish/net/buffer-pool"
 import { HttpDate } from "nish/net/http1-server"
-import { Http3Config, Http3Connection } from "nish/net/http3"
+import { Http3Config, Http3Connection, http3ConfigFault } from "nish/net/http3"
 import { H3_NO_ERROR, h3Count } from "nish/net/http3-frame"
 import {
   QUIC_CONN_CID_LENGTH,
@@ -828,7 +828,8 @@ export class Http3Server {
    * @param config The HTTP/3 configuration, kept by reference; its `bodyChunk` and `maxFieldSectionSize`
    *   size the shared buffer pools.
    *   An `idleTimeout` or `headTimeout` under 1 panics here, before a peer's first Initial reaches a slot;
-   *   `openHttp3Server` answers it and a `size` out of range as an `Err` instead.
+   *   `openHttp3Server` answers it and a `size` out of range as an `Err` instead, and a configuration
+   *   every slot's `Http3Connection` would refuse, which this constructor accepts.
    * @param fd The bound UDP socket, kept; the server does not close it.
    * @param size How many slots, 1 to 65536; any other panics, a contract of this constructor.
    * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array.
@@ -1847,14 +1848,20 @@ const http3ServerCheckSize = (size: i32): void => {
  * A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)`
  * makes one, with a slot count out of range and an `idleTimeout` or
  * `headTimeout` under 1, which that constructor panics on, answered as an
- * `Err` before anything is built or `listenerEntropy` is touched.
+ * `Err` before anything is built or `listenerEntropy` is touched. So is a
+ * configuration every slot's `Http3Connection` would refuse
+ * (`http3ConfigFault`: a cap out of range, WebTransport without QUIC
+ * datagrams, a connection window too small for the request streams), which
+ * the constructor accepts and each connection then fails with
+ * H3_INTERNAL_ERROR.
  * @param quicConfig The QUIC configuration, as the constructor keeps it.
  * @param config The HTTP/3 configuration, as the constructor keeps it.
  * @param fd The bound UDP socket, kept; the server does not close it.
  * @param size How many slots, 1 to 65536.
  * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array
  *   when the server is built.
- * @returns `Ok` with the server, or `Err` saying which of `size`, `idleTimeout` and `headTimeout` is out of range.
+ * @returns `Ok` with the server, or `Err` naming the first fault: the rule each slot's connection would
+ *   break (its `idleTimeout` and `headTimeout` among them), then `size` out of range.
  */
 export const openHttp3Server = (
   quicConfig: QuicServerConfig,
@@ -1863,6 +1870,14 @@ export const openHttp3Server = (
   size: i32,
   listenerEntropy: u8[]
 ): Result<Http3Server, string> => {
+  // First, so nothing stands between the timeout and size checks and the
+  // constructor whose guards they discharge. The connection's rule covers the
+  // timeouts with the same bounds, so a bad one is answered here, in its words;
+  // the timeout check below then never fails, and stays for the prover.
+  const refused: string = http3ConfigFault(config, quicConfig)
+  if (refused.length > 0) {
+    return Err(refused)
+  }
   const timeouts: string = http3ServerTimeoutFault(config)
   if (timeouts.length > 0) {
     return Err(timeouts)

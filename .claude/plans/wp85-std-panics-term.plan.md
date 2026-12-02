@@ -15,7 +15,7 @@ stages:
         content: Add instruction-count programs to bench/instructions.json (see bench/README.md, Instruction counts, and bench/run.mjs) that call the functions this package changes - a term frame render and flush, a raster fill and blit, a synth buffer fill; baseline them on CI's runner before any site is changed, and take every count from CI's table, never a local run — see WP85 S1
         status: pending
       - id: s1-fix
-        content: Remove or prove every site in std/host/game.ts, std/host/ring.ts, std/host/text.ts, std/raster.ts, std/synth.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP85 S1
+        content: 'Remove or prove every site in std/host/game.ts, std/host/ring.ts, std/host/text.ts, std/raster.ts, std/synth.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP85 S1'
         status: pending
       - id: s1-pins
         content: Regenerate the pinned std line numbers, the checked goldens and docs/reference, and add the nish-cmp DECLARED and file exit entries the PR's IR moves need — see WP85 S1
@@ -30,7 +30,7 @@ stages:
     issue: 2156
     todos:
       - id: s2-fix
-        content: Remove or prove every site in std/term-pixels.ts, std/term-io.ts, std/term-rate.ts, std/term-probe.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) (term-pixels.ts:156, 213; term-io.ts:882 are the first sites the examples hit) — see WP85 S2
+        content: 'Remove or prove every site in std/term-pixels.ts, std/term-io.ts, std/term-rate.ts, std/term-probe.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) (term-pixels.ts:156, 213; term-io.ts:882 are the first sites the examples hit) — see WP85 S2'
         status: pending
       - id: s2-optout
         content: Drop the opt-out headers and smoke args of examples/break-web and examples/term-probe (game.ts's own sites are fixed here too), and the guide marker and sentence about them — see WP85 S2
@@ -48,7 +48,7 @@ stages:
     issue: 2157
     todos:
       - id: s3-fix
-        content: Remove or prove every site in std/term.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) (term.ts:1728 is the first site game-starter hits) — see WP85 S3
+        content: 'Remove or prove every site in std/term.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) (term.ts:1728 is the first site game-starter hits) — see WP85 S3'
         status: pending
       - id: s3-optout
         content: Drop the opt-out header and smoke args of examples/game-starter, and the guide marker and sentence about it — see WP85 S3
@@ -58,6 +58,24 @@ stages:
         status: pending
       - id: s3-ratchet
         content: Lower tests/std-panics.json to the new exact per-module counts and lower each instruction count that fell to CI's figure, with the before and after table in the PR body — see WP85 S3
+        status: pending
+  - id: s4-framebuffer-step2
+    title: WP85 S4 — Framebuffer step 2, private fields and no panicking factory or resize
+    goal: Framebuffer's fields are private, its panicking constructor sizes and void resize are gone once src/break*, std/term-io.ts and std/raster.ts call tryFramebuffer and tryResize, the out-of-step kept panics leave the kept list, and examples/term-probe.ts builds without --allow-panics.
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js term && node tests/run.js break && node tests/run.js link && node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && node tests/nish-cmp.js
+    issue: 2656
+    todos:
+      - id: s4-callers
+        content: Move src/break-director.ts, src/break.ts, std/term-io.ts and std/term-pixels.ts's own callers from new Framebuffer and resize onto tryFramebuffer and tryResize — see WP85 S4
+        status: pending
+      - id: s4-private
+        content: Make Framebuffer's width, height and pixels private behind pixelWidth, pixelHeight and pixelData, and drop the panicking resize and sized constructor — see WP85 S4
+        status: pending
+      - id: s4-kept
+        content: Remove Framebuffer.get, Framebuffer.set, drawHalfBlocks, kittyFrame and scaleFramebuffer's out-of-step entries from the kept list in tests/std-panics.json and lower term-pixels' counts — see WP85 S4
+        status: pending
+      - id: s4-term-probe
+        content: Drop --allow-panics from examples/term-probe.ts and its guide markers, and update docs/security/term.md — see WP85 S4
         status: pending
 ---
 
@@ -112,3 +130,33 @@ term.ts is cleared, so game-starter builds without --allow-panics.
 Sites as of 071ed014 (171): term 171. Kinds: overflow 105, index 38, array-length 11, panic 5, pop 5, divide 4, slice 3.
 
 Explicit panics to fix, not kept (their reasons were internal invariants or unreachable guards, not a contract the doc states): `KeyDecoder.keep`, `Screen.flush`, `termBytesText`, `termDecodeEvents`, `termDecodeKeys`.
+
+## WP85 S4 — Framebuffer step 2, private fields and no panicking factory or resize
+
+From #2497 and #2400 (examples-strict S4b, step 1 of 2). Step 1 added `tryFramebuffer` and `Framebuffer.tryResize` beside the panicking API, and the seed (0.53.0) now ships both, so `src/` may call them under the rolling freeze.
+
+As of main on 2026-12-02, [`std/term-pixels.ts`](../../std/term-pixels.ts) counts `panic 8, slice 1`. The kept list holds `Framebuffer.get`, `Framebuffer.set`, `drawHalfBlocks`, `kittyFrame`, `sixelFrame` and `scaleFramebuffer`: their reason is that the fields are public, so a caller can desync `pixels` from `width × height`.
+
+- **Callers.** Move these from `new Framebuffer(w, h)` and `resize` to `tryFramebuffer` and `tryResize`:
+  - `src/break-director.ts:674` (`fb.resize(w, h)`), which gets `tryResize`;
+  - `src/break.ts:189`;
+  - `std/term-io.ts:372-373` and `:584`;
+  - `std/term-pixels.ts` itself;
+  - `std/raster.ts` and `examples/break-web/game.ts`, if they construct one.
+- **Private fields.** Make `width`, `height` and `pixels` private. The three readers `pixelWidth`, `pixelHeight` and `pixelData` stay. With the fields private, `pixels.length === width × height` is the class's own invariant, so the out-of-step checks go:
+  - `Framebuffer.get` and `set`;
+  - `drawHalfBlocks`, `kittyFrame` and `scaleFramebuffer`.
+  - These leave `kept` and stop being counted.
+- **The panicking API goes.**
+  - `resize` and `pixelsArea`'s panics go.
+  - `tryFramebuffer` stops reaching the constructor's size checks: the constructor is private or zero-sized.
+  - `sixelFrame`'s register check stays kept until the prover follows `pixelsAtLeast`'s length.
+  - The divisor and image-id checks become a `Result` or a caller contract, by the package's panic order.
+  - `PixelBytes.text`'s slice is proven.
+- **Opt-outs.**
+  - [`examples/term-probe.ts`](../../examples/term-probe.ts) drops `--allow-panics` and its header list.
+  - The guide markers for it go.
+  - [`docs/security/term.md`](../../docs/security/term.md)'s S4b open findings are updated.
+- **Generated files.**
+  - Regenerate `examples/break-web/help.ts` and `docs/site/break/` (`node examples/break-web/build.mjs`) if `src/break*` output moves.
+  - Regenerate the goldens and `docs/reference/`.

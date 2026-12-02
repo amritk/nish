@@ -225,7 +225,7 @@ import {
   h3ReservedHttp2Frame,
   h3VarintLength,
 } from "nish/net/http3-frame"
-import { QUIC_STATE_CONNECTED, QuicConnection } from "nish/net/quic"
+import { QUIC_STATE_CONNECTED, QuicConnection, QuicServerConfig, quicConnConfigFits } from "nish/net/quic"
 import { QUIC_STREAM_END, QUIC_STREAM_ERR_RESET, QuicStream, quicStreamGrowFree } from "nish/net/quic-stream"
 import { quicVarintPut } from "nish/net/quic-packet"
 import { BufferPool } from "nish/net/buffer-pool"
@@ -413,15 +413,22 @@ const http3CapFault = (what: string, value: i64, low: i64, high: i64): string =>
   value < low || value > high ? `Http3Connection: ${what} of ${value}, outside ${low} to ${high}` : ""
 
 /**
- * Why `config` over `quic` is not a connection this module can run, or ""
- * when it is: the rules the `Http3Connection` constructor documents, the
- * first broken one named.
+ * Why `config` cannot run over a QUIC connection whose stream table has
+ * `bufferSize`-byte buffers, `bidi` client bidirectional, `uni` client
+ * unidirectional and `local` own streams, a `windowData`-byte connection
+ * window, and datagram rings exactly when `datagrams`, or "" when it can.
  */
-const http3ConnectionFault = (config: Http3Config, quic: QuicConnection): string => {
-  // The most a section may be: half a buffer less a frame header. Widened
-  // from two `i32`s, so the difference cannot wrap.
-  const room: i64 = toI64(quic.streams.bufferSize / 2) - toI64(H3_HEAD)
-  const bidi: i64 = quic.streams.maxBidi
+const http3ShapeFault = (
+  config: Http3Config,
+  bufferSize: i64,
+  bidi: i64,
+  uni: i64,
+  local: i64,
+  windowData: i64,
+  datagrams: boolean
+): string => {
+  // The most a section may be: half a buffer less a frame header.
+  const room: i64 = bufferSize / 2 - toI64(H3_HEAD)
   // A HEADERS frame is read once all of it is in the stream's buffer, and QUIC
   // gives more credit only once half a buffer has been read, so the frame
   // may be at most half a buffer, its header aside, or it could stall.
@@ -430,8 +437,8 @@ const http3ConnectionFault = (config: Http3Config, quic: QuicConnection): string
     http3CapFault("the QUIC bidirectional stream limit", bidi, toI64(0), toI64(1024)),
     http3CapFault("bodyChunk", toI64(config.bodyChunk), toI64(1), toI64(H3_MAX_CHUNK)),
     http3CapFault("writeChunk", toI64(config.writeChunk), toI64(1), toI64(H3_MAX_CHUNK)),
-    http3CapFault("the QUIC unidirectional stream limit", quic.streams.maxUni, toI64(3), toI64(1024)),
-    http3CapFault("the QUIC local stream limit", quic.streams.localStreams, toI64(3), toI64(1024)),
+    http3CapFault("the QUIC unidirectional stream limit", uni, toI64(3), toI64(1024)),
+    http3CapFault("the QUIC local stream limit", local, toI64(3), toI64(1024)),
     http3CapFault(
       "webtransportSessions",
       toI64(config.webtransportSessions),
@@ -451,11 +458,10 @@ const http3ConnectionFault = (config: Http3Config, quic: QuicConnection): string
   // frame not yet whole, and QUIC raises MAX_DATA once half the window is read.
   // The window must hold `bidi` times `each`; dividing tests that with no product to overflow.
   const each: i64 = toI64(2) * toI64(config.maxFieldSectionSize) + toI64(2) * toI64(H3_HEAD)
-  if (bidi > 0 && quic.streams.windowData / bidi < each) {
-    return `Http3Connection: a connection window of ${quic.streams.windowData}, under ${each} bytes for each of ${bidi} request streams' field sections`
+  if (bidi > 0 && windowData / bidi < each) {
+    return `Http3Connection: a connection window of ${windowData}, under ${each} bytes for each of ${bidi} request streams' field sections`
   }
   // RFC 9297 §2.1.1: QUIC datagrams carry HTTP datagrams, which only WebTransport uses here.
-  const datagrams: boolean = quic.datagramsIn.capacity() > 0
   if (config.webtransportSessions > 0 && !datagrams) {
     return "Http3Connection: WebTransport needs QUIC datagrams, and the QUIC maxDatagramFrameSize is 0"
   }
@@ -463,6 +469,48 @@ const http3ConnectionFault = (config: Http3Config, quic: QuicConnection): string
     return "Http3Connection: QUIC datagrams advertised with WebTransport off (webtransportSessions 0)"
   }
   return ""
+}
+
+/**
+ * Why `config` over `quic` is not a connection this module can run, or ""
+ * when it is: the rules the `Http3Connection` constructor documents, the
+ * first broken one named.
+ */
+const http3ConnectionFault = (config: Http3Config, quic: QuicConnection): string =>
+  http3ShapeFault(
+    config,
+    toI64(quic.streams.bufferSize),
+    quic.streams.maxBidi,
+    quic.streams.maxUni,
+    quic.streams.localStreams,
+    quic.streams.windowData,
+    quic.datagramsIn.capacity() > 0
+  )
+
+/**
+ * Why `config` is not an HTTP/3 configuration every `Http3Connection` over a
+ * `QuicConnection` made under `quicConfig` can run, or "" when it is: the
+ * `fault` each such connection would name, read from the two configurations
+ * before any connection is made. A `quicConfig` `QuicConnection` itself
+ * refuses is named as that.
+ * @param config The HTTP/3 configuration each connection would keep.
+ * @param quicConfig The QUIC configuration each connection's `QuicConnection` would be made under.
+ * @returns The first rule broken, or "" when there is none.
+ */
+export const http3ConfigFault = (config: Http3Config, quicConfig: QuicServerConfig): string => {
+  if (!quicConnConfigFits(quicConfig)) {
+    return "Http3Connection: the QUIC configuration has limits QuicConnection refuses, so it gets no streams"
+  }
+  // The stream table and datagram rings `QuicConnection` makes under a configuration that fits.
+  return http3ShapeFault(
+    config,
+    quicConfig.maxStreamData,
+    quicConfig.maxStreamsBidi,
+    quicConfig.maxStreamsUni,
+    quicConfig.localStreams,
+    quicConfig.maxData,
+    quicConfig.maxDatagramFrameSize > 0
+  )
 }
 
 /**
