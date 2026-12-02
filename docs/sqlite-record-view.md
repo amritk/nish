@@ -356,22 +356,22 @@ divided by rows:
 | kb | 2,735.2 | 2,483.2 | −252.0 |
 | overflow | 3,166.1 | 3,213.5 | +47.4 |
 
-So the lend, the closure call and the give-back together cost about 50 Ir a
-row: the 55.0 Ir copy small saves less its 4.4 Ir gain, and kb's 302.6 Ir
-copy less its 252.0. A `-g` build's self costs on small name where it goes:
+So the lend, the closure call and the give-back together cost 50.6 Ir a
+row on both on-page shapes: the 55.0 Ir copy small saves less its 4.4 Ir
+gain, and kb's 302.6 Ir copy less its 252.0. A `-g` build's self costs on small name where it goes:
 `nishsqlite_cursor_lend` 57 Ir a row, `record_of` (inlined into the copying
 path, a call here) 23, `nishsqlite_cursor_give_back` 19 and the arrow 23,
 against the copying path's `nishsqlite_cursor_record` 56 and `memcpy` 51;
 the reader's own frame falls by 16.
 
-**Verdict: the one-KB threshold stands.** The fixed cost, about 50 Ir, is
+**Verdict: the one-KB threshold stands.** The fixed cost, 50.6 Ir, is
 below the about 125 Ir the copy costs at one KB, so a reader of on-page rows
 of one KB or more gains: 252 Ir a row, 9.2% of the profiled run's
 instructions divided by its rows, on kb. On small rows the closure costs
 nearly all the copy saves: withRecord is 4.4 Ir a row (0.2%) faster there,
-within what a change of build could move, so `record` stays the reader for
-small rows. By the copy's 98 Ir for each 1,000 bytes past its 28 Ir base,
-the two meet at about 225 bytes. An overflow record is copied either way, into
+too little to recommend a switch, so `record` stays the reader for
+small rows. By the line above (27.6 Ir plus
+0.0978 Ir a byte), the copy costs the same 50.6 Ir at about 235 bytes. An overflow record is copied either way, into
 the cursor's buffer instead of the caller's, so withRecord pays its fixed
 cost and saves nothing: overflow rows read 47.4 Ir (1.5%) slower, and
 `record` stays their reader too.
