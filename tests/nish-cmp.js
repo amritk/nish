@@ -12171,9 +12171,6 @@ const S14_DECLARED = [
 /** WP88 S3's release-note words, lower-case as in its subject. */
 const S3_WINDOW_ANSWERS = "window guards answer a code"
 
-/** The record view stage's release-note words (#2658), lower-case as in its subject. */
-const WITH_RECORD = "reads a SQLite row's record in place"
-
 /** WP80 S13's release-note words, from its squash subject, which 0.52.0 shipped before it and so left in the pending notes. */
 const S13_ROUTE_SEAL = "an unforgeable RouteHandle"
 
@@ -27957,15 +27954,6 @@ const DECLARED = [
     file: "exit",
     changelog: S3_WINDOW_ANSWERS,
     why: "the HPACK Huffman functions and QpackEncoder.encodeField answer HPACK_ERR_WINDOW or QPACK_BAD_WINDOW for a window outside their buffer where the reference panics in a window-contract guard, so a constant window the reference refuses at build time now compiles and answers the code",
-  })),
-  ...[
-    "tests/link/std_sqlite_with_record/main.ts",
-    "tests/link/std_sqlite_with_record_threads/main.ts",
-  ].map((program) => ({
-    program,
-    file: "exit",
-    changelog: WITH_RECORD,
-    why: "a test program new with this change: it calls Cursor.withRecord, which the reference's std/sqlite.ts does not have, so the reference refuses it",
   })),
   ...[
     ["bench/httparena/main.ts", "grpc.ll"],
