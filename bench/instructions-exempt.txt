@@ -18,6 +18,7 @@ std/gfx.wasm32.ts: the wasm32 twin of std/gfx.ts, built only for --target wasm32
 std/gfx/clock.ts: pure frame clock and step accumulator; no counted program runs a game loop, and tests/gfx/clock.ts pins its rules under tests/gfx.js
 std/gfx/framebuffer.ts: pure pixel staging for a std/gfx runner to upload; no counted program presents a frame
 std/gfx/input.ts: pure window, key, touch and gamepad event queues a std/gfx runner fills; no counted program reads a window's input
+std/gfx/pass.ts: pure pass, target and shader recording for a std/gfx runner to replay on a GPU device; no counted program records a pass
 std/gfx/scale.ts: pure dynamic-resolution controller a std/gfx runner feeds with frame times; no counted program runs a game loop, and tests/gfx/scale.ts pins its rules under tests/gfx.js
 std/gfx/sprite.ts: pure sprite, atlas and camera staging for a std/gfx runner to draw; no counted program draws sprites
 std/gfx/texture.ts: pure texel staging for a std/gfx runner to upload; no counted program adds a texture

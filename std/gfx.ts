@@ -525,57 +525,12 @@ export class App {
   fakeFrameMs: f64
   /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
   pixels: u8[]
-  /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
-  draw: GfxFrameHook
-  /** Called `stepsPerSecond` times a second, or never when null. */
-  step: GfxHook | null
-  /** Called once a frame before `draw`, with the frame's time in seconds, or never when null. */
-  update: GfxFrameHook | null
-  /** The most steps one frame runs: 8 by default. */
-  maxStepsPerFrame: i32
-  /** The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. */
-  framesInFlight: i32
-  /** `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. */
-  mode: i32
-  /** The window's width in pixels: 960 by default. */
-  width: i32
-  /** The window's height in pixels: 540 by default. */
-  height: i32
-  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. */
-  frames: i32
-  /** The frames drawn so far. */
-  framesDrawn: i32
-  /** The steps run so far. */
-  stepsRun: i32
-  /** The turns that drew nothing and waited, under `GFX_RUN_WAIT_EVENTS`. */
-  waits: i32
-  /** Whether the window fills its display. */
-  fullscreen: boolean
-  /** Whether a frame waits for the display's refresh: true by default. */
-  vsync: boolean
-  /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
-  offscreen: boolean
-  /**
-   * Draw each frame into a target of the window's size, at a scale of each
-   * side the frame's CPU time sets (`nish/gfx/scale`), then stretch it over
-   * the window: false by default. The time is the CPU's alone, so a frame the
-   * GPU is slow to draw does not lower the scale.
-   */
-  dynamicResolution: boolean
   /** The lowest scale dynamic resolution draws at, a multiple of 0.0625 from 0.0625 to 1: 0.5 by default. */
   minScale: f64
   /** The highest scale dynamic resolution draws at, and the first: 1 by default. */
   maxScale: f64
   /** The scale the last frame was drawn at: 1 without dynamic resolution. */
   scale: f64
-  /** The times dynamic resolution remade its target for a new window size. */
-  sceneResizes: i32
-  /**
-   * How the window presents, once `runApp` has opened it: `GFX_PRESENT_FIFO`
-   * with `vsync`; without it `GFX_PRESENT_MAILBOX` where the display offers
-   * it, else `GFX_PRESENT_IMMEDIATE`, else Fifo. 0 offscreen.
-   */
-  presentMode: i32
   /**
    * The refresh rate, in hertz, of the display the window is on, read when
    * the loop starts and again when the window moves to another display:
@@ -583,6 +538,12 @@ export class App {
    * is 0. 0 offscreen and where the display reports no rate.
    */
   refreshHz: f64
+  /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
+  draw: GfxFrameHook
+  /** Called `stepsPerSecond` times a second, or never when null. */
+  step: GfxHook | null
+  /** Called once a frame before `draw`, with the frame's time in seconds, or never when null. */
+  update: GfxFrameHook | null
   /**
    * Called once, after the GPU opens and before the first frame, or never
    * when null: where a game declares its pass targets and shaders
@@ -602,6 +563,45 @@ export class App {
    * `gfxPassPresent`.
    */
   post: GfxFrameHook | null
+  /** The most steps one frame runs: 8 by default. */
+  maxStepsPerFrame: i32
+  /** The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. */
+  framesInFlight: i32
+  /** `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. */
+  mode: i32
+  /** The window's width in pixels: 960 by default. */
+  width: i32
+  /** The window's height in pixels: 540 by default. */
+  height: i32
+  /** The loop's turns before it returns, 0 for no limit: for tests. Under `GFX_RUN_WAIT_EVENTS` a turn that waits counts; one a window resize holds back, drawing nothing, does not. */
+  frames: i32
+  /** The frames drawn so far. */
+  framesDrawn: i32
+  /** The steps run so far. */
+  stepsRun: i32
+  /** The turns that drew nothing and waited, under `GFX_RUN_WAIT_EVENTS`. */
+  waits: i32
+  /** The times dynamic resolution remade its target for a new window size. */
+  sceneResizes: i32
+  /**
+   * How the window presents, once `runApp` has opened it: `GFX_PRESENT_FIFO`
+   * with `vsync`; without it `GFX_PRESENT_MAILBOX` where the display offers
+   * it, else `GFX_PRESENT_IMMEDIATE`, else Fifo. 0 offscreen.
+   */
+  presentMode: i32
+  /** Whether the window fills its display. */
+  fullscreen: boolean
+  /** Whether a frame waits for the display's refresh: true by default. */
+  vsync: boolean
+  /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
+  offscreen: boolean
+  /**
+   * Draw each frame into a target of the window's size, at a scale of each
+   * side the frame's CPU time sets (`nish/gfx/scale`), then stretch it over
+   * the window: false by default. The time is the CPU's alone, so a frame the
+   * GPU is slow to draw does not lower the scale.
+   */
+  dynamicResolution: boolean
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
