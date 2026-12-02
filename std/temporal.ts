@@ -1509,20 +1509,19 @@ class TemporalSettings {
 }
 
 /**
- * Temporal's GetDifferenceSettings: the units `options` names, each from
+ * Temporal's GetDifferenceSettings: the units `opt` names, each from
  * `lowest` to `highest`, with `defaultLargest` and `fallbackSmallest` for
  * the ones left out.
  */
 const temporalDifferenceSettings = (
   what: string,
-  options: DifferenceOptions | null,
+  opt: DifferenceOptions,
   since: boolean,
   lowest: i32,
   highest: i32,
   defaultLargest: i32,
   fallbackSmallest: i32
 ): TemporalSettings => {
-  const opt: DifferenceOptions = options ?? new DifferenceOptions()
   // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
   let largest: i32 = temporalParseUnit(what, opt.largestUnit)
   // @ts-expect-error A `?` field with a default always holds a value in Nish; tsc reads `T | undefined`.
@@ -4313,8 +4312,7 @@ const temporalDurationSettings = (what: string, options: RoundOptions, existing:
     smallest = TEMPORAL_UNIT_NANOSECOND
   }
   if (largest < 0) {
-    const fallback: i32 = existing > smallest ? existing : smallest
-    largest = fallback
+    largest = existing > smallest ? existing : smallest
   }
   if (largest < smallest) {
     temporalRangeError(`${what}: largestUnit is smaller than smallestUnit`)

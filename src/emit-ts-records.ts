@@ -60,6 +60,7 @@ import { CheckedProgram, FieldInfo, STRUCT_INTERFACE } from "./program"
 import { K_ARRAY, T_BOOL, T_CPTR, T_F32, T_I64, T_U64 } from "./types"
 import { STORAGE_NAMESPACE } from "./emit-ts-storage"
 import { jsonQuote } from "./strings"
+import { isBlankCode } from "./ranges"
 import { arrayMethodOfLocal } from "./std-modules"
 
 /** Whether `type` is a record an array holds inline: an interface no class implements. */
@@ -675,12 +676,11 @@ const defaultsRow = (walk: Walk, node: Node, operands: Operands): string | null 
   if (type <= T_CPTR) {
     return null
   }
-  let omitted: FieldInfo[] = []
-  for (const info of walk.program.structList) {
-    if (info.type === type) {
-      omitted = omittedDefaults(walk.program, info, node)
-    }
+  const info = walk.program.structByType(type)
+  if (info === null) {
+    return null
   }
+  const omitted: FieldInfo[] = omittedDefaults(walk.program, info, node)
   if (omitted.length === 0) {
     return null
   }
@@ -694,7 +694,7 @@ const defaultsRow = (walk: Walk, node: Node, operands: Operands): string | null 
   const text = operands.any ? splice(walk, node, operands) : walk.spanOf(node)
   // Before the closing `}`, after the last entry and any trailing comma.
   let at = text.length - 1
-  while (at > 0 && isSpace(text.charCodeAt(at - 1))) {
+  while (at > 0 && isBlankCode(text.charCodeAt(at - 1))) {
     at = at - 1
   }
   const opened = at > 0 && text.charCodeAt(at - 1) === 123 // `{`
@@ -702,9 +702,6 @@ const defaultsRow = (walk: Walk, node: Node, operands: Operands): string | null 
   const space = at === text.length - 1 ? " " : ""
   return `${text.substring(0, at)}${comma}${parts.join(", ")}${space}${text.substring(at)}`
 }
-
-/** Whether `c` is a space, a tab or a line break. */
-const isSpace = (c: i32): boolean => c === 32 || c === 9 || c === 10 || c === 13
 
 /**
  * An optional field's default as TypeScript: `collectField` keeps it to a

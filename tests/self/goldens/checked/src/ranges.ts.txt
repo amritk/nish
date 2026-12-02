@@ -179,7 +179,7 @@ function isPrivateMethod(sig: FunctionSig): boolean -> @isPrivateMethod
   local +17:13 line: i32 (const)
   local +20:11 stop: i32 (let)
   callee +24:10 isBlankCode -> @isBlankCode
-function isBlankCode(code: i32): boolean -> @isBlankCode
+function isBlankCode(code: i32): boolean -> @isBlankCode [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function takesExitFacts(body: RangeBody): boolean -> @takesExitFacts

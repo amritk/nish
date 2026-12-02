@@ -992,28 +992,27 @@ function TemporalSettings.rounds(this: TemporalSettings): boolean -> @nish.Tempo
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function temporalDifferenceSettings(what: string, options: DifferenceOptions | null, since: boolean, lowest: i32, highest: i32, defaultLargest: i32, fallbackSmallest: i32): TemporalSettings -> @nish.temporalDifferenceSettings
+function temporalDifferenceSettings(what: string, opt: DifferenceOptions, since: boolean, lowest: i32, highest: i32, defaultLargest: i32, fallbackSmallest: i32): TemporalSettings -> @nish.temporalDifferenceSettings
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: defaultLargest fallbackSmallest options what
+  escaping: defaultLargest fallbackSmallest what
   calls: nish.TemporalSettings.constructor nish.temporalCheckIncrement nish.temporalMaxIncrement nish.temporalNegatedMode nish.temporalParseMode nish.temporalParseUnit nish.temporalRangeError nish_alloc_struct nish_str_concat
-  pointer options: size=32 writesThrough=true captured=true
-  stackSites=1 stackLocals=0
-  local +0:9 opt: DifferenceOptions (const)
-  local +2:7 largest: i32 (let)
-  callee +2:22 temporalParseUnit -> @nish.temporalParseUnit
-  local +4:9 inc: i32 (const)
-  callee +5:3 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  local +7:9 parsedMode: i32 (const)
-  callee +7:27 temporalParseMode -> @nish.temporalParseMode
-  local +9:7 smallest: i32 (let)
-  callee +9:23 temporalParseUnit -> @nish.temporalParseUnit
-  callee +11:5 temporalRangeError -> @nish.temporalRangeError
-  callee +14:5 temporalRangeError -> @nish.temporalRangeError
-  callee +23:5 temporalRangeError -> @nish.temporalRangeError
-  callee +25:3 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  callee +25:37 temporalMaxIncrement -> @nish.temporalMaxIncrement
-  callee +26:10 new TemporalSettings -> @nish.TemporalSettings.constructor
-  callee +26:63 temporalNegatedMode -> @nish.temporalNegatedMode
+  pointer opt: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 largest: i32 (let)
+  callee +0:22 temporalParseUnit -> @nish.temporalParseUnit
+  local +2:9 inc: i32 (const)
+  callee +3:3 temporalCheckIncrement -> @nish.temporalCheckIncrement
+  local +5:9 parsedMode: i32 (const)
+  callee +5:27 temporalParseMode -> @nish.temporalParseMode
+  local +7:7 smallest: i32 (let)
+  callee +7:23 temporalParseUnit -> @nish.temporalParseUnit
+  callee +9:5 temporalRangeError -> @nish.temporalRangeError
+  callee +12:5 temporalRangeError -> @nish.temporalRangeError
+  callee +21:5 temporalRangeError -> @nish.temporalRangeError
+  callee +23:3 temporalCheckIncrement -> @nish.temporalCheckIncrement
+  callee +23:37 temporalMaxIncrement -> @nish.temporalMaxIncrement
+  callee +24:10 new TemporalSettings -> @nish.TemporalSettings.constructor
+  callee +24:63 temporalNegatedMode -> @nish.temporalNegatedMode
 function temporalTimeDifference(span: TemporalSpan, s: TemporalSettings, since: boolean): Duration -> @nish.temporalTimeDifference
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=88
   escaping: span
@@ -1402,7 +1401,7 @@ function temporalDateSettings(what: string, options: DifferenceOptions, since: b
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: since what
   calls: nish.temporalDifferenceSettings
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDifferenceSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDifferenceSettings#1
   stackSites=0 stackLocals=0
   callee +0:3 temporalDifferenceSettings -> @nish.temporalDifferenceSettings
 function temporalWallDifference(e1: i64, t1: i64, e2: i64, t2: i64, s: TemporalSettings, since: boolean): Duration -> @nish.temporalWallDifference
@@ -1832,7 +1831,7 @@ function PlainDate.until(this: PlainDate, other: PlainDate, options: DifferenceO
   calls: nish.Duration.constructor nish.temporalDateSettings nish.temporalSub nish.temporalWallDifference nish_alloc_struct
   pointer this: size=72 writesThrough=false captured=false
   pointer other: size=72 writesThrough=false captured=false
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDateSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDateSettings#1
   stackSites=0 stackLocals=0
   callee +0:14 new Duration -> @nish.Duration.constructor
   callee +0:36 temporalSub -> @nish.temporalSub
@@ -1844,7 +1843,7 @@ function PlainDate.since(this: PlainDate, other: PlainDate, options: DifferenceO
   calls: nish.Duration.constructor nish.temporalDateSettings nish.temporalSub nish.temporalWallDifference nish_alloc_struct
   pointer this: size=72 writesThrough=false captured=false
   pointer other: size=72 writesThrough=false captured=false
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDateSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDateSettings#1
   stackSites=0 stackLocals=0
   callee +0:14 new Duration -> @nish.Duration.constructor
   callee +0:36 temporalSub -> @nish.temporalSub
@@ -1994,7 +1993,7 @@ function PlainTime.until(this: PlainTime, other: PlainTime, options: DifferenceO
   calls: nish.TemporalSpan.constructor nish.temporalBalance nish.temporalDifferenceSettings nish.temporalSub nish.temporalTimeDifference nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer other: size=32 writesThrough=false captured=false
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDifferenceSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDifferenceSettings#1
   stackSites=0 stackLocals=0
   local +0:11 span: TemporalSpan (const)
   callee +0:32 new TemporalSpan -> @nish.TemporalSpan.constructor
@@ -2008,7 +2007,7 @@ function PlainTime.since(this: PlainTime, other: PlainTime, options: DifferenceO
   calls: nish.TemporalSpan.constructor nish.temporalBalance nish.temporalDifferenceSettings nish.temporalSub nish.temporalTimeDifference nish_alloc_struct
   pointer this: size=32 writesThrough=false captured=false
   pointer other: size=32 writesThrough=false captured=false
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDifferenceSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDifferenceSettings#1
   stackSites=0 stackLocals=0
   callee +0:14 temporalBalance -> @nish.temporalBalance
   callee +1:9 new TemporalSpan -> @nish.TemporalSpan.constructor
@@ -2241,7 +2240,7 @@ function PlainDateTime.until(this: PlainDateTime, other: PlainDateTime, options:
   calls: nish.temporalBalance nish.temporalDateTimeSettings nish.temporalDateTimeSpan nish.temporalWallDifference
   pointer this: size=104 writesThrough=false captured=false passedTo=nish.temporalDateTimeSpan#0
   pointer other: size=104 writesThrough=false captured=false passedTo=nish.temporalDateTimeSpan#1
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDateTimeSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDateTimeSettings#1
   stackSites=0 stackLocals=0
   callee +0:14 temporalBalance -> @nish.temporalBalance
   callee +0:30 temporalDateTimeSpan -> @nish.temporalDateTimeSpan
@@ -2253,7 +2252,7 @@ function PlainDateTime.since(this: PlainDateTime, other: PlainDateTime, options:
   calls: nish.temporalBalance nish.temporalDateTimeSettings nish.temporalDateTimeSpan nish.temporalWallDifference
   pointer this: size=104 writesThrough=false captured=false passedTo=nish.temporalDateTimeSpan#1
   pointer other: size=104 writesThrough=false captured=false passedTo=nish.temporalDateTimeSpan#0
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDateTimeSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDateTimeSettings#1
   stackSites=0 stackLocals=0
   callee +0:14 temporalBalance -> @nish.temporalBalance
   callee +0:30 temporalDateTimeSpan -> @nish.temporalDateTimeSpan
@@ -2321,7 +2320,7 @@ function temporalDateTimeSettings(what: string, options: DifferenceOptions, sinc
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: since what
   calls: nish.temporalDifferenceSettings
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDifferenceSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDifferenceSettings#1
   stackSites=0 stackLocals=0
   callee +0:3 temporalDifferenceSettings -> @nish.temporalDifferenceSettings
 function temporalDateTimeSpan(a: PlainDateTime, b: PlainDateTime): TemporalSpan -> @nish.temporalDateTimeSpan
@@ -2554,12 +2553,11 @@ function temporalDurationSettings(what: string, options: RoundOptions, existing:
   callee +7:23 temporalParseUnit -> @nish.temporalParseUnit
   callee +9:5 temporalRangeError -> @nish.temporalRangeError
   callee +13:7 temporalRangeError -> @nish.temporalRangeError
-  local +18:11 fallback: i32 (const)
-  callee +22:5 temporalRangeError -> @nish.temporalRangeError
-  callee +25:5 temporalRangeError -> @nish.temporalRangeError
-  callee +27:3 temporalCheckIncrement -> @nish.temporalCheckIncrement
-  callee +27:37 temporalMaxIncrement -> @nish.temporalMaxIncrement
-  callee +28:10 new TemporalSettings -> @nish.TemporalSettings.constructor
+  callee +21:5 temporalRangeError -> @nish.temporalRangeError
+  callee +24:5 temporalRangeError -> @nish.temporalRangeError
+  callee +26:3 temporalCheckIncrement -> @nish.temporalCheckIncrement
+  callee +26:37 temporalMaxIncrement -> @nish.temporalMaxIncrement
+  callee +27:10 new TemporalSettings -> @nish.TemporalSettings.constructor
 function temporalCheckLength(days: i64, hours: i64, minutes: i64, seconds: i64, milliseconds: i64, microseconds: i64, nanoseconds: i64): void -> @nish.temporalCheckLength
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: days hours microseconds milliseconds minutes nanoseconds seconds
@@ -2763,7 +2761,7 @@ function Instant.until(this: Instant, other: Instant, options: DifferenceOptions
   calls: nish.temporalBalance nish.temporalInstantSettings nish.temporalInstantSpan nish.temporalTimeDifference
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.temporalInstantSpan#0 nish.temporalInstantSpan#0
   pointer other: size=24 writesThrough=false captured=false passedTo=nish.temporalInstantSpan#1 nish.temporalInstantSpan#1
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalInstantSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalInstantSettings#1
   stackSites=0 stackLocals=0
   callee +0:14 temporalBalance -> @nish.temporalBalance
   callee +0:30 temporalInstantSpan -> @nish.temporalInstantSpan
@@ -2775,7 +2773,7 @@ function Instant.since(this: Instant, other: Instant, options: DifferenceOptions
   calls: nish.temporalBalance nish.temporalInstantSettings nish.temporalInstantSpan nish.temporalTimeDifference
   pointer this: size=24 writesThrough=false captured=false passedTo=nish.temporalInstantSpan#1 nish.temporalInstantSpan#0
   pointer other: size=24 writesThrough=false captured=false passedTo=nish.temporalInstantSpan#0 nish.temporalInstantSpan#1
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalInstantSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalInstantSettings#1
   stackSites=0 stackLocals=0
   callee +0:14 temporalBalance -> @nish.temporalBalance
   callee +0:30 temporalInstantSpan -> @nish.temporalInstantSpan
@@ -2807,7 +2805,7 @@ function temporalInstantSettings(what: string, options: DifferenceOptions, since
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: since what
   calls: nish.temporalDifferenceSettings
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDifferenceSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDifferenceSettings#1
   stackSites=0 stackLocals=0
   callee +0:3 temporalDifferenceSettings -> @nish.temporalDifferenceSettings
 function temporalInstantSpan(a: Instant, b: Instant): TemporalSpan -> @nish.temporalInstantSpan
@@ -3163,7 +3161,7 @@ function ZonedDateTime.until(this: ZonedDateTime, other: ZonedDateTime, options:
   calls: nish.temporalBalance nish.temporalZonedDifference nish.temporalZonedSpan
   pointer this: size=168 writesThrough=false captured=false passedTo=nish.temporalZonedSpan#0 nish.temporalZonedDifference#1
   pointer other: size=168 writesThrough=false captured=false passedTo=nish.temporalZonedSpan#1 nish.temporalZonedDifference#2
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalZonedDifference#3
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalZonedDifference#3
   stackSites=0 stackLocals=0
   callee +0:14 temporalBalance -> @nish.temporalBalance
   callee +0:30 temporalZonedSpan -> @nish.temporalZonedSpan
@@ -3173,7 +3171,7 @@ function ZonedDateTime.since(this: ZonedDateTime, other: ZonedDateTime, options:
   calls: nish.temporalBalance nish.temporalZonedDifference nish.temporalZonedSpan
   pointer this: size=168 writesThrough=false captured=false passedTo=nish.temporalZonedSpan#1 nish.temporalZonedDifference#1
   pointer other: size=168 writesThrough=false captured=false passedTo=nish.temporalZonedSpan#0 nish.temporalZonedDifference#2
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalZonedDifference#3
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalZonedDifference#3
   stackSites=0 stackLocals=0
   callee +0:14 temporalBalance -> @nish.temporalBalance
   callee +0:30 temporalZonedSpan -> @nish.temporalZonedSpan
@@ -3352,7 +3350,7 @@ function temporalZonedDifference(what: string, a: ZonedDateTime, b: ZonedDateTim
   calls: nish.Duration.negated nish.TemporalDiff.toDuration nish.TemporalSettings.rounds nish.TemporalSpan.constructor nish.temporalDifferenceSettings nish.temporalRangeError nish.temporalRoundRelative nish.temporalTimeDifference nish.temporalZonedDiff nish.temporalZonedSpan nish_str_concat nish_str_eq
   pointer a: size=168 writesThrough=false captured=false passedTo=nish.temporalZonedSpan#0 nish.temporalZonedDiff#0
   pointer b: size=168 writesThrough=false captured=false passedTo=nish.temporalZonedSpan#1 nish.temporalZonedDiff#1
-  pointer options: size=32 writesThrough=true captured=true passedTo=nish.temporalDifferenceSettings#1
+  pointer options: size=32 writesThrough=false captured=false passedTo=nish.temporalDifferenceSettings#1
   stackSites=1 stackLocals=0
   local +0:9 s: TemporalSettings (const)
   callee +0:31 temporalDifferenceSettings -> @nish.temporalDifferenceSettings
