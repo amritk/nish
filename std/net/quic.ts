@@ -1617,8 +1617,14 @@ const quicWorkerMark = (config: QuicServerConfig, cid: u8[]): void => {
   }
 }
 
-/** Whether the configuration's limits are ones this module can honour. */
-const quicConnConfigFits = (config: QuicServerConfig): boolean => {
+/**
+ * Whether the configuration's limits are ones this module can honour: a
+ * `QuicConnection` made under one it cannot closes with INTERNAL_ERROR before
+ * it reads anything, and gets no stream or datagram buffers.
+ * @param config The server configuration a connection would be made under.
+ * @returns Whether a `QuicConnection` under `config` can run.
+ */
+export const quicConnConfigFits = (config: QuicServerConfig): boolean => {
   const data: i64 = config.maxStreamData
   const bidi: i64 = config.maxStreamsBidi
   const uni: i64 = config.maxStreamsUni

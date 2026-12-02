@@ -13671,6 +13671,14 @@ const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  // #2496: the case that drives openHttp3Server's config check is a corpus
+  // program new with that PR, so the reference builds it against its own std/.
+  ...["http3-frame.ll", "main.ll", "peer.ll", "tls.ll"].map((file) => ({
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file,
+    changelog: "openHttp3Server refuses a config its connections refuse",
+    why: "a program new with this change, pinning the Err openHttp3Server answers for each rule a slot's Http3Connection checks; the reference builds it against its own std/, whose QpackEncoder.encodeField returns nothing, whose tls.ll has no nish_result.arr.u8.i32 and whose http3-frame.ll still formats its window panic, so each file differs as the same file of net_http3 and net_http3_server_bad_config, which import the same modules, does",
+  })),
   // #2472: the S3 json pin is a corpus program new with this PR; S3 changes no std/ code.
   ...["json-value.ll", "main.ll"].map((file) => ({
     program: "tests/link/json_s3_no_panic/main.ts",
