@@ -855,8 +855,8 @@ static __attribute__((noinline, cold)) int32_t nish_json_long_first(uint8_t *buf
    byte at a time, one of 4 to 32 is copied whole, as two blocks or moves
    that may overlap, with one mask of its stops saying how much of the copy
    is right, and a longer one takes the fused walk of the base or AVX2 path.
-   A string of 4 to 32 bytes with no escape runs no loop. Without SSE2 each run's end is found and the run copied in two
-   passes. */
+   A string of 4 to 32 bytes with no escape runs no loop. Without SSE2 each
+   run's end is found and the run copied in two passes. */
 int32_t nish_json_put_string(uint8_t *buf, int32_t len, int32_t at, const uint8_t *src, int64_t from, int64_t to) {
   int64_t o = at, i = from;
   if (at < 0 || at >= len) return -1;
