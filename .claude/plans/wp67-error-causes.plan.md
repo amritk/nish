@@ -82,28 +82,28 @@ stages:
     todos:
       - id: error-tag
         content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-classes.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: with-context
         content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: failure-time
         content: Add e.withTime(), returning a new Failure stamped with Date.now() as timed true plus time f64 (P10, not f64 | null), refused on wasm32 with a negative, so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: has-find-code
         content: Add e.hasCode(code) over every Failure link and findCause(e) taking its class from the declared type at the use (const db: DbError | null = findCause(err), per Q2), returning the first link of that class or null, a bare findCause(e) with no declared type refused, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: find-cause-code
         content: Add the code for a findCause whose declared type does not implement Error or is missing, with a tests/link negative and expected.err (moved from S1) — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: tag-rules
         content: Refuse an implementer's name assigned anywhere but its own initialiser, a generic Error implementer other than Failure<C> (new code), and another listed interface that does not declare name readonly (new code; negatives for a plain, a wider and a generic interface) — design note §10 — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: s2-plan-file
         content: Bring this plan file from feature/wp67-error-causes/plan into the PR, so main gets the fourth run's Owns, and mark this stage's todos completed — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: s2-cases
         content: Add tests/cases/error_tag_*, failure_context_* and failure_query_* with goldens, plus the emit-ts lowering of each — see Tests
-        status: pending
+        status: completed
   - id: s3-render
     title: WP67 S3 — rendering a failure for people, logs and clients
     goal: errorChain and errorText render any error type's chain, e.toLogJson writes the whole failure as one JSON object, and e.toPublic hands a client only what visibility allows.
