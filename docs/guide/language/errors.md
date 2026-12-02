@@ -421,7 +421,10 @@ export const main = (): i32 => {
   const db = new DbError("query failed", null);
   const top = Failure.from(db, AppCode.Load, "cannot load the user")
     .withContext("user", "42");
-  console.log(`${top.hasCode("LOAD")} ${top.context[0].value}`);
+  console.log(`${top.hasCode("LOAD")}`);
+  for (const field of top.context) {
+    console.log(`${field.key}=${field.value}`);
+  }
   const found: DbError | null = findCause(top);
   if (found !== null) {
     console.log(found.message);
