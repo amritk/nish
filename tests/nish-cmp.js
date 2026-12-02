@@ -1326,6 +1326,9 @@ const sessionClock = byFinding("session clock")
 /** The changelog words of the loop-guarded additions (`emitAddGuards`, src/emit-arrays.ts). */
 const LOOP_GUARD = "counted loop's x + i for overflow once"
 const loopGuard = byFinding(LOOP_GUARD)
+/** The release-note words of the JSON feed S3 stage, which adds the decimal writers to nish/bytes. */
+const PUT_DECIMAL = "putDecimalI32 and putDecimalI64"
+const putDecimal = byFinding(PUT_DECIMAL)
 
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
@@ -28063,6 +28066,25 @@ const DECLARED = [
     file: "hkdf.ll",
     changelog: HKDF_ASCII_LABEL,
     why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  ...putDecimal(
+    "nish/bytes gains putDecimalI32, putDecimalI64, their helpers and the 200-byte digit-pair table, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings after the table",
+    {
+      "bench/brotli/main.ts": ["bytes.ll"],
+      "tests/link/compress_compress_window/main.ts": ["bytes.ll"],
+      "tests/link/compress_decompress_window/main.ts": ["bytes.ll"],
+      "tests/link/compress_stream_window/main.ts": ["bytes.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["bytes.ll"],
+      "tests/link/net_http_compressor_direct/main.ts": ["bytes.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["bytes.ll"],
+      "tests/link/net_quic_reset_token_window/main.ts": ["bytes.ll"],
+    }
+  ),
+  {
+    program: "tests/link/std_bytes_decimal/main.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "a test program new in this change, pinning putDecimalI32 and putDecimalI64; the reference builds it against its own std/, whose nish/bytes has no such export, and refuses it",
   },
 ]
 
