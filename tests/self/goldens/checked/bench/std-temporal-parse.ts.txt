@@ -2371,6 +2371,82 @@ function zonedDateTimeCompare(a: ZonedDateTime, b: ZonedDateTime): i32 -> @nish.
   stackSites=0 stackLocals=0
   callee +0:3 TemporalSpan.sign -> @nish.TemporalSpan.sign
   callee +0:3 temporalZonedSpan -> @nish.temporalZonedSpan
+function temporalLocalNamed(id: string): TemporalZone | null -> @nish.temporalLocalNamed
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.temporalZoneFor
+  escaping: id
+  calls: nish.temporalCharAt nish.temporalZoneFor
+  stackSites=0 stackLocals=0
+  local +0:9 first: i32 (const)
+  callee +0:22 temporalCharAt -> @nish.temporalCharAt
+  callee +4:10 temporalZoneFor -> @nish.temporalZoneFor
+function temporalLocalZone(): TemporalZone -> @nish.temporalLocalZone
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish_getenv
+  calls: nish.TemporalZone.constructor nish.temporalCharAt nish.temporalLocalNamed nish_alloc_struct nish_getenv nish_realpath nish_str_index_of nish_str_index_of_from nish_str_new
+  stackSites=0 stackLocals=0
+  local +0:9 tz: string | null (const)
+  local +2:11 colon: boolean (const)
+  callee +2:45 temporalCharAt -> @nish.temporalCharAt
+  local +3:11 zone: TemporalZone | null (const)
+  callee +3:39 temporalLocalNamed -> @nish.temporalLocalNamed
+  local +8:9 link: string | null (const)
+  local +13:11 length: i32 (const)
+  local +14:9 at: i32 (let)
+  local +15:9 next: i32 (let)
+  local +21:13 zone: TemporalZone | null (const)
+  callee +21:41 temporalLocalNamed -> @nish.temporalLocalNamed
+  callee +27:10 new TemporalZone -> @nish.TemporalZone.constructor
+function nowTimeZoneId(): string -> @nish.nowTimeZoneId [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.temporalLocalZone
+  calls: nish.temporalLocalZone
+  stackSites=0 stackLocals=0
+  callee +0:44 temporalLocalZone -> @nish.temporalLocalZone
+function temporalNowZone(id: string): TemporalZone -> @nish.temporalNowZone
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.temporalLocalZone
+  escaping: id
+  calls: nish.temporalLocalZone nish.temporalZoneOf
+  stackSites=0 stackLocals=0
+  callee +0:21 temporalLocalZone -> @nish.temporalLocalZone
+  callee +0:43 temporalZoneOf -> @nish.temporalZoneOf
+function nowZonedDateTimeISO(timeZoneId: string): ZonedDateTime -> @nish.nowZonedDateTimeISO [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=168
+  sharedWrite: via nish.temporalNowZone
+  escaping: timeZoneId
+  calls: nish.ZonedDateTime.constructor nish.temporalFloorDiv nish.temporalFloorMod nish.temporalNowZone nish_alloc_struct nish_wall_clock_nanos
+  stackSites=0 stackLocals=0
+  local +0:9 zone: TemporalZone (const)
+  callee +0:30 temporalNowZone -> @nish.temporalNowZone
+  local +1:9 ns: i64 (const)
+  callee +2:10 new ZonedDateTime -> @nish.ZonedDateTime.constructor
+  callee +3:5 temporalFloorDiv -> @nish.temporalFloorDiv
+  callee +4:5 temporalFloorMod -> @nish.temporalFloorMod
+function nowPlainDateTimeISO(timeZoneId: string): PlainDateTime -> @nish.nowPlainDateTimeISO [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=104
+  sharedWrite: via nish.nowZonedDateTimeISO
+  escaping: timeZoneId
+  calls: nish.ZonedDateTime.toPlainDateTime nish.nowZonedDateTimeISO
+  stackSites=0 stackLocals=0
+  callee +0:3 ZonedDateTime.toPlainDateTime -> @nish.ZonedDateTime.toPlainDateTime
+  callee +0:3 nowZonedDateTimeISO -> @nish.nowZonedDateTimeISO
+function nowPlainDateISO(timeZoneId: string): PlainDate -> @nish.nowPlainDateISO [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=72
+  sharedWrite: via nish.nowZonedDateTimeISO
+  escaping: timeZoneId
+  calls: nish.ZonedDateTime.toPlainDate nish.nowZonedDateTimeISO
+  stackSites=0 stackLocals=0
+  callee +0:3 ZonedDateTime.toPlainDate -> @nish.ZonedDateTime.toPlainDate
+  callee +0:3 nowZonedDateTimeISO -> @nish.nowZonedDateTimeISO
+function nowPlainTimeISO(timeZoneId: string): PlainTime -> @nish.nowPlainTimeISO [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  sharedWrite: via nish.nowZonedDateTimeISO
+  escaping: timeZoneId
+  calls: nish.ZonedDateTime.toPlainTime nish.nowZonedDateTimeISO
+  stackSites=0 stackLocals=0
+  callee +0:3 ZonedDateTime.toPlainTime -> @nish.ZonedDateTime.toPlainTime
+  callee +0:3 nowZonedDateTimeISO -> @nish.nowZonedDateTimeISO
 module std/temporal-tzif.ts [package nish]
 const TZIF_MAX_BYTES: i32 = 1048576 [exported]
 const TZIF_MAX_FOOTER: i32 = 255

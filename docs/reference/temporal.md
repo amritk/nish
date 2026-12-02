@@ -20,6 +20,11 @@ import {
   instantFromEpochMilliseconds,
   instantFromOrNull,
   nowInstant,
+  nowPlainDateISO,
+  nowPlainDateTimeISO,
+  nowPlainTimeISO,
+  nowTimeZoneId,
+  nowZonedDateTimeISO,
   plainDateCompare,
   plainDateFrom,
   plainDateFromOrNull,
@@ -101,6 +106,36 @@ export const main = (): i32 => {
 <scalar-card title="now​Instant" icon="phosphor/regular/function" href="#nowinstant">
 
 `Temporal.Now.instant()`: the wall clock now, to the nanosecond the operating system reports.
+
+</scalar-card>
+
+<scalar-card title="now​Plain​Date​ISO" icon="phosphor/regular/function" href="#nowplaindateiso">
+
+`Temporal.Now.plainDateISO(timeZoneId)`: today's date in a zone, the local zone when it is left out or `""`.
+
+</scalar-card>
+
+<scalar-card title="now​Plain​Date​Time​ISO" icon="phosphor/regular/function" href="#nowplaindatetimeiso">
+
+`Temporal.Now.plainDateTimeISO(timeZoneId)`: the wall-clock date and time now in a zone, the local zone when it is left out or `""`.
+
+</scalar-card>
+
+<scalar-card title="now​Plain​Time​ISO" icon="phosphor/regular/function" href="#nowplaintimeiso">
+
+`Temporal.Now.plainTimeISO(timeZoneId)`: the wall-clock time now in a zone, the local zone when it is left out or `""`.
+
+</scalar-card>
+
+<scalar-card title="now​Time​Zone​Id" icon="phosphor/regular/function" href="#nowtimezoneid">
+
+`Temporal.Now.timeZoneId()`: the local time zone.
+
+</scalar-card>
+
+<scalar-card title="now​Zoned​Date​Time​ISO" icon="phosphor/regular/function" href="#nowzoneddatetimeiso">
+
+`Temporal.Now.zonedDateTimeISO(timeZoneId)`: the wall clock now in a zone.
 
 </scalar-card>
 
@@ -464,6 +499,122 @@ const nowInstant: () => Instant
 <scalar-field name="returns" type="Instant">
 
 the current instant
+
+</scalar-field>
+
+### nowPlainDateISO
+
+`Temporal.Now.plainDateISO(timeZoneId)`: today's date in a zone, the local
+zone when it is left out or `""`. Panics with a `RangeError` on an id that
+is not a zone. Capabilities: clock, env and fs.read.
+
+```ts
+const nowPlainDateISO: (
+  timeZoneId: string = "",
+) => PlainDate
+```
+
+<scalar-field name="timeZoneId" type="string">
+
+`UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainDate">
+
+the current date in the zone
+
+</scalar-field>
+
+### nowPlainDateTimeISO
+
+`Temporal.Now.plainDateTimeISO(timeZoneId)`: the wall-clock date and time
+now in a zone, the local zone when it is left out or `""`. Panics with a
+`RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+
+```ts
+const nowPlainDateTimeISO: (
+  timeZoneId: string = "",
+) => PlainDateTime
+```
+
+<scalar-field name="timeZoneId" type="string">
+
+`UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainDateTime">
+
+the current date and time in the zone
+
+</scalar-field>
+
+### nowPlainTimeISO
+
+`Temporal.Now.plainTimeISO(timeZoneId)`: the wall-clock time now in a
+zone, the local zone when it is left out or `""`. Panics with a
+`RangeError` on an id that is not a zone. Capabilities: clock, env and fs.read.
+
+```ts
+const nowPlainTimeISO: (
+  timeZoneId: string = "",
+) => PlainTime
+```
+
+<scalar-field name="timeZoneId" type="string">
+
+`UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+
+</scalar-field>
+
+<scalar-field name="returns" type="PlainTime">
+
+the current time of day in the zone
+
+</scalar-field>
+
+### nowTimeZoneId
+
+`Temporal.Now.timeZoneId()`: the local time zone. It is `$TZ` when that is
+`UTC` or an IANA name (`America/New_York`, or `:America/New_York`), then
+the zone `/etc/localtime` links to inside a `zoneinfo/` directory, then
+`UTC`. A `$TZ` that is a path, an offset, a POSIX rule string such as
+`EST5EDT,M3.2.0,M11.1.0` or a name with no zone file falls through to the
+next source; it never panics. Capabilities: env and fs.read.
+
+```ts
+const nowTimeZoneId: () => string
+```
+
+<scalar-field name="returns" type="string">
+
+the zone's id, its case as the zoneinfo directory spells it
+
+</scalar-field>
+
+### nowZonedDateTimeISO
+
+`Temporal.Now.zonedDateTimeISO(timeZoneId)`: the wall clock now in a zone.
+Leaving the zone out, or passing `""`, means the local zone
+(`nowTimeZoneId`). Panics with a `RangeError` on an id that is not a zone.
+Capabilities: clock, env and fs.read.
+
+```ts
+const nowZonedDateTimeISO: (
+  timeZoneId: string = "",
+) => ZonedDateTime
+```
+
+<scalar-field name="timeZoneId" type="string">
+
+`UTC`, an offset such as `+05:30`, an IANA name, or `""` for the local zone
+
+</scalar-field>
+
+<scalar-field name="returns" type="ZonedDateTime">
+
+the current moment in the zone
 
 </scalar-field>
 
