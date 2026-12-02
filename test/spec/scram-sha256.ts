@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 872da0dfef0d5f8053deebcc1589f2fddc024dd81544b5579bf3eed2fc53c632
+// vector-contract-sha256: 6dc3a9dd8dd419e6c78ac4940c302877b70403a8f59100ccb8f94818ec71d93f
 
 import { Suite } from "nish/testing";
 import { hmacSha256, pbkdf2HmacSha256 } from "nish/crypto/hmac";
@@ -36,21 +36,24 @@ const hexOrNull = (bytes: u8[] | null): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -58,12 +61,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -86,11 +90,11 @@ const bitwiseBytes = (a: u8[], b: u8[], k: i32): u8[] => {
   const out: u8[] = [];
   for (let i: i32 = 0; i < n; i += 1) {
     let x: i32 = 0;
-    if (i < na) {
+    if (i < na && i < a.length) {
       x = toI32(a[i]);
     }
     let y: i32 = 0;
-    if (i < nb) {
+    if (i < nb && i < b.length) {
       y = toI32(b[i]);
     }
     let z: i32 = x ^ y;
@@ -313,10 +317,13 @@ const clause_P_HI = (t: Suite): boolean => {
     "78c89a5ae4",
   ];
   const table_n: i32[] = [2, 3, 3, 3, 1, 1, 2, 1, 3, 1, 2, 3, 3, 3, 2, 3, 2, 1, 1, 3, 2, 3, 3, 3, 1, 2, 3, 1, 1, 3, 3, 1];
-  for (let i: i32 = 0; i < 32; i += 1) {
-    const v_pw: u8[] = unhex(table_pw[i]);
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_n: i32 = table_n[i];
+  for (let i: i32 = 0; i < 32 && i < table_pw.length && i < table_salt.length && i < table_n.length; i += 1) {
+    const r_pw: string = table_pw[i];
+    const r_salt: string = table_salt[i];
+    const r_n: i32 = table_n[i];
+    const v_pw: u8[] = unhex(r_pw);
+    const v_salt: u8[] = unhex(r_salt);
+    const v_n: i32 = r_n;
     const u: Unwrap = new Unwrap();
     const v_sp: u8[] | null = plain_scramSha256SaltedPassword(v_pw, v_salt, v_n);
     const holds: boolean = (!isNullBytes(v_sp) && (toI32(u.get(v_sp).length) === 32) && bytesEq(u.get(v_sp), u.get(plain_pbkdf2HmacSha256(v_pw, v_salt, v_n, 32))));
@@ -408,10 +415,13 @@ const clause_P_COUNT = (t: Suite): boolean => {
     "bd127e99d3c38231dd61238b8000883b7564181e",
   ];
   const table_n: i32[] = [-1, 0, -1, -2, -1, 0, 0, -3, 0, -3, -2, -1, 0, -2, -1, 0, -3, 0, 0, -2, -1, -1, 0, 0, -2, -3, -2, -1, -2, -1, -3, -1];
-  for (let i: i32 = 0; i < 32; i += 1) {
-    const v_pw: u8[] = unhex(table_pw[i]);
-    const v_salt: u8[] = unhex(table_salt[i]);
-    const v_n: i32 = table_n[i];
+  for (let i: i32 = 0; i < 32 && i < table_pw.length && i < table_salt.length && i < table_n.length; i += 1) {
+    const r_pw: string = table_pw[i];
+    const r_salt: string = table_salt[i];
+    const r_n: i32 = table_n[i];
+    const v_pw: u8[] = unhex(r_pw);
+    const v_salt: u8[] = unhex(r_salt);
+    const v_n: i32 = r_n;
     const holds: boolean = isNullBytes(plain_scramSha256SaltedPassword(v_pw, v_salt, v_n));
     if (!holds) {
       return t.fail("[P-COUNT] a count below 1 is null (R-COUNT)", `sample ${i + 1} of 32 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, n = ${v_n}): the assertion is false`);
@@ -568,9 +578,11 @@ const clause_P_PROOF = (t: Suite): boolean => {
     "3b91521a36a03c8463c4db6a3dedacd980defebcab404110225bd296dc04902a1c",
     "c87b703cce1fd8696663ddfe",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_sp: u8[] = unhex(table_sp[i]);
-    const v_am: u8[] = unhex(table_am[i]);
+  for (let i: i32 = 0; i < 64 && i < table_sp.length && i < table_am.length; i += 1) {
+    const r_sp: string = table_sp[i];
+    const r_am: string = table_am[i];
+    const v_sp: u8[] = unhex(r_sp);
+    const v_am: u8[] = unhex(r_am);
     const v_ck: u8[] = hmacSha256(v_sp, unhex("436c69656e74204b6579"));
     const holds: boolean = bytesEq(plain_scramSha256ClientProof(v_sp, v_am), bitwiseBytes(v_ck, hmacSha256(sha256(v_ck), v_am), 0));
     if (!holds) {
@@ -724,9 +736,11 @@ const clause_P_SERVER_SIG = (t: Suite): boolean => {
     "85aecc69310463edf48a54b0f4b0e4663df95da1fd53259f2d9b85cd7fe244f199cec55392cb7159a137edf8771a50d2c376dd934d29d6123980adf6469fe91feb2af72dbeb93862536859c82c4cd03b",
     "f4adb9422c260909e45df12e85249a636c4f428f6ced69df5bf1394e8668330f1dfd0a152b9da75c338602084a4ad2a929d5ab560e8eca2505c85b5f01c53ae926e2822a0a58457ef0e1a187b33b17fc",
   ];
-  for (let i: i32 = 0; i < 64; i += 1) {
-    const v_sp: u8[] = unhex(table_sp[i]);
-    const v_am: u8[] = unhex(table_am[i]);
+  for (let i: i32 = 0; i < 64 && i < table_sp.length && i < table_am.length; i += 1) {
+    const r_sp: string = table_sp[i];
+    const r_am: string = table_am[i];
+    const v_sp: u8[] = unhex(r_sp);
+    const v_am: u8[] = unhex(r_am);
     const holds: boolean = bytesEq(plain_scramSha256ServerSignature(v_sp, v_am), hmacSha256(hmacSha256(v_sp, unhex("536572766572204b6579")), v_am));
     if (!holds) {
       return t.fail("[P-SERVER-SIG] ServerSignature is HMAC(HMAC(SaltedPassword, \"Server Key\"), AuthMessage) (R-SHA256, R-SERVER-SIG)", `sample ${i + 1} of 64 (len(sp) = ${toI32(v_sp.length)}, len(am) = ${toI32(v_am.length)}): the assertion is false`);
@@ -747,7 +761,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_PROOF(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SERVER_SIG(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

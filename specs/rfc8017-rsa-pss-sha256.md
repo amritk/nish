@@ -59,7 +59,7 @@ the k-octet signature, or null.
 
 Out of scope: RsaSignScratch, the reusable scratch of rsaSignPssSha256Into and rsaSignPssSha256SaltedInto, a class and not a function
 
-Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, which vector 0.6.0 refuses in a ts-interface block ("`RsaSignScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and it answers a boolean where an `/* out CAP */` write returns the end offset
+Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, which vector 0.7.0 refuses in a ts-interface block ("`RsaSignScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and it answers a boolean where an `/* out CAP */` write returns the end offset
 
 Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, for the reasons rsaSignPssSha256Into is
 
@@ -434,7 +434,7 @@ RFC 8017 prints no RSASSA-PSS signature, so the vectors of Known Answers
 take their expected values from a command, not from the RFC.
 
 Verification is not a property here: `rsaVerifyPss` in nish/crypto/rsa
-takes the class RsaPublicKey, which vector 0.6.0 refuses in a ts-interface
+takes the class RsaPublicKey, which vector 0.7.0 refuses in a ts-interface
 block. The properties run RSAVP1 through `rsaSignRaw` instead, under the
 swapped key, and check the encoded message field by field, which is what
 EMSA-PSS-VERIFY (Section 9.1.2) checks.
