@@ -339,8 +339,9 @@ $ nish run version.ts
   it saves is small: about 3 KB of a linked program's code (3,344 bytes of
   `.text`, 0.3%, under `speed`; 2,192 bytes, 0.4%, under `size`), and it can
   cost time: in `bench/sqlite` the `insert` workload's median was 6.3%
-  higher with it, though the copy of the same program rose 1.5% there and
-  4.9% on `lookup`, so how much it costs is not settled. Use it for a program that
+  higher with it, though the copy of the same program rose 1.5% on
+  `insert` and the copy's `lookup` rose 4.9%, so how much it costs is not
+  settled. Use it for a program that
   creates its own databases and declares no `*16` function.
 - **`--profile napi` links it with hidden visibility.** The addon uses SQLite
   but does not export its functions to Node or to other addons.

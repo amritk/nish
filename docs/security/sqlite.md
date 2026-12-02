@@ -495,10 +495,11 @@ copy), default / opt-in, as the median of the five runs' median bands; the
 widest single run's median band was 13.1% (`insert`, default) and its
 minimum band reached 13.8% (`insert-txn`, default). The nish
 program's `insert` rose 6.3%, outside that band, and its five runs under each
-build do not overlap (15,493–16,954 ns against 16,996–17,955 ns), so it is a
-measured cost of the opt-in on the machine that ran it; `feed`'s +3.9% is
-also outside its band. The copy, which links the same build, rose only 1.5%
-on `insert`, so the size of that cost is not settled by this run.
+build do not overlap (15,493–16,954 ns against 16,996–17,955 ns); `feed`'s
++3.9% is also outside its band. But the copy, which links the same build,
+rose only 1.5% on `insert`, and the copy's `lookup` rose 4.9%, above its
+3.7% band, with no change to the code it runs. So whether the opt-in costs
+time, and how much, is not settled by this run.
 
 `SQLITE_MAX_EXPR_DEPTH=0` removes the limit, so a deeply enough nested
 expression recurses until the stack overflows and the process dies. Only SQL
