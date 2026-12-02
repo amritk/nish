@@ -589,7 +589,7 @@ the lent cursor's own included, misses and the slot check answers
 `SQLITE_MISUSE`.
 
 `clang -O2 -S -Iruntime -Iruntime/sqlite -DSQLITE_OMIT_SHARED_CACHE
--DSQLITE_THREADSAFE=0` gives `nishsqlite_cursor_next` (the default build):
+-DSQLITE_THREADSAFE=0 runtime/sqlite/nish-sqlite.c` gives `nishsqlite_cursor_next` (the default build):
 
 ```asm
 nishsqlite_cursor_next:

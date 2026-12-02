@@ -31,6 +31,7 @@
 
 #include <pthread.h>
 #include <stdio.h>
+#include <string.h>
 
 #define MISUSE (-SQLITE_MISUSE)
 
@@ -115,6 +116,72 @@ static void *other_thread(void *h) {
                       ? 0
                       : 1;
   return 0;
+}
+
+/* Sets byte `at` of the one place `pat` (n bytes) occurs in the file at
+ * `path` to `to`; 0 when it occurs other than once. */
+static int patch(const char *path, const unsigned char *pat, size_t n, size_t at, unsigned char to) {
+  static unsigned char file[1 << 16];
+  FILE *f = fopen(path, "rb");
+  if (f == NULL) return 0;
+  size_t len = fread(file, 1, sizeof file, f);
+  fclose(f);
+  long found = -1;
+  for (size_t i = 0; i + n <= len; i++) {
+    if (memcmp(file + i, pat, n) != 0) continue;
+    if (found >= 0) return 0;
+    found = (long)i;
+  }
+  if (found < 0 || (f = fopen(path, "r+b")) == NULL) return 0;
+  int ok = fseek(f, found + (long)at, SEEK_SET) == 0 && fputc(to, f) == to;
+  return fclose(f) == 0 && ok;
+}
+
+/* Corrupt index records, one byte of each changed in the file, read with
+ * `rowid` and `nextRowid`. The in-place read must turn each down, and the
+ * header walk behind it answers 0, as it does for any record it cannot read;
+ * each is one a bound of the in-place read alone turns down, so it answers a
+ * byte of the record without that bound. 0 when one answers otherwise. */
+static int forged(const char *base) {
+  char path[4096];
+  snprintf(path, sizeof path, "%s-forged", base);
+  remove(path);
+  int32_t db = nishsqlite_open(path, 6);
+  if (db <= 0) return 0;
+  /* Each record is [payload size] [header length, key type, rowid type]
+   * [key] [rowid], a NULL key having no bytes; 105's is left as it is. */
+  if (nishsqlite_exec(db, "CREATE TABLE f (r INTEGER PRIMARY KEY, a); CREATE INDEX fa ON f (a);"
+                          " INSERT INTO f VALUES (100, NULL), (101, NULL), (102, 5), (103, 'abcde'),"
+                          " (104, NULL), (105, NULL)") != 0 ||
+      nishsqlite_close(db) != 0)
+    return 0;
+  /* A header length of 0, 1 and 2, under the 3 a key and a rowid take
+   * (`a[0] >= 3`): without that bound, 0 takes the payload size before the
+   * record (4) for the rowid's type, 1 the header length byte (1) and 2 the
+   * key's type (1). */
+  static const unsigned char h0[] = {4, 3, 0, 1, 100}, h1[] = {4, 3, 0, 1, 101}, h2[] = {5, 3, 1, 1, 5, 102};
+  /* A rowid type whose width the record does not hold
+   * (`sz >= a[0] + sqlite3SmallTypeSizes[t]`): 6, eight bytes, in a 9-byte
+   * record, read by the 8-byte load, and 4 in a 4-byte record, gathered. */
+  static const unsigned char w8[] = {9, 3, 0x17, 1, 'a', 'b', 'c', 'd', 'e', 103}, w4[] = {4, 3, 0, 1, 104};
+  if (!patch(path, h0, sizeof h0, 1, 0) || !patch(path, h1, sizeof h1, 1, 1) ||
+      !patch(path, h2, sizeof h2, 1, 2) || !patch(path, w8, sizeof w8, 3, 6) ||
+      !patch(path, w4, sizeof w4, 3, 4))
+    return 0;
+  /* The index's order: NULL keys by rowid, then 5, then 'abcde'. */
+  static const int64_t want[] = {0, 0, 0, 105, 0, 0};
+  db = nishsqlite_open(path, 6);
+  if (db <= 0 || nishsqlite_begin_read(db) != 0) return 0;
+  int32_t c = nishsqlite_cursor_open(db, "fa", "a,rowid");
+  if (c <= 0) return 0;
+  int n = 0, r = nishsqlite_cursor_first(c);
+  for (; r == 1 && n < 6; r = nishsqlite_cursor_next(c), n++)
+    if (nishsqlite_cursor_rowid(c) != want[n]) return 0;
+  if (r != 0 || n != 6 || nishsqlite_cursor_first(c) != 1 || nishsqlite_cursor_rowid(c) != want[0]) return 0;
+  for (n = 1; n < 6; n++)
+    if (nishsqlite_cursor_next_rowid(c) != want[n] || nishsqlite_cursor_step_status(c) != SQLITE_ROW) return 0;
+  return nishsqlite_cursor_close(c) == 0 && nishsqlite_end_read(db) == 0 && nishsqlite_close(db) == 0 &&
+         remove(path) == 0;
 }
 
 /* A cursor on t's NULL-key index, on its first entry, and the cache holding it. */
@@ -216,6 +283,7 @@ int main(int argc, char **argv) {
     return 23;
 
   if (nishsqlite_close(db) != 0) return 24;
+  if (!forged(argv[1])) return 28;
   printf("%d\n", compared);
   return 0;
 }

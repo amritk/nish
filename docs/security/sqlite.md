@@ -121,15 +121,21 @@ cleared pair answers handle 0 with no cursor, which is `SQLITE_MISUSE`.
 
 An index entry's `rowid()` reads the rowid in place, off the end of the record
 SQLite's `sqlite3BtreePayloadFetch` answers, when the record is on its page
-([docs/sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#the-hot-path)). Three bounds keep
-that read inside the record: the header length is at most the record's
+([docs/sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#the-hot-path)). Four bounds keep
+that read inside the record: the header is at least the 3 bytes a key and a
+rowid take (`a[0] >= 3`), its length is at most the record's
 (`a[0] <= sz`), the record holds the header and the rowid's bytes
 (`sz >= a[0] + sqlite3SmallTypeSizes[t]`), and the one 8-byte load is taken
-only for a record of at least 8 bytes. They are read from the code only and
-untested: with any of them removed, the read of a corrupt record stays inside
-the page buffer SQLite holds, so AddressSanitizer reports nothing in the
-corrupt-record walk, and the rowid test reads valid records only. A test needs
-a corrupt index cell whose read crosses the page's end. A handle the program carries to another
+only for a record of at least 8 bytes. `tests/runtime/sqlite-rowid-test.c`
+forges index records with header lengths 0, 1 and 2 and records shorter than
+their rowid's type says, and checks that each forged one answers 0, as the
+slow read does: without the first bound or the third it exits 28. Without the second or the fourth the
+answer is unchanged and only the read moves, past the record's end or up to 5
+bytes before its start; those reads land on the page or in the slack the page
+cache allocates after each page buffer, where AddressSanitizer does not see
+them, so those two are untested (SQL-3 under [Findings](#findings)).
+
+A handle the program carries to another
 thread under `--threads` indexes that thread's own table, since the tables
 are thread-local: it names that thread's cursor of the same index and
 generation if there is one, and otherwise no slot. A closed connection's
@@ -226,7 +232,11 @@ read past either (std/sqlite.ts has no unproven index site).
 row's text, on its page and on overflow pages, to each of 14 values and walks
 the table and its index with every read a cursor offers: "sqlite-link: every
 cursor read of a corrupt record stays inside it (AddressSanitizer)". Without
-`row_of`'s `d <= sz` bound it reports a heap-buffer-overflow at once.
+`row_of`'s `d <= sz` bound it reports a heap-buffer-overflow at once. The
+check's name says more than AddressSanitizer sees: it reports a read past the
+page cache's allocation, not one past a record that stays on its page or in
+the slack the cache allocates after each page buffer, so the in-place rowid
+read's `a[0] <= sz` and 8-byte-load bounds go unseen by it (SQL-3).
 
 `readRow`'s answers travel in the `Cursor`'s byte buffer, which `selectRow`
 sizes at 11 bytes a column; the adapter takes the column count from its
@@ -345,15 +355,18 @@ Tests:
   with the top index, and the top generation, 0x7fff, with the cached index),
   the cursor on another thread, the cursor inside its own lend
   (`nishsqlite_cursor_lend`, `withRecord`'s callback, which hides the tables)
-  and the cursor after `endRead` each answer `SQLITE_MISUSE` from `next`,
-  `rowid` and `close`, and the lent cursor steps again once given back.
+  and the cursor after `endRead` each answer `SQLITE_MISUSE` from `next` and
+  `close` and 0 from `rowid`, and the lent cursor steps again once given back.
   Without the clear in `unlocked_cursor_close` it exits 14, without the one in
   `cursors_invalidate` 23 and without the one in `nishsqlite_cursor_lend` 26;
   filling the pair with the failed handle and a NULL cursor exits 16 and a pair
   without `NISH_TLS` 20. The in-place read taken for a record on overflow pages exits
   11, for a two-byte header length 12, and for serial types 7 to 9, with its
-  width off by one or with no sign extension 10. Its three bounds on a corrupt
-  record are untested (SQL-3 under [Findings](#findings)).
+  width off by one or with no sign extension 10. Forged index records, with header lengths 0, 1 and 2 and with a
+  rowid type wider than the record holds, must each answer 0 by `rowid` and
+  `nextRowid`: without `a[0] >= 3` or the record-size check it exits 28. The
+  header-length-within-record bound and the 8-byte load's record-size bound
+  are untested (SQL-3 under [Findings](#findings)).
 - `tests/link/std_sqlite_cursor_count`: `countRange` checked against
   `SELECT count(*)` for every key of each span, ascending, `DESC`, on a
   two-column index and under NUMERIC affinity, with NULL, REAL and TEXT
@@ -504,8 +517,8 @@ a program reports the same grants on either one.
 | ID | Severity | Where | Finding | Status |
 | --- | --- | --- | --- | --- |
 | SQL-1 | Low | `runtime/sqlite/nish-sqlite.c` (`slot_give`) | A freed slot's 15-bit generation wrapped back to 1, so after 32,767 reuses of one slot a stale handle named the live object then in it: a statement or connection the holder never opened. | **Fixed.** A slot whose generation reaches 32,767 is retired, never handed out again. |
-| SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | The in-place index-rowid read's three bounds on a corrupt record are read from the code only, and no check fails without any of them. The header length is at most the record's (`a[0] <= sz`): without it the type byte is read up to 123 bytes past a 3-byte record's end. The record holds the header and the rowid's bytes (`sz >= a[0] + sqlite3SmallTypeSizes[t]`): without it a corrupt record answers a silently wrong rowid: bytes of its header or key, or 0 when the record is shorter than 8 bytes and than the rowid's width. The 8-byte load is taken only for a record of at least 8 bytes: without it the load starts up to 5 bytes before the record, on its page. The in-place read is taken only for a record all on its page (`amt >= sz`), so each of those reads lands on the page or just past it, in the slack the page cache allocates after each page, and AddressSanitizer reports nothing in the corrupt-record walk (`corrupt-record.c`): that silence rests on the slack, not on the bounds. `tests/runtime/sqlite-rowid-test.c` reads valid records only. | **Open.** A check needs corrupt index cells read against SQL: a header length past the record, and a record shorter than its rowid's type says, the second answering a wrong rowid with no bound. |
 | SQL-2 | Low | `std/sqlite.ts` (`columnText`) | `sqlite3_column_text` answers NULL both for SQL `NULL` and when converting the value to text runs out of memory, and `columnText` reads either as `null`. A program can take a value it failed to read for an empty column. `columnInto` tells the two apart and answers `SQLITE_NOMEM`. | **Open.** Telling them apart in `columnText` needs a `Result` answer, a change to the API. |
+| SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | Two of the in-place index-rowid read's four bounds on a corrupt record are read from the code only, and no check fails without either. The header length is at most the record's (`a[0] <= sz`): without it the type byte is read up to 123 bytes past a 3-byte record's end, and the record-size check then turns the read down, so the answer is unchanged. The 8-byte load is taken only for a record of at least 8 bytes: without it the load starts up to 5 bytes before the record, on its page, and the shift keeps only the record's bytes, so the answer is unchanged. The in-place read is taken only for a record all on its page (`amt >= sz`), so each of those reads lands on the page or just past it, in the slack the page cache allocates after each page, and AddressSanitizer reports nothing in the corrupt-record walk (`corrupt-record.c`): that silence rests on the slack, not on the bounds. The other two are tested: `tests/runtime/sqlite-rowid-test.c` forges index records with header lengths 0, 1 and 2 and with a rowid type wider than the record holds, and exits 28 without the header's 3-byte minimum (`a[0] >= 3`) or the record-size check (`sz >= a[0] + sqlite3SmallTypeSizes[t]`). | **Open.** A check of the two needs a read that crosses into memory AddressSanitizer guards, or an answer that changes, and neither bound's removal gives one. |
 
 ## Trust model
 
