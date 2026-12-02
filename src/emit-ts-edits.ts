@@ -194,20 +194,6 @@ export class Walk {
   choiceTexts: string[]
   /** Every name the emitted module must import from `nish/runtime`, in first-use order. */
   helpers: StringSet
-  /** The node's index in `list`, below; beside the flag after it so neither is padded. */
-  listAt: i32
-  /**
-   * `--deterministic`: a call the checker bound to `nish/math` (`Math.sin`,
-   * `f64ToBits`, ...) is written as a call to that function, which runs the
-   * same instructions as the native build, rather than as the platform's.
-   */
-  deterministic: boolean
-  /**
-   * The build's dialect admits `optional-chaining` (WP28 C1): an element read
-   * inside a `?.` chain is left to the chain, which skips it on a missing
-   * link. A strict build keeps its `idx(a?.b, i)`, byte for byte.
-   */
-  optionalChaining: boolean
   /** Every name the emitted module must import from `nish/math`, in first-use order. */
   mathNames: StringSet
   /**
@@ -254,8 +240,35 @@ export class Walk {
   storageSlots: i32[]
   /** The list the node being walked is an element of, or `null`: where a pattern's head finds its names. */
   list: Node | null
+  /**
+   * The operands of the node the rows were last asked about. A node's last
+   * child is walked last, so while the rows are asked about a call, these are
+   * its argument list's when that list was walked: each argument's text, which
+   * the list's own spliced text no longer separates.
+   */
+  lastOperands: Operands | null
+  /**
+   * WP28 C1: the wrappers `src/defaults.ts` built in front of a function with
+   * a default that is not a constant. They are not in the source, whose text
+   * still carries the defaults, so the walk writes nothing for them.
+   */
+  defaultWrappers: Node[]
+  /** The node's index in `list`, above; beside `temps` so neither is padded. */
+  listAt: i32
   /** The next number `temporary` tries. */
   temps: i32
+  /**
+   * `--deterministic`: a call the checker bound to `nish/math` (`Math.sin`,
+   * `f64ToBits`, ...) is written as a call to that function, which runs the
+   * same instructions as the native build, rather than as the platform's.
+   */
+  deterministic: boolean
+  /**
+   * The build's dialect admits `optional-chaining` (WP28 C1): an element read
+   * inside a `?.` chain is left to the chain, which skips it on a missing
+   * link. A strict build keeps its `idx(a?.b, i)`, byte for byte.
+   */
+  optionalChaining: boolean
   /**
    * A body no instance reaches is being walked. Its nodes have no types, so
    * the rows that need none rewrite it as they would any code and the rest
@@ -302,19 +315,6 @@ export class Walk {
   effects: boolean
   /** A local was read in the current statement, outside what was hoisted. */
   localsRead: boolean
-  /**
-   * The operands of the node the rows were last asked about. A node's last
-   * child is walked last, so while the rows are asked about a call, these are
-   * its argument list's when that list was walked: each argument's text, which
-   * the list's own spliced text no longer separates.
-   */
-  lastOperands: Operands | null
-  /**
-   * WP28 C1: the wrappers `src/defaults.ts` built in front of a function with
-   * a default that is not a constant. They are not in the source, whose text
-   * still carries the defaults, so the walk writes nothing for them.
-   */
-  defaultWrappers: Node[]
 
   constructor(program: CheckedProgram, table: TypeTable, source: SourceFile, nodeCount: i32) {
     this.program = program
