@@ -64,7 +64,7 @@ stages:
         content: Rerun bench/json-writer, the std-json-* rows and the instructions check against the base, interleaved, and put the table in the PR body; no row may rise — see JSON feed S3
         status: pending
       - id: jf-s3-docs
-        content: Regenerate docs/reference, update docs/guide/using-nish/standard-library.md, and regenerate every std/bytes.ts and std/json.ts LINE:COL pin and expected.panics the edit moves — see JSON feed S3
+        content: Regenerate docs/reference, update docs/guide/using-nish/standard-library.md and copyBytes's doc comment where it still says the copy is one llvm.memmove (S1 changed that), and regenerate every std/bytes.ts and std/json.ts LINE:COL pin and expected.panics the edit moves — see JSON feed S3
         status: pending
   - id: jf-s4-feed-bench
     title: JSON feed S4 — the feed object write as an instructions row
@@ -180,7 +180,15 @@ a bug, not a trade.
 Owns: `src/emit-arrays.ts`, `tests/cases/bytes_copy_small/**`,
 `tests/link/std_bytes_copy_lengths/**`, `tests/nish-cmp.js`,
 `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `tests/differential/**`
-(goldens only), `tests/self/goldens/checked/**` (generated).
+(goldens only), `tests/self/goldens/checked/**` (generated), and every file
+that pins copyBytes's `llvm.memmove`: `tests/cases/*.ll` (the goldens the
+change moves: `panics_slice`, `deny_panics_ranges`, `deny_panics_ranges_shapes`,
+`secret_wipe`, `bytes_set_self`, `bytes_set_overlap` today),
+`tests/link/std_bytes/bytes.ll`, `tests/link/sync_ring_inplace_memmove/**`,
+`tests/run.js`, `docs/LANGUAGE.md` (the copyBytes lowering rule, line ~6680),
+`docs/reference/**` (generated from it), and `docs/security/bytes.md` with
+its row in `docs/security/README.md` (the record says "copyBytes lowers to
+`llvm.memmove`"; S1 states the new lowering and its store bound).
 
 Measure first (`jf-s1-measure`). If copyBytes is inlined and the count
 already reaches LLVM as a constant, LLVM folds the memmove and the cost is
@@ -201,8 +209,13 @@ push. The PR shows the exact IR of every snippet it adds to the tests.
 Owns: `runtime/runtime-bytes.c`, `runtime/nish.h` (only if a declaration
 changes), `tests/runtime-test.c`, `tests/simd/byte-runs.c`,
 `tests/link/std_json_writer_lengths/**`, `tests/runtime-budgets.js`,
-`docs/wp7-runtime.md`, `docs/security/bytes.md` (the record whose scope names
-`runtime/runtime-bytes.c`) and its row in `docs/security/README.md`.
+`docs/wp7-runtime.md`; and, **only after S1 has merged**,
+`docs/security/bytes.md` (the record whose scope names
+`runtime/runtime-bytes.c`) and its row in `docs/security/README.md`. S1 edits
+that record too, so S2 merges after S1: it builds and tests its code in
+parallel, then merges `main` once S1 lands and writes its record section
+last. S2 does not edit `tests/run.js` (S1 owns it); its tests live in the C
+test files and its `tests/link` directory.
 
 The fused pass: while 16 (or, on AVX2, 32) bytes of room remain in `buf`,
 load a block from `src`, store it to `buf + o` before reading the mask, then
