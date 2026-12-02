@@ -52094,13 +52094,15 @@ if (!only || "std_temporal_zoned".includes(only)) {
 
 // The local zone (docs/security/temporal-tz.md, "The local zone"): a program
 // prints nowTimeZoneId and the Now functions' answers under each $TZ form,
-// with TZDIR at std_temporal_zoned's vendored zoneinfo/. A name loads; a
-// path, an offset, a POSIX rule or a `..` id answers the fallback, which the
-// check works out as the program should: the /etc/localtime link's part after
-// its last `/zoneinfo/` where that zone loads, else UTC. `../zoneinfo/...`
-// names a real TZif file, so it loads (and the case fails) without the `..`
-// refusal in tzifPathFor; `+05:30` loads without the offset refusal; and
-// `:Europe/Berlin` falls through without the colon strip.
+// with TZDIR at std_temporal_zoned's vendored zoneinfo/ (or the nested one
+// below, for the path forms). A name loads; a path, an offset, a POSIX rule
+// with a rule part or a `..` id answers the fallback, which the check works
+// out as the program should: the /etc/localtime link's part after its last
+// `/zoneinfo/` where that zone loads, else UTC. `../zoneinfo/...` and
+// `../../up/...` name a real TZif file, so each loads (and its case fails)
+// without the `..` refusal in tzifPathFor; `/abs/...` loads only with both
+// empty-component refusals removed; `+05:30` and `-05:00` load without the
+// offset refusal; and `:Europe/Berlin` falls through without the colon strip.
 if (!only || "std_temporal_now".includes(only)) {
   const dir = path.join(buildDir, "temporal_now")
   fs.rmSync(dir, { recursive: true, force: true })

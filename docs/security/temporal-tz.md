@@ -27,10 +27,12 @@ that `tzifLoad` reads names a file under the zoneinfo directory: the
 `path […]` and `load …` lines of the link case flip when `tzifPathFor`'s
 checks are removed (Properties verified). `$TZ` reaches the loader only
 through the same checks, and a path, a POSIX rule with a rule part or an
-offset in it falls through to the next source ("std_temporal_now: with
-TZ=/abs/America/New_York, …", `TZ=../zoneinfo/America/New_York`,
+offset in it falls through to the next source (`TZ=../zoneinfo/America/New_York`,
 `TZ=../../up/America/New_York`, `TZ=+05:30`, `TZ=-05:00` and
-`TZ=:Europe/Berlin` each fail without their guard). That the
+`TZ=:Europe/Berlin` each fail without their guard; "std_temporal_now: with
+TZ=/abs/America/New_York, …" fails only with both of its guards removed,
+`temporalIsTimeZoneName`'s and `tzifPathFor`'s empty-component refusals,
+since each alone refuses it). That the
 folded lookup lists only directories under the zoneinfo directory, and that
 the `/etc/localtime` link names a zone only past its last `/zoneinfo/`, are
 read from the code (Open findings). Three findings fixed (TZ-1, TZ-3 and TZ-4, Low), one open (TZ-2, Low).
@@ -190,7 +192,8 @@ wall times differ from the IANA zone's by up to 27 seconds. Refusing them
 needs the list of IANA ids, which S6 embeds; until then no check pins either
 answer. Since S3c, `$TZ` reaches them too: `TZ=localtime`,
 `TZ=posix/America/New_York` and `TZ=right/UTC` pass the zone-id checks and
-answer that zone as the local one, as C's `tzset` would load it.
+answer that zone as the local one, as C's `tzset` would load it. That
+is read from the code: no check sets `$TZ` to any of them.
 
 **Untested: zone loading cost (WP64 S3b).** Nothing caches a zone: every
 string or call that names an IANA id opens, reads and parses its TZif file
