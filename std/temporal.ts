@@ -3710,14 +3710,19 @@ const temporalZoneFolded = (id: string): string | null => {
   const env: string | null = getenv("TZDIR")
   const root: string = env === null || env.length === 0 ? "/usr/share/zoneinfo" : env
   const found: string[] = []
-  let start: i32 = 0
   const n: i32 = toI32(id.length)
-  for (let i: i32 = 0; i <= n; i++) {
-    if (i < n && temporalCharAt(id, i) !== 47) {
-      continue
+  let start: i32 = 0
+  while (start <= n) {
+    let end: i32 = toI32(id.indexOf("/", start))
+    if (end < 0 || end > n) {
+      end = n
     }
-    const part: string = id.slice(start, i)
-    start = i + 1
+    // Never true (`indexOf` answers at or after `start`); it bounds `substring`.
+    if (start < 0 || start > end || start > toI32(id.length) || end > toI32(id.length)) {
+      return null
+    }
+    const part: string = id.substring(start, end)
+    start = end + 1
     const dir: string = found.length === 0 ? root : `${root}/${found.join("/")}`
     const entries: string[] | null = readdirSync(dir)
     if (entries === null) {

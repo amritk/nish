@@ -1992,23 +1992,21 @@ function temporalSameFolded(a: string, b: string): boolean -> @nish.temporalSame
 function temporalZoneFolded(id: string): string | null -> @nish.temporalZoneFolded
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
-  escaping: id
-  calls: nish.temporalCharAt nish.temporalSameFolded nish_alloc_struct nish_array_grow nish_getenv nish_panic_overflow nish_panic_slice nish_readdir nish_str_concat nish_str_new
+  calls: nish.temporalSameFolded nish_alloc_struct nish_array_grow nish_getenv nish_panic_overflow nish_readdir nish_str_concat nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=1 stackLocals=1
   local +0:9 env: string | null (const)
   local +1:9 root: string (const)
   local +2:9 found: string[] (const)
-  local +3:7 start: i32 (let)
-  local +4:9 n: i32 (const)
-  local +5:12 i: i32 (let)
-  callee +6:18 temporalCharAt -> @nish.temporalCharAt
-  local +9:11 part: string (const)
-  local +11:11 dir: string (const)
-  local +12:11 entries: string[] | null (const)
-  local +16:9 match: string | null (let)
-  local +17:16 e: string (const)
-  callee +18:29 temporalSameFolded -> @nish.temporalSameFolded
-  local +27:9 out: string (const)
+  local +3:9 n: i32 (const)
+  local +4:7 start: i32 (let)
+  local +6:9 end: i32 (let)
+  local +14:11 part: string (const)
+  local +16:11 dir: string (const)
+  local +17:11 entries: string[] | null (const)
+  local +21:9 match: string | null (let)
+  local +22:16 e: string (const)
+  callee +23:29 temporalSameFolded -> @nish.temporalSameFolded
+  local +32:9 out: string (const)
 function temporalZoneFor(id: string): TemporalZone | null -> @nish.temporalZoneFor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tzifPathFor
