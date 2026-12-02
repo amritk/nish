@@ -913,8 +913,14 @@ export const arenaMain = (
       }
     }
   }
-  // A missing dataset ends the worker, as `readFileSync` does: HttpArena always mounts it.
-  const text: string = readFileSync(path)
+  // A missing dataset ends the worker: HttpArena always mounts it.
+  const read = readFileSync(path)
+  if (read.isErr()) {
+    console.log(`cannot read ${path}: errno ${read.error}`)
+    wipe(key)
+    return 1
+  }
+  const text: string = read.value
   const db = new ArenaDb(h1 >= 0 ? getenv("DATABASE_URL") : null, getenv("DATABASE_MAX_CONN"), workers)
   const h2cSlots: i32 = slots > 0 ? slots : MIN_SLOTS
   // Half of `MAX_SLOTS` at most, so a large `slots` leaves cleartext HTTP/1.1

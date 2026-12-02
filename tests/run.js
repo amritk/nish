@@ -28950,8 +28950,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookJson = path.join(capsDir, "cookbook.json")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const cookbookRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [
@@ -28979,8 +28979,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookSource = path.join(root, "docs", "cookbook", "builtin-capabilities.ts")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const refusedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", path.join(capsDir, "refused") + path.sep, "--deny", "fs.read"]),
@@ -29031,8 +29031,8 @@ if (dealtHere("cliChecks")) {
       shownLock === null ? "no caps_lock_growth capabilities-refusal block in docs/IR_COOKBOOK.md" : shown(lockRefusedRun)
     )
     const grantedDir = path.join(capsDir, "granted") + path.sep
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const grantedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", grantedDir, "--allow", "fs.read", "--deny", "net"]),
@@ -30476,7 +30476,7 @@ if (dealtHere("cliChecks")) {
       const stdin = path.join(runDir, "stdin.ts")
       fs.writeFileSync(
         stdin,
-        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin");\n  console.log(text.length);\n  return 0;\n};\n'
+        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
       )
       const stdinFile = fs.openSync(path.join(root, "examples", "add.ts"), "r")
       const piped = spawnNish(["run", stdin], {
@@ -49893,10 +49893,11 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
     console.log(\`spawn \${spawnSyncTo(["true"], target, "")}\`);
     return 0;
   }
-  if (mode === "append") {
-    appendFileSync(target, "through the link\\n");
-  } else {
-    writeFileSync(target, "through the link\\n");
+  const written =
+    mode === "append" ? appendFileSync(target, "through the link\\n") : writeFileSync(target, "through the link\\n");
+  if (written.isErr()) {
+    console.log(\`\${mode} refused: errno \${written.error}\`);
+    return 1;
   }
   console.log(\`\${mode} went through\`);
   return 0;
@@ -49932,8 +49933,8 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
         { cwd: dir, encoding: "utf8" }
       )
     for (const [mode, refused] of [
-      ["write", "exit 1\nstdout: stderr: nish: cannot write link\n"],
-      ["append", "exit 1\nstdout: stderr: nish: cannot write link\n"],
+      ["write", "exit 1\nstdout: write refused: errno 40\nstderr: "],
+      ["append", "exit 1\nstdout: append refused: errno 40\nstderr: "],
       ["spawn", "exit 0\nstdout: spawn -1\nstderr: "],
     ]) {
       const runs = []

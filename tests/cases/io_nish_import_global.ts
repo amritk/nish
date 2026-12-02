@@ -3,7 +3,9 @@
 // modules have to emit the same IR body, and a lowering that ever depended on
 // which spelling a program used would show up here as a diff.
 export const main = (): number => {
-  writeFileSync("build/test/io_nish_import.txt", "imported\n");
+  if (writeFileSync("build/test/io_nish_import.txt", "imported\n").isErr()) {
+    return 1;
+  }
   write(readFileSync("build/test/io_nish_import.txt"));
   write(`argv: ${process.argv.length > 0}\n`);
   return 0;

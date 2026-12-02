@@ -9,9 +9,15 @@ export const main = (): number => {
   const dir = "build/io_readdir";
   mkdirSync(dir);
   mkdirSync(`${dir}/sub`);
-  writeFileSync(`${dir}/b.txt`, "b");
-  writeFileSync(`${dir}/a.txt`, "a");
-  writeFileSync(`${dir}/.hidden`, "h");
+  if (writeFileSync(`${dir}/b.txt`, "b").isErr()) {
+    return 1;
+  }
+  if (writeFileSync(`${dir}/a.txt`, "a").isErr()) {
+    return 1;
+  }
+  if (writeFileSync(`${dir}/.hidden`, "h").isErr()) {
+    return 1;
+  }
 
   const entries = readdirSync(dir);
   if (entries === null) {

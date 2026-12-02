@@ -2807,7 +2807,8 @@ a `\u` escape `nish/json` decodes) is one unit per byte, and counts its bytes.
 `argv[0]` is the program path, one index earlier than Node),
 `process.platform`, `process.arch`.
 
-**Files and the system.** `readFileSync(path)` (exits 1 on failure),
+**Files and the system.** `readFileSync(path)` (`Result<string, i32>`: the
+contents, or `Err` of the positive errno, `2` missing, `21` a directory),
 `readFileSyncOrNull(path)` (`string | null`), `readFileBytesSync(path)`
 (`u8[] | null`, the bytes as they are on disk), and a file a window at a
 time: `fileOpen(path)` (an `i32` descriptor for a regular file, or a negative
@@ -2818,8 +2819,9 @@ end, short reads allowed so loop; the window panics like `netRead`'s),
 `fileSize(fd)` (an `i64`, which can change between calls), `fileClose(fd)`
 (never call it twice: the number may name another file by then); all four
 `fs.read`, refused on freestanding `wasm32` (NL2718) but not under
-`--profile wasi`; `writeFileSync(path, data)`,
-`appendFileSync(path, data)`, `writeFileBytesSync(path, bytes)` (a `u8[]` as
+`--profile wasi`; `writeFileSync(path, data)` and
+`appendFileSync(path, data)` (`Result<void, i32>`: `Ok()`, or `Err` of the
+positive errno; drop neither, as no `Result` may be dropped), `writeFileBytesSync(path, bytes)` (a `u8[]` as
 it is; `i32`: the length, or a negative errno), `renameSync(from, to)` (`0` or
 a negative errno; atomic on one filesystem, `-18` across two, so write the
 temporary beside the target), `unlinkSync(path)` (`0` or a negative errno; a
@@ -3648,8 +3650,6 @@ its fix, and there are five:
   `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`.
 - **Swap `expect` for `orReturn` or `unwrapOr`**, which hand the error on or
   supply a value instead of stopping.
-- **Swap `readFileSync` for `readFileSyncOrNull`**, which answers `null` where
-  the other exits.
 - **Read the list**: `nish file.ts --allow-panics --emit-panics panics.json`
   writes every site per function, proven or not, and the `"panics"` of
   `--emit-capabilities` the same. Pass `--allow-panics` to get it: a build the

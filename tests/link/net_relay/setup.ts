@@ -36,6 +36,13 @@ const parsed = (argv: string[]): string => {
 };
 
 /** The option checks. */
+/** Writes `text` to `path`, and fails a check when it cannot. */
+const put = (t: Suite, path: string, text: string): void => {
+  if (writeFileSync(path, text).isErr()) {
+    t.ok(`${path} is written`, false);
+  }
+};
+
 const optionChecks = (t: Suite): void => {
   const none: string[] = [];
   t.eqStr("the defaults: port 4433, no bind, /cs, the development secret", parsed(none), "4433  /cs cs-dev-secret    [] false false");
@@ -88,8 +95,8 @@ const identityChecks = (t: Suite, dir: string): void => {
   const cert: string = `${dir}/chain.pem`;
   const keyFile: string = `${dir}/key.pem`;
   // The CA certificate and its own key: a pair that belongs together.
-  writeFileSync(cert, CA_PEM);
-  writeFileSync(keyFile, CA_PKCS8_PEM);
+  put(t, cert, CA_PEM);
+  put(t, keyFile, CA_PKCS8_PEM);
   const source = relaySourceFrom(cert, keyFile);
   const loaded = new RelayIdentity();
   const pem: Secret<u8[]> | null = relayLoadPem(source, loaded);
@@ -107,7 +114,7 @@ const identityChecks = (t: Suite, dir: string): void => {
   }
 
   // The moment in the middle of a renewal: a chain created and not yet filled.
-  writeFileSync(cert, "");
+  put(t, cert, "");
   const half = new RelayIdentity();
   const halfKey: Secret<u8[]> | null = relayRenew(watch, half);
   t.ok("a chain still being written is an error rather than an empty identity", halfKey === null && half.error === `${cert} holds no certificate; it is empty or still being written`);
@@ -117,7 +124,7 @@ const identityChecks = (t: Suite, dir: string): void => {
   t.ok("and it is not marked seen, so the next poll looks again", watch.changed());
 
   // A certificate the key does not belong to: an operator who copied one file before the other.
-  writeFileSync(cert, LEAF_PEM);
+  put(t, cert, LEAF_PEM);
   const crossed = new RelayIdentity();
   const crossedKey: Secret<u8[]> | null = relayRenew(watch, crossed);
   t.ok(
@@ -128,7 +135,7 @@ const identityChecks = (t: Suite, dir: string): void => {
     wipe(crossedKey);
   }
 
-  writeFileSync(cert, `${CA_PEM}${LEAF_PEM}`);
+  put(t, cert, `${CA_PEM}${LEAF_PEM}`);
   const renewed = new RelayIdentity();
   const next: Secret<u8[]> | null = relayRenew(watch, renewed);
   t.ok("the finished pair is the renewal: a chain of two", next !== null && toI32(renewed.chain.length) === n32(2) && !watch.changed());
@@ -136,7 +143,7 @@ const identityChecks = (t: Suite, dir: string): void => {
     wipe(next);
   }
 
-  writeFileSync(keyFile, "not a key");
+  put(t, keyFile, "not a key");
   const badKey = new RelayIdentity();
   const bad: Secret<u8[]> | null = relayRenew(watch, badKey);
   t.ok("a key file with no P-256 key is an error", bad === null && badKey.error === `could not load ${cert} and ${keyFile}: ${keyFile} holds no P-256 private key`);
@@ -145,8 +152,8 @@ const identityChecks = (t: Suite, dir: string): void => {
   }
 
   // At start-up a crossed pair is refused the same way, with nothing to fall back to.
-  writeFileSync(cert, LEAF_PEM);
-  writeFileSync(keyFile, CA_PKCS8_PEM);
+  put(t, cert, LEAF_PEM);
+  put(t, keyFile, CA_PKCS8_PEM);
   const atStart = new RelayIdentity();
   const startKey: Secret<u8[]> | null = relayLoadPem(source, atStart);
   t.ok("at start-up a key that is not the certificate's is refused", startKey === null && atStart.error.endsWith("the key is not the one the certificate names"));

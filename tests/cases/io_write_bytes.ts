@@ -16,7 +16,9 @@ export const main = (): number => {
   const sent = writeBytes(bytes, 0, 256);
   const text = String.fromBytes(bytes, 0, 256);
   write(text);
-  writeFileSync("build/test/io_write_bytes_string.bin", text);
+  if (writeFileSync("build/test/io_write_bytes_string.bin", text).isErr()) {
+    return 1;
+  }
   const filed = writeFileBytesSync("build/test/io_write_bytes_array.bin", bytes);
   return sent === 256 && filed === 256 ? 0 : 1;
 };

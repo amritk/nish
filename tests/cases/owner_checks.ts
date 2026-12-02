@@ -16,7 +16,9 @@ export const main = (): i32 => {
   mkdirSync("build");
   mkdirSync("build/test");
   const file = "build/test/owner_checks.txt";
-  writeFileSync(file, "x");
+  if (writeFileSync(file, "x").isErr()) {
+    return 1;
+  }
   const me = geteuid();
   console.log(me >= toI64(0));
   const om = lstatOwnerModeSync(file);

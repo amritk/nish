@@ -802,7 +802,7 @@ export const checkArrayMethod = (
  * or a record element is a pointer or a struct, where a byte copy would share
  * or tear what the language says is copied whole.
  *
- * Both are statements, as `writeFileSync` is: `set` answers `undefined` in
+ * Both are statements: `set` answers `undefined` in
  * JavaScript, and `fill` answers its receiver, which a program already holds,
  * so refusing the value keeps the two readings identical at no cost.
  */

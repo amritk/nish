@@ -7,7 +7,9 @@ import { argv } from "nish:process";
 import { write } from "nish:io";
 
 export const main = (): number => {
-  writeFileSync("build/test/io_nish_import.txt", "imported\n");
+  if (writeFileSync("build/test/io_nish_import.txt", "imported\n").isErr()) {
+    return 1;
+  }
   write(readFileSync("build/test/io_nish_import.txt"));
   write(`argv: ${argv.length > 0}\n`);
   return 0;

@@ -106,6 +106,19 @@ if (pid > 0) {
 It is `process.spawn` in the capability report too. See
 [Children and the machine](../../reference/language/builtins.md#children-and-the-machine-spawn-kill-waitpid-availableparallelism-totalmemory).
 
+`readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`: the
+contents (or `Ok()` for a write), or `Err` of the positive errno, such as `2`
+for a missing path or `13` for one you may not read. A program may not drop
+it; it handles the failure or passes it on:
+
+<!-- nish:ok -->
+```ts
+const load = (path: string): Result<string, i32> => {
+  const text = readFileSync(path).orReturn()
+  return Ok(text.trim())
+}
+```
+
 `nish:fs` is where a program replaces a file in one step: write the new
 contents beside the target, then `renameSync` the temporary over it, so a
 reader sees the old file or the new one and never half of either.
