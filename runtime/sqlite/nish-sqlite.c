@@ -1629,8 +1629,24 @@ int32_t nishsqlite_cursor_column_into(int32_t h, int32_t c, uint8_t *buf, uint64
   NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_column_into(cur, c, buf, n, at));
 }
 
+/* `rowid` keeps its read inline in a speed build, as it was before
+ * `step_rowid` became the read's second caller and clang outlined it: the
+ * extra call measured about 2% on the bench's feed-cursor-walk. A size
+ * build (wasm32, -Oz) keeps the one copy. */
+#if defined(__clang__) && !defined(__OPTIMIZE_SIZE__)
+#define NISH_INLINE_CALL [[clang::always_inline]]
+#else
+#define NISH_INLINE_CALL
+#endif
+
 int64_t nishsqlite_cursor_rowid(int32_t h) {
-  NISH_SQLITE_CURSOR(int64_t, unlocked_cursor_rowid(cur));
+  nishsqlite_cursor *cur = cursor_of(h);
+  sqlite3_mutex *mx = cur ? cur->mutex : NULL;
+  sqlite3_mutex_enter(mx);
+  int64_t r;
+  NISH_INLINE_CALL r = unlocked_cursor_rowid(cur);
+  sqlite3_mutex_leave(mx);
+  return r;
 }
 
 int64_t nishsqlite_cursor_next_rowid(int32_t h) {

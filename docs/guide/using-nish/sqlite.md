@@ -445,7 +445,8 @@ const ids = (db: Database): Result<void, i32> => {
     return Err(opened.error.extendedCode);
   }
   const cur = opened.value;
-  if (cur.seekRowid(8).orReturn()) {
+  const at: i64 = 8;
+  if (cur.seekRowid(at).orReturn()) {
     const id = cur.nextRowid();
     if (id.isOk()) {
       console.log(`after 8: ${id.value}`);

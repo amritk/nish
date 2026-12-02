@@ -1086,8 +1086,14 @@ export const SQLITE_BUILD_DEFINES = [
  * is the default one behind a handle of the adapter's own, called through the methods
  * `SQLITE_CONFIG_GETPCACHE2` hands out, rather than pcache1's functions with `iMaxKey`
  * written back: the nine pass-through methods and the handle's create and destroy (271).
+ * Measured **11,286 bytes** on 2026-12-02 (565,525 for the unit), 11,144 on `main`
+ * before it, with `Cursor.nextRowid` and `previousRowid`: the step and the rowid read in
+ * one call, `nishsqlite_cursor_next_rowid` and `_previous_rowid` 25 each, `step_rowid`
+ * 47 and `nishsqlite_cursor_step_status` 24; with the step and the rowid read each called
+ * from two exports, clang keeps them out of line at -Oz (`nishsqlite_cursor_next` and
+ * `_previous` 73 to 12 + 68 each, `nishsqlite_cursor_rowid` 340 to 12 + 335, +21 in all).
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 11264
+const RUNTIME_SQLITE_TEXT_BUDGET = 11520
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
