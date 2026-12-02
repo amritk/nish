@@ -20,6 +20,9 @@ stages:
       - id: ou-measure
         content: Measure bench/sqlite's SQL modes (main.ts and twin.c) with and without the opt-in, interleaved, at least 5 runs each, plus the cachegrind gate; report the contest route only as a second data point if available — see Measurement
         status: done
+      - id: ou-cursor
+        content: Make nish-sqlite.c's cursor encoding check (main_is_utf8) read the file's BTREE_TEXT_ENCODING header with sqlite3BtreeGetMeta instead of PRAGMA main.encoding, which the opt-in compiles out, so cursors work under the opt-in; pin it with a byte-for-byte cursor walk in both builds and the default build's refusal of a UTF-16 file — see The cursor's encoding check
+        status: done
 ---
 
 # SQLITE_OMIT_UTF16 as a documented, tested opt-in
@@ -30,7 +33,9 @@ Owns: `scripts/build.sh` (comment only), `tests/run.js`,
 `docs/guide/using-nish/cli.md`, `docs/security/sqlite.md`,
 `bench/sqlite/run.mjs` (a knob to pass extra SQLite defines to both sides, if
 the measurement needs one), `examples/break-web/help.ts`, `docs/site/break/**`,
-`.claude/plans/sqlite-omit-utf16.plan.md`.
+`.claude/plans/sqlite-omit-utf16.plan.md`, `runtime/sqlite/nish-sqlite.c`
+(the cursor's encoding check only, with `tests/runtime-budgets.js` and
+`docs/wp7-runtime.md` if its `.text` grows).
 
 **The audit.** `std/sqlite.ts` declares only `nishsqlite_*` adapters plus
 `sqlite3_errstr` and `sqlite3_libversion_number`; `runtime/sqlite/nish-sqlite.c`

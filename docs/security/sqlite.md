@@ -478,7 +478,7 @@ kept) and in a write transaction (none is kept). That
 check fails when the cursor's encoding check asks `PRAGMA main.encoding`,
 which the opt-in compiles out. It saves 3,344 bytes of `.text` (0.3%) in
 `tests/link/std_sqlite` linked under `speed` and 2,192 (0.4%) under `size`.
-It costs time on `insert`. Over five interleaved runs of
+It can cost time on `insert`. Over five interleaved runs of
 `node bench/sqlite/run.mjs --no-rust --only lookup,feed,insert,insert-txn`
 for each build (the opt-in with `NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16`),
 the median of the five per-run medians, default against opt-in, in ns per call:
