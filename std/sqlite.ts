@@ -287,10 +287,10 @@ const messageFor = (code: i32, connection: string | null): string => {
   return connection
 }
 
-/** -2^53, the widest `i64` literal, which `NO_ROWID` shifts to -2^63. */
+/** -2^53, the widest `i64` literal, which `NO_ROWID` scales to -2^63. */
 const NO_ROWID_LO: i64 = -9007199254740992
 /** The least `i64`, -2^63: the adapter's answer to a step that found no row. */
-const NO_ROWID: i64 = NO_ROWID_LO << 10
+const NO_ROWID: i64 = NO_ROWID_LO * 1024
 
 /**
  * A `nextRowid` or `previousRowid` step's answer: the rowid, or the

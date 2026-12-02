@@ -19,10 +19,10 @@ import {
   openDatabase,
 } from "nish/sqlite";
 
-/** -2^53, the widest `i64` literal; `<< 10` makes it -2^63. */
+/** -2^53, the widest `i64` literal; `* 1024` makes it -2^63. */
 const MIN_LO: i64 = -9007199254740992;
 /** The least `i64`, a rowid the table holds. */
-const MIN_ROWID: i64 = MIN_LO << 10;
+const MIN_ROWID: i64 = MIN_LO * 1024;
 
 /** `r` is `Err(code)`. */
 const rowidErr = (r: Result<i64, i32>, code: i32): boolean => r.isErr() && r.error === code;
@@ -48,7 +48,7 @@ const scalar = (db: Database, sql: string): i64 => {
   const s = q.value;
   const row = s.step();
   const v = row.isOk() && row.value ? s.columnI64(0) : toI64(-1);
-  s.finalize();
+  if (s.finalize().isErr()) return toI64(-1);
   return v;
 };
 
@@ -100,7 +100,6 @@ const walk = (t: Suite, label: string, a: Cursor, b: Cursor, forward: boolean, s
     if (rb.value === MIN_ROWID) sawMin[0] = true;
     rows = rows + 1;
   }
-  return -1;
 };
 
 export const main = (): i32 => {
@@ -143,7 +142,7 @@ export const main = (): i32 => {
   if (fresh.isOk()) {
     t.ok("nextRowid with no row is MISUSE", rowidErr(fresh.value.nextRowid(), SQLITE_MISUSE));
     t.ok("previousRowid with no row is MISUSE", rowidErr(fresh.value.previousRowid(), SQLITE_MISUSE));
-    fresh.value.close();
+    t.ok("close the fresh cursor", fresh.value.close().isOk());
   }
 
   const sawMin: boolean[] = [false];
