@@ -336,12 +336,13 @@ Tests:
   `tests/runtime/sqlite-rowid-test.c`, built in one unit with the adapter
   under `THREADSAFE=2` and `NISH_THREADS`. It walks three indexes whose rowids
   take every integer serial type at both ends of each width, with records of
-  4 to 11 bytes, a header-length varint of two bytes and keys on overflow
+  3 to 11 bytes, a header-length varint of two bytes and keys on overflow
   pages, and checks each rowid, read twice, against SQL's `ORDER BY`; it walks
   each index again by `nextRowid`, whose read is the same in-place one. Then,
   while the cache holds the cursor it asks about, a closed cursor, a forged
   handle (the cached slot with the generation one above or below, the index
-  bits alone, 0, -1, the negated handle, `INT32_MIN` and the top generation),
+  bits alone, 0, -1, the negated handle, `INT32_MIN`, the cached generation
+  with the top index, and the top generation, 0x7fff, with the cached index),
   the cursor on another thread, the cursor inside its own lend
   (`nishsqlite_cursor_lend`, `withRecord`'s callback, which hides the tables)
   and the cursor after `endRead` each answer `SQLITE_MISUSE` from `next`,
@@ -352,7 +353,7 @@ Tests:
   without `NISH_TLS` 20. The in-place read taken for a record on overflow pages exits
   11, for a two-byte header length 12, and for serial types 7 to 9, with its
   width off by one or with no sign extension 10. Its three bounds on a corrupt
-  record are untested (below).
+  record are untested (SQL-3 under [Findings](#findings)).
 - `tests/link/std_sqlite_cursor_count`: `countRange` checked against
   `SELECT count(*)` for every key of each span, ascending, `DESC`, on a
   two-column index and under NUMERIC affinity, with NULL, REAL and TEXT
@@ -503,6 +504,7 @@ a program reports the same grants on either one.
 | ID | Severity | Where | Finding | Status |
 | --- | --- | --- | --- | --- |
 | SQL-1 | Low | `runtime/sqlite/nish-sqlite.c` (`slot_give`) | A freed slot's 15-bit generation wrapped back to 1, so after 32,767 reuses of one slot a stale handle named the live object then in it: a statement or connection the holder never opened. | **Fixed.** A slot whose generation reaches 32,767 is retired, never handed out again. |
+| SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | The in-place index-rowid read's three bounds on a corrupt record are read from the code only, and no check fails without any of them. The header length is at most the record's (`a[0] <= sz`): without it the type byte is read up to 123 bytes past a 3-byte record's end. The record holds the header and the rowid's bytes (`sz >= a[0] + sqlite3SmallTypeSizes[t]`): without it a corrupt record answers a silently wrong rowid: bytes of its header or key, or 0 when the record is shorter than 8 bytes and than the rowid's width. The 8-byte load is taken only for a record of at least 8 bytes: without it the load starts up to 5 bytes before the record, on its page. The in-place read is taken only for a record all on its page (`amt >= sz`), so each of those reads lands on the page or just past it, in the slack the page cache allocates after each page, and AddressSanitizer reports nothing in the corrupt-record walk (`corrupt-record.c`): that silence rests on the slack, not on the bounds. `tests/runtime/sqlite-rowid-test.c` reads valid records only. | **Open.** A check needs corrupt index cells read against SQL: a header length past the record, and a record shorter than its rowid's type says, the second answering a wrong rowid with no bound. |
 | SQL-2 | Low | `std/sqlite.ts` (`columnText`) | `sqlite3_column_text` answers NULL both for SQL `NULL` and when converting the value to text runs out of memory, and `columnText` reads either as `null`. A program can take a value it failed to read for an empty column. `columnInto` tells the two apart and answers `SQLITE_NOMEM`. | **Open.** Telling them apart in `columnText` needs a `Result` answer, a change to the API. |
 
 ## Trust model

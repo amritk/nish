@@ -256,7 +256,9 @@ anything other than a plain read runs:
 
 Since every route that ends the read invalidates as it does so, a cursor whose
 slot is live is inside its read. A cursor call therefore checks one thing: that
-its handle names a live slot (`slot_of`, an index and a generation compare). It
+its handle names a live slot (`cursor_of`: one compare with the handle the
+thread found last, and on a miss `slot_of`, an index and a generation compare;
+[the hot path](#the-hot-path)). It
 reads no transaction state. A handle carried to another thread under
 `--threads` indexes that thread's own table: it names that thread's cursor of
 the same index and generation if there is one (a thread's first cursor has the
@@ -648,7 +650,7 @@ header longer than the record) takes the old path: `record_of`,
 `getVarint32` and `serial_int`. `nextRowid` and `previousRowid` read through
 the same function (`step_rowid` calls `unlocked_cursor_rowid`), so an index
 walk by either takes the in-place read too. The answer is the same either way;
-`tests/runtime/sqlite-rowid-test.c` walks an index of each kind (records of 4
+`tests/runtime/sqlite-rowid-test.c` walks an index of each kind (records of 3
 to 11 bytes, a 130-column header, keys on overflow pages) at every integer
 width, by `next` and `rowid` and again by `nextRowid`, and checks every rowid
 against SQL's.

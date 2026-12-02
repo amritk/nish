@@ -733,10 +733,11 @@ static void cursor_free(nishsqlite_cursor *cur) {
  * cursor makes one compare and one load before its work. A handle's
  * generation is never reused (`slot_give`), so the pair stays true until its
  * slot is given back, and every place that gives a cursor slot back clears
- * it first (`cursor_forget`), as does a lend, which hides the slots. It holds only the adapter's own handle and
- * object, never a row or a position: a read's end frees its cursors and so
- * clears it. It is the thread's own, like the tables, so a handle from
- * another thread still names nothing here. While it holds no cursor the
+ * it first (`cursor_forget`), as does a lend, which hides the slots. It
+ * holds only the adapter's own handle and object, never a row or a
+ * position: a read's end frees its cursors and so clears it. It is the
+ * thread's own, like the tables, so a handle from another thread still
+ * names nothing here. While it holds no cursor the
  * handle is 0, which no live cursor has and whose cursor is NULL, so the
  * compare alone refuses 0. */
 static NISH_TLS int32_t nishsqlite_last_h;

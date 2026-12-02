@@ -8,19 +8,20 @@
  * Rowids: every width an integer serial type has (1, 2, 3, 4, 6 and 8 bytes),
  * at both ends of each width and one past them, their negatives, 0 and 1
  * (serial types 8 and 9). Each goes into three indexes: one whose key is NULL,
- * so its records are 4 to 11 bytes and the short ones have their rowid's bytes
+ * so its records are 3 to 11 bytes and the short ones have their rowid's bytes
  * gathered; one of 130 columns, whose record header is past 127 bytes and so
- * its length is a two-byte varint; and one whose key is 5000 bytes, so its records leave their
- * page. A walk of each index, by `next` and `rowid` and again by `nextRowid`,
+ * its length is a two-byte varint; and one whose key is 5000 bytes, so its
+ * records leave their page. A walk of each index, by `next` and `rowid` and again by `nextRowid`,
  * must answer, entry by entry, the rowids SQL's `ORDER BY` over the same key
  * answers.
  *
  * Handles: a cursor call answers SQLITE_MISUSE for a cursor closed while it is
  * the cached one, after its read ends while cached, from another thread while
  * cached on this one, while it is lent (`nishsqlite_cursor_lend`, which
- * hides the tables) after being cached, for a handle with the cached cursor's slot and another
- * generation, and for 0, negative and out-of-range handles; a cursor that
- * takes a closed one's slot is answered as itself.
+ * hides the tables) after being cached, for a handle with the cached
+ * cursor's slot and another generation (the top one, 0x7fff, among them),
+ * and for 0, negative and out-of-range handles; a cursor that takes a closed
+ * one's slot is answered as itself.
  *
  * Build with -DSQLITE_THREADSAFE=2 -DNISH_THREADS=1 (tests/run.js does). Exit
  * 0 with the count of rowids compared on stdout; any other exit names the step
@@ -144,7 +145,7 @@ int main(int argc, char **argv) {
   if (!fill(db, "o", "printf('%%05000d', %1$lld)")) return 7;
   char wide[1024], *q = wide;
   /* 2 to 4, serial type 1 each, so a header length misread as its first
-   * byte (0x85) lands on a type the in-place read takes, and answers a byte
+   * byte (0x81) lands on a type the in-place read takes, and answers a byte
    * of the key. */
   for (int i = 0; i < 130; i++) q += sprintf(q, "%s%d", i ? ", " : "", i % 3 + 2);
   if (!fill(db, "w", wide)) return 8;
@@ -174,8 +175,15 @@ int main(int argc, char **argv) {
 
   /* The cached cursor's slot with another generation, either side, and
    * handles that name no slot: none is answered, and none displaces it. */
-  int32_t forged[] = {d + (1 << 16), d - (1 << 16), d & NISH_SQLITE_INDEX, 0, -1, -d, INT32_MIN,
-                      (d & ~NISH_SQLITE_INDEX) | NISH_SQLITE_INDEX};
+  int32_t forged[] = {d + (1 << 16),
+                      d - (1 << 16),
+                      d & NISH_SQLITE_INDEX,
+                      0,
+                      -1,
+                      -d,
+                      INT32_MIN,
+                      (d & ~NISH_SQLITE_INDEX) | NISH_SQLITE_INDEX,
+                      (0x7fff << 16) | (d & NISH_SQLITE_INDEX)};
   for (int i = 0; i < (int)(sizeof forged / sizeof forged[0]); i++) {
     if (nishsqlite_last_h != d) return 16;
     if (nishsqlite_cursor_next(forged[i]) != MISUSE || nishsqlite_cursor_rowid(forged[i]) != 0 ||
