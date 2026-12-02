@@ -684,6 +684,18 @@ The file's contents replaced by `data`, created at 0644 when missing.
 
 </scalar-card>
 
+<scalar-card title="Failure" icon="phosphor/regular/cube" href="#failure">
+
+An error with a code from `C` (a string enum, or `string`), a message, the error it wraps and the call site that built it.
+
+</scalar-card>
+
+<scalar-card title="Failure​Field" icon="phosphor/regular/cube" href="#failurefield">
+
+One key and value a `Failure` carries beside its message.
+
+</scalar-card>
+
 <scalar-card title="Array" icon="phosphor/regular/cube" href="#array">
 
 An array.
@@ -4872,6 +4884,51 @@ the byte count, or a negative errno: -22 for a mode outside
 
 </scalar-field>
 
+## Classes
+
+### Failure
+
+An error with a code from `C` (a string enum, or `string`), a message, the
+error it wraps and the call site that built it. It implements `Error`, so it
+widens to one with no copy. Every field is `readonly`: a change is a new
+head. `new Failure(...)` is refused; build one with `Failure.internal`,
+`Failure.public` or `Failure.from`.
+
+```ts
+class Failure<C = FailureCode>
+```
+
+| Member | |
+| --- | --- |
+| `readonly cause: Error \| null` | The error this one wraps, or `null` for the first link of a chain. |
+| `readonly code: C` | The failure's code. |
+| `readonly context: readonly FailureField[]` | The keys and values carried beside the message; empty when built. |
+| `readonly location: string` | The call site that built it, `file:line:col`, a constant string. |
+| `readonly message: string` | What went wrong, in words. |
+| `readonly name: string` | `"Failure"`, the class's tag. |
+| `readonly public: boolean` | Whether `code` and `message` may be shown to a caller outside the program. |
+| `readonly time: f64` | Unix milliseconds, meaningful only where `timed` is `true`. |
+| `readonly timed: boolean` | Whether `time` holds a time; `false` when built. |
+| `wrap<D>(code: D, message: string): Failure<D>` | A new head over this failure, whose message stays inside the program. Capability: none. |
+| `wrapPublic<D>(code: D, message: string): Failure<D>` | A new head over this failure, whose code and message a caller may be shown. Capability: none. |
+| `static from<C>(cause: Error \| string, code: C, message: string): Failure<C>` | A failure that wraps `cause`. A string or a string enum cause becomes a `new Error` link whose message is its text. Capability: none. |
+| `static internal<C>(code: C, message: string): Failure<C>` | A failure whose message stays inside the program. Capability: none. |
+| `static public<C>(code: C, message: string): Failure<C>` | A failure whose code and message a caller may be shown. Capability: none. |
+
+### FailureField
+
+One key and value a `Failure` carries beside its message.
+
+```ts
+class FailureField
+```
+
+| Member | |
+| --- | --- |
+| `new FailureField(key: string, value: string)` | A field. Capability: none. |
+| `readonly key: string` | The field's name. |
+| `readonly value: string` | The field's text. |
+
 ## Interfaces
 
 ### Array
@@ -5219,6 +5276,8 @@ interface ResultMethods<T, E>
 
 | Member | |
 | --- | --- |
+| `context<C>(code: C, message: string): Result<T, Failure<C>>` | The same `Result` on its success arm, and on its failure arm a new `Failure` with `code` and `message` whose cause is the error: the original is kept, not replaced. `E` is `Error`, a class that implements it, a `Failure`, a `string` or a string enum; a string or an enum error becomes a `new Error` link whose message is its text. Capability: none. |
+| `context(message: string): Result<T, Failure<FailureCode>>` | `context(FailureCode.Internal, message)`: the new head's code is `FailureCode.Internal`. Capability: none. |
 | `expect(message: string): T` | The success payload, or `message` on stderr and exit 1: the failure arm ends the program, the same ending `panic` has. Capability: none. |
 | `isErr(): this is ResultErr<E> & ResultMethods<T, E>` | True when this is the failure arm; narrows `r` the other way. Capability: none. |
 | `isOk(): this is ResultOk<T> & ResultMethods<T, E>` | True when this is the success arm; narrows `r` where it is a condition. Capability: none. |

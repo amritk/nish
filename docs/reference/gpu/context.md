@@ -10,6 +10,7 @@ import {
   GPU_ERROR_USAGE,
   GPU_ERROR_VALIDATION,
   GPU_FORMAT_RGBA8,
+  GPU_FORMAT_RGBA8_SRGB,
   GpuContext,
   GpuError,
   openGpu,
@@ -213,6 +214,14 @@ A GPU error's kind: the device refused a call it was given.
 `GPU_FORMAT_RGBA8: i32`
 
 The WGPUTextureFormat an offscreen target draws in: RGBA8Unorm.
+
+</scalar-card>
+
+<scalar-card title="0x17" icon="phosphor/regular/hash">
+
+`GPU_FORMAT_RGBA8_SRGB: i32`
+
+The WGPUTextureFormat of a texture whose bytes are sRGB: RGBA8UnormSrgb. A shader reads and writes it in linear light.
 
 </scalar-card>
 

@@ -54,10 +54,12 @@ const RENDER_ATTACHMENT = 0x10;
 /** WGPUTextureFormat values the page names, both ways. */
 const FORMATS = new Map([
   [0x16, "rgba8unorm"],
+  [0x17, "rgba8unorm-srgb"],
   [0x1b, "bgra8unorm"],
 ]);
 const FORMAT_CODES = new Map([
   ["rgba8unorm", 0x16],
+  ["rgba8unorm-srgb", 0x17],
   ["bgra8unorm", 0x1b],
 ]);
 /** GPU_VERTEX_* to a vertex format. */
@@ -534,16 +536,19 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       );
       return texture === null ? 0 : tables.textures.add({ texture, width, height });
     },
-    gpuOffscreenCreate: (d, width, height) => {
+    gpuOffscreenCreate: (d, width, height, format) => {
       const dev = opt(tables.devices, d);
-      if (dev === null || width === 0 || height === 0) {
+      // Only the two formats a render texture takes: the surface's bgra8unorm
+      // is the canvas's, never a texture the module draws into.
+      const named = format === 0x16 || format === 0x17 ? FORMATS.get(format) : undefined;
+      if (dev === null || width === 0 || height === 0 || named === undefined) {
         return 0;
       }
       const texture = attempt(() =>
         dev.createTexture({
           size: [width, height],
-          format: "rgba8unorm",
-          usage: RENDER_ATTACHMENT | TEXTURE_COPY_SRC,
+          format: named,
+          usage: RENDER_ATTACHMENT | TEXTURE_COPY_SRC | TEXTURE_BINDING,
         })
       );
       return texture === null ? 0 : tables.textures.add({ texture, width, height });
@@ -618,7 +623,7 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       const made = attempt(() => dev.createCommandEncoder());
       return made === null ? 0 : tables.encoders.add({ encoder: made, device: dev });
     },
-    gpuPassBegin: (e, s, o, r, g, b, a) => {
+    gpuPassBegin: (e, s, o, load, r, g, b, a) => {
       const enc = opt(tables.encoders, e);
       if (enc === null) {
         return 0;
@@ -636,7 +641,9 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
       }
       const pass = attempt(() =>
         enc.encoder.beginRenderPass({
-          colorAttachments: [{ view, clearValue: { r, g, b, a }, loadOp: "clear", storeOp: "store" }],
+          colorAttachments: [
+            { view, clearValue: { r, g, b, a }, loadOp: load === 1 ? "load" : "clear", storeOp: "store" },
+          ],
         })
       );
       return handleOf(tables.passes, pass);

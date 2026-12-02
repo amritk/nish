@@ -138,12 +138,39 @@ export class App {
   fakeFrameMs: f64
   /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
   pixels: u8[]
+  /** The lowest scale dynamic resolution draws at natively: 0.5 by default. The page ignores it. */
+  minScale: f64
+  /** The highest scale dynamic resolution draws at natively: 1 by default. The page ignores it. */
+  maxScale: f64
+  /** The scale the last frame was drawn at: always 1 in the browser. */
+  scale: f64
+  /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
+  refreshHz: f64
   /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
   draw: GfxFrameHook
   /** Called `stepsPerSecond` times a second, or never when null. */
   step: GfxHook | null
   /** Called once a frame before `draw`, with the frame's time in seconds, or never when null. */
   update: GfxFrameHook | null
+  /**
+   * Called once, after the GPU opens and before the first frame, or never
+   * when null: where a game declares its pass targets and shaders
+   * (`gfxTarget`, `gfxShader` in `nish/gfx/pass`).
+   */
+  setup: GfxHook | null
+  /**
+   * Called once a frame after `draw`, with the step fraction, or never when
+   * null: it records the game's own passes into the scene, which the sprite
+   * batch is then drawn over.
+   */
+  scene: GfxFrameHook | null
+  /**
+   * Called once a frame after the sprite batch is drawn into the scene, with
+   * the step fraction, or never when null: it records the post passes that
+   * read the scene and names the target the window shows with
+   * `gfxPassPresent`.
+   */
+  post: GfxFrameHook | null
   /** The most steps one frame runs: 8 by default. */
   maxStepsPerFrame: i32
   /** The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. */
@@ -162,6 +189,10 @@ export class App {
   stepsRun: i32
   /** The turns that drew nothing and waited, under `GFX_RUN_WAIT_EVENTS`. */
   waits: i32
+  /** The times dynamic resolution remade its target for a new window size: always 0 in the browser. */
+  sceneResizes: i32
+  /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
+  presentMode: i32
   /** Whether the window fills its display. */
   fullscreen: boolean
   /** Whether a frame waits for the display's refresh: true by default. */
@@ -174,18 +205,6 @@ export class App {
    * the canvas's size, and `scale` stays 1.
    */
   dynamicResolution: boolean
-  /** The lowest scale dynamic resolution draws at natively: 0.5 by default. The page ignores it. */
-  minScale: f64
-  /** The highest scale dynamic resolution draws at natively: 1 by default. The page ignores it. */
-  maxScale: f64
-  /** The scale the last frame was drawn at: always 1 in the browser. */
-  scale: f64
-  /** The times dynamic resolution remade its target for a new window size: always 0 in the browser. */
-  sceneResizes: i32
-  /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
-  presentMode: i32
-  /** The display's refresh rate, which dynamic resolution budgets against: 0 here, where the page reports none. */
-  refreshHz: f64
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -220,6 +239,9 @@ export class App {
     this.presentMode = 0
     this.refreshHz = 0.0
     this.adapter = ""
+    this.setup = null
+    this.scene = null
+    this.post = null
   }
 }
 

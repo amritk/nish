@@ -1,0 +1,1 @@
+main.ts:4:13: error: `new Error` takes a message and, optionally, `{ cause }`: write `new Error(message)` or `new Error(message, { cause: e })`

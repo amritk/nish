@@ -445,15 +445,22 @@ export function gpuTextureCreate(device: GpuHostDevice, width: u32, height: u32)
 }
 
 /**
- * Creates an RGBA8 texture a pass draws into.
+ * Creates a texture a pass draws into and a later pass samples.
  *
  * @param device the device
  * @param width the width in pixels; 0 asks for none, as a windowed target does
  * @param height the height in pixels
- * @returns the texture, or 0 when `width` is 0 or the device threw
+ * @param format `GPU_FORMAT_RGBA8` or `GPU_FORMAT_RGBA8_SRGB`
+ * @returns the texture, or 0 when `width` is 0, `format` is another, or the
+ * device threw
  */
-export function gpuOffscreenCreate(device: GpuHostDevice, width: u32, height: u32): GpuHostTexture {
-  return unbound(device, width, height)
+export function gpuOffscreenCreate(
+  device: GpuHostDevice,
+  width: u32,
+  height: u32,
+  format: u32
+): GpuHostTexture {
+  return unbound(device, width, height, format)
 }
 
 /**
@@ -595,12 +602,14 @@ export function gpuEncoderCreate(device: GpuHostDevice): GpuHostEncoder {
 }
 
 /**
- * Begins a pass that clears to (r, g, b, a) and draws into the surface's
- * current texture, or, when `surface` is 0, into `offscreen`.
+ * Begins a pass that clears to (r, g, b, a), or keeps what it holds, and
+ * draws into the surface's current texture, or, when `surface` is 0, into
+ * `offscreen`.
  *
  * @param encoder the encoder it records into
  * @param surface the canvas's context, or 0
  * @param offscreen the offscreen texture, or 0
+ * @param load 1 keeps what the target held, any other value clears it
  * @param r the clear colour's red
  * @param g the clear colour's green
  * @param b the clear colour's blue
@@ -611,12 +620,13 @@ export function gpuPassBegin(
   encoder: GpuHostEncoder,
   surface: GpuHostSurface,
   offscreen: GpuHostTexture,
+  load: i32,
   r: f64,
   g: f64,
   b: f64,
   a: f64
 ): GpuHostPass {
-  return unbound(encoder, surface, offscreen, r, g, b, a)
+  return unbound(encoder, surface, offscreen, load, r, g, b, a)
 }
 
 /**

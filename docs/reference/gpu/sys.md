@@ -35,6 +35,7 @@ import {
   NISHGFX_FILTER_LINEAR,
   NISHGFX_FILTER_NEAREST,
   NISHGFX_PADS,
+  NISHGFX_PASS_UNIFORM_BYTES,
   NISHGFX_READ_ALIGN,
   NISHGFX_READ_FAILED,
   NISHGFX_READ_NOT_COPY_SRC,
@@ -72,6 +73,7 @@ import {
   nishgfx_bind_group_desc_new,
   nishgfx_bind_group_new,
   nishgfx_bind_group_new_compute,
+  nishgfx_bind_group_new_pass,
   nishgfx_bind_group_offscreen,
   nishgfx_bind_group_release,
   nishgfx_bind_group_sampler,
@@ -113,13 +115,16 @@ import {
   nishgfx_pass_draw_indexed,
   nishgfx_pass_end,
   nishgfx_pass_set_bind_group,
+  nishgfx_pass_set_bind_group_offset,
   nishgfx_pass_set_index_buffer,
   nishgfx_pass_set_pipeline,
   nishgfx_pass_set_vertex_buffer,
+  nishgfx_pass_set_viewport,
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
   nishgfx_pipeline_desc_new,
+  nishgfx_pipeline_desc_pass_layout,
   nishgfx_pipeline_desc_step,
   nishgfx_pipeline_desc_topology,
   nishgfx_pipeline_release,
@@ -200,6 +205,12 @@ An empty bind group for group `index` of the pipeline's layout, filled by nishgf
 <scalar-card title="nishgfx_​bind_​group_​new_​compute" icon="phosphor/regular/function" href="#nishgfx_bind_group_new_compute">
 
 A bind group over group `index` of a compute pipeline's layout, filled by `nishgfx_bind_group_buffer` and released with `nishgfx_bind_group_release`.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​bind_​group_​new_​pass" icon="phosphor/regular/function" href="#nishgfx_bind_group_new_pass">
+
+An empty bind group on the device's pass layout (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from nishgfx_bind_group_new() is, and set with nishgfx_pass_set_bind_group_offset().
 
 </scalar-card>
 
@@ -449,6 +460,12 @@ Set a bind group of the pass.
 
 </scalar-card>
 
+<scalar-card title="nishgfx_​pass_​set_​bind_​group_​offset" icon="phosphor/regular/function" href="#nishgfx_pass_set_bind_group_offset">
+
+Set a bind group of the pass that has one dynamic offset, as a group from nishgfx_bind_group_new_pass() has at binding 4.
+
+</scalar-card>
+
 <scalar-card title="nishgfx_​pass_​set_​index_​buffer" icon="phosphor/regular/function" href="#nishgfx_pass_set_index_buffer">
 
 Set the pass's index buffer. size 0 binds the rest of the buffer from offset.
@@ -464,6 +481,12 @@ Set the pass's pipeline.
 <scalar-card title="nishgfx_​pass_​set_​vertex_​buffer" icon="phosphor/regular/function" href="#nishgfx_pass_set_vertex_buffer">
 
 Set a vertex buffer of the pass. size 0 binds the rest of the buffer from offset.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pass_​set_​viewport" icon="phosphor/regular/function" href="#nishgfx_pass_set_viewport">
+
+Set the rectangle of the pass's target that its draws cover, in pixels from the target's top left, depth 0 to 1.
 
 </scalar-card>
 
@@ -488,6 +511,12 @@ Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
 <scalar-card title="nishgfx_​pipeline_​desc_​new" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_new">
 
 A render pipeline builder: one vertex buffer of `stride` bytes (0 for no vertex buffer), one color target of `color_format`, triangle list.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​pipeline_​desc_​pass_​layout" icon="phosphor/regular/function" href="#nishgfx_pipeline_desc_pass_layout">
+
+Give a pipeline builder the device's pass layout in place of the layout WebGPU derives from the shader, so one bind group fits every pipeline built with it, whichever bindings its shader uses.
 
 </scalar-card>
 
@@ -1098,6 +1127,34 @@ the group's index, 0 to 3
 <scalar-field name="returns" type="NishGfxBindGroup | null">
 
 the group, or null for a null argument
+
+</scalar-field>
+
+<a id="nishgfx_bind_group_new_pass" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_bind_group_new_pass
+
+An empty bind group on the device's pass layout
+(nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
+nishgfx_bind_group_new() is, and set with
+nishgfx_pass_set_bind_group_offset().
+
+```ts
+const nishgfx_bind_group_new_pass: (
+  device: NishGfxDevice,
+) => NishGfxBindGroup | null
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device it lives on
+
+</scalar-field>
+
+<scalar-field name="returns" type="NishGfxBindGroup | null">
+
+the group, or null for a null device, a layout the device refused
+or when memory runs out
 
 </scalar-field>
 
@@ -2438,6 +2495,46 @@ the bind group, or null
 
 </scalar-field>
 
+<a id="nishgfx_pass_set_bind_group_offset" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pass_set_bind_group_offset
+
+Set a bind group of the pass that has one dynamic offset, as a group from
+nishgfx_bind_group_new_pass() has at binding 4.
+
+```ts
+const nishgfx_pass_set_bind_group_offset: (
+  pass: NishGfxPass,
+  index: u32,
+  group: NishGfxBindGroup | null,
+  offset: u32,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxPass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="index" type="u32" required>
+
+the group's index in the pipeline's layout
+
+</scalar-field>
+
+<scalar-field name="group" type="NishGfxBindGroup | null" required>
+
+the bind group, or null
+
+</scalar-field>
+
+<scalar-field name="offset" type="u32" required>
+
+the dynamic offset in bytes, a multiple of 256
+
+</scalar-field>
+
 <a id="nishgfx_pass_set_index_buffer" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_pass_set_index_buffer
@@ -2554,6 +2651,55 @@ the byte offset into buffer
 <scalar-field name="size" type="u64" required>
 
 the bytes bound, or 0 for the rest of the buffer
+
+</scalar-field>
+
+<a id="nishgfx_pass_set_viewport" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pass_set_viewport
+
+Set the rectangle of the pass's target that its draws cover, in pixels
+from the target's top left, depth 0 to 1. A rectangle with a negative
+corner or a side that is not above 0 is ignored; one past the target's
+edge is the device's error, so a caller keeps it inside.
+
+```ts
+const nishgfx_pass_set_viewport: (
+  pass: NishGfxPass,
+  x: f32,
+  y: f32,
+  w: f32,
+  h: f32,
+) => void
+```
+
+<scalar-field name="pass" type="NishGfxPass" required>
+
+the pass
+
+</scalar-field>
+
+<scalar-field name="x" type="f32" required>
+
+the rectangle's left edge
+
+</scalar-field>
+
+<scalar-field name="y" type="f32" required>
+
+the rectangle's top edge
+
+</scalar-field>
+
+<scalar-field name="w" type="f32" required>
+
+the rectangle's width
+
+</scalar-field>
+
+<scalar-field name="h" type="f32" required>
+
+the rectangle's height
 
 </scalar-field>
 
@@ -2714,6 +2860,45 @@ the vertex buffer's stride in bytes, or 0 for none
 <scalar-field name="returns" type="NishGfxPipelineDesc | null">
 
 the builder, or null when memory runs out
+
+</scalar-field>
+
+<a id="nishgfx_pipeline_desc_pass_layout" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_pipeline_desc_pass_layout
+
+Give a pipeline builder the device's pass layout in place of the layout
+WebGPU derives from the shader, so one bind group fits every pipeline built
+with it, whichever bindings its shader uses. Group 0 holds a filtering
+sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
+least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
+(nishgfx_pass_set_bind_group_offset()), and a filtering sampler at 5, each
+seen by both stages. The device makes the layout the first time it is
+asked for and keeps it until it is released.
+
+```ts
+const nishgfx_pipeline_desc_pass_layout: (
+  desc: NishGfxPipelineDesc,
+  device: NishGfxDevice,
+) => i32
+```
+
+<scalar-field name="desc" type="NishGfxPipelineDesc" required>
+
+the builder
+
+</scalar-field>
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device whose pass layout it takes
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument or a layout the device refused (the
+builder is unchanged)
 
 </scalar-field>
 
@@ -3711,6 +3896,8 @@ class NishGfxWindow
 
 ## Limits
 
+<scalar-grid cols="2">
+
 <scalar-card title="255" icon="phosphor/regular/hash">
 
 `NISHGFX_ERROR_MESSAGE_MAX: i32`
@@ -3718,6 +3905,16 @@ class NishGfxWindow
 The longest message an entry keeps, without its NUL.
 
 </scalar-card>
+
+<scalar-card title="64" icon="phosphor/regular/hash">
+
+`NISHGFX_PASS_UNIFORM_BYTES: i32`
+
+The smallest uniform block binding 4 of the pass layout takes, in bytes: 16 floats.
+
+</scalar-card>
+
+</scalar-grid>
 
 ## Constants
 

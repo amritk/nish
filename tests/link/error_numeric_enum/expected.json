@@ -1,0 +1,1 @@
+{"file":"tests/link/error_numeric_enum/main.ts","line":8,"column":50,"endLine":8,"endColumn":59,"severity":"error","code":"NL2831","message":"The cause `Port` is not an error type: an error is a `string`, a string enum, `Error` or a class that `implements Error`"}

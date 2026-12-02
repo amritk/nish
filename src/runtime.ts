@@ -344,6 +344,26 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    // `Cursor.withRecord`'s lend and give-back (runtime/sqlite/nish-sqlite.c),
+    // each the body of one of `std/sqlite.ts`'s intrinsics. `lend` answers the
+    // thread's one window header, or null on a refusal. Neither panics, but
+    // an overflow record's read is file I/O, so neither is `willreturn`, as
+    // the shm pair is not; the lend holds the connection's mutex until the
+    // give-back.
+    this.add(
+      mayNotReturn(
+        "nishsqlite_cursor_lend",
+        "declare %struct.nish_array* @nishsqlite_cursor_lend(i32 noundef)",
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nishsqlite_cursor_give_back",
+        "declare noundef i32 @nishsqlite_cursor_give_back(%struct.nish_array* nonnull)",
+        EFFECT_WRITE
+      )
+    )
     // WP27 S5: `&errno`, this thread's; the caller stores 0 through it before
     // a foreign call and reads it after (`Emitter.zeroErrno`).
     this.add(plain("nish_errno_ptr", "declare nonnull i32* @nish_errno_ptr()", EFFECT_NONE))
