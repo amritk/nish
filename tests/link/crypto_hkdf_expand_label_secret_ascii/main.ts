@@ -12,7 +12,7 @@ export const main = (): i32 => {
   if (kept !== null) {
     wipe(kept);
   }
-  const wide: Secret<u8[]> | null = hkdfExpandLabelSha256Secret(prk, "š", context, toI32(16));
+  const wide: Secret<u8[]> | null = hkdfExpandLabelSha256Secret(prk, "\u0161", context, toI32(16));
   console.log(`sha256 "\\u0161" refused: ${wide === null}`);
   if (wide !== null) {
     wipe(wide);

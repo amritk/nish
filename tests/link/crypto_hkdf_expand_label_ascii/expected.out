@@ -1,6 +1,6 @@
 "a": 16 bytes
 "\u007f": 16 bytes
-"š" refused: true
+"\u0161" refused: true
 "\u0080" refused: true
-"keyš" refused: true
-sha384 "š" refused: true
+"key\u0161" refused: true
+sha384 "\u0161" refused: true

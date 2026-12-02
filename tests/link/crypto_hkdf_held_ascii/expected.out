@@ -1,5 +1,5 @@
-sha256 held "š" refused: true, dst changed: 0
+sha256 held "\u0161" refused: true, dst changed: 0
 sha384 held "\u0080" refused: true, dst changed: 0
-held into "š" refused: true, out changed: 0
+held into "\u0161" refused: true, out changed: 0
 try held into "\u0080" refused: true, out changed: 0
 held into "a" derives: true

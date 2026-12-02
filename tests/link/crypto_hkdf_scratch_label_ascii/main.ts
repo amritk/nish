@@ -19,7 +19,7 @@ export const main = (): i32 => {
   const secret: u8[] = new Array<u8>(48);
   const none: u8[] = [];
   const out: u8[] = new Array<u8>(16);
-  const wide: boolean = hkdfExpandLabelInto(kdf, HkdfHash.Sha256, secret, "š", none, toI32(0), toI32(0), out, toI32(0), toI32(16));
+  const wide: boolean = hkdfExpandLabelInto(kdf, HkdfHash.Sha256, secret, "\u0161", none, toI32(0), toI32(0), out, toI32(0), toI32(16));
   console.log(`"\\u0161" refused: ${!wide}, out changed: ${changed(out)}`);
   const high: boolean = tryHkdfExpandLabelInto(kdf, HkdfHash.Sha384, secret, "\u0080", none, toI32(0), toI32(0), out, toI32(0), toI32(16));
   console.log(`try "\\u0080" refused: ${!high}, out changed: ${changed(out)}`);

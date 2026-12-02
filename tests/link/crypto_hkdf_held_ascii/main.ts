@@ -32,12 +32,12 @@ export const main = (): i32 => {
     fill[i] = toU8(0xaa);
   }
   const dst: Secret<u8[]> = secret(fill);
-  const sha256: boolean = hkdfExpandLabelSha256Held(dst, prk, "š", context);
+  const sha256: boolean = hkdfExpandLabelSha256Held(dst, prk, "\u0161", context);
   console.log(`sha256 held "\\u0161" refused: ${!sha256}, dst changed: ${expose(dst, heldChanged)}`);
   const sha384: boolean = hkdfExpandLabelSha384Held(dst, prk, "\u0080", context);
   console.log(`sha384 held "\\u0080" refused: ${!sha384}, dst changed: ${expose(dst, heldChanged)}`);
   const out: u8[] = new Array<u8>(16);
-  const into: boolean = hkdfExpandLabelHeldInto(HkdfHash.Sha256, prk, "š", context, out, toI32(0), toI32(16));
+  const into: boolean = hkdfExpandLabelHeldInto(HkdfHash.Sha256, prk, "\u0161", context, out, toI32(0), toI32(16));
   console.log(`held into "\\u0161" refused: ${!into}, out changed: ${changed(out, toU8(0))}`);
   const tried: boolean = tryHkdfExpandLabelHeldInto(HkdfHash.Sha384, prk, "\u0080", context, out, toI32(0), toI32(16));
   console.log(`try held into "\\u0080" refused: ${!tried}, out changed: ${changed(out, toU8(0))}`);
