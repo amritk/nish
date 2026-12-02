@@ -28003,6 +28003,14 @@ const DECLARED = [
     changelog: S3_WINDOW_ANSWERS,
     why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
   },
+  // #2660 added this program and #2661 moved hkdf.ll; the two landed on main
+  // apart, so neither declared the other's file.
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
   {
     program: "tests/link/crypto_hkdf_held_into_output_try/main.ts",
     file: "hkdf.ll",
