@@ -35079,6 +35079,8 @@ declare noundef i32 @nish_async_cancel_after(i64 noundef, i32 noundef) #3
 declare nonnull i8* @nish_async_copy_str(i8* nonnull) #3
 declare nonnull %struct.nish_array* @nishshm_lend(i32 noundef, i32 noundef, i32 noundef, %struct.nish_array*) #3
 declare noundef i32 @nishshm_give_back(i32 noundef, %struct.nish_array* nonnull) #3
+declare %struct.nish_array* @nishsqlite_cursor_lend(i32 noundef) #3
+declare noundef i32 @nishsqlite_cursor_give_back(%struct.nish_array* nonnull) #3
 declare nonnull i32* @nish_errno_ptr() #2
 declare noundef i64 @nish_arena_used() #2
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
