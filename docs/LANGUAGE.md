@@ -1588,7 +1588,7 @@ failure came from:
 | `message`, `cause` | the `Error` prefix |
 | `code` | the failure's code, a member of `C` |
 | `public` | whether `code` and `message` may be shown to a caller outside the program; `false` unless built by `Failure.public` or `wrapPublic` |
-| `location` | the call site of the factory, `wrap` or `context` that built it, `file:line:col` with the path a panic message names; a constant string |
+| `location` | the call site of the factory, `wrap` or `context` that built it, `file:line:col`; a constant string. The path is the one a runtime panic message names: a `std/` module by its name, any other relative to the directory of the `package.json` nearest above the entry, or the entry's own directory where there is none |
 | `context` | keys and values carried beside the message (`FailureField[]`); empty when built |
 | `timed`, `time` | whether `time` holds a time, and the time in Unix milliseconds; `false` and `0` when built |
 
@@ -1606,6 +1606,12 @@ string enum member or a `string`, not `i32` `` (`tests/link/failure_code`).
 | `Failure.from(e, code, message)` | a `Failure` whose cause is `e`, an error type, a `string` or a string enum | `failure_core_from_class`, `failure_core_from_failure`, `failure_core_from_string`, `failure_core_from_enum` |
 | `e.wrap(code, message)`, `e.wrapPublic(code, message)` | a `Failure` whose cause is `e`; `wrapPublic`'s is `public` | `failure_core_wrap` |
 | `r.context(code, message)` | on a `Result`, the same wrap of its error ([the surface](#the-surface)) | `res_context_*` |
+
+Inside a generic, `e.wrap` and `e.wrapPublic` need a receiver whose type is
+an error type, a `string`, a string enum or a `Failure`: on a bare or
+`Error`-constrained type parameter they are refused (`` Unknown method `wrap`
+on interface `Error`, the constraint of `E` `` for `<E extends Error>`), and `Failure.from(e, code,
+message)` is the spelling that takes one.
 
 `new Failure(...)` is refused in favour of the factories, which record the
 call site (`tests/link/failure_new`), and each factory takes exactly a code

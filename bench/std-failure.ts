@@ -4,7 +4,8 @@
 // `Failure.from`, `wrap` and `r.context`, and each `Failure` read through
 // its own typed `cause`. It reaches every template the checker routes those calls
 // to, so a change to how a `Failure` is built shows here as a count that holds
-// or falls. It prints the sum of the codes, lengths and depths it read.
+// or falls. It prints the sum of the codes and lengths it read, a `Failure`'s
+// own and its one cause's.
 
 enum LookupCode {
   Missing = "LOOKUP_MISSING",

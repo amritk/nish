@@ -567,17 +567,21 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   writes no `.ll` of its own. `r.context` lowers through templates there, one
   per error kind (an error type, a string, an enum) and one set for a
   `Result<void, E>`, not through `src/emit-result.ts`. Under `--emit-ts`,
-  `new Error` is the platform's and every other call is the template it became,
-  imported from the emitted `nish/failure` module, so `runtime/nish.mjs` gains
-  nothing. That module's `Failure` and the `PlainError` a `new Error` builds
+  `new Error` is the platform's, an `r.context` inside a generic is written
+  inline over `failureWrap` (`contextCall`, one copy right for every
+  instance), and every other call is the template it became, imported from the
+  emitted `nish/failure` module, so `runtime/nish.mjs` gains nothing. That module's `Failure` and the `PlainError` a `new Error` builds
   extend the platform's `Error` with the native `cause`
   (`failureClassRow`, checked by "emit-ts: nish/failure's Error and Failure
   extend the platform's Error with its native cause"), and `Failure`'s `C`
   defaults to `FailureCode` there, so a bare `Failure` an uninstantiated
-  generic's signature keeps is `Failure<FailureCode>`. A `Failure`'s `location` uses the path a panic message names
-  (`checker.ctx.sitePath`): a `std/` module by its name, any other by its
-  path relative to the entry's package root (`siteRoot`), so a dependency that
-  lives outside that root reads `../dep/src/x.ts:4:9`. That is decided, not
+  generic's signature keeps is `Failure<FailureCode>`. A `Failure`'s `location`
+  is the compiled program's site path (`checker.ctx.sitePath`), the one a
+  runtime panic message names (`--emit-panics` names modules from the working
+  directory instead): a `std/` module by its name, any other by its path
+  relative to `siteRoot`, the directory of the `package.json` nearest above the entry,
+  or the entry's own directory where there is none, so a dependency that lives
+  outside that root reads `../dep/src/x.ts:4:9`. That is decided, not
   missed: one root for every module keeps the machine's own directories out of
   a location and keeps the dependency's directory in it, where a path relative
   to the dependency's own root would read `src/x.ts` and drop which package it

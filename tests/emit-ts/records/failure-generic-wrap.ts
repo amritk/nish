@@ -1,18 +1,11 @@
-// WP67: `e.wrap` and `e.wrapPublic` in one generic body instantiated at two
-// error types, a `Failure` of each of two codes, in both orders, and with a
-// type-parameter code at a string and at an enum. Each instantiation picks
-// its own template from its own cause's type and checks its own code.
+// WP67: `e.wrap` and `e.wrapPublic` in generic bodies: one whose cause is a
+// `Failure<K>`, instantiated at each of two codes in both orders, and one whose
+// code is a type parameter, at a string and at an enum. Each instantiation
+// picks its own template from its own cause's type and checks its own code. A
+// receiver whose type is a bare type parameter is refused, so every cause
+// here is a `Failure` or a `string`.
 enum AppCode { Load = "LOAD" }
 enum IoCode { Missing = "ENOENT" }
-
-class DbError implements Error {
-  readonly name: string = "DbError";
-  readonly message: string;
-  readonly cause: Error | null = null;
-  constructor(message: string) {
-    this.message = message;
-  }
-}
 
 const hidden = <K>(why: Failure<K>): Failure<AppCode> => why.wrap(AppCode.Load, "load failed");
 const hiddenToo = <K>(why: Failure<K>): Failure<AppCode> => why.wrap(AppCode.Load, "load failed");

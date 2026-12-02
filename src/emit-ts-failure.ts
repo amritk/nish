@@ -152,8 +152,8 @@ const instanceTemplate = (local: string): string => {
 /**
  * A call inside a generic instance, written as `template` whatever the
  * instance's cause is. A `new Error` or a wrap hands its cause, whose type is
- * a type parameter, as the `Error` the template takes; an `r.context`'s
- * template is generic in the error already.
+ * a type parameter, as the `Error` the template takes; an `r.context` is
+ * written inline over `failureWrap` instead (`contextCall`).
  */
 const instanceCall = (walk: Walk, list: Node, template: string): string => {
   const texts: string[] = []

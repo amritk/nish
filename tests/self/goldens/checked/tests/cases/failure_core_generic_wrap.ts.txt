@@ -143,17 +143,6 @@ import Result.contextEnum from "nish/failure" -> generic function resultContextE
 import Result.contextVoid from "nish/failure" -> generic function resultContextVoid
 import Result.contextTextVoid from "nish/failure" -> generic function resultContextTextVoid
 import Result.contextEnumVoid from "nish/failure" -> generic function resultContextEnumVoid
-struct DbError (class) size=24 align=8
-  implements Error
-  field name: string index=0 offset=0 readonly initialized
-  field message: string index=1 offset=8 readonly
-  field cause: Error | null index=2 offset=16 readonly initialized
-  constructor -> @DbError.constructor
-function DbError.constructor(this: DbError, message: string): void -> @DbError.constructor [constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: message
-  pointer this: size=24 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
