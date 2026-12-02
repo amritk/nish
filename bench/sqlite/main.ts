@@ -481,16 +481,15 @@ const serialSize = (t: u64): i64 => {
 const isText = (t: u64): boolean => t >= 13 && (t & 1) === 1
 
 /** The four bytes at `at` as a big-endian word. */
-function be32(buf: readonly u8[], at: i32): u32 {
-  return (toU32(buf[at]) << 24) | (toU32(buf[at + 1]) << 16) | (toU32(buf[at + 2]) << 8) | toU32(buf[at + 3])
-}
+const be32 = (buf: readonly u8[], at: i32): u32 =>
+  (toU32(buf[at]) << 24) | (toU32(buf[at + 1]) << 16) | (toU32(buf[at + 2]) << 8) | toU32(buf[at + 3])
 
 /**
  * An integer field of serial type `t` at `at`: 1 to 6 a big-endian two's
  * complement integer of 1, 2, 3, 4, 6 or 8 bytes, 8 and 9 the constants 0
  * and 1, anything else 0.
  */
-function intAt(buf: readonly u8[], at: i32, t: u64): i64 {
+const intAt = (buf: readonly u8[], at: i32, t: u64): i64 => {
   if (t === 9) {
     return 1
   }
