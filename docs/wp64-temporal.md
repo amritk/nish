@@ -1,8 +1,8 @@
 # WP64: Temporal — dates, times and time zones, as TC39 specifies them
 
-**Status: S1 and S2 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601
-core; the global `Temporal` bound to it). S3 to S6 are designed here and not
-built. [LANGUAGE.md](LANGUAGE.md) stays
+**Status: S1 to S3 built** (`std/temporal.ts`, `nish/temporal`: the ISO 8601
+core; the global `Temporal` bound to it; `ZonedDateTime` over the zoneinfo
+directory and the local zone). S4 to S6 are designed here and not built. [LANGUAGE.md](LANGUAGE.md) stays
 normative. Research was done in November 2026, and every claim in §2 names its
 primary source.
 
@@ -185,6 +185,15 @@ Each stage is one PR.
      files.
    - It adds the `fs.read` and `env` capabilities to any program that names a
      zone.
+   - **Built** in three parts: the TZif reader and loader
+     (`std/temporal-tzif.ts`, `std/temporal-tzif-load.ts`, S3a), `ZonedDateTime`
+     over UTC, offset and IANA zones (S3b), and the local zone with the
+     `Temporal.Now` ISO functions (S3c): `nowTimeZoneId`,
+     `nowZonedDateTimeISO`, `nowPlainDateTimeISO`, `nowPlainDateISO` and
+     `nowPlainTimeISO`, imports of `nish/temporal`
+     ([docs/security/temporal-tz.md](security/temporal-tz.md)). The global
+     `Temporal.Now` does not bind them yet: that spelling is the compiler's
+     (`src/`), left for a follow-up.
 4. **S4: option bags.** `until`/`since` with
    `largestUnit`/`smallestUnit`/`roundingIncrement`/`roundingMode` (nine modes;
    calendar units balanced against the receiver), `round`, `total`, `with`, and
@@ -256,7 +265,7 @@ These are all recorded on the guide page.
 - **Calendars.** Any calendar but `iso8601` is refused. Temporal with ECMA-402
   accepts `gregory`, `japanese` and the rest.
 - **Missing:** a `bigint` `epochNanoseconds`, `new Instant(bigint)`,
-  `ZonedDateTime`, `PlainYearMonth`, `PlainMonthDay`, option bags, and
+  `PlainYearMonth`, `PlainMonthDay`, option bags, and
   `valueOf` (which throws in Temporal: Nish has no implicit conversion to
   call it).
 - **Narrower ranges.** `Duration`'s microseconds and nanoseconds are limited

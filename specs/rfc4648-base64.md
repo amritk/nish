@@ -61,7 +61,7 @@ has such a mode, so the exceptions those sections allow are unused.
 
 base64StdPadDecode and base64urlDecode on text holding a character above
 U+007F: a property's string alphabet holds only printable ASCII, tab, LF and
-CR in vector 0.6.0. base64StdPadDecodedLength reads bytes, so it alone is
+CR in vector 0.7.0. base64StdPadDecodedLength reads bytes, so it alone is
 given a byte at or above 0x80, built with `fill`.
 
 An output buffer too short for the encoding: RFC 4648 says nothing of

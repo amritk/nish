@@ -5,7 +5,7 @@
     "kept lists the functions whose explicit panic(...) stays, a contract violation where a Result would hand every caller a made-up value (docs/LANGUAGE.md, \"Panics the standard library keeps\"). explicit counts the panic sites of kept functions and the ones still to fix.",
     "residual lists, by module and function, the sites of other kinds that stay, each with its count by kind, its reason and the docs/security record that gives it; in a module with an entry the counted sites must equal the entries, function by function and kind by kind (WP83 S5)."
   ],
-  "total": 406,
+  "total": 435,
   "explicit": {
     "kept": 205,
     "toFix": 7
@@ -16,6 +16,9 @@
     },
     "std/cli-flags.ts": {
       "panic": 9
+    },
+    "std/collections.ts": {
+      "map-seed": 1
     },
     "std/compress/gzip.ts": {
       "panic": 2
@@ -40,6 +43,10 @@
     },
     "std/net/dns.ts": {
       "panic": 3
+    },
+    "std/net/fetch.ts": {
+      "async-poller": 4,
+      "async-wait": 4
     },
     "std/net/grpc.ts": {
       "overflow": 2,
@@ -72,6 +79,8 @@
       "slice": 2
     },
     "std/net/postgres-async.ts": {
+      "async-poller": 10,
+      "async-wait": 10,
       "panic": 9,
       "slice": 4
     },
@@ -931,10 +940,13 @@
       "The same rules as modules: more fails and names the sites, a module not listed fails on its first site, fewer fails until node tests/run.js std-panics --update-std-panics rewrites it, and total is the count.",
       "unmeasured lists the modules no program can import and link, each with its reason; a listed module that builds, or an unlisted one that does not, fails."
     ],
-    "total": 353,
+    "total": 382,
     "modules": {
       "std/cli-flags.ts": {
         "panic": 9
+      },
+      "std/collections.ts": {
+        "map-seed": 1
       },
       "std/compress/gzip.ts": {
         "panic": 2
@@ -959,6 +971,10 @@
       },
       "std/net/dns.ts": {
         "panic": 3
+      },
+      "std/net/fetch.ts": {
+        "async-poller": 4,
+        "async-wait": 4
       },
       "std/net/grpc.ts": {
         "overflow": 2,
@@ -985,6 +1001,8 @@
         "slice": 2
       },
       "std/net/postgres-async.ts": {
+        "async-poller": 10,
+        "async-wait": 10,
         "panic": 9,
         "slice": 4
       },

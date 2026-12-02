@@ -1766,6 +1766,16 @@ const gpuCore = () => [
   },
 ]
 
+/** The changelog words of #2625, nish/gfx's dynamic resolution and frame benches. */
+const GFX_FRAME_BENCHES = "nish/gfx dynamic resolution, present modes and frame benches"
+const gfxFrameBenches = () =>
+  ["bench/gfx-idle/main.ts", "bench/gfx-sprites/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: GFX_FRAME_BENCHES,
+    why: "the bench imports nish/gfx, which the reference's standard library does not have, so the reference refuses it; a default run hides this behind the sidecar build both compilers refuse",
+  }))
+
 /** The changelog words of WP89 S6, a module file chosen by target. */
 const TARGET_FILES = "a module file chosen by target"
 const targetFiles = () => [
@@ -16718,6 +16728,7 @@ const DECLARED = [
   ...ownedHandles(),
   ...lentHandles(),
   ...gpuCore(),
+  ...gfxFrameBenches(),
   ...storageIndex(),
   ...arenaStrict(),
   {
@@ -17834,6 +17845,25 @@ const DECLARED = [
     changelog: "ZonedDateTime over UTC, offset and IANA zones",
     why: "`nish/temporal` gains ZonedDateTime (WP64 S3b), so the program's IR declares the new class's struct types and the methods of it the module exports, and nothing else moves",
   },
+  // WP64 S3c: `nish/temporal` gains the local zone and the Now ISO
+  // functions, so the seed refuses the grant cases that call them or parse a
+  // zoned string, and the one that uses only PlainDate writes the new
+  // exports and both tzif modules.
+  ...[
+    ["caps_temporal_now", "nowTimeZoneId"],
+    ["caps_temporal_zone", "ZonedDateTime"],
+  ].map(([name, fn]) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "exit",
+    changelog: "the local time zone and Temporal.Now ISO functions",
+    why: `the program calls \`${fn}\` from \`nish/temporal\`, which the seed's standard library does not export, so the seed refuses it (WP64 S3c)`,
+  })),
+  ...["main.h", "main.ll", "temporal.ll", "temporal-tzif-load.ll", "temporal-tzif.ll"].map((file) => ({
+    program: "tests/link/caps_temporal_plain/main.ts",
+    file,
+    changelog: "the local time zone and Temporal.Now ISO functions",
+    why: "the program imports `nish/temporal`, which gains ZonedDateTime and the Now functions (WP64 S3b, S3c), so it writes both tzif modules, the module's IR and the header gain the new exports, and main's IR declares their types",
+  })),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.
@@ -27892,6 +27922,18 @@ const DECLARED = [
     changelog: S13_ROUTE_SEAL,
     why: "a negative test new with this change: new RouteHandle takes the RouteSeal only std/net/router.ts can make, so a program that builds one with the reference's two arguments, router and id, is refused, where the reference compiles it",
   },
+  {
+    program: "tests/link/deny_panics_async/main.ts",
+    file: "exit",
+    changelog: "count the runtime's environment exits as panic sites",
+    why: "a negative test new with this change: a descriptor wait's poller create and wait failures exit, so an await of readable is an async-poller and async-wait panic site and --deny-panics refuses it, where the reference compiles it",
+  },
+  {
+    program: "tests/link/deny_panics_thread_stack/main.ts",
+    file: "exit",
+    changelog: "count the runtime's environment exits as panic sites",
+    why: "a negative test new with this change: a sized scope's join exits when a thread cannot get its stack, so scopeWithStack is a thread-stack panic site and --deny-panics refuses it, where the reference compiles it",
+  },
   ...[
     "examples/http-app/main.ts",
     "tests/link/net_grpc/main.ts",
@@ -27980,6 +28022,20 @@ const DECLARED = [
     changelog: S3_WINDOW_ANSWERS,
     why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
   },
+  // #2660 added this program and #2661 moved hkdf.ll; the two landed on main
+  // apart, so neither declared the other's file.
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it",
+  },
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a program that links hkdf.ts, which gains hkdfLabelAscii for hkdfLabelOrNull and hkdfExpandLabelInto to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program and the refusal landed in separate changes, so neither declared the pair",
+  },
   {
     program: "tests/link/crypto_hkdf_held_into_output_try/main.ts",
     file: "hkdf.ll",
@@ -28063,6 +28119,12 @@ const DECLARED = [
     file: "hkdf.ll",
     changelog: HKDF_ASCII_LABEL,
     why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "hkdf.ts gains hkdfLabelAscii, which hkdfLabelOrNull and hkdfExpandLabelInto call to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program landed on main beside that change, which declared hkdf.ll only for the programs it knew",
   },
 ]
 

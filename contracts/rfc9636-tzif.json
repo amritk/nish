@@ -10,7 +10,7 @@
     {
       "id": "rfc9636-tzif",
       "path": "../specs/rfc9636-tzif.xml",
-      "sha256": "fc2fcbdb8356ba7250f3968021385da27bdc0ea317fa720c4a5c315c52630cad"
+      "sha256": "e6952b834ac7a7c0a9326a987f1f3175b88008e02fc24e36a25d3ed7024f969c"
     },
     {
       "id": "rfc9636",
@@ -3625,7 +3625,7 @@
     },
     {
       "name": "TzifZone",
-      "reason": "the class tzifParse answers, which vector 0.6.0 refuses in a ts-interface block; the flat functions answer what its offsetAt, nextTransition, previousTransition and candidates answer"
+      "reason": "the class tzifParse answers, which vector 0.7.0 refuses in a ts-interface block; the flat functions answer what its offsetAt, nextTransition, previousTransition and candidates answer"
     },
     {
       "name": "tzifParse",

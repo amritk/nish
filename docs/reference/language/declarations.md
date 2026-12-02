@@ -2926,6 +2926,12 @@ closing the descriptor while a task waits on it does not end the wait, and
 the number's reuse cannot answer it ([`docs/security/async.md`](../../security/async.md),
 ASYNC-4).
 
+A `readable`, `writable`, `readableWithin` or `writableWithin` call is an
+[`async-poller` and an `async-wait` panic site](semantics-decisions.md#panic-sites), because the
+runtime exits when the system's poller cannot be made or its wait fails, so
+the default panic rule refuses it and the program builds only with
+`--allow-panics`. `sleep` is neither.
+
 ```ts
 import { readable, sleep, spawn } from "nish:async"
 import { netRead } from "nish:net"
