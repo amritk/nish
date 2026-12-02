@@ -983,3 +983,171 @@ export const trySetI64LE = (b: u8[], off: i32, v: i64): boolean => trySetU64LE(b
 /** The `Err` text of a checked read whose `width` bytes at `off` do not all lie in `b`. */
 const bytesRangeError = (off: i32, width: i32, b: u8[]): string =>
   `bytes ${off} to ${toI64(off) + toI64(width) - toI64(1)} lie outside an array of ${b.length}`
+
+/**
+ * Every value from 0 to 99 as its two ASCII digits, "00" to "99" in order: the
+ * pair for `n` is at `2 * n`. The decimal writers below write two digits per
+ * divide from it.
+ */
+const BYTES_DIGIT_PAIRS: readonly u8[] = [
+  48, 48, 48, 49, 48, 50, 48, 51, 48, 52, 48, 53, 48, 54, 48, 55, 48, 56, 48, 57, 49, 48, 49, 49, 49, 50, 49,
+  51, 49, 52, 49, 53, 49, 54, 49, 55, 49, 56, 49, 57, 50, 48, 50, 49, 50, 50, 50, 51, 50, 52, 50, 53, 50, 54,
+  50, 55, 50, 56, 50, 57, 51, 48, 51, 49, 51, 50, 51, 51, 51, 52, 51, 53, 51, 54, 51, 55, 51, 56, 51, 57, 52,
+  48, 52, 49, 52, 50, 52, 51, 52, 52, 52, 53, 52, 54, 52, 55, 52, 56, 52, 57, 53, 48, 53, 49, 53, 50, 53, 51,
+  53, 52, 53, 53, 53, 54, 53, 55, 53, 56, 53, 57, 54, 48, 54, 49, 54, 50, 54, 51, 54, 52, 54, 53, 54, 54, 54,
+  55, 54, 56, 54, 57, 55, 48, 55, 49, 55, 50, 55, 51, 55, 52, 55, 53, 55, 54, 55, 55, 55, 56, 55, 57, 56, 48,
+  56, 49, 56, 50, 56, 51, 56, 52, 56, 53, 56, 54, 56, 55, 56, 56, 56, 57, 57, 48, 57, 49, 57, 50, 57, 51, 57,
+  52, 57, 53, 57, 54, 57, 55, 57, 56, 57, 57,
+]
+
+/** The `-` a negative value starts with. */
+const BYTES_MINUS: i32 = 45
+
+/**
+ * How many decimal digits `m` has, from 1 to 10, by comparing it with powers
+ * of ten: three or four compares, and no divide.
+ */
+const bytesDigitCount32 = (m: u32): integer<1, 10> => {
+  if (m < 10000) {
+    if (m < 100) {
+      return m < 10 ? 1 : 2
+    }
+    return m < 1000 ? 3 : 4
+  }
+  if (m < 100000000) {
+    if (m < 1000000) {
+      return m < 100000 ? 5 : 6
+    }
+    return m < 10000000 ? 7 : 8
+  }
+  return m < 1000000000 ? 9 : 10
+}
+
+/**
+ * The digits of `m`, two at a time from the table, written right to left so
+ * that the last one lands at `end - 1`. The caller has checked that all of
+ * them fit before `end`; each index is still tested, which those checks always
+ * pass, because it is what proves the stores.
+ */
+const bytesPutDigits32 = (dst: u8[], end: i32, m: u32): void => {
+  const hundred: u32 = 100
+  const length: i32 = toI32(dst.length)
+  let rest: u32 = m
+  let k: i32 = end
+  while (rest >= hundred && k >= 2 && k <= length) {
+    const pair: u32 = rest % hundred
+    rest = (rest - pair) / hundred
+    const p: i32 = toI32(pair) * 2
+    dst[k - 2] = BYTES_DIGIT_PAIRS[p]
+    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
+    k -= 2
+  }
+  const last: i32 = toI32(rest)
+  if (last >= 10 && last < 100 && k >= 2 && k <= length) {
+    dst[k - 2] = BYTES_DIGIT_PAIRS[last * 2]
+    dst[k - 1] = BYTES_DIGIT_PAIRS[last * 2 + 1]
+  } else if (last < 10 && k >= 1 && k <= length) {
+    dst[k - 1] = BYTES_DIGIT_PAIRS[last * 2 + 1]
+  }
+}
+
+/**
+ * `v` in decimal, as `String(v)` spells it, written into `dst` from `at`: a
+ * `-` for a negative `v`, then its digits, with no leading zero. The digits
+ * are counted first, so the room is one test, and then written right to left,
+ * two at a time; the minimum, `-2147483648`, needs no case of its own, because
+ * its magnitude is found as a `u32` without negating it. It never panics: a
+ * bad cursor or too little room is the `-1` answer, as `skipBlank`'s clamp is
+ * for a run, so a strict module calls it as it is.
+ *
+ *     import { putDecimalI32 } from "nish/bytes";
+ *
+ *     export const main = (): i32 => {
+ *       const line: u8[] = new Array<u8>(16).fill(0);
+ *       const end = putDecimalI32(line, 0, -305); // "-305", end 4
+ *       return end;
+ *     };
+ *
+ * @param dst The bytes written into; only `dst[at..end)` changes.
+ * @param at Where in `dst` the first byte goes.
+ * @param v The value written.
+ * @returns The index one past the last byte written, or -1, with nothing
+ *   written, when `at` is negative or the bytes do not all fit in `dst`.
+ */
+export const putDecimalI32 = (dst: u8[], at: i32, v: i32): i32 => {
+  // `~v` is `-v - 1`, never negative for a negative `v`, so the magnitude is
+  // found without a wrap, the same natively and under Node.
+  const one: u32 = 1
+  const m: u32 = v < 0 ? toU32(~v) + one : toU32(v)
+  const sign: integer<0, 1> = v < 0 ? 1 : 0
+  const width: i32 = sign + bytesDigitCount32(m)
+  if (at < 0 || at > toI32(dst.length) - width) {
+    return -1
+  }
+  if (sign === 1) {
+    dst[at] = toU8(BYTES_MINUS)
+  }
+  const end: i32 = at + width
+  bytesPutDigits32(dst, end, m)
+  return end
+}
+
+/**
+ * `putDecimalI32` for an `i64`, from 1 to 19 digits: the same bytes, the same
+ * `-1`, and the same minimum, `-9223372036854775808`, found as a `u64`
+ * without negating it. A value an `i32` holds takes `putDecimalI32`'s 32-bit
+ * divides; a wider one is cut, two digits at a time in 64 bits, until nine or
+ * fewer are left, which a `u32` holds.
+ *
+ * @param dst The bytes written into; only `dst[at..end)` changes.
+ * @param at Where in `dst` the first byte goes.
+ * @param v The value written.
+ * @returns The index one past the last byte written, or -1, with nothing
+ *   written, when `at` is negative or the bytes do not all fit in `dst`.
+ */
+export const putDecimalI64 = (dst: u8[], at: i32, v: i64): i32 => {
+  if (v >= toI64(-2147483648) && v <= toI64(2147483647)) {
+    return putDecimalI32(dst, at, toI32(v))
+  }
+  // Built with `toU64`: under Node a `u64` is a BigInt, which a bare literal
+  // would not mix with.
+  const ten: u64 = toU64(10)
+  const hundred: u64 = toU64(100)
+  // As in `putDecimalI32`: `~v` is never negative for a negative `v`.
+  let rest: u64 = v < toI64(0) ? toU64(~v) + toU64(1) : toU64(v)
+  // Past an `i32`, so at least 10 digits; the powers of ten counted against
+  // are built from `ten` and fold to constants natively.
+  let count: i32 = 10
+  let bound: u64 = toU64(1000000000) * ten
+  while (count < 19 && rest >= bound) {
+    count += 1
+    if (count < 19) {
+      bound = bound * ten
+    }
+  }
+  const sign: integer<0, 1> = v < toI64(0) ? 1 : 0
+  const digits: integer<10, 19> = count >= 10 && count <= 19 ? count : 19
+  const width: i32 = sign + digits
+  if (at < 0 || at > toI32(dst.length) - width) {
+    return -1
+  }
+  if (sign === 1) {
+    dst[at] = toU8(BYTES_MINUS)
+  }
+  const end: i32 = at + width
+  const length: i32 = toI32(dst.length)
+  // Down to nine digits, which a `u32` holds.
+  let left: i32 = digits
+  let k: i32 = end
+  while (left > 9 && k >= 2 && k <= length) {
+    const pair: u64 = rest % hundred
+    rest = (rest - pair) / hundred
+    const p: i32 = toI32(pair) * 2
+    dst[k - 2] = BYTES_DIGIT_PAIRS[p]
+    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
+    k -= 2
+    left -= 2
+  }
+  bytesPutDigits32(dst, k, toU32(rest))
+  return end
+}
