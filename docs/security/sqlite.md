@@ -111,7 +111,25 @@ cursor of a connection before that can happen:
 
 A cursor call therefore checks only that its handle names a live slot (one
 array index and a generation compare) and locks the mutex the cursor read
-from its connection when it opened. A handle the program carries to another
+from its connection when it opened. The handle the thread's last call named
+skips the slot check: the adapter keeps that handle and its cursor object, per
+thread, and answers a call that names the same handle with one compare and one
+load. Only a slot check that finds a live cursor fills the pair, and
+`unlocked_cursor_close` and `cursors_invalidate`, the only places a cursor slot
+is given back, clear it first, so the pair never names a freed cursor; the
+cleared pair answers handle 0 with no cursor, which is `SQLITE_MISUSE`.
+
+An index entry's `rowid()` reads the rowid in place, off the end of the record
+SQLite's `sqlite3BtreePayloadFetch` answers, when the record is on its page
+([docs/sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#the-hot-path)). Three bounds keep
+that read inside the record: the header length is at most the record's
+(`a[0] <= sz`), the record holds the header and the rowid's bytes
+(`sz >= a[0] + sqlite3SmallTypeSizes[t]`), and the one 8-byte load is taken
+only for a record of at least 8 bytes. They are read from the code only and
+untested: with any of them removed, the read of a corrupt record stays inside
+the page buffer SQLite holds, so AddressSanitizer reports nothing in the
+corrupt-record walk, and the rowid test reads valid records only. A test needs
+a corrupt index cell whose read crosses the page's end. A handle the program carries to another
 thread under `--threads` indexes that thread's own table, since the tables
 are thread-local: it names that thread's cursor of the same index and
 generation if there is one, and otherwise no slot. A closed connection's
@@ -294,6 +312,25 @@ Tests:
   with `-DSQLITE_ENABLE_RTREE`, for an rtree table and its shadow table.
 - `tests/link/std_sqlite_cursor_feed`: a feed read through four cursors,
   equal byte for byte to SQL's.
+- `tests/run.js` (`sqlite-link`, "an index cursor's rowid is SQL's at every
+  integer width, and a cached cursor handle answers SQLITE_MISUSE once closed,
+  its read ended, from another thread or forged"):
+  `tests/runtime/sqlite-rowid-test.c`, built in one unit with the adapter
+  under `THREADSAFE=2` and `NISH_THREADS`. It walks three indexes whose rowids
+  take every integer serial type at both ends of each width, with records of
+  4 to 11 bytes, a header-length varint of two bytes and keys on overflow
+  pages, and checks each rowid, read twice, against SQL's `ORDER BY`. Then,
+  while the cache holds the cursor it asks about, a closed cursor, a forged
+  handle (the cached slot with the generation one above or below, the index
+  bits alone, 0, -1, the negated handle, `INT32_MIN` and the top generation),
+  the cursor on another thread, and the cursor after `endRead` each answer
+  `SQLITE_MISUSE` from `next`, `rowid` and `close`. Without the clear in
+  `unlocked_cursor_close` it exits 14, without the one in `cursors_invalidate`
+  23; filling the pair on a failed lookup exits 13 and a pair without
+  `NISH_TLS` 20. The in-place read taken for a record on overflow pages exits
+  11, for a two-byte header length 12, and for serial types 7 to 9, with its
+  width off by one or with no sign extension 10. Its three bounds on a corrupt
+  record are untested (below).
 - `tests/link/std_sqlite_cursor_count`: `countRange` checked against
   `SELECT count(*)` for every key of each span, ascending, `DESC`, on a
   two-column index and under NUMERIC affinity, with NULL, REAL and TEXT
