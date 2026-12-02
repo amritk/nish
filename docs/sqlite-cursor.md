@@ -611,10 +611,13 @@ header's last byte is the serial type, and a type of 1 to 6 names a 1, 2, 3,
 byte by byte otherwise, then sign-extended from its width. Anything else (a
 longer header, a record on overflow pages, a rowid of serial type 8 or 9, or a
 header longer than the record) takes the old path: `record_of`,
-`getVarint32` and `serial_int`. The answer is the same either way;
+`getVarint32` and `serial_int`. `nextRowid` and `previousRowid` read through
+the same function (`step_rowid` calls `unlocked_cursor_rowid`), so an index
+walk by either takes the in-place read too. The answer is the same either way;
 `tests/runtime/sqlite-rowid-test.c` walks an index of each kind (records of 4
 to 11 bytes, a 130-column header, keys on overflow pages) at every integer
-width and checks every rowid against SQL's.
+width, by `next` and `rowid` and again by `nextRowid`, and checks every rowid
+against SQL's.
 
 ## The build decision
 

@@ -337,7 +337,8 @@ Tests:
   under `THREADSAFE=2` and `NISH_THREADS`. It walks three indexes whose rowids
   take every integer serial type at both ends of each width, with records of
   4 to 11 bytes, a header-length varint of two bytes and keys on overflow
-  pages, and checks each rowid, read twice, against SQL's `ORDER BY`. Then,
+  pages, and checks each rowid, read twice, against SQL's `ORDER BY`; it walks
+  each index again by `nextRowid`, whose read is the same in-place one. Then,
   while the cache holds the cursor it asks about, a closed cursor, a forged
   handle (the cached slot with the generation one above or below, the index
   bits alone, 0, -1, the negated handle, `INT32_MIN` and the top generation),
