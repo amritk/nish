@@ -17,8 +17,8 @@
 @.str.6 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c") <- \00" }, align 8
 @.str.7 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"MINE\00" }, align 8
 @.enumstr.FailureCode = private unnamed_addr constant [1 x i8*] [i8* bitcast ({ i64, [5 x i8] }* @.str.7 to i8*)], align 8
-@.str.8 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"Error\00" }, align 8
-@.str.9 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Failure\00" }, align 8
+@.errname.PlainError = linkonce_odr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"Error\00" }, align 8
+@.errname.std.Failure = linkonce_odr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Failure\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
@@ -160,7 +160,7 @@ entry:
 define internal void @nish.PlainError.constructor(%struct.PlainError* noundef nonnull noalias align 8 dereferenceable(24) nocapture %this, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause) #0 {
 entry:
   %0 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 0
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.8 to i8*), i8** %0, align 8
+  store i8* bitcast ({ i64, [6 x i8] }* @.errname.PlainError to i8*), i8** %0, align 8
   %1 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 1
   store i8* %message, i8** %1, align 8
   %2 = getelementptr inbounds %struct.PlainError, %struct.PlainError* %this, i32 0, i32 2
@@ -180,7 +180,7 @@ entry:
 define internal void @nish.Failure$en$FailureCode.2.constructor(%struct.Failure$en$FailureCode.2* noundef nonnull noalias align 8 dereferenceable(64) nocapture %this, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, %struct.Error* noundef align 8 %cause, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Failure$en$FailureCode.2, %struct.Failure$en$FailureCode.2* %this, i32 0, i32 0
-  store i8* bitcast ({ i64, [8 x i8] }* @.str.9 to i8*), i8** %0, align 8
+  store i8* bitcast ({ i64, [8 x i8] }* @.errname.std.Failure to i8*), i8** %0, align 8
   %1 = getelementptr inbounds %struct.Failure$en$FailureCode.2, %struct.Failure$en$FailureCode.2* %this, i32 0, i32 1
   store i8* %message, i8** %1, align 8
   %2 = getelementptr inbounds %struct.Failure$en$FailureCode.2, %struct.Failure$en$FailureCode.2* %this, i32 0, i32 2

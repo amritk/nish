@@ -187,22 +187,6 @@ const arenaObject = (emitter: Emitter, info: StructInfo): string => {
 }
 
 /**
- * The LLVM constant for a field initializer, from its syntax and the field's
- * type alone, or, for an enum member such as `Kind.Array`, from the value the
- * checker folded into `field.initializerValue`. The checker only admits
- * literals and enum members here, and the node may belong to another module
- * (an imported class `new`ed without a constructor), whose type table and
- * enums this emitter does not have.
- */
-/**
- * WP67 S2: the class tag `@.errname.<tag>` of an `Error` implementer, whose
- * address its `name` field holds. Unlike every other string constant it is
- * not `unnamed_addr`, so LLVM never merges it with an equal literal and its
- * address names the class; `linkonce_odr` keeps one copy per program, so every
- * module that builds the class stores, and every query compares, the same
- * address (docs/wp67-error-causes.md §6).
- */
-/**
  * The name of `cls`'s tag constant after `@.errname.`: its symbol, unique
  * program-wide once WP57 has qualified a clashing private class, or
  * `std.Failure` for every instance of `Failure<C>`, which share one tag. No
@@ -214,6 +198,14 @@ export const errorTagName = (cls: StructInfo): string => (cls.instance !== null 
 /** The tag every `Failure<C>` shares (`errorTagName`). */
 export const FAILURE_TAG: string = "std.Failure"
 
+/**
+ * WP67 S2: the class tag `@.errname.<tag>` of an `Error` implementer, whose
+ * address its `name` field holds. Unlike every other string constant it is
+ * not `unnamed_addr`, so LLVM never merges it with an equal literal and its
+ * address names the class; `linkonce_odr` keeps one copy per program, so every
+ * module that builds the class stores, and every query compares, the same
+ * address (docs/wp67-error-causes.md §6).
+ */
 export const errorTagConstant = (emitter: Emitter, tag: string, text: string): string => {
   const array = `[${text.length + 1} x i8]`
   const type = `{ i64, ${array} }`
@@ -223,6 +215,14 @@ export const errorTagConstant = (emitter: Emitter, tag: string, text: string): s
   return `bitcast (${type}* @.errname.${tag} to i8*)`
 }
 
+/**
+ * The LLVM constant for a field initializer, from its syntax and the field's
+ * type alone, or, for an enum member such as `Kind.Array`, from the value the
+ * checker folded into `field.initializerValue`. The checker only admits
+ * literals and enum members here, and the node may belong to another module
+ * (an imported class `new`ed without a constructor), whose type table and
+ * enums this emitter does not have.
+ */
 const initializerConstant = (emitter: Emitter, field: FieldInfo): string => {
   const init = field.initializer
   if (init === null) {
