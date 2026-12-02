@@ -1,1 +1,1 @@
---deny entropy,exit,ffi,fs.write,net,process.spawn,signal,tty,unsafe
+--deny clock,entropy,exit,ffi,fs.write,net,process.spawn,signal,tty,unsafe

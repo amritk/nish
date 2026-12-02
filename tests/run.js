@@ -52152,23 +52152,26 @@ if (!only || "std_temporal_now".includes(only)) {
     }
   }
   const vendored = fallback(zoneinfo)
+  // A zone name answers its zone; null marks a form that falls through to the
+  // fallback, named as such so the check's name does not move with the host.
   const cases = [
-    ["TZ unset", undefined, vendored],
+    ["TZ unset", undefined, null],
     ["TZ=America/New_York", "America/New_York", "America/New_York"],
     ["TZ=:Europe/Berlin", ":Europe/Berlin", "Europe/Berlin"],
     ["TZ=america/new_york", "america/new_york", "America/New_York"],
     ["TZ=UTC", "UTC", "UTC"],
-    ["TZ=", "", vendored],
-    ["TZ=/etc/passwd", "/etc/passwd", vendored],
-    ["TZ=<absolute path of a vendored zone>", path.join(zoneinfo, "America", "New_York"), vendored],
-    ["TZ=../zoneinfo/America/New_York", "../zoneinfo/America/New_York", vendored],
-    ["TZ=../../etc/passwd", "../../etc/passwd", vendored],
-    ["TZ=EST5EDT", "EST5EDT", vendored],
-    ["TZ=EST5EDT,M3.2.0,M11.1.0", "EST5EDT,M3.2.0,M11.1.0", vendored],
-    ["TZ=+05:30", "+05:30", vendored],
-    ["TZ=Nowhere/Zone", "Nowhere/Zone", vendored],
+    ["TZ=", "", null],
+    ["TZ=/etc/passwd", "/etc/passwd", null],
+    ["TZ=<absolute path of a vendored zone>", path.join(zoneinfo, "America", "New_York"), null],
+    ["TZ=../zoneinfo/America/New_York", "../zoneinfo/America/New_York", null],
+    ["TZ=../../etc/passwd", "../../etc/passwd", null],
+    ["TZ=EST5EDT", "EST5EDT", null],
+    ["TZ=EST5EDT,M3.2.0,M11.1.0", "EST5EDT,M3.2.0,M11.1.0", null],
+    ["TZ=+05:30", "+05:30", null],
+    ["TZ=Nowhere/Zone", "Nowhere/Zone", null],
   ]
-  for (const [label, tz, want] of cases) {
+  for (const [label, tz, zone] of cases) {
+    const want = zone ?? vendored
     const env = { ...process.env, TZDIR: zoneinfo }
     delete env.TZ
     if (tz !== undefined) {
@@ -52177,9 +52180,9 @@ if (!only || "std_temporal_now".includes(only)) {
     const r = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env }) : null
     const lines = r === null ? [] : r.stdout.split("\n")
     check(
-      `link/std_temporal_now: with ${label}, nowTimeZoneId and nowZonedDateTimeISO() answer ${want}`,
+      `link/std_temporal_now: with ${label}, nowTimeZoneId and nowZonedDateTimeISO() answer ${zone ?? "the /etc/localtime fallback"}`,
       r !== null && r.status === 0 && lines[0] === want && lines[1] === want,
-      r === null ? "not built" : `exit ${r.status}\n${r.stderr}\n${r.stdout}`
+      r === null ? "not built" : `want ${want}; exit ${r.status}\n${r.stderr}\n${r.stdout}`
     )
   }
   // The system's zoneinfo: the fallback is the /etc/localtime zone wherever
@@ -52193,9 +52196,9 @@ if (!only || "std_temporal_now".includes(only)) {
   const out = sys === null ? [] : sys.stdout.split("\n")
   const local = fallback("/usr/share/zoneinfo")
   check(
-    `link/std_temporal_now: with TZ and TZDIR unset, nowTimeZoneId answers the /etc/localtime zone (${local} here)`,
+    "link/std_temporal_now: with TZ and TZDIR unset, nowTimeZoneId answers the /etc/localtime zone",
     sys !== null && sys.status === 0 && out[0] === local && out[1] === local,
-    sys === null ? "not built" : `exit ${sys.status}\n${sys.stderr}\n${sys.stdout}`
+    sys === null ? "not built" : `want ${local}; exit ${sys.status}\n${sys.stderr}\n${sys.stdout}`
   )
   // The Now functions read the clock once and place it in the zone: each
   // answer lies between the wall clock before and after the run, as +05:30

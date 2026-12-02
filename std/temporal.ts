@@ -4381,16 +4381,18 @@ const temporalLocalZone = (): TemporalZone => {
   }
   const link: string | null = realpathSync("/etc/localtime")
   if (link !== null) {
-    // The last `/zoneinfo/` in the path: `indexOf` answers -1 or a start inside
-    // `link`, and the test below bounds `substring`.
+    // The last `/zoneinfo/` in the path. `indexOf` answers -1 or a start
+    // inside `link`, which bounds `next + 1`; the name is what follows the
+    // match's 10 bytes.
+    const length: i32 = toI32(link.length)
     let at: i32 = -1
     let next: i32 = toI32(link.indexOf("/zoneinfo/"))
-    while (next >= 0) {
+    while (next >= 0 && next < length) {
       at = next
       next = toI32(link.indexOf("/zoneinfo/", next + 1))
     }
-    if (at >= 0 && at <= toI32(link.length) - 10) {
-      const zone: TemporalZone | null = temporalLocalNamed(link.substring(at + 10))
+    if (at >= 0) {
+      const zone: TemporalZone | null = temporalLocalNamed(link.substring(at).substring(10))
       if (zone !== null) {
         return zone
       }
