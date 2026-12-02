@@ -228,7 +228,7 @@ struct SpreadCopy (class) size=32 align=8 exported
   field into: i32 index=3 offset=20
   field fields: string[] index=4 offset=24
   constructor -> @SpreadCopy.constructor
-struct FieldInfo (class) size=112 align=8 exported
+struct FieldInfo (class) size=104 align=8 exported
   field name: string index=0 offset=0
   field type: i32 index=1 offset=8
   field index: i32 index=2 offset=12
@@ -238,18 +238,18 @@ struct FieldInfo (class) size=112 align=8 exported
   field jsonOffWire: boolean index=6 offset=22
   field boxed: boolean index=7 offset=23
   field initializer: Node | null index=8 offset=24
-  field optional: boolean index=9 offset=32
-  field decl: Node index=10 offset=40
-  field jsonPresence: FieldInfo | null index=11 offset=48
-  field inlineCapacity: i32 index=12 offset=56
-  field initializerValue: i32 index=13 offset=60
-  field spelling: string index=14 offset=64
-  field wireName: string index=15 offset=72
-  field nested: StructInfo | null index=16 offset=80
-  field link: boolean index=17 offset=88
-  field cLength: i32 index=18 offset=92
-  field initNew: StructInfo | null index=19 offset=96
-  field initArgs: FieldInfo[] index=20 offset=104
+  field decl: Node index=9 offset=32
+  field jsonPresence: FieldInfo | null index=10 offset=40
+  field inlineCapacity: i32 index=11 offset=48
+  field initializerValue: i32 index=12 offset=52
+  field spelling: string index=13 offset=56
+  field wireName: string index=14 offset=64
+  field nested: StructInfo | null index=15 offset=72
+  field link: boolean index=16 offset=80
+  field optional: boolean index=17 offset=81
+  field cLength: i32 index=18 offset=84
+  field initNew: StructInfo | null index=19 offset=88
+  field initArgs: FieldInfo[] index=20 offset=96
   constructor -> @FieldInfo.constructor
   method inline -> @FieldInfo.inline
 struct OwnedField (class) size=40 align=8 exported
@@ -810,12 +810,12 @@ function SpreadCopy.constructor(this: SpreadCopy, at: Node, file: SourceFile, so
 function FieldInfo.constructor(this: FieldInfo, name: string, type: i32, decl: Node): void -> @FieldInfo.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: decl name type
-  pointer this: size=112 writesThrough=true captured=false
+  pointer this: size=104 writesThrough=true captured=false
   pointer decl: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function FieldInfo.inline(this: FieldInfo): boolean -> @FieldInfo.inline [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function OwnedField.constructor(this: OwnedField, name: string): void -> @OwnedField.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false

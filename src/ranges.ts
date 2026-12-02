@@ -429,7 +429,7 @@ const isPrivateMethod = (sig: FunctionSig): boolean => {
 }
 
 /** Whether `code` is a space, tab, line feed or carriage return. */
-export const isBlankCode = (code: i32): boolean => code === 32 || code === 9 || code === 10 || code === 13
+const isBlankCode = (code: i32): boolean => code === 32 || code === 9 || code === 10 || code === 13
 
 /**
  * Whether a caller may take the facts `body`'s returns leave (#2223): a

@@ -17977,6 +17977,27 @@ const DECLARED = [
     changelog: "option bags for until, since, round, total and with",
     why: "the program imports Duration from `nish/temporal`, whose round, total and with now take option classes (WP64 S4), so main's IR declares their struct types and the types after them are renumbered",
   })),
+  // The programs that reach `nish/temporal` through the global `Temporal`,
+  // which the 0.55.0 seed compiles too: the module's methods take option
+  // classes, so its IR moves, and the program's header and IR declare the
+  // option and `*Like` classes ahead of the types they renumber.
+  ...[
+    ["docs/cookbook/builtin-temporal.ts", ["builtin-temporal.h", "builtin-temporal.ll", "temporal.ll"]],
+    ["tests/differential/corpus/temporal_global.ts", ["temporal_global.h", "temporal_global.ll", "temporal.ll"]],
+    ["tests/link/caps_temporal_now/main.ts", ["main.h", "temporal.ll"]],
+    ["tests/link/caps_temporal_zone/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global_shadow/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "option bags for until, since, round, total and with",
+      why: file === "temporal.ll"
+        ? "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so the module's IR moves"
+        : "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so its header and IR declare the option and `*Like` classes and the types after them are renumbered",
+    }))
+  ),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.

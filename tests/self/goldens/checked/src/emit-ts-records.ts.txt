@@ -28,7 +28,6 @@ import T_I64 from "./types" -> const T_I64
 import T_U64 from "./types" -> const T_U64
 import STORAGE_NAMESPACE from "./emit-ts-storage" -> const STORAGE_NAMESPACE
 import jsonQuote from "./strings" -> function @jsonQuote
-import isBlankCode from "./ranges" -> function @isBlankCode
 import arrayMethodOfLocal from "./std-modules" -> function @arrayMethodOfLocal
 const COPY_NONE: i32 = 0
 const COPY_SPREAD: i32 = 1
@@ -385,7 +384,7 @@ function recordsRow(walk: Walk, node: Node, operands: Operands): string | null -
 function defaultsRow(walk: Walk, node: Node, operands: Operands): string | null -> @defaultsRow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.typeAt
-  calls: CheckedProgram.structByType Walk.spanOf Walk.typeAt defaultText isBlankCode nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_new omittedDefaults splice
+  calls: CheckedProgram.structByType Walk.spanOf Walk.typeAt defaultText nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat nish_str_new omittedDefaults splice
   pointer walk: size=280 writesThrough=true captured=false passedTo=Walk.typeAt#0 splice#0 Walk.spanOf#0
   pointer node: size=40 writesThrough=false captured=false passedTo=Walk.typeAt#1 omittedDefaults#2 splice#1 Walk.spanOf#1
   pointer operands: size=40 writesThrough=false captured=false passedTo=splice#2
@@ -403,11 +402,9 @@ function defaultsRow(walk: Walk, node: Node, operands: Operands): string | null 
   local +19:9 text: string (const)
   callee +19:31 splice -> @splice
   callee +19:62 Walk.spanOf -> @Walk.spanOf
-  local +21:7 at: i32 (let)
-  callee +22:20 isBlankCode -> @isBlankCode
-  local +25:9 opened: boolean (const)
-  local +26:9 comma: string (const)
-  local +27:9 space: string (const)
+  local +20:9 entries: i32 (const)
+  local +23:11 at: i32 (const)
+  local +29:9 at: i32 (const)
 function defaultText(init: Node, type: i32): string -> @defaultText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type

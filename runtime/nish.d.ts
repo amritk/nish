@@ -6859,14 +6859,14 @@ declare namespace Temporal {
     /**
      * The days from this date to `other`. Capability: none.
      * @param other The later date.
-     * @param options The units and rounding to answer in; left out, Temporal\'s defaults.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
      * @returns The difference, in days unless `options` names other units.
      */
     until(other: PlainDate, options?: DifferenceOptions): Duration;
     /**
      * The days from `other` to this date. Capability: none.
      * @param other The earlier date.
-     * @param options The units and rounding to answer in; left out, Temporal\'s defaults.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
      * @returns The difference, in days unless `options` names other units.
      */
     since(other: PlainDate, options?: DifferenceOptions): Duration;
@@ -6953,14 +6953,14 @@ declare namespace Temporal {
     /**
      * The time from this one to `other`. Capability: none.
      * @param other The other time.
-     * @param options The units and rounding to answer in; left out, Temporal\'s defaults.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
      * @returns The difference, in hours and smaller units unless `options` names other units.
      */
     until(other: PlainTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this one. Capability: none.
      * @param other The other time.
-     * @param options The units and rounding to answer in; left out, Temporal\'s defaults.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
      * @returns The difference, in hours and smaller units unless `options` names other units.
      */
     since(other: PlainTime, options?: DifferenceOptions): Duration;
@@ -7105,14 +7105,14 @@ declare namespace Temporal {
     /**
      * The time from this date-time to `other`. Capability: none.
      * @param other The other date-time.
-     * @param options The units and rounding to answer in; left out, Temporal\'s defaults.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
      * @returns The difference, in days and smaller units unless `options` names other units.
      */
     until(other: PlainDateTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this date-time. Capability: none.
      * @param other The other date-time.
-     * @param options The units and rounding to answer in; left out, Temporal\'s defaults.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
      * @returns The difference, in days and smaller units unless `options` names other units.
      */
     since(other: PlainDateTime, options?: DifferenceOptions): Duration;
@@ -7307,14 +7307,14 @@ declare namespace Temporal {
     /**
      * The time from this instant to `other`. Capability: none.
      * @param other The other instant.
-     * @param options The units and rounding to answer in; left out, Temporal\'s defaults.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
      * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
     until(other: Instant, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this instant. Capability: none.
      * @param other The other instant.
-     * @param options The units and rounding to answer in; left out, Temporal\'s defaults.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
      * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
     since(other: Instant, options?: DifferenceOptions): Duration;

@@ -178,7 +178,13 @@ export const main = (): i32 => {
 ```
 
 The `?` does not make the field `undefined`: it always holds a value, the
-default unless the literal set it. A field without `?` must still be named
+default unless the literal set it, so `f.width` above is an `i32`. TypeScript
+reads the same source differently: under `tsc --strict` the field is
+`i32 | undefined`, and `out.length < f.width` is an error (TS18048). Code
+that must also check under `tsc` puts `// @ts-expect-error` on the line
+before such a read; Nish ignores the comment. `nish --emit-ts` keeps the `?`
+and writes every default a literal left out, so the program behaves the same
+under Node. A field without `?` must still be named
 in every literal, even with an initializer, since that initializer is what
 `new` stores. The default is a literal: a number, a string, `true`, `false`
 or `null`. Each literal that leaves the field out stores that same value, so

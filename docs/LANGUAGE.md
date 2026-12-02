@@ -6960,9 +6960,15 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   `cannot be optional (every field has a fixed slot)` — and a field without
   `?` is still missing when left out, initializer or not
   (`reject_class_optional_default_required`, `reject_class_literal_default`).
-  TypeScript accepts the same class as written; `--emit-ts` writes each
-  literal with the defaults it left out after its last entry, so a field
-  Node reads holds the default and not `undefined`.
+  This is where Nish and TypeScript part: `tsc --strict` reads the source's
+  field as `T | undefined` (TS18048 on `o.step * 2`), Nish as `T`.
+  `--emit-ts` keeps the `?`, so its output reads the field as `tsc` does,
+  and writes each literal with the defaults it left out after its last
+  entry, before any comma or comment that follows it, so a field Node reads
+  holds the default, not `undefined`. Source meant to check under
+  `tsc --strict` marks each such read with `// @ts-expect-error`, which Nish
+  ignores (`obj_lit_field_default` in the emit-ts corpus, which
+  `tsc --strict` checks, holds each directive to a real error).
 - A **nullable context** gives an object literal the struct inside it:
   wherever one of the contexts above expects `E | null` — a declared local,
   a `return`, an arrow's concise body, a ternary arm whose other arm is

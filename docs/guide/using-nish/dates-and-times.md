@@ -324,6 +324,13 @@ These parts of `Temporal` are not in this module yet:
 - **Some options.** `ZonedDateTime` has no `with` and takes no
   `disambiguation`, and a `Duration`'s `round` and `total` take no
   `relativeTo`, so they cannot work in years, months or weeks.
+- **Zone aliases in `until` and `since`.** Two `ZonedDateTime`s compare
+  their zones by name, so `US/Eastern` and `America/New_York`, which
+  Temporal treats as one zone, count as two: a `largestUnit` of a day or
+  more panics as it does for different zones.
+- **The least `i32` as a `with` field.** `with({ year: -2147483648 })`
+  keeps the year, since that value marks a field left out. Temporal raises a
+  `RangeError` for it.
 - **Other calendars.** Only `iso8601` is read: a `[u-ca=japanese]` annotation
   is refused by `plainDateFrom` and `plainDateTimeFrom`. `instantFrom` and
   `plainTimeFrom` ignore it, as Temporal does, because neither type holds a

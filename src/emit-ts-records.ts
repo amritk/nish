@@ -60,7 +60,6 @@ import { CheckedProgram, FieldInfo, STRUCT_INTERFACE } from "./program"
 import { K_ARRAY, T_BOOL, T_CPTR, T_F32, T_I64, T_U64 } from "./types"
 import { STORAGE_NAMESPACE } from "./emit-ts-storage"
 import { jsonQuote } from "./strings"
-import { isBlankCode } from "./ranges"
 import { arrayMethodOfLocal } from "./std-modules"
 
 /** Whether `type` is a record an array holds inline: an interface no class implements. */
@@ -666,7 +665,8 @@ export const recordsRow = (walk: Walk, node: Node, operands: Operands): string |
 
 /**
  * An object literal of a class that leaves optional fields out
- * (`omittedDefaults`), with each default written after the last entry: under
+ * (`omittedDefaults`), with each default written straight after the last entry,
+ * before any comma or comment that follows it: under
  * Node a plain object has no class initializer to fill them, and after every
  * spread a default cannot be overwritten by a field the spread's value has and
  * the class lacks, which the native copy never reads either.
@@ -692,15 +692,17 @@ const defaultsRow = (walk: Walk, node: Node, operands: Operands): string | null 
     }
   }
   const text = operands.any ? splice(walk, node, operands) : walk.spanOf(node)
-  // Before the closing `}`, after the last entry and any trailing comma.
-  let at = text.length - 1
-  while (at > 0 && isBlankCode(text.charCodeAt(at - 1))) {
-    at = at - 1
+  const entries = node.children.length
+  if (entries === 0) {
+    // `{}`: before the closing `}`, which follows any comment on its own line.
+    const at = text.length - 1
+    return `${text.substring(0, at)} ${parts.join(", ")} ${text.substring(at)}`
   }
-  const opened = at > 0 && text.charCodeAt(at - 1) === 123 // `{`
-  const comma = opened || text.charCodeAt(at - 1) === 44 ? " " : ", "
-  const space = at === text.length - 1 ? " " : ""
-  return `${text.substring(0, at)}${comma}${parts.join(", ")}${space}${text.substring(at)}`
+  // Straight after the last entry, before any comma or comment that follows
+  // it: `splice` keeps the source text after the last child as it was, so the
+  // entry ends that many bytes before the literal does.
+  const at = text.length - (node.end - node.children[entries - 1].end)
+  return `${text.substring(0, at)}, ${parts.join(", ")}${text.substring(at)}`
 }
 
 /**

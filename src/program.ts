@@ -1123,12 +1123,6 @@ export class FieldInfo {
   boxed: boolean
   /** `x: number = 0`, stored before the constructor body runs; else `null`. */
   initializer: Node | null
-  /**
-   * `unit?: string = "day"`, a class field marked `?` with a literal
-   * initializer: an object literal of the class may leave it out and store
-   * the initializer instead (`checkObjectLiteral`, `omittedDefaults`).
-   */
-  optional: boolean
   decl: Node
   /**
    * The `boolean` field the class's `json.presence` names for this one: a
@@ -1177,6 +1171,12 @@ export class FieldInfo {
    * build compresses (`CheckContext.compressLinks`); false everywhere else.
    */
   link: boolean
+  /**
+   * `unit?: string = "day"`, a class field marked `?` with a literal
+   * initializer: an object literal of the class may leave it out and store
+   * the initializer instead (`checkObjectLiteral`, `omittedDefaults`).
+   */
+  optional: boolean
   /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1

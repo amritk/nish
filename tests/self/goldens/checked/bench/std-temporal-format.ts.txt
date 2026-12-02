@@ -329,14 +329,13 @@ struct ZonedDateTime (class) size=168 align=8 exported
   method toPlainDate -> @nish.ZonedDateTime.toPlainDate
   method toPlainTime -> @nish.ZonedDateTime.toPlainTime
   method toPlainDateTime -> @nish.ZonedDateTime.toPlainDateTime
-function temporalThrow(kind: string, what: string): void -> @nish.temporalThrow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
+function temporalThrow(message: string): void -> @nish.temporalThrow
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic
   stackSites=0 stackLocals=0
 function temporalRangeError(what: string): void -> @nish.temporalRangeError
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: what
-  calls: nish.temporalThrow
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.temporalThrow nish_arena_mark nish_arena_release nish_str_concat
   stackSites=0 stackLocals=0
   callee +0:3 temporalThrow -> @nish.temporalThrow
 function temporalJoin(high: i64, low: i64): i64 -> @nish.temporalJoin
@@ -626,8 +625,8 @@ function temporalDateProblem(what: string, year: i64, month: i64, day: i64): str
   local +0:9 most: i32 (const)
   callee +0:21 temporalDaysInMonth -> @nish.temporalDaysInMonth
 function temporalCheckTime(what: string, hour: i64, minute: i64, second: i64, millisecond: i64, microsecond: i64, nanosecond: i64): void -> @nish.temporalCheckTime
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.temporalRangeError nish_str_concat nish_str_from_i64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.temporalRangeError nish_arena_mark nish_arena_release nish_str_concat nish_str_from_i64
   stackSites=0 stackLocals=0
   callee +0:5 temporalRangeError -> @nish.temporalRangeError
   callee +3:5 temporalRangeError -> @nish.temporalRangeError
@@ -846,13 +845,13 @@ function temporalBalance(span: TemporalSpan, largest: i32): Duration -> @nish.te
   callee +63:5 temporalSigned -> @nish.temporalSigned
   callee +64:5 temporalSigned -> @nish.temporalSigned
 function temporalParseUnit(what: string, name: string): i32 -> @nish.temporalParseUnit
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.temporalRangeError nish_str_concat nish_str_eq
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.temporalRangeError nish_arena_mark nish_arena_release nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
   callee +0:3 temporalRangeError -> @nish.temporalRangeError
 function temporalParseMode(what: string, name: string): i32 -> @nish.temporalParseMode
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.temporalRangeError nish_str_concat nish_str_eq
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.temporalRangeError nish_arena_mark nish_arena_release nish_str_concat nish_str_eq
   stackSites=0 stackLocals=0
   callee +0:3 temporalRangeError -> @nish.temporalRangeError
 function temporalUnsignedMode(mode: i32, negative: boolean): i32 -> @nish.temporalUnsignedMode
@@ -880,9 +879,9 @@ function temporalDayIn(unit: i32): i64 -> @nish.temporalDayIn
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function temporalCheckIncrement(what: string, inc: i32, maximum: i64, inclusive: boolean): void -> @nish.temporalCheckIncrement
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: maximum
-  calls: nish.temporalFloorMod nish.temporalRangeError nish.temporalSub nish_str_concat nish_str_from_i32 nish_str_from_i64
+  calls: nish.temporalFloorMod nish.temporalRangeError nish.temporalSub nish_arena_mark nish_arena_release nish_str_concat nish_str_from_i32 nish_str_from_i64
   stackSites=0 stackLocals=0
   callee +0:5 temporalRangeError -> @nish.temporalRangeError
   local +6:9 most: i64 (const)
@@ -1027,9 +1026,9 @@ function temporalTimeDifference(span: TemporalSpan, s: TemporalSettings, since: 
   callee +1:23 temporalBalance -> @nish.temporalBalance
   callee +2:18 Duration.negated -> @nish.Duration.negated
 function temporalRoundingUnit(what: string, options: RoundOptions, highest: i32): i32 -> @nish.temporalRoundingUnit
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: what
-  calls: nish.temporalParseUnit nish.temporalRangeError nish_str_concat
+  calls: nish.temporalParseUnit nish.temporalRangeError nish_arena_mark nish_arena_release nish_str_concat
   pointer options: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 unit: i32 (const)
@@ -1425,8 +1424,8 @@ function temporalNoFields(what: string): void -> @nish.temporalNoFields
   stackSites=0 stackLocals=0
   callee +0:3 temporalThrow -> @nish.temporalThrow
 function temporalRejects(what: string, options: AssignOptions | null): boolean -> @nish.temporalRejects
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.temporalRangeError nish_str_concat nish_str_eq
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.temporalRangeError nish_arena_mark nish_arena_release nish_str_concat nish_str_eq
   pointer options: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 overflow: string (const)
@@ -1938,9 +1937,9 @@ function plainDateCompare(a: PlainDate, b: PlainDate): i32 -> @nish.plainDateCom
   callee +0:3 temporalSign -> @nish.temporalSign
   callee +0:16 temporalSub -> @nish.temporalSub
 function PlainTime.constructor(this: PlainTime, hour: i32, minute: i32, second: i32, millisecond: i32, microsecond: i32, nanosecond: i32): void -> @nish.PlainTime.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: hour microsecond millisecond minute nanosecond second
-  calls: nish.temporalCheckTime nish.temporalNanoOfDay nish_arena_mark nish_arena_release
+  calls: nish.temporalCheckTime nish.temporalNanoOfDay
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:5 temporalCheckTime -> @nish.temporalCheckTime
@@ -2506,8 +2505,8 @@ function Duration.round(this: Duration, options: RoundOptions): Duration -> @nis
   callee +3:48 temporalRoundSpan -> @nish.temporalRoundSpan
   callee +4:12 temporalBalance -> @nish.temporalBalance
 function Duration.total(this: Duration, options: TotalOptions): f64 -> @nish.Duration.total [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.TemporalSpan.negated nish.TemporalSpan.sign nish.temporalFloorDiv nish.temporalFloorMod nish.temporalIncrementNanos nish.temporalLargestUnit nish.temporalParseUnit nish.temporalRangeError nish.temporalSpanOfDuration nish.temporalUnitSeconds nish_str_concat
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.TemporalSpan.negated nish.TemporalSpan.sign nish.temporalFloorDiv nish.temporalFloorMod nish.temporalIncrementNanos nish.temporalLargestUnit nish.temporalParseUnit nish.temporalRangeError nish.temporalSpanOfDuration nish.temporalUnitSeconds nish_arena_mark nish_arena_release nish_str_concat
   pointer this: size=88 writesThrough=false captured=false passedTo=nish.temporalLargestUnit#0 nish.temporalSpanOfDuration#0
   pointer options: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0

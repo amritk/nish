@@ -94,7 +94,7 @@ function paddingWidth(ctx: CheckContext, field: FieldInfo): i32 -> @paddingWidth
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: sizeOfField
   pointer ctx: size=464 writesThrough=false captured=false passedTo=sizeOfField#0
-  pointer field: size=112 writesThrough=false captured=false
+  pointer field: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:20 sizeOfField -> @sizeOfField
 function roundUpTo(value: i32, align: i32): i32 -> @roundUpTo [exported]
@@ -108,7 +108,7 @@ function fieldAlign(table: TypeTable, field: FieldInfo, pointer: i32): i32 -> @f
   escaping: pointer
   calls: FieldInfo.inline TypeTable.alignWithPointer TypeTable.refOf
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 TypeTable.refOf#0
-  pointer field: size=112 writesThrough=false captured=false passedTo=FieldInfo.inline#0
+  pointer field: size=104 writesThrough=false captured=false passedTo=FieldInfo.inline#0
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
   callee +5:12 TypeTable.alignWithPointer -> @TypeTable.alignWithPointer
@@ -122,7 +122,7 @@ function fieldWidth(table: TypeTable, field: FieldInfo, pointer: i32): i32 -> @f
   escaping: pointer
   calls: FieldInfo.inline TypeTable.alignWithPointer TypeTable.refOf fieldAlign nish_panic_overflow roundUpTo
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.alignWithPointer#0 TypeTable.alignWithPointer#0 fieldAlign#0 TypeTable.alignWithPointer#0 TypeTable.refOf#0
-  pointer field: size=112 writesThrough=false captured=false passedTo=FieldInfo.inline#0 fieldAlign#1
+  pointer field: size=104 writesThrough=false captured=false passedTo=FieldInfo.inline#0 fieldAlign#1
   stackSites=0 stackLocals=0
   local +0:9 nested: StructInfo | null (const)
   callee +5:28 TypeTable.alignWithPointer -> @TypeTable.alignWithPointer
@@ -198,7 +198,7 @@ function isLinkTo(table: TypeTable, field: FieldInfo, target: i32): boolean -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FieldInfo.inline TypeTable.stripNull
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.stripNull#0
-  pointer field: size=112 writesThrough=false captured=false passedTo=FieldInfo.inline#0
+  pointer field: size=104 writesThrough=false captured=false passedTo=FieldInfo.inline#0
   stackSites=0 stackLocals=0
   callee +0:45 FieldInfo.inline -> @FieldInfo.inline
   callee +0:63 TypeTable.stripNull -> @TypeTable.stripNull
@@ -394,7 +394,7 @@ function checkEnumInitializer(ctx: CheckContext, field: FieldInfo, init: Node, w
   escaping: notLiteral
   calls: CheckContext.error CheckContext.errorAtProperty CheckedProgram.enumNamed EnumInfo.hasMember EnumInfo.memberValue TypeTable.assignable TypeTable.isEnumMemberType TypeTable.memberValue TypeTable.refOf TypeTable.typeName memberSlotMessage nish_panic_index nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.errorAtProperty#0 CheckContext.error#0 memberSlotMessage#0 CheckContext.error#0
-  pointer field: size=112 writesThrough=true captured=false
+  pointer field: size=104 writesThrough=true captured=false
   pointer init: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.errorAtProperty#1 CheckContext.error#1 CheckContext.error#1
   stackSites=0 stackLocals=0
   local -11:9 receiver: Node (const)
@@ -422,7 +422,7 @@ function checkLiteralInitializer(ctx: CheckContext, field: FieldInfo, init: Node
   escaping: notLiteral what
   calls: CheckContext.error TypeTable.assignable TypeTable.isHostHandle TypeTable.isRanged TypeTable.typeName checkEnumInitializer checkNumericLiteral isNumeric literalInitializerType nish_panic_index nish_str_concat nish_str_eq
   pointer ctx: size=464 writesThrough=true captured=false passedTo=checkEnumInitializer#0 literalInitializerType#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 checkNumericLiteral#0
-  pointer field: size=112 writesThrough=true captured=false passedTo=checkEnumInitializer#1
+  pointer field: size=104 writesThrough=true captured=false passedTo=checkEnumInitializer#1
   pointer init: size=40 writesThrough=false captured=false passedTo=checkEnumInitializer#2 literalInitializerType#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 checkNumericLiteral#1 checkNumericLiteral#4
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
@@ -521,7 +521,7 @@ function resolveNewInitializer(ctx: CheckContext, owner: StructInfo, field: Fiel
   calls: CheckContext.error CheckedProgram.struct CheckedProgram.structTemplate FieldInfo.constructor FunctionSig.isCompileTime TypeTable.assignable TypeTable.isOpaque TypeTable.typeName checkLiteralInitializer fitArguments kindWord nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 spelled
   pointer ctx: size=464 writesThrough=true captured=false passedTo=spelled#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 fitArguments#0 CheckContext.error#0 checkLiteralInitializer#0 CheckContext.error#0
   pointer owner: size=184 writesThrough=false captured=false passedTo=kindWord#0 spelled#1
-  pointer field: size=112 writesThrough=true captured=false
+  pointer field: size=104 writesThrough=true captured=false
   pointer init: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 fitArguments#1 CheckContext.error#1
   stackSites=0 stackLocals=0
   local -59:9 what: string (const)
@@ -596,7 +596,7 @@ function reportInitializerCycle(ctx: CheckContext, owner: StructInfo, field: Fie
   calls: CheckContext.error kindWord nish_str_concat spelled
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 spelled#0 spelled#0
   pointer owner: size=184 writesThrough=false captured=false passedTo=kindWord#0 spelled#1 spelled#1
-  pointer field: size=112 writesThrough=false captured=false
+  pointer field: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 init: Node | null (const)
   callee +2:5 CheckContext.error -> @CheckContext.error
@@ -1015,7 +1015,7 @@ function describeField(ctx: CheckContext, field: FieldInfo): string -> @describe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_str_concat
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer field: size=112 writesThrough=false captured=false
+  pointer field: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:23 TypeTable.typeName -> @TypeTable.typeName
 function addStructType(out: i32[], type: i32): void -> @addStructType

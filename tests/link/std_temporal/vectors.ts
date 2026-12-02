@@ -261,6 +261,9 @@ export const temporalVectors = (): string[] => [
   "instant.until|2024-01-15T09:05Z|2024-01-16T10:06:01.5Z|largestUnit=hour",
   "instant.until|2024-01-15T09:05Z|2024-01-16T10:06:01.5Z|largestUnit=hour,smallestUnit=minute,roundingIncrement=30,roundingMode=halfExpand",
   "instant.since|2024-01-15T09:05Z|2024-01-16T10:06:01.5Z|smallestUnit=second,roundingMode=halfTrunc",
+  "instant.since|2024-01-15T09:05Z|2024-01-16T10:06:01.5Z|smallestUnit=second,roundingMode=halfCeil",
+  "instant.since|2024-01-15T09:05Z|2024-01-16T10:06:01.5Z|smallestUnit=second,roundingMode=halfFloor",
+  "instant.since|2024-01-15T09:05Z|2024-01-16T10:06:01.5Z|smallestUnit=second,roundingMode=expand",
   "instant.until|2024-01-15T09:05Z|2024-01-15T09:05:00.000123456Z|smallestUnit=microsecond,roundingMode=halfEven",
   // round: a time, a date-time or an instant to a unit and an increment that
   // divides the next unit, under each rounding mode.
@@ -272,6 +275,9 @@ export const temporalVectors = (): string[] => [
   "time.round|12:30:00|smallestUnit=hour,roundingMode=halfEven",
   "time.round|11:30:00|smallestUnit=hour,roundingMode=halfEven",
   "time.round|12:30:00|smallestUnit=hour,roundingMode=halfTrunc",
+  "time.round|12:30:00|smallestUnit=hour,roundingMode=halfCeil",
+  "time.round|12:30:00|smallestUnit=hour,roundingMode=halfFloor",
+  "time.round|12:00:01|smallestUnit=hour,roundingMode=expand",
   "datetime.round|2024-12-31T23:59:59.5|smallestUnit=second",
   "datetime.round|2024-01-15T12:00|smallestUnit=day",
   "datetime.round|2024-01-15T11:59:59|smallestUnit=day,roundingMode=floor",
@@ -280,6 +286,9 @@ export const temporalVectors = (): string[] => [
   "instant.round|2024-01-15T13:46:23.5Z|smallestUnit=hour,roundingIncrement=6",
   "instant.round|1969-12-31T23:59:59.5Z|smallestUnit=second,roundingMode=floor",
   "instant.round|1969-12-31T23:59:59.5Z|smallestUnit=second,roundingMode=halfTrunc",
+  "instant.round|1969-12-31T23:59:59.5Z|smallestUnit=second,roundingMode=halfCeil",
+  "instant.round|1969-12-31T23:59:59.5Z|smallestUnit=second,roundingMode=halfFloor",
+  "instant.round|1969-12-31T23:59:59.5Z|smallestUnit=second,roundingMode=expand",
   // with: the fields given replace the receiver's, constrained to the month by
   // default and refused under overflow=reject only when out of range.
   "date.with|2024-01-31|month=2",

@@ -271,7 +271,8 @@ These are all recorded on the guide page.
 - **Calendars.** Any calendar but `iso8601` is refused. Temporal with ECMA-402
   accepts `gregory`, `japanese` and the rest.
 - **Missing:** a `bigint` `epochNanoseconds`, `new Instant(bigint)`,
-  `PlainYearMonth`, `PlainMonthDay`, `ZonedDateTime`'s option bags,
+  `PlainYearMonth`, `PlainMonthDay`, `ZonedDateTime`'s `with` and
+  `disambiguation` option,
   `relativeTo`, and
   `valueOf` (which throws in Temporal: Nish has no implicit conversion to
   call it).
@@ -286,6 +287,19 @@ These are all recorded on the guide page.
   answers the other way on both. `tests/link/std_temporal/check.mjs` records
   the two as known engine differences, held to Node's answers, so a change in
   either is noticed.
+- **Zone aliases (S4).** `until` and `since` on two `ZonedDateTime`s
+  compare zone names as written, not canonicalised: `US/Eastern` and
+  `America/New_York` are two zones, so a `largestUnit` of `day` or more
+  panics where Temporal answers.
+- **An in-band "left out" (S4).** `with` marks a field left out with the
+  least `i32` (`TEMPORAL_ABSENT_FIELD`), so `with({ year: -2147483648 })`
+  keeps the year where Temporal raises a `RangeError`. Node here has no
+  `Temporal`, so the difference is recorded, not pinned.
+- **Rounding modes pinned (S4).** All nine modes have vectors in
+  `tests/link/std_temporal/vectors.ts`. The `expand`, `halfCeil` and
+  `halfFloor` lines (a negative `since`, a time, and an instant before 1970)
+  were computed by hand: Node here has no `Temporal` to judge them, and
+  CI's `check.mjs` run is the first engine to.
 - **Errors panic.** A `RangeError` is a panic, which a program cannot catch.
   The `...OrNull` parses are the way to handle bad input.
 

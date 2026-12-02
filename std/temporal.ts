@@ -122,14 +122,14 @@ const TEMPORAL_UNIT_YEAR: i32 = 9
 // the floor helpers below build on that truncation.
 // ---------------------------------------------------------------------------
 
-/** Panic with the Temporal error `kind`, naming `what`: the file's one panic site. */
-const temporalThrow = (kind: string, what: string): void => {
-  panic(`${kind}: ${what}`)
+/** Panic with `message`, a Temporal error kind and what it names: the file's one panic site. */
+const temporalThrow = (message: string): void => {
+  panic(message)
 }
 
 /** Panic with Temporal's `RangeError`, naming `what`. */
 const temporalRangeError = (what: string): void => {
-  temporalThrow("RangeError", what)
+  temporalThrow(`RangeError: ${what}`)
 }
 
 // The checked sums. Each splits its operands into a high and a low 32-bit
@@ -2079,7 +2079,7 @@ const temporalWallDifference = (
 
 /** Raise Temporal's `TypeError` for a `with` that names no field. */
 const temporalNoFields = (what: string): void => {
-  temporalThrow("TypeError", `${what}: name at least one field to change`)
+  temporalThrow(`TypeError: ${what}: name at least one field to change`)
 }
 
 /** Whether `overflow` is `"reject"`, raising on anything but it and `"constrain"`. */
