@@ -10,7 +10,7 @@
     {
       "id": "rfc8017-rsa-pss-sha256",
       "path": "../specs/rfc8017-rsa-pss-sha256.xml",
-      "sha256": "c0e8ed5ffd83a3827d1b1506c83a6fb5a880372c8db3e8f275789a599bebd11d"
+      "sha256": "8e2d3cd1741c110b0107533637efa23d4a8cff15370439d8b57c9801d47d8ee3"
     },
     {
       "id": "rfc8017",
@@ -5323,7 +5323,7 @@
     },
     {
       "name": "rsaSignPssSha256Into",
-      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, which vector 0.6.0 refuses in a ts-interface block (\"RsaSignScratch is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and it answers a boolean where an /* out CAP */ write returns the end offset"
+      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, which vector 0.7.0 refuses in a ts-interface block (\"RsaSignScratch is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and it answers a boolean where an /* out CAP */ write returns the end offset"
     },
     {
       "name": "rsaSignPssSha256SaltedInto",

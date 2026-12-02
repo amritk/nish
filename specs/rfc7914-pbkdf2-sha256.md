@@ -34,7 +34,7 @@ RFC 7914 has no binding sentence in the sense of BCP 14 for PBKDF2, so the
 profile does not claim it as its main source: there is no completeness to
 check.
 
-Section 11 prints both vectors, and vector 0.6.0 cannot cite either, so each
+Section 11 prints both vectors, and vector 0.7.0 cannot cite either, so each
 takes its expected value from Python's hashlib, as a command
 `spec check --run-sources` runs; the bytes it prints are the ones Section 11
 prints, byte for byte. Section 11 prints each value under the label
@@ -45,8 +45,11 @@ parentheses ("Expected: not a literal"). The labels `c` and `dkLen` on the
 integer arguments are refused as well: vector reads them back from this
 profile's own Test Vectors section, finds `c` and `dkLen` on both rows, and
 refuses ("nothing pairs a printed string with one of several labelled
-values"). The integers are left bare, and `spec check` warns that each has
-no label to find it by.
+values"). The integers are left bare. vector 0.7.0 holds a bare integer the
+Test Vectors section prints to a sentence there that prints it with the
+row's other arguments, so that section opens with one such sentence for
+each vector. The iteration counts and lengths are checked against those
+sentences, this profile's own words, not against Section 11.
 
 # Interface
 
@@ -97,6 +100,12 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
 ~~~
 
 # Test Vectors
+
+The first vector derives 64 bytes from the password "passwd" and the salt
+"salt" in 1 iteration.
+
+The second derives 64 bytes from the password "Password" and the salt
+"NaCl" in 80000 iterations.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|

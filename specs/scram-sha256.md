@@ -34,7 +34,7 @@ normalized; `Normalize`, SASLprep in RFC 5802, is the caller's, and
 nish/net/postgres sends the password's UTF-8 bytes unchanged, as a
 PostgreSQL server accepts.
 
-RFC 7677 Section 3 prints one SCRAM-SHA-256 exchange, and vector 0.6.0
+RFC 7677 Section 3 prints one SCRAM-SHA-256 exchange, and vector 0.7.0
 cannot cite any value of it, so each vector below takes its expected value
 from a command that `spec check --run-sources` runs:
 
@@ -45,7 +45,7 @@ from a command that `spec check --run-sources` runs:
   literal, so the printed text never equals a hex or byte-array Expected.
 - S4, the refusal this profile adds in {{refused-count}}.
 
-The iteration counts 4096 (S1) and 0 (S4) carry no label. vector 0.6.0
+The iteration counts 4096 (S1) and 0 (S4) carry no label. vector 0.7.0
 checks a labelled argument of a command-sourced or cross-referenced vector
 against this profile's own Test Vectors section. There `i` is printed more
 than once, since S2's and S3's AuthMessage holds `i=4096`, and with
