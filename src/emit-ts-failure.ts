@@ -183,6 +183,12 @@ const findCauseCall = (walk: Walk, node: Node, head: string): string | null => {
   if (type < 0) {
     return null
   }
+  if (walk.inInstance) {
+    // The tag and code texts come from this instance's target, which a type
+    // parameter can name: instances that write different texts are refused
+    // (NL4013), since one body serves them all.
+    walk.instanceChoice = true
+  }
   const target = walk.table.stripNull(type)
   const info = walk.program.struct(walk.table.nameOf(target))
   const tag = info === null ? "" : emittedTagText(info)

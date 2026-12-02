@@ -8610,6 +8610,39 @@ console.log([
     shown(native)
   )
 
+  // WP67 S2: `findCause` writes its target's tag and code texts inline, and
+  // one generic body serves every instance. A generic whose `Failure<K>`
+  // target is `A` at one instance and `B` at another is refused (NL4013),
+  // never written for one of them nor stopped by the instances ICE.
+  {
+    const dir = path.join(work, "find-cause-instances")
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "main.ts")
+    fs.writeFileSync(
+      src,
+      `enum A { X = "AX" }
+enum B { Y = "BY" }
+const pick = <K>(e: Error, _k: K): string => {
+  const f: Failure<K> | null = findCause(e)
+  return f === null ? "none" : f.message
+}
+export const main = (): i32 => {
+  const a = Failure.internal(A.X, "a-fail")
+  console.log(pick(a, A.X))
+  console.log(pick(a, B.Y))
+  return 0
+}
+`
+    )
+    const out = path.join(dir, "out")
+    const r = spawnNish([src, "--json", "--emit-ts", out], { cwd: root, encoding: "utf8" })
+    check(
+      "emit-ts: a findCause whose Failure<K> target differs between a generic's instances is refused (NL4013) and writes nothing",
+      r.status === 1 && r.stdout.includes('"code":"NL4013"') && r.stdout.includes('"line":4,') && !fs.existsSync(out),
+      shown(r)
+    )
+  }
+
   // The CRLF fixture is only a CRLF case while its line ends survive checkout;
   // a checkout that turned them into LF would leave the group passing on LF.
   check(
