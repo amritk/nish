@@ -8174,8 +8174,11 @@ if (dealtHere("downstreamReport")) {
   // A site is open unless it is proven or of a kind that cannot panic: `oom`
   // (a failed allocation) or `unchecked` (a `nish:unsafe` read, which
   // LANGUAGE.md lists as allowed because it cannot panic). `allowed` is not
-  // read, so a `misuse` site is open.
-  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.proven !== true
+  // read, so a `misuse` site is open. `map-seed` (a string-keyed Map's seed
+  // read, which exits only when the OS gives no randomness) is not open here:
+  // no std/ change can prove it away, and the std-panics check already
+  // counts and pins every std/ map-seed site in tests/std-panics.json.
+  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.kind !== "map-seed" && site.proven !== true
   // Two route-fallback calls in one function share the callee declaration's
   // position, so a call's key carries its callee and route as well.
   const key = (site, kind, fn, callee, via) =>

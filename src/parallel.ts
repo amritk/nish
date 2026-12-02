@@ -2876,7 +2876,7 @@ export const isSizedScope = (sig: FunctionSig): boolean => {
     sig.instance === null &&
     sig.owner === null &&
     origin !== null &&
-    origin.path.endsWith("std/threads.ts")
+    origin.path === threadsModuleName()
   )
 }
 
