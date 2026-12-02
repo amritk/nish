@@ -633,7 +633,7 @@ callgrind_annotate --inclusive=yes citm-10.out    # and --tree=caller for call c
 
 The row is `json-feed` in `bench/instructions.json`. It holds 300,774,693 retired instructions at n = 26,500 feeds (530,000 objects), recorded at `a70427e6`.
 
-The per-object cost is (I(26,500) − I(0)) / 530,000, using cachegrind summaries in `bench/run.mjs`'s pinned environment (`NISH_SIMD=base`, soft kernels, fixed libc tunables and hash key, one thread). `3dede2c9` is main before this run's S2 (#2665) and S3 (#2686). It has no `putDecimalI32`, so its side writes the id with the digit loop JsonWriter used before S3, and the middle row runs that same loop through `a70427e6`'s compiler and std. All three builds print the same sum, `82078694`.
+The per-object cost is (I(26,500) − I(0)) / 530,000, using cachegrind summaries in `bench/run.mjs`'s pinned environment (`NISH_SIMD=base`, soft kernels, fixed libc tunables and hash key, one thread). `3dede2c9` is main before this run's S2 (#2665) and S3 (#2686). It has no `putDecimalI32`, so its side writes the id with the digit loop JsonWriter used before S3, and the middle row runs that same loop through `a70427e6`'s compiler and std. All three builds print the same sum, `82078694`. Each I(26,500) below is that harness's own cachegrind run; for `a70427e6` with `putDecimalI32` it reads 300,775,115, where the row recorded 300,774,693 and the gate's rerun read 300,775,061. These are three separate runs of one build, and they differ by at most 422 instructions (0.00014%), which is run-to-run variation, not a code difference.
 
 | Build | Id written by | I(0) | I(26,500) | Per object | Against `3dede2c9` |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -641,7 +641,7 @@ The per-object cost is (I(26,500) − I(0)) / 530,000, using cachegrind summarie
 | `a70427e6` | the digit loop | 323,511 | 348,230,993 | 656.4 | −15.1% |
 | `a70427e6` | `putDecimalI32` | 323,331 | 300,775,115 | 566.9 | −26.7% |
 
-The first step, −116.5 instructions an object, is mostly #2665's `nish_json_put_string`, which copies a string of 4 to 32 bytes with no escape whole, with no loop, and walks a longer one in blocks; every username (6 to 10 bytes) and timestamp (20 bytes) here is that short case. The range `3dede2c9..a70427e6` has 16 commits, so not all of it is that scan. The second step, −89.5, is the id: `putDecimalI32` writes two digits a divide from a digit-pair table, where the old loop counted the digits against powers of ten and then wrote one digit a divide.
+The first step, −116.5 instructions an object, is the whole range `3dede2c9..a70427e6`, 16 commits, and was not measured commit by commit, so this record does not say how much of it is #2665's `nish_json_put_string`. That function copies a string of 4 to 32 bytes with no escape whole, with no loop, and walks a longer one in blocks; every username (6 to 10 bytes) and timestamp (20 bytes) here is that short case. The second step, −89.5, is the id: `putDecimalI32` writes two digits a divide from a digit-pair table, where the old loop counted the digits against powers of ten and then wrote one digit a divide.
 
 These are long strings through `jsonPutString`, counted per call by the same method (I(3000) − I(1000)) / 2000, with loop overhead included. `dense` has a newline at every 64th byte (offset 32), and `plain` has none. `3dede2c9` has no AVX2 path, so its base and native builds are the same.
 
@@ -655,7 +655,7 @@ What each shape shows:
 
 - **Plain strings** measure the scan alone. Base saves 13% at 128 B and 31% at 8 KB, and AVX2 saves 37% and 64%.
 - **Dense strings** put an escape every 64 bytes, so each block scan stops early and falls back to the byte loop. They still gain, by 7% to 22% on base and 27% to 49% on AVX2, but the gain is smaller than on plain strings at every size.
-- **The feed's own strings** are 10 to 120 bytes, many of them in the 4-to-32-byte case that runs no loop on any `NISH_SIMD` path, so the row, counted at base, still sees most of the gain.
+- **The feed's own strings** are 6 to 120 bytes. Usernames, timestamps and the shortest bodies are in the 4-to-32-byte case that runs no loop on any `NISH_SIMD` path. Bodies of 33 to 120 bytes were not measured on their own, so this record does not say how much of the long-string gain the row, counted at base, sees.
 
 #2665 measured from `4a982fe8`, per call:
 
@@ -700,9 +700,18 @@ The pretty median is 1.5% slower, inside its 2.3% band. #2686 measured `json-wri
 | decode-std 507 B | 2,000.0 | 2,043.5 | ±3.8% |
 | decode-old 507 B | 2,159.6 | 2,138.9 | ±0.1% |
 
-Verify 507 B's medians differ by 6%, but its rounds spread 35% and its minimums are 3,186.5 and 3,237.9, so it is not read as a gain. Decode-old 148 B, at −3.3%, is outside its band, but the range changes nothing under `std/jwt*`, `std/base64*`, `std/crypto` or `bench/jwt-verify`, so it is not claimed either. Every other case is inside its band.
+Four cases fall outside their bands, and none is explained by the range, which changes nothing under `std/jwt*`, `std/base64*`, `std/crypto` or `bench/jwt-verify`:
+
+- **verify 507 B:** −6.2% by median, but its rounds spread 35% and its minimums are 3,186.5 and 3,237.9, so it is not read as a gain.
+- **decode-old 148 B:** −3.3%, not claimed as a gain.
+- **midstate 104 B:** −1.6% against ±1.0%, not claimed as a gain.
+- **decode-old 507 B:** +1.0% slower at `a70427e6` against ±0.1%. This is an unexplained rise, recorded here and not rerun.
+
+The other six cases are inside their bands.
 
 **`node bench/runtime-copies/run.mjs --base-compiler <3dede2c9's nish>`**, median ns, 16 rounds, each tree's compiler building `a70427e6`'s program:
+
+Here the percentage is `3dede2c9` against `a70427e6`, so a positive figure means `3dede2c9` was slower, the opposite sign from the other tables.
 
 | Case | `a70427e6` | `3dede2c9` | `a70427e6` band | `3dede2c9` band |
 | --- | ---: | ---: | ---: | ---: |
@@ -731,10 +740,10 @@ All are inside the bands.
 The bands:
 
 - **Same-tree spread:** in place spreads 1.7% / 0.4% at 1 KB, 1.4% / 0.8% at 4 KB and 2.2% / 2.3% at 10 KB (`3dede2c9` / `a70427e6`). 4 KB copied spreads 1.3% / 4.8%.
-- **In-run bands:** up to ±3.0%.
+- **In-run bands:** at most ±3.0%; that is a maximum, not each row's band.
 - **Pipeline ns/msg:** mean changes run from −2.4% to +3.9%, and `a70427e6`'s 4 KB in place spreads 10.2% between its own runs.
 
-Nothing here is claimed.
+7 of the 9 rows are slower at `a70427e6`. The 4 KB in place row, +2.2%, is outside both trees' same-tree spreads (1.4% / 0.8%), and the 1 KB in place row, +1.9%, is outside `a70427e6`'s 0.4% though inside `3dede2c9`'s 1.7%. Both are recorded as unexplained rises: the range does not touch `std/ring` or the bench, and they were not rerun interleaved to settle them.
 
 **`bash bench/http-server-ring/run.sh --compiler <nish> --rounds 1 --seconds 8`**, 1,024 connections, a 102-byte response, server µs a request (`3dede2c9` r1 / r2 against `a70427e6` r1 / r2):
 
@@ -749,7 +758,13 @@ Nothing here is claimed.
 | 100k/s | epoll | 7.10 / 7.17 | 7.25 / 7.05 |
 | 100k/s | epoll-copy | 7.15 / 6.99 | 7.25 / 7.40 |
 
-The runs had no failures, no lost requests and no closes. The in-run copy bands on server µs reach 9.2%, and the p99 bands reach 180%, so this is noise.
+The runs had no failures, no lost requests and no closes. In three rows the two trees' runs do not overlap:
+
+- **10k/s epoll-copy:** both `a70427e6` runs (10.37) sit above both `3dede2c9` runs (9.87 / 9.75), +5.7% on the mean.
+- **100k/s epoll-copy:** `a70427e6`'s 7.25 / 7.40 sit above `3dede2c9`'s 7.15 / 6.99, +3.6% on the mean.
+- **100k/s ring:** `a70427e6`'s 8.00 / 8.07 sit below `3dede2c9`'s 8.09 / 8.34, −2.3% on the mean.
+
+The two epoll-copy rows are recorded as unexplained rises and the ring row is not claimed as a gain. The range does not touch the server or its runtime, and none of the three was rerun to settle it. The other five rows overlap.
 
 **`node bench/sqlite/run.mjs --no-rust`**, `a70427e6` only, `main.ts` against `twin.c`, 12 rounds, SQLite 3.54.1, ns a call:
 
@@ -767,15 +782,15 @@ The runs had no failures, no lost requests and no closes. The in-run copy bands 
 
 #### The instructions gate
 
-`node bench/run.mjs --instructions --check` on `a70427e6` in this container exits 1. 29 of 70 rows read REGRESSED, 36 ok and 5 below their baseline, with no code change.
+`node bench/run.mjs --instructions --check` on `a70427e6` in this container exits 1. 29 of 70 rows read REGRESSED, 36 ok and 5 below their baseline, with no code change. The same 29 rows read REGRESSED on this branch.
 
-- **Rises:** `strbuild` +5.925%, `std-threads` +7.354%, `std-synth` +41.5%, `std-ring` +0.641% and `map-presize` +0.643%.
+- **Rises, five of the 29:** `strbuild` +5.925%, `std-threads` +7.354%, `std-synth` +41.5%, `std-ring` +0.641% and `map-presize` +0.643%.
 - **Falls:** `map-proto-ordered` −0.431%, `std-cli-args` −1.293%, `pg-carrier` −0.569%, `std-json-equal` −0.801% and `std-json-value-read` −0.406%.
 - **`json-feed`:** read 300,775,061 against its recorded 300,774,693, ok.
 
 The rows that moved belong to programs the range does not touch, so this is the container's drift, not S2's or S3's work. The baselines were therefore not rewritten with `--update`: the rises would need `--raise`, and the falls are drift, not gains to lock in.
 
-Toolchain: x86_64 (Xeon @ 2.10GHz, 4 cores, AVX2/AVX-512), valgrind-3.22.0, Ubuntu clang/LLVM 18.1.3, node v22.23.5. Each compiler was built in a worktree of its commit; `3dede2c9`'s side of `json-feed` is the same program with the id written by the pre-S3 digit loop, kept out of the tree. Reproduce:
+Toolchain: x86_64 (Xeon @ 2.10GHz, 4 cores, AVX2/AVX-512), valgrind-3.22.0, Ubuntu clang/LLVM 18.1.3, node v22.23.5. Each compiler was built in a worktree of its commit; Two harnesses are not in the tree: `3dede2c9`'s side of `json-feed` (the same program with the id written by the pre-S3 digit loop) and the long-string `jsonPutString` program behind the 128 B to 8 KB table. The commands below do not reproduce those two tables. Reproduce:
 
 ```sh
 node bench/run.mjs --instructions --only json-feed   # the row
