@@ -976,8 +976,13 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * its SQ array once at setup (NURING-41): `nish_uring_close` +96, which frees the list;
  * `ur_make_ring` +43, the SQ array's fill; `ur_release` +34, the push and the cap;
  * `ur_sqe` -10, the array store it no longer makes. The budget is unchanged, leaving 20.
+ * **10,757 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 10,732 before, once a
+ * ring caches its free list's cap in a field an accept and a close set (NURING-41), so a
+ * release reads one field: `ur_service` +42, the cap computed at the accept;
+ * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
+ * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
  */
-const RUNTIME_URING_TEXT_BUDGET = 10752
+const RUNTIME_URING_TEXT_BUDGET = 11008
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

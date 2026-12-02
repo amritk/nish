@@ -1938,35 +1938,47 @@ tried and not shown to help. Its two runs counted 43 and 61 runtime Ir a
 request more than the base run before each, from runs without cache
 simulation whose base spread from 924 to 1,000. It was dropped.
 
-Each function's self cost, Ir per request:
+One run of each side gives every function's self cost: the base at 4a982fe8
+and the branch at 8d8411ca, which keeps a ring's send-record cap in a field
+(below), with the same settings as the table above. That pair's four lines,
+Ir a request: `process` 9,656.3 and 9,431.1, `runtime` 924.0 and 900.2,
+`runtime+` 1,129.0 and 901.9, `malloc+free` 203.2 and 0.0.
 
 | function | file | base | new |
 | --- | --- | --- | --- |
-| `ur_service` | runtime-uring.c | 239.4 | 246.4 |
-| `nr_pump` | runtime-net.c | 153.3 | 153.4 |
-| `nr_send` | runtime-uring.c | 153.0 | 147.0 |
+| `ur_service` | runtime-uring.c | 239.5 | 238.5 |
+| `nr_pump` | runtime-net.c | 153.3 | 153.3 |
+| `nr_send` | runtime-uring.c | 153.0 | 148.0 |
 | `nish_net_read` | runtime-net.c | 143.0 | 135.0 |
-| `nr_collect_from` | runtime-net.c | 67.4 | 67.5 |
+| `nr_collect_from` | runtime-net.c | 67.7 | 67.4 |
 | `nish_net_write` | runtime-net.c | 62.0 | 55.0 |
 | `nr_send` | runtime-net.c | 35.0 | 35.0 |
 | `ur_sqe` | runtime-uring.c | 34.0 | 31.0 |
-| `nr_pump` | runtime-uring.c | 28.0 | 29.2 |
-| the rest (5 functions) | | 8.2 | 8.6 |
-| `malloc` and `free` (libc, from the runtime) | | 202.8 | 0.0 |
+| `nr_pump` | runtime-uring.c | 28.1 | 28.6 |
+| the rest (5 functions) | | 8.3 | 8.3 |
+| `malloc` and `free` (libc, from the runtime) | | 203.2 | 0.0 |
 
-`ur_service` rose by 7. `ur_release` is inlined into it on both sides, and on
-the new side it pushes more of the records it is given back onto the free
-list, where the base handed them to `free`. `annotate.sh` (below) splits it,
-from one run of the base at 4a982fe8 and one of the branch at 10bf71ea, Ir a request:
-giving one record back costs 8.1 on the base and 18.0 on the branch. Of the
-10.0 more, 7.0 is `ur_pool_cap`'s first line (`r->live` loaded and compared,
-where the base compared `npool` with a constant), and the rest is the push
-that now takes every record where the base freed about half: `free` itself
-left `runtime+` with the `malloc+free` line. Halving would take `runtime+` from 1,128 to 564; the
-branch reaches 910, 19% down, and the `runtime` line alone is 1.6% down. No
-single function is half of what is left, so halving it needs a change to the
-request path's shape (fewer passes over the completion queue, the read's copy
-out of the ring's buffer), not to the decode or the records.
+`ur_release` is inlined into `ur_service` on both sides, and on the new side
+it pushes onto the free list the records the base handed to `free`. Giving one
+record back costs 8.0 Ir a request on the base and 10.0 on the branch, from
+those two runs' lines 1147 to 1155 and 1167 to 1175 of `runtime-uring.c`. The
+cap's compare is 3.0 on both: the base compared `npool` with a constant, and
+the branch compares it with the ring's `pool_cap` field, which an accept and a
+close set from the live count. The push is 3.0 more, since it now takes every
+record where the base freed about half, and the call to `free` (1.0) is gone;
+`free` itself left `runtime+` with the `malloc+free` line. That is 2.0
+more, and the rest of `ur_service` is 3.0 lower, for the table's 1.0: 2.2 of
+the 3.0 is its unlined code (line 0, 1.1), the `UR_CQE_F_MORE` test (1.0) and
+three lines of 0.36 each, less 1.0 more on `ev->ring = ring`, and the other
+0.8 is lines that moved by under 0.3 each. An earlier branch head, which called
+`ur_pool_cap` on every release, counted `ur_service` at 7 more than the base;
+7.0 of it was that call's first line.
+
+Halving would take `runtime+` from 1,129 to 565; the branch reaches 902, 20%
+down, and the `runtime` line alone is 2.6% down. No single function is half
+of what is left, so halving it needs a change to the request path's shape
+(fewer passes over the completion queue, the read's copy out of the ring's
+buffer), not to the decode or the records.
 
 `http-server-ring/annotate.sh` prints the same per-request count line by
 line. It runs `callgrind_annotate --auto=yes` on the two outputs a
@@ -1974,8 +1986,13 @@ line. It runs `callgrind_annotate --auto=yes` on the two outputs a
 `runtime/runtime-uring.c` and `runtime/runtime-net.c`, `(Ir at N2 - Ir at
 N1) / (N2 - N1)` beside the source. An inlined line counts where it is
 written, not where it was inlined, and line 0 is what the compiler gave no
-line (spills, moves and prologues). Run it from the checkout whose
-`runtime/` the outputs were built from, since it reads the source there:
+line (spills, moves and prologues). It prints no function: a
+line two functions share (`nish_net_read` and `nr_pump` both inline lines of
+`nr_decode`, and `ur_service` and the close path both inline `ur_release`) is
+one figure, and line 0 is one figure for each file. The function split above
+was made by hand, from the `fn=` records of the same callgrind outputs. Run it
+from the checkout whose `runtime/` the outputs were built from, since it reads
+the source there:
 
 ```bash
 bash bench/http-server-ring/callgrind.sh --out /tmp/cg
