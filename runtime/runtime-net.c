@@ -493,8 +493,29 @@ static int nr_push(uint32_t **a, uint32_t *n, uint32_t *cap, uint32_t x) {
   return 0;
 }
 
+/* The last handle nr_decode answered and what it named: a read, a write and a
+   pollModify of one connection decode one handle in turn. A hit re-checks
+   everything a miss would but the handle's arithmetic: the set not dead, the
+   slot open and not lingering, and the slot's generation the handle's. */
+static struct {
+  int32_t h;
+  uint32_t gm;
+  int32_t ring, slot;
+  struct nr_set *S;
+  struct nr_conn *c;
+} nr_last;
+
 /* The connection a handle names, or NULL for a stale or foreign one. */
 static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, int32_t *slot) {
+  if (h == nr_last.h && nr_last.c) {
+    struct nr_set *S = nr_last.S;
+    struct nr_conn *c = nr_last.c;
+    if (S->dead || !c->open || c->lingering || (c->gen & S->gmask) != nr_last.gm) return NULL;
+    *set = S;
+    *ring = nr_last.ring;
+    *slot = nr_last.slot;
+    return c;
+  }
   if (h < NR_BASE) return NULL;
   uint32_t x = (uint32_t)h - NR_BASE;
   uint32_t si = x >> 26;
@@ -507,6 +528,12 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
   if (sl >= (uint32_t)S->slots) return NULL;
   struct nr_conn *c = &S->conns[ri][sl];
   if (!c->open || c->lingering || (c->gen & S->gmask) != gm) return NULL;
+  nr_last.h = h;
+  nr_last.gm = gm;
+  nr_last.ring = (int32_t)ri;
+  nr_last.slot = (int32_t)sl;
+  nr_last.S = S;
+  nr_last.c = c;
   *set = S;
   *ring = (int32_t)ri;
   *slot = (int32_t)sl;
@@ -798,6 +825,7 @@ static int32_t nr_open(int32_t fd, int32_t port, int wide) {
 static int32_t nr_close_listener(struct nr_set *S) {
   if (nr_stats_on > 0) nr_stats_print(S, "close");
   nr_unregister(&S->v);
+  if (nr_last.S == S) nr_last.c = NULL; /* its conns are freed below */
   for (int ri = 0; ri < NR_RINGS; ri++) {
     if (!S->conns[ri]) continue;
     for (int32_t sl = 0; sl < S->slots; sl++) {
@@ -922,6 +950,7 @@ static int32_t nr_shutdown(struct nr_set *S, struct nr_conn *c, int32_t ring, in
 
 static int32_t nr_close(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_t slot) {
   nr_unregister(&c->v);
+  if (nr_last.c == c) nr_last.c = NULL;
   c->gen++;
   c->roff = c->rlen = 0;
   nr_rbuf_give(S, c);

@@ -21526,6 +21526,20 @@ int main(void) {
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle of the slot's last generation decodes");
   wide[999].gen = 7 + 1024;
   if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("the generation does not cycle at G = 1024");
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("a cached handle does not decode again");
+  wide[999].gen++;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a cached handle decodes after its slot was reused");
+  wide[999].gen--;
+  wide[999].open = 0;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a cached handle decodes after its slot closed");
+  wide[999].open = 1;
+  wide[999].lingering = 1;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a cached handle decodes while its slot lingers");
+  wide[999].lingering = 0;
+  S.dead = 1;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a cached handle decodes after its set died");
+  S.dead = 0;
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("a cached handle is lost to a refused hit");
   for (uint32_t g = 0; g < 4096; g += 333) {
     wide[5].gen = g;
     if (nr_encode(&S, 0, 3, 5) != NR_BASE + (3 << 20) + (int32_t)(5 | (g % 1024) << 10)) FAIL("1000 slots: gen %u encodes off the layout", g);
@@ -21549,7 +21563,7 @@ int main(void) {
         const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-uring.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
         const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
         check(
-          "uring: a ring of 1,000 slots lays its handles out by shift and mask: slot 999 round-trips, a slot field of 1,000 to 1,023 is refused, a stale generation is refused and G is 1,024 (64 at 20,000 and 65,536 slots)",
+          "uring: a ring of 1,000 slots lays its handles out by shift and mask: slot 999 round-trips, a slot field of 1,000 to 1,023 is refused, a stale generation is refused, a cached handle is refused once its slot is reused, closed or lingering or its set dies, and G is 1,024 (64 at 20,000 and 65,536 slots)",
           run !== null && run.status === 0 && run.stdout === "ok\n",
           built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
         )
