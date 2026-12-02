@@ -178,7 +178,7 @@ up after `ms` milliseconds and answer `false`.
 `readable`, `writable`, `readableWithin` and `writableWithin` end the program
 when the system's poller cannot be made or its wait fails, so the compiler
 refuses them by default and a program that awaits one builds only with
-`--allow-panics` ([panic sites](../../LANGUAGE.md#panic-sites); `sleep` is
+`--allow-panics` ([panic sites](../../reference/language/semantics-decisions.md#panic-sites); `sleep` is
 not one).
 
 A task can also be cancelled. `taskId()` answers the running task's handle;
