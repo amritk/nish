@@ -141,9 +141,10 @@ and 2,812.3 bytes for kb. A line through the two points is
 
     memcpy step ≈ 27.6 Ir + 0.0978 Ir a byte
 
-that is, about 28 Ir to call `memcpy` and about 98 Ir for each 1,000 bytes it
-copies. It is two points, not a fit, so read it between 280 and 2,812 bytes,
-and only as a guide up to the 4,061-byte local maximum. The rest of
+that is, about 98 Ir for each 1,000 bytes copied on top of a fixed part. The
+27.6 Ir is where a line through two points meets zero length, not a measured
+cost of calling `memcpy`. It is two points, not a fit, measured between 280
+and 2,812 bytes; past 2,812 bytes it is an extrapolation. The rest of
 `Cursor.record` stays at 130.0 to 132.4 Ir a row on a page, whatever the
 length. So the share an in-place read can drop grows with the record:
 
@@ -154,7 +155,8 @@ length. So the share an in-place read can drop grows with the record:
 | 2,812 bytes (kb's mean) | 302.6, measured | 70.0% |
 | 4,061 bytes | about 425 | about 76% |
 
-The 1,000-byte and 4,061-byte rows come from the line. Their shares take the
+The 1,000-byte row comes from the line between the measured points; the
+4,061-byte row extrapolates it past the longest measured mean. Their shares take the
 rest of the read as 131 Ir, the mean of the two measured shapes.
 
 ## The timed walk
@@ -278,9 +280,10 @@ The readers `with-record` is for are ordinary SQLite readers whose rows stay
 on their page but are not small: a row with a JSON document, a text body or a
 blob of one to four KB, under the 4,061-byte local maximum of a 4,096-byte
 page. For them the copy is most of the read. On kb rows, 2,812 bytes on
-average, it is 302.6 of `Cursor.record`'s 432.6 Ir a row (70.0%) and 11.1% of
-the whole walk's row. By the line above it is about 125 Ir a row at 1,000
-bytes and about 425 Ir at the local maximum, roughly 98 Ir for each further
+average, it is 302.6 of `Cursor.record`'s 432.6 Ir a row (70.0%), and 11.1% of
+the profiled run's instructions divided by its rows. By the line above it is
+about 125 Ir a row at 1,000 bytes, and, extrapolated, about 425 Ir at the
+local maximum, roughly 98 Ir for each further
 1,000 bytes, while the rest of the read stays at about 131 Ir.
 
 What an in-place read cannot touch is about the same for every shape, 130 to
@@ -288,13 +291,15 @@ What an in-place read cannot touch is about the same for every shape, 130 to
 `Result`. The size step alone is 64 to 78 Ir.
 
 Small-row readers stand to gain little and could lose. On small rows, 280
-bytes on average, the copy is 55.0 Ir, of which about 28 Ir is the call to
-`memcpy` whatever the length: 29.3% of `Cursor.record` and 2.9% of the walk's
-row. That is too close to notes-small's time band, 1.5% to 1.8%, to show as a
-time saving. A `withRecord(fn)` call pays for its closure call, which this
-note does not measure. Where that costs more than the 28 Ir plus about 0.1 Ir
-a byte it saves, a small-row reader gets slower by switching, and below
-about 300 bytes even a 55 Ir closure takes it all back. The contest's figure,
+bytes on average, the copy is 55.0 Ir: 29.3% of `Cursor.record`, and 2.9% of the profiled
+run's instructions divided by its rows. That run's total includes the
+decode, the seek, opening the database and the process's start, so the 2.9% is not a share of the
+timed walk's call, and this note claims no time saving on small rows from
+it: the timed walk is not measured with and without the copy. A
+`withRecord(fn)` call pays for its closure call, which this note does not
+measure. Where that costs more than the copy it saves, about 55 Ir at small's
+mean length by the measured point, a small-row reader gets slower by
+switching. The contest's figure,
 a record fetch at about 2.4K instructions a feed against 0.8K for a C reader,
 is mostly not the copy: on small rows the copy is 55 of 187 Ir.
 
@@ -307,4 +312,7 @@ go on to the `with-record` stage, and keep `record` for small rows.** Its gate
 is notes-kb's instruction count, which should fall by most of the memcpy
 step's 302.6 Ir a row. notes-small should not rise: if the closure costs more
 than the 55.0 Ir it saves there, the stage records that and keeps `record` as
-the reader for small rows. notes-overflow should not move.
+the reader for small rows. notes-overflow should not move. The one-KB line
+is argued from instruction counts alone: the `with-record` stage measures
+the closure's cost first, and the threshold stands only if the saving at one
+KB, about 125 Ir, still exceeds it.
