@@ -385,8 +385,9 @@ that imports `nish/temporal`.
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
 
-- an options argument, `d.until(e, { largestUnit: "month" })`;
-- a property bag, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
+- an argument past the ones a method declares, `d.until(e, {}, 1)`, and an
+  options argument to `from`;
+- a property bag where a value is taken, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
   or `d.add({ days: 1 })`;
 - a string where Temporal would parse one, `d.add("P1D")` or
   `d.until("2024-03-01")`;
@@ -395,9 +396,16 @@ that imports `nish/temporal`.
 - `new Temporal.Instant(...)`, whose argument is a `bigint`;
 - `Temporal` used as a value, `const T = Temporal`.
 
-Each method takes Temporal's defaults: `until` and `since` answer in days for
-a date or a date-time, hours for a time and seconds for an instant, and `add`
-constrains a day past a month's end.
+**An options bag is an object literal.** `until`, `since`, `round`,
+`Duration`'s `total` and `with` take Temporal's options as `nish/temporal`'s
+options classes (`DifferenceOptions`, `RoundOptions`, `TotalOptions`,
+`AssignOptions`, and `PlainDateLike`, `PlainTimeLike` and
+`PlainDateTimeLike` for `with`'s fields), whose fields are optional with a
+default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "month" })`
+names only the options it changes. Left out, each method takes Temporal's
+defaults: `until` and `since` answer in days for a date or a date-time, hours
+for a time and seconds for an instant, and `add` and `with` constrain a day
+past a month's end. A unit, mode or increment Temporal refuses panics.
 
 **A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
 range, a string `from` cannot parse, a duration with mixed signs, the program
@@ -407,8 +415,9 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
-  `tests/differential/corpus/temporal_global.ts`; the negatives
-  `tests/link/temporal_global_options`,
+  `tests/differential/corpus/temporal_global.ts`,
+  `tests/link/temporal_global_until_options`; the negatives
+  `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
   `temporal_global_outside`, `temporal_global_new_instant`.
 

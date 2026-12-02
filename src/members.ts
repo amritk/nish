@@ -717,7 +717,7 @@ const refuseTemporalBag = (
     const arg = args.children[i]
     let what = ""
     if (i >= params) {
-      what = "an options argument"
+      what = "an extra argument"
     } else if (arg.kind === NodeKind.Object && !isOptionsBag(ctx, method.paramTypes[i + 1])) {
       what = "an object"
     } else if (arg.kind === NodeKind.String && method.paramTypes[i + 1] !== T_STRING) {
