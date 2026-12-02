@@ -368,11 +368,17 @@ struct ur_send {
  * a head+body write fits one buffer and leaves as one SEND, and NR_AREA's
  * 256 KiB is 16 of them. Bytes that outgrow it go on in further buffers
  * chained behind it on the slot's queue, each its own SEND: a 64 KiB body
- * behind a head is five (NURING-51). A ring keeps at most UR_SENDPOOL_MAX
- * buffers free, 512 KiB, and frees what comes back past that (NURING-41). */
+ * behind a head is five (NURING-51). A ring keeps free at most one buffer
+ * for each of its live connections, never fewer than UR_SENDPOOL_MIN (512 KiB)
+ * nor more than UR_SENDPOOL_MAX (16 MiB), and frees what comes back past that
+ * and what a close leaves past it (NURING-41). Keyed to the live count, a
+ * ring whose every connection has one response in flight takes each record
+ * from the list and gives it back there: with a fixed 32, 64 connections
+ * freed and reallocated about half their records each request. */
 #define UR_CHUNK 16384
 #define UR_CHUNK_DATA ((uint32_t)(UR_CHUNK - sizeof(struct ur_send)))
-#define UR_SENDPOOL_MAX 32
+#define UR_SENDPOOL_MIN 32
+#define UR_SENDPOOL_MAX 1024
 
 struct ur_slot {
   uint32_t st;           /* its state bits and generation */
@@ -646,7 +652,6 @@ static struct ur_sqe *ur_sqe(struct ur_ring *r) {
   uint32_t i = r->sq_local_tail & *r->sq_mask;
   struct ur_sqe *e = &r->sqes[i];
   memset(e, 0, sizeof *e);
-  r->sq_array[i] = i;
   r->sq_local_tail++;
   __atomic_store_n(r->sq_tail, r->sq_local_tail, __ATOMIC_RELEASE);
   r->to_submit++;
@@ -822,6 +827,9 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
     goto fail;
   }
   r->sq_local_tail = *r->sq_tail;
+  /* SQ index i always names SQE i, so the index array is filled once here
+   * and ur_sqe never writes it. */
+  for (uint32_t i = 0; i < p.sq_entries; i++) r->sq_array[i] = i;
 
   /* The sparse file table: one entry per slot, filled by FILE_INDEX_ALLOC. */
   struct ur_rsrc_register files;
@@ -1140,12 +1148,20 @@ static struct ur_send *ur_record(struct nish_uring_set *s, struct ur_ring *r) {
   return q;
 }
 
+/* How many free buffers a ring keeps: one for each live connection, within
+ * [UR_SENDPOOL_MIN, UR_SENDPOOL_MAX] (NURING-41). */
+static uint32_t ur_pool_cap(const struct ur_ring *r) {
+  if (r->live <= UR_SENDPOOL_MIN) return UR_SENDPOOL_MIN;
+  if (r->live >= UR_SENDPOOL_MAX) return UR_SENDPOOL_MAX;
+  return (uint32_t)r->live;
+}
+
 /* Give a record's memory back: to its ring's free list while that holds
- * fewer than UR_SENDPOOL_MAX, else to the allocator. Only a record the kernel
+ * fewer than `ur_pool_cap`, else to the allocator. Only a record the kernel
  * no longer holds comes here (NURING-42). */
 static void ur_release(struct nish_uring_set *s, struct ur_ring *r, struct ur_send *q) {
   s->stats.pool_held--;
-  if (r->npool < UR_SENDPOOL_MAX) {
+  if (r->npool < ur_pool_cap(r)) {
     q->next = r->pool;
     r->pool = q;
     r->npool++;
@@ -1895,6 +1911,14 @@ int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot) {
   r->sl[slot].st = (((ST_GEN(st) + 1) & GEN_MASK) << 8) | (st & ST_MARKED);
   r->live--;
   s->stats.live--;
+  /* A close lowers the cap by at most one: free what the list holds past it. */
+  while (r->npool > ur_pool_cap(r)) {
+    struct ur_send *q = r->pool;
+    r->pool = q->next;
+    r->npool--;
+    s->stats.pool_cached--;
+    free(q);
+  }
   ur_top_up(s);
   return 0;
 }

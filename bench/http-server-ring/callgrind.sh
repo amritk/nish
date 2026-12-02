@@ -11,10 +11,23 @@
 #   bash bench/http-server-ring/callgrind.sh                       # build/nish, C 64, N1 2000, N2 22000
 #   bash bench/http-server-ring/callgrind.sh --compiler /base/build/nish --conns 64 --n1 2000 --n2 22000
 #
-# It prints the whole process's figure, then each function defined in
-# runtime/runtime-net.c or runtime/runtime-uring.c with its self cost (its own
-# instructions and what was inlined into it, not its callees'), and their sum:
-# the "runtime" line, the figure the plan halves. The server is linked with
+# It prints four lines, each per request:
+#   process   every instruction the server retires;
+#   runtime   the self cost (its own instructions and what was inlined into
+#             it, not its callees') of every function defined in
+#             runtime/runtime-net.c or runtime/runtime-uring.c, each listed:
+#             the figure the plan halves;
+#   runtime+  that, plus the inclusive cost of every call those functions make
+#             to code outside the two files (libc's malloc, free and syscall
+#             stub), each callee listed.
+#   malloc+free  the inclusive cost of every call to malloc, free, calloc,
+#             realloc, posix_memalign or aligned_alloc from anywhere in the
+#             process (the compiled program included), each listed: part of
+#             "process", and of "runtime+" where the runtime is the caller.
+# Callgrind runs with --cache-sim=yes --branch-sim=yes, and each line also
+# gives callgrind's cycle estimate, Ir + 10 x (L1 misses + mispredicted
+# branches) + 100 x LL misses: a model of a cache and a predictor, not a
+# measured cycle count. The server is linked with
 # -g, which adds DWARF and keeps the symbols and changes no instruction, so
 # callgrind can name each function's file. A link reads `runtime/` from the
 # root the compiler's own path implies, so a base side is a compiler copied
@@ -64,7 +77,7 @@ trap cleanup EXIT
 start() {
   port=$((port + 1))
   if [ -n "$1" ]; then
-    valgrind --tool=callgrind --callgrind-out-file="$1" "$out/server" "$port" $((conns + 1024)) 1 >"$out/server.log" 2>&1 &
+    valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$1" "$out/server" "$port" $((conns + 1024)) 1 >"$out/server.log" 2>&1 &
   else
     "$out/server" "$port" $((conns + 1024)) 1 >"$out/server.log" 2>&1 &
   fi
@@ -102,36 +115,112 @@ for n in "$n1" "$n2"; do
   start "$out/cg.$n"
   "$out/reqs" "$port" "$conns" "$n" "$bytes"
   stop
-  callgrind_annotate --inclusive=no --threshold=100 "$out/cg.$n" >"$out/annotate.$n"
 done
 
-node - "$out/annotate.$n1" "$out/annotate.$n2" "$n1" "$n2" "$conns" <<'EOF'
+node - "$out/cg.$n1" "$out/cg.$n2" "$n1" "$n2" "$conns" <<'EOF'
 const fs = require("fs")
-const [a1, a2, n1, n2, conns] = process.argv.slice(2)
-// callgrind_annotate's rows: `<Ir> (<pct>)  <file>:<function> [<object>]`,
-// and a `PROGRAM TOTALS` row.
+const [f1, f2, n1, n2, conns] = process.argv.slice(2)
+const RUNTIME = /runtime-(net|uring)\.c$/
+const ALLOC = /^(malloc|free|calloc|realloc|posix_memalign|aligned_alloc)$/
+// Reads a callgrind output file (callgrind's format: name compression
+// `(id) name`, relative positions, and a call's inclusive cost on the line
+// after its `calls=`). Answers the totals, each runtime function's self cost,
+// and the inclusive cost of each call from a runtime function to code outside
+// the two files, by callee, each as a vector of the file's events.
 const read = (path) => {
-  const text = fs.readFileSync(path, "utf8")
-  const total = Number(/^([\d,]+) \(100\.0%\)\s+PROGRAM TOTALS/m.exec(text)[1].replace(/,/g, ""))
-  const fns = new Map()
-  for (const m of text.matchAll(/^\s*([\d,]+) \([\s\d.]+%\)\s+(\S+):(\S+)/gm)) {
-    const file = m[2]
-    if (!/runtime-(net|uring)\.c$/.test(file)) continue
-    const key = `${file.replace(/.*\//, "")}:${m[3]}`
-    fns.set(key, (fns.get(key) ?? 0) + Number(m[1].replace(/,/g, "")))
+  const names = new Map()
+  const name = (kind, v) => {
+    const m = /^\((\d+)\)(?: (.*))?$/.exec(v)
+    if (!m) return v
+    const key = `${kind}${m[1]}`
+    if (m[2] !== undefined) names.set(key, m[2])
+    return names.get(key)
   }
-  return { total, fns }
+  let events = []
+  let total = null
+  let fl = ""
+  let file = ""
+  let fn = ""
+  let cfile = null
+  let cfn = ""
+  let cob = null
+  let inCall = false
+  const self = new Map()
+  const out = new Map()
+  const defined = new Set()
+  const objs = new Map()
+  const alloc = new Map()
+  const add = (map, key, v, ob) => {
+    if (ob) objs.set(key, ob.replace(/.*\//, ""))
+    const a = map.get(key) ?? new Array(events.length).fill(0)
+    for (let i = 0; i < v.length; i++) a[i] += v[i]
+    map.set(key, a)
+  }
+  for (const line of fs.readFileSync(path, "utf8").split("\n")) {
+    if (/^[0-9+*-]/.test(line)) {
+      const v = line.trim().split(/\s+/).slice(1).map(Number)
+      if (inCall) {
+        inCall = false
+        if (RUNTIME.test(file) && !(cfile && RUNTIME.test(cfile))) add(out, cfn, v, cob)
+        if (ALLOC.test(cfn) && !ALLOC.test(fn)) add(alloc, cfn, v)
+        cfile = null
+        cob = null
+      } else if (RUNTIME.test(file)) add(self, `${file.replace(/.*\//, "")}:${fn}`, v)
+      continue
+    }
+    const eq = line.indexOf("=")
+    const colon = line.indexOf(":")
+    if (eq > 0 && (colon < 0 || eq < colon)) {
+      const k = line.slice(0, eq)
+      const v = line.slice(eq + 1)
+      if (k === "fl") fl = file = name("fl", v)
+      else if (k === "fi" || k === "fe") file = name("fl", v)
+      else if (k === "fn") {
+        fn = name("fn", v)
+        file = fl
+        if (RUNTIME.test(fl)) defined.add(fn)
+      } else if (k === "cfi" || k === "cfl") cfile = name("fl", v)
+      else if (k === "cfn") cfn = name("fn", v)
+      else if (k === "cob") cob = name("ob", v)
+      else if (k === "ob") name("ob", v)
+      else if (k === "calls") inCall = true
+      continue
+    }
+    if (line.startsWith("events:")) events = line.slice(7).trim().split(/\s+/)
+    else if (line.startsWith("summary:") || line.startsWith("totals:")) total = line.split(":")[1].trim().split(/\s+/).map(Number)
+  }
+  // A call whose callee callgrind gives no file for is to the runtime when the
+  // runtime defines or inlines a function of that name.
+  for (const k of self.keys()) defined.add(k.slice(k.indexOf(":") + 1))
+  for (const k of [...out.keys()]) if (defined.has(k)) out.delete(k)
+  for (const [k, ob] of objs) if (out.has(k)) out.set(`${k} [${ob}]`, out.get(k)), out.delete(k)
+  return { events, total, self, out, alloc }
 }
-const lo = read(a1), hi = read(a2)
+const lo = read(f1)
+const hi = read(f2)
+const ev = hi.events
+const at = (v, e) => (ev.includes(e) ? (v[ev.indexOf(e)] ?? 0) : 0)
+const cycles = (v) =>
+  at(v, "Ir") +
+  10 * (at(v, "I1mr") + at(v, "D1mr") + at(v, "D1mw") + at(v, "Bcm") + at(v, "Bim")) +
+  100 * (at(v, "ILmr") + at(v, "DLmr") + at(v, "DLmw"))
+const zero = ev.map(() => 0)
 const per = (a, b) => (b - a) / (Number(n2) - Number(n1))
-console.log(`# N1 ${n1}, N2 ${n2}, ${conns} connections; instructions per request`)
-console.log(`process ${per(lo.total, hi.total).toFixed(1)}`)
-const names = [...new Set([...lo.fns.keys(), ...hi.fns.keys()])]
-const rows = names.map((k) => [k, per(lo.fns.get(k) ?? 0, hi.fns.get(k) ?? 0)]).sort((x, y) => y[1] - x[1])
-let sum = 0
-for (const [k, v] of rows) {
-  sum += v
-  if (Math.abs(v) >= 0.5) console.log(`  ${k} ${v.toFixed(1)}`)
-}
-console.log(`runtime ${sum.toFixed(1)}`)
+const diff = (a, b) => b.map((x, i) => per(a?.[i] ?? 0, x))
+const sum = (vs) => vs.reduce((s, v) => s.map((x, i) => x + v[i]), zero)
+const rows = (l, h) =>
+  [...new Set([...l.keys(), ...h.keys()])].map((k) => [k, diff(l.get(k), h.get(k) ?? zero)]).sort((x, y) => y[1][0] - x[1][0])
+const show = (label, v) => console.log(`${label} ${at(v, "Ir").toFixed(1)} cycles~ ${cycles(v).toFixed(1)}`)
+console.log(`# N1 ${n1}, N2 ${n2}, ${conns} connections; per request: Ir, then callgrind's cycle estimate`)
+show("process", diff(lo.total, hi.total))
+const self = rows(lo.self, hi.self)
+for (const [k, v] of self) if (Math.abs(v[0]) >= 0.5) console.log(`  ${k} ${v[0].toFixed(1)}`)
+const rt = sum(self.map((r) => r[1]))
+show("runtime", rt)
+const calls = rows(lo.out, hi.out)
+for (const [k, v] of calls) if (Math.abs(v[0]) >= 0.5) console.log(`  + ${k} ${v[0].toFixed(1)}`)
+show("runtime+", sum([rt, ...calls.map((r) => r[1])]))
+const allocs = rows(lo.alloc, hi.alloc)
+for (const [k, v] of allocs) console.log(`  ${k} ${v[0].toFixed(1)}`)
+show("malloc+free", sum(allocs.map((r) => r[1])))
 EOF

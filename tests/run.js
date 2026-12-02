@@ -21639,6 +21639,98 @@ int main(void) {
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
       }
+      // The send-record free list follows the ring's live connections
+      // (runtime-uring.c, `ur_pool_cap`; NURING-41): one cached record a live
+      // connection, never fewer than UR_SENDPOOL_MIN (32) nor more than
+      // UR_SENDPOOL_MAX (1,024), and a close frees what the list holds past
+      // the new cap. The harness reuses tests/runtime/uring-test.c's helpers:
+      // 100 clients each take a record in one burst, all 100 come back to the
+      // list, then closing 60 slots leaves 40 cached and closing 30 more
+      // leaves the floor of 32.
+      {
+        const src = path.join(buildDir, "ring-poolcap-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define main uring_test_main
+#include "${path.join(root, "tests/runtime/uring-test.c")}"
+#undef main
+#define PC_CLIENTS 100
+static int closes(struct nish_uring_set *s, const int *ring, const int *slot, int from, int to) {
+  long long deadline = now_ms() + 10000;
+  for (int c = from; c < to; c++) {
+    int rc;
+    while ((rc = nish_uring_close(s, ring[c], slot[c])) == -EAGAIN) {
+      if (now_ms() > deadline) return fail("a close was refused");
+      struct nish_uring_event ev[EVENTS_MAX];
+      if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+    }
+    if (rc != 0) return fail("a close answered an error");
+  }
+  return 0;
+}
+int main(void) {
+  struct ur_ring fake;
+  memset(&fake, 0, sizeof fake);
+  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {1024, 1024}, {5000, 1024}};
+  for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++) {
+    fake.live = want[i][0];
+    if (ur_pool_cap(&fake) != want[i][1]) {
+      printf("ur_pool_cap at %u live answers %u, not %u\n", want[i][0], ur_pool_cap(&fake), want[i][1]);
+      return 1;
+    }
+  }
+  int p = nish_uring_probe();
+  if (p < 0) { printf("skip: no ring (%d)\n", p); return 0; }
+  alarm(120);
+  struct nish_uring_set *s;
+  int l, fd[PC_CLIENTS], ring[PC_CLIENTS], slot[PC_CLIENTS];
+  struct sockaddr_in a;
+  if (inproc_open(PC_CLIENTS, &s, &l, &a) != 0) return 1;
+  for (int c = 0; c < PC_CLIENTS; c++)
+    if (move_accept(s, c, &a, &fd[c], &ring[c], &slot[c]) != 0) return 1;
+  static uint8_t out[CO_HEAD + CO_BODY], in[CO_HEAD + CO_BODY];
+  for (int c = 0; c < PC_CLIENTS; c++) {
+    for (int i = 0; i < CO_HEAD + CO_BODY; i++) out[i] = pattern(c, i);
+    if (nish_uring_send(s, ring[c], slot[c], out, CO_HEAD) != CO_HEAD ||
+        nish_uring_send(s, ring[c], slot[c], out + CO_HEAD, CO_BODY) != CO_BODY)
+      return fail("a burst send was refused");
+  }
+  for (int c = 0; c < PC_CLIENTS; c++) {
+    if (drain_slot(s, ring[c], slot[c]) != 0) return 1;
+    for (int i = 0; i < CO_HEAD + CO_BODY; i++) out[i] = pattern(c, i);
+    if (read_all(fd[c], in, sizeof in) != 0 || memcmp(in, out, sizeof in) != 0) return fail("a burst response did not arrive in order");
+  }
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  if (st.pool_held != 0 || st.pool_cached != PC_CLIENTS) {
+    printf("after a burst on 100 live connections: %ld held, %ld cached, not 0 and 100\n", (long)st.pool_held, (long)st.pool_cached);
+    return 1;
+  }
+  if (closes(s, ring, slot, 0, 60) != 0) return 1;
+  nish_uring_stats(s, &st);
+  if (st.pool_cached != 40) { printf("closing 60 of 100 leaves %ld cached, not 40\n", (long)st.pool_cached); return 1; }
+  if (closes(s, ring, slot, 60, 90) != 0) return 1;
+  nish_uring_stats(s, &st);
+  if (st.pool_cached != 32) { printf("closing 30 more leaves %ld cached, not 32\n", (long)st.pool_cached); return 1; }
+  nish_uring_destroy(s);
+  for (int c = 0; c < PC_CLIENTS; c++) close(fd[c]);
+  close(l);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-poolcap-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: the send-record free list's cap: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: a ring's send-record free list keeps one record a live connection within 32 to 1,024: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+      }
     }
   }
 
