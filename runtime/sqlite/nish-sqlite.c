@@ -703,6 +703,7 @@ typedef struct nishsqlite_cursor {
   int32_t has_row;   /* the last move answered a row */
   int32_t unpacked;  /* `row` holds the current row */
   int32_t nfields;   /* the fields the current row's record holds */
+  int32_t step_rc;   /* the last `step_rowid`'s status, for `step_status` */
 } nishsqlite_cursor;
 
 static void cursor_free(nishsqlite_cursor *cur) {
@@ -1463,6 +1464,24 @@ static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
   return field_value(cur, cur->ncol - 1, &v, 0, NULL, 0) < 0 ? 0 : (int64_t)v;
 }
 
+/* nextRowid and previousRowid: the step `next` or `previous` makes, then on
+ * a row the rowid `unlocked_cursor_rowid` reads, in one call. A rowid is any
+ * i64, so the answer cannot also carry the status: INT64_MIN answers every
+ * step that lands on no row, and `step_status` then tells the end
+ * (SQLITE_DONE), a failure (its code) and a row whose rowid is INT64_MIN
+ * (SQLITE_ROW) apart. The status lives in the cursor and is read in the
+ * same call pair, so it goes with the cursor when it closes or its read
+ * ends. */
+static int64_t step_rowid(nishsqlite_cursor *cur, int32_t r) {
+  if (cur == NULL) return INT64_MIN;
+  cur->step_rc = r == 1 ? SQLITE_ROW : r == 0 ? SQLITE_DONE : -r;
+  return r == 1 ? unlocked_cursor_rowid(cur) : INT64_MIN;
+}
+
+static int32_t unlocked_step_status(nishsqlite_cursor *cur) {
+  return cur == NULL ? SQLITE_MISUSE : cur->step_rc;
+}
+
 /* ---- Range counts ------------------------------------------------------- */
 
 /* Counts an index's entries whose first key column is k, for each k in
@@ -1641,8 +1660,37 @@ int32_t nishsqlite_cursor_column_into(int32_t h, int32_t c, uint8_t *buf, uint64
   NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_column_into(cur, c, buf, n, at));
 }
 
+/* `rowid` keeps its read inline in a speed build, as it was before
+ * `step_rowid` became the read's second caller and clang outlined it: the
+ * extra call measured about 2% on the bench's feed-cursor-walk. A size
+ * build (wasm32, -Oz) keeps the one copy. The statement attribute needs
+ * clang 18; an older clang, or one without C's `[[...]]`, builds the call. */
+#if defined(__clang__) && __clang_major__ >= 18 && !defined(__OPTIMIZE_SIZE__)
+#define NISH_INLINE_CALL [[clang::always_inline]]
+#else
+#define NISH_INLINE_CALL
+#endif
+
 int64_t nishsqlite_cursor_rowid(int32_t h) {
-  NISH_SQLITE_CURSOR(int64_t, unlocked_cursor_rowid(cur));
+  nishsqlite_cursor *cur = cursor_of(h);
+  sqlite3_mutex *mx = cur ? cur->mutex : NULL;
+  sqlite3_mutex_enter(mx);
+  int64_t r;
+  NISH_INLINE_CALL r = unlocked_cursor_rowid(cur);
+  sqlite3_mutex_leave(mx);
+  return r;
+}
+
+int64_t nishsqlite_cursor_next_rowid(int32_t h) {
+  NISH_SQLITE_CURSOR(int64_t, step_rowid(cur, unlocked_cursor_next(cur)));
+}
+
+int64_t nishsqlite_cursor_previous_rowid(int32_t h) {
+  NISH_SQLITE_CURSOR(int64_t, step_rowid(cur, unlocked_cursor_previous(cur)));
+}
+
+int32_t nishsqlite_cursor_step_status(int32_t h) {
+  NISH_SQLITE_CURSOR(int32_t, unlocked_step_status(cur));
 }
 
 /* readRow: reads a list of columns of the current row in one call. `io` holds

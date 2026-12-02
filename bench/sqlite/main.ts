@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|notes|insert|insert-txn> <db> <count>
+//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -31,6 +31,18 @@
 //   columns read by one `Cursor.readRow` call instead of one call a column,
 //   the column lists chosen by `selectRow` once, before the timed loop; the
 //   likes count still reads its key with `columnI64`.
+// - walk-*: N consecutive posts read by rowid on one cursor over `posts`,
+//   opened once on one read transaction before the timed loop. N is FEED
+//   (20), or WIDE (5,000) for each `-wide` form; call i starts 7,919 rows on
+//   from call i - 1's start, so the calls spread over the table. The six ways:
+//   walk-next (one `seekRowid` to the first row, then `next` and `rowid` a
+//   row), walk-next-rowid (the seek, then `nextRowid` a row), walk-previous
+//   and walk-previous-rowid (the same from the last row back), walk-seek-up
+//   (`seekRowid` each id, ascending) and walk-seek-down (descending). Each
+//   adds the rowids it reads to the checksum, an order-free sum, so the six of
+//   a width print one line (docs/sqlite-cursor.md, "Reading consecutive
+//   rows"). Neither twin has a cursor path, and SQL's `WHERE id >= ? LIMIT N`
+//   is a statement step a row, not any of these, so twin.c has no walk-*.
 // - notes: the record walk, on a database `twin notes-seed` makes (small,
 //   KB-sized or overflowing rows): one cursor on the notes table, opened
 //   before the timed loop; a call seeks a random id and reads 20 consecutive
@@ -494,10 +506,117 @@ const feedByCursors = (db: Database, f: Fold): i32 => {
   return rows
 }
 
+/** The rows a walk-*-wide call reads. */
+const WIDE: i32 = 5000
+/** The walks, each also run `-wide`. */
+const WALK_COUNT: i32 = 6
+
+/**
+ * `mode`'s walk, in the order `walkOnce` numbers them (walk-next,
+ * walk-next-rowid, walk-previous, walk-previous-rowid, walk-seek-up,
+ * walk-seek-down), plus WALK_COUNT for its -wide form; -1 for no walk.
+ */
+const walkMode = (mode: string): i32 => {
+  const names: string[] = [
+    "walk-next",
+    "walk-next-rowid",
+    "walk-previous",
+    "walk-previous-rowid",
+    "walk-seek-up",
+    "walk-seek-down",
+  ]
+  for (let k: i32 = 0; k < names.length; k += 1) {
+    if (mode === names[k]) {
+      return k
+    }
+    if (mode === `${names[k]}-wide`) {
+      return k + WALK_COUNT
+    }
+  }
+  return -1
+}
+
+/**
+ * The first rowid of call `i`'s walk of `n` posts: calls start 7,919 rows
+ * apart, wrapping in POSTS, so consecutive calls do not reread one page.
+ */
+const walkStart = (i: i32, n: i32): i64 => ((toI64(i) * 7919) % toI64(POSTS - n)) + 1
+
+/**
+ * One walk call: posts `s` to `s + n - 1` read by walk `k` (`walkMode`'s
+ * number), each rowid added to `f.sum`. Every walk reads the same rowids, and
+ * addition does not care about their order, so every walk of a width prints
+ * one line. Answers the rows read, or -1 when a step or seek misses.
+ */
+const walkOnce = (k: i32, posts: Cursor, s: i64, n: i32, f: Fold): i32 => {
+  // Each walk is its own loop: no row branches on k.
+  const e: i64 = s + toI64(n) - 1
+  let sum: u32 = f.sum
+  if (k < 4) {
+    // A step walk: one seek to its first row, then n - 1 steps.
+    const at = posts.seekRowid(k < 2 ? s : e)
+    if (at.isErr() || !at.value) {
+      return -1
+    }
+    sum = sum + toU32(k < 2 ? s : e)
+  }
+  if (k === 0) {
+    for (let j: i32 = 1; j < n; j += 1) {
+      const r = posts.next()
+      if (r.isErr() || !r.value) {
+        return -1
+      }
+      sum = sum + toU32(posts.rowid())
+    }
+  } else if (k === 1) {
+    for (let j: i32 = 1; j < n; j += 1) {
+      const r = posts.nextRowid()
+      if (r.isErr()) {
+        return -1
+      }
+      sum = sum + toU32(r.value)
+    }
+  } else if (k === 2) {
+    for (let j: i32 = 1; j < n; j += 1) {
+      const r = posts.previous()
+      if (r.isErr() || !r.value) {
+        return -1
+      }
+      sum = sum + toU32(posts.rowid())
+    }
+  } else if (k === 3) {
+    for (let j: i32 = 1; j < n; j += 1) {
+      const r = posts.previousRowid()
+      if (r.isErr()) {
+        return -1
+      }
+      sum = sum + toU32(r.value)
+    }
+  } else if (k === 4) {
+    for (let id: i64 = s; id <= e; id += 1) {
+      const at = posts.seekRowid(id)
+      if (at.isErr() || !at.value) {
+        return -1
+      }
+      sum = sum + toU32(id)
+    }
+  } else {
+    for (let id: i64 = e; id >= s; id -= 1) {
+      const at = posts.seekRowid(id)
+      if (at.isErr() || !at.value) {
+        return -1
+      }
+      sum = sum + toU32(id)
+    }
+  }
+  f.sum = sum
+  return n
+}
+
 export const main = (): number => {
   if (toI32(process.argv.length) !== 4) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|notes|insert|insert-txn> <db> <count>"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|insert|insert-txn> <db> <count>"
     )
     return 2
   }
@@ -628,6 +747,31 @@ export const main = (): number => {
           failed += 1
         } else {
           rows += n
+        }
+      }
+      t1 = monotonicNanos()
+    } else {
+      failed = count
+    }
+    if (db.endRead().isErr()) {
+      failed += 1
+    }
+  } else if (walkMode(mode) >= 0) {
+    const k: i32 = walkMode(mode)
+    const n: i32 = k >= WALK_COUNT ? WIDE : FEED
+    if (db.beginRead().isErr()) {
+      return 2
+    }
+    const posts = db.openCursor("posts", "id,user_id,body,created_at")
+    if (posts.isOk()) {
+      const walk: i32 = k % WALK_COUNT
+      t0 = monotonicNanos()
+      for (let i: i32 = 0; i < count; i += 1) {
+        const r = walkOnce(walk, posts.value, walkStart(i, n), n, f)
+        if (r < 0) {
+          failed += 1
+        } else {
+          rows += r
         }
       }
       t1 = monotonicNanos()
