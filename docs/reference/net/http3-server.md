@@ -199,7 +199,12 @@ implementation. Private names carry the `http3Server` prefix
 A server as `new Http3Server(quicConfig, config, fd, size, listenerEntropy)`
 makes one, with a slot count out of range and an `idleTimeout` or
 `headTimeout` under 1, which that constructor panics on, answered as an
-`Err` before anything is built or `listenerEntropy` is touched.
+`Err` before anything is built or `listenerEntropy` is touched. So is a
+configuration every slot's `Http3Connection` would refuse
+(`http3ConfigFault`: a cap out of range, WebTransport without QUIC
+datagrams, a connection window too small for the request streams), which
+the constructor accepts and each connection then fails with
+H3_INTERNAL_ERROR.
 
 ```ts
 const openHttp3Server: (
@@ -244,7 +249,8 @@ How many slots, 1 to 65536.
 
 <scalar-field name="returns" type="Result&lt;Http3Server, string&gt;">
 
-`Ok` with the server, or `Err` saying which of `size`, `idleTimeout` and `headTimeout` is out of range.
+`Ok` with the server, or `Err` naming the first fault: `size`, `idleTimeout` or `headTimeout`
+  out of range, or the rule each slot's connection would break.
 
 </scalar-field>
 
