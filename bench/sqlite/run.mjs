@@ -208,6 +208,36 @@ if (baseRev !== null) {
 // feed-cursor-row is feed-cursor-walk with each post's and author's columns
 // read by one Cursor.readRow call, each cursor's columns chosen by
 // Cursor.selectRow once, outside the timed loop, timed in the same rounds.
+// The walk-* workloads read N consecutive posts by rowid six ways (main.ts's
+// header): N = 20, and 5,000 for each -wide. Each width's six print one line
+// (`same`), and each reports ns per row (`perRow`). They time Cursor calls
+// alone, so they also run on the --threads build (`mt`), where every call
+// takes the connection's mutex.
+/** A walk's name at its width. */
+const walkName = (name, wide) => (wide ? `${name}-wide` : name)
+/** A walk's calls: 200 of 5,000 rows or 20,000 of 20, 5 to validate. */
+const walkCount = (wide) => {
+  if (validate) {
+    return 5
+  }
+  return wide ? 200 : 20000
+}
+const walks = (wide) =>
+  [
+    "walk-next",
+    "walk-next-rowid",
+    "walk-previous",
+    "walk-previous-rowid",
+    "walk-seek-up",
+    "walk-seek-down",
+  ].map((name, k) => ({
+    name: walkName(name, wide),
+    count: walkCount(wide),
+    same: k === 0 ? undefined : walkName("walk-next", wide),
+    perRow: wide ? 5000 : 20,
+    noTwin: true,
+    mt: true,
+  }))
 // notes-small, notes-kb and notes-overflow are the record walk (main.ts's and
 // twin.c's `notes` mode, `mode`) on a database of their own (`db`, a shape
 // `twin notes-seed` makes): a call seeks a random id and reads 20 consecutive
@@ -220,6 +250,8 @@ const ALL_WORKLOADS = [
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
+  ...walks(false),
+  ...walks(true),
   { name: "notes-small", mode: "notes", db: "small", count: validate ? 50 : 20000, noRust: true },
   { name: "notes-kb", mode: "notes", db: "kb", count: validate ? 50 : 5000, noRust: true },
   { name: "notes-overflow", mode: "notes", db: "overflow", count: validate ? 50 : 2000, noRust: true },
@@ -681,12 +713,18 @@ if (cargo !== null) {
   labels.push("C cursor mt")
 }
 const cursorBins = new Set([cursorSt, cursorSide.at(-1)])
+// The --threads build, for a noTwin workload that runs on it too (`mt`); a
+// variant leaves the THREADSAFE=2 group out (cargo is null), and is index 3.
+const mtSide = cargo !== null ? [3] : []
 /** The rotation workload `w` runs in: index into `bins`. */
 const slots = (w) => {
   if (w.cursorTwin) {
     return cursorSide
   }
-  return w.noTwin ? nishSide : bins.map((_, k) => k).filter((k) => !cursorBins.has(k))
+  if (!w.noTwin) {
+    return bins.map((_, k) => k).filter((k) => !cursorBins.has(k))
+  }
+  return w.mt === true ? [...nishSide, ...mtSide] : nishSide
 }
 /**
  * The binaries that run workload `w`: its slots less twin-rs for a noRust
@@ -858,6 +896,15 @@ for (let w = 0; w < WORKLOADS.length; w++) {
       `  ${labels[k].padEnd(10)} min ${ns(min(times[w][k]))}/call, median ${ns(median(times[w][k]))}/call,` +
         ` IQR ${ns(iqr(times[w][k]))}`
     )
+  }
+  const perRow = WORKLOADS[w].perRow
+  if (perRow !== undefined) {
+    for (const k of ranBy(WORKLOADS[w])) {
+      console.log(
+        `  ${labels[k].padEnd(10)} median ${(median(times[w][k]) / perRow).toFixed(1)} ns/row,` +
+          ` IQR ${(iqr(times[w][k]) / perRow).toFixed(1)} ns/row`
+      )
+    }
   }
   const same = WORKLOADS[w].same
   if (same !== undefined) {
