@@ -626,6 +626,29 @@ There are four ways to read a run of rows by rowid: step and read
 (`nextRowid`, `previousRowid`), seek each rowid in ascending order, and seek
 each rowid in descending order.
 
+`nextRowid` and `previousRowid` are not only for runs of consecutive rowids:
+they are the step of any table scan that needs each row's key, such as a
+scan that pages by rowid, an export that writes each row with its key, a
+join of another table on rowid, or a walk of an index that fetches each row
+it names. A scan that reads only columns steps with `next`.
+
+```ts
+let row = cur.first();
+let more: boolean = row.isOk() && row.value;
+if (more) {
+  emit(cur.rowid());                // the first row's key
+}
+while (more) {
+  const id = cur.nextRowid();       // step and key in one call
+  more = id.isOk();
+  if (id.isOk()) {
+    emit(id.value);
+  } else if (id.error !== SQLITE_DONE) {
+    return Err(id.error);
+  }
+}
+```
+
 Where the rowids are dense, an ascending seek costs no more than a step,
 because of a fast path in `sqlite3BtreeTableMoveto`, which `seekRowid`
 reaches through `nishsqlite_cursor_seek_rowid`. When the cursor is valid and
@@ -654,8 +677,9 @@ ns per row over 12 rounds, for the build and its byte-identical copy, then
 the `--threads` build (SQLite `THREADSAFE=2`, where each cursor call takes
 the connection mutex). Both tables were measured with
 `node bench/sqlite/run.mjs` on a 4-core cloud container, with the bench code
-of the squash commit that added this section to `main`. The first ran before
-the adapter's step back for a descending seek was merged in:
+of `4b36ebb2`, the squash commit that added this section to `main`. The
+first ran before the adapter's step back for a descending seek was merged
+in:
 
 | Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -684,11 +708,14 @@ What the tables show:
   at 5000 rows (176.8 against 63.0) and about twice at 20 rows. With it, it
   costs what a step does: 64.0 and 61.2 against `previousRowid`'s 61.9 and
   62.9 at 5000 rows, 132.6 and 131.7 against 127.5 and 130.9 at 20.
-- **`nextRowid` is faster than `next` + `rowid` at 5000 rows in the default
-  build:** 6% in the first run (63.0 against 67.2, copies 62.6 against
-  67.7) and 4% in the second (63.0 against 65.6, copies 63.5 against 64.6),
-  outside the noise bands (build against copy: 0.6% and 0.8% for
-  `nextRowid`, 0.7% and 1.5% for `next` + `rowid`). At 20 rows the first run
+- **`nextRowid` measured faster than `next` + `rowid` at 5000 rows in the
+  default build in these two runs:** 6% in the first (63.0 against 67.2,
+  copies 62.6 against 67.7) and 4% in the second (63.0 against 65.6, copies
+  63.5 against 64.6), outside those runs' noise bands (build against copy:
+  0.6% and 0.8% for `nextRowid`, 0.7% and 1.5% for `next` + `rowid`). A
+  later re-run at `4b36ebb2` measured 60.8 against 61.6, 1.3%, inside its
+  5.2% band, so the gain is not separable from run-to-run noise until it is
+  re-measured. At 20 rows the first run
   measured 10% (134.5 against 149.9, copies 134.0 against 151.7); the second
   did not reproduce it (143.7 and 132.0 against 129.7 and 134.3), nor did a
   rerun of those two walks (133.6 and 131.9 against 131.6 and 132.9), so no

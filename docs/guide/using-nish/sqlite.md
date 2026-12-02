@@ -507,6 +507,57 @@ export const main = (): i32 => {
 };
 ```
 
+`nextRowid` is the step of any scan that needs each row's key: a scan that
+pages by rowid, an export that writes each row with its key, a join of
+another table on rowid, or a walk of an index that fetches each row it names.
+A scan that reads only columns steps with `next`. This one lists every
+rowid of a table, from the first row to the last:
+
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite";
+
+const scan = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
+  db.exec("INSERT INTO t VALUES (3, 'ada'), (8, 'bo'), (21, 'cy')").orReturn();
+  db.beginRead().orReturn();
+  const opened = db.openCursor("t", "id,name");
+  if (opened.isErr()) {
+    return Err(opened.error.extendedCode);
+  }
+  const cur = opened.value;
+  let more: boolean = cur.first().orReturn();
+  if (more) {
+    console.log(`row ${cur.rowid()}`);
+  }
+  while (more) {
+    const id = cur.nextRowid();
+    more = id.isOk();
+    if (id.isOk()) {
+      console.log(`row ${id.value}`);
+    } else if (id.error !== SQLITE_DONE) {
+      return Err(id.error);
+    }
+  }
+  return db.endRead();
+};
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = scan(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
+};
+```
+
 To read a run of consecutive rowids, step through them with `nextRowid`
 rather than calling `seekRowid` once per rowid. The section
 [Reading consecutive rows](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#reading-consecutive-rows)
