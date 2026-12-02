@@ -783,8 +783,12 @@ static int main_in_read(sqlite3 *db) {
   return !sqlite3_get_autocommit(db) && sqlite3_txn_state(db, "main") >= SQLITE_TXN_READ;
 }
 
-/* Opens a read transaction on `main`: BEGIN, then a read of the schema table,
- * which is what takes the read lock (BEGIN alone defers it). The transaction
+/* Opens a read transaction on `main`: BEGIN, then `PRAGMA main.schema_version`,
+ * which is what takes the read lock (BEGIN alone defers it). The pragma reads
+ * the cookie from page 1, which taking the lock has already fetched; a SELECT
+ * on the schema table would open a cursor and fetch page 1 a second time. A
+ * stale schema needs no check here: `cursor_build` keys its shape cache on the
+ * cookie under this transaction and rereads the schema on a change. The transaction
  * is the snapshot every cursor of the connection reads until
  * `nishsqlite_end_read`. A transaction already open is SQLITE_MISUSE. */
 int32_t nishsqlite_begin_read(int32_t h) {
@@ -793,7 +797,7 @@ int32_t nishsqlite_begin_read(int32_t h) {
   cursors_invalidate(c);
   int rc = internal_run(c, &c->begin_st, "BEGIN");
   if (rc != SQLITE_OK) return rc;
-  rc = internal_run(c, &c->schema_st, "SELECT 1 FROM main.sqlite_schema LIMIT 1");
+  rc = internal_run(c, &c->schema_st, "PRAGMA main.schema_version");
   if (rc == SQLITE_OK && !main_in_read(c->db)) rc = SQLITE_ERROR;
   if (rc != SQLITE_OK && !sqlite3_get_autocommit(c->db)) internal_exec(c, "ROLLBACK");
   return rc;
@@ -1139,11 +1143,29 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
 }
 
 /* Moves a table cursor to the row `rowid`: 1 when it is there, 0 when not.
- * An index cursor is SQLITE_MISUSE. */
+ * An index cursor is SQLITE_MISUSE.
+ *
+ * SQLite's own seek steps forward when the target is the next rowid, and
+ * answers at once when it is the current one; anything else descends from the
+ * root, one page fetch per level below it. A walk down the rowids (newest
+ * first) seeks the row before each time, so here that case steps back within
+ * the leaf instead, and falls back to the full seek whenever the step does not
+ * land on `rowid` (a gap, the first row, or an error, which the seek then
+ * answers). At a gap whose next row begins a leaf, that costs two pages more
+ * than a plain descent: the step fetches the leaf before, and SQLite's seek
+ * steps forward from it again (docs/sqlite-cursor.md, "What a read fetches").
+ * It reads the cursor's state and key; it assigns no SQLite field, and moves
+ * the cursor only through SQLite's own functions, as `next` does. */
 static int32_t unlocked_cursor_seek_rowid(nishsqlite_cursor *cur, int64_t rowid) {
   if (cur == NULL || cur->is_index) return -SQLITE_MISUSE;
+  BtCursor *bt = cur->bt;
+  if (rowid < INT64_MAX && bt->eState == CURSOR_VALID &&
+      (bt->curFlags & BTCF_ValidNKey) != 0 && bt->info.nKey == rowid + 1) {
+    int rc = sqlite3BtreePrevious(bt, 0);
+    if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(bt) == rowid) return moved(cur, rc, 1);
+  }
   int res = -1;
-  int rc = sqlite3BtreeTableMoveto(cur->bt, rowid, 0, &res);
+  int rc = sqlite3BtreeTableMoveto(bt, rowid, 0, &res);
   return moved(cur, rc, res == 0);
 }
 

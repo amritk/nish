@@ -153,8 +153,9 @@ either. A kept `KeyInfo` holds one reference (`sqlite3KeyInfoRef`), released
 at eviction and at `nishsqlite_close`, which frees it under the connection's
 mutex.
 
-`beginRead` and `endRead` run their `BEGIN`, schema read and `COMMIT` from
-statements prepared once per connection (`SQLITE_PREPARE_PERSISTENT`) and
+`beginRead` and `endRead` run their `BEGIN`, `PRAGMA main.schema_version`
+and `COMMIT` from statements prepared once per connection
+(`SQLITE_PREPARE_PERSISTENT`) and
 reset after each run; they are finalized at `nishsqlite_close`, before the
 statement table. A schema change re-prepares them inside `sqlite3_step`
 under the adapter's `internal` flag, which the authorizer passes without
