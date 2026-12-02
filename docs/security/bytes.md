@@ -3,7 +3,7 @@
 The record of the byte-class runs of `nish/bytes` (#862): `skipBlank`,
 `skipDigits`, `skipJsonText` and `skipJsonPlain` (#892). Each of these lowers
 to a runtime kernel in `runtime/runtime-bytes.c` with scalar, SSE2, NEON and
-wasm simd128 paths, and AVX2 paths for the first three. The record also covers `copyBytes`, which lowers to `llvm.memmove` above 32 bytes and to overlapping load/store pairs at or below. It
+wasm simd128 paths, and AVX2 paths for the first three. The record also covers `copyBytes`, which lowers to `llvm.memmove`. It
 says what each function refuses and with what, where each bound is checked,
 and the test that pins each property. It is written against `main` at
 `804120e` and cites functions rather than lines.
@@ -115,27 +115,8 @@ fixture covers only in-range windows; the extreme ones are not yet pinned.
 `count > dst.length - at` and `count > src.length - from`. The sign tests run
 first, so with lengths of at most 2^31-1 neither subtraction overflows, and the
 copy is inside both arrays. Each run-time case breaks one clause, and each fails
-when that clause is dropped from the guard.
-
-**Every store of a copy lies in `dst[at..at+count)`, and an overlapping copy
-reads before it writes** (`link/std_bytes_copy_lengths`: exits with 0 and its
-stdout matches `expected.out`). Above 32 bytes, or for a `count` LLVM knows as
-a constant, the copy is one `llvm.memmove`. At or below 32 it is
-`emitCopyBytes` in `src/emit-arrays.ts`: two pieces of width `w`, at offset 0
-and at `count - w`, where the branch that picks `w` has proven
-`w <= count <= 2w` (4 for 4 to 7, 8 for 8 to 16, 16 for 17 to 32), or three
-bytes at 0, `count >> 1` and `count - 1` for 1 to 3. Each piece starts at 0 or
-later and ends at `count` or sooner, so with the range already checked no
-store leaves `dst[at..at+count)`. The loads use the same offsets from
-`src[from]`, but that they stay in `src[from..from+count)` is not pinned: a
-load outside it changes no byte the case can compare. Every load of a copy comes before its first store, so the
-bytes stored are the source as it was, whichever way the windows overlap. The
-case copies every count from 0 to 64 between two arrays and within one at 21
-shifts from -40 to 40, and compares the whole array with a byte-at-a-time
-reference after each copy, so a store outside the window or a byte read after
-it was overwritten fails it. Emitting each store straight after its own load
-made 276 of its 1430 copies wrong. `expected.once` pins that `copyBytes` holds
-both the pairs and the `memmove`.
+when that clause is dropped from the guard. Overlap is a `memmove`; its order was
+checked in the audit and is not yet pinned.
 
 **The guard is a caller contract, so a proven call has no panic site**
 (`link/std_bytes_copy_proved`, `link/std_bytes_copy_unproven`,
@@ -215,7 +196,6 @@ Tests:
 `byte-runs aarch64 through binfmt, the NEON path`;
 `link/std_bytes_runs: exits with 0 and stdout matches expected.out`,
 `link/std_bytes_copy_outside: exits with 1 and stdout matches expected.out`,
-`link/std_bytes_copy_lengths: exits with 0 and stdout matches expected.out`,
 `link/std_bytes_read_be_end: exits with 0 and stdout matches expected.out`,
 `link/std_bytes_read_be_short: exits with 1 and stdout matches expected.out`,
 `link/std_bytes_read_be_empty: exits with 1 and stdout matches expected.out`,

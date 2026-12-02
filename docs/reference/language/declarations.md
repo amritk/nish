@@ -5050,14 +5050,8 @@ export const main = (): i32 => {
   which is what runs under Node. Natively the compiler recognises that call by
   module and name (`src/kernels.ts`), as it does `indexOfAny`'s, and emits the
   runtime's `nish_bytes_skip_blank`, `nish_bytes_skip_digits` or
-  `nish_bytes_skip_json_text` or `nish_bytes_skip_json_plain` (`runtime/runtime-bytes.c`) in its place, or
-  the copy's own code. A copy of more than 32 bytes, or of a `count` LLVM
-  knows as a constant, is one `llvm.memmove`. A shorter one is copied with two
-  unaligned loads and two stores of one width, at the window's start and at its
-  end, which overlap in the middle: 4 bytes for 4 to 7, 8 for 8 to 16 and 16
-  for 17 to 32, and three single bytes (first, middle, last) for 1 to 3. Both
-  loads come before either store, so an overlapping copy is still
-  `copyWithin`'s (`tests/link/std_bytes_copy_lengths`). The kernels pick a scalar, a 16-byte (SSE2,
+  `nish_bytes_skip_json_text` or `nish_bytes_skip_json_plain` (`runtime/runtime-bytes.c`) in its place, or one
+  `llvm.memmove` for the copy. The kernels pick a scalar, a 16-byte (SSE2,
   NEON or wasm SIMD) or a 32-byte (AVX2) path on their first call, and
   `NISH_SIMD=scalar|base|avx2` pins it, except in a freestanding wasm32 build,
   which has no environment to read it from.

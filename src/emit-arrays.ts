@@ -2699,8 +2699,8 @@ export const emitForOf = (emitter: Emitter, stmt: Node): void => {
 /**
  * A walk of `nish/bytes` lowered to its kernel (`src/kernels.ts`). For
  * `copyBytesWalk`, `values` are `dst`, `at`, `src`, `from` and `count`, every
- * range already checked by `copyBytes`, and the copy is `emitCopyBytes`'s. For
- * a byte-class walk they are the
+ * range already checked by `copyBytes`, and the copy is one `llvm.memmove`,
+ * because `dst` and `src` may be one array. For a byte-class walk they are the
  * array, `from` and `to`, clamped by the public function to
  * `0 <= from <= to <= length`, and the kernel's `i64` answer lies in that
  * range, so truncating it to the walker's `i32` loses nothing.
@@ -2710,7 +2710,11 @@ export const emitBytesKernel = (emitter: Emitter, walk: i32, values: string[]): 
   if (walk === BYTES_WALK_COPY) {
     const to = bytePointer(emitter, values[0], values[1])
     const from = bytePointer(emitter, values[2], values[3])
-    emitCopyBytes(emitter, to, from, fn.emitValue(`sext i32 ${values[4]} to i64`))
+    const count = fn.emitValue(`sext i32 ${values[4]} to i64`)
+    emitter.declare(
+      `declare void @${MEMMOVE}(i8* nocapture writeonly, i8* nocapture readonly, i64, i1 immarg)`
+    )
+    fn.emit(`call void @${MEMMOVE}(i8* ${to}, i8* ${from}, i64 ${count}, i1 false)${elementAccess(emitter)}`)
     return "void"
   }
   const data = loadData(emitter, values[0])
@@ -2756,118 +2760,6 @@ export const emitJsonPutStringKernel = (emitter: Emitter, values: string[]): str
   return fn.emitValue(
     `call i32 ${emitter.useRuntime(JSON_PUT_STRING_KERNEL)}(i8* ${data}, i32 ${length}, i32 ${values[1]}, i8* ${src}, i64 ${from}, i64 ${to})`
   )
-}
-
-/** The widest pair `emitCopyBytes` moves without `llvm.memmove`, in bytes. */
-const COPY_SHORT_MAX: i32 = 32
-
-/**
- * `copyBytesWalk`'s copy of `count` bytes, `from` to `to`, which may overlap
- * either way. A count `llvm.is.constant` finds constant once inlined, or one
- * above `COPY_SHORT_MAX`, is one `llvm.memmove`, which LLVM folds for a
- * constant and libc runs for a long one. A shorter count is an overlapping
- * pair of unaligned loads and stores: bytes `[0, w)` and `[count - w, count)`
- * in the widest `w` of 1, 4, 8 or 16 that `count` reaches (three bytes for
- * 1 to 3: the first, the middle and the last). Every load comes before any
- * store, so an overlap reads the bytes as they were, which is what
- * `copyWithin` and `memmove` promise; each access writes only inside
- * `[to, to + count)`.
- */
-const emitCopyBytes = (emitter: Emitter, to: string, from: string, count: string): void => {
-  const fn = emitter.fn
-  const scope = elementAccess(emitter)
-  emitter.declare("declare i1 @llvm.is.constant.i64(i64)")
-  emitter.declare(`declare void @${MEMMOVE}(i8* nocapture writeonly, i8* nocapture readonly, i64, i1 immarg)`)
-  const moveBlock = fn.newBlock("copy.move")
-  const shortBlock = fn.newBlock("copy.short")
-  const upTo16Block = fn.newBlock("copy.le16")
-  const upTo7Block = fn.newBlock("copy.le7")
-  const upTo3Block = fn.newBlock("copy.le3")
-  const threeBlock = fn.newBlock("copy.1to3")
-  const fourBlock = fn.newBlock("copy.4to7")
-  const eightBlock = fn.newBlock("copy.8to16")
-  const sixteenBlock = fn.newBlock("copy.17to32")
-  const endBlock = fn.newBlock("copy.end")
-  const known = fn.emitValue(`call i1 @llvm.is.constant.i64(i64 ${count})`)
-  const long = fn.emitValue(`icmp ugt i64 ${count}, ${COPY_SHORT_MAX}`)
-  const move = fn.emitValue(`or i1 ${known}, ${long}`)
-  fn.emit(`br i1 ${move}, label %${moveBlock.label}, label %${shortBlock.label}`)
-
-  fn.placeBlock(moveBlock)
-  fn.emit(`call void @${MEMMOVE}(i8* ${to}, i8* ${from}, i64 ${count}, i1 false)${scope}`)
-  fn.emit(`br label %${endBlock.label}`)
-
-  fn.placeBlock(shortBlock)
-  const over16 = fn.emitValue(`icmp ugt i64 ${count}, 16`)
-  fn.emit(`br i1 ${over16}, label %${sixteenBlock.label}, label %${upTo16Block.label}`)
-  fn.placeBlock(upTo16Block)
-  const over7 = fn.emitValue(`icmp ugt i64 ${count}, 7`)
-  fn.emit(`br i1 ${over7}, label %${eightBlock.label}, label %${upTo7Block.label}`)
-  fn.placeBlock(upTo7Block)
-  const over3 = fn.emitValue(`icmp ugt i64 ${count}, 3`)
-  fn.emit(`br i1 ${over3}, label %${fourBlock.label}, label %${upTo3Block.label}`)
-  fn.placeBlock(upTo3Block)
-  const none = fn.emitValue(`icmp eq i64 ${count}, 0`)
-  fn.emit(`br i1 ${none}, label %${endBlock.label}, label %${threeBlock.label}`)
-
-  fn.placeBlock(threeBlock)
-  const middle = fn.emitValue(`lshr i64 ${count}, 1`)
-  const last = fn.emitValue(`sub i64 ${count}, 1`)
-  copyPieces(emitter, to, from, "i8", ["0", middle, last], scope)
-  fn.emit(`br label %${endBlock.label}`)
-  copyPair(emitter, fourBlock, endBlock, to, from, count, "i32", 4)
-  copyPair(emitter, eightBlock, endBlock, to, from, count, "i64", 8)
-  // `<2 x i64>`, not `<16 x i8>`: a wasm32 build without SIMD splits it into two `i64`s, not 16 bytes.
-  copyPair(emitter, sixteenBlock, endBlock, to, from, count, "<2 x i64>", 16)
-  fn.placeBlock(endBlock)
-}
-
-/** In `block`, `emitCopyBytes`'s pair of `width`-byte `ty` pieces, `[0, width)` and `[count - width, count)`, then on to `end`. */
-const copyPair = (
-  emitter: Emitter,
-  block: IRBlock,
-  end: IRBlock,
-  to: string,
-  from: string,
-  count: string,
-  ty: string,
-  width: i32
-): void => {
-  const fn = emitter.fn
-  fn.placeBlock(block)
-  const tail = fn.emitValue(`sub i64 ${count}, ${width}`)
-  copyPieces(emitter, to, from, ty, ["0", tail], elementAccess(emitter))
-  fn.emit(`br label %${end.label}`)
-}
-
-/**
- * One unaligned `ty` piece from each byte offset in `offsets` of `from` to the
- * same offset of `to`: every load first, then every store, so pieces that
- * overlap each other or the other buffer read the bytes as they were.
- */
-const copyPieces = (
-  emitter: Emitter,
-  to: string,
-  from: string,
-  ty: string,
-  offsets: string[],
-  scope: string
-): void => {
-  const fn = emitter.fn
-  const values: string[] = []
-  for (const offset of offsets) {
-    values.push(fn.emitValue(`load ${ty}, ${ty}* ${piece(emitter, from, offset, ty)}, align 1${scope}`))
-  }
-  for (let i = 0; i < offsets.length; i++) {
-    fn.emit(`store ${ty} ${values[i]}, ${ty}* ${piece(emitter, to, offsets[i], ty)}, align 1${scope}`)
-  }
-}
-
-/** Byte `offset` of `base`, an `i8*`, as a `ty*`. */
-const piece = (emitter: Emitter, base: string, offset: string, ty: string): string => {
-  const fn = emitter.fn
-  const at = offset === "0" ? base : fn.emitValue(`getelementptr inbounds i8, i8* ${base}, i64 ${offset}`)
-  return ty === "i8" ? at : fn.emitValue(`bitcast i8* ${at} to ${ty}*`)
 }
 
 /** The address of byte `at`, an `i32` already checked to lie in `arr`, of a `u8[]`. */

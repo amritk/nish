@@ -35,7 +35,6 @@
 @.str.27 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c" lie outside an array of \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
-declare i1 @llvm.is.constant.i64(i64)
 declare void @llvm.memmove.p0i8.p0i8.i64(i8* nocapture writeonly, i8* nocapture readonly, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
 declare noundef i64 @nish_arena_mark() #4
@@ -1582,89 +1581,7 @@ if.end:
   %23 = sext i32 %from to i64
   %24 = getelementptr inbounds i8, i8* %22, i64 %23
   %25 = sext i32 %count to i64
-  %26 = call i1 @llvm.is.constant.i64(i64 %25)
-  %27 = icmp ugt i64 %25, 32
-  %28 = or i1 %26, %27
-  br i1 %28, label %copy.move, label %copy.short
-
-copy.move:
   call void @llvm.memmove.p0i8.p0i8.i64(i8* %20, i8* %24, i64 %25, i1 false), !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.short:
-  %29 = icmp ugt i64 %25, 16
-  br i1 %29, label %copy.17to32, label %copy.le16
-
-copy.le16:
-  %30 = icmp ugt i64 %25, 7
-  br i1 %30, label %copy.8to16, label %copy.le7
-
-copy.le7:
-  %31 = icmp ugt i64 %25, 3
-  br i1 %31, label %copy.4to7, label %copy.le3
-
-copy.le3:
-  %32 = icmp eq i64 %25, 0
-  br i1 %32, label %copy.end, label %copy.1to3
-
-copy.1to3:
-  %33 = lshr i64 %25, 1
-  %34 = sub i64 %25, 1
-  %35 = load i8, i8* %24, align 1, !alias.scope !4, !noalias !3
-  %36 = getelementptr inbounds i8, i8* %24, i64 %33
-  %37 = load i8, i8* %36, align 1, !alias.scope !4, !noalias !3
-  %38 = getelementptr inbounds i8, i8* %24, i64 %34
-  %39 = load i8, i8* %38, align 1, !alias.scope !4, !noalias !3
-  store i8 %35, i8* %20, align 1, !alias.scope !4, !noalias !3
-  %40 = getelementptr inbounds i8, i8* %20, i64 %33
-  store i8 %37, i8* %40, align 1, !alias.scope !4, !noalias !3
-  %41 = getelementptr inbounds i8, i8* %20, i64 %34
-  store i8 %39, i8* %41, align 1, !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.4to7:
-  %42 = sub i64 %25, 4
-  %43 = bitcast i8* %24 to i32*
-  %44 = load i32, i32* %43, align 1, !alias.scope !4, !noalias !3
-  %45 = getelementptr inbounds i8, i8* %24, i64 %42
-  %46 = bitcast i8* %45 to i32*
-  %47 = load i32, i32* %46, align 1, !alias.scope !4, !noalias !3
-  %48 = bitcast i8* %20 to i32*
-  store i32 %44, i32* %48, align 1, !alias.scope !4, !noalias !3
-  %49 = getelementptr inbounds i8, i8* %20, i64 %42
-  %50 = bitcast i8* %49 to i32*
-  store i32 %47, i32* %50, align 1, !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.8to16:
-  %51 = sub i64 %25, 8
-  %52 = bitcast i8* %24 to i64*
-  %53 = load i64, i64* %52, align 1, !alias.scope !4, !noalias !3
-  %54 = getelementptr inbounds i8, i8* %24, i64 %51
-  %55 = bitcast i8* %54 to i64*
-  %56 = load i64, i64* %55, align 1, !alias.scope !4, !noalias !3
-  %57 = bitcast i8* %20 to i64*
-  store i64 %53, i64* %57, align 1, !alias.scope !4, !noalias !3
-  %58 = getelementptr inbounds i8, i8* %20, i64 %51
-  %59 = bitcast i8* %58 to i64*
-  store i64 %56, i64* %59, align 1, !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.17to32:
-  %60 = sub i64 %25, 16
-  %61 = bitcast i8* %24 to <2 x i64>*
-  %62 = load <2 x i64>, <2 x i64>* %61, align 1, !alias.scope !4, !noalias !3
-  %63 = getelementptr inbounds i8, i8* %24, i64 %60
-  %64 = bitcast i8* %63 to <2 x i64>*
-  %65 = load <2 x i64>, <2 x i64>* %64, align 1, !alias.scope !4, !noalias !3
-  %66 = bitcast i8* %20 to <2 x i64>*
-  store <2 x i64> %62, <2 x i64>* %66, align 1, !alias.scope !4, !noalias !3
-  %67 = getelementptr inbounds i8, i8* %20, i64 %60
-  %68 = bitcast i8* %67 to <2 x i64>*
-  store <2 x i64> %65, <2 x i64>* %68, align 1, !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.end:
   ret void
 }
 
@@ -1726,89 +1643,7 @@ if.end:
   %23 = sext i32 %from to i64
   %24 = getelementptr inbounds i8, i8* %22, i64 %23
   %25 = sext i32 %count to i64
-  %26 = call i1 @llvm.is.constant.i64(i64 %25)
-  %27 = icmp ugt i64 %25, 32
-  %28 = or i1 %26, %27
-  br i1 %28, label %copy.move, label %copy.short
-
-copy.move:
   call void @llvm.memmove.p0i8.p0i8.i64(i8* %20, i8* %24, i64 %25, i1 false), !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.short:
-  %29 = icmp ugt i64 %25, 16
-  br i1 %29, label %copy.17to32, label %copy.le16
-
-copy.le16:
-  %30 = icmp ugt i64 %25, 7
-  br i1 %30, label %copy.8to16, label %copy.le7
-
-copy.le7:
-  %31 = icmp ugt i64 %25, 3
-  br i1 %31, label %copy.4to7, label %copy.le3
-
-copy.le3:
-  %32 = icmp eq i64 %25, 0
-  br i1 %32, label %copy.end, label %copy.1to3
-
-copy.1to3:
-  %33 = lshr i64 %25, 1
-  %34 = sub i64 %25, 1
-  %35 = load i8, i8* %24, align 1, !alias.scope !4, !noalias !3
-  %36 = getelementptr inbounds i8, i8* %24, i64 %33
-  %37 = load i8, i8* %36, align 1, !alias.scope !4, !noalias !3
-  %38 = getelementptr inbounds i8, i8* %24, i64 %34
-  %39 = load i8, i8* %38, align 1, !alias.scope !4, !noalias !3
-  store i8 %35, i8* %20, align 1, !alias.scope !4, !noalias !3
-  %40 = getelementptr inbounds i8, i8* %20, i64 %33
-  store i8 %37, i8* %40, align 1, !alias.scope !4, !noalias !3
-  %41 = getelementptr inbounds i8, i8* %20, i64 %34
-  store i8 %39, i8* %41, align 1, !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.4to7:
-  %42 = sub i64 %25, 4
-  %43 = bitcast i8* %24 to i32*
-  %44 = load i32, i32* %43, align 1, !alias.scope !4, !noalias !3
-  %45 = getelementptr inbounds i8, i8* %24, i64 %42
-  %46 = bitcast i8* %45 to i32*
-  %47 = load i32, i32* %46, align 1, !alias.scope !4, !noalias !3
-  %48 = bitcast i8* %20 to i32*
-  store i32 %44, i32* %48, align 1, !alias.scope !4, !noalias !3
-  %49 = getelementptr inbounds i8, i8* %20, i64 %42
-  %50 = bitcast i8* %49 to i32*
-  store i32 %47, i32* %50, align 1, !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.8to16:
-  %51 = sub i64 %25, 8
-  %52 = bitcast i8* %24 to i64*
-  %53 = load i64, i64* %52, align 1, !alias.scope !4, !noalias !3
-  %54 = getelementptr inbounds i8, i8* %24, i64 %51
-  %55 = bitcast i8* %54 to i64*
-  %56 = load i64, i64* %55, align 1, !alias.scope !4, !noalias !3
-  %57 = bitcast i8* %20 to i64*
-  store i64 %53, i64* %57, align 1, !alias.scope !4, !noalias !3
-  %58 = getelementptr inbounds i8, i8* %20, i64 %51
-  %59 = bitcast i8* %58 to i64*
-  store i64 %56, i64* %59, align 1, !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.17to32:
-  %60 = sub i64 %25, 16
-  %61 = bitcast i8* %24 to <2 x i64>*
-  %62 = load <2 x i64>, <2 x i64>* %61, align 1, !alias.scope !4, !noalias !3
-  %63 = getelementptr inbounds i8, i8* %24, i64 %60
-  %64 = bitcast i8* %63 to <2 x i64>*
-  %65 = load <2 x i64>, <2 x i64>* %64, align 1, !alias.scope !4, !noalias !3
-  %66 = bitcast i8* %20 to <2 x i64>*
-  store <2 x i64> %62, <2 x i64>* %66, align 1, !alias.scope !4, !noalias !3
-  %67 = getelementptr inbounds i8, i8* %20, i64 %60
-  %68 = bitcast i8* %67 to <2 x i64>*
-  store <2 x i64> %65, <2 x i64>* %68, align 1, !alias.scope !4, !noalias !3
-  br label %copy.end
-
-copy.end:
   ret i1 true
 }
 

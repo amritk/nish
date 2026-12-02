@@ -13661,9 +13661,6 @@ const EXIT_FACTS_DECLARED = Object.entries({
         : "a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
   }))
 )
-/** JSON feed S1's release-note words, from its subject. */
-const COPY_SMALL_PAIRS = "short copyBytes count with load/store pairs"
-
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
@@ -27934,11 +27931,6 @@ const DECLARED = [
     file: "net_http2_peer.ll",
     changelog: S3_WINDOW_ANSWERS,
     why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
-  },
-  {
-    file: "bytes.ll",
-    changelog: COPY_SMALL_PAIRS,
-    why: "nish.copyBytes and nish.tryCopyBytes copy a count of 32 bytes or fewer that LLVM does not know as a constant with overlapping load/store pairs, all loads first, and keep llvm.memmove above it, so std/bytes.ts's module gains those blocks and is renumbered",
   },
 ]
 
