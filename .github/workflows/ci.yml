@@ -2067,7 +2067,7 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/apt-install
         with:
-          packages: clang-18 lld-18 llvm-18 mesa-vulkan-drivers libvulkan1 libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libxcursor-dev libxrandr-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev libxrender-dev libdecor-0-dev cmake ninja-build
+          packages: clang-18 lld-18 llvm-18 mesa-vulkan-drivers libvulkan1 libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libxcursor-dev libxrandr-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev libx11-dev xvfb libxrender-dev libdecor-0-dev cmake ninja-build
 
       # The `test` job's step of the same name.
       - name: Link the LLVM 18 tools by their plain names

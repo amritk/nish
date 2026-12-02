@@ -1,6 +1,6 @@
 {
   "name": "nish",
-  "version": "0.53.0",
+  "version": "0.54.0",
   "description": "Nish: an ahead-of-time compiler from a static subset of TypeScript to LLVM IR",
   "license": "MIT",
   "type": "module",
@@ -40,6 +40,10 @@
     "./page/gpu": {
       "types": "./runtime/page-gpu.d.ts",
       "default": "./runtime/page-gpu.mjs"
+    },
+    "./page/gfx": {
+      "types": "./runtime/page-gfx.d.ts",
+      "default": "./runtime/page-gfx.mjs"
     },
     "./runtime/*": "./runtime/*",
     "./scripts/*": "./scripts/*",

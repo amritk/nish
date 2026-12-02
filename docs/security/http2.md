@@ -202,8 +202,7 @@ answers. The explicit panics that remain are the argument checks above: the
 window and stream checks and the eleven writers' range checks of
 `http2-frame.ts`; `http2CheckWindow`, `http2CheckCap` and
 `Http2Connection.received` (a count its carrier's read could not have
-written); and HPACK's window check, integer codec, table and decoder
-constructors, `HpackTable.resize`, `HpackDecoder.setSettingsLimit` and
+written); and HPACK's integer codec, table and decoder constructors, `HpackTable.resize`, `HpackDecoder.setSettingsLimit` and
 `HpackEncoder.encodeField`. Each is a kept entry, with its reason, in
 `tests/std-panics.json`, so a new site in any of the four fails
 `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`
@@ -215,11 +214,36 @@ free slot is refused with REFUSED_STREAM, a cursor outside its block is
 `HPACK_ERR_TRUNCATED`, `http2SettingId`, `http2SettingValue` and the
 `HpackTable` accessors answer -1 for an index outside what they hold, and
 `hpackHuffmanLength` answers 2^31 − 1 for a length that does not fit, which
-its callers read as "send the octets raw". A malformed header block is a
+its callers read as "send the octets raw". HPACK's window checks answer
+instead of panicking since WP88 S3: a window outside its buffer makes
+`hpackHuffmanLength` answer 2^31 − 1, `hpackHuffmanEncode` and
+`hpackHuffmanDecode` answer `HPACK_ERR_WINDOW` (-10) with nothing written,
+`HpackDecoder.decode` answer `HPACK_ERR_WINDOW` without failing the decoder,
+so the next block with a good window decodes, and an `HpackCursor` over one
+start empty, its first read `HPACK_ERR_TRUNCATED`
+(`link/net_hpack_bad_window: exits with 0 and stdout matches expected.out`,
+`link/net_hpack_bad_huffman_window: exits with 0 and stdout matches expected.out`,
+the second of which hands each Huffman function and a cursor a window past
+its one byte and prints each answer; with a guard removed, its line changes
+or the read past the buffer panics). A malformed header block is a
 handled error, whatever its fault: eight of them, each the code RFC 7541
 names, leave the decoder answering that code again and a fresh decoder
 decoding
 (`link/net_hpack_malformed: exits with 0 and stdout matches expected.out`).
+
+The h2c carrier's three socket windows (`Http2CleartextServer.admit`'s read
+of the preface, `next`'s read into the input and `flush`'s write of the
+output; its record is [http2-cleartext.md](http2-cleartext.md)) are proven by
+a test after the last call before each (WP88 S2): a preface buffer shorter
+than 24 bytes or a negative count closes the slot rather than admitting it,
+and an input end outside the input or an output range past the output ends
+the loop with nothing read or written. `flush` breaks that way with the
+output still pending, so were its test ever to fire, `flush` would answer
+`H2C_WANT_WRITE` with nothing it could send; the check it replaces broke the
+same way. Each buffer is the carrier's own,
+sized by the carrier, so no check reaches those branches and they are
+untested; with a test taken out its `slice` site comes back and
+`std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows` fails.
 
 The carrier uses one configuration for every slot, and makes slot 0's
 connection in its constructor, so a bad configuration is refused there with the

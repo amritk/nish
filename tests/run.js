@@ -638,10 +638,18 @@ const STD_WASM_ARGS = ["--target", "wasm32", ...STD_HOST_MODULES.flatMap((host) 
 const stdSpecifier = (module) =>
   `nish/${module.slice("std/".length, -(isStdTwin(module) ? STD_TWIN_SUFFIX : ".ts").length)}`
 
-/** Whether a `--json` compile was refused, and only for an entry export that names a handle class (NL2827). */
-const refusedForHandleExport = (result) => {
+/**
+ * Whether a `--json` compile was refused, and only for what its entry
+ * exports: every error is NL2827 (an export names a handle class, which no
+ * code outside the program may hold) or NL2733 (an export holds a function
+ * reference, a tag only this program's dispatcher reads, which a host could
+ * hand back unknown).
+ * Both refuse a module only as the program's root, so a program that imports
+ * it compiles and reports the module's own sites.
+ */
+const refusedOnlyAsRoot = (result) => {
   const errors = diagnosticsOf(result.stdout).filter((d) => d.severity === "error")
-  return result.status !== 0 && errors.length > 0 && errors.every((d) => d.code === "NL2827")
+  return result.status !== 0 && errors.length > 0 && errors.every((d) => d.code === "NL2827" || d.code === "NL2733")
 }
 
 /**
@@ -5575,6 +5583,96 @@ if (!only || "net_window_ bounds".includes(only)) {
   }
 }
 
+// ---- dns, tls-tcp, Postgres and HTTP/3 receive windows are proven (WP88 S4) ----------
+// dns, tls-tcp, http-server, postgres-async and postgres-carrier keep no unproven
+// slice on a `netRead`, `netWrite` or `udpRecvFrom` line: each compiles with
+// `--emit-panics` and no site on such a line is unproven. Each of the 17 sites S4
+// reshaped is proven by one guard or loop test; each test is taken out in a copy
+// of its module, which must then report that call's slice unproven, so a guard
+// the proof does not need fails here.
+if (!only || "net_window_s4 std-panics dns net_tls postgres net_http_server".includes(only)) {
+  const netCall = /\b(netRead|netWrite|udpRecvFrom)\(/
+  const s4Dir = path.join(buildDir, "net_window_s4")
+  fs.mkdirSync(s4Dir, { recursive: true })
+  // The unproven slice sites on a net-call line of `file`, as `line:col function`.
+  const netSlices = (name, text) => {
+    const src = path.join(s4Dir, `${name}.ts`)
+    const json = path.join(s4Dir, `${name}.panics.json`)
+    fs.writeFileSync(src, text)
+    fs.rmSync(json, { force: true })
+    const r = spawnNish([src, "--allow-panics", "--emit-panics", json, "-o", `${s4Dir}${path.sep}`, "--json"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    if (r.status !== 0 || !fs.existsSync(json)) {
+      return { error: `exit ${r.status}\n${r.stdout}${r.stderr}`.slice(0, 2000), sites: [] }
+    }
+    const lines = text.split("\n")
+    const sites = []
+    for (const f of JSON.parse(fs.readFileSync(json, "utf8")).functions) {
+      if (f.module !== src && f.module !== path.relative(root, src)) {
+        continue
+      }
+      for (const p of f.panics) {
+        if (p.kind === "slice" && !p.proven && !p.allowed && netCall.test(lines[p.line - 1] ?? "")) {
+          sites.push(`${p.line}:${p.column} ${f.name}`)
+        }
+      }
+    }
+    return { error: null, sites }
+  }
+  // [module, function, the guard text, what replaces it, which occurrence]
+  const guards = [
+    ["dns", "dnsClientReadDatagrams", "    if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {\n      return //", "    if (false) {\n      return //", 0],
+    ["dns", "dnsClientReadStream", "    if (toI32(c.buf.length) < DNS_UDP_MAX_REPLY) {\n      dnsClientFail(", "    if (false) {\n      dnsClientFail(", 0],
+    ["tls-tcp", "TlsTcpServer.readable", "        want > toI32(this.scratch.length) ||\n", "", 0],
+    ["tls-tcp", "TlsTcpClient.readable", "        want > toI32(this.scratch.length) ||\n", "", 1],
+    ["tls-tcp", "TlsTcpServer.send", "if (start < 0 || end > toI32(out.length)) {", "if (start < 0) {", 0],
+    ["tls-tcp", "TlsTcpClient.flush", "if (start < 0 || end > toI32(out.length)) {", "if (start < 0) {", 1],
+    ["http-server", "HttpServer.h3Drained", "      if (toI32(rx.length) < HTTP_SERVER_UDP_SIZE) {", "      if (false) {", 0],
+    ["postgres-async", "pgAsyncStartup", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+    ["postgres-async", "pgAsyncStartup", "at >= 0 && at < toI32(input.length) ?", "at >= 0 ?", 0],
+    ["postgres-async", "pgAsyncDrain", "if (toI32(pool.wakeBytes.length) >= 8) {", "if (w >= 0) {", 0],
+    ["postgres-async", "pgAsyncSend", "while (sent >= 0 && sent < toI32(bytes.length)) {", "while (sent >= 0) {", 0],
+    ["postgres-async", "pgAsyncQuery", "while (sent >= 0 && sent < toI32(bytes.length)) {", "while (sent >= 0) {", 1],
+    ["postgres-carrier", "PgCarrier.service", "at >= 0 && at < toI32(input.length)) {", "at >= 0) {", 0],
+    ["postgres-carrier", "PgCarrier.serviceTls", "      if (toI32(answer.length) < 1) {", "      if (false) {", 0],
+    ["postgres-carrier", "PgCarrier.flushSlot", "while (asked >= 0 && asked < toI32(request.length)) {", "while (asked >= 0) {", 0],
+    ["postgres-carrier", "PgCarrier.flushTls", "      if (end > toI32(out.length)) {", "      if (false) {", 0],
+    ["postgres-carrier", "PgCarrier.flush", "      if (end > toI32(out.length)) {", "      if (false) {", 1],
+  ]
+  for (const mod of ["dns", "tls-tcp", "http-server", "postgres-async", "postgres-carrier"]) {
+    const text = fs.readFileSync(path.join(root, "std", "net", `${mod}.ts`), "utf8")
+    const real = netSlices(mod, text)
+    check(
+      `net_window_s4: std/net/${mod}.ts has no unproven slice on a net-call line`,
+      real.error === null && real.sites.length === 0,
+      real.error ?? real.sites.join("\n")
+    )
+    for (const [m, fn, from, to, nth] of guards) {
+      if (m !== mod) {
+        continue
+      }
+      const at = []
+      for (let i = text.indexOf(from); i >= 0; i = text.indexOf(from, i + 1)) {
+        at.push(i)
+      }
+      const what = `${fn}: \`${from.trim().split("\n")[0]}\``
+      if (nth >= at.length) {
+        check(`net_window_s4: std/net/${mod}.ts still has ${what}`, false, `${at.length} occurrence(s), want #${nth + 1}`)
+        continue
+      }
+      const cut = text.slice(0, at[nth]) + to + text.slice(at[nth] + from.length)
+      const r = netSlices(`${mod}-${fn.replace(/\W+/g, "_")}-${nth}`, cut)
+      check(
+        `net_window_s4: ${mod} ${what} taken out leaves that call's slice unproven`,
+        r.error === null && r.sites.some((s) => s.endsWith(` ${fn}`)),
+        r.error ?? `sites: ${r.sites.join(", ") || "none"}`
+      )
+    }
+  }
+}
+
 // ---- A `nish:` import is the same builtin, not another one -----------------------
 // The whole claim a builtin module makes: importing a name *renames* a builtin
 // rather than introducing one, so the program that imports and the program that
@@ -7213,7 +7311,7 @@ if (dealtHere("performance")) {
       return compile(stdImporter(source, path.join(out, "importer.ts")))
     }
     const direct = await compile(source)
-    if (!source.startsWith("std/") || !refusedForHandleExport(direct)) {
+    if (!source.startsWith("std/") || !refusedOnlyAsRoot(direct)) {
       return direct
     }
     fs.mkdirSync(out, { recursive: true })
@@ -7635,9 +7733,10 @@ if (dealtHere("stdPanics")) {
       return compile(stdImporter(module, path.join(out, "importer.ts")))
     }
     const direct = await compile(module)
-    // A module whose exports name a handle class cannot be the entry (NL2827);
-    // a program that imports its exports reports the module's own sites.
-    return refusedForHandleExport(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
+    // A module whose exports name a handle class (NL2827) or hold a
+    // function reference (NL2733) cannot be the entry; a program that imports its
+    // exports reports the module's own sites.
+    return refusedOnlyAsRoot(direct) ? compile(stdImporter(module, path.join(out, "importer.ts"))) : direct
   })
   const unreported = []
   const reports = []
@@ -13072,8 +13171,9 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   const COVERAGE_REQUIRED = ["std/regex.ts", "std/collections.ts"]
   // bench/instructions-exempt.txt's length: lower it with each line taken out.
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
-  // and its wasm32 twins and host module, which a native run never loads) raises it with its line.
-  const EXEMPT_LINES = 53
+  // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
+  // which run on std/gpu or stage what a runner draws) raises it with its line.
+  const EXEMPT_LINES = 61
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -21371,6 +21471,7 @@ if (dealtHere("runtimeChecks")) {
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
+        ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
         ["nomem", "an accept that answers -ENOMEM pauses accepting and backs off, and the set accepts again after it (NURING-28)"],
         ["bound", "a full one-ring set of 8 slots serves 50 clients and drops none (the accept bound)"],
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
@@ -38853,7 +38954,7 @@ if (!only || "net_ring".includes(only)) {
     }
     // Answers false when it skipped. `mustRun` makes "rings refused" a
     // failure: the run it twins made rings on this kernel.
-    const ring = (name, sub, file, limit, count, mode, want, flags = [], suffix = "", mustRun = false) => {
+    const ring = (name, sub, file, limit, count, mode, want, flags = [], suffix = "", mustRun = false, env = {}) => {
       if (!(room >= limit)) {
         skip(`${name}: the hard descriptor limit here is ${hard.stdout.trim()}, under the ${limit} the check sets`)
         return false
@@ -38865,6 +38966,7 @@ if (!only || "net_ring".includes(only)) {
           : spawnSync(process.execPath, [client, b.exe, String(limit), String(count), mode], {
               encoding: "utf8",
               timeout: 180000,
+              env: { ...process.env, ...env },
             })
       if (!mustRun && r !== null && r.status === 2 && r.stdout.includes("rings refused: ")) {
         skip(`${name}: this kernel refuses io_uring (${r.stdout.trim().split("\n").pop()})`)
@@ -38885,6 +38987,22 @@ if (!only || "net_ring".includes(only)) {
       3000,
       "echo",
       "served 3000 connections with fewer than 64 descriptors\n"
+    )
+    // NET_LISTEN_RING_SPREAD (NURING-57): the same 3,000 connections through
+    // eight SO_REUSEPORT listeners of the port, each a queue the set accepts
+    // from, still in fewer than 64 descriptors.
+    ring(
+      "net_ring: a NET_LISTEN_RING_SPREAD listener accepts from its eight listeners and serves 3,000 connections with fewer than 64 descriptors (NURING-57)",
+      "net_ring_beyond_limit",
+      "echo.ts",
+      1024,
+      3000,
+      "echo",
+      "served 3000 connections with fewer than 64 descriptors\n",
+      [],
+      "",
+      false,
+      { NET_RING_SPREAD: "1" }
     )
     // The stats dump (runtime-net.c, NISH_URING_STATS): `echo.ts` again,
     // driven by a client written here, which reads the server's stderr. Once
@@ -46238,6 +46356,11 @@ if (selects("ci-scope", "ci.yml")) {
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
   }
+  // std/gfx and nish/page/gfx are the Metal row's own paths too: their
+  // sprites example draws there.
+  const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs"].filter(
+    (f) => on([f]).lanes.gfx_macos !== true
+  )
   const ownPathWrong = Object.entries(ownPath).filter(
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
   )
@@ -46249,6 +46372,7 @@ if (selects("ci-scope", "ci.yml")) {
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
+      gfxOwn.length === 0 &&
       simdOnly.lanes.postgres === false &&
       simdOnly.lanes.gfx_macos === false &&
       ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
@@ -46258,7 +46382,7 @@ if (selects("ci-scope", "ci.yml")) {
       ciScope.otherPlatformRow("nish-cmp elision (aarch64-linux)") &&
       !ciScope.otherPlatformRow("bootstrap (x86_64-linux)") &&
       !ciScope.otherPlatformRow("nish-cmp (aarch64-linux)"),
-    JSON.stringify({ deferred, srcByReads, ownPathWrong, simdOnly })
+    JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, simdOnly })
   )
 
   const docsOnly = on(["docs/guide/index.md", "README.md"])
@@ -47156,6 +47280,21 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page.mjs",
         "runtime/runtime-wasm.c",
         "std/gpu/web.ts",
+        // tests/gfx/checks/game.js builds examples/gfx/sprites.ts on both
+        // backends: std/gfx and nish/page/gfx.
+        "tests/gfx/checks/game.js",
+        "examples/gfx/sprites.ts",
+        "std/gfx.ts",
+        "std/gfx.wasm32.ts",
+        "std/gfx/sprite.ts",
+        "runtime/page-gfx.mjs",
+        // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
+        // idle one with its Xlib driver.
+        "tests/gfx/checks/bench.js",
+        "tests/allow-panics.js",
+        "bench/gfx-sprites/main.ts",
+        "bench/gfx-idle/main.ts",
+        "tests/gfx/idle-x11.c",
       ],
     },    // The same three commands on the Metal row.
     gfx_macos: {
@@ -47178,6 +47317,21 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "runtime/page.mjs",
         "runtime/runtime-wasm.c",
         "std/gpu/web.ts",
+        // tests/gfx/checks/game.js builds examples/gfx/sprites.ts on both
+        // backends: std/gfx and nish/page/gfx.
+        "tests/gfx/checks/game.js",
+        "examples/gfx/sprites.ts",
+        "std/gfx.ts",
+        "std/gfx.wasm32.ts",
+        "std/gfx/sprite.ts",
+        "runtime/page-gfx.mjs",
+        // tests/gfx/checks/bench.js builds and runs WP89 S9's benches, the
+        // idle one with its Xlib driver.
+        "tests/gfx/checks/bench.js",
+        "tests/allow-panics.js",
+        "bench/gfx-sprites/main.ts",
+        "bench/gfx-idle/main.ts",
+        "tests/gfx/idle-x11.c",
       ],
     },
   }
@@ -51797,6 +51951,26 @@ if (!only || "std_temporal".includes(only)) {
       judged.problems.join("\n")
     )
   }
+}
+
+// nish/temporal-tzif reads no file and no environment, so it builds for
+// wasm32 and a browser program can parse TZif bytes it fetched; the loader,
+// nish/temporal-tzif-load, holds getenv and readFileBytesSync. The module
+// itself is the entry, so every export it has is built, not only those a probe
+// calls: a host call moved back into any of them (or a panic site one gains)
+// refuses the build, which has no `--allow-panics`.
+if (!only || "std_temporal_tzif".includes(only)) {
+  const dir = path.join(buildDir, "temporal_tzif_wasm32")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(root, "std", "temporal-tzif.ts")
+  // strict: this check proves nish/temporal-tzif builds with no --allow-panics
+  const built = spawnSync(NISH, [entry, "--target", "wasm32", "-o", `${path.join(dir, "out")}/`], { cwd: root, encoding: "utf8" })
+  check(
+    "link/std_temporal_tzif: nish/temporal-tzif, every export built as the entry, builds for wasm32 with no --allow-panics",
+    built.status === 0 && fs.existsSync(path.join(dir, "out", "temporal-tzif.ll")),
+    `${built.stdout}${built.stderr}`
+  )
 }
 
 // The JSON conformance stage: nish/json-tokenizer and JsonWriter together.

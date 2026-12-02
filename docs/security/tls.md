@@ -2117,3 +2117,28 @@ The new arms' wipes raise `tests/wipes/tls.js`'s pins for `TlsServer.writeTicket
 (10 to 11) and `TlsServer.issue` (11 to 12), measured on this stage's head and
 moved with it: the one added is `secureZero(issuing.psk)` on the arm where
 `resumptionPsk` answers that its derive refused.
+
+## Addendum: the carrier's socket windows are proven (WP88 S4)
+
+`TlsTcpServer` and `TlsTcpClient` read into and write from the socket through
+four windows the prover now holds inside their buffers, so
+`std/net/tls-tcp.ts` keeps no `slice` site on a `netRead` or `netWrite` line
+(`tests/std-panics.json` drops its four).
+
+- `readable`, server and client: the read's length `want` is the smaller of
+  the record layer's room and `scratch.length`, and the loop's break test now
+  also refuses `want > scratch.length`, which that `min` never leaves true.
+- `send` (server) and `flush` (client): each turn reads the record layer's
+  `outputStart` and `outputEnd` into locals, ends the loop when `end <= start`,
+  and refuses `start < 0 || end > output.length` by aborting the connection
+  and ending the loop. The record layer keeps its output window inside
+  `output`, so that branch is never taken. The window was a clamped length
+  from a helper before; the helper is gone, and what is written is unchanged.
+
+The four buffers and windows are the carrier's or the record layer's own, so no
+program reaches the new branches: they are untested at run time. Each test is
+pinned by a copy of the module with it taken out, whose call's slice must come
+back unproven: `net_window_s4: tls-tcp TlsTcpServer.readable: …`,
+`TlsTcpClient.readable: …`, `TlsTcpServer.send: …` and `TlsTcpClient.flush: …
+taken out leaves that call's slice unproven`; `net_window_s4: std/net/tls-tcp.ts
+has no unproven slice on a net-call line` checks the module whole.

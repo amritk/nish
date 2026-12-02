@@ -54,6 +54,12 @@ export declare class NishGfxTexture {}
 /** A texture sampler: its filter, clamped to the texture's edge. */
 export declare class NishGfxSampler {}
 
+/** A compute pipeline: one WGSL entry point and the layout derived from it. */
+export declare class NishGfxComputePipeline {}
+
+/** A compute pass being recorded on an encoder. */
+export declare class NishGfxComputePass {}
+
 /** One input or window event. Fields a kind does not use are zero. */
 declare class NishGfxEvent {
   kind: u32
@@ -93,7 +99,7 @@ export const NISHGFX_ERROR_MESSAGE_MAX: i32 = 255
 export const NISHGFX_EVENT_NONE: i32 = 0
 /** The window was asked to close. */
 export const NISHGFX_EVENT_QUIT: i32 = 1
-/** A key went down. */
+/** A key went down: `button` is 1 for SDL's key repeat, else 0. */
 export const NISHGFX_EVENT_KEY_DOWN: i32 = 2
 /** A key came up. */
 export const NISHGFX_EVENT_KEY_UP: i32 = 3
@@ -107,18 +113,54 @@ export const NISHGFX_EVENT_MOUSE_UP: i32 = 6
 export const NISHGFX_EVENT_WHEEL: i32 = 7
 /** The window's pixel size changed. */
 export const NISHGFX_EVENT_RESIZED: i32 = 8
+/** A finger touched the window: `button` is its finger, `x` and `y` where. */
+export const NISHGFX_EVENT_TOUCH_DOWN: i32 = 9
+/** A finger left the window. */
+export const NISHGFX_EVENT_TOUCH_UP: i32 = 10
+/** A finger moved on the window. */
+export const NISHGFX_EVENT_TOUCH_MOVE: i32 = 11
+/** A gamepad button went down: `key` is the pad's slot, `button` an SDL_GamepadButton. */
+export const NISHGFX_EVENT_PAD_DOWN: i32 = 12
+/** A gamepad button came up. */
+export const NISHGFX_EVENT_PAD_UP: i32 = 13
+/** A gamepad axis moved: `key` is the pad's slot, `button` an SDL_GamepadAxis, `dx` its value. */
+export const NISHGFX_EVENT_PAD_AXIS: i32 = 14
+/** A gamepad was connected (`key` is its slot) or, with `button` 1, disconnected. */
+export const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15
+/** The window moved to another display, whose refresh rate may differ. */
+export const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16
 /** The event ring's size, per window. */
 export const NISHGFX_EVENT_RING: i32 = 64
+/** The words nishgfx_event_read() writes: kind, key, button, modifiers, x, y, dx, dy, width, height. */
+export const NISHGFX_EVENT_WORDS: i32 = 10
+/** The gamepads a window tracks at once; a pad past them is not opened. */
+export const NISHGFX_PADS: i32 = 4
 /** The fragment's color replaces the target's. */
 export const NISHGFX_BLEND_NONE: i32 = 0
 /** Straight alpha: src * srcAlpha + dst * (1 - srcAlpha). */
 export const NISHGFX_BLEND_ALPHA: i32 = 1
+/** The vertex buffer advances once a vertex. */
+export const NISHGFX_STEP_VERTEX: i32 = 1
+/** The vertex buffer advances once an instance. */
+export const NISHGFX_STEP_INSTANCE: i32 = 2
 /** The nearest texel. */
 export const NISHGFX_FILTER_NEAREST: i32 = 0
 /** The four nearest texels, weighted. */
 export const NISHGFX_FILTER_LINEAR: i32 = 1
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 export const NISHGFX_TEXTURE_MAX: i32 = 16384
+/** nishgfx_buffer_read: a null device, buffer or dst. */
+export const NISHGFX_READ_NULL: i32 = -1
+/** nishgfx_buffer_read: the map failed or the device is lost (an error is queued). */
+export const NISHGFX_READ_FAILED: i32 = -2
+/** nishgfx_buffer_read: offset or bytes is not a multiple of 4, or bytes is 0. */
+export const NISHGFX_READ_ALIGN: i32 = -3
+/** nishgfx_buffer_read: offset + bytes runs past the buffer's size. */
+export const NISHGFX_READ_PAST_BUFFER: i32 = -4
+/** nishgfx_buffer_read: bytes is more than dst holds. */
+export const NISHGFX_READ_PAST_DST: i32 = -5
+/** nishgfx_buffer_read: the buffer was made without WGPUBufferUsage_CopySrc (0x04). */
+export const NISHGFX_READ_NOT_COPY_SRC: i32 = -6
 
 /**
  * A WebGPU instance.
@@ -162,8 +204,8 @@ export declare function nishgfx_window_create(title: string, width: u32, height:
  */
 export declare function nishgfx_window_release(window: NishGfxWindow): void
 /**
- * Move every pending SDL event into the window's ring. Events past the ring's
- * size are dropped and counted.
+ * Move pending SDL events into the window's ring until it is full. An event
+ * past the ring's room stays in SDL's queue for the next poll, not dropped.
  *
  * @param window the window whose ring is filled
  * @returns how many events were queued
@@ -178,12 +220,51 @@ export declare function nishgfx_events_poll(window: NishGfxWindow): u32
  */
 declare function nishgfx_event_next(window: NishGfxWindow, out: NishGfxEvent): u32
 /**
- * How many events found the window's ring full and were dropped.
+ * How many events found the window's ring full and were dropped: none since
+ * nishgfx_events_poll() and nishgfx_events_wait() stop at a full ring.
  *
  * @param window the window to ask
  * @returns the count since the window was made, or 0 for a null window
  */
 export declare function nishgfx_events_dropped(window: NishGfxWindow): u32
+/**
+ * Take the oldest queued event as NISHGFX_EVENT_WORDS integers: kind, key,
+ * button, modifiers, then x and y rounded to whole pixels, dx and dy (a
+ * wheel's or a motion's delta rounded, a gamepad axis's raw value), width and
+ * height. It is nishgfx_event_next() for a caller that has no struct layout.
+ *
+ * @param window the window whose ring is drained
+ * @param out where the words are written
+ * @param n how many words `out` holds
+ * @returns the event's kind, 0 when the ring is empty, or -1 when `n` is
+ * below NISHGFX_EVENT_WORDS or `out` is null, which takes nothing
+ */
+export declare function nishgfx_event_read(window: NishGfxWindow, out: i32[], n: u64): i32
+/**
+ * Wait for an SDL event for at most `timeout_ms`, then queue the pending ones
+ * as nishgfx_events_poll() does. With the ring full it does not wait.
+ *
+ * @param window the window whose ring is filled
+ * @param timeout_ms the longest wait in milliseconds; a negative wait has no limit
+ * @returns how many events were queued
+ */
+export declare function nishgfx_events_wait(window: NishGfxWindow, timeout_ms: i32): u32
+/**
+ * Make the window fill its display, or give it back its own size.
+ *
+ * @param window the window
+ * @param on 1 for fullscreen, 0 for a window
+ * @returns 0, or -1 when SDL refuses it or the window is null
+ */
+export declare function nishgfx_window_set_fullscreen(window: NishGfxWindow, on: i32): i32
+/**
+ * The refresh rate of the display the window is on.
+ *
+ * @param window the window
+ * @returns the rate in millihertz (60 Hz is 60000), or 0 when SDL does not
+ * know it or the window is null
+ */
+export declare function nishgfx_display_refresh_millihz(window: NishGfxWindow): u32
 /**
  * A surface on the window, through Metal, Wayland or X11 as SDL's current
  * video driver says.
@@ -221,6 +302,14 @@ export declare function nishgfx_surface_configure(surface: NishGfxSurface, adapt
  * @returns a WGPUTextureFormat, or 0 for a null surface
  */
 export declare function nishgfx_surface_format(surface: NishGfxSurface): u32
+/**
+ * The present mode nishgfx_surface_configure() picked: Fifo for vsync, and
+ * without it Mailbox where the surface offers it, then Immediate, then Fifo.
+ *
+ * @param surface the surface to ask
+ * @returns a WGPUPresentMode, or 0 for a null or unconfigured surface
+ */
+export declare function nishgfx_surface_present_mode(surface: NishGfxSurface): u32
 /**
  * The next frame's view, which lives until nishgfx_surface_present().
  *
@@ -418,6 +507,14 @@ export declare function nishgfx_pipeline_desc_topology(desc: NishGfxPipelineDesc
  */
 export declare function nishgfx_pipeline_desc_blend(desc: NishGfxPipelineDesc, mode: u32): i32
 /**
+ * Set how the vertex buffer steps; it starts as NISHGFX_STEP_VERTEX.
+ *
+ * @param desc the builder
+ * @param mode NISHGFX_STEP_VERTEX or NISHGFX_STEP_INSTANCE
+ * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_step(desc: NishGfxPipelineDesc, mode: u32): i32
+/**
  * Build the pipeline and free the builder, either way.
  *
  * @param device the device it lives on
@@ -503,6 +600,18 @@ export declare function nishgfx_bind_group_buffer(group: NishGfxBindGroup, bindi
  * built, or a 17th binding
  */
 export declare function nishgfx_bind_group_texture(group: NishGfxBindGroup, binding: u32, texture: NishGfxTexture): i32
+/**
+ * Bind an offscreen target's view to `binding` of a group from
+ * nishgfx_bind_group_new(), replacing what it bound, so a later pass samples
+ * what an earlier one drew. It is checked as nishgfx_bind_group_texture() is.
+ *
+ * @param group the group
+ * @param binding the binding number
+ * @param offscreen the target bound
+ * @returns 0, or -1 for a null argument, a group nishgfx_bind_group_create()
+ * built, or a 17th binding
+ */
+export declare function nishgfx_bind_group_offscreen(group: NishGfxBindGroup, binding: u32, offscreen: NishGfxOffscreen): i32
 /**
  * Bind a sampler to `binding` of a group from nishgfx_bind_group_new(),
  * replacing what it bound.
@@ -669,6 +778,19 @@ export declare function nishgfx_pass_end(pass: NishGfxPass): void
  */
 export declare function nishgfx_offscreen_create(device: NishGfxDevice, width: u32, height: u32): NishGfxOffscreen | null
 /**
+ * A width x height render target with readback, as `nishgfx_offscreen_create`
+ * makes, in `format`: RGBA8Unorm (0x16) or RGBA8UnormSrgb (0x17), whose
+ * samples are decoded to linear and whose stores are encoded from it.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to 16384
+ * @param height the height in pixels, 1 to 16384
+ * @param format the WGPUTextureFormat, 0x16 or 0x17
+ * @returns the target, or null for another format, a side outside 1 to
+ * 16384, or when the device answers none
+ */
+export declare function nishgfx_offscreen_create_format(device: NishGfxDevice, width: u32, height: u32, format: u32): NishGfxOffscreen | null
+/**
  * Release an offscreen target.
  *
  * @param offscreen the target to release
@@ -691,6 +813,100 @@ export declare function nishgfx_offscreen_view(offscreen: NishGfxOffscreen): Nis
  * map fails (an error is queued on the device)
  */
 export declare function nishgfx_offscreen_read(offscreen: NishGfxOffscreen, dst: u8[], cap: u64): i32
+/**
+ * A compute pipeline running `entry` of `shader`, with the bind group layout
+ * derived from the shader ("auto").
+ *
+ * @param device the device it lives on
+ * @param shader the module holding the entry point
+ * @param entry the `@compute` entry point's name
+ * @returns the pipeline, or null for a null argument or when the device
+ * answers none; a pipeline the device refuses is reported through the
+ * device's error ring
+ */
+export declare function nishgfx_compute_pipeline_create(device: NishGfxDevice, shader: NishGfxShader, entry: string): NishGfxComputePipeline | null
+/**
+ * Release a compute pipeline.
+ *
+ * @param pipeline the pipeline to release
+ */
+export declare function nishgfx_compute_pipeline_release(pipeline: NishGfxComputePipeline): void
+/**
+ * A bind group over group `index` of a compute pipeline's layout, filled by
+ * `nishgfx_bind_group_buffer` and released with `nishgfx_bind_group_release`.
+ *
+ * @param device the device it lives on
+ * @param pipeline the compute pipeline whose layout it follows
+ * @param index the group's index, 0 to 3
+ * @returns the group, or null for a null argument
+ */
+export declare function nishgfx_bind_group_new_compute(device: NishGfxDevice, pipeline: NishGfxComputePipeline, index: u32): NishGfxBindGroup | null
+/**
+ * Begin a compute pass on `encoder`.
+ *
+ * @param encoder the encoder recording the pass
+ * @returns the pass, or null for a null encoder
+ */
+export declare function nishgfx_compute_pass_begin(encoder: NishGfxEncoder): NishGfxComputePass | null
+/**
+ * Set the pipeline the pass's dispatches run.
+ *
+ * @param pass the pass
+ * @param pipeline the compute pipeline
+ */
+export declare function nishgfx_compute_pass_set_pipeline(pass: NishGfxComputePass, pipeline: NishGfxComputePipeline): void
+/**
+ * Bind `group` at `index` for the pass's dispatches; a null group is ignored.
+ *
+ * @param pass the pass
+ * @param index the group's index, 0 to 3
+ * @param group the group
+ */
+export declare function nishgfx_compute_pass_set_bind_group(pass: NishGfxComputePass, index: u32, group: NishGfxBindGroup | null): void
+/**
+ * Dispatch x * y * z workgroups of the pass's pipeline.
+ *
+ * @param pass the pass
+ * @param x workgroups along x
+ * @param y workgroups along y
+ * @param z workgroups along z
+ */
+export declare function nishgfx_compute_pass_dispatch(pass: NishGfxComputePass, x: u32, y: u32, z: u32): void
+/**
+ * End the pass and free it.
+ *
+ * @param pass the pass, freed by this call
+ */
+export declare function nishgfx_compute_pass_end(pass: NishGfxComputePass): void
+/**
+ * Copy `bytes` of `buffer` from `offset` into dst: through a map-read staging
+ * buffer, waiting for the map with the shim's bounded event loop. Refuses
+ * before any GPU work when the range runs past the buffer or past dst.
+ *
+ * @param device the device the buffer lives on
+ * @param buffer the buffer to read, made with WGPUBufferUsage_CopySrc
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param dst the memory the bytes are copied into
+ * @param cap the bytes dst holds
+ * @param bytes how many bytes to copy, a positive multiple of 4
+ * @returns 0; NISHGFX_READ_NULL, _ALIGN, _PAST_BUFFER, _PAST_DST or
+ * _NOT_COPY_SRC (dst untouched); NISHGFX_READ_FAILED when the map fails
+ */
+export declare function nishgfx_buffer_read(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, dst: u8[], cap: u64, bytes: u64): i32
+/**
+ * Copy `count` f32 values of `buffer` from `offset` into dst, as
+ * `nishgfx_buffer_read` copies count * 4 bytes.
+ *
+ * @param device the device the buffer lives on
+ * @param buffer the buffer to read, made with WGPUBufferUsage_CopySrc
+ * @param offset the byte offset into buffer, a multiple of 4
+ * @param dst the values are copied into
+ * @param cap the values dst holds
+ * @param count how many values to copy, at least 1
+ * @returns 0, or a NISHGFX_READ_ code as `nishgfx_buffer_read` answers;
+ * _PAST_DST when count > cap
+ */
+export declare function nishgfx_buffer_read_f32(device: NishGfxDevice, buffer: NishGfxBuffer, offset: u64, dst: f32[], cap: u64, count: u64): i32
 
 /* Not bound:
  *   NISH_GFX_H: an empty macro

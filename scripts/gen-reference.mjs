@@ -1376,7 +1376,7 @@ const AREAS = [
     about: "Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner",
     key: "/core/..",
     icon: "atom",
-    names: ["array", "base64", "bytes", "math", "pair", "random", "sort", "temporal", "testing"],
+    names: ["array", "base64", "bytes", "math", "pair", "random", "sort", "temporal*", "testing"],
   },
   {
     title: "Collections",
@@ -1404,7 +1404,8 @@ const AREAS = [
     about: "Drawing into a frame of pixels and making short sounds",
     key: "/graphics/..",
     icon: "paint-brush",
-    names: ["raster", "synth", "gpu"],
+    // std/gfx.wasm32.ts is the only top-level wasm32 twin, so its top part is "gfx.wasm32".
+    names: ["raster", "synth", "gpu", "gfx", "gfx.wasm32"],
   },
   {
     title: "Concurrency",

@@ -4,13 +4,17 @@
 // device sees it, so a bad attribute or entry name answers an `Err`.
 import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "nish/gpu/context"
 import {
+  NishGfxComputePipeline,
   NishGfxPipeline,
   NishGfxPipelineDesc,
   NishGfxShader,
+  nishgfx_compute_pipeline_create,
+  nishgfx_compute_pipeline_release,
   nishgfx_pipeline_create,
   nishgfx_pipeline_desc_attribute,
   nishgfx_pipeline_desc_blend,
   nishgfx_pipeline_desc_new,
+  nishgfx_pipeline_desc_step,
   nishgfx_pipeline_desc_topology,
   nishgfx_pipeline_release,
   nishgfx_shader_create,
@@ -38,6 +42,11 @@ export const GPU_BLEND_NONE: i32 = 0
 /** A pipeline blends its colour over what is there by its alpha. */
 export const GPU_BLEND_ALPHA: i32 = 1
 
+/** A pipeline's vertex buffer advances once a vertex, the default. */
+export const GPU_STEP_VERTEX: i32 = 1
+/** A pipeline's vertex buffer advances once an instance: what `perInstance()` sets. */
+export const GPU_STEP_INSTANCE: i32 = 2
+
 /** The most vertex attributes a pipeline takes: the shim's NISHGFX_MAX_ATTRIBUTES. */
 export const GPU_MAX_ATTRIBUTES: i32 = 16
 
@@ -45,6 +54,7 @@ export const GPU_MAX_ATTRIBUTES: i32 = 16
 // holds a page's HostHandle, spells every field the same.
 type GpuShaderRef = NishGfxShader | null
 type GpuPipelineRef = NishGfxPipeline | null
+type GpuComputePipelineRef = NishGfxComputePipeline | null
 
 /** The longest vertex stride `createRenderPipeline` takes: WebGPU's `maxVertexBufferArrayStride`. */
 const MAX_STRIDE: i32 = 2048
@@ -125,6 +135,8 @@ export class RenderPipelineBuilder {
   topology: i32
   /** The `GPU_BLEND_*` value it writes with. */
   blend: i32
+  /** The `GPU_STEP_*` value its vertex buffer advances by. */
+  step: i32
   /** @internal Each attribute's `GPU_VERTEX_*` format. */
   formats: i32[]
   /** @internal Each attribute's byte offset in a vertex. */
@@ -146,6 +158,7 @@ export class RenderPipelineBuilder {
     this.stride = stride
     this.topology = GPU_TOPOLOGY_TRIANGLES
     this.blend = GPU_BLEND_NONE
+    this.step = GPU_STEP_VERTEX
     this.formats = []
     this.offsets = []
     this.locations = []
@@ -162,6 +175,16 @@ export class RenderPipelineBuilder {
     this.formats.push(format)
     this.offsets.push(offset)
     this.locations.push(location)
+  }
+
+  /**
+   * Makes the vertex buffer advance once an instance rather than once a
+   * vertex: each instance reads the next record, and every vertex of that
+   * instance reads the same one. The vertex stage tells its vertices apart by
+   * `@builtin(vertex_index)`.
+   */
+  perInstance(): void {
+    this.step = GPU_STEP_INSTANCE
   }
 }
 
@@ -198,6 +221,9 @@ const builderProblem = (b: RenderPipelineBuilder): string => {
   }
   if (b.blend !== GPU_BLEND_NONE && b.blend !== GPU_BLEND_ALPHA) {
     return "a blend is a GPU_BLEND_* value"
+  }
+  if (b.step !== GPU_STEP_VERTEX && b.step !== GPU_STEP_INSTANCE) {
+    return "a step is a GPU_STEP_* value"
   }
   const n: i32 = toI32(b.formats.length)
   if (n > GPU_MAX_ATTRIBUTES || toI32(b.offsets.length) !== n || toI32(b.locations.length) !== n) {
@@ -257,6 +283,7 @@ export class RenderPipeline {
       }
       nishgfx_pipeline_desc_topology(desc, toU32(b.topology))
       nishgfx_pipeline_desc_blend(desc, toU32(b.blend))
+      nishgfx_pipeline_desc_step(desc, toU32(b.step))
     }
     // nishgfx_pipeline_create frees the builder, so it is only made with a device.
     this.pipeline = d !== null && desc !== null ? nishgfx_pipeline_create(d, desc) : null
@@ -289,7 +316,7 @@ export class RenderPipeline {
  * @param shader the module its stages are in
  * @param b what it draws with
  * @returns the pipeline, or an Err for a lost device or a builder whose
- * entry names, stride, topology, blend or attributes are out of range
+ * entry names, stride, topology, blend, step or attributes are out of range
  */
 export const createRenderPipeline = (
   gpu: GpuContext,
@@ -307,4 +334,75 @@ export const createRenderPipeline = (
     return Err(new GpuError(GPU_ERROR_USAGE, problem))
   }
   return Ok(new RenderPipeline(gpu, shader, b))
+}
+
+/**
+ * A compute pipeline: one `@compute` entry point of a shader module, with the
+ * layout the device reads from it. Open one with `createComputePipeline` and
+ * `using`, after the context and the module.
+ */
+export class ComputePipeline {
+  /** @internal Read by std/gpu. */
+  readonly pipeline: GpuComputePipelineRef
+
+  /**
+   * Builds the pipeline from `entry` in `shader` on `gpu`'s device.
+   * `createComputePipeline` calls it once it has checked the name.
+   *
+   * @param gpu the context whose device builds it
+   * @param shader the module its entry point is in
+   * @param entry the `@compute` function's name
+   */
+  constructor(gpu: GpuContext, shader: ShaderModule, entry: string) {
+    const d = gpu.device
+    const s = shader.shader
+    this.pipeline =
+      d !== null && s !== null && entry.indexOf("\u0000") < 0
+        ? nishgfx_compute_pipeline_create(d, s, entry)
+        : null
+  }
+
+  /**
+   * Whether the device gave it a pipeline.
+   *
+   * @returns false when the device refused it
+   */
+  ready(): boolean {
+    const p = this.pipeline
+    return p !== null
+  }
+
+  /** Releases the pipeline: what `using` calls when the block ends. */
+  [Symbol.dispose](): void {
+    const p = this.pipeline
+    if (p !== null) {
+      nishgfx_compute_pipeline_release(p)
+    }
+  }
+}
+
+/**
+ * Builds a compute pipeline from the `@compute` function `entry` in `shader`.
+ *
+ * @param gpu the context whose device builds it
+ * @param shader the module its entry point is in
+ * @param entry the `@compute` function's name
+ * @returns the pipeline, or an Err for a lost device, a module that did not
+ * compile or an entry name that is empty or holds a NUL byte
+ */
+export const createComputePipeline = (
+  gpu: GpuContext,
+  shader: ShaderModule,
+  entry: string
+): Result<ComputePipeline, GpuError> => {
+  if (gpu.lost()) {
+    return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the device is lost"))
+  }
+  if (!shader.ready()) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "the shader module did not compile"))
+  }
+  if (!isEntryName(entry)) {
+    return Err(new GpuError(GPU_ERROR_USAGE, "an entry point is a name with no NUL byte"))
+  }
+  return Ok(new ComputePipeline(gpu, shader, entry))
 }

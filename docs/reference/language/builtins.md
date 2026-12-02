@@ -69,7 +69,7 @@ and `io_nish_import_global` and comparing the two bodies.
 `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
 `recvFd`, `peerCredentials`, `netRingState` and the constants
 `NET_UNIX_UNLINK_STALE`, `NET_UNIX_STREAM`, `NET_UNIX_SEQPACKET`,
-`NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`. Each is a global too
+`NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`. Each is a global too
 ([`nish:net`](#nishnet-addresses-non-blocking-tcp-and-udp-and-the-readiness-loop)).
 
 **[`nish:term`](../nish-term.md)** exports `readStdin`, `waitStdin`,
@@ -350,6 +350,67 @@ time and pid.
 The f64-only functions reject `i32`/`i64` arguments; `number` in i32 mode is
 an `i32`, so write `Math.sqrt(toF64(n))` or use f64 mode. A numeric literal
 argument is typed `f64` by context (`Math.sqrt(2)` works in both modes).
+
+## `Temporal`
+
+The global `Temporal` is the subset of TC39's Temporal that
+[`nish/temporal`](../temporal.md) implements, with no import: the ISO
+8601 calendar's dates, times, date-times, durations and instants, and no time
+zone. A module that writes `Temporal.PlainDate.from(s)`, `new
+Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` or a type
+`Temporal.PlainDate` is compiled as if it imported that name from
+`nish/temporal`, as `Math.atan2` is `std/math.ts`'s, so the value is the
+module's class and a call is its function. The same source runs under Node's
+own `Temporal` and prints the same lines, which the emit-ts differential holds
+it to. The reference for each member is its doc comment in
+[`runtime/nish.d.ts`](https://github.com/amritk/nish/blob/main/runtime/nish.d.ts); the rules are here.
+
+| Spelling | Is | Effect |
+| --- | --- | --- |
+| `Temporal.PlainDate`, `.PlainTime`, `.PlainDateTime`, `.Duration`, `.Instant` | the class, in `new` and as a type | none |
+| `Temporal.X.from(s: string)` | the parse; a string it cannot read panics | none |
+| `Temporal.X.compare(a, b)` | `-1`, `0` or `1` as an `i32` | none |
+| `Temporal.Instant.fromEpochMilliseconds(ms: f64)` | the instant | none |
+| `Temporal.Now.instant()` | the wall clock now | `clock` |
+
+**A dotted type is a class.** `let d: Temporal.PlainDate` names the class
+`PlainDate`, in an annotation, a parameter, a return type or an array's element
+type. A module may also import `nish/temporal` and name `PlainDate` itself: the
+two spellings are the same type. A class name is still program-wide, so a
+program that declares its own `PlainDate` and uses the global does not compile:
+the error is that `PlainDate` is declared in two packages, and it points at
+`std/temporal.ts`'s declaration, not the program's, as it does for a program
+that imports `nish/temporal`.
+
+**What is outside the subset is refused, naming the spelling it has**
+(NL2830). That is:
+
+- an options argument, `d.until(e, { largestUnit: "month" })`;
+- a property bag, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
+  or `d.add({ days: 1 })`;
+- a string where Temporal would parse one, `d.add("P1D")` or
+  `d.until("2024-03-01")`;
+- a member the subset does not name, `Temporal.ZonedDateTime` or
+  `Temporal.Now.plainDateISO()`;
+- `new Temporal.Instant(...)`, whose argument is a `bigint`;
+- `Temporal` used as a value, `const T = Temporal`.
+
+Each method takes Temporal's defaults: `until` and `since` answer in days for
+a date or a date-time, hours for a time and seconds for an instant, and `add`
+constrains a day past a month's end.
+
+**A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
+range, a string `from` cannot parse, a duration with mixed signs, the program
+panics with a message that starts `RangeError:`. `nish/temporal`'s
+`plainDateFromOrNull`, its `...OrNull` twin for each other class, and
+`tryPlainDateFrom` are the forms that answer instead.
+
+- *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
+- *Tests:* `tests/link/temporal_global` and its emit-ts twin
+  `tests/differential/corpus/temporal_global.ts`; the negatives
+  `tests/link/temporal_global_options`,
+  `temporal_global_method_bag`, `temporal_global_method_string`,
+  `temporal_global_outside`, `temporal_global_new_instant`.
 
 ## Numeric conversions
 
@@ -2272,8 +2333,9 @@ clock being corrected mid-run, and it cannot: the difference can come out
 negative. The wall clock is `Date.now()`, below, and it is the only part of
 `Date` there is: a program that formats a date needs a calendar, a time zone
 database and a locale, none of which the language has. The ISO calendar is a
-library instead: `nish/temporal` is TC39 `Temporal`'s dates, times, instants
-and durations, with no zone but UTC yet ([`nish/temporal`](../temporal.md)).
+library instead: the global `Temporal` (above) is TC39's dates, times,
+instants and durations from `nish/temporal`, with no zone but UTC yet
+([`nish/temporal`](../temporal.md)).
 
 The effect is `write` rather than `none` for the reason `getenv` is not
 `readnone`: the clock is not memory LLVM is tracking, so two reads with work
@@ -2672,7 +2734,11 @@ CPU that received it, Linux only (`-95` elsewhere, `-22` without `1`). `8`
 (`NET_LISTEN_RING_WIDE`), with `8`, makes each ring hold as many slots as the
 descriptor limit allows, up to 65,536 rather than 16,384: fewer rings for a
 busy loop to enter each pass, at about 110 bytes a slot per ring up front
-(`-22` without `8`). Any other bit is `-22` before a socket is made.
+(`-22` without `8`). `32` (`NET_LISTEN_RING_SPREAD`), with `8` and `1`, has
+the rings accept from eight `SO_REUSEPORT` listeners of the port, so a burst of
+connections waits in eight accept queues, each capped at `net.core.somaxconn`,
+rather than overflowing one (`-22` without `8` and `1`). Any other bit is `-22`
+before a socket is made.
 
 - *Tests:* `net_tcp_reuseport`, `net_tcp_nodelay`, `net_ring_calls`,
   `link/net_tcp_reuseport_spread`, `link/net_tcp_nodelay_shared`;

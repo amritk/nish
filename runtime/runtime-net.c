@@ -306,6 +306,7 @@ int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds);
 int32_t nish_uring_pooled(void);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
+int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
 int32_t nish_uring_sleep_ms(const struct nish_uring_set *s, int32_t timeout_ms);
 int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nish_uring_event *ev, int32_t cap);
 int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32_t min_complete, int32_t timeout_ms);
@@ -367,12 +368,19 @@ struct nr_conn {
   uint32_t rlen, roff, rcap;
 };
 
+/* The listeners a `NET_LISTEN_RING_SPREAD` listener accepts from: eight
+   SO_REUSEPORT sockets of its port, so eight accept queues, each capped at
+   net.core.somaxconn, hold a burst of connections before the kernel drops a
+   handshake's last ACK (NURING-57). */
+#define NR_SPREAD 8
+
 struct nr_set {
   struct nish_uring_set *u;
   struct nr_vent v; /* the listener's own entry */
   int32_t listener, port, slots, gens, dead, accept_err;
   int32_t rbits; /* B above: log2 of each ring's share of the set's 2^26 handles */
   int32_t accept_once; /* an accept that found memory short, answered by the next tcpAccept */
+  int32_t extra[NR_SPREAD - 1], nextra; /* the listeners past the first the set accepts from (flag 32), closed with it */
   struct nr_conn *conns[NR_RINGS];
   uint32_t *fifo; /* accepted (ring << 20 | slot), not yet taken */
   uint32_t fhead, flen, fcap;
@@ -786,6 +794,8 @@ static int32_t nr_close_listener(struct nr_set *S) {
     S->conns[ri] = NULL;
   }
   nish_uring_destroy(S->u);
+  for (int32_t i = 0; i < S->nextra; i++) close(S->extra[i]);
+  S->nextra = 0;
   S->u = NULL;
   free(S->fifo);
   free(S->pend);
@@ -1380,10 +1390,14 @@ int32_t nish_tcp_listen(const nish_str *host, int32_t port, int32_t backlog) {
    are refused the listener is a plain one and `netRingState()` says why;
    Darwin has none, and the flag does nothing there. Flag 16, which needs
    flag 8, makes the listener's rings as wide as RLIMIT_NOFILE allows up to
-   65,536 slots rather than 16,384 (above). Any other bit, 4 without 1, or
-   16 without 8, is -22. */
+   65,536 slots rather than 16,384 (above). Flag 32, which needs flags 8
+   and 1, accepts from eight listeners of the port rather than one: the
+   others are bound beside it with SO_REUSEPORT, so a burst of connections
+   fills eight accept queues, not one, before the kernel drops any (NR_SPREAD,
+   NURING-57); where rings are refused it does nothing. Any other bit, 4
+   without 1, 16 without 8, or 32 without 8 and 1, is -22. */
 int32_t nish_tcp_listen_flags(const nish_str *host, int32_t port, int32_t backlog, int32_t flags) {
-  if ((uint32_t)flags > 31 || (flags & 5) == 4 || (flags & 24) == 16) return -22;
+  if ((uint32_t)flags > 63 || (flags & 5) == 4 || (flags & 24) == 16 || ((flags & 32) && (flags & 9) != 9)) return -22;
 #if !defined(__linux__)
   if (flags & 4) return -95;
 #endif
@@ -1394,6 +1408,22 @@ int32_t nish_tcp_listen_flags(const nish_str *host, int32_t port, int32_t backlo
     if (r < 0) {
       close(fd);
       return r;
+    }
+    /* Flag 32: seven more listeners on the port, each a queue of its own
+       for the set to accept from (NR_SPREAD). One that cannot be made is
+       done without: the set accepts from those it has. */
+    if (r > 0 && (flags & 32) && nr_nsets > 0) {
+      struct nr_set *S = nr_sets[nr_nsets - 1];
+      int32_t at = nish_net_local_port(fd);
+      while (S->nextra < NR_SPREAD - 1) {
+        int32_t x = nish_net_bound(host, at, SOCK_STREAM, backlog, flags & 7);
+        if (x < 0) break;
+        if (nish_uring_add_listener(S->u, x) != 0) {
+          close(x);
+          break;
+        }
+        S->extra[S->nextra++] = x;
+      }
     }
   }
 #endif

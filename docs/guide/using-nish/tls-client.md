@@ -24,16 +24,11 @@ so resolve a name first with [`nish/net/dns`](networking.md#names-nishnetdns).
 `serverName` is what the server is checked against and is sent as SNI unless
 it is an IP literal; it is always yours, never taken from the address.
 
-The first example on this page builds with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): it calls TLS code
-in the standard library that keeps panic sites no proof removes yet. Its
-own code builds under the default: it tests each byte count
-against the room it gave the read, and its total against a limit, before it
-adds them up. The library calls will build under it once the standard
-library is made panic-free.
+The first example on this page builds under the default, with no
+opt-out: it tests each byte count against the room it gave the read, and
+its total against a limit, before it adds them up.
 
-<!-- allow-panics: calls `std/net/tls-tcp.ts` code that keeps panic sites, and reaches those of `std/crypto/pki-roots.ts`, `std/crypto/sha256.ts` and `std/crypto/sha512.ts`, that no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { netAddress } from "nish:net";
 import { tlsConnect } from "nish/net/tls-tcp";

@@ -3703,6 +3703,9 @@ refused the listener serves descriptors and `netRingState` says why. Elsewhere
 the flag is accepted and does nothing. Flag 16 (`NET_LISTEN_RING_WIDE`), with 8, makes each
 ring hold as many slots as the descriptor limit allows, up to 65,536 rather than 16,384: fewer
 rings for a busy loop to enter, at about 110 bytes a slot per ring up front.
+Flag 32 (`NET_LISTEN_RING_SPREAD`), with 8 and 1, has the rings accept from eight listeners of
+the port, each with its own accept queue, so a burst of connections waits in eight queues
+rather than overflowing one.
 
 ```ts
 const tcpListenFlags: (
@@ -3733,14 +3736,14 @@ the kernel's queue of unaccepted connections.
 
 <scalar-field name="flags" type="i32" required>
 
-1, 2, 4, 8 and 16 as above.
+1, 2, 4, 8, 16 and 32 as above.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
 the listener's descriptor, or a negative errno: -22 for any other bit (a negative
-  `flags` included), 4 without 1 or 16 without 8, before a socket is made; -95 for flag 4 off Linux; -98
+  `flags` included), 4 without 1, 16 without 8 or 32 without 8 and 1, before a socket is made; -95 for flag 4 off Linux; -98
   for a port in use; -23 once the process has opened 31 ring listeners, closed or not.
 
 </scalar-field>
@@ -5504,6 +5507,20 @@ take a descriptor, except that a slot is in one poll loop at a time (a second lo
 answers -17); `netSetOption` answers -95 and every other call -9. A program can so hold
 more connections than its descriptor limit. Where the kernel refuses rings the listener serves
 descriptors, and `netRingState` says why. Inert on Darwin. Capability: none.
+
+</scalar-card>
+
+<scalar-card title="NET_​LISTEN_​RING_​SPREAD" icon="phosphor/regular/hash">
+
+`NET_LISTEN_RING_SPREAD: i32`
+
+`tcpListenFlags` flag 32, with `NET_LISTEN_RING` and flag 1 (`SO_REUSEPORT`): the listener's
+rings accept from eight listening sockets of its port rather than one, the seven others bound
+beside it. Each socket has its own accept queue, capped at `net.core.somaxconn` (4,096 by
+default), so a burst of connections that one queue could not hold waits in eight; a queue that
+is full makes the kernel drop a handshake's last ACK, and that client's first request waits
+out retransmits. A socket that cannot be made is done without. Without flags 8 and 1 it is
+-22. Inert where rings are refused, and on Darwin. Capability: none.
 
 </scalar-card>
 

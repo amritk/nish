@@ -5,12 +5,14 @@
 ```ts
 import {
   BindGroup,
+  ComputeBindGroup,
   GPU_FILTER_LINEAR,
   GPU_FILTER_NEAREST,
   GPU_TEXTURE_MAX,
   Sampler,
   Texture,
   createBindGroup,
+  createComputeBindGroup,
   createSampler,
   createTexture,
 } from "nish/gpu/texture.wasm32";
@@ -21,6 +23,12 @@ import {
 <scalar-card title="create​Bind​Group" icon="phosphor/regular/function" href="#createbindgroup">
 
 Opens a bind group that follows group `index` of `pipeline`'s layout.
+
+</scalar-card>
+
+<scalar-card title="create​Compute​Bind​Group" icon="phosphor/regular/function" href="#createcomputebindgroup">
+
+Opens a bind group that follows group `index` of a compute `pipeline`'s layout, for a `ComputePass`.
 
 </scalar-card>
 
@@ -39,6 +47,12 @@ Opens a `width` x `height` RGBA8 texture on `gpu`'s device.
 <scalar-card title="Bind​Group" icon="phosphor/regular/cube" href="#bindgroup">
 
 The buffers, textures and samplers one group of a pipeline's layout lends its shaders.
+
+</scalar-card>
+
+<scalar-card title="Compute​Bind​Group" icon="phosphor/regular/cube" href="#computebindgroup">
+
+The buffers one group of a compute pipeline's layout lends its shader.
 
 </scalar-card>
 
@@ -89,6 +103,44 @@ the group's index in that layout, 0 to 3
 </scalar-field>
 
 <scalar-field name="returns" type="Result&lt;BindGroup, GpuError&gt;">
+
+the group, or an Err for a lost device, a pipeline the device
+refused or an index outside 0 to 3
+
+</scalar-field>
+
+### createComputeBindGroup
+
+Opens a bind group that follows group `index` of a compute `pipeline`'s
+layout, for a `ComputePass`.
+
+```ts
+const createComputeBindGroup: (
+  gpu: GpuContext,
+  pipeline: ComputePipeline,
+  index: i32,
+) => Result<ComputeBindGroup, GpuError>
+```
+
+<scalar-field name="gpu" type="GpuContext" required>
+
+the context whose device it lives on
+
+</scalar-field>
+
+<scalar-field name="pipeline" type="ComputePipeline" required>
+
+the compute pipeline whose layout it follows
+
+</scalar-field>
+
+<scalar-field name="index" type="i32" required>
+
+the group's index in that layout, 0 to 3
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;ComputeBindGroup, GpuError&gt;">
 
 the group, or an Err for a lost device, a pipeline the device
 refused or an index outside 0 to 3
@@ -182,6 +234,25 @@ class BindGroup
 | `bindBuffer(binding: i32, buffer: Buffer): Result<boolean, GpuError>` | Binds all of `buffer` to `binding`, replacing what it bound. |
 | `bindSampler(binding: i32, sampler: Sampler): Result<boolean, GpuError>` | Binds `sampler` to `binding`, replacing what it bound. |
 | `bindTexture(binding: i32, texture: Texture): Result<boolean, GpuError>` | Binds `texture` to `binding`, replacing what it bound. |
+| `ready(): boolean` | Whether the device gave it a group. |
+
+### ComputeBindGroup
+
+The buffers one group of a compute pipeline's layout lends its shader. A
+`ComputePass` sets it with `setBindGroup`; a binding changed after that
+takes effect at the next set. Open one with `createComputeBindGroup` and
+`using`, after the `GpuContext` and pipeline it follows; it keeps what it
+binds alive until it closes.
+
+```ts
+class ComputeBindGroup
+```
+
+| Member | |
+| --- | --- |
+| `new ComputeBindGroup(gpu: GpuContext, pipeline: ComputePipeline, index: u32)` | Opens a group that follows group `index` of `pipeline`'s layout. `createComputeBindGroup` calls it. |
+| `[Symbol.dispose](): void` | Releases the group and what it held alive: what `using` calls when the block ends. |
+| `bindBuffer(binding: i32, buffer: Buffer): Result<boolean, GpuError>` | Binds all of `buffer` to `binding`, replacing what it bound. |
 | `ready(): boolean` | Whether the device gave it a group. |
 
 ### Sampler

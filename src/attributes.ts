@@ -90,6 +90,7 @@ import {
   isStringMethodCall,
   isTemplateExpression,
   rangedStoreOf,
+  isTemporalStaticCall,
   receiverIsValue,
   methodReceiver,
   storesInlineElements,
@@ -4056,7 +4057,8 @@ class FactCollector {
     if (
       node.kind === NodeKind.Call &&
       node.children[0].kind === NodeKind.Member &&
-      !receiverIsValue(program, node.children[0].children[0])
+      !receiverIsValue(program, node.children[0].children[0]) &&
+      !isTemporalStaticCall(program, node)
     ) {
       const name = dottedName(node.children[0])
       const dotted = builtinCalleesNamed(program, table, this.opts, node, name)

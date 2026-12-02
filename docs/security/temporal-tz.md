@@ -1,0 +1,145 @@
+# Security record: TZif zone files and zone ids
+
+The record of `nish/temporal-tzif` (`std/temporal-tzif.ts`) and
+`nish/temporal-tzif-load` (`std/temporal-tzif-load.ts`): `tzifParse` reads a
+TZif file (RFC 9636, versions 1 to 4) and its POSIX TZ footer into a
+`TzifZone`, and `tzifLoad` reads the file a zone id names under the zoneinfo
+directory. The parser reads no file and no environment, so it builds for
+wasm32, which fails when a host call moves back into it:
+"link/std_temporal_tzif: nish/temporal-tzif, every export built as the entry, builds for wasm32 with no --allow-panics".
+The loader, which does both, is its own module. A program that takes a zone
+id from a request, a calendar invite or a config file chooses a file by attacker text, and one that reads zone
+files it was handed parses attacker bytes. This record says what the reader
+refuses, what bounds its work, and the test that pins each property.
+
+**Anchors.** Every `file:line` below is at the change that adds the modules
+(WP64 S3a, #2610); a bare `:line` is in `std/temporal-tzif.ts`.
+
+**Result.** The reader fails closed: every refusal is `null`, never a partial
+zone, and neither module holds a panic site (no `tests/std-panics.json`
+entry, open-world or under `--link`). The file is at most 1 MiB; what a query
+costs is read from the code and no check pins it (Open findings). A zone id
+reaches only a file under the zoneinfo directory. Three findings fixed (TZ-1, TZ-3 and TZ-4, Low), one open (TZ-2, Low).
+
+## Scope
+
+| File | Functions |
+| --- | --- |
+| `std/temporal-tzif-load.ts` | `tzifLoad`, `tzifPathFor`, `tzifLoadIdByte`, `tzifLoadCharAt` |
+| `std/temporal-tzif.ts` | `tzifParse`; `TzifZone`: `countUpTo`, `offsetAt`, `changesAt`, `nextTransition`, `previousTransition`, `candidates`; the header and block readers `tzifReadHeader`, `tzifVersion`, `tzifCountAt`, `tzifReadData`, `tzifByte`, `tzifBe32`, `tzifBeI32`, `tzifBeI64`, `tzifTime`; the footer grammar `tzifParseRule`, `tzifReadRuleDate`, `tzifReadOffset`, `tzifReadClock`, `tzifReadNumber`, `tzifReadName`, `tzifSkipName`, `tzifReadMinus`, `tzifAtClock`, `tzifPeek`, `tzifStep`; the rule's arithmetic `tzifRuleIsDst`, `tzifRuleOffset`, `tzifRuleChange`, `tzifRuleStart`, `tzifRuleEnd`, `tzifRuleInstant`, `tzifRuleDay`, `tzifDayOfInstant`, `tzifYearOfDay`, `tzifDayOfMonth`, `tzifDayCore`, `tzifMonthDays`, `tzifIsLeap`, `tzifClamp`, `tzifAdd`, `tzifSub`, `tzifAt`, `tzifCount`, `tzifCountUpTo`, `tzifIsAlpha`, `tzifIsDigit` |
+
+Out of scope: `readFileBytesSync` (the C runtime's file read, covered by
+[runtime.md](runtime.md)) and `std/temporal.ts`, which does not read zone
+files.
+
+## Threat model
+
+The file's bytes and the zone id are the attacker's. The zoneinfo directory
+(`$TZDIR`, or `/usr/share/zoneinfo`) is the program's: whoever sets the
+environment chooses it, and the files in it are trusted to be zone files. A
+parse must end in time linear in the file, never read outside it, never
+panic, and answer either a zone every lookup of which keeps its promises or
+`null`. A zone id must never name a file outside the zoneinfo directory.
+
+## Findings
+
+| Id | Severity | Where | Description | Disposition |
+| --- | --- | --- | --- | --- |
+| TZ-1 | Low | `std/temporal-tzif.ts:302` (`tzifRuleIsDst`) | A footer rule whose daylight-time end spills past the next year's start (a version 3 rule time up to 167 hours) was read over three years around an instant, which dropped the previous year's end at a year boundary: `offsetAt` changed at an instant where `nextTransition` saw no rule event, so the two disagreed about where the offset changes. A wrong offset, not a read out of bounds. | **Fixed** in the change that added the `tzif` fuzz target, which found it: the rule is read over five years, from two before the instant's year to two after. Before: the fuzz target's contract check panicked on `tests/fuzz/regressions/tzif/footer-end-past-next-start.tzif`. After: the input is a regression the check "fuzz: tzif builds and replays its corpus and regressions without a crash" replays. |
+| TZ-3 | Low | `std/temporal-tzif.ts:1015` (`tzifReadData`) | A file with no isstd indicators (`isstdcnt` 0) and an isut indicator of 1 was accepted: the check that a UT indicator's standard/wall indicator is also 1 (RFC 9636 §3.2) read the byte at `isstd + i`, which with no isstd indicators is the isut indicator itself. The indicators are not used for lookups, so the answer was a file accepted that the RFC refuses, not a wrong offset. | **Fixed** in the change that wrote this record, found while writing it: with no isstd indicators every standard/wall indicator is 0, so an isut indicator of 1 refuses the file. Before: `edited isut 1 with no isstd indicators: accepted`, failing the link check. After: `refused`. |
+| TZ-4 | Low | `std/temporal-tzif.ts:690` (`TzifZone.nextTransition`) | A transition after Temporal's last instant (8,640,000,000,000 seconds) was tested with `changesAt`, which clamps its instant into the range, so it answered for the change at the range's end: `nextTransition` of that last instant returned the out-of-range transition, an instant past the range it promises to clamp to. A wrong answer, not a read out of bounds. | **Fixed** in the change that wrote this record, found in its review: the walk stops at the first transition past the range and answers the clamped instant. Before: `past the range: next after 8640000000000 = 8640000000100`, failing the link check. After: `= 8640000000000`. |
+| TZ-2 | Low | `std/temporal-tzif-load.ts:82` (`tzifLoad`) | `tzifLoad` reads the whole file before `tzifParse` checks it against `TZIF_MAX_BYTES`, so an id that names a large file under the zoneinfo directory costs a read of all of it before the refusal. The directory is the program's (the threat model), so an attacker reaches only the files its owner put there. | **Open**, untested: no test builds a zoneinfo directory holding an oversized file. |
+
+## Properties verified
+
+Each property below is pinned by this check unless another check is named:
+"link/std_temporal_tzif: exits with 0 and stdout matches expected.out". That
+case parses zic's fat and slim builds of four test zones, TZif files holding
+only a POSIX TZ footer, a version 1 file and 110 edited files, and holds every
+answer to zdump's: the offset at each transition, one second before it and one
+second after it from 1800 to 2041, the instant before the first transition, and
+the footer rules' changes around 2100, 2200 and 2400 and on 28 February to
+1 March 3600 (a multiple of 400 and not of 800, so the leap-year rule is pinned), with the fat and slim
+builds giving the same answers (`tests/link/std_temporal_tzif/regen.mjs` writes
+`expected.out` from zdump, not from the module). Each bound is named by its
+`edited …` line in `expected.out`, which flips from `refused` to `accepted`
+(or back) when its guard is removed.
+
+| Property | Where | Check |
+| --- | --- | --- |
+| A file over `TZIF_MAX_BYTES` (1,048,576 bytes) is refused before its header is read. | `:1038` | `oversize: null`, a valid file one byte over the cap; `at the cap (TZIF_MAX_BYTES bytes): a zone` |
+| The magic and the version byte are checked, and a version 2 or later file's second header must carry the same version. | `:880`, `:884`, `:1054` | `edited magic`, `edited magic's first byte`, `edited magic's second byte`, `edited magic's third byte`, `edited version byte`, `edited version 1 file with version byte '1'` (and `with version byte 0`, accepted), `edited second header's version`, `edited second header's magic` |
+| Every count is checked against the bytes left before a byte of the block is read, so no read leaves the file. | `:906` | `edited truncated header`, `edited truncated data`, `edited v2 timecnt past the file` |
+| A file has 1 to 256 local time types and at least one designation byte, in each block; the isstd and isut counts are 0 or the type count. | `:897`, `:900` | `edited v1 block with no types`, `edited v2 block with no types`, `edited v1 block with no designation bytes`, `edited 256 types`, `edited 257 types`, `edited one isstd indicator of 2 types`, `edited three isstd indicators of 2 types`, `edited one isut indicator of 2 types`, `edited three isut indicators of 2 types` |
+| A version 1 file ends where its block ends. | `:1048` | `edited version 1 file with a trailing byte` |
+| Transition times rise strictly from no earlier than -2^59. | `:966` | `edited v2 times out of order`, `edited v2 times 100 and 100` (and `100 and 101`, accepted), `edited v2 time at -2^59`, `edited v2 time before -2^59` |
+| Every transition's type index names a type in the 64-bit block; in the version 1 block of a later file it is skipped, as RFC 9636 §4 says a reader should. | `:1020` | `edited v2 transition type past typecnt`, `edited v2 transition type 2 of 2` (and `1 of 2`, accepted), `edited v1 transition type past typecnt, which RFC 9636 §4 skips` |
+| Every offset is inside [-89999, 93599], RFC 9636 §3.2's (-25 h, 26 h); `isdst` is 0 or 1; a designation index names a byte of the designations, which end in a NUL. | `:975`, `:985` | `edited v2 utoff 93599`, `edited v2 utoff -89999`, `edited v2 utoff 93600`, `edited v2 utoff -90000`, `edited v2 isdst 2`, `edited v2 abbreviation index past charcnt`, `edited v2 designation index 4 of 4 bytes` (and `3 of 4 bytes`, accepted), `edited v2 designation without its last NUL` |
+| An isut indicator set needs its isstd indicator set, one with no isstd indicators included, and each is 0 or 1. | `:1008`, `:1013` | `edited isstd 1 0 and isut 1 0`, `edited isstd 2`, `edited isut 2`, `edited isut 1 over isstd 0`, `edited isut 1 with no isstd indicators` |
+| Leap-second times rise strictly from 0 or later; the first correction is ±1 (any value in version 4), and each later one differs from the one before by one, except that version 4's last may repeat it as an expiry. | `:990` | `edited leap seconds +1 then +2`, `edited leap second at a negative time`, `edited first leap correction +2`, `edited version 4 first leap correction +10`, `edited leap correction +1 then +3`, `edited leap seconds out of order`, `edited version 4 expiry: the last correction repeated`, `edited version 3 last correction repeated`, `edited version 4 mid-table correction repeated`, `edited leap seconds at one instant` |
+| The footer is a newline, at most 255 bytes with no newline or NUL, and a newline that ends the file. | `:1059`–`:1072` | `edited no footer`, `edited footer without its last newline`, `edited footer without its first newline`, `edited footer with a NUL`, `edited footer of 255 bytes`, `edited footer of 256 bytes` |
+| The footer is a whole POSIX TZ string or the file is refused: names of 3 or more letters, offsets of at most 24:59:59, a rule wherever a daylight name is given, with nothing after its end. | `:540`, `:472`, `:388` | `edited footer that is not a TZ string`, `edited footer offset 24:59:59`, `edited footer offset 25`, `edited footer offset minute 60`, `edited footer offset second 60`, `edited footer offset minutes of one digit` (and `minutes 30`, accepted), `edited footer offset hours of three digits` (and `hours 05`, accepted), `edited footer offset sign with no hours`, `edited footer offset minutes of three digits`, `edited footer offset seconds of one digit`, `edited footer offset seconds of three digits` (and `seconds 03`, accepted), `edited footer no offset`, `edited footer two-letter name`, `edited footer quoted two-byte name`, `edited footer unclosed quoted name`, `edited footer daylight time with no rule`, `edited footer daylight offset given`, `edited footer daylight offset 25`, `edited footer rule with no end`, `edited footer rule with a byte after its end` |
+| A rule date is `J` 1 to 365, 0 to 365, or `M` month 1 to 12, week 1 to 5, weekday 0 to 6; its time is 0 to 24 hours in version 2 and -167 to 167 in version 3 and later. | `:482`, `:426` | `edited footer Julian day 0`, `edited footer Julian day 366`, `edited footer zero-based day 365`, `edited footer zero-based day 366`, `edited footer month 0`, `edited footer month 13`, `edited footer month 13 week 5`, `edited footer week 0`, `edited footer week 6`, `edited footer weekday 7`, `edited footer month of three digits` (and `month 03`, accepted), `edited footer week of two digits`, `edited footer weekday of two digits`, `edited footer no weekday`, `edited footer Julian day of four digits` (and `Julian day 060`, accepted), `edited footer zero-based day of four digits` (and `zero-based day 059`, accepted), `edited footer version 2 rule hour 25`, `edited footer version 3 rule hour 25`, `edited footer version 3 rule hour 168` (and `hour 167`, accepted), `edited footer version 2 rule hour -1`, `edited footer version 3 rule hour -1` |
+| A zone id names a file under the zoneinfo directory only: it is 1 to 255 bytes of `A-Z a-z 0-9 _ + - . /`, neither starts nor ends with `/`, and has no empty, `.` or `..` component. | `std/temporal-tzif-load.ts:49` | the 31 `path […]` lines (`path [.a]: ok` and `path [America/.a]: ok` among them, so a component that only starts with `.` is not taken for `.` or `..`), among them `path [../etc/passwd]: refused`, `path [America/../../etc/passwd]: refused` and `path [/etc/passwd]: refused`, `load ../etc/passwd: null` and `load ../zoneinfo/UTC: null`; the directory's own `UTC` loads (`load UTC: a zone, offset 0`) |
+| No transition answers past Temporal's range: `nextTransition` stops at the first one after it. | `:690` | `past the range: next after 8640000000000 = 8640000000000, after 8639999999999 = 8640000000000` |
+| The module holds no panic site. | the whole file | "std-panics: no std/ module gains its first panic site" and "std-panics: under --link, no std/ module gains its first panic site" |
+| A parsed zone keeps its promises: every offset is in range, `nextTransition` and `previousTransition` answer the nearest instant where the offset changes, and `candidates` answers at most one more offset than the zone has transitions in `[local - 93600, local + 93600]`, each `o` with `offsetAt(local - o) === o`, at strictly rising instants `local - o`. | `:657`–`:744` | the `tzif` fuzz target's checks (below), replayed by "fuzz: tzif builds and replays its corpus and regressions without a crash"; on the fixtures, the link case's transition lines against zdump |
+
+## Fuzzing
+
+Fuzzed by `tests/fuzz/targets/tzif.ts`.
+
+| Target | What it drives | Executions |
+| --- | --- | ---: |
+| `tzif` | `tzifParse` over the whole input as one file; on a zone, `offsetAt`, `changesAt`, `nextTransition`, `previousTransition` and `candidates` at the first four transitions, the instant before each, the last, an instant the input's last eight bytes spell, and, under a footer rule, 1, 3, 9 and 27 years past the last transition and the rule's first two changes after it with the second either side of each, each held to the promises above, and cross-checked: no change lies between an instant and its `nextTransition`, or between its `previousTransition` and it, and `candidates` answers no more than one plus the transitions in its 52-hour window | 9,881,438 |
+
+The target ran for 120 seconds (`build/fuzz/bin/tzif -timeout=1
+-rss_limit_mb=2048 -max_total_time=120 -seed=7 -print_final_stats=1` over a
+scratch copy of its corpus and regressions, one libFuzzer process in the
+session that wrote this record) from its 41-file seed corpus in
+`tests/fuzz/corpus/tzif/` and its regression, built by `bash scripts/fuzz.sh
+--build tzif` with `-fsanitize=fuzzer,address,undefined`. The corpus has a
+seed cut inside each field of the version 1 and version 2 headers, a count
+past the file's end, a transition type index past `typecnt`, a 64 KiB footer,
+a month 13 rule and a version 3 rule at hour 168; the 64 KiB seed raises
+libFuzzer's default `-max_len` to 65,671 bytes. It went from `cov: 337 ft: 718`
+at start to `cov: 423 ft: 1491` (332 inputs) at the end. An earlier run found
+TZ-1, and a 300-second run after its fix, before the cross-checks were added,
+made 27,864,817 executions with no crash; a 120-second run with them and
+without the rule probes and the `candidates` bound made 11,328,025. This run
+found **no** crash, sanitizer report, timeout or OOM.
+The weekly `fuzz.yml` campaign picks the target up from
+`tests/fuzz/targets/`; it has not run on it yet.
+
+## Open findings
+
+TZ-2 (Low): `tzifLoad` reads a whole file before the size cap refuses it.
+
+**Untested: query cost.** Read from the code, not pinned by a check: a parse's
+work is linear in the file; `offsetAt` is a binary search over the transitions
+plus at most five years of the footer's rule; `nextTransition` and
+`previousTransition` step past transitions that do not change the offset, and
+each step is a binary search (`changesAt`), so a call over a run of k such
+transitions in a zone of n costs O(k log n), at worst O(n log n) (n is about
+116,500 in a file at the cap). No bench or check fails when that bound is
+lost.
+
+**Untested: header guards that are defense in depth.** In `tzifReadHeader`
+(`:875`), the 44-byte header guard (`at + 44 > n`, `:877`), the negative-count guard
+(`:894`) and the block-end guard (`end > n`, `:906`) each survive their
+removal in the link case: a file they refuse is refused again by the reads
+that follow (the version 1 end check, the second header, the footer). They
+stay, so no read depends on those later checks.
+
+**Untested: an empty `$TZDIR`.** `tzifPathFor` takes an empty `TZDIR` as
+unset (`std/temporal-tzif-load.ts:73`); the link case runs with `TZDIR`
+unset, and no check sets it empty.
+
+**Fuzz probe limit.** The `tzif` target probes the first four transitions
+and the last, not those between; a fault only a middle transition reaches is
+left to the link case's zdump comparison of every transition.
+
+**No spec vector at the type-count and size caps.** `typecnt` 257 and a file
+over 1 MiB have no vector in `contracts/rfc9636-tzif.json` (`TZIF_MAX_BYTES`
+is out of its scope); the link case pins both (`edited 257 types`,
+`oversize: null`).

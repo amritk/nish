@@ -5,10 +5,27 @@
 // device's own error, and the check that pins that line fails. It answers 77
 // when no adapter answers, as tests/gfx/triangle.c does.
 import { GpuContext, GpuError, openGpu, openOffscreenGpu } from "nish/gpu/context"
-import { GPU_BUFFER_INDEX, GPU_BUFFER_MAX, GPU_BUFFER_UNIFORM, GPU_BUFFER_VERTEX, createBuffer } from "nish/gpu/buffer"
-import { GPU_VERTEX_F32X2, RenderPipeline, RenderPipelineBuilder, ShaderModule, createRenderPipeline, createShaderModule } from "nish/gpu/pipeline"
-import { GPU_FILTER_NEAREST, GPU_TEXTURE_MAX, createBindGroup, createSampler, createTexture } from "nish/gpu/texture"
-import { beginFrame, createRenderTarget } from "nish/gpu/frame"
+import {
+  GPU_BUFFER_INDEX,
+  GPU_BUFFER_MAX,
+  GPU_BUFFER_STORAGE,
+  GPU_BUFFER_UNIFORM,
+  GPU_BUFFER_VERTEX,
+  createBuffer,
+  takeRead,
+} from "nish/gpu/buffer"
+import {
+  ComputePipeline,
+  GPU_VERTEX_F32X2,
+  RenderPipeline,
+  RenderPipelineBuilder,
+  ShaderModule,
+  createComputePipeline,
+  createRenderPipeline,
+  createShaderModule,
+} from "nish/gpu/pipeline"
+import { GPU_FILTER_NEAREST, GPU_TEXTURE_MAX, createBindGroup, createComputeBindGroup, createSampler, createTexture } from "nish/gpu/texture"
+import { GPU_MAX_WORKGROUPS, beginCompute, beginFrame, createRenderTarget } from "nish/gpu/frame"
 
 const WGSL: string = `
 @group(0) @binding(0) var<uniform> u: vec4<f32>;
@@ -87,6 +104,18 @@ const tryBindGroup = (gpu: GpuContext, pipeline: RenderPipeline, index: i32): Re
   return Ok(g.ready())
 }
 
+/** Builds a compute pipeline and closes it: the factory's Err, or Ok. */
+const tryComputePipeline = (gpu: GpuContext, shader: ShaderModule, entry: string): Result<boolean, GpuError> => {
+  using pipeline = createComputePipeline(gpu, shader, entry).orReturn()
+  return Ok(pipeline.ready())
+}
+
+/** Opens a compute bind group and closes it: the factory's Err, or Ok. */
+const tryComputeBindGroup = (gpu: GpuContext, pipeline: ComputePipeline, index: i32): Result<boolean, GpuError> => {
+  using g = createComputeBindGroup(gpu, pipeline, index).orReturn()
+  return Ok(g.ready())
+}
+
 /** Prints each Err a context's factories and `resize` answer. */
 const contexts = (gpu: GpuContext): void => {
   say("openGpu width 0", errOf(tryGpu("errors", 0, 8)))
@@ -101,7 +130,7 @@ const buffers = (gpu: GpuContext): Result<boolean, GpuError> => {
   say("createBuffer size 0", errOf(tryBuffer(gpu, 0, GPU_BUFFER_VERTEX)))
   say("createBuffer size GPU_BUFFER_MAX + 1", errOf(tryBuffer(gpu, GPU_BUFFER_MAX + 1, GPU_BUFFER_VERTEX)))
   say("createBuffer usage 0", errOf(tryBuffer(gpu, 16, 0)))
-  say("createBuffer usage 0x80", errOf(tryBuffer(gpu, 16, 0x80)))
+  say("createBuffer usage 0x100", errOf(tryBuffer(gpu, 16, 0x100)))
   using b = createBuffer(gpu, 16, GPU_BUFFER_VERTEX | GPU_BUFFER_INDEX).orReturn()
   const four: f32[] = [1.0, 2.0, 3.0, 4.0]
   say("writeF32 offset -4", errOf(b.writeF32(gpu, -4, four)))
@@ -144,6 +173,9 @@ const pipelines = (gpu: GpuContext): Result<boolean, GpuError> => {
   const blend = layout()
   blend.blend = 2
   say("pipeline blend 2", errOf(tryPipeline(gpu, shader, blend)))
+  const step = layout()
+  step.step = 3
+  say("pipeline step 3", errOf(tryPipeline(gpu, shader, step)))
   const many = new RenderPipelineBuilder("vs", "fs", 8)
   for (let i = 0; i < 17; i++) {
     many.attribute(GPU_VERTEX_F32X2, 0, i % 16)
@@ -206,6 +238,9 @@ const frames = (gpu: GpuContext): Result<boolean, GpuError> => {
     say("setBindGroup 4", errOf(pass.setBindGroup(4, group)))
     say("setBindGroup -1", errOf(pass.setBindGroup(-1, group)))
     say("draw -1 vertices", errOf(pass.draw(-1, 1)))
+    say("drawFrom -1 instances", errOf(pass.drawFrom(3, -1, 0, 0)))
+    say("drawFrom first vertex -1", errOf(pass.drawFrom(3, 1, -1, 0)))
+    say("drawFrom first instance -1", errOf(pass.drawFrom(3, 1, 0, -1)))
     say("drawIndexed -1 instances", errOf(pass.drawIndexed(3, -1)))
   }
   say("endFrame of a clean frame", errOf(gpu.endFrame()))
@@ -219,6 +254,53 @@ const frames = (gpu: GpuContext): Result<boolean, GpuError> => {
   const e = errOf(gpu.endFrame())
   console.log(`endFrame after bad WGSL: ${e !== null ? `${e.kind}` : "ok"}`)
   say("endFrame once drained", errOf(gpu.endFrame()))
+  return Ok(true)
+}
+
+/** A compute entry point that writes one storage buffer. */
+const COMPUTE_WGSL: string = `
+@group(0) @binding(0) var<storage, read_write> out: array<f32>;
+@compute @workgroup_size(1)
+fn fill(@builtin(global_invocation_id) id: vec3<u32>) {
+  out[id.x] = f32(id.x);
+}
+`
+
+/** Prints each Err a compute pipeline, its bind group, a compute pass and a read answer. */
+const computes = (gpu: GpuContext): Result<boolean, GpuError> => {
+  using shader = createShaderModule(gpu, COMPUTE_WGSL).orReturn()
+  say("compute pipeline empty entry", errOf(tryComputePipeline(gpu, shader, "")))
+  say("compute pipeline NUL entry", errOf(tryComputePipeline(gpu, shader, "fi\u0000ll")))
+  using pipeline = createComputePipeline(gpu, shader, "fill").orReturn()
+  say("createComputeBindGroup index -1", errOf(tryComputeBindGroup(gpu, pipeline, -1)))
+  say("createComputeBindGroup index 4", errOf(tryComputeBindGroup(gpu, pipeline, 4)))
+  using out = createBuffer(gpu, 16, GPU_BUFFER_STORAGE).orReturn()
+  using group = createComputeBindGroup(gpu, pipeline, 0).orReturn()
+  say("compute bindBuffer -1", errOf(group.bindBuffer(-1, out)))
+  say("compute bindBuffer 0", errOf(group.bindBuffer(0, out)))
+  {
+    using pass = beginCompute(gpu).orReturn()
+    pass.setPipeline(pipeline)
+    say("compute setBindGroup 4", errOf(pass.setBindGroup(4, group)))
+    say("compute setBindGroup -1", errOf(pass.setBindGroup(-1, group)))
+    say("compute setBindGroup 0", errOf(pass.setBindGroup(0, group)))
+    say("dispatch -1 workgroups", errOf(pass.dispatch(-1, 1, 1)))
+    say("dispatch GPU_MAX_WORKGROUPS + 1 high", errOf(pass.dispatch(1, GPU_MAX_WORKGROUPS + 1, 1)))
+    say("dispatch 0 deep", errOf(pass.dispatch(1, 1, 0)))
+    say("dispatch 4 workgroups", errOf(pass.dispatch(4, 1, 1)))
+  }
+  const none: f32[] = []
+  say("readInto 0 floats", errOf(out.readInto(gpu, none, 0)))
+  const four = new Array<f32>(4)
+  say("readInto offset -4", errOf(out.readInto(gpu, four, -4)))
+  say("readInto offset 2", errOf(out.readInto(gpu, four, 2)))
+  say("readInto 4 floats at 4", errOf(out.readInto(gpu, four, 4)))
+  say("readInto 4 floats at 0", errOf(out.readInto(gpu, four, 0)))
+  console.log(`read back: ${four.map((v) => `${v}`).join(" ")}`)
+  using vertices = createBuffer(gpu, 16, GPU_BUFFER_VERTEX).orReturn()
+  say("readInto of a vertex buffer", errOf(vertices.readInto(gpu, four, 0)))
+  say("takeRead 0 floats", errOf(takeRead(none)))
+  say("takeRead 4 floats", errOf(takeRead(four)))
   return Ok(true)
 }
 
@@ -243,6 +325,7 @@ const run = (): Result<number, GpuError> => {
   pipelines(gpu).orReturn()
   bindings(gpu).orReturn()
   frames(gpu).orReturn()
+  computes(gpu).orReturn()
   windowed().orReturn()
   return Ok(0)
 }

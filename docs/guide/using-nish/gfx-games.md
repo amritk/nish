@@ -1,0 +1,227 @@
+# Games with `nish/gfx`
+
+`nish/gfx` runs a game: a fixed-step loop, sprites drawn on the GPU, and
+keys, mouse, touch and gamepads read each step. The same source runs in a
+window of its own and, compiled for `wasm32`, in a browser page. It is built
+on [`nish/gpu`](gpu.md), which it opens and closes for you; a game that
+draws its own pixels instead of sprites can still use the loop, through
+[`nish/gfx/framebuffer`](#a-frame-of-pixels).
+
+| You need | Reach for |
+| --- | --- |
+| the loop: steps, frames, the window | [`App`, `runApp`](#the-loop) |
+| sprites, an atlas and a camera | [`SpriteBatch`, `TextureAtlas`, `Camera2D`](#sprites) |
+| an image of your own on the GPU | [`gfxAddTexture`, `gfxUpdateTexture`](#textures) |
+| keys, the mouse, touches and gamepads | [`gfxReadInput`](#input) |
+| a frame painted pixel by pixel | [`gfxPresent`, `gfxPresentPixels`](#a-frame-of-pixels) |
+| the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
+
+Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
+`nish/gfx/input`, `nish/gfx/framebuffer` and `nish/gfx/clock`.
+[`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
+is a whole game that uses the sprites, and
+[`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
+runs a [`nish/page/game`](browser-games.md) game in a window with a frame of
+pixels.
+
+## The loop
+
+A game is three hooks and an `App` that holds them. `step` runs at a fixed
+rate, `stepsPerSecond` (60 by default); `update(dt)` runs once a frame with
+the frame's time in seconds; `draw(alpha)` draws the frame, `alpha` being how
+far it lies between the last step and the next, 0 to 1, so a moving thing
+can be drawn between where it was and where it is.
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx";
+import { Camera2D, SpriteBatch } from "nish/gfx/sprite";
+
+// The square's x now and a step ago.
+const PLACE = new Float64Array(2);
+const SIDE: f64 = 16.0;
+const SPEED: f64 = 2.0;
+const ZERO: f64 = 0.0;
+const ONE: f64 = 1.0;
+const DARK: f64 = 0.2;
+const VIEW_W: f64 = 160.0;
+const VIEW_H: f64 = 90.0;
+
+export const step = (): void => {
+  PLACE[1] = PLACE[0];
+  PLACE[0] = PLACE[0] + SPEED > VIEW_W ? ZERO : PLACE[0] + SPEED;
+};
+
+export const draw = (alpha: f64): void => {
+  const x = PLACE[1] + (PLACE[0] - PLACE[1]) * alpha;
+  const batch = new SpriteBatch(new Camera2D(VIEW_W, VIEW_H));
+  batch.clear(ZERO, ZERO, DARK);
+  batch.rect(x - VIEW_W / 2.0, ZERO, SIDE, SIDE, ONE, ONE, ONE, ONE);
+  batch.end();
+};
+
+export const start = (): i32 => {
+  const app = new App(draw);
+  app.step = step;
+  app.title = "square";
+  app.width = 640;
+  app.height = 360;
+  return runApp(app);
+};
+
+export const main = (): number => start();
+```
+
+`runApp` opens the window and the GPU, runs the loop until the window
+closes, closes everything it opened, and answers the program's exit code: 0,
+or 77 (`GFX_EXIT_NO_ADAPTER`) when the machine has no GPU adapter to draw
+with. The hooks are top-level functions, because a hook names a function and
+the browser calls them by their export names; an `App`'s fields but `draw`
+have defaults.
+
+The loop's limits are the browser page's: a frame runs at most
+`maxStepsPerFrame` steps (8 by default), and a frame longer than a quarter of
+a second counts as a quarter second, so a game that stalls slows down rather
+than running hundreds of steps to catch up. `framesInFlight` (1 to 3, 2 by
+default) is how many frames the GPU may be drawing while the next is
+written. With `app.mode = GFX_RUN_WAIT_EVENTS` (from `nish/gfx/clock`) the loop
+sleeps until an event arrives or the game calls `requestRedraw()`, for a
+game that only moves when its player does; the default,
+`GFX_RUN_CONTINUOUS`, draws every frame the display shows. The mode is a
+number you set on `app.mode`, not an enum. Any number of events and
+`requestRedraw()` calls before a frame draw one frame, and the first frame
+after a wait runs no `step`: a long sleep is not a burst of steps to catch
+up, so a waiting game reacts to its input in `update`.
+
+Linking a game needs the GPU libraries [`nish/gpu`](gpu.md#linking-a-program-that-draws)
+needs: `scripts/fetch-gfx.sh` downloads them, or `NISH_GFX_PREFIX` names an
+install of your own.
+
+```console
+$ NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish square.ts --link square
+$ ./square
+```
+
+## Sprites
+
+A `SpriteBatch` collects one frame's sprites and `end()` hands them to the
+GPU: one record a sprite, sorted by texture so each texture is one draw.
+`clear(r, g, b)` sets the frame's background, `rect(x, y, width, height, r,
+g, b, a)` draws a plain rectangle, and `draw(sprite)` draws a `Sprite`. A
+frame draws at most `GFX_MAX_SPRITES` (16384) sprites; `draw` and `rect`
+answer `false` for one past that, which is not drawn.
+
+A `Sprite` names its texture and the part of it to draw, and has a place
+(`x`, `y`), an origin it turns about (`originX`, `originY`), a `rotation` in
+radians, a scale (`scaleX`, `scaleY`) and a tint (`r`, `g`, `b`, `a`, 1 by
+default). A `TextureAtlas` cuts one texture into rectangles: `add(x, y,
+width, height)` names a rectangle in texels and answers its index, and
+`sprite(index)` answers a sprite of it, or `null` for an index it never
+gave.
+
+The `Camera2D` the batch is built with says which part of the world the
+window shows: `viewWidth` by `viewHeight` world units around (`x`, `y`),
+scaled by `zoom` and turned by `rotation`. `worldX(px, py)` and
+`worldY(px, py)` turn a window pixel, such as the mouse's, back into world
+units.
+
+## Textures
+
+`gfxAddTexture(rgba, width, height)` puts an image on the GPU, four bytes a
+texel from the top-left, and answers its id, 1 or above, or -1 when a side
+is outside 1 to 4096, the bytes are not `width * height * 4`, or the
+textures (`GFX_MAX_TEXTURES`, 256) or their texels (`GFX_MAX_TEXELS`, a
+million) are full. Add a game's textures
+in `start`, before `runApp`; the runner opens them with the GPU. Texture 0,
+`GFX_TEXTURE_WHITE`, is one white texel, which `rect` draws with.
+`gfxUpdateTexture(id, rgba)` replaces a texture's texels, same size, from the
+next frame, and answers `false` for an id it never gave or bytes of another
+size.
+
+## Input
+
+`gfxReadInput()` answers what happened since the last call, read in `step`:
+
+- `isDown(key, code)` for a key held, with the key names of `nish/term`
+  (`KEY_LEFT`, `KEY_SPACE`, ...), and `step`, a `StepInput` of
+  [`nish/input`](browser-games.md#input-gamereadinput) with the step's presses and releases;
+- `mouseX` and `mouseY`, the pointer's pixel in the window;
+- `touch(i)` for touch slot `i`, 0 to `GFX_TOUCHES - 1` (10 slots), each
+  with its `down`, `x` and `y`, and `touchCount()` for how many are down;
+- `pad(i)` for gamepad `i`, 0 to `GFX_PADS - 1` (4 pads), with `connected`,
+  `isDown(GFX_PAD_SOUTH)` and the other `GFX_PAD_*` buttons, and
+  `axis(GFX_AXIS_LEFT_X)` and the other axes, -1 to 1;
+- `width` and `height`, the window's size in pixels, and `quit`, true once
+  the player closed it. In the browser they are set before the first frame;
+  in a native window they read 0 until the window is first resized, so a game
+  that needs its size before then uses the `app.width` and `app.height` it
+  asked for.
+
+`touch` and `pad` answer `null` for an index out of range, so a game reads
+them with no panic site.
+
+An input event the game does not read before the queue fills
+(`GFX_INPUT_EVENTS`, 256) is dropped, never written past it.
+
+## A frame of pixels
+
+`nish/gfx/framebuffer` is for a game that paints its own pixels, with
+[`nish/raster`](browser-games.md#drawing-nishraster) or by hand.
+`gfxPresent(width, height)` draws the first `width * height` pixels of
+`GFX_FRAMEBUFFER` (`0xRRGGBB` each, a row at a time from the top), stretched
+over the window, under the frame's sprites; `gfxPresentPixels(pixels, width,
+height)` copies a frame of your own there first. Both answer `false`, and
+draw nothing, for a size larger than 960 by 540 or a buffer shorter than the
+size.
+
+## Frame rate and resolution
+
+`app.vsync` (true by default) makes each frame wait for the display's
+refresh, WebGPU's Fifo present mode. With `vsync` false the window presents
+in Mailbox mode where the display offers it, showing the newest frame at
+each refresh and dropping older ones, else Immediate, which may tear, else
+Fifo after all. Once `runApp` has opened the window, `app.presentMode` says
+which it chose: `GFX_PRESENT_FIFO`, `GFX_PRESENT_MAILBOX` or
+`GFX_PRESENT_IMMEDIATE`, or 0 offscreen and in a browser, where the page
+picks.
+
+`frameCpuMs()` answers the last frame's CPU time in milliseconds, measured
+on the loop's thread from the turn's start through `update`, `draw` and the
+sprite upload. The GPU's own time is not in it, nor the wait for the
+display.
+
+With `app.dynamicResolution = true` (false by default) each frame is drawn
+into a target smaller than the window and stretched over it, and the scale
+of each side moves between `app.minScale` (0.5) and `app.maxScale` (1) in
+sixteenths: frames that run over 85% of the refresh interval lower it, and
+frames with room raise it again, one step at a time; `app.scale` is the
+last frame's. The controller is `ScaleController` in `nish/gfx/scale`. It
+reads `frameCpuMs()`, so a scene the GPU is slow to fill while the CPU is
+quick keeps its scale. The refresh interval is the display's:
+`app.refreshHz` is its rate, read when the loop starts and again when the
+window moves to another display, or 0 where the display reports none, and
+then the controller budgets against 60 Hz. In a browser the scale stays 1
+and `app.refreshHz` is 0.
+
+`bench/gfx-sprites` draws 10,000 sprites a frame and `bench/gfx-idle` times a
+waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
+their figures.
+
+## In a browser
+
+Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,
+on WebGPU. Build it as [a browser game](browser-games.md#building) is built,
+then start it from the page with `startGfx`:
+
+```js
+import { startGfx } from "nish/page/gfx";
+
+const game = await startGfx(document.querySelector("canvas"), "square.wasm");
+```
+
+The page calls the module's `start` once, then its `step`, `update` and
+`draw` by their export names, at the clock described above. A `wasm32`
+module's loader does not export `main`, which is why the loop's entry is
+`start`. `startGfx` rejects with an error whose `code` is `"no-adapter"` when
+the browser has no WebGPU adapter, and the `GfxGame` it answers has `stop()`
+to end the game and `request()` to ask for a frame.

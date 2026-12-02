@@ -1,1 +1,9 @@
 a window of 3 bytes: 2 7
+a window past the end: -1
+the same window again, inside: 2 7
+settings, a window of 5 bytes: 0 16384
+settings, a window past the end: true -1 0
+settings, the same window again, inside: 0 16384
+an ID, a window of 2 bytes: 7
+an ID, a window past the end: -1
+an ID, the same window again, inside: 7

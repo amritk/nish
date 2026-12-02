@@ -1634,8 +1634,7 @@ call's is
   (`window_kept_pop`, `window_kept_alias_call`, `window_kept_later_argument`,
   `window_kept_rebound`; `window_kept_control` is each with nothing between). The guard's `panic` stays listed
   at its own line; a call no longer reaches it, so the site at the call is the
-  only one the caller answers for. `std/net/http1-server.ts` writes through
-  one (`http1ServerCheckWindow`)
+  only one the caller answers for.
 
 **`fault`**: a call to a *fault guard* whose fault function finds a fault in
 what the call passes, or to a constructor, method or free function whose
