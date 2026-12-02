@@ -1861,7 +1861,7 @@ const http3ServerCheckSize = (size: i32): void => {
  * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array
  *   when the server is built.
  * @returns `Ok` with the server, or `Err` naming the first fault: the rule each slot's connection would
- *   break, then `idleTimeout` or `headTimeout`, then `size`, out of range.
+ *   break (its `idleTimeout` and `headTimeout` among them), then `size` out of range.
  */
 export const openHttp3Server = (
   quicConfig: QuicServerConfig,
@@ -1871,7 +1871,9 @@ export const openHttp3Server = (
   listenerEntropy: u8[]
 ): Result<Http3Server, string> => {
   // First, so nothing stands between the timeout and size checks and the
-  // constructor whose guards they discharge.
+  // constructor whose guards they discharge. The connection's rule covers the
+  // timeouts with the same bounds, so a bad one is answered here, in its words;
+  // the timeout check below then never fails, and stays for the prover.
   const refused: string = http3ConfigFault(config, quicConfig)
   if (refused.length > 0) {
     return Err(refused)

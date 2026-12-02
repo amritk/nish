@@ -1,9 +1,10 @@
 // `openHttp3Server` refuses a `headTimeout` below one millisecond before it
 // builds the server, as an `Err`: with none, its clock would close every
 // client at once, and a negative one would never close one at all. A server
-// of one-millisecond timeouts opens, and one of `headTimeout` -1 answers
+// of one-millisecond timeouts opens, and one of `headTimeout` -1 answers with the
+// rule each slot's connection checks
 //
-//     Http3Server: headTimeout of -1, outside 1 to 2147483647
+//     Http3Connection: headTimeout of -1, outside 1 to 2147483647
 //
 // The constructor panics on the same when the server is made, not at a
 // peer's first Initial: net_http3_server_ctor_timeout pins that.
