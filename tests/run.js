@@ -14204,7 +14204,7 @@ int main(void) {
       const ran = built.status === 0 ? spawnSync(exe, [db], { encoding: "utf8" }) : null
       check(
         "sqlite-link: a commit's truncate after random index keys never reaches pcache1, though splits parked pages past the end, and a rollback's still drops its pages",
-        ran !== null && ran.status === 0 && /^\d+ \d+ \d+\n$/.test(ran.stdout),
+        ran !== null && ran.status === 0 && /^\d+ \d+ \d+ \d+\n$/.test(ran.stdout),
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
     }
