@@ -149,6 +149,8 @@ export const NISHGFX_FILTER_NEAREST: i32 = 0
 export const NISHGFX_FILTER_LINEAR: i32 = 1
 /** The widest or tallest texture, offscreen target or sampled, in pixels. */
 export const NISHGFX_TEXTURE_MAX: i32 = 16384
+/** The smallest uniform block binding 4 of the pass layout takes, in bytes: 16 floats. */
+export const NISHGFX_PASS_UNIFORM_BYTES: i32 = 64
 /** nishgfx_buffer_read: a null device, buffer or dst. */
 export const NISHGFX_READ_NULL: i32 = -1
 /** nishgfx_buffer_read: the map failed or the device is lost (an error is queued). */
@@ -515,6 +517,22 @@ export declare function nishgfx_pipeline_desc_blend(desc: NishGfxPipelineDesc, m
  */
 export declare function nishgfx_pipeline_desc_step(desc: NishGfxPipelineDesc, mode: u32): i32
 /**
+ * Give a pipeline builder the device's pass layout in place of the layout
+ * WebGPU derives from the shader, so one bind group fits every pipeline built
+ * with it, whichever bindings its shader uses. Group 0 holds a filtering
+ * sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
+ * least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
+ * (nishgfx_pass_set_bind_group_offset()), and a filtering sampler at 5, each
+ * seen by both stages. The device makes the layout the first time it is
+ * asked for and keeps it until it is released.
+ *
+ * @param desc the builder
+ * @param device the device whose pass layout it takes
+ * @returns 0, or -1 for a null argument or a layout the device refused (the
+ * builder is unchanged)
+ */
+export declare function nishgfx_pipeline_desc_pass_layout(desc: NishGfxPipelineDesc, device: NishGfxDevice): i32
+/**
  * Build the pipeline and free the builder, either way.
  *
  * @param device the device it lives on
@@ -575,6 +593,17 @@ export declare function nishgfx_bind_group_release(group: NishGfxBindGroup): voi
  * runs out
  */
 export declare function nishgfx_bind_group_new(device: NishGfxDevice, pipeline: NishGfxPipeline, index: u32): NishGfxBindGroup | null
+/**
+ * An empty bind group on the device's pass layout
+ * (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
+ * nishgfx_bind_group_new() is, and set with
+ * nishgfx_pass_set_bind_group_offset().
+ *
+ * @param device the device it lives on
+ * @returns the group, or null for a null device, a layout the device refused
+ * or when memory runs out
+ */
+export declare function nishgfx_bind_group_new_pass(device: NishGfxDevice): NishGfxBindGroup | null
 /**
  * Bind size bytes of buffer at offset to `binding` of a group from
  * nishgfx_bind_group_new(), replacing what it bound; size 0 binds the rest of
@@ -717,6 +746,29 @@ export declare function nishgfx_pass_set_pipeline(pass: NishGfxPass, pipeline: N
  * @param group the bind group, or null
  */
 export declare function nishgfx_pass_set_bind_group(pass: NishGfxPass, index: u32, group: NishGfxBindGroup | null): void
+/**
+ * Set a bind group of the pass that has one dynamic offset, as a group from
+ * nishgfx_bind_group_new_pass() has at binding 4.
+ *
+ * @param pass the pass
+ * @param index the group's index in the pipeline's layout
+ * @param group the bind group, or null
+ * @param offset the dynamic offset in bytes, a multiple of 256
+ */
+export declare function nishgfx_pass_set_bind_group_offset(pass: NishGfxPass, index: u32, group: NishGfxBindGroup | null, offset: u32): void
+/**
+ * Set the rectangle of the pass's target that its draws cover, in pixels
+ * from the target's top left, depth 0 to 1. A rectangle with a negative
+ * corner or a side that is not above 0 is ignored; one past the target's
+ * edge is the device's error, so a caller keeps it inside.
+ *
+ * @param pass the pass
+ * @param x the rectangle's left edge
+ * @param y the rectangle's top edge
+ * @param w the rectangle's width
+ * @param h the rectangle's height
+ */
+export declare function nishgfx_pass_set_viewport(pass: NishGfxPass, x: f32, y: f32, w: f32, h: f32): void
 /**
  * Set a vertex buffer of the pass. size 0 binds the rest of the buffer from
  * offset.

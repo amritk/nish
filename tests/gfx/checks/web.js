@@ -473,7 +473,16 @@ const boundChecks = (check) => {
     // A draw's first vertex and first instance: whole numbers from 0 to the
     // largest u32 reach the pass; anything else is refused before it.
     const { host, tables, d } = opened()
-    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, host.gpuOffscreenCreate(d, 4, 4), 0, 0, 0, 1)
+    const pass = host.gpuPassBegin(
+      host.gpuEncoderCreate(d),
+      0,
+      host.gpuOffscreenCreate(d, 4, 4, 0x16),
+      0,
+      0,
+      0,
+      0,
+      1
+    )
     const bad = [
       [-1, 0],
       [0, -1],
@@ -539,9 +548,9 @@ const boundChecks = (check) => {
       0,
       0
     )
-    const t = host.gpuOffscreenCreate(d, 4, 4)
+    const t = host.gpuOffscreenCreate(d, 4, 4, 0x16)
     const e = host.gpuEncoderCreate(d)
-    const pass = host.gpuPassBegin(e, 0, t, 0, 0, 0, 1)
+    const pass = host.gpuPassBegin(e, 0, t, 0, 0, 0, 0, 1)
     const fake = tables.passes.get(pass)
     host.gpuPassSetVertexBuffer(pass, b, 12)
     host.gpuPassSetIndexBuffer(pass, b, INDEX_U16, 12)
@@ -649,8 +658,8 @@ const boundChecks = (check) => {
       0,
       0
     )
-    const t = host.gpuOffscreenCreate(d, 4, 4)
-    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, t, 0, 0, 0, 1)
+    const t = host.gpuOffscreenCreate(d, 4, 4, 0x16)
+    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, t, 0, 0, 0, 0, 1)
     host.gpuBufferDestroy(b)
     const cases = {
       "a stale buffer to a write": () => host.gpuBufferWriteF32(d, b, 0, new Float32Array(4), 0, 4),
@@ -749,7 +758,16 @@ const boundChecks = (check) => {
       pipelineMissed.length === 0,
       JSON.stringify(pipelineMissed)
     )
-    const pass = host.gpuPassBegin(host.gpuEncoderCreate(d), 0, host.gpuOffscreenCreate(d, 4, 4), 0, 0, 0, 1)
+    const pass = host.gpuPassBegin(
+      host.gpuEncoderCreate(d),
+      0,
+      host.gpuOffscreenCreate(d, 4, 4, 0x16),
+      0,
+      0,
+      0,
+      0,
+      1
+    )
     const ranges = []
     for (const size of [-4, 4.5]) {
       host.gpuPassSetVertexBuffer(pass, b, size)

@@ -135,6 +135,12 @@ export interface GfxModule {
   step?(): void;
   /** Called once a frame before `draw` with the frame's seconds, when exported. */
   update?(dt: number): void;
+  /** Declares the game's targets and shaders before its first frame, when exported. */
+  setup?(): void;
+  /** Records the frame's scene passes after `draw`, when exported. */
+  scene?(alpha: number): void;
+  /** Records the frame's post passes and its present, when exported. */
+  post?(alpha: number): void;
 }
 
 /** The loop's counters. */
@@ -183,6 +189,8 @@ export interface GfxLoopOptions {
    * @param error - what was thrown
    */
   readonly onError?: (error: unknown) => void;
+  /** True runs the module's `scene` and `post` exports after `draw`: a game that draws its own passes. */
+  readonly hooks?: boolean;
 }
 
 /** A loop `createGfxLoop` started. */
@@ -226,9 +234,55 @@ export interface GfxFrameRuns {
  * Reads the frame's runs from `GFX_RUNS`, dropping any out of bounds.
  *
  * @param runs - the `GFX_RUNS` view of the module's storage
+ * @param from - the index of the first run read: 0 by default
+ * @param to - one past the index of the last run read: every run by default
  * @returns the runs worth a draw
  */
-export declare function frameRuns(runs: ArrayLike<number>): GfxFrameRuns;
+export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: number): GfxFrameRuns;
+
+/**
+ * Whether the frame's recorded passes can be drawn, as `gfxPassesDrawable`
+ * answers natively: the counts in bounds, every target named declared, every
+ * shader drawn built, every uniform slot in the block, and no draw sampling
+ * the target its own pass draws into. A frame that cannot is marked not
+ * ready in `GFX_PASS_STATE`.
+ *
+ * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS` and `GFX_PASS_SHADERS`
+ * @returns true when the frame's passes can be drawn
+ */
+export declare function passesDrawable(storage: Record<string, ArrayLike<number>>): boolean;
+
+/** What `createGfxPasses` takes. */
+export interface GfxPassesOptions {
+  /** The `GPUDevice` to make the targets and pipelines on. */
+  readonly device: unknown;
+  /** The loaded module, whose `setup` export declares the targets and shaders. */
+  readonly game: GfxModule;
+  /** The scene's width in pixels. */
+  readonly width: number;
+  /** The scene's height in pixels. */
+  readonly height: number;
+  /** The canvas's texture format, which the upscale draws in. */
+  readonly canvasFormat: string;
+}
+
+/** The targets, pipelines and buffers a game's passes draw with, made before its first frame. */
+export interface GfxPasses {
+  /** The scene's format. */
+  readonly sceneFormat: string;
+  /** Destroys the textures and buffers it made. */
+  destroy(): void;
+}
+
+/**
+ * Makes what a game that draws its own passes needs before its first frame:
+ * calls `setup`, then makes the scene, each declared target, each declared
+ * shader's pipeline, the samplers, a 1 by 1 placeholder and the uniform block.
+ *
+ * @param options - the device, module, scene size and canvas format
+ * @returns the resources `createGfxRenderer` takes as `passes`; a shader that does not compile is marked dead with its message, which `gfxShaderError` reads
+ */
+export declare function createGfxPasses(options: GfxPassesOptions): Promise<GfxPasses>;
 
 /** A module's loader as `startGfx` reads it. */
 export interface GfxLoader {
@@ -306,6 +360,8 @@ export interface GfxRendererOptions {
   readonly layout: Record<string, unknown>;
   /** The frames in flight: the vertex buffer holds this many frames. */
   readonly framesInFlight: number;
+  /** What `createGfxPasses` made, for a game that draws its own passes; null by default. */
+  readonly passes?: GfxPasses | null;
 }
 
 /** The WebGPU side of the page. */

@@ -233,6 +233,7 @@ class BindGroup
 | `[Symbol.dispose](): void` | Releases the group and what it held alive: what `using` calls when the block ends. |
 | `bindBuffer(binding: i32, buffer: Buffer): Result<boolean, GpuError>` | Binds all of `buffer` to `binding`, replacing what it bound. |
 | `bindSampler(binding: i32, sampler: Sampler): Result<boolean, GpuError>` | Binds `sampler` to `binding`, replacing what it bound. |
+| `bindTarget(binding: i32, target: RenderTarget): Result<boolean, GpuError>` | Binds what `target` holds to `binding`, replacing what it bound, for a shader to sample. A pass may not sample the texture it draws into. |
 | `bindTexture(binding: i32, texture: Texture): Result<boolean, GpuError>` | Binds `texture` to `binding`, replacing what it bound. |
 | `ready(): boolean` | Whether the device gave it a group. |
 
