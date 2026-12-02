@@ -700,7 +700,7 @@ for (let w = 0; w < WORKLOADS.length; w++) {
       ["Rust mt - C mt", rs, tm],
       ["nish mt - Rust mt", nm, rs],
       ["C mt - C", tm, t],
-    ].filter(([, a, b]) => !WORKLOADS[w].noRust || (a !== rs && b !== rs))) {
+    ].filter(([, x, y]) => !WORKLOADS[w].noRust || (x !== rs && y !== rs))) {
       console.log(
         `  ${label.padEnd(18)} min ${signed(min(a) - min(b))}, median ${signed(median(a) - median(b))} (${pct(a, b)} of the second's median)`
       )

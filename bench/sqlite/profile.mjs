@@ -55,7 +55,10 @@ const run = (cmd, args, what) => {
   return r.stdout
 }
 
-if (spawnSync("valgrind", ["--version"]).status !== 0) {
+// VALGRIND names another valgrind. A variable, as in bench/run.mjs, is also
+// what keeps knip from asking for valgrind in package.json.
+const valgrind = process.env.VALGRIND ?? "valgrind"
+if (spawnSync(valgrind, ["--version"]).status !== 0) {
   fail("needs valgrind on PATH")
 }
 const ROWS = 20
@@ -119,48 +122,82 @@ const text = Object.fromEntries(
 const enclosing = (file, line) => {
   let name = null
   for (const [at, n] of defs[file]) {
-    if (at > line) break
+    if (at > line) {
+      break
+    }
     name = n
   }
   return name
 }
 
-const SQLITE_STEP = {
-  sqlite3_mutex_enter: "lock",
-  sqlite3_mutex_leave: "lock",
-  sqlite3BtreeCursorHasMoved: "moved",
-  sqlite3BtreePayloadSize: "size",
-  getCellInfo: "size",
-  sqlite3BtreePayloadFetch: "fetch",
-  fetchPayload: "fetch",
-  sqlite3BtreePayload: "overflow",
-  accessPayload: "overflow",
-}
+const SQLITE_STEP = new Map([
+  ["sqlite3_mutex_enter", "lock"],
+  ["sqlite3_mutex_leave", "lock"],
+  ["sqlite3BtreeCursorHasMoved", "moved"],
+  ["sqlite3BtreePayloadSize", "size"],
+  ["getCellInfo", "size"],
+  ["sqlite3BtreePayloadFetch", "fetch"],
+  ["fetchPayload", "fetch"],
+  ["sqlite3BtreePayload", "overflow"],
+  ["accessPayload", "overflow"],
+])
 /** The step an instruction at `file:line` belongs to. */
 const stepOf = (file, line) => {
-  if (file === "sqlite.ts") return "record"
-  if (line === 0) return file === "nish-sqlite.c" ? "lookup" : "unplaced"
-  if (file === "string_fortified.h") return "memcpy"
+  if (file === "sqlite.ts") {
+    return "record"
+  }
+  if (line === 0) {
+    return file === "nish-sqlite.c" ? "lookup" : "unplaced"
+  }
+  if (file === "string_fortified.h") {
+    return "memcpy"
+  }
   const fn = enclosing(file, line)
-  if (file === "sqlite3.c") return SQLITE_STEP[fn] ?? `sqlite3.c ${fn}`
-  if (file !== "nish-sqlite.c") return `${file}:${line}`
-  if (fn !== "unlocked_cursor_record") return "lookup"
+  if (file === "sqlite3.c") {
+    return SQLITE_STEP.get(fn) ?? `sqlite3.c ${fn}`
+  }
+  if (file !== "nish-sqlite.c") {
+    return `${file}:${line}`
+  }
+  if (fn !== "unlocked_cursor_record") {
+    return "lookup"
+  }
   const src = text[file][line - 1]
-  if (/has_row/.test(src)) return "has_row"
-  if (/CursorHasMoved/.test(src)) return "moved"
-  if (/PayloadSize/.test(src)) return "size"
-  if (/SQLITE_MAX_LENGTH|sz > n/.test(src)) return "checks"
-  if (/memcpy/.test(src)) return "memcpy"
-  if (/PayloadFetch|amt >= sz|u32 amt/.test(src)) return "fetch"
-  if (/sqlite3BtreePayload\(|rc == SQLITE_OK/.test(src)) return "overflow"
+  if (/has_row/.test(src)) {
+    return "has_row"
+  }
+  if (/CursorHasMoved/.test(src)) {
+    return "moved"
+  }
+  if (/PayloadSize/.test(src)) {
+    return "size"
+  }
+  if (/SQLITE_MAX_LENGTH|sz > n/.test(src)) {
+    return "checks"
+  }
+  if (/memcpy/.test(src)) {
+    return "memcpy"
+  }
+  if (/PayloadFetch|amt >= sz|u32 amt/.test(src)) {
+    return "fetch"
+  }
+  if (/sqlite3BtreePayload\(|rc == SQLITE_OK/.test(src)) {
+    return "overflow"
+  }
   return `nish-sqlite.c:${line}`
 }
 /** The step a call out of the read belongs to, by the callee's name. */
 const calleeStep = (fn) => {
-  if (/^nishsqlite_cursor_record$/.test(fn)) return null
-  if (/memcpy|memmove/.test(fn)) return "memcpy"
-  if (/mutex/i.test(fn)) return "lock"
-  return SQLITE_STEP[fn] ?? `call ${fn}`
+  if (/^nishsqlite_cursor_record$/.test(fn)) {
+    return null
+  }
+  if (/memcpy|memmove/.test(fn)) {
+    return "memcpy"
+  }
+  if (/mutex/i.test(fn)) {
+    return "lock"
+  }
+  return SQLITE_STEP.get(fn) ?? `call ${fn}`
 }
 
 /**
@@ -172,11 +209,15 @@ const breakdown = (file) => {
   const names = { fl: new Map(), fn: new Map() }
   const named = (table, v) => {
     const m = /^\((\d+)\)(?: (.*))?$/.exec(v)
-    if (m === null) return v
-    if (m[2] !== undefined) table.set(m[1], m[2])
+    if (m === null) {
+      return v
+    }
+    if (m[2] !== undefined) {
+      table.set(m[1], m[2])
+    }
     return table.get(m[1])
   }
-  const inScope = (fn) => /Cursor\.record$/.test(fn) || fn === "nishsqlite_cursor_record"
+  const inScope = (name) => /Cursor\.record$/.test(name) || name === "nishsqlite_cursor_record"
   const steps = new Map()
   const add = (step, n) => steps.set(step, (steps.get(step) ?? 0) + n)
   let fl = ""
@@ -188,37 +229,58 @@ const breakdown = (file) => {
   let total = 0
   let records = 0
   for (const row of fs.readFileSync(file, "utf8").split("\n")) {
-    let m = /^(fl|fi|fe|fn|cfn|cfi|cfl)=(.*)$/.exec(row)
+    const m = /^(fl|fi|fe|fn|cfn|cfi|cfl)=(.*)$/.exec(row)
     if (m !== null) {
       const v = named(m[1] === "fn" || m[1] === "cfn" ? names.fn : names.fl, m[2])
-      if (m[1] === "fl") fl = fi = v
-      else if (m[1] === "fi" || m[1] === "fe") fi = v
-      else if (m[1] === "fn") (fn = v), (fi = fl)
-      else if (m[1] === "cfn") cfn = v
+      if (m[1] === "fl") {
+        fl = fi = v
+      } else if (m[1] === "fi" || m[1] === "fe") {
+        fi = v
+      } else if (m[1] === "fn") {
+        fn = v
+        fi = fl
+      } else if (m[1] === "cfn") {
+        cfn = v
+      }
       continue
     }
-    if ((m = /^totals: (\d+)/.exec(row)) !== null) total = Number(m[1])
-    if ((m = /^calls=(\d+)/.exec(row)) !== null) {
-      callCount = Number(m[1])
+    const totals = /^totals: (\d+)/.exec(row)
+    if (totals !== null) {
+      total = Number(totals[1])
+    }
+    const calls = /^calls=(\d+)/.exec(row)
+    if (calls !== null) {
+      callCount = Number(calls[1])
       continue
     }
-    if (!/^[0-9+\-*]/.test(row)) continue
-    const [, pos, cost = "0"] = row.trim().split(/\s+/)
+    if (!/^[0-9+\-*]/.test(row)) {
+      continue
+    }
+    const [pos, cost = "0"] = row.trim().split(/\s+/)
     if (pos === "*") {
       // the same line as the last
-    } else if (/^[+-]/.test(pos)) line += Number(pos)
-    else line = Number(pos)
+    } else if (/^[+-]/.test(pos)) {
+      line += Number(pos)
+    } else {
+      line = Number(pos)
+    }
     const n = Number(cost)
     if (callCount !== null) {
       if (inScope(fn) && !inScope(cfn)) {
         const step = calleeStep(cfn)
-        if (step !== null) add(step, n)
+        if (step !== null) {
+          add(step, n)
+        }
       }
-      if (/Cursor\.record$/.test(cfn)) records += callCount
+      if (/Cursor\.record$/.test(cfn)) {
+        records += callCount
+      }
       callCount = null
       continue
     }
-    if (inScope(fn)) add(stepOf(path.basename(fi), line), n)
+    if (inScope(fn)) {
+      add(stepOf(path.basename(fi), line), n)
+    }
   }
   return { steps, total, records }
 }
@@ -240,7 +302,7 @@ const report = (label, bin, shape, calls) => {
   const out = path.join(outDir, `callgrind-${label}.out`)
   const db = path.join(dbDir, `notes-${shape}.db`)
   const got = run(
-    "valgrind",
+    valgrind,
     [
       "--tool=callgrind",
       "--dump-instr=no",
@@ -255,7 +317,9 @@ const report = (label, bin, shape, calls) => {
     `callgrind on ${label}`
   )
   const rows = calls * ROWS
-  if (!new RegExp(`^rows ${rows} `).test(got)) fail(`${label} read ${got.trim()}, not ${rows} rows`)
+  if (!new RegExp(`^rows ${rows} `).test(got)) {
+    fail(`${label} read ${got.trim()}, not ${rows} rows`)
+  }
   const { steps, total, records } = breakdown(out)
   const sum = [...steps.values()].reduce((a, b) => a + b, 0)
   const per = (n) => (n / rows).toFixed(1).padStart(7)
@@ -271,5 +335,7 @@ const report = (label, bin, shape, calls) => {
   }
 }
 
-for (const { shape, calls } of SHAPES) report(shape, exe, shape, calls)
+for (const { shape, calls } of SHAPES) {
+  report(shape, exe, shape, calls)
+}
 report("small-threads", exeMt, "small", SHAPES[0].calls)

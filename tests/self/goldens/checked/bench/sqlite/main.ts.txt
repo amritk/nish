@@ -1377,8 +1377,8 @@ function main(): i32 -> @nish_main [exported entry]
   callee +121:15 walkFeed -> @walkFeed
   callee +133:9 Database.endRead -> @nish.Database.endRead
   callee +140:9 Database.beginRead -> @nish.Database.beginRead
-  local +143:11 opened: Result<Cursor, SqliteError> (const)
-  callee +143:20 Database.openCursor -> @nish.Database.openCursor
+  local +143:11 notes: Result<Cursor, SqliteError> (const)
+  callee +143:19 Database.openCursor -> @nish.Database.openCursor
   local +145:13 cur: Cursor (const)
   local +146:13 rec: NoteRecord (const)
   callee +146:19 new NoteRecord -> @NoteRecord.constructor

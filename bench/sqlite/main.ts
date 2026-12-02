@@ -458,7 +458,7 @@ const intAt = (buf: u8[], at: i32, t: u64): i64 => {
   for (let k: i32 = 0; k < width; k += 1) {
     v = (v << 8) | toU64(buf[at + k])
   }
-  if (width < 8 && (v >> toU64(width * 8 - 1)) === 1) {
+  if (width < 8 && v >> toU64(width * 8 - 1) === 1) {
     // Negative: the bits above the field's width are ones.
     v = v | (~toU64(0) << toU64(width * 8))
   }
@@ -638,9 +638,9 @@ export const main = (): number => {
     if (db.beginRead().isErr()) {
       return 2
     }
-    const opened = db.openCursor("notes", "id,user_id,score,title,body,created_at")
-    if (opened.isOk()) {
-      const cur = opened.value
+    const notes = db.openCursor("notes", "id,user_id,score,title,body,created_at")
+    if (notes.isOk()) {
+      const cur = notes.value
       const rec = new NoteRecord()
       // Untimed: the last id, which bounds the walks' starts.
       const last = cur.last()
