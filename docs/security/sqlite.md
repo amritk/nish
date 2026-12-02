@@ -289,6 +289,14 @@ Tests:
   mutex; and, with memory statistics on, two passes of index seeks and a
   backward walk over overflow rows that leave SQLite's memory in use and its
   high-water mark where the first pass left them.
+- `tests/link/std_sqlite_cursor_rowid`: `nextRowid` and `previousRowid`
+  against `next` and `previous` then `rowid`, in lockstep on two cursors over
+  a table whose walk crosses leaf and overflow pages and over its index, with
+  each step's record compared byte for byte. Its rowids include -2^63, the
+  adapter's no-row answer, which must still answer `Ok`; each end answers
+  `Err(SQLITE_DONE)` once and `SQLITE_MISUSE` after, as does a cursor with no
+  row, one `close` closed and one `endRead` closed. The `sqlite-link` C helper
+  above calls both under SQLite's mutex assertions.
 - `tests/link/std_sqlite_cursor_schema`: each refused object, and a column
   whose name holds a comma or ends in ` DESC`. It runs again
   with `-DSQLITE_ENABLE_RTREE`, for an rtree table and its shadow table.

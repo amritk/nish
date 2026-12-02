@@ -38,6 +38,8 @@ class Cursor {
   last(): Result<boolean, i32>
   next(): Result<boolean, i32>        // Ok(false) past the end
   previous(): Result<boolean, i32>    // Ok(false) before the start
+  nextRowid(): Result<i64, i32>       // next, then rowid: Err(SQLITE_DONE) past the end
+  previousRowid(): Result<i64, i32>   // previous, then rowid: Err(SQLITE_DONE) before the start
   seekRowid(rowid: i64): Result<boolean, i32>   // table cursor: Ok(true) when the row exists
   keyReset(): Result<void, i32>       // index cursor: start a new key prefix
   keyI64(v: i64): Result<void, i32>   // append an integer to the prefix
@@ -73,6 +75,13 @@ class RowRecord {                     // a record `record` copied, decoded
   and then `rowid`.
 - `rowid()` answers the current row's rowid: the key of a table cursor, the last
   field of an index record. It answers 0 when the cursor has no row.
+- `nextRowid()` and `previousRowid()` make the step `next()` and `previous()`
+  make and answer the new row's `rowid()`, in one adapter call where the pair
+  is two: `Ok(rowid)` on a row, `Err(SQLITE_DONE)` past the end, and
+  otherwise the code the step answers (`SQLITE_MISUSE` for a cursor with no
+  row or a closed one). The row's columns then read as after `next()`. How
+  the answer crosses the FFI is under
+  [What the adapter calls](#what-the-adapter-calls).
 - `columnType(n)` answers what the record stores (`SQLITE_INTEGER`,
   `SQLITE_FLOAT`, `SQLITE_TEXT`, `SQLITE_BLOB`, `SQLITE_NULL`), or `Err` with
   the code of why the column cannot be read. `columnI64(n)` answers the value as
@@ -390,6 +399,22 @@ row, it reads the header once and each chosen column with `field_value`.
 `record` (`nishsqlite_cursor_record`) copies the payload with
 `sqlite3BtreePayloadFetch` or `sqlite3BtreePayload` and decodes nothing.
 `selectRow` calls no adapter function.
+
+`nextRowid` and `previousRowid` (`nishsqlite_cursor_next_rowid` and
+`nishsqlite_cursor_previous_rowid`) call what `next` and `previous` call, and
+on a row what `rowid` calls, under one take of the mutex. A rowid is any
+`i64`, so the one `i64` they answer cannot also carry the status: on a step
+that lands on no row they answer `INT64_MIN`, and keep the step's status
+(`SQLITE_ROW`, `SQLITE_DONE` or the failing code) in the cursor's
+`step_rc`. Only when the answer is `INT64_MIN` does `std/sqlite.ts` make a
+second call, `nishsqlite_cursor_step_status`, which reads that kept slot
+(`SQLITE_MISUSE` for a closed cursor), so a row whose rowid really is -2^63
+answers `Ok` and every other row costs one call. The status does not ride
+in a `Result<i64, i32>` across the FFI, which is a heap value in Nish, and a
+status call on every step would cost what `next` then `rowid` does. The slot is the
+cursor's own, written by every `nextRowid` or `previousRowid`, so it holds
+nothing across a close or an `endRead`; the two calls are made back to
+back in `std/sqlite.ts`, with no other call on the cursor between them.
 
 What it writes, all of it: its own allocations, and the caller's buffers a
 `readRow` passes; in the `KeyInfo` it allocated,

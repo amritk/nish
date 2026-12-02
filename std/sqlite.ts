@@ -915,12 +915,12 @@ export class Cursor {
    *
    * ```ts
    * let row = cur.first()
-   * let more: boolean = row.ok && row.value
+   * let more: boolean = row.isOk() && row.value
    * while (more) {
    *   use(cur.rowid())
    *   const id = cur.nextRowid()
-   *   more = id.ok
-   *   if (id.ok) {
+   *   more = id.isOk()
+   *   if (id.isOk()) {
    *     use(id.value)
    *   } else if (id.error !== SQLITE_DONE) {
    *     fail(id.error)
