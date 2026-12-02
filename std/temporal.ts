@@ -4212,9 +4212,6 @@ const temporalDurationSettings = (what: string, options: RoundOptions, existing:
     temporalRangeError(`${what}: years, months or weeks need a relativeTo date`)
   }
   temporalCheckIncrement(what, inc, temporalMaxIncrement(smallest), false)
-  if (inc > 1 && smallest === TEMPORAL_UNIT_DAY && largest !== smallest) {
-    temporalRangeError(`${what}: roundingIncrement ${inc} of days needs largestUnit day`)
-  }
   return new TemporalSettings(largest, smallest, inc, mode)
 }
 
