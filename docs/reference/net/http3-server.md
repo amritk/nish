@@ -249,8 +249,8 @@ How many slots, 1 to 65536.
 
 <scalar-field name="returns" type="Result&lt;Http3Server, string&gt;">
 
-`Ok` with the server, or `Err` naming the first fault: `size`, `idleTimeout` or `headTimeout`
-  out of range, or the rule each slot's connection would break.
+`Ok` with the server, or `Err` naming the first fault: the rule each slot's connection would
+  break, then `idleTimeout` or `headTimeout`, then `size`, out of range.
 
 </scalar-field>
 
