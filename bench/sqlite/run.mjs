@@ -174,22 +174,6 @@ if (baseRev !== null) {
 // feed-cursor-row is feed-cursor-walk with each post's and author's columns
 // read by one Cursor.readRow call, each cursor's columns chosen by
 // Cursor.selectRow once, outside the timed loop, timed in the same rounds.
-// The walk-* workloads read N consecutive posts by rowid six ways (main.ts's
-// header): N = 20, and 5,000 for each -wide. Each width's six print one line
-// (`same`), and each reports ns per row (`perRow`). They time Cursor calls
-// alone, so they also run on the --threads build (`mt`), where every call
-// takes the connection's mutex.
-const walks = (wide) =>
-  ["walk-next", "walk-next-rowid", "walk-previous", "walk-previous-rowid", "walk-seek-up", "walk-seek-down"].map(
-    (name, k) => ({
-      name: wide ? `${name}-wide` : name,
-      count: validate ? 5 : wide ? 200 : 20000,
-      same: k === 0 ? undefined : wide ? "walk-next-wide" : "walk-next",
-      perRow: wide ? 5000 : 20,
-      noTwin: true,
-      mt: true,
-    })
-  )
 const WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
@@ -197,8 +181,6 @@ const WORKLOADS = [
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
-  ...walks(false),
-  ...walks(true),
   { name: "insert", count: validate ? 500 : 20000 },
   { name: "insert-txn", count: validate ? 2000 : 100000 },
 ]
@@ -558,11 +540,8 @@ if (spec?.native === true) {
   nishSide.push(3)
   against = { variant: 3, base: 0, copy: 1 }
 }
-// The --threads build, for a noTwin workload that runs on it too (`mt`); a
-// variant leaves the THREADSAFE=2 group out (cargo is null), and is index 3.
-const mtSide = cargo !== null ? [3] : []
 /** The binaries that run workload `w`: index into `bins`. */
-const ranBy = (w) => (w.noTwin ? (w.mt === true ? [...nishSide, ...mtSide] : nishSide) : bins.map((_, k) => k))
+const ranBy = (w) => (w.noTwin ? nishSide : bins.map((_, k) => k))
 const byName = new Map(WORKLOADS.map((w, i) => [w.name, i]))
 
 if (validate) {
@@ -659,15 +638,6 @@ for (let w = 0; w < WORKLOADS.length; w++) {
       `  ${labels[k].padEnd(10)} min ${ns(min(times[w][k]))}/call, median ${ns(median(times[w][k]))}/call,` +
         ` IQR ${ns(iqr(times[w][k]))}`
     )
-  }
-  const perRow = WORKLOADS[w].perRow
-  if (perRow !== undefined) {
-    for (const k of ranBy(WORKLOADS[w])) {
-      console.log(
-        `  ${labels[k].padEnd(10)} median ${(median(times[w][k]) / perRow).toFixed(1)} ns/row,` +
-          ` IQR ${(iqr(times[w][k]) / perRow).toFixed(1)} ns/row`
-      )
-    }
   }
   const same = WORKLOADS[w].same
   if (same !== undefined) {

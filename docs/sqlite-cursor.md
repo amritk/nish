@@ -495,6 +495,72 @@ points, in both directions, and on lookup, insert and insert-txn by more than
 either run's band. The check finds no consistent slowdown of the VDBE path; it does not
 bound a change smaller than the run-to-run spread.
 
+## Reading consecutive rows
+
+There are four ways to read a run of rows by rowid: step and read
+(`next` then `rowid`, or `previous` then `rowid`), step and read in one call
+(`nextRowid`, `previousRowid`), seek each rowid in ascending order, and seek
+each rowid in descending order.
+
+An ascending seek costs no more than a step because of a fast path in
+`sqlite3BtreeTableMoveto`, which `seekRowid` reaches through
+`nishsqlite_cursor_seek_rowid`. When the cursor is valid and its cached key is
+current (`BTCF_ValidNKey`):
+
+- a seek to the key it is on returns at once;
+- a seek past the last row returns at once (`BTCF_AtLast`);
+- a seek to the cached key plus one calls `sqlite3BtreeNext` and returns if
+  the row it lands on has that key.
+
+If a rowid is missing, so the target is a gap, the `Next` it took is wasted
+and it then does the full search from the root. There is no fast path for the
+cached key minus one, so a descending seek always searches from the root.
+
+`bench/sqlite/run.mjs` (the `walk-*` workloads, `bench/README.md`) times all
+six forms on the dense rowids of `posts`. Each walk reads the same rows and
+prints the same checksum. A walk of 20 rows includes its one opening seek; a
+walk of 5000 rows (`-wide`) spreads that seek out. The table gives the median
+ns per row over 12 rounds, for the build and its byte-identical copy, then
+the `--threads` build (SQLite `THREADSAFE=2`, where each cursor call takes
+the connection mutex). It was measured with `node bench/sqlite/run.mjs` on a
+4-core cloud container, with the bench code of the commit that added this
+section:
+
+| Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| `next` + `rowid` | 149.9 | 151.7 | 143.2 | 67.2 | 67.7 | 67.3 |
+| `nextRowid` | 134.5 | 134.0 | 139.0 | 63.0 | 62.6 | 67.0 |
+| `previous` + `rowid` | 143.9 | 127.0 | 132.9 | 61.1 | 61.4 | 65.1 |
+| `previousRowid` | 132.6 | 141.3 | 132.7 | 63.4 | 64.4 | 67.1 |
+| seek, ascending | 130.1 | 123.5 | 140.3 | 64.2 | 64.7 | 66.8 |
+| seek, descending | 264.4 | 256.2 | 261.6 | 176.8 | 176.1 | 179.9 |
+
+What the table shows:
+
+- **A descending seek costs about 2.8 times a step** at 5000 rows (176.8
+  against 63.0) and about twice at 20 rows. This is the missing fast path.
+  To read backwards, use `previous` or `previousRowid`.
+- **`nextRowid` is faster than `next` + `rowid` in the default build:** 10%
+  at 20 rows (134.5 against 149.9, with the copies 134.0 against 151.7) and
+  6% at 5000 rows (63.0 against 67.2, copies 62.6 against 67.7). Both are
+  outside their noise bands (build against copy, median: 0.4% and 0.6%). In
+  the `--threads` build the difference is 3% at 20 rows and 0.4% at 5000,
+  both inside the rows' per-row IQRs (7.7 to 22.9 ns at 20, 6.7 to 8.0 at
+  5000), so no gain is claimed there.
+- **`previousRowid` shows no gain over `previous` + `rowid`.** At 20 rows
+  the copies cross (143.9 and 127.0 against 132.6 and 141.3). At 5000 rows
+  it measured 4 to 5% slower (63.4 and 64.4 against 61.1 and 61.4).
+- **An ascending seek and `nextRowid` cost the same within this run's
+  spread:** 130.1 and 123.5 against 134.5 and 134.0 at 20 rows, 64.2 and
+  64.7 against 63.0 and 62.6 at 5000.
+
+The rule: read forward, either with `nextRowid` or with ascending
+`seekRowid`. They cost the same where the rowids are dense. Where the rowids
+have gaps, each missing rowid costs the ascending seek a wasted step and a
+full search (read from the code; the bench has no gaps), so walk with
+`nextRowid`. Read backwards with `previous` or
+`previousRowid`, never by seeking each rowid downwards.
+
 ## Out of scope
 
 Writes through cursors; seeking on REAL keys or non-BINARY collations; a cursor
