@@ -42,7 +42,7 @@ const MUTANTS = [
     "paper *= mix(vec3<f32>(1.0), vec3<f32>(1.00, 0.88, 0.12), yellow);",
     "paper *= mix(vec3<f32>(1.0), vec3<f32>(0.10, 0.88, 1.00), yellow);",
   ],
-  ["crt", "c *= 0.55 + 0.45 * pow(sin(row * 3.14159265), 2.0);", "c *= 0.15;"],
+  ["crt", "c *= 0.55 + 0.45 * wave * wave;", "c *= 0.15;"],
 ]
 
 // A switch that allocates: the style's name, built into the frame's scope

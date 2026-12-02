@@ -2,7 +2,7 @@
 // then restyled by a chain of full-screen passes of nish/gfx/pass, on the
 // demo harness. Tab steps through the chains, `--style NAME` starts on one,
 // and the HUD (F1) names the one drawn. Every shader below is this file's
-// own WGSL, one or two fragment passes a style:
+// own WGSL, up to six fragment passes a style:
 //   none   the scene as drawn
 //   neon   a threshold, a bloom blurred down to an eighth and back up,
 //          a chromatic fringe and film grain
@@ -90,8 +90,15 @@ const HEAD: string = `
   return vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
 }
 fn hash(p: vec2<f32>) -> f32 {
-  let h = dot(p, vec2<f32>(127.1, 311.7));
-  return fract(sin(h) * 43758.5453);
+  var v = bitcast<vec2<u32>>(vec2<i32>(floor(p)));
+  v = v * 1664525u + vec2<u32>(1013904223u);
+  v.x = v.x + v.y * 1664525u;
+  v.y = v.y + v.x * 1664525u;
+  v = v ^ (v >> vec2<u32>(16u));
+  v.x = v.x + v.y * 1664525u;
+  v.y = v.y + v.x * 1664525u;
+  v = v ^ (v >> vec2<u32>(16u));
+  return f32(v.x >> 8u) / 16777216.0;
 }
 fn luma(c: vec3<f32>) -> f32 {
   return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -211,7 +218,7 @@ const PALETTE = array<vec3<f32>, 16>(
 fn bayer(p: vec2<u32>) -> f32 {
   let x = p.x & 3u;
   let y = p.y & 3u;
-  let v = ((x ^ y) & 1u) << 3u | (y & 1u) << 2u | ((x ^ y) & 2u) | (y >> 1u);
+  let v = (((x ^ y) & 1u) << 3u) | ((y & 1u) << 2u) | ((x ^ y) & 2u) | (y >> 1u);
   return (f32(v) + 0.5) / 16.0;
 }
 @fragment fn fs(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
@@ -281,18 +288,18 @@ const CRT_WGSL: string =
   let q = uv * 2.0 - 1.0;
   let bent = q * (1.0 + u[0].z * dot(q, q)) / (1.0 + u[0].z * 2.0);
   let at = bent * 0.5 + 0.5;
-  if (at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) {
-    return vec4<f32>(0.0, 0.0, 0.0, 1.0);
-  }
+  let inside = at.x >= 0.0 && at.x <= 1.0 && at.y >= 0.0 && at.y <= 1.0;
   var c = textureSample(t1, linear, at).rgb;
+  let glow = textureSample(t2, linear, at).rgb;
   let row = at.y * u[0].y / 3.0;
-  c *= 0.55 + 0.45 * pow(sin(row * 3.14159265), 2.0);
+  let wave = sin(row * 3.14159265);
+  c *= 0.55 + 0.45 * wave * wave;
   let column = u32(p.x) % 3u;
   let mask = select(select(vec3<f32>(0.7, 0.7, 1.0), vec3<f32>(0.7, 1.0, 0.7), column == 1u), vec3<f32>(1.0, 0.7, 0.7), column == 0u);
   c *= mask * 1.25;
-  c += textureSample(t2, linear, at).rgb * 0.35;
+  c += glow * 0.35;
   let edge = 1.0 - smoothstep(0.85, 1.0, max(abs(bent.x), abs(bent.y)));
-  return vec4<f32>(clamp(c * edge, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+  return vec4<f32>(select(vec3<f32>(0.0), clamp(c * edge, vec3<f32>(0.0), vec3<f32>(1.0)), inside), 1.0);
 }
 `
 
@@ -323,7 +330,7 @@ const ID_UP_QUARTER: i32 = 15
 // last style step under --cycle.
 const CLOCK = new Float64Array(2)
 
-// The upsampled half-size bloom: its own target, after the five above.
+// The upsampled half-size bloom: its own target, after the six above.
 const UP_HALF = new Int32Array(1)
 
 /** Declares the shaders and the targets, before the first frame. */
