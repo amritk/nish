@@ -5,7 +5,7 @@ priority: 0
 stages:
   - id: ring-fastpath
     title: "perf(runtime): decode ring handles by shift and mask, and skip an empty CQ"
-    goal: On a ring set, nr_decode and nr_encode use no division or modulo by a runtime value; the last decoded handle is cached with its generation, open and lingering state re-checked on every hit; a wait whose rings have an empty CQ, no SQ flags and nothing queued returns without servicing a ring or calling epoll_wait; and the runtime's user-space instructions per request on the in-repo ring benchmark are at most half of the base's, measured before and after in interleaved runs on this container with a noise band
+    goal: On a ring set, nr_decode and nr_encode use no division or modulo by a runtime value; the last decoded handle is cached with its generation, open and lingering state re-checked on every hit; a wait whose rings have an empty CQ, no SQ flags and nothing queued returns without servicing a ring or calling epoll_wait; and the process's user-space instructions per request on the in-repo ring benchmark (the runtime's own functions plus the libc calls it makes, malloc and free included) are at most half of the base's runtime-attributable share, measured before and after in interleaved runs on this container with a noise band, with a cycle figure beside it
     verification: node tests/run.js uring && node tests/run.js net_ring && node tests/run.js c-symbols && node tests/run.js budget && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/security-scope.mjs && node bench/run.mjs --instructions --check
     todos:
       - id: rf-baseline
@@ -19,6 +19,9 @@ stages:
         status: pending
       - id: rf-cq-empty
         content: Skip a ring's ur_service when its CQ tail equals its head, ur_flagged is clear and it holds no queued SQE or marked send, and skip nish_uring_wait's zero-timeout epoll_wait when no ring had work; trim nr_pump's pend walk and nish_uring_queued on the same path — see The empty CQ
+        status: pending
+      - id: rf-reqpath
+        content: "Widened at the owner's sign-off on 2026-12-02 after PR #2663 measured no change: reshape the per-request path inside runtime-net.c and runtime-uring.c — reuse send records from a per-set free list instead of malloc/free per send, and cut ur_service, nr_pump, nr_send and nish_net_read to what a request needs — with no new public API, no change to any handle's answer, and every owner rule kept; measure total user-space Ir per request (runtime plus the libc it calls) and a cycle figure (perf stat or callgrind --collect-systime/--cache-sim cycles estimate, stated) — see The request path"
         status: pending
       - id: rf-records
         content: Update the handle-layout comment in runtime-net.c, NURING-54 in docs/security/net-uring.md and its docs/security/README.md row, tests/runtime-budgets.js and docs/wp7-runtime.md .text rows with the measurement, and record the before/after figures (callgrind sums and every bench in Measure first, with bands) in bench/README.md, the PR body and the commit's Measured trailer, with the PR body justifying each change for ordinary ring programs and stating the SQLite/contest-legality rules hold — see Records
@@ -233,3 +236,30 @@ way in the PR body.
 10. The diff touches no SQLite source or private struct, keeps nothing
    between transactions, and changes no program's output (the test sections
    pass byte for byte); the PR body states each.
+
+## The request path
+
+Added when the owner widened the stage, after PR #2663's first head showed
+the decode and the idle-ring skip move no instruction count on one ring:
+callgrind counts a `div` as one instruction, so removing the divisions saves
+cycles only, and the runtime's ~950 Ir a request are spread over `ur_service`
+(~260), `nr_pump` (~155), `nr_send` (~150) and `nish_net_read` (~140), with
+another ~200 in libc `malloc`/`free` for a send record allocated per send.
+
+- **Send records.** Keep freed send records on a per-set free list (bounded,
+  so an idle set returns memory) and reuse them; a send never allocates once
+  the list is warm. Under `--threads` the list is per set and a set is used by
+  one thread, so no lock is added; say so in the PR body with the code that
+  shows it.
+- **The service, pump, send and read path.** Profile with callgrind per
+  function, then remove work the request does not need (repeated loads,
+  re-checks the caller already made, walks of empty queues). Every removed
+  check names why it cannot fire.
+- **What is counted.** The stage's figure is total user-space Ir per request
+  of the process attributable to the runtime: its own functions plus the libc
+  calls it makes. Report the runtime-only line and the whole-process line too,
+  and a cycle figure, so the removed divisions show.
+- **Halving is the target, not a promise.** If it is still out of reach after
+  this work, the PR says how far it got, with the per-function table, and the
+  run escalates the remainder; it does not stop at the first head.
+
