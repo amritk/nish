@@ -2176,7 +2176,7 @@ statement prepared once. Text is copied into one reused buffer, with
 | `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
 | the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
 | `notes-small`, `notes-kb`, `notes-overflow` | 20,000, 5,000, 2,000 | Reads 20 consecutive notes from a random id: Nish with one `Cursor.record` call a row, C with `id >= ? ORDER BY id LIMIT 20`. |
-| `notes-small-view`, `notes-kb-view`, `notes-overflow-view` | 20,000, 5,000, 2,000 | Reads the same notes with one `Cursor.withRecord` call a row instead. Nish only. |
+| `notes-small-view`, `notes-kb-view`, `notes-overflow-view` | 20,000, 5,000, 2,000 | Reads the same notes with one `Cursor.withRecord` call a row instead. The C twin, with one read path, runs these as `notes`. |
 | `insert` | 20,000 | Runs `INSERT … RETURNING id, created_at` in autocommit. |
 | `insert-txn` | 100,000 | Makes the same calls inside one transaction, which separates the cost of a call from the cost of its commit. |
 
@@ -2235,7 +2235,8 @@ no such mode, so the Rust side does not run these. The `-view` twins
 (`notesview` in `main.ts`) make one change: `readView` reads the rowid, then
 hands `withRecord`'s lent view to the same header walk, so a row's bytes are
 read in place instead of copied. Each must print its copying twin's row count
-and checksum, and `run.mjs` runs them on the build and its copy only. What the
+and checksum. twin.c has one read path, so the C side of a `-view` row runs
+it as `notes`. What the
 walk costs, where its instructions go and what reading in place saves is in
 [docs/sqlite-record-view.md](../docs/sqlite-record-view.md).
 

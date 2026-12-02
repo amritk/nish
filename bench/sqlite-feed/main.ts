@@ -587,7 +587,7 @@ const fold = (sum: u32, out: Out): u32 => {
 
 export const main = (): number => {
   if (toI32(process.argv.length) !== 4) {
-    console.error("usage: main <before|after|check|widen> <db> <count>")
+    console.error("usage: main <before|after|check|print|widen> <db> <count>")
     return 2
   }
   const mode: string = process.argv[1]

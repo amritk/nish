@@ -109,7 +109,13 @@ const SEED_FLAGS = [
 ]
 const schema = path.join(sqliteBench, "schema.sql")
 const hash = createHash("sha256")
-for (const f of [schema, path.join(sqliteBench, "twin.c"), path.join(sqliteDir, "sqlite3.c")]) {
+// main.ts holds WIDEN_SQL, which makes overflow.db from feed.db.
+for (const f of [
+  schema,
+  path.join(sqliteBench, "twin.c"),
+  path.join(sqliteDir, "sqlite3.c"),
+  path.join(here, "main.ts"),
+]) {
   hash.update(fs.readFileSync(f))
 }
 hash.update([cc, ...SEED_FLAGS].join(" "))
