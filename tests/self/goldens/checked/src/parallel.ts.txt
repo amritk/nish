@@ -1679,6 +1679,13 @@ function scopeSymbol(programs: CheckedProgram[]): string -> @scopeSymbol [export
   local +0:14 program: CheckedProgram (const)
   callee +1:9 isThreadsModule -> @isThreadsModule
   local +2:18 sig: FunctionSig (const)
+function isSizedScope(sig: FunctionSig): boolean -> @isSizedScope [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_str_eq threadsModuleName
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 origin: SourceFile | null (const)
+  callee +6:21 threadsModuleName -> @threadsModuleName
 function isScopeCall(program: CheckedProgram, call: Node, scopeType: i32): boolean -> @isScopeCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq

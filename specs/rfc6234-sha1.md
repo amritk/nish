@@ -30,7 +30,7 @@ dependence on every byte.
 nish/crypto/sha1 exports `sha1`, a one-shot digest of a byte array. RFC 6234
 does not specify SHA-1 (its Section 1 points to RFC 3174), but it carries
 SHA-1's code (Section 8.2.1) and its test results (Section 8.5), which
-this profile cites. RFC 6234 is profiled one module at a time: a vector contract has one module under test, and vector 0.6.0 refuses a row that calls a reference function ("a vector tests nish/crypto/sha512, the module under test, so call one of its functions"). This profile tests nish/crypto/sha1; SHA-256 and SHA-384/SHA-512 are profiled by rfc6234-sha256 and rfc6234-sha512.
+this profile cites. RFC 6234 is profiled one module at a time: a vector contract has one module under test, and vector 0.7.0 refuses a row that calls a reference function ("a vector tests nish/crypto/sha512, the module under test, so call one of its functions"). This profile tests nish/crypto/sha1; SHA-256 and SHA-384/SHA-512 are profiled by rfc6234-sha256 and rfc6234-sha512.
 
 Section 8.5 prints its test inputs as C macros, some of them concatenations
 of string literals, and its results as uppercase hexadecimal split across C
@@ -44,7 +44,7 @@ written here.
 
 Not every Section 8.5 test is held:
 
-- Test 3 hashes "a" a million times. vector 0.6.0 refuses the literal `1000000 × 61`
+- Test 3 hashes "a" a million times. vector 0.7.0 refuses the literal `1000000 × 61`
    ("Call: a repeated run expands to at most 65536 bytes"),
   and an Iterate row feeds each result back into the next call, so it
   cannot state a million-byte input. The row is left out rather than marked

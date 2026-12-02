@@ -7521,7 +7521,7 @@ const hasCountedPanic = (k, explicitSites) =>
   explicitSites.some((site) => site.module === k.module && site.function === k.function)
 /**
  * The counted sites of `--emit-panics` reports, each `{functions}`: those
- * not proven, not allowed and not of kind `call`, `oom` or `unchecked`, keyed
+ * not proven, not allowed (bar `map-seed`) and not of kind `call`, `oom` or `unchecked`, keyed
  * by `module:line:col:kind` so a site several roots reach is one site, in
  * `sites`, or in `obligations` when the report marks it `"obligation": true`.
  */
@@ -7531,7 +7531,10 @@ const stdPanicSites = (reports) => {
   for (const report of reports) {
     for (const fn of report.functions) {
       for (const site of fn.panics) {
-        if (site.proven || site.allowed || ["call", "oom", "unchecked"].includes(site.kind)) {
+        // `map-seed` is allowed but counted: its exit stays (#2594), and the
+        // count is the standard library's share of it.
+        const allowed = site.allowed && site.kind !== "map-seed"
+        if (site.proven || allowed || ["call", "oom", "unchecked"].includes(site.kind)) {
           continue
         }
         const key = `${fn.module}:${site.line}:${site.column}:${site.kind}`
@@ -8172,8 +8175,11 @@ if (dealtHere("downstreamReport")) {
   // A site is open unless it is proven or of a kind that cannot panic: `oom`
   // (a failed allocation) or `unchecked` (a `nish:unsafe` read, which
   // LANGUAGE.md lists as allowed because it cannot panic). `allowed` is not
-  // read, so a `misuse` site is open.
-  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.proven !== true
+  // read, so a `misuse` site is open. `map-seed` (a string-keyed Map's seed
+  // read, which exits only when the OS gives no randomness) is not open here:
+  // no std/ change can prove it away, and the std-panics check already
+  // counts and pins every std/ map-seed site in tests/std-panics.json.
+  const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.kind !== "map-seed" && site.proven !== true
   // Two route-fallback calls in one function share the callee declaration's
   // position, so a call's key carries its callee and route as well.
   const key = (site, kind, fn, callee, via) =>

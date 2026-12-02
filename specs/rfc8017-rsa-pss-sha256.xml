@@ -66,7 +66,7 @@ given, so sLen is the salt's length; <tt>rsaSignPssSha256(key, msg)</tt> signs
 with a 32-octet salt, as TLS 1.3 asks, which it derives itself. Both return
 the k-octet signature, or null.</t>
       <t>Out of scope: RsaSignScratch, the reusable scratch of rsaSignPssSha256Into and rsaSignPssSha256SaltedInto, a class and not a function</t>
-      <t>Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, which vector 0.6.0 refuses in a ts-interface block ("<tt>RsaSignScratch</tt> is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret&lt;u8[]&gt;, u16[], u32[], u64[], each optionally <tt>| null</tt>"), and it answers a boolean where an <tt>/* out CAP */</tt> write returns the end offset</t>
+      <t>Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, which vector 0.7.0 refuses in a ts-interface block ("<tt>RsaSignScratch</tt> is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret&lt;u8[]&gt;, u16[], u32[], u64[], each optionally <tt>| null</tt>"), and it answers a boolean where an <tt>/* out CAP */</tt> write returns the end offset</t>
       <t>Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, for the reasons rsaSignPssSha256Into is</t>
       <t>Out of scope: RSA_SIGN_MIN_BITS, an <tt>i32</tt> constant a vector or property cannot call; P-KEY-2048 holds the smallest modulus accepted</t>
       <t>Out of scope: RSA_SIGN_MAX_BITS, an <tt>i32</tt> constant a vector or property cannot call; P-KEY-4096 holds the largest modulus accepted</t>
@@ -552,7 +552,7 @@ key's d sets. Its signature is KAT-2048-SALTED's.</t>
       <t>RFC 8017 prints no RSASSA-PSS signature, so the vectors of Known Answers
 take their expected values from a command, not from the RFC.</t>
       <t>Verification is not a property here: <tt>rsaVerifyPss</tt> in nish/crypto/rsa
-takes the class RsaPublicKey, which vector 0.6.0 refuses in a ts-interface
+takes the class RsaPublicKey, which vector 0.7.0 refuses in a ts-interface
 block. The properties run RSAVP1 through <tt>rsaSignRaw</tt> instead, under the
 swapped key, and check the encoded message field by field, which is what
 EMSA-PSS-VERIFY (Section 9.1.2) checks.</t>
@@ -783,7 +783,7 @@ n0KnzSTcPAVi8AVIWcQsvinokQnkSTkR7ykmcSYkbmbBt7vgw828lD+u3nrW
 N84OL3uGwtwfQCgAD5tpRWP3UQHueFr77fTscObO840Pp7T29C0vf3MSMGNW
 RYZei0n+jBlU06nHAud15Fe/t0rfBOO64WeLEybmJQIDKW9eW71an2y3xL9g
 gvlweprWoIBfrz3Fznp1/hT4PXtrss/IE1gmtN02H0HpPp/17L/Rlv233/Gx
-H2tJFc0FYQNoYALtSF2m9+awhU5lX1CZW90ts5dPlNzVdnMkQyp72JzhdAUm
+H2tJFc0FYQNoYALtSF2m9+awhU5lX1CZW/0ts5dPlNzVdnMkQyp72JzhdAUm
 vfHBk6ujPNmt+Tcu5xbl4wpjVefDV78F723XWOCHVVitTpOn0hjwn4W5fkIl
 fNI1h7gS//Grc351zq8y/ymK7l840M90BQfENfpf1/B/0mCrlyQZsPq6evIH
 sdGTD2b5D2b0Z5tX0DAAdIZh1mz48OSjn1Qr0PnTOw+rn3z0RIRKV7RukvrJ
@@ -1204,7 +1204,7 @@ lu5GHFdFCGAtbFc06v5wcPBP1YOSy3s8rV6mg4NHP/+0ovarXq5Pzrab6mwl
 /+HxnaOHx8ca3G/P1+mw2qw04Ndp2q7WG47wy7PVq7PqztnmVVpvDrb+eeIV
 J+sqfQO9uk2x+tqfnqdNlderFxXMntWLF/4sHuIZ2/IdBwQAtw4Ofp3WJ/lk
 8tuTlRKOeYkHTIBxvX1dPUvrdFsuSF34+uFm84R44Kw/mtavX25XH+FHAbHR
-sNOp32yqRxv/8Dycnky/TK8Pq1fPTqZn8wwqc6u7Zap1yucb3IKxfLXdHAEH
+sNOp32yqRxv/8Dycnky/TK8Pq1fPTqZn8wwqc6u/Zap1yucb3IKxfLXdHAEH
 aQ31lQ7C6Wp6fqt6jLFmME5w3fr8jPj59UOLp6xX50+fXc5yJkybLTTkJc/q
 weaVf/kSyHhOEDD/anqWpucCUpUg8NOLtNn4pzBnTtIpDLfX5cMOYKDj1TO/
 Pbh7v1Dl6Nd3H937+W+qG8eYCfE13rK36ptl3A2Q+XhHeBDpLbftkx1614AF
@@ -1529,7 +1529,7 @@ xImeONETZz2ei+iGE91wohvOMZGObjjRDSe64UQ3nOiGE91wohvOx9MNp3pf
 yewYktmQzIZkNiSzIZkNyexrktnr+EmIZUMsG2LZEMuGWPaTFcu+pv8IsWyI
 ZUMsG2LZEMuGWDbEsiGWDbFsiGVDLBti2RDLhlg2xLIfIpZtx5iSGIrQUIT+
 aFMSU+hCQxcautDQhYYuNHShoQsNXWjoQkMX+tHpQt9vSiKCisgiI4uMLPLu
-LLI7Ho3qZkPJyCUjl4xcMnLJyCUjl4xcMnLJyCUjl/xocsn2Vvue/wKoDAV/
+LLI7Ho3qZkPJyCUjl4xcMnLJyCUjl4xcMnLJyCUjl/xocsn2Vvue/wLxzuwI
 tVMEAA==
 
 -->

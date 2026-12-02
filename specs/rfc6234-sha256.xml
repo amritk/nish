@@ -40,7 +40,7 @@ described in BCP 14 <xref target="RFC2119"/> <xref target="RFC8174"/> when, and
 appear in all capitals, as shown here.</t>
       <?line -18?>
 
-<t>nish/crypto/sha256 exports <tt>sha256</tt>, a one-shot digest of a byte array. RFC 6234 is profiled one module at a time: a vector contract has one module under test, and vector 0.6.0 refuses a row that calls a reference function ("a vector tests nish/crypto/sha512, the module under test, so call one of its functions"). This profile tests nish/crypto/sha256; SHA-1 and SHA-384/SHA-512 are profiled by rfc6234-sha1 and rfc6234-sha512.</t>
+<t>nish/crypto/sha256 exports <tt>sha256</tt>, a one-shot digest of a byte array. RFC 6234 is profiled one module at a time: a vector contract has one module under test, and vector 0.7.0 refuses a row that calls a reference function ("a vector tests nish/crypto/sha512, the module under test, so call one of its functions"). This profile tests nish/crypto/sha256; SHA-1 and SHA-384/SHA-512 are profiled by rfc6234-sha1 and rfc6234-sha512.</t>
       <t>Section 8.5 prints its test inputs as C macros, some of them concatenations
 of string literals, and its results as uppercase hexadecimal split across C
 string literals, so vector cannot find a result's bytes in the RFC's text
@@ -53,7 +53,7 @@ written here.</t>
       <t>Not every Section 8.5 test is held:</t>
       <ul spacing="normal">
         <li>
-          <t>Test 3 hashes "a" a million times. vector 0.6.0 refuses the literal <tt>1000000 × 61</tt>
+          <t>Test 3 hashes "a" a million times. vector 0.7.0 refuses the literal <tt>1000000 × 61</tt>
  ("Call: a repeated run expands to at most 65536 bytes"),
 and an Iterate row feeds each result back into the next call, so it
 cannot state a million-byte input. The row is left out rather than marked
@@ -265,7 +265,7 @@ j/GCNc+GF3/9T8ulT59+A+falhV9+dK8hFbg4uV6KTd6t2KzumlegeuNIbZb
 KUqWIlYr+GGb12JVYW6FICiuN7SUJUP53VtG5t0JfR8nW8v9oRlgg+8Mtpjd
 GVSY3R+5t1iD+MDQA9vs0bwz/hXSd/UdvLnz3uJ+MPj971b5RlLPCn/3g2E8
 FPzyx21RIure6/f3QAqYShBGUTdRyoEpVAjCf6W46e9TjuDbJhPZE5LWiEdk
-JRJBUJ0zFYh9SoBQOHtpCVcczN0h1kuVUNqhzXSz7/dN5HC2q5A1gsriWmdY
+JRJBUJ0zFYh9SoBQOHtpCVcczN0h1kuVUNqhzXSzH/RN5HC2q5A1gsriWmdY
 Ar+qAZnBk5wl2W6js/Cos9+N5VVf86Nn2SpKHtq6KpRkpVmTiK3cqgMyWCxv
 bX1YOtB7ohjIUnbwkxO6j/mOjVXo77GKb+iAmfWCgwHMR4geksu2RMJUSi1F
 bvlmu8MzoBzSWiRlUbEJa9nwy5rhZqbfCGUBcxXIM99c0SpH4umUwKYssCVK
@@ -333,7 +333,7 @@ gYjM0BHCidLQMtPYscwgCFIRh7Elg8y049AVtp9gI8f2sjC2ncBNZSDc2BNe
 mMRe4iWZ48WJlH4WR64vvTj1IzcTXuSIMJaxk0Wp70W2TGQqhO8nIrSFHaVm
 4llxkkWOg+Q1pYeEd6WbmMJ1sjANIuGYwvK9JBaxdD07DgI3jpLAMiMRBanl
 hJllR7YdRr6f+ViWJpbpC5groixNHTMEkfgRuMMPLJEBsCjN7BD6RE7quan/
-7VximUwmzp5N/hdEGeZqeCQAAA==
+7VximUwmzp5N/hdIxn35eCQAAA==
 
 -->
 

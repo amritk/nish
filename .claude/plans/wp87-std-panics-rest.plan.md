@@ -15,7 +15,7 @@ stages:
         content: Add instruction-count programs to bench/instructions.json (see bench/README.md, Instruction counts, and bench/run.mjs) that call the functions this package changes - temporal date arithmetic, a format and a parse, a base64 encode, a math kernel; baseline them on CI's runner before any site is changed, and take every count from CI's table, never a local run — see WP87 S1
         status: pending
       - id: s1-fix
-        content: Remove or prove every site in std/temporal.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP87 S1
+        content: 'Remove or prove every site in std/temporal.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP87 S1'
         status: pending
       - id: s1-pins
         content: Regenerate the pinned std line numbers, the checked goldens and docs/reference, and add the nish-cmp DECLARED and file exit entries the PR's IR moves need — see WP87 S1
@@ -30,7 +30,7 @@ stages:
     issue: 2163
     todos:
       - id: s2-fix
-        content: Remove or prove every site in std/math.ts, std/base64.ts, std/random.ts, std/regex.ts, std/release.ts, std/sqlite.ts, std/testing.ts, std/text.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP87 S2
+        content: 'Remove or prove every site in std/math.ts, std/base64.ts, std/random.ts, std/regex.ts, std/release.ts, std/sqlite.ts, std/testing.ts, std/text.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP87 S2'
         status: pending
       - id: s2-final
         content: Check tests/std-panics.json lists no module with a to-fix count, and that no kept panic remains, only prover gaps the prover cannot yet reach — see WP87 S2
@@ -40,6 +40,36 @@ stages:
         status: pending
       - id: s2-ratchet
         content: Lower tests/std-panics.json to the new exact per-module counts and lower each instruction count that fell to CI's figure, with the before and after table in the PR body — see WP87 S2
+        status: pending
+  - id: s3-release-temporal
+    title: WP87 S3 — the slice sites left in release and temporal
+    goal: The 6 slice sites in std/release.ts and temporal's slice and panic site are proven, removed or turned into a Result, their counts in tests/std-panics.json fall, and a --deny-panics caller of nish/release or nish/temporal needs no --allow-panics for them.
+    issue: 2309
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node tests/run.js temporal
+    todos:
+      - id: s3-recount
+        content: Recount base64, release, temporal and text against tests/std-panics.json on main and drop the modules already at zero from the stage — see WP87 S3
+        status: pending
+      - id: s3-release
+        content: Prove or remove the 6 slice sites in std/release.ts — see WP87 S3
+        status: pending
+      - id: s3-temporal
+        content: Prove temporalText's String.fromBytes slice and clear temporal's panic site in std/temporal.ts — see WP87 S3
+        status: pending
+  - id: s4-sqlite-crossings
+    title: WP87 S4 — the ffi-nul and overflow sites at std/sqlite.ts's adapter crossings
+    goal: The 7 ffi-nul and 7 overflow sites in std/sqlite.ts are proven, removed or answered as a code, its count in tests/std-panics.json falls, and a --deny-panics caller of nish/sqlite needs no --allow-panics for this module.
+    issue: 2310
+    verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js link && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/nish-cmp.js && node tests/run.js sqlite && node tests/run.js c-symbols && node tests/run.js budget
+    todos:
+      - id: s4-nul
+        content: Discharge the 7 ffi-nul sites in std/sqlite.ts, through the prover work of issue 2298 or a length-taking adapter call — see WP87 S4
+        status: pending
+      - id: s4-overflow
+        content: Prove or answer as SQLITE codes the 7 overflow sites in std/sqlite.ts — see WP87 S4
+        status: pending
+      - id: s4-runtime
+        content: Keep any runtime/sqlite/nish-sqlite.c change inside its .text budget, c-symbols and docs/security/sqlite.md — see WP87 S4
         status: pending
 ---
 
@@ -84,3 +114,21 @@ The remaining modules are cleared, so every module in tests/std-panics.json read
 Sites as of 071ed014 (131): math 48, base64 25, random 5, regex 2, release 20, sqlite 22, testing 6, text 3. Kinds: overflow 67, index 23, slice 13, panic 8, ffi-nul 7, ffi-null 6, divide 4, array-length 3.
 
 Waits for WP96 S1 (#2500) for the caller contract sites of `Rng.nextInt`, `toFixed`.
+
+## WP87 S3 — the slice sites left in release and temporal
+
+Issue #2309. WP87 closed with non-explicit panic sites left. The owner decided on #2304 that this issue owns them, not a new WP87 stage. `tests/std-panics.json` on main (2026-12-02) counts:
+
+| module | sites |
+| --- | --- |
+| [`std/release.ts`](../../std/release.ts) | slice 6 |
+| [`std/temporal.ts`](../../std/temporal.ts) | slice 1 (`temporalText`'s `String.fromBytes` slice), panic 1 |
+| `std/base64.ts`, `std/text.ts` | none left on main; recount before starting |
+
+Each site is proven by a guard the bounds walk reads, removed, or (for a prover gap) left counted until the prover catches up. None goes on the `kept` list. The panic follows the package's panic order: a compile error where the compiler can know, else a `Result`. Lower the counts and drop any opt-out the change leaves stale.
+
+## WP87 S4 — the ffi-nul and overflow sites at std/sqlite.ts's adapter crossings
+
+Issue #2310. [`std/sqlite.ts`](../../std/sqlite.ts) holds `ffi-nul` 7 and `overflow` 7: the string and count crossings into [`runtime/sqlite/nish-sqlite.c`](../../runtime/sqlite/nish-sqlite.c). #2298 (still open) would let the prover show a non-literal string is NUL-free at an ffi call, which discharges the `ffi-nul` sites without changing the adapter. Where it has not landed, pass a length with the bytes instead.
+
+Each site is proven, removed, or answered as an `SQLITE_*` code; none goes on `kept`. A change to `nish-sqlite.c` runs the check "sqlite/nish-sqlite.c less sqlite3.c: .text* at -Oz fits the … byte budget", `node tests/run.js c-symbols`, and updates [`docs/security/sqlite.md`](../../docs/security/sqlite.md) and its row in [`docs/wp7-runtime.md`](../../docs/wp7-runtime.md).

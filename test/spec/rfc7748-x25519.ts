@@ -35,21 +35,24 @@ const hexOrNull = (bytes: u8[] | null): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -57,12 +60,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -101,7 +105,9 @@ const sliceBytes = (b: u8[], from: i32, to: i32): u8[] => {
   }
   const out: u8[] = [];
   for (let i: i32 = lo; i < hi; i += 1) {
-    out.push(b[i]);
+    if (i >= 0 && i < b.length) {
+      out.push(b[i]);
+    }
   }
   return out;
 };
@@ -118,14 +124,18 @@ const fillBytes = (v: i32, n: i32): u8[] => {
 /** A copy of `b` with bit `bit` (mod 8 * length) inverted. */
 const flipBit = (b: u8[], bit: i32): u8[] => {
   const out: u8[] = sliceBytes(b, 0, toI32(b.length));
-  const bits: i32 = toI32(b.length) * 8;
-  if (bits === 0) {
+  const n: i32 = toI32(b.length);
+  if (n <= 0 || n > 268435455) {
     return out;
   }
-  const at: i32 = ((bit % bits) + bits) % bits;
+  const bits: i32 = n * 8;
+  const r: i32 = bit % bits;
+  const at: i32 = r < 0 ? r + bits : r;
   const byte: i32 = at >> 3;
   const mask: i32 = 1 << (at & 7);
-  out[byte] = toU8(toI32(out[byte]) ^ mask);
+  if (byte >= 0 && byte < out.length) {
+    out[byte] = toU8(toI32(out[byte]) ^ mask);
+  }
   return out;
 };
 
@@ -143,11 +153,11 @@ const bitwiseBytes = (a: u8[], b: u8[], k: i32): u8[] => {
   const out: u8[] = [];
   for (let i: i32 = 0; i < n; i += 1) {
     let x: i32 = 0;
-    if (i < na) {
+    if (i < na && i < a.length) {
       x = toI32(a[i]);
     }
     let y: i32 = 0;
-    if (i < nb) {
+    if (i < nb && i < b.length) {
       y = toI32(b[i]);
     }
     let z: i32 = x ^ y;
@@ -273,7 +283,7 @@ const clause_5_2_ITER_1 = (t: Suite): boolean => t.eqStr("[5.2-ITER-1] RFC 7748 
 const clause_5_2_ITER_1000 = (t: Suite): boolean => {
   let it_a0: u8[] = unhex("0900000000000000000000000000000000000000000000000000000000000000");
   let it_a1: u8[] = unhex("0900000000000000000000000000000000000000000000000000000000000000");
-  for (let it_i: i64 = 1; it_i < toI64(1000); it_i += 1) {
+  for (let it_i: i64 = 1; it_i < 1000; it_i += 1) {
     const it_s = plain_x25519(it_a0, it_a1);
     if (it_s === null) {
       return t.fail("[5.2-ITER-1000] RFC 7748 5.2: 1,000 iterations from k = u = 9 (R-ITER)", `step ${it_i} of 1000: x25519 returned null`);
@@ -435,9 +445,11 @@ const clause_P_SIZES = (t: Suite): boolean => {
     "211a34bb165664c51c5fe65a6a",
     "22f05344037a8ae5522e5a22d75bc1c47eee3b8b4e",
   ];
-  for (let i: i32 = 0; i < 39; i += 1) {
-    const v_k: u8[] = unhex(table_k[i]);
-    const v_u: u8[] = unhex(table_u[i]);
+  for (let i: i32 = 0; i < 39 && i < table_k.length && i < table_u.length; i += 1) {
+    const r_k: string = table_k[i];
+    const r_u: string = table_u[i];
+    const v_k: u8[] = unhex(r_k);
+    const v_u: u8[] = unhex(r_u);
     const holds: boolean = (((toI32(v_k.length) === 32) && (toI32(v_u.length) === 32)) === !isNullBytes(plain_x25519(v_k, v_u)));
     if (!holds) {
       return t.fail("[P-SIZES] X25519 answers exactly when the scalar and the u-coordinate are both 32 bytes (R-FUNC, R-SIZE)", `sample ${i + 1} of 39 (len(k) = ${toI32(v_k.length)}, len(u) = ${toI32(v_u.length)}): the assertion is false`);
@@ -517,9 +529,11 @@ const clause_P_OUT_32 = (t: Suite): boolean => {
     "d259e52612ecee7c33dadc6e9f84d1627dc9780e6bf6a261c970f059a3a66d9c",
     "eab147d5e0cd8de69f0d49198bcfaa90f370536fc506b46ddd9e68b44d035b82",
   ];
-  for (let i: i32 = 0; i < 27; i += 1) {
-    const v_k: u8[] = unhex(table_k[i]);
-    const v_u: u8[] = unhex(table_u[i]);
+  for (let i: i32 = 0; i < 27 && i < table_k.length && i < table_u.length; i += 1) {
+    const r_k: string = table_k[i];
+    const r_u: string = table_u[i];
+    const v_k: u8[] = unhex(r_k);
+    const v_u: u8[] = unhex(r_u);
     const u: Unwrap = new Unwrap();
     const holds: boolean = (toI32(u.get(plain_x25519(v_k, v_u)).length) === 32);
     if (u.sawNull || !holds) {
@@ -599,9 +613,11 @@ const clause_P_MASK = (t: Suite): boolean => {
     "d3f46337469dbfb637029d19bb79f00fe48d58d0e7eb6b0fe8b70a7b987fa1d6",
     "cff5f65b4de5d9c1b3dbb651e23a9621b0c1ca1f024ce660e7a4a622709b383c",
   ];
-  for (let i: i32 = 0; i < 27; i += 1) {
-    const v_k: u8[] = unhex(table_k[i]);
-    const v_u: u8[] = unhex(table_u[i]);
+  for (let i: i32 = 0; i < 27 && i < table_k.length && i < table_u.length; i += 1) {
+    const r_k: string = table_k[i];
+    const r_u: string = table_u[i];
+    const v_k: u8[] = unhex(r_k);
+    const v_u: u8[] = unhex(r_u);
     const holds: boolean = bytesEq(plain_x25519(v_k, v_u), plain_x25519(v_k, flipBit(v_u, 255)));
     if (!holds) {
       return t.fail("[P-MASK] the most significant bit of the final byte of u does not change the result (R-MASK)", `sample ${i + 1} of 27 (len(k) = ${toI32(v_k.length)}, len(u) = ${toI32(v_u.length)}): the assertion is false`);
@@ -651,9 +667,11 @@ const clause_P_NONCANON = (t: Suite): boolean => {
     "bea1ca86031da89d0911506a1b5dc0f420b874a456d645c49bc8f27eedf9c18d",
   ];
   const table_d: i32[] = [1, 7, 0, 1, 17, 18, 9, 16, 15, 3, 0, 6, 13, 10, 11, 13, 18, 17, 18, 1, 1, 14, 17, 13, 6, 17, 2, 16, 16, 14];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_k: u8[] = unhex(table_k[i]);
-    const v_d: i32 = table_d[i];
+  for (let i: i32 = 0; i < 30 && i < table_k.length && i < table_d.length; i += 1) {
+    const r_k: string = table_k[i];
+    const r_d: i32 = table_d[i];
+    const v_k: u8[] = unhex(r_k);
+    const v_d: i32 = r_d;
     const v_p: u8[] = concatBytes(concatBytes(fillBytes(wrappingAdd(237, v_d), 1), fillBytes(255, 30)), unhex("7f"));
     const holds: boolean = bytesEq(plain_x25519(v_k, v_p), plain_x25519(v_k, concatBytes(fillBytes(v_d, 1), fillBytes(0, 31))));
     if (!holds) {
@@ -708,9 +726,11 @@ const clause_P_NONCANON_MASKED = (t: Suite): boolean => {
     "a792a3b6258a318821a4503f4af08ebd29ca0d4dfacb24198e1f0d00dc1e2273",
   ];
   const table_d: i32[] = [7, 4, 0, 1, 17, 18, 9, 2, 10, 10, 9, 6, 8, 2, 0, 17, 7, 18, 3, 18, 8, 11, 16, 2, 15, 3, 17, 10, 10, 11];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_k: u8[] = unhex(table_k[i]);
-    const v_d: i32 = table_d[i];
+  for (let i: i32 = 0; i < 30 && i < table_k.length && i < table_d.length; i += 1) {
+    const r_k: string = table_k[i];
+    const r_d: i32 = table_d[i];
+    const v_k: u8[] = unhex(r_k);
+    const v_d: i32 = r_d;
     const v_p: u8[] = concatBytes(fillBytes(wrappingAdd(237, v_d), 1), fillBytes(255, 31));
     const holds: boolean = bytesEq(plain_x25519(v_k, v_p), plain_x25519(v_k, concatBytes(fillBytes(v_d, 1), fillBytes(0, 31))));
     if (!holds) {
@@ -788,9 +808,11 @@ const clause_P_CLAMP = (t: Suite): boolean => {
     "7648df4e299a3a03b73279feed6c826c6cd11bb4184ee9c0f79a06bc83d3a78a",
     "e35699a8c7bdfa13aa609bd6ffdfad6982f6eeb7d9fcc6559afef12dd22d6bf6",
   ];
-  for (let i: i32 = 0; i < 27; i += 1) {
-    const v_k: u8[] = unhex(table_k[i]);
-    const v_u: u8[] = unhex(table_u[i]);
+  for (let i: i32 = 0; i < 27 && i < table_k.length && i < table_u.length; i += 1) {
+    const r_k: string = table_k[i];
+    const r_u: string = table_u[i];
+    const v_k: u8[] = unhex(r_k);
+    const v_u: u8[] = unhex(r_u);
     const v_keep: u8[] = concatBytes(concatBytes(unhex("f8"), fillBytes(255, 30)), unhex("3f"));
     const v_set: u8[] = concatBytes(fillBytes(0, 31), unhex("40"));
     const holds: boolean = bytesEq(plain_x25519(v_k, v_u), plain_x25519(bitwiseBytes(bitwiseBytes(v_k, v_keep, 1), v_set, 2), v_u));
@@ -866,9 +888,11 @@ const clause_P_OUT_MSB = (t: Suite): boolean => {
     "e842e4b15914721cc4d8dc2727051ae8ee08e5977dd405f664bce412d6b6c7b7",
     "9dd65fb5b19c75deb8295742399365dc5c6220058e63f58fdee04e882a0359d7",
   ];
-  for (let i: i32 = 0; i < 27; i += 1) {
-    const v_k: u8[] = unhex(table_k[i]);
-    const v_u: u8[] = unhex(table_u[i]);
+  for (let i: i32 = 0; i < 27 && i < table_k.length && i < table_u.length; i += 1) {
+    const r_k: string = table_k[i];
+    const r_u: string = table_u[i];
+    const v_k: u8[] = unhex(r_k);
+    const v_u: u8[] = unhex(r_u);
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(bitwiseBytes(sliceBytes(u.get(plain_x25519(v_k, v_u)), 31, 32), unhex("80"), 1), unhex("00"));
     if (u.sawNull || !holds) {
@@ -919,8 +943,9 @@ const clause_P_BASE = (t: Suite): boolean => {
     "dc29d4c7b9b313c2f62b506de24cf0ba451687d96a65d9ccb22e00620925bb81",
     "a6b6acd19a57deab7131f0cd47ba9272a65d8695298cd1131de18dba6cab9e85",
   ];
-  for (let i: i32 = 0; i < 26; i += 1) {
-    const v_k: u8[] = unhex(table_k[i]);
+  for (let i: i32 = 0; i < 26 && i < table_k.length; i += 1) {
+    const r_k: string = table_k[i];
+    const v_k: u8[] = unhex(r_k);
     const holds: boolean = bytesEq(plain_x25519Base(v_k), plain_x25519(v_k, concatBytes(unhex("09"), fillBytes(0, 31))));
     if (!holds) {
       return t.fail("[P-BASE] x25519Base(a) is X25519(a, 9), with 9 a byte of value 9 followed by 31 zero bytes (R-BASE)", `sample ${i + 1} of 26 (len(k) = ${toI32(v_k.length)}): the assertion is false`);
@@ -995,9 +1020,11 @@ const clause_P_DH = (t: Suite): boolean => {
     "29940c0c6b3f0c202275c7309755925e5c0aa3c534eda47a3cf97804054fbf6f",
     "50a2f20e0ac5853e1c1dde4cc880d0da7588d11631a95ceaabcd3661b4adfaeb",
   ];
-  for (let i: i32 = 0; i < 27; i += 1) {
-    const v_a: u8[] = unhex(table_a[i]);
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 27 && i < table_a.length && i < table_b.length; i += 1) {
+    const r_a: string = table_a[i];
+    const r_b: string = table_b[i];
+    const v_a: u8[] = unhex(r_a);
+    const v_b: u8[] = unhex(r_b);
     const u: Unwrap = new Unwrap();
     const holds: boolean = bytesEq(plain_x25519(v_a, u.get(plain_x25519Base(v_b))), plain_x25519(v_b, u.get(plain_x25519Base(v_a))));
     if (u.sawNull || !holds) {
@@ -1033,7 +1060,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_BASE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_DH(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };
