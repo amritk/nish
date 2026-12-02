@@ -428,7 +428,7 @@ export const main = (): i32 => {
   it hands the view to, may index it, read its `length`, loop over it and
   copy bytes out with `slice` or `String.fromBytes`, but not keep it: binding
   it to another name, storing it, returning it or capturing it in an arrow is
-  error NL2831. `fn` is an arrow written at the call or a top-level function
+  error NL2842. `fn` is an arrow written at the call or a top-level function
   named there, as above; a function that takes its own reader and passes it
   on to `withRecord` is refused at that call, since the check cannot see what
   the reader will be. It answers what `record` does with no row, a closed

@@ -677,7 +677,7 @@ const withRecordInstance = (ctx: CheckContext, call: Node): Instantiation | null
   return template !== null && isWithRecordTemplate(template) ? instance : null
 }
 
-/** NL2831, for the view a reader is lent, which `what` names. */
+/** NL2842, for the view a reader is lent, which `what` names. */
 const recordViewMessage = (what: string): string =>
   `The record view ${what} is lent only while the reader runs: \`withRecord\` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its \`length\`, loops over it, calls a method that reads it, copies it (\`slice\`, \`String.fromBytes\`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is \`async\`; copy the bytes it needs with \`slice\`, or use \`Cursor.record\``
 

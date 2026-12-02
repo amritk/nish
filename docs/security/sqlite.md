@@ -384,7 +384,7 @@ with the check that fails without it:
 | A nested `withRecord` is `SQLITE_MISUSE`, so the thread's one window is never lent twice | the hidden tables (`cursor_of` answers NULL) | the same check ("every other call answers MISUSE", bit 4) |
 | After `fn` the tables come back and the cursor reads again | `nishsqlite_cursor_give_back` | the same check ("after it the cursor reads again", "the database answers after the call") |
 | The same lend, MISUSE answers and give-back in a `--threads` build (`SQLITE_THREADSAFE=2`) | the `NISH_TLS` build of `nishsqlite_cursor_lend` and `nishsqlite_cursor_give_back` | "link/std_sqlite_with_record_threads: exits with 0 and stdout matches expected.out" (one thread: it shows the build lends and answers the same, not the two thread properties under Untested) |
-| `fn`, and every function or method it lends the view on to, never binds, returns, stores or captures the view or passes it to a parameter that does (NL2831); `fn` is an arrow written at the call or a bound top-level function, and any other reader is refused at the call | `checkWithRecordReader`, `lentViewStays`, `lentQueueStays` (`src/module-storage.ts`) | "link/reject_with_record_view: --json reports every diagnostic in expected.json, and no other": one diagnostic each for a bound, a returned, a stored and a captured view, one each for a function and a method it is passed to that stores it, and one for a top-level function named as the reader that returns it (`same`); `reads`, which lends it to a function and a method that only read it, and `readsNamed`, which names one that only reads it, are accepted. "link/reject_with_record_forward: --json reports every diagnostic in expected.json, and no other": a reader forwarded as a parameter (`peek`'s `fn`) is refused at the call |
+| `fn`, and every function or method it lends the view on to, never binds, returns, stores or captures the view or passes it to a parameter that does (NL2842); `fn` is an arrow written at the call or a bound top-level function, and any other reader is refused at the call | `checkWithRecordReader`, `lentViewStays`, `lentQueueStays` (`src/module-storage.ts`) | "link/reject_with_record_view: --json reports every diagnostic in expected.json, and no other": one diagnostic each for a bound, a returned, a stored and a captured view, one each for a function and a method it is passed to that stores it, and one for a top-level function named as the reader that returns it (`same`); `reads`, which lends it to a function and a method that only read it, and `readsNamed`, which names one that only reads it, are accepted. "link/reject_with_record_forward: --json reports every diagnostic in expected.json, and no other": a reader forwarded as a parameter (`peek`'s `fn`) is refused at the call |
 
 Untested:
 
@@ -392,7 +392,7 @@ Untested:
   record, as for `record` above: each needs a corrupt file or a moved row
   the suite has no harness for.
 - The emptying of the view on return (`len`, `cap` and `data` cleared in
-  `nishsqlite_cursor_give_back`): NL2831 refuses every program that could
+  `nishsqlite_cursor_give_back`): NL2842 refuses every program that could
   keep the view, so no test can observe it; it is a second line under the
   checker.
 - The `async` refusal in `lentViewStays`: an `async` reader is refused first

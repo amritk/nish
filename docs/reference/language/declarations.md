@@ -2443,7 +2443,7 @@ export const main = (): i32 => {
   capturing it in a nested arrow, passing it to a parameter that does any of
   these, or lending it to an `async` function is
   `` The record view `record` is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record` ``
-  (NL2831, `tests/link/reject_with_record_view`; the reader that only reads
+  (NL2842, `tests/link/reject_with_record_view`; the reader that only reads
 is `tests/link/std_sqlite_with_record`). The check keys on the callee being
   `withRecord`, not on the reader's name or shape, and a call through an
   interface is refused, since the method it reaches is not known. The reader

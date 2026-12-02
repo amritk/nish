@@ -1432,6 +1432,7 @@ still costs something against C and Rust, are in
 | `r.orReturn()` | `T` when ok; otherwise `return Err(r.error)` from the enclosing function — Rust's `?` | `res_propagate`, `res_by_value_propagate`; `reject_result_propagate_plain`, `reject_result_propagate_error_type` |
 | `r.unwrapOr(d)` | `T` when ok, `d` otherwise | `res_unwrap` |
 | `r.expect(message)` | `T` when ok; otherwise `message` on stderr and exit 1, the same ending `panic` has | `res_unwrap`, `res_void` |
+| `r.context(code, message)`, `r.context(message)` | the same `Result` when ok; otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
 
 There is deliberately no `unwrap()`: `expect(message)` says the same thing and
 insists on a reason. There is no `map` / `andThen` / `orElse` either — they
@@ -1520,8 +1521,109 @@ function that itself returns a `Result` whose error arm accepts `E`
 returns Result<i32, string> ``). A function that propagates a callee's failure
 therefore has to admit it in its own signature. There is no implicit error
 conversion — Rust's `From<E>` needs a trait and Nish has none — so a
-mismatch is named rather than papered over; convert it by hand with
-`if (r.isErr()) { return Err(...); }`.
+mismatch is named rather than papered over; convert it with
+`r.context(code, message)`, which keeps the original as the new error's
+`cause`, or by hand with `if (r.isErr()) { return Err(...); }`.
+
+### The Error base and Failure
+
+`Error` is a built-in interface, TypeScript's own, and its three fields are
+the prefix every error class starts with (WP67;
+[wp67-error-causes.md](wp67-error-causes.md)):
+
+```ts
+interface Error {
+  readonly name: string;
+  readonly message: string;
+  readonly cause: Error | null;
+}
+```
+
+- **A class becomes an error by `implements Error`.** It declares `name`,
+  `message` and `cause` as its first three fields, in that order, then its own
+  ([`implements` is a prefix](#interfaces-and-object-literals)), so it widens to `Error` with
+  no copy, and a walk of a chain of causes reads only the prefix whatever class
+  each link is (`tests/cases/error_base_implements`, `error_base_widen`). A
+  class whose fields start in another order is refused: `` Class `DbError` does
+  not implement `Error`: field 1 is `name: string` in `Error` but `message:
+  string` in `DbError` `` (`tests/link/error_prefix_order`).
+- **Each field is `readonly` through `Error`**, so writing through an `Error`
+  cannot change an implementer's `name`: `` Cannot assign to readonly field
+  `name` of `Error` `` (`tests/cases/error_base_readonly`). An implementer may
+  keep its own `message` writable.
+- **`new Error(message)` and `new Error(message, { cause })`** build an
+  `Error` named `"Error"`; `cause` is an error type, and a string or string enum
+  cause becomes a `new Error` link whose message is its text
+  (`error_base_new`, `error_base_new_cause`, `error_base_cause_string`). Any
+  other argument list is refused: `` `new Error` takes a message and,
+  optionally, `{ cause }` `` (`tests/link/error_new_args`).
+- **An error is built by `new`**, never by an object literal or spread: `` `Error`
+  is an error type, and an error is built by `new`, by `new Error(message)` or
+  by a `Failure` factory, never by an object literal or spread ``
+  (`tests/link/error_literal`). Under Node a literal is a plain object, not an
+  `Error`.
+
+**The error-type rule.** An *error type* is `Error`, a class that implements
+it, or `Failure<C>`. Where WP67's builtins take an error (the cause of
+`new Error`, `Failure.from`, `r.context`), a `string` or a string-enum error is
+accepted too and becomes a `new Error` link whose message is its text. Any
+other type is refused: `` The cause `i32` is not an error type: an error is a
+`string`, a string enum, `Error` or a class that `implements Error` ``
+(`tests/link/failure_not_error_type`). The `E` of a plain `Result<T, E>` is
+not restricted: the rule applies where a cause is kept.
+
+**A union of error classes is refused.** `Result<T, NotFound | Denied>`, where
+both implement `Error`, is `` `NotFound` cannot be a union variant: its first
+field must be its tag `` (NL2523, `tests/link/error_union`): an implementer's
+first field is `name`, not an enum tag. The route is one class with a kind
+enum field after the prefix, or a `Failure<C>` whose code enum is the kind.
+
+**`Failure<C>`** is the built-in error class for applications. It implements
+`Error` and adds a code `C`, a string enum (or `string`), and where the
+failure came from:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | `"Failure"` |
+| `message`, `cause` | the `Error` prefix |
+| `code` | the failure's code, a member of `C` |
+| `public` | whether `code` and `message` may be shown to a caller outside the program; `false` unless built by `Failure.public` or `wrapPublic` |
+| `location` | the call site of the factory, `wrap` or `context` that built it, `file:line:col`; a constant string. The path is the one a runtime panic message names: a `std/` module by its name, any other relative to the directory of the `package.json` nearest above the entry, or the entry's own directory where there is none |
+| `context` | keys and values carried beside the message (`FailureField[]`); empty when built |
+| `timed`, `time` | whether `time` holds a time, and the time in Unix milliseconds; `false` and `0` when built |
+
+Every field is `readonly`: a change is a new head
+(`` Cannot assign to readonly field `message` of `Failure<AppCode>` outside its
+constructor ``, `tests/cases/failure_core_readonly`). The bare name `Failure`
+is `Failure<FailureCode>`, whose one member is `FailureCode.Internal =
+"INTERNAL"`. A code of any other type is refused: `` A `Failure`'s code is a
+string enum member or a `string`, not `i32` `` (`tests/link/failure_code`).
+
+| Spelling | Builds | Test |
+| --- | --- | --- |
+| `Failure.internal(code, message)` | a `Failure` with no cause, `public` false | `failure_core_internal` |
+| `Failure.public(code, message)` | the same, `public` true | `failure_core_public` |
+| `Failure.from(e, code, message)` | a `Failure` whose cause is `e`, an error type, a `string` or a string enum | `failure_core_from_class`, `failure_core_from_failure`, `failure_core_from_string`, `failure_core_from_enum` |
+| `e.wrap(code, message)`, `e.wrapPublic(code, message)` | a `Failure` whose cause is `e`; `wrapPublic`'s is `public` | `failure_core_wrap` |
+| `r.context(code, message)` | on a `Result`, the same wrap of its error ([the surface](#the-surface)) | `res_context_*` |
+
+Inside a generic, `e.wrap` and `e.wrapPublic` need a receiver whose type is
+an error type, a `string`, a string enum or a `Failure`: on a bare or
+`Error`-constrained type parameter they are refused (`` Unknown method `wrap`
+on interface `Error`, the constraint of `E` `` for `<E extends Error>`), and `Failure.from(e, code,
+message)` is the spelling that takes one.
+
+`new Failure(...)` is refused in favour of the factories, which record the
+call site (`tests/link/failure_new`), and each factory takes exactly a code
+and a message (`` `Failure.internal` takes a code and a message ``,
+`tests/link/failure_arity`). The `location` costs a pointer: the checker
+passes the call site as a constant (`failure_core_location`).
+
+A program does not import any of this. Naming `Error`, `Failure`,
+`FailureCode` or `FailureField`, or calling one of the spellings above, loads
+the bodies from an internal standard module, `std/failure.ts`, which is
+compiled into each module that uses it; a program that names none of them
+loads nothing.
 
 ### It is still TypeScript
 
@@ -4073,7 +4175,7 @@ export const main = (): i32 => {
   capturing it in a nested arrow, passing it to a parameter that does any of
   these, or lending it to an `async` function is
   `` The record view `record` is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record` ``
-  (NL2831, `tests/link/reject_with_record_view`; the reader that only reads
+  (NL2842, `tests/link/reject_with_record_view`; the reader that only reads
 is `tests/link/std_sqlite_with_record`). The check keys on the callee being
   `withRecord`, not on the reader's name or shape, and a call through an
   interface is refused, since the method it reaches is not known. The reader
@@ -18349,7 +18451,7 @@ messages are exact for the cases cited; other entries quote the checker
   `reject_fnarg_nested`)
 - **a `Cursor.withRecord` view that leaves its reader**:
   `` The record view `record` is lent only while the reader runs: ... ``
-  (NL2831, `tests/link/reject_with_record_view`)
+  (NL2842, `tests/link/reject_with_record_view`)
 - **a function reference to a function it cannot hold, or used other than
   called, compared, stored or passed**: NL2725, NL2726, NL2727, NL2728,
   NL2729, NL2730, NL2732, NL2733, NL2734, NL2735, NL2736, NL2737, NL2739,

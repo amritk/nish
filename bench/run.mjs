@@ -795,6 +795,10 @@ const STD_COUNTED = [
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
+    name: "std-failure",
+    what: "Failure, new Error, wrap and r.context over string, enum and Failure errors, each chain walked",
+  },
+  {
     name: "temporal-tzif",
     what: "tzifParse of three zic builds of two zones and an edited file, and each zone's offsets, transitions and candidates",
   },

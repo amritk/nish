@@ -8577,6 +8577,39 @@ if (dealtHere("emitTs")) {
     }
   }
 
+  // WP67 S1: the `nish/failure` module a program's errors are written with
+  // extends the platform's `Error` (`failureClassRow` in
+  // src/emit-ts-failure.ts), so a `Failure` is an `instanceof Error`, carries
+  // a native stack, and its chain is the native `cause` a tool reads; a text
+  // cause a generic instance hands over becomes a `PlainError` link.
+  const failureModule = path.join(work, "records", "failure-uncalled", "nish", "failure.ts")
+  const native = spawnSync(
+    "node",
+    [
+      ...emitTsNodeFlags,
+      "--input-type=module",
+      "-e",
+      `const f = await import(${JSON.stringify(failureModule)});
+const inner = f.newError("inner", null);
+const head = f.failureWrap(inner, f.FailureCode.Internal, "head", false, "here");
+const text = f.newError("outer", "a text");
+console.log([
+  inner instanceof globalThis.Error,
+  head instanceof globalThis.Error,
+  typeof head.stack === "string" && head.stack.includes("head"),
+  head.cause === inner,
+  globalThis.Error.prototype.toString.call(head) === "Failure: head",
+  text.cause instanceof globalThis.Error && text.cause.message === "a text" && text.cause.cause === null,
+].join(" "));`,
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "emit-ts: nish/failure's Error and Failure extend the platform's Error with its native cause",
+    native.status === 0 && native.stdout === "true true true true true true\n",
+    shown(native)
+  )
+
   // The CRLF fixture is only a CRLF case while its line ends survive checkout;
   // a checkout that turned them into LF would leave the group passing on LF.
   check(
@@ -31426,6 +31459,33 @@ if (dealtHere("releaseChecks")) {
       [
         "ffi_buffer_counted_by_panic.ts",
         "`CountedBy` is declared by the program's own `.d.ts` (checked below with one)",
+      ],
+      [
+        "failure_core_readonly.ts",
+        // WP67 S1: the negative pins that an error's `message` is readonly
+        // (its `.err`); tsc refuses the assignment too, with TS2540.
+        "a negative: assigning an error's readonly `message`, refused by tsc as by nish (TS2540)",
+      ],
+      [
+        "failure_core_wrap.ts",
+        // WP67 S1 (Decided Q1): `e.wrap(...)` on any error value is nish's
+        // spelling; runtime/nish.d.ts can declare `wrap` only on `Failure`, and
+        // `Failure.from` is the spelling both accept (failure_core_from_class).
+        "`wrap` on a non-`Failure` error is nish-only; `Failure.from` is the portable spelling (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_core_generic_wrap.ts",
+        // WP67 S1: the same divergence as failure_core_wrap, inside a generic
+        // function (`why.wrap(code, ...)` on a `string`), so each instance's
+        // code is checked; tsc knows `wrap` and `wrapPublic` only on `Failure`.
+        "`wrap`/`wrapPublic` on a `string` in a generic is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_core_generic_from.ts",
+        // WP67 S1: nish refuses a union bound (`<E extends Error | string>`),
+        // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
+        // `Error | string` and refuses a bare `E` (TS2345).
+        "`Failure.from` of an unconstrained `E`: nish checks each instantiation, tsc wants the `Error | string` bound nish refuses",
       ],
     ])
     // The cases whose clauses fall through on purpose, checked in a project

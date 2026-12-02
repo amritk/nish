@@ -156,7 +156,7 @@ class RowRecord {                     // a record `record` copied, decoded
   every other SQLite call on the thread, on any connection, answers
   `MISUSE` (`rowid` 0): nothing can move the page under the view. On return
   the view is emptied (length 0, no data) before the tables come back. The
-  checker keeps the view in `fn` (NL2831,
+  checker keeps the view in `fn` (NL2842,
   [docs/LANGUAGE.md](LANGUAGE.md#function-parameters)): `fn` reads it by
   index, `length`, `for of`, the read-only methods and `slice` or
   `String.fromBytes`, which copy, and may lend it on to a function that does

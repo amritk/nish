@@ -51,6 +51,17 @@ import {
   refuseParameterMember,
 } from "./generics"
 import { assignInto, checkExpression, linkedParent, templateFix } from "./expressions"
+import {
+  checkNewError,
+  checkWrapCall,
+  ERROR_OBJECT,
+  errorKind,
+  errorLiteralMessage,
+  isNewError,
+  isNewFailure,
+  isWrapCall,
+  newFailureMessage,
+} from "./failure"
 import { recordUpdateFusion } from "./fusion"
 import { FLAG_OPTIONAL, isGatheredRest, Node, NodeKind } from "./nodes"
 import { fitArguments } from "./declarations"
@@ -413,6 +424,9 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     ctx.errorAtProperty(access, unionMemberMessage(ctx, receiverExpr, receiver, access.text))
     return T_ERROR
   }
+  if (isWrapCall(ctx, expr, receiver)) {
+    return checkWrapCall(ctx, expr, scope) // WP67: `e.wrap(code, message)`
+  }
   if (receiver === T_STRING) {
     return checkStringMethod(ctx, expr, access, args, scope)
   }
@@ -752,6 +766,12 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   }
   const name = temporal !== "" ? temporal : callee.text
   const args = expr.children[2]
+  if (isNewError(ctx, expr)) {
+    return checkNewError(ctx, expr, scope) // WP67
+  }
+  if (isNewFailure(ctx, expr, scope)) {
+    return ctx.errorType(callee, newFailureMessage())
+  }
   const arrayType = checkNewArray(ctx, expr, name, scope)
   if (arrayType !== -1) {
     return arrayType
@@ -1144,6 +1164,11 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
       expr,
       `\`declare class ${info.name}\` is built with \`new ${info.name}()\`, which zero-fills it: an object literal cannot lay out a C struct`
     )
+  }
+  // WP67: an error is built by its constructor, `new Error` or a `Failure`
+  // factory; under Node a literal would be no `Error` at all.
+  if (errorKind(ctx, target) === ERROR_OBJECT) {
+    return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
   }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The

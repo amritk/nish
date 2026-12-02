@@ -91,11 +91,27 @@ import {
   FOR_EACH_ENTRY,
   FOR_EACH_VALUE,
   COLLECTIONS_SPECIFIER,
+  ERROR_NEW_LOCAL,
+  FAILURE_CODE_LOCAL,
+  ERROR_TEXT_LOCAL,
+  ERROR_ENUM_LOCAL,
+  FAILURE_NEW_LOCAL,
+  FAILURE_SPECIFIER,
+  FAILURE_WRAP_LOCAL,
+  FAILURE_WRAP_TEXT_LOCAL,
+  FAILURE_WRAP_ENUM_LOCAL,
+  RESULT_CONTEXT_ENUM_LOCAL,
+  RESULT_CONTEXT_ENUM_VOID_LOCAL,
+  RESULT_CONTEXT_LOCAL,
+  RESULT_CONTEXT_TEXT_LOCAL,
+  RESULT_CONTEXT_TEXT_VOID_LOCAL,
+  RESULT_CONTEXT_VOID_LOCAL,
   FLOAT_REM_LOCAL,
   MATH_SPECIFIER,
   routedBuiltinLocal,
   SORT_LOCAL,
   SORT_SPECIFIER,
+  stdModuleName,
 } from "./std-modules"
 import {
   AliasInfo,
@@ -247,6 +263,7 @@ export class Checker {
     this.importMath()
     this.importSort()
     this.importArrayMethods()
+    this.importFailure()
     this.importTemporal()
     this.ctx.errored = false
   }
@@ -553,6 +570,70 @@ export class Checker {
         this.importCollectionForEach()
       }
     }
+  }
+
+  /**
+   * WP67: `Error`, `Failure`, `FailureCode` and `FailureField` are
+   * `std/failure.ts`'s. A module that names one, writes `new Error(...)` or a
+   * `Failure.*` call, or calls a method named `wrap`, `wrapPublic` or
+   * `context`, is given an import of each name it has not declared itself,
+   * and of the functions those calls become under dotted locals no
+   * declaration can take (`ERROR_NEW_LOCAL` and the rest). The scan is syntax, so a
+   * `context` method of a class loads the module too; it costs nothing,
+   * because a template nothing instantiates emits nothing. The library itself
+   * imports nothing, even as the entry of another package (`nish
+   * std/failure.ts` from the repository), where `isFailure` does not hold of
+   * it and an import would load the file a second time.
+   */
+  importFailure(): void {
+    const text = this.program.source.text
+    if (
+      this.program.isFailure() ||
+      this.program.source.path === stdModuleName(FAILURE_SPECIFIER) ||
+      (text.indexOf("Error") < 0 &&
+        text.indexOf("Failure") < 0 &&
+        text.indexOf("wrap") < 0 &&
+        text.indexOf("context") < 0) ||
+      !usesFailure(this.program.file)
+    ) {
+      return
+    }
+    const at = this.program.file
+    const types = ["Error", "Failure", "FailureCode", "FailureField"]
+    const ownFailure = this.nameTaken("Failure") || this.program.importNamed("Failure") !== null
+    for (const name of types) {
+      const own = this.nameTaken(name) || this.program.importNamed(name) !== null
+      if (!own || name === "FailureCode") {
+        const local = own ? FAILURE_CODE_LOCAL : name
+        this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, name, local, at, at))
+        this.program.typeNames.add(local)
+        if (name === "FailureCode") {
+          this.program.failureCodeLocal = local
+        }
+      }
+    }
+    if (!ownFailure && text.indexOf("Failure") >= 0) {
+      defaultFailureCode(this.program, at)
+      this.program.grewNodes()
+    }
+    this.importFailureCall(ERROR_NEW_LOCAL, "newError")
+    this.importFailureCall(ERROR_TEXT_LOCAL, "newErrorText")
+    this.importFailureCall(ERROR_ENUM_LOCAL, "newErrorEnum")
+    this.importFailureCall(FAILURE_NEW_LOCAL, "failureNew")
+    this.importFailureCall(FAILURE_WRAP_LOCAL, "failureWrap")
+    this.importFailureCall(FAILURE_WRAP_TEXT_LOCAL, "failureWrapText")
+    this.importFailureCall(FAILURE_WRAP_ENUM_LOCAL, "failureWrapEnum")
+    this.importFailureCall(RESULT_CONTEXT_LOCAL, "resultContext")
+    this.importFailureCall(RESULT_CONTEXT_TEXT_LOCAL, "resultContextText")
+    this.importFailureCall(RESULT_CONTEXT_ENUM_LOCAL, "resultContextEnum")
+    this.importFailureCall(RESULT_CONTEXT_VOID_LOCAL, "resultContextVoid")
+    this.importFailureCall(RESULT_CONTEXT_TEXT_VOID_LOCAL, "resultContextTextVoid")
+    this.importFailureCall(RESULT_CONTEXT_ENUM_VOID_LOCAL, "resultContextEnumVoid")
+  }
+
+  importFailureCall(local: string, exported: string): void {
+    const at = this.program.file
+    this.program.imports.push(new ImportBinding(FAILURE_SPECIFIER, exported, local, at, at))
   }
 
   /**
@@ -1524,6 +1605,9 @@ export class Checker {
         if (this.claimTypeImport(imp, declared.exported, rest)) {
           this.program.addEnumAs(imp.localName, declared)
         }
+      } else if (target !== null && target.isFailure() && imp.specifier === FAILURE_SPECIFIER) {
+        this.prebindFailureType(imp, target)
+        rest.push(imp)
       } else if (alias !== null) {
         // The alias record itself, not its type: its right-hand side is
         // resolved by need, in its own module (`aliasType`), so a chain of
@@ -1539,6 +1623,23 @@ export class Checker {
     }
     this.program.imports = rest
     this.ctx.errored = false
+  }
+
+  /**
+   * WP67: `Error` and `FailureField`, the non-generic classes of the implicit
+   * `std/failure.ts` import, bound now rather than in pass 1b, because a
+   * class here may write `implements Error` and pass 1 resolves that. Every
+   * other imported interface stays refused there (NL2079): `importFailure`
+   * only binds a name the module has not declared, so this cannot clash.
+   * `bindStructImport` sees the struct already bound and leaves it.
+   */
+  prebindFailureType(imp: ImportBinding, target: CheckedProgram): void {
+    const struct = target.struct(imp.importedName)
+    if (struct === null || this.program.structs.has(imp.localName)) {
+      return
+    }
+    imp.struct = struct
+    this.program.addStruct(imp.localName, struct)
   }
 
   /**
@@ -1742,6 +1843,10 @@ export class Checker {
    */
   bindStructImport(index: i32, struct: StructInfo): void {
     const imp = this.program.imports[index]
+    const bound = imp.struct
+    if (bound !== null && bound === struct) {
+      return // bound before pass 1 (`prebindFailureType`)
+    }
     if (!struct.exported) {
       this.ctx.error(
         imp.node,
@@ -3762,6 +3867,67 @@ const scanMathCalls = (
   for (const child of node.children) {
     scanMathCalls(child, calls, rems, bits, parses)
   }
+}
+
+/**
+ * Bare `Failure` is `Failure<FailureCode>` (WP67 P8): each `Failure` written
+ * with no type arguments gets `FailureCode` as its one, in place, so every
+ * position a type is resolved in reads the default with no case of its own.
+ */
+const defaultFailureCode = (program: CheckedProgram, node: Node): void => {
+  const code = program.failureCodeLocal
+  if (
+    node.kind === NodeKind.TypeRef &&
+    node.text === "Failure" &&
+    node.children.length > 0 &&
+    node.children[0].children.length === 0
+  ) {
+    const empty: Node[] = []
+    const args = program.newNode(NodeKind.List, node.end, node.end, "", empty)
+    node.children[0].children.push(program.newNode(NodeKind.TypeRef, node.start, node.end, code, [args]))
+    return
+  }
+  for (const child of node.children) {
+    defaultFailureCode(program, child)
+  }
+}
+
+/** Whether `name` is one of the types `importFailure` binds from `nish/failure`. */
+const isFailureTypeName = (name: string): boolean =>
+  name === "Error" || name === "Failure" || name === "FailureCode" || name === "FailureField"
+
+/**
+ * Whether `node` names a WP67 type or `FailureCode`'s value, writes
+ * `new Error` or a `Failure.*` call, or calls a method named `wrap` or
+ * `wrapPublic` with two arguments or `context` with one or two, the counts
+ * those methods take. An enum member's own name is not a use: an `Error`
+ * member, as `NodeKind.Error` is, names no type. Neither is a call of a
+ * user's one-argument `wrap`, so a program that names no WP67 type and calls
+ * `e.wrap(code)` gets an unknown-method error rather than NL2837.
+ */
+const usesFailure = (node: Node): boolean => {
+  if (node.kind === NodeKind.EnumMember) {
+    return usesFailure(node.children[1])
+  }
+  if ((node.kind === NodeKind.TypeRef || node.kind === NodeKind.Ident) && isFailureTypeName(node.text)) {
+    return true
+  }
+  if (node.kind === NodeKind.Call && node.children[0].kind === NodeKind.Member) {
+    const name = node.children[0].text
+    const count = node.children[1].children.length
+    if ((name === "wrap" || name === "wrapPublic") && count === 2) {
+      return true
+    }
+    if (name === "context" && (count === 1 || count === 2)) {
+      return true
+    }
+  }
+  for (const child of node.children) {
+    if (usesFailure(child)) {
+      return true
+    }
+  }
+  return false
 }
 
 /**

@@ -1,0 +1,1 @@
+main.ts:14:20: error: `Error` is an error type, and an error is built by `new`, by `new Error(message)` or by a `Failure` factory, never by an object literal or spread: under Node a literal is a plain object, not an `Error`, and has no stack
