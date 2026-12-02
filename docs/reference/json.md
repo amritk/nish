@@ -424,7 +424,7 @@ class JsonWriter
 | `endObject(): void` | Closes the innermost object. `JSON_WRITE_UNBALANCED` when that is not an object, or nothing is open, and `JSON_WRITE_VALUE_EXPECTED` when a key is still waiting for its value. |
 | `f64(v: f64): void` | `v` as `String(v)` spells it, which is `JSON.stringify`'s rule: the shortest digits that read back as `v`, `-0` as `0`, and `null` for NaN and both infinities, which JSON cannot spell — or, once `setStrict(true)`, `JSON_WRITE_NON_FINITE` for those three, with nothing written. |
 | `i32(v: i32): void` | `v` in decimal, as `String(v)` spells it. |
-| `i64(v: i64): void` | The digits of `v`, the minimum included: the arithmetic stays on the negative side, where it fits. |
+| `i64(v: i64): void` | `v` in decimal, the minimum included, as `String(v)` spells it. |
 | `key(name: string): void` | The next member's key, with the comma before it and the colon after it. |
 | `keyBytes(bytes: u8[], off: i32, len: i32): void` | `key` for a name held as bytes, `bytes[off .. off + len)`, escaped exactly as `key` escapes a string of those bytes, and allocating nothing: what a caller that keeps its text in a byte buffer, such as `nish/json-value`'s `JsonDocument`, writes without making a string per key. A window outside `bytes` is `JSON_WRITE_BAD_WINDOW`, checked once, before anything is written. |
 | `nullValue(): void` | `null`. The method is not named `null`, which the parser refuses as a member name. |
@@ -436,7 +436,7 @@ class JsonWriter
 | `string(s: string): void` | `s` quoted and escaped as `JSON.stringify` escapes it; every other byte goes through as itself. |
 | `stringBytes(bytes: u8[], off: i32, len: i32): void` | `string` for text held as bytes, `bytes[off .. off + len)`: the same quotes and escapes, byte for byte, and no allocation. A window outside `bytes` is `JSON_WRITE_BAD_WINDOW`, checked once, before anything is written. |
 | `text(): string` | The bytes written so far, `buf[start .. end)`, as a string. A convenience that allocates a byte at a time, for a caller that wants text rather than bytes; a server sends `buf` itself. |
-| `u32(v: u32): void` | One past `i32`'s range is ten digits, so the last digit is split off in `u32` and the nine before it are an `i32`'s. |
+| `u32(v: u32): void` | `v` in decimal, as `String(v)` spells it. |
 | `written(): i32` | How many bytes have been written since `reset`. |
 
 ## Limits
