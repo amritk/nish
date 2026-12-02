@@ -1,6 +1,6 @@
 // nish/gfx's render passes at a forced scale of 0.5, native only: what
 // tests/gfx/checks/passes.js reads for the pass viewport, the uniform
-// block's per-draw offset and gfxShaderError's fixed answer.
+// block's per-draw offset and gfxShaderError's answers.
 //
 // The post hook clears a scaled target to blue and draws red over all of
 // it: the runner's viewport keeps the red to the target's top-left half of
@@ -14,6 +14,7 @@ import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
 import {
   GFX_FORMAT_SCENE,
   GFX_LOAD_CLEAR,
+  GFX_SHADER_UNDECLARED,
   gfxBind,
   gfxDraw,
   gfxPass,
@@ -151,8 +152,9 @@ const pixelAt = (pixels: u8[], x: i32, y: i32): string => {
 /**
  * Runs 2 frames at a scale of 0.5 and prints the scale, gfxShaderError's
  * answers for an id below 0, one past the last and one never declared (1
- * each for ""), and five pixels: inside the drawn part, right of it, below
- * it, and the two bands.
+ * each for `GFX_SHADER_UNDECLARED`) and for the two shaders that compiled
+ * (1 each for ""), and five pixels: inside the drawn part, right of it,
+ * below it, and the two bands.
  *
  * @returns runApp's status, or 0
  */
@@ -172,12 +174,14 @@ export const main = (): i32 => {
   if (STATUS[0] !== 0) {
     return STATUS[0]
   }
-  const below = gfxShaderError(-1).length === 0 ? 1 : 0
-  const past = gfxShaderError(16).length === 0 ? 1 : 0
-  const undeclared = gfxShaderError(9).length === 0 ? 1 : 0
+  const below = gfxShaderError(-1) === GFX_SHADER_UNDECLARED ? 1 : 0
+  const past = gfxShaderError(16) === GFX_SHADER_UNDECLARED ? 1 : 0
+  const undeclared = gfxShaderError(9) === GFX_SHADER_UNDECLARED ? 1 : 0
+  const solidOk = gfxShaderError(IDS[0]).length === 0 ? 1 : 0
+  const copyOk = gfxShaderError(IDS[1]).length === 0 ? 1 : 0
   const pixels = app.pixels
   console.log(`scale ${frameScale()}`)
-  console.log(`errors ${below}${past}${undeclared}`)
+  console.log(`errors ${below}${past}${undeclared} compiled ${solidOk}${copyOk}`)
   console.log(`inside ${pixelAt(pixels, 16, 16)}`)
   console.log(`right ${pixelAt(pixels, 100, 20)}`)
   console.log(`below ${pixelAt(pixels, 16, 44)}`)

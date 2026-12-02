@@ -803,13 +803,15 @@ nothing.
   targets (`gfxTarget`, `gfxTargetScaled`) and shaders (`gfxShader`);
   `App.scene` and `App.post` record a frame's passes.
 - **The frame.** `update` and `draw`; the scene hook; the sprites into the
-  scene, kept when the scene hook ran and cleared when it did not; the post
+  scene, kept when the scene hook recorded a pass into `GFX_TARGET_SCENE`
+  and cleared when it did not (a scene hook that draws only into its own
+  targets leaves the sprites a cleared scene); the post
   hook and `gfxPassPresent` (the scene unless it names another target); the
   upscale of the presented target to the surface; the overlay last, at the
   surface's size and unstyled.
 - **The bindings.** One group 0 for every shader: 0 a linear sampler, 1 to 3
   the targets `gfxBind` names, 4 a 64-byte uniform block read at a dynamic
-  offset (65 slots of 256 bytes: one per draw, and one for the upscale), 5 a nearest
+  offset (64 slots of 256 bytes, one per draw), 5 a nearest
   sampler. Entries `vs` and `fs`, no vertex buffer.
 - **The capacities.** 8 targets, 16 shaders and 65,536 bytes of WGSL, 256
   records and 64 draws a frame, 65,536 vertices a draw, a side of 1 to

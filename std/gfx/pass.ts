@@ -87,17 +87,21 @@ export const GFX_FORMAT_SCENE: i32 = 0
 /** 8-bit RGBA, stored as written: `WGPUTextureFormat_RGBA8Unorm`. */
 export const GFX_FORMAT_RGBA8: i32 = 0x16
 
-/** 8-bit RGBA, stored in sRGB: `WGPUTextureFormat_RGBA8UnormSrgb`. */
-export const GFX_FORMAT_RGBA8_SRGB_PASS: i32 = 0x17
+/**
+ * 8-bit RGBA in sRGB: `WGPUTextureFormat_RGBA8UnormSrgb`, the value of
+ * `GPU_FORMAT_RGBA8_SRGB`. It is spelled here, not imported from
+ * nish/gpu/context, because a wasm32 program that imports that module beside
+ * nish/gfx's runner is refused in this version (std/gpu/context.wasm32.ts's
+ * `GpuContext` loses its handle fields), and nish/gfx imports this module;
+ * tests/gfx/passes-caps.ts pins the two equal natively.
+ */
+export const GFX_FORMAT_RGBA8_SRGB: i32 = 0x17
 
 /** The floats of one draw's uniform block. */
 export const GFX_PASS_UNIFORM_FLOATS: i32 = 16
 
 /** The floats from one draw's uniform block to the next: 256 bytes, the offset step WebGPU allows. */
 export const GFX_PASS_SLOT_FLOATS: i32 = 64
-
-/** The uniform slot the runner's own upscale reads, past the draws'. */
-export const GFX_PASS_UPSCALE_SLOT: i32 = 64
 
 /** A command that opens a pass: its target, load and colour. */
 export const GFX_OP_PASS: i32 = 1
@@ -116,6 +120,9 @@ export const GFX_SHADER_BUILT: i32 = 1
 
 /** A shader whose WGSL did not compile: a frame that draws it is not ready. */
 export const GFX_SHADER_DEAD: i32 = 2
+
+/** What `gfxShaderError` answers for an id below 0, past the last, or never declared. */
+export const GFX_SHADER_UNDECLARED: string = "no such shader"
 
 /** The ints of one shader's entry in `GFX_PASS_SHADERS`. */
 export const GFX_SHADER_INTS: i32 = 4
@@ -138,8 +145,8 @@ export const GFX_PASS_READY_AT: i32 = 3
 /** `GFX_PASS_STATE`'s slot of the command where the post hook's begin. */
 export const GFX_PASS_SPLIT_AT: i32 = 11
 
-/** `GFX_PASS_STATE`'s slot of 1 when the frame's scene hook ran. */
-export const GFX_PASS_SCENE_RAN_AT: i32 = 12
+/** `GFX_PASS_STATE`'s slot of 1 when the scene hook recorded a pass into the scene. */
+export const GFX_PASS_SCENE_DRAWN_AT: i32 = 12
 
 /** `GFX_PASS_STATE`'s slot of the number of targets declared. */
 export const GFX_PASS_TARGETS_AT: i32 = 13
@@ -156,15 +163,19 @@ const GFX_PASS_SCENE_FORMAT_AT: i32 = 9
 const GFX_PASS_TARGET_AT: i32 = 10
 const GFX_PASS_BYTES_AT: i32 = 15
 
+/** `GFX_PASS_STATE`'s slot of the bind groups the runner rebuilt this frame. */
+export const GFX_PASS_GROUPS_BUILT_AT: i32 = 16
+
 /**
  * The recorder's state: the frame's command and draw counts, the target it
  * presents, whether it is ready, the open pass's size, the scene's size,
  * scale and format, the open pass's target, where the post hook's commands
- * begin, whether the scene hook ran, and how many targets, shaders and WGSL
- * bytes were declared. The `GFX_PASS_*_AT` constants name the slots a
+ * begin, whether the scene hook drew into the scene, how many targets,
+ * shaders and WGSL bytes were declared, and the bind groups the runner
+ * rebuilt this frame. The `GFX_PASS_*_AT` constants name the slots a
  * runner reads.
  */
-export const GFX_PASS_STATE = new Float64Array(16)
+export const GFX_PASS_STATE = new Float64Array(17)
 
 /**
  * The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
@@ -200,10 +211,9 @@ export const GFX_PASS_COMMANDS = new Float64Array(256 * 8)
 
 /**
  * The frame's uniform blocks, `GFX_PASS_SLOT_FLOATS` floats a slot: one
- * slot a draw, in order, then `GFX_PASS_UPSCALE_SLOT`, the runner's own.
- * A draw's block is the first `GFX_PASS_UNIFORM_FLOATS` of its slot.
+ * slot a draw, in order. A draw's block is the first `GFX_PASS_UNIFORM_FLOATS` of its slot.
  */
-export const GFX_PASS_UNIFORMS = new Float32Array(65 * 64)
+export const GFX_PASS_UNIFORMS = new Float32Array(64 * 64)
 
 /** The block the next draw takes, as `gfxUniform` fills it. */
 const GFX_PASS_PENDING = new Float32Array(16)
@@ -219,7 +229,7 @@ const gfxPassRefuse = (): boolean => {
 
 /** Whether `format` is one a target or shader may have, after `GFX_FORMAT_SCENE` is resolved. */
 const gfxPassFormatKnown = (format: i32): boolean =>
-  format === GFX_FORMAT_RGBA8 || format === GFX_FORMAT_RGBA8_SRGB_PASS
+  format === GFX_FORMAT_RGBA8 || format === GFX_FORMAT_RGBA8_SRGB
 
 /** `format`, with `GFX_FORMAT_SCENE` read as the scene's, or -1 for one no target may have. */
 const gfxPassResolve = (format: i32): i32 => {
@@ -299,7 +309,7 @@ const gfxPassSizeTarget = (id: i32): void => {
  *
  * @param width the target's width in pixels, 1 to `GFX_MAX_TARGET_SIDE`
  * @param height the target's height in pixels, 1 to `GFX_MAX_TARGET_SIDE`
- * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB_PASS`
+ * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
  * @returns the target's id, or -1 for a size out of range, an unknown
  * format, or a game that already has `GFX_MAX_TARGETS`
  */
@@ -316,7 +326,7 @@ export const gfxTarget = (width: i32, height: i32, format: i32): i32 => {
  * again when the window is resized. Call it from `App.setup`.
  *
  * @param divisor what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
- * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB_PASS`
+ * @param format `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
  * @returns the target's id, or -1 for a divisor out of range, an unknown
  * format, or a game that already has `GFX_MAX_TARGETS`
  */
@@ -335,7 +345,7 @@ export const gfxTargetScaled = (divisor: i32, format: i32): i32 => {
  * `gfxShaderError` reads why.
  *
  * @param wgsl the shader's source
- * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB_PASS`
+ * @param colorFormat the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
  * @returns the shader's id, or -1 for an empty source, an unknown format,
  * a game that already has `GFX_MAX_SHADERS`, or WGSL past
  * `GFX_MAX_SHADER_BYTES` in all
@@ -387,11 +397,14 @@ export const gfxShader = (wgsl: string, colorFormat: i32): i32 => {
  * allocates the string, so read it once, not every frame.
  *
  * @param shader the shader's id
- * @returns the message, or "" for a shader that compiled, is not built
- * yet, or was never declared
+ * @returns the message, "" for a shader that compiled or is not built
+ * yet, or `GFX_SHADER_UNDECLARED` for an id no `gfxShader` answered
  */
 export const gfxShaderError = (shader: i32): string => {
-  if (shader < 0 || shader >= GFX_MAX_SHADERS || gfxPassShaderState(shader) !== GFX_SHADER_DEAD) {
+  if (shader < 0 || shader >= GFX_MAX_SHADERS || shader >= toI32(GFX_PASS_STATE[GFX_PASS_SHADERS_AT])) {
+    return GFX_SHADER_UNDECLARED
+  }
+  if (gfxPassShaderState(shader) !== GFX_SHADER_DEAD) {
     return ""
   }
   const start: i32 = shader * GFX_SHADER_ERROR_BYTES
@@ -655,10 +668,20 @@ export const gfxPassScale = (): f64 => GFX_PASS_STATE[GFX_PASS_SCALE_AT]
 export const gfxPassesReady = (): boolean => GFX_PASS_STATE[GFX_PASS_READY_AT] !== 0.0
 
 /**
+ * The bind groups the runner made for the last frame's draws: one each
+ * time a draw samples a set of targets none of its kept groups holds. A
+ * chain that samples the same sets every frame answers 0 after its first.
+ * Read it in `draw`, for the frame before.
+ *
+ * @returns how many groups the last frame rebuilt
+ */
+export const gfxPassGroupsRebuilt = (): i32 => toI32(GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT])
+
+/**
  * For a runner: sets the scene's format, before `App.setup` declares
  * anything in `GFX_FORMAT_SCENE`.
  *
- * @param format the scene's format, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB_PASS`
+ * @param format the scene's format, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
  */
 export const gfxPassSceneFormat = (format: i32): void => {
   GFX_PASS_STATE[GFX_PASS_SCENE_FORMAT_AT] = toF64(gfxPassFormatKnown(format) ? format : GFX_FORMAT_RGBA8)
@@ -696,7 +719,7 @@ export const gfxPassBeginFrame = (scale: f64): void => {
   GFX_PASS_STATE[GFX_PASS_SCALE_AT] = scale > 0.0 && scale <= 1.0 ? scale : 1.0
   GFX_PASS_STATE[GFX_PASS_TARGET_AT] = -1.0
   GFX_PASS_STATE[GFX_PASS_SPLIT_AT] = 0.0
-  GFX_PASS_STATE[GFX_PASS_SCENE_RAN_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_SCENE_DRAWN_AT] = 0.0
   gfxPassClearBinds()
   for (let i: i32 = 0; i < GFX_PASS_UNIFORM_FLOATS && i < toI32(GFX_PASS_PENDING.length); i++) {
     GFX_PASS_PENDING[i] = 0.0
@@ -705,14 +728,28 @@ export const gfxPassBeginFrame = (scale: f64): void => {
 
 /**
  * For a runner: marks where the post hook's commands begin, after the
- * scene hook, and closes the scene hook's open pass. A frame whose
- * passes draw no shader declared by now is not marked.
- *
- * @param sceneRan whether the scene hook ran this frame
+ * scene hook, and closes the scene hook's open pass. It records whether
+ * a command before the mark opens a pass into `GFX_TARGET_SCENE`: only
+ * then does the sprite pass keep the scene, and a scene hook that drew
+ * only into its own targets leaves the sprites a cleared scene.
  */
-export const gfxPassMarkPost = (sceneRan: boolean): void => {
-  GFX_PASS_STATE[GFX_PASS_SPLIT_AT] = GFX_PASS_STATE[GFX_PASS_COMMANDS_AT]
-  GFX_PASS_STATE[GFX_PASS_SCENE_RAN_AT] = sceneRan ? 1.0 : 0.0
+export const gfxPassMarkPost = (): void => {
+  const split: i32 = toI32(GFX_PASS_STATE[GFX_PASS_COMMANDS_AT])
+  let drawn: f64 = 0.0
+  for (let c: i32 = 0; c < split && c < GFX_MAX_COMMANDS; c++) {
+    const at: i32 = c * GFX_COMMAND_FLOATS
+    if (at < 0 || at + 1 >= toI32(GFX_PASS_COMMANDS.length)) {
+      break
+    }
+    if (
+      toI32(GFX_PASS_COMMANDS[at]) === GFX_OP_PASS &&
+      toI32(GFX_PASS_COMMANDS[at + 1]) === GFX_TARGET_SCENE
+    ) {
+      drawn = 1.0
+    }
+  }
+  GFX_PASS_STATE[GFX_PASS_SPLIT_AT] = toF64(split)
+  GFX_PASS_STATE[GFX_PASS_SCENE_DRAWN_AT] = drawn
   GFX_PASS_STATE[GFX_PASS_TARGET_AT] = -1.0
   GFX_PASS_STATE[GFX_PASS_WIDTH_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_HEIGHT_AT] = 0.0
@@ -756,6 +793,7 @@ export const gfxPassReset = (): void => {
   GFX_PASS_STATE[GFX_PASS_TARGETS_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_SHADERS_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_BYTES_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = 0.0
   gfxPassBeginFrame(1.0)
 }
 

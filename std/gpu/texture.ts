@@ -268,14 +268,17 @@ export class BindGroup {
    *
    * @param binding the `@binding` number in the shader, 0 or above
    * @param target the render texture bound, from `createRenderTexture`
-   * @returns Ok, or an Err for a group or texture the device refused, a
-   * negative binding or a 17th binding
+   * @returns Ok, or an Err for a group the device refused, a target with no
+   * texture, a negative binding or a 17th binding
    */
   bindTarget(binding: i32, target: RenderTarget): Result<boolean, GpuError> {
     const g = this.group
     const t = target.offscreen
-    if (g === null || t === null) {
-      return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the group or the target has no texture"))
+    if (g === null) {
+      return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the group has no device"))
+    }
+    if (t === null) {
+      return Err(new GpuError(GPU_ERROR_USAGE, "the target has no texture"))
     }
     if (binding < 0 || nishgfx_bind_group_offscreen(g, toU32(binding), t) !== 0) {
       return Err(new GpuError(GPU_ERROR_USAGE, BINDING_REFUSED))

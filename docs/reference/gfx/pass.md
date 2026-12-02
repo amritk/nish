@@ -8,7 +8,7 @@ A game's own render passes: WGSL shaders it writes, targets it draws them into, 
 import {
   GFX_COMMAND_FLOATS,
   GFX_FORMAT_RGBA8,
-  GFX_FORMAT_RGBA8_SRGB_PASS,
+  GFX_FORMAT_RGBA8_SRGB,
   GFX_FORMAT_SCENE,
   GFX_LOAD_CLEAR,
   GFX_LOAD_KEEP,
@@ -24,9 +24,10 @@ import {
   GFX_PASS_COMMANDS,
   GFX_PASS_COMMANDS_AT,
   GFX_PASS_DRAWS_AT,
+  GFX_PASS_GROUPS_BUILT_AT,
   GFX_PASS_PRESENT_AT,
   GFX_PASS_READY_AT,
-  GFX_PASS_SCENE_RAN_AT,
+  GFX_PASS_SCENE_DRAWN_AT,
   GFX_PASS_SHADERS,
   GFX_PASS_SHADERS_AT,
   GFX_PASS_SHADER_BYTES,
@@ -38,18 +39,19 @@ import {
   GFX_PASS_TARGETS_AT,
   GFX_PASS_UNIFORMS,
   GFX_PASS_UNIFORM_FLOATS,
-  GFX_PASS_UPSCALE_SLOT,
   GFX_SHADER_BUILT,
   GFX_SHADER_DEAD,
   GFX_SHADER_ERROR_BYTES,
   GFX_SHADER_INTS,
   GFX_SHADER_PENDING,
+  GFX_SHADER_UNDECLARED,
   GFX_TARGET_FLOATS,
   GFX_TARGET_SCENE,
   gfxBind,
   gfxDraw,
   gfxPass,
   gfxPassBeginFrame,
+  gfxPassGroupsRebuilt,
   gfxPassHeight,
   gfxPassMarkPost,
   gfxPassPresent,
@@ -118,6 +120,12 @@ Opens a pass into `target`: the draws that follow, until the next `gfxPass`, dra
 <scalar-card title="gfx​Pass​Begin​Frame" icon="phosphor/regular/function" href="#gfxpassbeginframe">
 
 For a runner: begins a frame's recording, with nothing recorded, the scene presented, the frame ready, and the uniform block and bindings cleared.
+
+</scalar-card>
+
+<scalar-card title="gfx​Pass​Groups​Rebuilt" icon="phosphor/regular/function" href="#gfxpassgroupsrebuilt">
+
+The bind groups the runner made for the last frame's draws: one each time a draw samples a set of targets none of its kept groups holds.
 
 </scalar-card>
 
@@ -382,6 +390,23 @@ the fraction of each side of the scene the frame draws
 
 </scalar-field>
 
+### gfxPassGroupsRebuilt
+
+The bind groups the runner made for the last frame's draws: one each
+time a draw samples a set of targets none of its kept groups holds. A
+chain that samples the same sets every frame answers 0 after its first.
+Read it in `draw`, for the frame before.
+
+```ts
+const gfxPassGroupsRebuilt: () => i32
+```
+
+<scalar-field name="returns" type="i32">
+
+how many groups the last frame rebuilt
+
+</scalar-field>
+
 ### gfxPassHeight
 
 The open pass's target's height, in pixels.
@@ -399,18 +424,14 @@ the height, or 0 with no pass open
 ### gfxPassMarkPost
 
 For a runner: marks where the post hook's commands begin, after the
-scene hook, and closes the scene hook's open pass. A frame whose
-passes draw no shader declared by now is not marked.
+scene hook, and closes the scene hook's open pass. It records whether
+a command before the mark opens a pass into `GFX_TARGET_SCENE`: only
+then does the sprite pass keep the scene, and a scene hook that drew
+only into its own targets leaves the sprites a cleared scene.
 
 ```ts
-const gfxPassMarkPost: (sceneRan: boolean) => void
+const gfxPassMarkPost: () => void
 ```
-
-<scalar-field name="sceneRan" type="boolean" required>
-
-whether the scene hook ran this frame
-
-</scalar-field>
 
 ### gfxPassPresent
 
@@ -470,7 +491,7 @@ const gfxPassSceneFormat: (format: i32) => void
 
 <scalar-field name="format" type="i32" required>
 
-the scene's format, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB_PASS`
+the scene's format, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
 
 </scalar-field>
 
@@ -595,7 +616,7 @@ the shader's source
 
 <scalar-field name="colorFormat" type="i32" required>
 
-the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB_PASS`
+the format of the targets it draws into: `GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
 
 </scalar-field>
 
@@ -625,8 +646,8 @@ the shader's id
 
 <scalar-field name="returns" type="string">
 
-the message, or "" for a shader that compiled, is not built
-yet, or was never declared
+the message, "" for a shader that compiled or is not built
+yet, or `GFX_SHADER_UNDECLARED` for an id no `gfxShader` answered
 
 </scalar-field>
 
@@ -657,7 +678,7 @@ the target's height in pixels, 1 to `GFX_MAX_TARGET_SIDE`
 
 <scalar-field name="format" type="i32" required>
 
-`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB_PASS`
+`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
 
 </scalar-field>
 
@@ -686,7 +707,7 @@ what each side of the scene is divided by, 1 to `GFX_MAX_TARGET_SIDE`
 
 <scalar-field name="format" type="i32" required>
 
-`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB_PASS`
+`GFX_FORMAT_SCENE`, `GFX_FORMAT_RGBA8` or `GFX_FORMAT_RGBA8_SRGB`
 
 </scalar-field>
 
@@ -748,9 +769,14 @@ The floats of one recorded command.
 
 <scalar-card title="0x17" icon="phosphor/regular/hash">
 
-`GFX_FORMAT_RGBA8_SRGB_PASS: i32`
+`GFX_FORMAT_RGBA8_SRGB: i32`
 
-8-bit RGBA, stored in sRGB: `WGPUTextureFormat_RGBA8UnormSrgb`.
+8-bit RGBA in sRGB: `WGPUTextureFormat_RGBA8UnormSrgb`, the value of
+`GPU_FORMAT_RGBA8_SRGB`. It is spelled here, not imported from
+nish/gpu/context, because a wasm32 program that imports that module beside
+nish/gfx's runner is refused in this version (std/gpu/context.wasm32.ts's
+`GpuContext` loses its handle fields), and nish/gfx imports this module;
+tests/gfx/passes-caps.ts pins the two equal natively.
 
 </scalar-card>
 
@@ -877,6 +903,14 @@ uniform slot, then the targets bound at 1, 2 and 3 (-1 for none).
 
 </scalar-card>
 
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`GFX_PASS_GROUPS_BUILT_AT: i32`
+
+`GFX_PASS_STATE`'s slot of the bind groups the runner rebuilt this frame.
+
+</scalar-card>
+
 <scalar-card title="2" icon="phosphor/regular/hash">
 
 `GFX_PASS_PRESENT_AT: i32`
@@ -895,9 +929,9 @@ uniform slot, then the targets bound at 1, 2 and 3 (-1 for none).
 
 <scalar-card title="12" icon="phosphor/regular/hash">
 
-`GFX_PASS_SCENE_RAN_AT: i32`
+`GFX_PASS_SCENE_DRAWN_AT: i32`
 
-`GFX_PASS_STATE`'s slot of 1 when the frame's scene hook ran.
+`GFX_PASS_STATE`'s slot of 1 when the scene hook recorded a pass into the scene.
 
 </scalar-card>
 
@@ -959,8 +993,9 @@ The floats from one draw's uniform block to the next: 256 bytes, the offset step
 The recorder's state: the frame's command and draw counts, the target it
 presents, whether it is ready, the open pass's size, the scene's size,
 scale and format, the open pass's target, where the post hook's commands
-begin, whether the scene hook ran, and how many targets, shaders and WGSL
-bytes were declared. The `GFX_PASS_*_AT` constants name the slots a
+begin, whether the scene hook drew into the scene, how many targets,
+shaders and WGSL bytes were declared, and the bind groups the runner
+rebuilt this frame. The `GFX_PASS_*_AT` constants name the slots a
 runner reads.
 
 </scalar-card>
@@ -988,8 +1023,7 @@ fixed size), and its format.
 `GFX_PASS_UNIFORMS: Float32Array<ArrayBuffer>`
 
 The frame's uniform blocks, `GFX_PASS_SLOT_FLOATS` floats a slot: one
-slot a draw, in order, then `GFX_PASS_UPSCALE_SLOT`, the runner's own.
-A draw's block is the first `GFX_PASS_UNIFORM_FLOATS` of its slot.
+slot a draw, in order. A draw's block is the first `GFX_PASS_UNIFORM_FLOATS` of its slot.
 
 </scalar-card>
 
@@ -998,14 +1032,6 @@ A draw's block is the first `GFX_PASS_UNIFORM_FLOATS` of its slot.
 `GFX_PASS_UNIFORM_FLOATS: i32`
 
 The floats of one draw's uniform block.
-
-</scalar-card>
-
-<scalar-card title="64" icon="phosphor/regular/hash">
-
-`GFX_PASS_UPSCALE_SLOT: i32`
-
-The uniform slot the runner's own upscale reads, past the draws'.
 
 </scalar-card>
 
@@ -1046,6 +1072,14 @@ The ints of one shader's entry in `GFX_PASS_SHADERS`.
 `GFX_SHADER_PENDING: i32`
 
 A shader declared, its pipeline not built yet.
+
+</scalar-card>
+
+<scalar-card title="&quot;no such shader&quot;" icon="phosphor/regular/hash">
+
+`GFX_SHADER_UNDECLARED: string`
+
+What `gfxShaderError` answers for an id below 0, past the last, or never declared.
 
 </scalar-card>
 

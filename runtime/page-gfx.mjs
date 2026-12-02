@@ -113,10 +113,11 @@ const PASS_SCALE = 8;
 const PASS_SCENE_FORMAT = 9;
 const PASS_TARGET = 10;
 const PASS_SPLIT = 11;
-const PASS_SCENE_RAN = 12;
+const PASS_SCENE_DRAWN = 12;
 const PASS_TARGETS = 13;
 const PASS_SHADERS = 14;
 const PASS_BYTES = 15;
+const PASS_GROUPS_BUILT = 16;
 // The storage a game that draws its own passes keeps.
 const PASS_STORAGE = [
   "GFX_PASS_STATE",
@@ -254,8 +255,7 @@ export class FrameClock {
 export class FrameScheduler {
   constructor(stepsPerSecond, maxSteps, mode) {
     this.clock = new FrameClock(stepsPerSecond, maxSteps);
-    this.mode =
-      mode === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS;
+    this.mode = mode === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS;
     this.pending = true;
     this.idle = false;
   }
@@ -293,16 +293,8 @@ export const readSettings = (app) => {
     started: app[APP_STARTED] === 1,
     stepsPerSecond: n(APP_STEPS_PER_SECOND, 60),
     maxStepsPerFrame: Math.floor(n(APP_MAX_STEPS, GFX_MAX_STEPS_PER_FRAME)),
-    framesInFlight:
-      inFlight < 1
-        ? 1
-        : inFlight > GFX_MAX_FRAMES_IN_FLIGHT
-          ? GFX_MAX_FRAMES_IN_FLIGHT
-          : inFlight,
-    mode:
-      app[APP_MODE] === GFX_RUN_WAIT_EVENTS
-        ? GFX_RUN_WAIT_EVENTS
-        : GFX_RUN_CONTINUOUS,
+    framesInFlight: inFlight < 1 ? 1 : inFlight > GFX_MAX_FRAMES_IN_FLIGHT ? GFX_MAX_FRAMES_IN_FLIGHT : inFlight,
+    mode: app[APP_MODE] === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS,
     fullscreen: app[APP_FULLSCREEN] === 1,
     width: Math.max(1, Math.min(16384, Math.floor(n(APP_WIDTH, 960)))),
     height: Math.max(1, Math.min(16384, Math.floor(n(APP_HEIGHT, 540)))),
@@ -336,11 +328,7 @@ export const createGfxLoop = ({
 }) => {
   const storage = () => game.views().storage;
   const settings = readSettings(storage().GFX_APP);
-  const sched = new FrameScheduler(
-    settings.stepsPerSecond,
-    settings.maxStepsPerFrame,
-    settings.mode,
-  );
+  const sched = new FrameScheduler(settings.stepsPerSecond, settings.maxStepsPerFrame, settings.mode);
   const hasStep = typeof game.step === "function";
   const hasUpdate = typeof game.update === "function";
   let handle = null;
@@ -394,7 +382,7 @@ export const createGfxLoop = ({
         if (hooks) {
           passBeginFrame(storage(), 1);
           game.scene?.(sched.clock.alpha);
-          passMarkPost(storage(), typeof game.scene === "function");
+          passMarkPost(storage());
           game.post?.(sched.clock.alpha);
         }
         s = storage();
@@ -538,13 +526,7 @@ export const frameRuns = (runs, from = 0, to = MAX_SPRITES) => {
     const texture = runs[at];
     const first = runs[at + 1];
     const n = runs[at + 2];
-    if (
-      texture >= 0 &&
-      texture < MAX_TEXTURES &&
-      first >= 0 &&
-      n > 0 &&
-      first + n <= MAX_SPRITES
-    ) {
+    if (texture >= 0 && texture < MAX_TEXTURES && first >= 0 && n > 0 && first + n <= MAX_SPRITES) {
       out.push([texture, first, n]);
       instances = Math.max(instances, first + n);
     }
@@ -567,16 +549,31 @@ const passBeginFrame = (s, scale) => {
   st[PASS_SCALE] = scale > 0 && scale <= 1 ? scale : 1;
   st[PASS_TARGET] = -1;
   st[PASS_SPLIT] = 0;
-  st[PASS_SCENE_RAN] = 0;
+  st[PASS_SCENE_DRAWN] = 0;
   s.GFX_PASS_BINDS.fill(-1);
   s.GFX_PASS_PENDING.fill(0, 0, PASS_UNIFORM_FLOATS);
 };
 
-/** gfxPassMarkPost: where the post hook's commands begin. */
-const passMarkPost = (s, sceneRan) => {
+/**
+ * gfxPassMarkPost: where the post hook's commands begin, and whether the
+ * scene hook recorded a pass into the scene, which keeps the scene.
+ */
+const passMarkPost = (s) => {
   const st = s.GFX_PASS_STATE;
-  st[PASS_SPLIT] = st[PASS_COMMANDS];
-  st[PASS_SCENE_RAN] = sceneRan ? 1 : 0;
+  const split = st[PASS_COMMANDS];
+  const commands = s.GFX_PASS_COMMANDS;
+  let drawn = 0;
+  for (let c = 0; c < split; c++) {
+    const at = c * PASS_COMMAND_FLOATS;
+    if (
+      commands[at] === PASS_OP_PASS &&
+      commands[at + 1] === PASS_TARGET_SCENE
+    ) {
+      drawn = 1;
+    }
+  }
+  st[PASS_SPLIT] = split;
+  st[PASS_SCENE_DRAWN] = drawn;
   st[PASS_TARGET] = -1;
   st[PASS_WIDTH] = 0;
   st[PASS_HEIGHT] = 0;
@@ -646,12 +643,14 @@ const buildPassShaders = async (device, storage, layout) => {
   );
   const pipelines = [];
   const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
   for (let id = 0; id < n; id++) {
     s = storage();
     const at = id * PASS_SHADER_INTS;
     const [start, end, format] = s.GFX_PASS_SHADERS.subarray(at, at + 3);
-    const code = String.fromCharCode(
-      ...s.GFX_PASS_SHADER_BYTES.subarray(start, end),
+    // One byte a slot of an Int32Array: narrowed to bytes, then decoded.
+    const code = decoder.decode(
+      Uint8Array.from(s.GFX_PASS_SHADER_BYTES.subarray(start, end)),
     );
     let pipeline = null;
     let why = "";
@@ -884,7 +883,7 @@ export const createGfxPasses = async ({
     });
     const shaders = await buildPassShaders(device, storage, layout);
     const uniforms = device.createBuffer({
-      size: (PASS_MAX_DRAWS + 1) * PASS_SLOT_BYTES,
+      size: PASS_MAX_DRAWS * PASS_SLOT_BYTES,
       usage: usage.UNIFORM | usage.COPY_DST,
     });
     made.push(uniforms);
@@ -956,27 +955,14 @@ export const createGfxRenderer = ({
     COPY_DST: 0x2,
   };
   const parts = Math.max(1, Math.min(GFX_MAX_FRAMES_IN_FLIGHT, framesInFlight));
-  const instances = device.createBuffer({
-    size: PART_BYTES * parts,
-    usage: usage.VERTEX | usage.COPY_DST,
-  });
-  const table = device.createBuffer({
-    size: TABLE_WORDS * 4,
-    usage: usage.UNIFORM | usage.COPY_DST,
-  });
-  const cameraBuffer = device.createBuffer({
-    size: 32,
-    usage: usage.UNIFORM | usage.COPY_DST,
-  });
+  const instances = device.createBuffer({ size: PART_BYTES * parts, usage: usage.VERTEX | usage.COPY_DST });
+  const table = device.createBuffer({ size: TABLE_WORDS * 4, usage: usage.UNIFORM | usage.COPY_DST });
+  const cameraBuffer = device.createBuffer({ size: 32, usage: usage.UNIFORM | usage.COPY_DST });
   // Each part's last record is the framebuffer's: texture 256, written once.
   const framebufferRecord = new Float32Array(16);
   framebufferRecord[3] = FRAMEBUFFER_ENTRY;
   for (let part = 0; part < parts; part++) {
-    device.queue.writeBuffer(
-      instances,
-      part * PART_BYTES + MAX_SPRITES * INSTANCE_BYTES,
-      framebufferRecord,
-    );
+    device.queue.writeBuffer(instances, part * PART_BYTES + MAX_SPRITES * INSTANCE_BYTES, framebufferRecord);
   }
   const atlas = device.createTexture({
     size: [ATLAS_SIDE, ATLAS_SIDE],
@@ -1070,13 +1056,14 @@ export const createGfxRenderer = ({
     }
     return g;
   };
-  // The bind groups of the last eight texture triples a draw bound, by
-  // round robin: each made once and reused while its triple recurs.
-  const GROUPS = 8;
+  // The bind groups of the last sixteen texture triples a draw bound, by
+  // round robin: each made once and reused while its triple recurs. Each
+  // miss counts in GFX_PASS_STATE's groups-built slot.
+  const GROUPS = 16;
   const groupKeys = new Int32Array(GROUPS * 3).fill(-2);
   const groups = new Array(GROUPS).fill(null);
   let groupCursor = 0;
-  const groupFor = (b1, b2, b3) => {
+  const groupFor = (st, b1, b2, b3) => {
     for (let g = 0; g < GROUPS; g++) {
       if (
         groupKeys[3 * g] === b1 &&
@@ -1089,6 +1076,7 @@ export const createGfxRenderer = ({
     const bound = (t) => (t === -1 ? placeholderView : viewOf(t));
     const g = groupCursor;
     groupCursor = (groupCursor + 1) % GROUPS;
+    st[PASS_GROUPS_BUILT]++;
     groups[g] = device.createBindGroup({
       layout: passes.groupLayout,
       entries: [
@@ -1144,7 +1132,12 @@ export const createGfxRenderer = ({
         pass.setPipeline(passes.shaders[commands[at + 1]]);
         pass.setBindGroup(
           0,
-          groupFor(commands[at + 4], commands[at + 5], commands[at + 6]),
+          groupFor(
+            s.GFX_PASS_STATE,
+            commands[at + 4],
+            commands[at + 5],
+            commands[at + 6],
+          ),
           [commands[at + 3] * PASS_SLOT_BYTES],
         );
         pass.draw(commands[at + 2]);
@@ -1223,13 +1216,7 @@ export const createGfxRenderer = ({
     const { runs, instances: used } = frameRuns(s.GFX_RUNS);
     const offset = (part % parts) * PART_BYTES;
     if (used > 0) {
-      device.queue.writeBuffer(
-        instances,
-        offset,
-        memory.buffer,
-        layout.GFX_INSTANCES.at,
-        used * INSTANCE_BYTES,
-      );
+      device.queue.writeBuffer(instances, offset, memory.buffer, layout.GFX_INSTANCES.at, used * INSTANCE_BYTES);
     }
     if (firstFrame && f[0] === 0 && f[1] === 0 && f[2] === 0 && f[3] === 0) {
       f[3] = 1;
@@ -1270,6 +1257,7 @@ export const createGfxRenderer = ({
         f[FRAME_OVERLAY] >= 1 ? Math.min(f[FRAME_OVERLAY] - 1, total) : total;
       const st = s.GFX_PASS_STATE;
       const ready = passesDrawable(s);
+      st[PASS_GROUPS_BUILT] = 0;
       if (ready) {
         const draws = st[PASS_DRAWS];
         if (draws > 0) {
@@ -1283,7 +1271,7 @@ export const createGfxRenderer = ({
         }
         replay(encoder, s, 0, st[PASS_SPLIT]);
       }
-      const keep = ready && st[PASS_SCENE_RAN] !== 0;
+      const keep = ready && st[PASS_SCENE_DRAWN] !== 0;
       const scenePass = sprites(
         sceneView,
         keep ? "load" : "clear",
@@ -1352,10 +1340,7 @@ const keyWords = (key) => {
 };
 
 const modifiers = (e) =>
-  (e.shiftKey ? MOD_SHIFT : 0) |
-  (e.altKey ? MOD_ALT : 0) |
-  (e.ctrlKey ? MOD_CTRL : 0) |
-  (e.metaKey ? MOD_SUPER : 0);
+  (e.shiftKey ? MOD_SHIFT : 0) | (e.altKey ? MOD_ALT : 0) | (e.ctrlKey ? MOD_CTRL : 0) | (e.metaKey ? MOD_SUPER : 0);
 
 /**
  * Feeds DOM and gamepad input into GFX_INPUT as std/gfx/input.ts's records,
@@ -1394,8 +1379,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     return true;
   };
   // A record goes after every one kept before it, or not at all.
-  const push = (type, what, code, mods, action, x, y) =>
-    flush() && write([type, what, code, mods, action, x, y]);
+  const push = (type, what, code, mods, action, x, y) => flush() && write([type, what, code, mods, action, x, y]);
   const keep = (key, words) => {
     if (!push(...words)) {
       pending.set(key, words);
@@ -1424,10 +1408,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     const id = e.code || name;
     const again = held.has(id) || pending.delete(`k:${id}`);
     const action = again || e.repeat === true ? ACTION_REPEAT : ACTION_PRESS;
-    if (
-      push(EVENT_KEY, words[0], words[1], modifiers(e), action, 0, 0) ||
-      again
-    ) {
+    if (push(EVENT_KEY, words[0], words[1], modifiers(e), action, 0, 0) || again) {
       held.set(id, words);
     }
   };
@@ -1439,15 +1420,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     }
     e.preventDefault?.();
     held.delete(id);
-    keep(`k:${id}`, [
-      EVENT_KEY,
-      words[0],
-      words[1],
-      modifiers(e),
-      ACTION_RELEASE,
-      0,
-      0,
-    ]);
+    keep(`k:${id}`, [EVENT_KEY, words[0], words[1], modifiers(e), ACTION_RELEASE, 0, 0]);
   };
   // A free touch id is one no finger holds. An id whose release a full ring
   // refused can be given again: its press goes through push, which sends
@@ -1471,15 +1444,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
   };
   const releaseButton = (index, mods, x, y) => {
     if (buttons.delete(index)) {
-      keep(`m:${index}`, [
-        EVENT_MOUSE,
-        MOUSE_BUTTONS[index] ?? MOUSE_NONE,
-        0,
-        mods,
-        ACTION_RELEASE,
-        x,
-        y,
-      ]);
+      keep(`m:${index}`, [EVENT_MOUSE, MOUSE_BUTTONS[index] ?? MOUSE_NONE, 0, mods, ACTION_RELEASE, x, y]);
     }
   };
   const pointerDown = (e) => {
@@ -1547,41 +1512,17 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
     const dx = Number(e.deltaX) || 0;
     const dy = Number(e.deltaY) || 0;
     if (dy !== 0) {
-      push(
-        EVENT_MOUSE,
-        dy < 0 ? MOUSE_WHEEL_UP : MOUSE_WHEEL_DOWN,
-        0,
-        modifiers(e),
-        ACTION_PRESS,
-        x,
-        y,
-      );
+      push(EVENT_MOUSE, dy < 0 ? MOUSE_WHEEL_UP : MOUSE_WHEEL_DOWN, 0, modifiers(e), ACTION_PRESS, x, y);
     }
     if (dx !== 0) {
-      push(
-        EVENT_MOUSE,
-        dx < 0 ? MOUSE_WHEEL_LEFT : MOUSE_WHEEL_RIGHT,
-        0,
-        modifiers(e),
-        ACTION_PRESS,
-        x,
-        y,
-      );
+      push(EVENT_MOUSE, dx < 0 ? MOUSE_WHEEL_LEFT : MOUSE_WHEEL_RIGHT, 0, modifiers(e), ACTION_PRESS, x, y);
     }
   };
   const focus = (gained) => {
     if (!gained) {
       for (const [id, words] of [...held]) {
         held.delete(id);
-        keep(`k:${id}`, [
-          EVENT_KEY,
-          words[0],
-          words[1],
-          0,
-          ACTION_RELEASE,
-          0,
-          0,
-        ]);
+        keep(`k:${id}`, [EVENT_KEY, words[0], words[1], 0, ACTION_RELEASE, 0, 0]);
       }
       pointerCancel({ pointerType: "mouse" });
       for (const [pointerId, id] of [...touchIds]) {
@@ -1608,17 +1549,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       const was = pads[p] ?? null;
       const connected = pad !== null && pad.connected !== false;
       if (connected !== (was !== null)) {
-        if (
-          !push(
-            EVENT_PAD_CONNECTED,
-            p,
-            0,
-            0,
-            connected ? ACTION_PRESS : ACTION_RELEASE,
-            0,
-            0,
-          )
-        ) {
+        if (!push(EVENT_PAD_CONNECTED, p, 0, 0, connected ? ACTION_PRESS : ACTION_RELEASE, 0, 0)) {
           continue;
         }
         pads[p] = connected ? { buttons: [], axes: [] } : null;
@@ -1630,17 +1561,7 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
       PAD_BUTTONS.forEach((button, index) => {
         const down = pad.buttons?.[index]?.pressed === true;
         if (button >= 0 && down !== (state.buttons[button] === true)) {
-          if (
-            push(
-              EVENT_PAD,
-              p,
-              button,
-              0,
-              down ? ACTION_PRESS : ACTION_RELEASE,
-              0,
-              0,
-            )
-          ) {
+          if (push(EVENT_PAD, p, button, 0, down ? ACTION_PRESS : ACTION_RELEASE, 0, 0)) {
             state.buttons[button] = down;
           }
         }
@@ -1650,13 +1571,8 @@ export const createGfxInput = ({ ring, canvas, size, onEvent = () => {} }) => {
         axes.push([axis, pad.buttons?.[index]?.value ?? 0]);
       }
       for (const [axis, value] of axes) {
-        const v = Math.round(
-          Math.max(-1, Math.min(1, Number(value) || 0)) * AXIS_MAX,
-        );
-        if (
-          v !== (state.axes[axis] ?? 0) &&
-          push(EVENT_PAD_AXIS, p, axis, 0, 0, v, 0)
-        ) {
+        const v = Math.round(Math.max(-1, Math.min(1, Number(value) || 0)) * AXIS_MAX);
+        if (v !== (state.axes[axis] ?? 0) && push(EVENT_PAD_AXIS, p, axis, 0, 0, v, 0)) {
           state.axes[axis] = v;
         }
       }
@@ -1720,28 +1636,19 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     options.loaderUrl === undefined
       ? url.href.replace(/\.wasm(?=$|[?#])/, ".mjs")
       : new URL(String(options.loaderUrl), base).href;
-  const [loader, compiled] = await Promise.all([
-    options.loader ?? import(loaderHref),
-    compileFrom(url.href),
-  ]);
+  const [loader, compiled] = await Promise.all([options.loader ?? import(loaderHref), compileFrom(url.href)]);
   if (typeof loader?.load !== "function") {
-    throw new TypeError(
-      "nish/page/gfx: the loader has no load(source) export; pass the module's generated .mjs as options.loader",
-    );
+    throw new TypeError("nish/page/gfx: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
   }
   const game = await loader.load(compiled, options.imports);
   for (const name of ["start", "draw"]) {
     if (typeof game[name] !== "function") {
-      throw new TypeError(
-        `nish/page/gfx: the module has no export \`${name}\`; a nish/gfx game exports start and draw`,
-      );
+      throw new TypeError(`nish/page/gfx: the module has no export \`${name}\`; a nish/gfx game exports start and draw`);
     }
   }
   for (const name of STORAGE) {
     if (game.layout?.[name] === undefined) {
-      throw new TypeError(
-        `nish/page/gfx: the module keeps no \`${name}\`; does it import nish/gfx?`,
-      );
+      throw new TypeError(`nish/page/gfx: the module keeps no \`${name}\`; does it import nish/gfx?`);
     }
   }
   game.start();
@@ -1752,15 +1659,11 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
     (typeof game.scene === "function" || typeof game.post === "function");
   const settings = readSettings(game.views().storage.GFX_APP);
   if (!settings.started) {
-    throw new TypeError(
-      "nish/page/gfx: `start` returned without calling runApp",
-    );
+    throw new TypeError("nish/page/gfx: `start` returned without calling runApp");
   }
   const gpu = options.gpu ?? globalThis.navigator?.gpu ?? null;
-  const adapter =
-    gpu === null ? null : await gpu.requestAdapter().catch(() => null);
-  const device =
-    adapter === null ? null : await adapter.requestDevice().catch(() => null);
+  const adapter = gpu === null ? null : await gpu.requestAdapter().catch(() => null);
+  const device = adapter === null ? null : await adapter.requestDevice().catch(() => null);
   if (device === null) {
     const e = new Error("nish/page/gfx: no WebGPU adapter answers");
     e.code = "no-adapter";
@@ -1802,10 +1705,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   // Set once the listeners are on; stop() may run before then.
   let observer = null;
   const input = createGfxInput({
-    ring:
-      game.layout.GFX_INPUT === undefined
-        ? NO_RING
-        : ringOver(game.memory, game.layout.GFX_INPUT),
+    ring: game.layout.GFX_INPUT === undefined ? NO_RING : ringOver(game.memory, game.layout.GFX_INPUT),
     canvas,
     size: () => [canvas.width, canvas.height],
     onEvent: () => loop?.request(),
@@ -1850,10 +1750,7 @@ export const startGfx = async (canvas, wasmUrl, options = {}) => {
   on(canvas, "keyup", input.keyUp);
   on(canvas, "pointerdown", (e) => {
     canvas.focus?.({ preventScroll: true });
-    if (
-      settings.fullscreen &&
-      globalThis.document?.fullscreenElement !== canvas
-    ) {
+    if (settings.fullscreen && globalThis.document?.fullscreenElement !== canvas) {
       Promise.resolve(canvas.requestFullscreen?.()).catch(() => {});
     }
     input.pointerDown(e);

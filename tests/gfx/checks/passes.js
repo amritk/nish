@@ -45,7 +45,7 @@ const TOLERANCE = 2
  * alone.
  */
 const storageOf = (records, { present = SCENE, count = records.length, draws } = {}) => {
-  const state = new Float64Array(16)
+  const state = new Float64Array(17)
   const commands = new Float64Array(Math.max(256, records.length) * COMMAND_FLOATS)
   const shaders = new Int32Array(16 * SHADER_INTS)
   for (const [c, r] of records.entries()) {
@@ -201,8 +201,8 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
 const SCALE_LINES = [
   ["the frame draws at the forced scale of 0.5", "scale 0.5"],
   [
-    'gfxShaderError answers "" for an id below 0, one past the last and one never declared, without a panic',
-    "errors 111",
+    'gfxShaderError answers "no such shader" for an id below 0, one past the last and one never declared, without a panic, and "" for each of the two shaders that compiled',
+    "errors 111 compiled 11",
   ],
   ["a pass's full-target draw covers the drawn part of a scaled target", "inside 255,0,0"],
   [
@@ -252,6 +252,172 @@ const scaleChecks = ({ check, skip, shown, nish, root, buildDir }) => {
 }
 
 /**
+ * `file` under tests/gfx linked natively into `buildDir/<name>` and run: its
+ * run, or null when it is not built or no GPU adapter answers, which a
+ * failed check or a skip reports.
+ */
+const nativeRun = ({ check, skip, shown, nish, root, buildDir }, file, name) => {
+  const prefix = gfxPrefix(root)
+  if (prefix === null) {
+    skip(
+      `gfx: SDL3 and wgpu-native are not installed, so tests/gfx/${file} is not run: run scripts/fetch-gfx.sh`
+    )
+    return null
+  }
+  const dir = path.join(buildDir, name)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const exe = path.join(dir, name)
+  const built = spawnSync(nish, [path.join("tests", "gfx", file), "--link", exe], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, NISH_GFX_PREFIX: prefix },
+  })
+  check(`gfx: tests/gfx/${file} links natively`, built.status === 0, shown(built))
+  if (built.status !== 0) {
+    return null
+  }
+  const ran = spawnSync(exe, [], { encoding: "utf8", timeout: 120000 })
+  if (ran.status === 77) {
+    skip(`gfx: no GPU adapter answered (${ran.stderr.trim()}), so tests/gfx/${file} is not run`)
+    return null
+  }
+  check(`gfx: tests/gfx/${file} runs to 0, with no panic`, ran.status === 0, shown(ran))
+  return ran.status === 0 ? ran : null
+}
+
+// What tests/gfx/passes-caps.ts prints, a line each, and what the line must
+// read. The native build is held to no panic, so a cap guard removed alone
+// leaves an index the prover cannot bound and the link check above fails;
+// a cap raised by one with the arrays it sizes reads a line here wrong.
+const CAPS_LINES = [
+  ["8 targets are declared and a 9th answers -1", "targets 8 then -1"],
+  ["16 shaders are declared and a 17th answers -1", "shaders 16 then -1"],
+  ["a frame that records 257 commands keeps 256, refuses the 257th and is not drawn", "commands 256 ready 0"],
+  ["a frame that records 65 draws keeps 64, refuses the 65th and is not drawn", "draws 64 ready 0"],
+  ["the frame after the two refused ones, within every cap, is drawn", "after ready 1"],
+  ["nish/gfx/pass's GFX_FORMAT_RGBA8_SRGB is std/gpu's GPU_FORMAT_RGBA8_SRGB", "srgb same 1"],
+]
+
+/** tests/gfx/passes-caps.ts linked and run offscreen: each cap's line. */
+const capsChecks = (helpers) => {
+  const ran = nativeRun(helpers, "passes-caps.ts", "passes-caps")
+  if (ran === null) {
+    return
+  }
+  const lines = ran.stdout.split("\n")
+  for (const [what, want] of CAPS_LINES) {
+    helpers.check(`gfx: natively, ${what}`, lines.includes(want), ran.stdout)
+  }
+}
+
+// tests/gfx/passes-trail.ts's square: the places it is drawn at, the row
+// through their centres, and what a sampled channel reads as lit or off.
+const TRAIL_PLACES = [16, 56, 96]
+const TRAIL_ROW = 36
+const TRAIL_WIDTH = 128
+const LIT = 200
+const OFF = 50
+
+/** The places the frame shows red, a digit each as tests/gfx/passes-trail.ts's `report` writes them. */
+const trailPlaces = (pixels) =>
+  TRAIL_PLACES.map((x) => {
+    const at = (TRAIL_ROW * TRAIL_WIDTH + x) * 4
+    const [r, g, b] = [pixels[at], pixels[at + 1], pixels[at + 2]]
+    if (r > LIT && g < OFF && b < OFF) {
+      return "1"
+    }
+    return r < OFF && g < OFF && b < OFF ? "0" : "?"
+  }).join("")
+
+/**
+ * tests/gfx/passes-trail.ts natively and in headless Chromium: a scene hook
+ * that records a pass only into its own target leaves the sprites to clear
+ * the scene, so a moving square shows at one place, and a steady two-pass
+ * post chain makes its bind groups on its first drawn frame only.
+ */
+const trailChecks = (helpers) => {
+  const { has, check, skip, shown, root } = helpers
+  const ran = nativeRun(helpers, "passes-trail-native.ts", "passes-trail")
+  if (ran !== null) {
+    const lines = ran.stdout.split("\n")
+    check(
+      "gfx: natively, a scene hook that records a pass only into its own target leaves the sprites to clear the scene: the moving square shows at its last place and nowhere it was before",
+      lines.includes("red 010"),
+      ran.stdout
+    )
+    const groups = /^groups first (\d+) later (\d+)$/.exec(lines[0] ?? "")
+    check(
+      "gfx: natively, a steady two-pass post chain makes its bind groups on its first drawn frame and none on the 3 frames after",
+      groups !== null && Number(groups[1]) > 0 && groups[2] === "0",
+      ran.stdout
+    )
+    check(
+      "gfx: natively, every frame of tests/gfx/passes-trail.ts is drawn",
+      lines.includes("frames 5 unready 0"),
+      ran.stdout
+    )
+  }
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/passes-trail.ts is not built for the browser")
+    return
+  }
+  const dir = pageBuild(helpers, "passes-trail.ts", "gfx-passes-trail-web")
+  if (dir === null) {
+    return
+  }
+  const read = spawnSync(
+    process.execPath,
+    [path.join(root, "tests", "gfx", "chromium.js"), dir, "--gfx", "--frames", "5", "--after", "counts"],
+    { cwd: root, encoding: "utf8", timeout: 180000, maxBuffer: 64 * 1024 * 1024 }
+  )
+  let answer = null
+  try {
+    answer = JSON.parse(read.stdout)
+  } catch {
+    answer = { error: shown(read) }
+  }
+  if (answer.skip !== undefined) {
+    skip(`gfx: ${answer.skip}, so tests/gfx/passes-trail.ts is not drawn in the browser`)
+    return
+  }
+  if (answer.adapter === false) {
+    skip(
+      "gfx: no GPU adapter answered (Chromium's WebGPU), so tests/gfx/passes-trail.ts is not drawn in the browser"
+    )
+    return
+  }
+  const pixels = answer.pixels ?? []
+  const detail = JSON.stringify({ ...answer, pixels: pixels.length })
+  const lines = String(answer.answered ?? "").split("\n")
+  const frames = /^frames (\d+) unready (\d+)$/.exec(lines[1] ?? "")
+  check(
+    "gfx: nish/page/gfx draws 5 frames or more of tests/gfx/passes-trail.ts with no device error",
+    answer.error === undefined &&
+      answer.running === true &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      frames !== null &&
+      Number(frames[1]) >= 5,
+    detail
+  )
+  // The page keeps drawing until it is stopped, so the frame read back may
+  // be any frame past the fifth: exactly one place is red, whichever it is.
+  const red = pixels.length === TRAIL_WIDTH * 72 * 4 ? trailPlaces(pixels) : "???"
+  check(
+    "gfx: in the browser, a scene hook that records a pass only into its own target leaves the sprites to clear the scene: the moving square shows at one place only",
+    /^[0]*1[0]*$/.test(red),
+    `red ${red}\n${detail}`
+  )
+  const groups = /^groups first (\d+) later (\d+)$/.exec(lines[0] ?? "")
+  check(
+    "gfx: in the browser, a steady two-pass post chain makes its bind groups on its first drawn frame and none on the frames after",
+    groups !== null && Number(groups[1]) > 0 && groups[2] === "0",
+    detail
+  )
+}
+
+/**
  * startGfx over modules that each lack one of the storage names nish/gfx
  * keeps: tests/gfx/start-required.mjs, in a process of its own, prints the
  * message each refusal answered. A name the page's required list loses
@@ -279,19 +445,19 @@ const requiredChecks = ({ check, shown, root }) => {
   }
 }
 
-/** tests/gfx/passes.ts for wasm32, drawn by nish/page/gfx in headless Chromium. */
-const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, nativeGrid) => {
-  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
-    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/passes.ts is not built for the browser")
-    return
-  }
-  const dir = path.join(buildDir, "gfx-passes-web")
+/**
+ * `file` under tests/gfx compiled for wasm32 and linked with its loader into
+ * `buildDir/<name>`: the directory, or null when the build is refused, which
+ * a failed check reports.
+ */
+const pageBuild = ({ check, shown, nish, root, buildDir }, file, name) => {
+  const dir = path.join(buildDir, name)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const compiled = spawnSync(
     nish,
     [
-      path.join("tests", "gfx", "passes.ts"),
+      path.join("tests", "gfx", file),
       "--target",
       "wasm32",
       "--emit-dts",
@@ -319,11 +485,22 @@ const browserChecks = ({ has, check, skip, shown, nish, root, buildDir }, native
         )
       : compiled
   check(
-    "gfx: tests/gfx/passes.ts builds for wasm32 with its loader",
+    `gfx: tests/gfx/${file} builds for wasm32 with its loader`,
     linked.status === 0 && fs.existsSync(path.join(dir, "main.wasm")),
     shown(linked)
   )
-  if (linked.status !== 0) {
+  return linked.status === 0 ? dir : null
+}
+
+/** tests/gfx/passes.ts for wasm32, drawn by nish/page/gfx in headless Chromium. */
+const browserChecks = (helpers, nativeGrid) => {
+  const { has, check, skip, shown, root } = helpers
+  if (!has("clang") || !(has("wasm-ld") || has("wasm-ld-18"))) {
+    skip("gfx: clang or wasm-ld not on PATH, so tests/gfx/passes.ts is not built for the browser")
+    return
+  }
+  const dir = pageBuild(helpers, "passes.ts", "gfx-passes-web")
+  if (dir === null) {
     return
   }
   const read = spawnSync(
@@ -400,5 +577,7 @@ export default (helpers) => {
   requiredChecks(helpers)
   const nativeGrid = nativeChecks(helpers)
   scaleChecks(helpers)
+  capsChecks(helpers)
+  trailChecks(helpers)
   browserChecks(helpers, nativeGrid)
 }

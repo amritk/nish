@@ -188,8 +188,10 @@ sprites, and after them in a chain of post passes that ends on the window.
   window is resized), and `gfxShader(wgsl, format)` a shader. Each answers
   an id, or -1 for a refused declaration. A game has at most 8 targets and
   16 shaders, 64 KiB of WGSL in all, and a side of 1 to 16384.
-- `app.scene` runs each frame after `draw`. Its passes draw into the scene,
-  and the sprites are then drawn over what they left.
+- `app.scene` runs each frame after `draw`. Its passes draw into the scene
+  or its own targets. When one of them draws into the scene, the sprites
+  are drawn over what it left; when none does, the sprites clear the scene
+  first, as with no `scene` hook.
 - `app.post` runs after the sprites are in the scene. Its passes read the
   scene, and `gfxPassPresent(target)` names the one the window shows (the
   scene unless it names another).
@@ -265,8 +267,16 @@ the sprites go into a cleared scene and the window shows it.
 
 WGSL that does not compile does not end the game: the shader is dead, a draw
 of it marks the frame not ready, and `gfxShaderError(shader)` reads the
-device's message (it allocates, so read it once). For an id below 0, past
-the last shader, or never declared, `gfxShaderError` answers `""`.
+device's message (it allocates, so read it once). It answers `""` for a
+shader that compiled, and `GFX_SHADER_UNDECLARED` (`"no such shader"`) for
+an id below 0, past the last shader, or never declared.
+
+A target or shader past the caps answers -1 from `gfxTarget` or
+`gfxShader`. The runner keeps 16 bind groups, one for each set of targets
+bound to 1, 2 and 3, made the first frame a draw binds them;
+`gfxPassGroupsRebuilt()` counts the groups the last frame made, so a
+steady chain reads 0 after its first frame, and a frame that binds more
+than 16 sets makes some again every frame.
 
 Under `app.dynamicResolution` the frame draws only the top left
 `gfxPassScale()` of each side of the scene and of every scaled target. A
