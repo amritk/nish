@@ -148,7 +148,7 @@ const failureLink = (_link: Error): Failure<string> | null => null
 const failureCast = <C>(_link: Error, witness: C | null): C | null => witness
 
 /** The most links a walk of a cause chain reads (docs/wp67-error-causes.md D4). */
-const CHAIN_LIMIT: i32 = 64
+const CHAIN_LIMIT: number = 64
 
 /**
  * Whether `link` is already in `seen`, by identity: a chain whose
