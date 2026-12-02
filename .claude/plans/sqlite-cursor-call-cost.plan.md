@@ -180,7 +180,8 @@ No `runtime/` or `std/` file changes in this stage.
 Owns: `runtime/sqlite/nish-sqlite.c`, `tests/runtime/sqlite-rowid-test.c`,
 `tests/run.js`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md`,
 `docs/sqlite-cursor.md`, `docs/security/sqlite.md`, `runtime/sqlite/README.md`,
-`docs/BENCHMARKS.md`.
+`docs/BENCHMARKS.md`, and `docs/security/README.md` (its SQLite index row only,
+whose counts move with the record's findings).
 
 **The lookup.** A handle's generation is never reused: a slot whose
 generation reaches 32,767 is retired. So a `(handle, cursor)` pair stays
