@@ -4157,7 +4157,9 @@ export class Duration {
     const m: TemporalSpan = negative ? span.negated() : span
     const n: f64 = toF64(m.nanos)
     let out: f64 = 0
-    if (unit >= TEMPORAL_UNIT_SECOND) {
+    if (unit === TEMPORAL_UNIT_SECOND) {
+      out = toF64(m.seconds) + n / 1000000000
+    } else if (unit > TEMPORAL_UNIT_SECOND) {
       const per: i64 = temporalUnitSeconds(unit)
       const whole: i64 = temporalFloorDiv(m.seconds, per)
       const part: i64 = temporalFloorMod(m.seconds, per)
@@ -4170,15 +4172,12 @@ export class Duration {
   }
 }
 
-/** The seconds in `unit`, a second to a day. */
+/** The seconds in `unit`, a minute to a day. */
 const temporalUnitSeconds = (unit: i32): i64 => {
   if (unit === TEMPORAL_UNIT_DAY) {
     return TEMPORAL_SECONDS_PER_DAY
   }
-  if (unit === TEMPORAL_UNIT_HOUR) {
-    return 3600
-  }
-  return unit === TEMPORAL_UNIT_MINUTE ? 60 : 1
+  return unit === TEMPORAL_UNIT_HOUR ? 3600 : 60
 }
 
 /**
@@ -5512,13 +5511,16 @@ export class ZonedDateTime {
       temporalCheckIncrement(what, inc, 1, true)
       const start: i64 = temporalDayStart(this.zone, this.epochDay)
       const end: i64 = temporalDayStart(this.zone, temporalAdd(this.epochDay, 1))
-      const length: i64 = temporalMul(temporalMul(temporalSub(end, start), 1000000), 1000)
-      const r: TemporalSpan = temporalRoundUnsigned(
-        new TemporalSpan(temporalSub(this.epochSeconds, start), toI64(this.nanosecondOfSecond)),
-        length,
-        umode
+      // The day may be 23 or 25 hours long, so the answer is its start or its
+      // end: the progress into it against what is left decides which.
+      const progress: i64 = temporalAdd(
+        temporalMul(temporalMul(temporalSub(this.epochSeconds, start), 1000000), 1000),
+        toI64(this.nanosecondOfSecond)
       )
-      return new ZonedDateTime(temporalAdd(start, r.seconds), toI64(r.nanos), this.timeZoneId, this.zone)
+      const left: i64 = temporalSub(temporalMul(temporalMul(temporalSub(end, start), 1000000), 1000), progress)
+      const cmp: i32 = progress > left ? 1 : progress < left ? -1 : 0
+      const away: boolean = temporalRoundsAway(umode, progress !== 0, cmp, false)
+      return new ZonedDateTime(away ? end : start, 0, this.timeZoneId, this.zone)
     }
     temporalCheckIncrement(what, inc, temporalMaxIncrement(unit), false)
     const r: TemporalSpan = temporalRoundUnsigned(new TemporalSpan(0, this.nanoOfDay), temporalIncrementNanos(unit, inc), umode)

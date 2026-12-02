@@ -12,8 +12,26 @@ const cases = () => {
   return [...body.matchAll(/^ {2}"([^"]*)",$/gm)].map((m) => m[1])
 }
 
+/**
+ * The options a case spells as `key=value,key=value`, as the object `Temporal`
+ * takes: a whole-number value is a number, any other a string.
+ */
+const options = (text) =>
+  Object.fromEntries(
+    text
+      .split(",")
+      .filter((item) => item.length > 0)
+      .map((item) => {
+        const [key, value] = item.split("=")
+        return [key, /^-?[0-9]+$/.test(value) ? Number(value) : value]
+      })
+  )
+
+/** The difference options a case spells, or none when it spells none. */
+const difference = (text) => (text.length === 0 ? undefined : options(text))
+
 /** What the case answers under `Temporal`, written as main.ts writes it. */
-const answer = (T, op, a, b) => {
+const answer = (T, op, a, b, c) => {
   const date = (s) => T.PlainDate.from(s)
   const time = (s) => T.PlainTime.from(s)
   const dateTime = (s) => T.PlainDateTime.from(s)
@@ -41,9 +59,9 @@ const answer = (T, op, a, b) => {
     case "date.subtract":
       return date(a).subtract(duration(b)).toString()
     case "date.until":
-      return date(a).until(date(b)).toString()
+      return date(a).until(date(b), difference(c)).toString()
     case "date.since":
-      return date(a).since(date(b)).toString()
+      return date(a).since(date(b), difference(c)).toString()
     case "date.compare":
       return `${T.PlainDate.compare(date(a), date(b))}`
     case "time":
@@ -53,9 +71,9 @@ const answer = (T, op, a, b) => {
     case "time.subtract":
       return time(a).subtract(duration(b)).toString()
     case "time.until":
-      return time(a).until(time(b)).toString()
+      return time(a).until(time(b), difference(c)).toString()
     case "time.since":
-      return time(a).since(time(b)).toString()
+      return time(a).since(time(b), difference(c)).toString()
     case "time.compare":
       return `${T.PlainTime.compare(time(a), time(b))}`
     case "datetime":
@@ -65,9 +83,9 @@ const answer = (T, op, a, b) => {
     case "datetime.subtract":
       return dateTime(a).subtract(duration(b)).toString()
     case "datetime.until":
-      return dateTime(a).until(dateTime(b)).toString()
+      return dateTime(a).until(dateTime(b), difference(c)).toString()
     case "datetime.since":
-      return dateTime(a).since(dateTime(b)).toString()
+      return dateTime(a).since(dateTime(b), difference(c)).toString()
     case "datetime.compare":
       return `${T.PlainDateTime.compare(dateTime(a), dateTime(b))}`
     case "duration":
@@ -99,11 +117,27 @@ const answer = (T, op, a, b) => {
     case "instant.subtract":
       return instant(a).subtract(duration(b)).toString()
     case "instant.until":
-      return instant(a).until(instant(b)).toString()
+      return instant(a).until(instant(b), difference(c)).toString()
     case "instant.since":
-      return instant(a).since(instant(b)).toString()
+      return instant(a).since(instant(b), difference(c)).toString()
     case "instant.compare":
       return `${T.Instant.compare(instant(a), instant(b))}`
+    case "time.round":
+      return time(a).round(options(b)).toString()
+    case "datetime.round":
+      return dateTime(a).round(options(b)).toString()
+    case "instant.round":
+      return instant(a).round(options(b)).toString()
+    case "duration.round":
+      return duration(a).round(options(b)).toString()
+    case "duration.total":
+      return `${duration(a).total(options(b))}`
+    case "date.with":
+      return date(a).with(options(b), options(c)).toString()
+    case "time.with":
+      return time(a).with(options(b), options(c)).toString()
+    case "datetime.with":
+      return dateTime(a).with(options(b), options(c)).toString()
     default:
       return `unknown operation ${op}`
   }
@@ -162,10 +196,10 @@ export const judge = (T) => {
     }
   }
   all.forEach((c, i) => {
-    const [op, a = "", b = ""] = c.split("|")
+    const [op, a = "", b = "", opts = ""] = c.split("|")
     let got
     try {
-      got = answer(T, op, a, b)
+      got = answer(T, op, a, b, opts)
     } catch (e) {
       got = `threw ${e}`
     }
