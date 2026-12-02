@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1021
+export const RULE_COUNT: i32 = 1026
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -343,6 +343,8 @@ const diagnosticRules = (): string[] => [
   "NL2356",
   "`: a `Mutex` reaches a task as its argument or as a field of the class its argument is, never deeper, so which tasks share a lock is a question the checker can answer",
   "NL2473",
+  "` is generic and implements `Error`: an error class's tag names one class, so `Failure<C>` is the only generic error class; declare a class per instantiation instead",
+  "NL2844",
   "` the program holds: a nullable foreign parameter takes the literal `null` or a pointer narrowed with `!== null`, so C is never handed a null by a path nobody tested",
   "NL2539",
   "A `Secret` cannot be interpolated into a template literal: what it holds would leave in the string. Compute with it inside `expose` and interpolate what that returns",
@@ -369,6 +371,8 @@ const diagnosticRules = (): string[] => [
   "NL2427",
   "` cannot be a union variant: its first field must be its tag, a field whose type is one member of an enum, such as `readonly kind: Kind.Circle = Kind.Circle`",
   "NL2523",
+  "`findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`",
+  "NL2846",
   ", and the only arrays a declared C function takes are of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, whose elements have one layout on every target",
   "NL2551",
   "` is not supported: a promise is never a value — `await` each call where it is made, or `awaitAll(f(x), g(y))` from `nish:async` to wait on several together",
@@ -406,7 +410,7 @@ const diagnosticRules = (): string[] => [
   ": a C struct layout stays in the module that declares it and is lent only to a `declare function`, so no header, `.d.ts` or N-API binding describes it",
   "NL2756",
   ": an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores",
-  "NL2843",
+  "NL2848",
   "` is set again while it may still hold a `Secret`: a `Secret` field is set once, in its class's constructor, and the key it held would be lost unwiped",
   "NL2543",
   "` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add `import { ",
@@ -543,6 +547,8 @@ const diagnosticRules = (): string[] => [
   "NL2716",
   "` to a key that is not valid UTF-8: the decoder reads every key as UTF-8 and refuses a lone surrogate, so no input could give it",
   "NL2499",
+  "`, whose `name` is not `readonly`: an error class's `name` is its tag, so every interface it implements declares `readonly name`",
+  "NL2845",
   "` implements both `Compact` and `Wide`, which ask for its links to be 32-bit offsets and full pointers at once; keep one marker",
   "NL2819",
   "An optional call `f?.()` is not supported, with or without `--compat`: call `f()` directly, or narrow `f` with `!== null` first",
@@ -655,6 +661,8 @@ const diagnosticRules = (): string[] => [
   "NL2785",
   "Spread arguments are not supported: pass the array itself to a parameter of array type, or write each argument",
   "NL2606",
+  ".name` is the class tag of an error class: it is initialised where it is declared to the class's own name, `\"",
+  "NL2843",
   "` and cannot have a default in this version: a default is a number, a `boolean`, a `string` or an enum member",
   "NL2607",
   "` can leave this `wipe()` unwiped: a holder's `wipe()` ends every `Secret` field it holds itself, with `wipe(",
@@ -1566,6 +1574,8 @@ const diagnosticRules = (): string[] => [
   "NL2289",
   "Cannot declare a variable of type void",
   "NL2183",
+  "` is a query of an error, called as `",
+  "NL2847",
   "` must be declared `const`, not `let`",
   "NL2272",
   "`, which is not one of its parameters",

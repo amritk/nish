@@ -102,6 +102,12 @@ import {
   FAILURE_WRAP_ENUM_LOCAL,
   RESULT_CONTEXT_ENUM_LOCAL,
   RESULT_CONTEXT_ENUM_VOID_LOCAL,
+  FAILURE_WITH_CONTEXT_LOCAL,
+  FAILURE_WITH_TIME_LOCAL,
+  FAILURE_HAS_CODE_LOCAL,
+  FAILURE_HAS_CODE_TEXT_LOCAL,
+  FAILURE_FIND_CAUSE_LOCAL,
+  FAILURE_FIND_CAUSE_TEXT_LOCAL,
   RESULT_CONTEXT_LOCAL,
   RESULT_CONTEXT_TEXT_LOCAL,
   RESULT_CONTEXT_TEXT_VOID_LOCAL,
@@ -593,7 +599,11 @@ export class Checker {
       (text.indexOf("Error") < 0 &&
         text.indexOf("Failure") < 0 &&
         text.indexOf("wrap") < 0 &&
-        text.indexOf("context") < 0) ||
+        text.indexOf("context") < 0 &&
+        text.indexOf("withContext") < 0 &&
+        text.indexOf("withTime") < 0 &&
+        text.indexOf("hasCode") < 0 &&
+        text.indexOf("findCause") < 0) ||
       !usesFailure(this.program.file)
     ) {
       return
@@ -629,6 +639,12 @@ export class Checker {
     this.importFailureCall(RESULT_CONTEXT_VOID_LOCAL, "resultContextVoid")
     this.importFailureCall(RESULT_CONTEXT_TEXT_VOID_LOCAL, "resultContextTextVoid")
     this.importFailureCall(RESULT_CONTEXT_ENUM_VOID_LOCAL, "resultContextEnumVoid")
+    this.importFailureCall(FAILURE_WITH_CONTEXT_LOCAL, "failureWithContext")
+    this.importFailureCall(FAILURE_WITH_TIME_LOCAL, "failureWithTime")
+    this.importFailureCall(FAILURE_HAS_CODE_LOCAL, "failureHasCode")
+    this.importFailureCall(FAILURE_HAS_CODE_TEXT_LOCAL, "failureHasCodeText")
+    this.importFailureCall(FAILURE_FIND_CAUSE_LOCAL, "failureFindCause")
+    this.importFailureCall(FAILURE_FIND_CAUSE_TEXT_LOCAL, "failureFindCauseText")
   }
 
   importFailureCall(local: string, exported: string): void {
@@ -3899,8 +3915,9 @@ const isFailureTypeName = (name: string): boolean =>
 /**
  * Whether `node` names a WP67 type or `FailureCode`'s value, writes
  * `new Error` or a `Failure.*` call, or calls a method named `wrap` or
- * `wrapPublic` with two arguments or `context` with one or two, the counts
- * those methods take. An enum member's own name is not a use: an `Error`
+ * `wrapPublic` with two arguments, `context` with one or two, `withContext`
+ * with two, `withTime` with none or `hasCode` with one, the counts those
+ * methods take, or calls `findCause` with one argument. An enum member's own name is not a use: an `Error`
  * member, as `NodeKind.Error` is, names no type. Neither is a call of a
  * user's one-argument `wrap`, so a program that names no WP67 type and calls
  * `e.wrap(code)` gets an unknown-method error rather than NL2837.
@@ -3921,6 +3938,20 @@ const usesFailure = (node: Node): boolean => {
     if (name === "context" && (count === 1 || count === 2)) {
       return true
     }
+    if ((name === "withContext" && count === 2) || (name === "withTime" && count === 0)) {
+      return true
+    }
+    if (name === "hasCode" && count === 1) {
+      return true
+    }
+  }
+  if (
+    node.kind === NodeKind.Call &&
+    node.children[0].kind === NodeKind.Ident &&
+    node.children[0].text === "findCause" &&
+    node.children[1].children.length === 1
+  ) {
+    return true
   }
   for (const child of node.children) {
     if (usesFailure(child)) {

@@ -39,6 +39,7 @@ import {
 import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builtins"
 import { checkResultMethod, checkResultProperty } from "./result"
 import { CheckContext } from "./context"
+import { errorTagMessage } from "./failure"
 import { Edit } from "./diagnostics"
 import { internalErrorFor } from "./ice"
 import { isOptionalChain, unwrapParens } from "./emit-util"
@@ -60,6 +61,8 @@ import {
   isNewError,
   isNewFailure,
   isWrapCall,
+  checkFailureQuery,
+  isFailureQuery,
   newFailureMessage,
 } from "./failure"
 import { recordUpdateFusion } from "./fusion"
@@ -426,6 +429,9 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
   }
   if (isWrapCall(ctx, expr, receiver)) {
     return checkWrapCall(ctx, expr, scope) // WP67: `e.wrap(code, message)`
+  }
+  if (isFailureQuery(ctx, expr, receiver)) {
+    return checkFailureQuery(ctx, expr, receiver, scope) // WP67 S2: `e.hasCode(code)`
   }
   if (receiver === T_STRING) {
     return checkStringMethod(ctx, expr, access, args, scope)
@@ -1364,6 +1370,13 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     return ctx.errorType(
       target,
       `Cannot assign to \`${ctx.textOf(target)}\`: a fixed-length array inside a \`declare class\` is written element by element (\`${ctx.textOf(target)}[i] = ...\`)`
+    )
+  }
+  if (field.errorClass !== null) {
+    const init = field.initializer
+    return ctx.errorType(
+      target,
+      errorTagMessage(ctx.table.typeName(info.type), init !== null ? init.text : "")
     )
   }
   if (field.readonly && !assignableReadonly(ctx, info, target, receiverExpr, expr.text)) {

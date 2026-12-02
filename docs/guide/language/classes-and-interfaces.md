@@ -189,9 +189,9 @@ in every literal, even with an initializer, since that initializer is what
 `new` stores. The default is a literal: a number, a string, `true`, `false`
 or `null`. Each literal that leaves the field out stores that same value, so
 an array, a `new` or a call, which would be one shared object or would run
-at every literal, is refused (NL2843):
+at every literal, is refused (NL2848):
 
-<!-- nish:err NL2843 -->
+<!-- nish:err NL2848 -->
 ```ts
 class Batch {
   items?: i32[] = [];
