@@ -32113,6 +32113,13 @@ if (dealtHere("releaseChecks")) {
         // `db.hasCode` on a class error is the same divergence as above.
         "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
       ],
+      [
+        "failure_query_chain_limit.ts",
+        // WP67 S2: the walk's cap and cycle stop are read through `hasCode`
+        // on an `Error`-typed chain and on a user class in a cycle, the same
+        // divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
+      ],
     ])
     // The cases whose clauses fall through on purpose, checked in a project
     // without `noFallthroughCasesInSwitch`. Named one by one, so a new case
