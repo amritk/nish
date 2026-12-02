@@ -54,7 +54,8 @@ const BENCH_FRAMES = 600
 // batch and its camera, the game's atlas and sprites), which it frees on
 // return. A callee's temporary that dies with the callee is freed by the
 // callee's own scope first and is not counted. A rise fails; lower it when
-// a draw sheds one.
+// a draw sheds one. 0 fails too: it is the figure a demo that never calls
+// demoFrameEnd reports.
 const DRAW_ARENA_BYTES = 536
 const STOP_TIMEOUT_MS = 30000
 
@@ -251,8 +252,8 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ran.stdout
   )
   check(
-    `gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)`,
-    line.drawArenaBytes >= 0 && line.drawArenaBytes <= DRAW_ARENA_BYTES,
+    `gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds more than 0 and at most ${DRAW_ARENA_BYTES} arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)`,
+    line.drawArenaBytes > 0 && line.drawArenaBytes <= DRAW_ARENA_BYTES,
     ran.stdout
   )
   check(
@@ -268,7 +269,12 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     ["--bench", "-1"],
     ["--bench", "--hud"],
     ["--bench"],
+    ["--bench", ""],
+    ["--bench", "86401"],
     ["--time", "-1"],
+    ["--time", "Infinity"],
+    ["--time", "1e308"],
+    ["--frames", "2147483648"],
     ["--frames", "2.5"],
     ["--size", "320X200"],
     ["--size", "0x0"],
@@ -279,7 +285,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     run: spawnSync(exe, ["--offscreen", "--frames", "3", ...flags], { encoding: "utf8", timeout: 60000 }),
   })).filter(({ run }) => !(run.status === 2 && run.stdout === "" && run.stderr.trim().length > 0))
   check(
-    "gfx: a malformed --bench, --time, --frames or --size value (NaN, negative, a flag, missing, 320X200, 0x0, a side past 16384) exits 2 with a line on stderr",
+    "gfx: a malformed --bench, --time, --frames or --size value (NaN, empty, infinite, negative, past 86400 seconds, a flag, missing, 320X200, 0x0, a side past 16384) exits 2 with a line on stderr",
     accepted.length === 0,
     accepted.map(({ flags, run }) => `${flags.join(" ")}: ${shown(run)}`).join("\n")
   )

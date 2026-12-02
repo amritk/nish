@@ -768,9 +768,11 @@ harness.
   the mark at `demoFrameEnd`, which a demo calls last in `draw`, less the
   mark at `demoFrame`, read before the draw's scope frees them. It is 536
   for `sprites.ts` with the HUD shown, the ceiling the same file pins.
-- **Bad flags.** A missing value and one out of range (a flag in its place
-  reads as not a number; `--bench` or `--time` below 0 or not a number,
-  `--frames` not whole, a `--size` side not a whole 1 to 16384) answer a line on stderr from
+- **Bad flags.** A missing value and one out of range (a flag, an empty
+  string or NaN in its place reads as not a number, and an infinity is past
+  every range; `--bench`
+  or `--time` outside 0 to 86400 seconds, `--frames` not a whole 0 to
+  2147483647, a `--size` side not a whole 1 to 16384) answer a line on stderr from
   `demoArgs`, and the demo exits 2 before it opens the GPU.
 - **Ending a run.** `--bench` ends a run with `stopApp`, which `runApp`'s loop
   reads after the turn's present. The wasm32 twin's `stopApp` does nothing:

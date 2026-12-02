@@ -228,19 +228,18 @@ it got. Its flags:
 
 | Flag | What |
 | --- | --- |
-| `--bench SECONDS` | Stop after `SECONDS` of frames (0: run to `--frames` or the window's close) and print one JSON line of statistics. |
+| `--bench SECONDS` | Stop after `SECONDS` of frames, 0 to 86400 (0: run to `--frames` or the window's close), and print one JSON line of statistics. |
 | `--vsync` | Wait for the display's refresh. |
 | `--windowed` | A window of `--size`, not borderless fullscreen. |
 | `--offscreen` | No window: draw into a target. |
-| `--size WxH` | The window's or target's size. |
-| `--time T` | Fix the clock at `T` seconds, so every frame is the same. |
-| `--frames N` | Stop after `N` turns of the loop. |
+| `--size WxH` | The window's or target's size, each side a whole number from 1 to 16384. |
+| `--time T` | Fix the clock at `T` seconds, 0 to 86400, so every frame is the same. |
+| `--frames N` | Stop after `N` turns of the loop, a whole number from 0 (no limit) to 2147483647. |
 | `--hud` | Start with the HUD shown; F1 toggles it. |
 
-A flag that takes a value refuses a missing one and one out of range
-(a flag in its place, a negative or non-numeric `--bench` or `--time`, a
-`--frames` that is not a whole number, a `--size` side that is not a whole
-number from 1 to 16384): the demo prints one line to stderr and exits 2
+A flag that takes a value refuses a missing one and one out of the range
+the table gives (a flag, an empty string or `NaN` in its place is no number,
+and `Infinity` is past every range): the demo prints one line to stderr and exits 2
 before it opens the GPU.
 
 ```sh

@@ -14,7 +14,7 @@
 //   --size WxH       the window's or target's size (default the demo's)
 //   --time T         fix the simulation clock at T seconds: every frame the
 //                    same, for a screenshot or a pixel test
-//   --frames N       stop after N turns of the loop
+//   --frames N       stop after N turns of the loop (0: no limit)
 //   --hud            start with the HUD shown (F1 toggles it)
 //
 // The bench line's statistics, over the frames in the ring:
@@ -50,7 +50,7 @@ import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE } from "nish/term"
 /** The frame times the ring holds: the last 4,096. */
 export const DEMO_RING: i32 = 4096
 
-// The options demoArgs read. A negative BENCH, TIME or FRAMES is "not given".
+// The options demoArgs read. A BENCH, TIME, FRAMES, WIDTH or HEIGHT of -1 is "not given".
 const OPT = new Float64Array(9)
 const OPT_BENCH: i32 = 0
 const OPT_VSYNC: i32 = 1
@@ -100,12 +100,19 @@ export const STAT_P99_MS: i32 = 2
 
 const NOT_GIVEN: f64 = -1.0
 
-/** The value `--size` and the other numbers read, or -1 when `text` is no number. */
+/**
+ * The value `--size` and the other numbers read, or -1 when `text` is empty
+ * (which `Number` reads as 0) or no number. An infinity is a number, past
+ * every flag's range.
+ */
 const numberOf = (text: string): f64 => {
   const n = Number(text)
   // biome-ignore lint/suspicious/noSelfCompare: NaN is the only value that is not itself; Nish has no Number.isNaN
-  return n === n ? n : NOT_GIVEN
+  return text !== "" && n === n ? n : NOT_GIVEN
 }
+
+/** The most seconds `--bench` and `--time` take: a day, so `--time`'s steps stay a count a loop runs. */
+const SECONDS_MAX: f64 = 86400.0
 
 /** The largest `--size` side, the largest target `nishgfx_offscreen_create` takes. */
 const SIDE_MAX: f64 = 16384.0
@@ -117,9 +124,10 @@ const whole = (n: f64, low: f64, high: f64): boolean => n >= low && n <= high &&
  * Reads the demo flags. A flag it does not know is skipped, so a demo may
  * add its own. `main` calls it with `argv`; a test with a list of its own.
  * A flag that takes a value refuses a missing one and one out of its range
- * (a flag in its place is not a number, so it is out of range): `--bench`
- * and `--time` take 0 or more, `--frames` a whole number of 0 or more,
- * `--size` two whole sides of 1 to 16384 around an `x`.
+ * (a flag, an empty string or NaN in its place is no number, and an infinity
+ * is past every range): `--bench` and `--time` take 0 to 86400 seconds,
+ * `--frames` a whole number from 0 (no limit) to 2147483647, `--size` two
+ * whole sides of 1 to 16384 around an `x`.
  *
  * @param args the command line, `args[0]` the program
  * @returns "" when every flag read, else a line for stderr naming the flag
@@ -159,14 +167,14 @@ export const demoArgs = (args: string[]): string => {
       OPT[OPT_HUD] = 1.0
     } else if (flag === "--bench") {
       OPT[OPT_BENCH] = numberOf(value)
-      if (OPT[OPT_BENCH] < 0.0) {
-        return `--bench takes seconds, 0 or more, not \`${value}\``
+      if (OPT[OPT_BENCH] < 0.0 || OPT[OPT_BENCH] > SECONDS_MAX) {
+        return `--bench takes seconds, 0 to 86400, not \`${value}\``
       }
       skip = true
     } else if (flag === "--time") {
       OPT[OPT_TIME] = numberOf(value)
-      if (OPT[OPT_TIME] < 0.0) {
-        return `--time takes seconds, 0 or more, not \`${value}\``
+      if (OPT[OPT_TIME] < 0.0 || OPT[OPT_TIME] > SECONDS_MAX) {
+        return `--time takes seconds, 0 to 86400, not \`${value}\``
       }
       skip = true
     } else if (flag === "--frames") {
