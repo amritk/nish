@@ -642,6 +642,9 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * +71, the slot field's width and masks found once with `nr_open` inlined; `nr_decode`
  * -23, a shift and two masks where it divided; `nish_tcp_accept` +2. The budget is
  * unchanged, leaving 186.
+ * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
+ * `nr_decode` drops its ring-index range test, which the layout makes unreachable
+ * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
  */
 const NET_TEXT_BUDGET = 13824
 /**
@@ -968,6 +971,11 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * once a wait services only a ring with completions, flags or queued work (NURING-54):
  * `nish_uring_wait` +52, `ur_has_work` inlined in its loop. The budget is unchanged,
  * leaving 183.
+ * **10,732 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 10,569 before, once a
+ * ring keeps its send records on a free list sized by its live connections and fills
+ * its SQ array once at setup (NURING-41): `nish_uring_close` +96, which frees the list;
+ * `ur_make_ring` +43, the SQ array's fill; `ur_release` +34, the push and the cap;
+ * `ur_sqe` -10, the array store it no longer makes. The budget is unchanged, leaving 20.
  */
 const RUNTIME_URING_TEXT_BUDGET = 10752
 /**

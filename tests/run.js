@@ -21479,7 +21479,7 @@ if (dealtHere("runtimeChecks")) {
         ["reset", "a send the peer resets fails once as SEND_FAILED, and its record is freed once"],
         ["coalesce", "a head+body response and three back-to-back writes each leave as one SEND (NURING-40)"],
         ["inflight", "writes behind a SEND in flight join one record and arrive in order across short sends (NURING-40)"],
-        ["pool", "a burst leaves no buffer on an idle slot and exactly UR_SENDPOOL_MAX cached, and steady responses allocate none (NURING-41)"],
+        ["pool", "a burst leaves no buffer on an idle slot and one cached a live connection, 64, and steady responses allocate none (NURING-41)"],
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],

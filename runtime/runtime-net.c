@@ -502,7 +502,10 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
   struct nr_set *S = nr_sets[si];
   uint32_t y = x & ((1u << 26) - 1);
   uint32_t ri = y >> S->rbits, field = y & ((1u << S->rbits) - 1);
-  if (ri >= NR_RINGS || S->dead || !S->conns[ri]) return NULL;
+  /* No `ri >= NR_RINGS` test: y is under 2^26 and rbits at least 20
+     (nr_layout), so ri is at most 63. */
+  _Static_assert(NR_RINGS == 1 << (26 - 20), "a ring index fits NR_RINGS");
+  if (S->dead || !S->conns[ri]) return NULL;
   uint32_t sl = field & S->smask, gm = field >> S->sbits;
   if (sl >= (uint32_t)S->slots) return NULL;
   struct nr_conn *c = &S->conns[ri][sl];
