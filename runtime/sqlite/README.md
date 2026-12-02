@@ -48,10 +48,14 @@ numbers out of order swaps two of them through the lock-byte page's number
 (`balance_nonroot`), and that rekey leaves pcache1's largest number there:
 every later commit's truncate would walk the whole hash table, which grows
 with the cache. The handle keeps its own bound on the cache's page numbers,
-raised by every fetch and rekey and brought back down when a page parked above
-every other moves again, and passes a truncate on only when the bound reaches
-its limit, that is, when there may be pages to drop. Pages that leave the
-cache only make the bound looser. `tests/runtime/sqlite-pcache-test.c` (the
+raised by a fetch or rekey above it and brought back down when a page parked
+above every other moves again, and passes a truncate on only when the bound
+reaches its limit, that is, when there may be pages to drop. A second number,
+`below`, bounds every page but the parked one (and equals the bound when none
+is parked), so a fetch at or under it, which every cache hit is, costs one
+compare and no call; the pager's reads all ask to create a missing page, so a
+test of that flag would skip nothing. Pages that leave the cache only make the
+bound looser. `tests/runtime/sqlite-pcache-test.c` (the
 "sqlite-link" section) checks it against a record of every page the default
 cache holds, over commits of random index keys and rollbacks.
 
