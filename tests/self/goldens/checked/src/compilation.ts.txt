@@ -647,54 +647,54 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   callee +80:30 buildsPageModule -> @buildsPageModule
   callee +81:28 isStdModule -> @isStdModule
   callee +81:40 Compilation.libraryRoot -> @Compilation.libraryRoot
-  callee +81:81 relativePath -> @relativePath
-  callee +99:5 recordOverloads -> @recordOverloads
-  local +100:11 unit: ModuleUnit (const)
-  callee +100:18 new ModuleUnit -> @ModuleUnit.constructor
-  callee +108:41 threadsModuleName -> @threadsModuleName
-  callee +111:5 StringMap.set -> @StringMap.set
-  callee +114:29 Compilation.hostModules -> @Compilation.hostModules
-  local +127:11 beforeValidation: i32 (const)
-  callee +127:30 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +128:5 validate -> @validate
-  local +129:11 failedValidation: boolean (const)
+  callee +83:9 relativePath -> @relativePath
+  callee +101:5 recordOverloads -> @recordOverloads
+  local +102:11 unit: ModuleUnit (const)
+  callee +102:18 new ModuleUnit -> @ModuleUnit.constructor
+  callee +110:41 threadsModuleName -> @threadsModuleName
+  callee +113:5 StringMap.set -> @StringMap.set
+  callee +116:29 Compilation.hostModules -> @Compilation.hostModules
+  local +129:11 beforeValidation: i32 (const)
   callee +129:30 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +130:54 DiagnosticSink.count -> @DiagnosticSink.count
-  local +140:11 beforeNames: i32 (const)
-  callee +140:25 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +141:5 Checker.declareNames -> @Checker.declareNames
-  callee +153:29 DiagnosticSink.count -> @DiagnosticSink.count
-  local +154:11 signaturesFailed: boolean (const)
-  local +155:11 dir: string (const)
-  callee +155:17 dirname -> @dirname
-  local +156:9 ok: boolean (let)
-  local +162:9 failedDecl: Node | null (let)
-  local +163:16 imp: ImportBinding (const)
-  callee +165:11 isBuiltinSpecifier -> @isBuiltinSpecifier
-  callee +168:11 StringMap.has -> @StringMap.has
-  local +175:13 found: ResolvedModule (const)
-  callee +175:21 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
-  local +179:15 fix: Edit[] (const)
-  callee +181:13 fsSpecifierFix -> @fsSpecifierFix
-  callee +184:11 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
-  callee +186:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +192:13 target: string (const)
-  local +193:11 missing: boolean (let)
-  local +196:15 _a: i64 (const)
-  callee +200:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  callee +203:91 stdModuleNames -> @stdModuleNames
-  callee +211:10 buildsPageModule -> @buildsPageModule
-  callee +213:9 StringSet.has -> @StringSet.has
-  callee +213:33 Compilation.identityOf -> @Compilation.identityOf
-  callee +215:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  local +228:13 targetIdentity: string (const)
-  callee +228:30 Compilation.identityOf -> @Compilation.identityOf
-  callee +231:12 Compilation.discover -> @Compilation.discover
-  callee +236:9 StringMap.set -> @StringMap.set
-  callee +236:42 StringMap.get -> @StringMap.get
-  local +237:15 mismatch: string (const)
-  callee +237:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
-  callee +239:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  callee +130:5 validate -> @validate
+  local +131:11 failedValidation: boolean (const)
+  callee +131:30 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +132:54 DiagnosticSink.count -> @DiagnosticSink.count
+  local +142:11 beforeNames: i32 (const)
+  callee +142:25 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +143:5 Checker.declareNames -> @Checker.declareNames
+  callee +155:29 DiagnosticSink.count -> @DiagnosticSink.count
+  local +156:11 signaturesFailed: boolean (const)
+  local +157:11 dir: string (const)
+  callee +157:17 dirname -> @dirname
+  local +158:9 ok: boolean (let)
+  local +164:9 failedDecl: Node | null (let)
+  local +165:16 imp: ImportBinding (const)
+  callee +167:11 isBuiltinSpecifier -> @isBuiltinSpecifier
+  callee +170:11 StringMap.has -> @StringMap.has
+  local +177:13 found: ResolvedModule (const)
+  callee +177:21 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
+  local +181:15 fix: Edit[] (const)
+  callee +183:13 fsSpecifierFix -> @fsSpecifierFix
+  callee +186:11 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
+  callee +188:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +194:13 target: string (const)
+  local +195:11 missing: boolean (let)
+  local +198:15 _a: i64 (const)
+  callee +202:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  callee +205:91 stdModuleNames -> @stdModuleNames
+  callee +213:10 buildsPageModule -> @buildsPageModule
+  callee +215:9 StringSet.has -> @StringSet.has
+  callee +215:33 Compilation.identityOf -> @Compilation.identityOf
+  callee +217:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  local +230:13 targetIdentity: string (const)
+  callee +230:30 Compilation.identityOf -> @Compilation.identityOf
+  callee +233:12 Compilation.discover -> @Compilation.discover
+  callee +238:9 StringMap.set -> @StringMap.set
+  callee +238:42 StringMap.get -> @StringMap.get
+  local +239:15 mismatch: string (const)
+  callee +239:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
+  callee +241:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
 function Compilation.recordTwin(this: Compilation, picked: string, partner: string): void -> @Compilation.recordTwin [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

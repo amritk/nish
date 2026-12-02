@@ -23,7 +23,7 @@ function templateOf(walk: Walk, local: string): string -> @templateOf
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: local
   calls: CheckedProgram.importNamed nish_str_eq nish_str_index_of nish_str_index_of_from
-  pointer walk: size=288 writesThrough=false captured=false
+  pointer walk: size=280 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 imp: ImportBinding | null (const)
   callee +0:15 CheckedProgram.importNamed -> @CheckedProgram.importNamed
@@ -32,7 +32,7 @@ function argument(walk: Walk, list: Node, i: i32): string -> @argument
   sharedWrite: via Walk.failureCode
   escaping: i
   calls: Operands.at Walk.failureCode Walk.spanOf jsonQuote nish_panic_index nish_str_concat
-  pointer walk: size=288 writesThrough=false captured=false passedTo=Walk.failureCode#0 Walk.spanOf#0
+  pointer walk: size=280 writesThrough=false captured=false passedTo=Walk.failureCode#0 Walk.spanOf#0
   pointer list: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 arg: Node (const)
@@ -45,7 +45,7 @@ function failureCallRow(walk: Walk, node: Node): string | null -> @failureCallRo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.missType
   calls: Walk.failureName Walk.failureType Walk.missType argument instanceCall instanceTemplate nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq templateOf unrewritten
-  pointer walk: size=288 writesThrough=true captured=false passedTo=Walk.missType#0 instanceCall#0 argument#0 argument#0 Walk.failureType#0 templateOf#0 argument#0 Walk.failureName#0
+  pointer walk: size=280 writesThrough=true captured=false passedTo=Walk.missType#0 instanceCall#0 argument#0 argument#0 Walk.failureType#0 templateOf#0 argument#0 Walk.failureName#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 callee: Node (const)
@@ -76,20 +76,20 @@ function instanceCall(walk: Walk, list: Node, template: string): string -> @inst
   sharedWrite: via argument
   escaping: template
   calls: Walk.failureName Walk.failureType argument nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer walk: size=288 writesThrough=false captured=false passedTo=argument#0 Walk.failureType#0 Walk.failureName#0
+  pointer walk: size=280 writesThrough=false captured=false passedTo=argument#0 Walk.failureType#0 Walk.failureName#0
   pointer list: size=40 writesThrough=false captured=false passedTo=argument#1
   stackSites=1 stackLocals=1
   local +0:9 texts: string[] (const)
   local +1:12 i: i32 (let)
   callee +2:16 argument -> @argument
-  local +4:9 cause: i32 (const)
-  callee +6:55 Walk.failureType -> @Walk.failureType
-  callee +8:13 Walk.failureName -> @Walk.failureName
+  local +4:7 cause: i32 (let)
+  callee +11:55 Walk.failureType -> @Walk.failureType
+  callee +13:13 Walk.failureName -> @Walk.failureName
 function failureClassRow(walk: Walk, node: Node, operands: Operands): string | null -> @failureClassRow [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via splice
   calls: SourceFile.lineOf Walk.fail nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_index_of_from nish_str_new splice
-  pointer walk: size=288 writesThrough=true captured=false passedTo=splice#0 Walk.fail#0
+  pointer walk: size=280 writesThrough=true captured=false passedTo=splice#0 Walk.fail#0
   pointer node: size=40 writesThrough=false captured=false passedTo=splice#1
   pointer operands: size=40 writesThrough=false captured=false passedTo=splice#2
   stackSites=0 stackLocals=0
@@ -116,7 +116,7 @@ function failureTypeRow(walk: Walk, node: Node): string | null -> @failureTypeRo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.missType
   calls: StringSet.has Walk.failureCode Walk.failureType Walk.missType nish_panic_index nish_str_concat nish_str_eq
-  pointer walk: size=288 writesThrough=true captured=false passedTo=Walk.missType#0 Walk.failureType#0 Walk.failureCode#0
+  pointer walk: size=280 writesThrough=true captured=false passedTo=Walk.missType#0 Walk.failureType#0 Walk.failureCode#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:35 StringSet.has -> @StringSet.has
