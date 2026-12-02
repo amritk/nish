@@ -598,7 +598,7 @@ const measureNarrow = (out: u8[], status: boolean): i32 => {
     "pairs",
     "jsonPrev",
     "putI32",
-    "template"
+    "template",
   ]
   const best: i64[] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
   const sums: i64[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

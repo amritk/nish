@@ -2839,6 +2839,7 @@ const BYTES_NON_ASCII: i32 = 128
 const BYTES_CONTINUATION_TOP: i32 = 191
 const BYTES_DIGIT_PAIRS: readonly u8[] = [48, 48, 48, 49, 48, 50, 48, 51, 48, 52, 48, 53, 48, 54, 48, 55, 48, 56, 48, 57, 49, 48, 49, 49, 49, 50, 49, 51, 49, 52, 49, 53, 49, 54, 49, 55, 49, 56, 49, 57, 50, 48, 50, 49, 50, 50, 50, 51, 50, 52, 50, 53, 50, 54, 50, 55, 50, 56, 50, 57, 51, 48, 51, 49, 51, 50, 51, 51, 51, 52, 51, 53, 51, 54, 51, 55, 51, 56, 51, 57, 52, 48, 52, 49, 52, 50, 52, 51, 52, 52, 52, 53, 52, 54, 52, 55, 52, 56, 52, 57, 53, 48, 53, 49, 53, 50, 53, 51, 53, 52, 53, 53, 53, 54, 53, 55, 53, 56, 53, 57, 54, 48, 54, 49, 54, 50, 54, 51, 54, 52, 54, 53, 54, 54, 54, 55, 54, 56, 54, 57, 55, 48, 55, 49, 55, 50, 55, 51, 55, 52, 55, 53, 55, 54, 55, 55, 55, 56, 55, 57, 56, 48, 56, 49, 56, 50, 56, 51, 56, 52, 56, 53, 56, 54, 56, 55, 56, 56, 56, 57, 57, 48, 57, 49, 57, 50, 57, 51, 57, 52, 57, 53, 57, 54, 57, 55, 57, 56, 57, 57]
 const BYTES_MINUS: i32 = 45
+const BYTES_POW10: readonly u32[] = [0, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000]
 function bytesWindow(what: string, b: readonly u8[], off: i32, len: i32): void -> @nish.bytesWindow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic
@@ -3240,18 +3241,21 @@ function bytesRangeError(off: i32, width: i32, b: u8[]): string -> @nish.bytesRa
   calls: nish_str_concat nish_str_from_i32 nish_str_from_i64
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-function bytesDigitCount32(m: u32): integer<1, 10> -> @nish.bytesDigitCount32
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+function bytesDigitCount32(m: u32): integer<0, 10> -> @nish.bytesDigitCount32
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.ctlz.i32
   stackSites=0 stackLocals=0
+  local +0:9 t: i32 (const)
+  local +2:11 d: i32 (const)
 function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDigits32
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: end m
   pointer dst: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -8:7 rest: u32 (let)
-  local -7:7 k: i32 (let)
-  local -5:11 pair: i32 (const)
+  local -9:7 rest: u32 (let)
+  local -8:7 k: i32 (let)
+  local -6:11 pair: i32 (const)
   local -1:11 p: i32 (const)
   local +5:9 p: i32 (const)
 function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
@@ -3270,7 +3274,7 @@ function putDecimalI32(dst: u8[], at: i32, v: i32): i32 -> @nish.putDecimalI32 [
   local -9:9 one: u32 (const)
   local -8:9 m: u32 (const)
   local -7:9 sign: integer<0, 1> (const)
-  local -6:9 digits: integer<1, 10> (const)
+  local -6:9 digits: integer<0, 10> (const)
   callee -6:34 bytesDigitCount32 -> @nish.bytesDigitCount32
   local -5:9 end: i32 (const)
   callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd

@@ -1023,7 +1023,7 @@ const bytesDigitCount32 = (m: u32): integer<0, 10> => {
     }
     return m < 1000 ? 3 : 4
   }
-  const t: i32 = ((32 - Math.clz32(m)) * 1233) >> 12
+  const t: i32 = ((toI32(32) - Math.clz32(m)) * 1233) >> 12
   if (t >= 0 && t <= 9) {
     const d: i32 = m < BYTES_POW10[t] ? t : t + 1
     if (d >= 0 && d <= 10) {

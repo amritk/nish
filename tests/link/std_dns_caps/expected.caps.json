@@ -297,6 +297,39 @@
               ]
             },
             {
+              "name": "putDecimalI32",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/bytes.ts:1112:42", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:1117:5", "proven": true }
+              ]
+            },
+            {
+              "name": "putDecimalI64",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/bytes.ts:1151:5", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1157:42", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:1162:5", "proven": true },
+                { "kind": "divide", "at": "std/bytes.ts:1168:29", "proven": true },
+                { "kind": "divide", "at": "std/bytes.ts:1169:12", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1170:20", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:1171:5", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1171:9", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:1171:18", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:1172:5", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1172:9", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:1172:18", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1172:36", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1173:5", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1174:5", "proven": true }
+              ]
+            },
+            {
               "name": "setF64BE",
               "exported": true,
               "capabilities": [],
