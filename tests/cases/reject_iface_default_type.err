@@ -1,1 +1,0 @@
-Field `step` of interface `Opts` is i32 but its initializer is string

@@ -19,6 +19,8 @@ import {
   getU32LE,
   getU64BE,
   getU64LE,
+  putDecimalI32,
+  putDecimalI64,
   setF64BE,
   setF64LE,
   setI32BE,
@@ -139,6 +141,18 @@ The `u64` whose bytes, most significant first, are `b[off]` to `b[off + 7]`.
 <scalar-card title="get​U64​LE" icon="phosphor/regular/function" href="#getu64le">
 
 The `u64` whose bytes, least significant first, are `b[off]` to `b[off + 7]`.
+
+</scalar-card>
+
+<scalar-card title="put​Decimal​I32" icon="phosphor/regular/function" href="#putdecimali32">
+
+`v` in decimal, as `String(v)` spells it, written into `dst` from `at`: a `-` for a negative `v`, then its digits, with no leading zero.
+
+</scalar-card>
+
+<scalar-card title="put​Decimal​I64" icon="phosphor/regular/function" href="#putdecimali64">
+
+`putDecimalI32` for an `i64`, from 1 to 19 digits: the same bytes, the same `-1`, and the same minimum, `-9223372036854775808`, found as a `u64` without negating it.
 
 </scalar-card>
 
@@ -750,6 +764,96 @@ Where in `b` its first byte is; it covers `b[off]` to
 <scalar-field name="returns" type="u64">
 
 The number read.
+
+</scalar-field>
+
+### putDecimalI32
+
+`v` in decimal, as `String(v)` spells it, written into `dst` from `at`: a
+`-` for a negative `v`, then its digits, with no leading zero. The digits
+are counted first, so the room is one test, and then written right to left,
+two at a time; the minimum, `-2147483648`, needs no case of its own, because
+its magnitude is found as a `u32` without negating it. It never panics: a
+bad cursor or too little room is the `-1` answer, as `skipBlank`'s clamp is
+for a run, so a strict module calls it as it is.
+
+<scalar-code-group>
+
+```ts example.ts
+import { putDecimalI32 } from "nish/bytes";
+
+export const main = (): i32 => {
+  const line: u8[] = new Array<u8>(16).fill(0);
+  const end = putDecimalI32(line, 0, -305); // "-305", end 4
+  return end;
+};
+```
+
+</scalar-code-group>
+
+```ts
+const putDecimalI32: (dst: u8[], at: i32, v: i32) => i32
+```
+
+<scalar-field name="dst" type="u8[]" required>
+
+The bytes written into; only `dst[at..end)` changes.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where in `dst` the first byte goes.
+
+</scalar-field>
+
+<scalar-field name="v" type="i32" required>
+
+The value written.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The index one past the last byte written, or -1, with nothing
+  written, when `at` is negative or the bytes do not all fit in `dst`.
+
+</scalar-field>
+
+### putDecimalI64
+
+`putDecimalI32` for an `i64`, from 1 to 19 digits: the same bytes, the same
+`-1`, and the same minimum, `-9223372036854775808`, found as a `u64`
+without negating it. A value an `i32` holds takes `putDecimalI32`'s 32-bit
+divides; a wider one is cut, two digits at a time in 64 bits, until nine or
+fewer are left, which a `u32` holds.
+
+```ts
+const putDecimalI64: (dst: u8[], at: i32, v: i64) => i32
+```
+
+<scalar-field name="dst" type="u8[]" required>
+
+The bytes written into; only `dst[at..end)` changes.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where in `dst` the first byte goes.
+
+</scalar-field>
+
+<scalar-field name="v" type="i64" required>
+
+The value written.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The index one past the last byte written, or -1, with nothing
+  written, when `at` is negative or the bytes do not all fit in `dst`.
 
 </scalar-field>
 

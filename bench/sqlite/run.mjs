@@ -2,15 +2,25 @@
 // challenge's schema and queries: the same loop through the module (main.ts),
 // through SQLite's own C API (twin.c) and through rusqlite (twin.rs), on the
 // same database, and how much of a difference this machine can see at all.
+// feed-cursor-walk's twin is twin-cursor.c, which calls SQLite's B-tree
+// functions directly, as the module's adapter does, without the adapter.
 //
-//   npm run build && node bench/sqlite/run.mjs [--validate] [--rounds N] [--no-rust] [--variant V | --base REV] [--compiler <nish>]
+//   npm run build && node bench/sqlite/run.mjs [--validate | --instructions] [--rounds N] [--no-rust] [--variant V | --base REV] [--only W,...] [--compiler <nish>]
 //     --validate  one run of each side at small counts: rows, checksums and
 //                 failures must agree, nothing is timed
+//     --instructions
+//                 feed-cursor-walk's instructions per call under valgrind's
+//                 cachegrind on the build, the C cursor twin and their
+//                 THREADSAFE=2 pair: each run at 100 and at 1,100 calls, and
+//                 the difference over the 1,000 calls between, so start-up
+//                 and the open cancel; nothing is timed
 //     --rounds N  timed rounds, rounded up to a multiple of the number of
 //                 binaries and of 2 (default 12), after one uncounted
 //                 warm-up round
 //     --no-rust   leave out the THREADSAFE=2 group: twin.rs, its C twin and
 //                 the --threads build
+//     --only W,.. run only the workloads named (below), in their usual order;
+//                 a feed-cursor workload needs feed with it
 //     --variant V one more binary, timed in the same rounds against what it
 //                 varies and that binary's byte-identical copy, whose
 //                 difference is the comparison's noise band; the THREADSAFE=2
@@ -61,24 +71,34 @@
 // SQLite options, THREADSAFE=0 among them), sqlite3.c as a native object of
 // its own as the link has it, and linked with the link's flags on Linux; the
 // twin must then pass scripts/check-hardening.mjs, as a Nish binary does.
-// NISH_SQLITE_CFLAGS, which changes how the build compiles SQLite, is refused:
-// the twin would not have it. Both open the database with the same flags and
-// PRAGMAs and prepare each statement once.
+// NISH_SQLITE_CFLAGS, which changes how the build compiles SQLite, reaches the
+// twins too, read as scripts/build.sh reads it: its first line, split on
+// whitespace, appended to the options, a -D or -U in it for one of their
+// names replacing it, and each sqlite3.c and twin.c then compiled from inside
+// runtime/sqlite/ so a relative -I names the same directory. Unset, every side
+// is compiled as a plain `--link` compiles it, and the twins from the repo
+// root as before. Run once with it and once
+// without to time an option such as -DSQLITE_OMIT_UTF16 against the default
+// (docs/guide/using-nish/cli.md). Both open the database with the same flags
+// and PRAGMAs and prepare each statement once.
 //
 // The database is the challenge's schema.sql filled by `twin seed`: 50,000
 // users, 500,000 posts and 2,000,000 likes from one fixed generator, in WAL
 // mode, made once in build/bench/sqlite/ and made again only when schema.sql,
-// twin.c, sqlite3.c or the flags change. Nothing is downloaded.
+// twin.c, sqlite3.c or the flags change. Each NISH_SQLITE_CFLAGS value has
+// databases of its own (this one and the notes ones below), so runs that
+// alternate two values reuse both sets. Nothing is downloaded.
 //
 // Each round runs every workload on every binary, in an order that rotates by
 // round, so over a multiple of their number each goes first equally often;
-// the feed-cursor workloads, which the twins have no path for, run on the
-// build and its copy alone, which alternate, so balance needs an even
-// count: the timed count is rounded up to a multiple of both, and their lines
-// are set against feed's. A run times its own loop and prints a checksum of
-// every value it read; every run of a workload must print the same rows and
-// checksum. The report is ns per call, min, median and interquartile range
-// over the rounds; the cost of the module
+// the feed-cursor workloads, which twin.c and twin.rs have no path for, run
+// on the build and its copy alone, which alternate, and feed-cursor-walk on
+// those, the C cursor twin and, in the THREADSAFE=2 group, the --threads
+// build and its cursor twin: the timed count is rounded up to a multiple of
+// every such number, and their lines are set against feed's. A run times its
+// own loop and prints a checksum of every value it read; every run of a
+// workload must print the same rows and checksum. The report is ns per call,
+// min, median and interquartile range over the rounds; the cost of the module
 // (and of the adapter's checks) is the build less the twin, and the noise band
 // is the build against its byte-identical copy: a difference inside it is one
 // this machine cannot see.
@@ -114,21 +134,30 @@ const fail = (msg) => {
 
 let rounds = 12
 let validate = false
+let instructions = false
 let rust = true
 let variant = null
 let baseRev = null
+let only = null
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--rounds") {
     rounds = Number(argv[++i])
   } else if (argv[i] === "--validate") {
     validate = true
+  } else if (argv[i] === "--instructions") {
+    instructions = true
   } else if (argv[i] === "--no-rust") {
     rust = false
   } else if (argv[i] === "--base") {
     baseRev = argv[++i]
     if (baseRev === undefined) {
       fail("--base needs a commit")
+    }
+  } else if (argv[i] === "--only") {
+    only = (argv[++i] ?? "").split(",").filter((w) => w !== "")
+    if (only.length === 0) {
+      fail("--only needs a workload")
     }
   } else if (argv[i] === "--variant") {
     variant = argv[++i]
@@ -141,6 +170,9 @@ for (let i = 2; i < argv.length; i++) {
 }
 if (!(rounds >= 2)) {
   fail("--rounds needs at least 2")
+}
+if (validate && instructions) {
+  fail("--validate and --instructions are separate runs: pass one")
 }
 // What each --variant builds: a profile to link with, the --cpu level, or the
 // C twin's -march=native.
@@ -166,32 +198,77 @@ if (baseRev !== null) {
 // Calls a run: each timed run is a fraction of a second on a 2020s core.
 // feed-cursor-walk, feed-cursor-count and feed-cursor read feed's rows
 // through cursors instead of SQL: they run at feed's count and must print
-// feed's line (`same`), and neither twin has a cursor path, so they run on the
-// build and its copy only (`noTwin`). feed-cursor-walk opens its transaction
-// and cursors once, outside the timed loop; feed-cursor opens and closes them
-// on every call; feed-cursor-count is feed-cursor-walk with the 20 posts'
-// likes counted in one `Cursor.countRange` over their id span.
+// feed's line (`same`). Neither twin.c nor twin.rs has a cursor path, so
+// feed-cursor-walk's twin is twin-cursor.c, in both threading modes
+// (`cursorTwin`), and the rest run on the build and its copy only
+// (`noTwin`). feed-cursor-walk opens its transaction and cursors once,
+// outside the timed loop; feed-cursor opens and closes them on every call;
+// feed-cursor-count is feed-cursor-walk with the 20 posts' likes counted in
+// one `Cursor.countRange` over their id span.
 // feed-cursor-row is feed-cursor-walk with each post's and author's columns
 // read by one Cursor.readRow call, each cursor's columns chosen by
 // Cursor.selectRow once, outside the timed loop, timed in the same rounds.
+// The walk-* workloads read N consecutive posts by rowid six ways (main.ts's
+// header): N = 20, and 5,000 for each -wide. Each width's six print one line
+// (`same`), and each reports ns per row (`perRow`). They time Cursor calls
+// alone, so they also run on the --threads build (`mt`), where every call
+// takes the connection's mutex.
+/** A walk's name at its width. */
+const walkName = (name, wide) => (wide ? `${name}-wide` : name)
+/** A walk's calls: 200 of 5,000 rows or 20,000 of 20, 5 to validate. */
+const walkCount = (wide) => {
+  if (validate) {
+    return 5
+  }
+  return wide ? 200 : 20000
+}
+const walks = (wide) =>
+  [
+    "walk-next",
+    "walk-next-rowid",
+    "walk-previous",
+    "walk-previous-rowid",
+    "walk-seek-up",
+    "walk-seek-down",
+  ].map((name, k) => ({
+    name: walkName(name, wide),
+    count: walkCount(wide),
+    same: k === 0 ? undefined : walkName("walk-next", wide),
+    perRow: wide ? 5000 : 20,
+    noTwin: true,
+    mt: true,
+  }))
 // notes-small, notes-kb and notes-overflow are the record walk (main.ts's and
 // twin.c's `notes` mode, `mode`) on a database of their own (`db`, a shape
 // `twin notes-seed` makes): a call seeks a random id and reads 20 consecutive
 // rows, Nish with one Cursor.record call a row and its own header walk, C
 // with `id >= ? ORDER BY id LIMIT 20`. twin.rs has no such mode (`noRust`).
-const WORKLOADS = [
+const ALL_WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
-  { name: "feed-cursor-walk", count: validate ? 50 : 10000, same: "feed", noTwin: true },
+  { name: "feed-cursor-walk", count: validate ? 50 : 10000, same: "feed", cursorTwin: true },
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
+  ...walks(false),
+  ...walks(true),
   { name: "notes-small", mode: "notes", db: "small", count: validate ? 50 : 20000, noRust: true },
   { name: "notes-kb", mode: "notes", db: "kb", count: validate ? 50 : 5000, noRust: true },
   { name: "notes-overflow", mode: "notes", db: "overflow", count: validate ? 50 : 2000, noRust: true },
   { name: "insert", count: validate ? 500 : 20000 },
   { name: "insert-txn", count: validate ? 2000 : 100000 },
 ]
+for (const name of only ?? []) {
+  if (!ALL_WORKLOADS.some((w) => w.name === name)) {
+    fail(`--only takes ${ALL_WORKLOADS.map((w) => w.name).join(", ")}, not ${name}`)
+  }
+}
+const WORKLOADS = only === null ? ALL_WORKLOADS : ALL_WORKLOADS.filter((w) => only.includes(w.name))
+for (const w of WORKLOADS) {
+  if (w.same !== undefined && !WORKLOADS.some((o) => o.name === w.same)) {
+    fail(`--only: ${w.name} is checked against ${w.same}; name ${w.same} too`)
+  }
+}
 
 // scripts/build.sh: the speed profile's `optimise` less -flto (sqlite3.c is
 // native there, and twin.c calls nothing it could inline), `elf`, and the
@@ -233,9 +310,20 @@ const HARDEN = (() => {
   }
 })()
 const HARDEN_CC = HARDEN.filter((f) => !f.startsWith("-Wl,") && !f.startsWith("-fuse-ld="))
-if ((process.env.NISH_SQLITE_CFLAGS ?? "").trim() !== "") {
-  fail("NISH_SQLITE_CFLAGS is set: the build would compile SQLite with it and the twin would not; unset it")
-}
+// NISH_SQLITE_CFLAGS as scripts/build.sh reads it: the first line's words,
+// each replacing the default it names with -D or -U.
+const SQLITE_EXTRA = (process.env.NISH_SQLITE_CFLAGS ?? "")
+  .split("\n")[0]
+  .split(/\s+/)
+  .filter((w) => w !== "")
+/** The defaults in `defs` that no word of NISH_SQLITE_CFLAGS names, then its words. */
+const withExtra = (defs) => [
+  ...defs.filter((d) => {
+    const name = d.slice(2).split("=")[0]
+    return !SQLITE_EXTRA.some((e) => e === `-D${name}` || e.startsWith(`-D${name}=`) || e === `-U${name}`)
+  }),
+  ...SQLITE_EXTRA,
+]
 // scripts/build.sh's ELF link: gc, lld when there is one, stripped.
 const LDFLAGS =
   process.platform === "linux"
@@ -249,8 +337,8 @@ const LDFLAGS =
       ]
     : []
 
-const run = (cmd, args, what, env = process.env) => {
-  const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26, env })
+const run = (cmd, args, what, env = process.env, cwd = root) => {
+  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 1 << 26, env })
   if (r.status !== 0) {
     fail(`${what} failed (exit ${r.status})\n${r.stdout}${r.stderr}`)
   }
@@ -268,7 +356,21 @@ const twinRs = path.join(rustDir, "target", "release", "twin-rs")
 const exeVariant = path.join(outDir, "nish-variant")
 const twinCopy = path.join(outDir, "twin-copy")
 const twinNative = path.join(outDir, "twin-native")
-for (const f of [exe, copy, twin, exeMt, twinMt, twinRs, exeVariant, twinCopy, twinNative]) {
+const twinCursor = path.join(outDir, "twin-cursor")
+const twinCursorMt = path.join(outDir, "twin-cursor-mt")
+for (const f of [
+  exe,
+  copy,
+  twin,
+  exeMt,
+  twinMt,
+  twinRs,
+  exeVariant,
+  twinCopy,
+  twinNative,
+  twinCursor,
+  twinCursorMt,
+]) {
   fs.rmSync(f, { force: true })
 }
 const nishBuild = (out, extra, what, compiler = nishc) => {
@@ -299,11 +401,13 @@ const cTwin = (mode, out, extra = []) => {
   for (const unit of ["sqlite3.c", "twin.c"]) {
     const src = unit === "twin.c" ? path.join(here, unit) : path.join(sqliteDir, unit)
     const obj = path.join(outDir, unit.replace(/\.c$/, `-${mode}${tag}.o`))
-    const defs = [...SQLITE_DEFS, THREADSAFE[mode]]
+    const defs = withExtra([...SQLITE_DEFS, THREADSAFE[mode]])
     run(
       cc,
       [...CFLAGS, ...extra, ...HARDEN_CC, ...defs, "-I", sqliteDir, "-c", src, "-o", obj],
-      `${cc} ${unit} (${mode}${tag})`
+      `${cc} ${unit} (${mode}${tag})`,
+      process.env,
+      SQLITE_EXTRA.length === 0 ? root : sqliteDir
     )
     objects.push(obj)
   }
@@ -319,6 +423,38 @@ const cTwin = (mode, out, extra = []) => {
   return objects[0]
 }
 cTwin("st", twin)
+/**
+ * twin-cursor.c on SQLite in threading mode `mode`: one unit, since it
+ * includes sqlite3.c to reach the B-tree's static functions, compiled with
+ * the flags and options cTwin compiles sqlite3.c with, NISH_SQLITE_CFLAGS
+ * among them, and linked as hardened.
+ */
+const cursorTwin = (mode, out) => {
+  const obj = path.join(outDir, `twin-cursor-${mode}.o`)
+  run(
+    cc,
+    [
+      ...CFLAGS,
+      ...HARDEN_CC,
+      ...withExtra([...SQLITE_DEFS, THREADSAFE[mode]]),
+      "-I",
+      sqliteDir,
+      "-c",
+      path.join(here, "twin-cursor.c"),
+      "-o",
+      obj,
+    ],
+    `${cc} twin-cursor.c (${mode})`,
+    process.env,
+    SQLITE_EXTRA.length === 0 ? root : sqliteDir
+  )
+  run(cc, [...CFLAGS, ...HARDEN, ...LDFLAGS, obj, "-lm", "-o", out], `${cc} ${path.basename(out)}`)
+  const lacks = unhardened(out)
+  if (lacks !== null) {
+    fail(`the C cursor twin ${path.basename(out)} is not built as hardened as a Nish binary\n${lacks}`)
+  }
+}
+cursorTwin("st", twinCursor)
 const schema = path.join(here, "schema.sql")
 
 /** One run of `bin`'s workload `name` on `database`, as `run` runs it: its stdout. */
@@ -435,6 +571,7 @@ let rustVersions = null
 if (cargo !== null) {
   nishBuild(exeMt, ["--threads"], "the Nish --threads build")
   const sqliteMt = cTwin("mt", twinMt)
+  cursorTwin("mt", twinCursorMt)
   // libsqlite3-sys links `-lsqlite3` from SQLITE3_LIB_DIR: an archive of the
   // C twin's own object, so the Rust side runs the very SQLite the C side does.
   const libDir = path.join(rustDir, "lib")
@@ -486,13 +623,17 @@ if (cargo !== null) {
 }
 
 // The seed, made again when what makes it changes.
-const db = path.join(outDir, "feed.db")
-const stamp = path.join(outDir, "feed.db.stamp")
+const extraTag =
+  SQLITE_EXTRA.length === 0
+    ? ""
+    : `-${createHash("sha256").update(SQLITE_EXTRA.join(" ")).digest("hex").slice(0, 12)}`
+const db = path.join(outDir, `feed${extraTag}.db`)
+const stamp = path.join(outDir, `feed${extraTag}.db.stamp`)
 const hash = createHash("sha256")
 for (const f of [schema, path.join(here, "twin.c"), path.join(sqliteDir, "sqlite3.c")]) {
   hash.update(fs.readFileSync(f))
 }
-hash.update([cc, ...CFLAGS, ...HARDEN, ...SQLITE_DEFS, THREADSAFE.st].join(" "))
+hash.update([cc, ...CFLAGS, ...HARDEN, ...withExtra([...SQLITE_DEFS, THREADSAFE.st])].join(" "))
 const want = hash.digest("hex")
 if (!fs.existsSync(db) || !fs.existsSync(stamp) || fs.readFileSync(stamp, "utf8") !== want) {
   for (const f of [db, `${db}-wal`, `${db}-shm`, stamp]) {
@@ -502,7 +643,7 @@ if (!fs.existsSync(db) || !fs.existsSync(stamp) || fs.readFileSync(stamp, "utf8"
   fs.writeFileSync(stamp, want)
 }
 // The record walk's databases, one a shape, made again with the seed's stamp.
-const notesDb = (shape) => path.join(outDir, `notes-${shape}.db`)
+const notesDb = (shape) => path.join(outDir, `notes-${shape}${extraTag}.db`)
 for (const shape of new Set(WORKLOADS.flatMap((w) => (w.db === undefined ? [] : [w.db])))) {
   const file = notesDb(shape)
   const notesStamp = `${file}.stamp`
@@ -561,8 +702,30 @@ if (spec?.native === true) {
   nishSide.push(3)
   against = { variant: 3, base: 0, copy: 1 }
 }
+// The C cursor twins run feed-cursor-walk alone, beside the Nish builds of
+// their threading mode: the build, its copy and a variant, and the --threads
+// build.
+const cursorSt = bins.push(twinCursor) - 1
+labels.push("C cursor")
+const cursorSide = [...nishSide, cursorSt]
+if (cargo !== null) {
+  cursorSide.push(3, bins.push(twinCursorMt) - 1)
+  labels.push("C cursor mt")
+}
+const cursorBins = new Set([cursorSt, cursorSide.at(-1)])
+// The --threads build, for a noTwin workload that runs on it too (`mt`); a
+// variant leaves the THREADSAFE=2 group out (cargo is null), and is index 3.
+const mtSide = cargo !== null ? [3] : []
 /** The rotation workload `w` runs in: index into `bins`. */
-const slots = (w) => (w.noTwin ? nishSide : bins.map((_, k) => k))
+const slots = (w) => {
+  if (w.cursorTwin) {
+    return cursorSide
+  }
+  if (!w.noTwin) {
+    return bins.map((_, k) => k).filter((k) => !cursorBins.has(k))
+  }
+  return w.mt === true ? [...nishSide, ...mtSide] : nishSide
+}
 /**
  * The binaries that run workload `w`: its slots less twin-rs for a noRust
  * one, which keeps that slot empty so the rotation's period does not change.
@@ -570,12 +733,75 @@ const slots = (w) => (w.noTwin ? nishSide : bins.map((_, k) => k))
 const ranBy = (w) => slots(w).filter((k) => !(w.noRust && bins[k] === twinRs))
 const byName = new Map(WORKLOADS.map((w, i) => [w.name, i]))
 
+// --instructions: feed-cursor-walk under cachegrind on each binary that runs
+// it, less its copy, at two counts. A run's count covers the whole process
+// (start-up, the open, the read transaction and the cursors), so the
+// difference between the two runs over the difference in calls is what one
+// call executes, the rest cancelling; nothing is timed.
+const INSTRUCTION_COUNTS = [100, 1100]
+if (instructions) {
+  const valgrind = which("valgrind")
+  if (valgrind === null) {
+    fail("--instructions needs valgrind on PATH")
+  }
+  const w = WORKLOADS[byName.get("feed-cursor-walk")]
+  const dir = path.join(outDir, "instructions")
+  fs.mkdirSync(dir, { recursive: true })
+  /** What `bin` executes running `w` `count` times, and what it read. */
+  const counted = (bin, count) => {
+    const out = path.join(dir, `${path.basename(bin)}-${count}.cachegrind`)
+    const r = spawnSync(
+      valgrind,
+      [
+        "--tool=cachegrind",
+        "--cache-sim=no",
+        `--cachegrind-out-file=${out}`,
+        bin,
+        w.name,
+        bin === exeVariant ? dbVariant(db) : db,
+        String(count),
+      ],
+      { cwd: root, encoding: "utf8", env: {} }
+    )
+    if (r.status !== 0) {
+      fail(`cachegrind ${path.basename(bin)} ${w.name} failed (exit ${r.status})\n${r.stdout}${r.stderr}`)
+    }
+    const m = parsed(bin, w.name, r.stdout)
+    const sum = fs.readFileSync(out, "utf8").match(/^summary: (\d+)$/m)
+    if (sum === null) {
+      fail(`no summary line in ${path.relative(root, out)}`)
+    }
+    return { instructions: Number(sum[1]), answer: `rows ${m[1]} checksum ${m[2]} count ${m[4]}` }
+  }
+  // What each side must read: `feed`'s line at the same count, from the
+  // build, not counted.
+  const feed = WORKLOADS[byName.get(w.same)]
+  const expected = (count) => runOnce(exe, { ...feed, count }).answer
+  const [lo, hi] = INSTRUCTION_COUNTS
+  console.log(`${w.name}: instructions per call under cachegrind, from ${lo} and ${hi} calls`)
+  const feedAt = [expected(lo), expected(hi)]
+  const walked = Number(/^rows (\d+)/.exec(feedAt[0])[1]) / lo
+  for (const k of cursorSide.filter((side) => side !== 1)) {
+    const [a, b] = [counted(bins[k], lo), counted(bins[k], hi)]
+    if (a.answer !== feedAt[0] || b.answer !== feedAt[1]) {
+      fail(`${labels[k]} printed ${a.answer} and ${b.answer}, not ${w.same}'s ${feedAt[0]} and ${feedAt[1]}`)
+    }
+    const per = (b.instructions - a.instructions) / (hi - lo)
+    console.log(
+      `  ${labels[k].padEnd(12)} ${per.toFixed(0)} instructions/call, ${(per / walked).toFixed(1)}/walked row`
+    )
+  }
+  process.exit(0)
+}
+
 if (validate) {
   const seen = new Map()
   for (const w of WORKLOADS) {
     const answers = ranBy(w).map((k) => runOnce(bins[k], w).answer)
     if (answers.some((a) => a !== answers[0])) {
-      fail(`${w.name}: the sides disagree\n${answers.map((a, k) => `  ${labels[k]}: ${a}`).join("\n")}`)
+      fail(
+        `${w.name}: the sides disagree\n${answers.map((a, k) => `  ${labels[ranBy(w)[k]]}: ${a}`).join("\n")}`
+      )
     }
     if (w.same !== undefined && answers[0] !== seen.get(w.same)) {
       fail(`${w.name} printed ${answers[0]}, not ${w.same}'s ${seen.get(w.same)}`)
@@ -583,7 +809,7 @@ if (validate) {
     seen.set(w.name, answers[0])
     console.log(
       w.same !== undefined
-        ? `${w.name}: ${answers[0]}, the same on every Nish side, and the same as ${w.same}`
+        ? `${w.name}: ${answers[0]}, the same on every ${w.noTwin ? "Nish " : ""}side, and the same as ${w.same}`
         : `${w.name}: ${answers[0]}, the same on every side`
     )
   }
@@ -643,7 +869,10 @@ const signed = (v) => `${v >= 0 ? "+" : ""}${v.toFixed(0)} ns`
 const version = /#define SQLITE_VERSION\s+"([^"]+)"/.exec(
   fs.readFileSync(path.join(sqliteDir, "sqlite3.h"), "utf8")
 )
-console.log(`sqlite: ${timed} rounds; SQLite ${version?.[1] ?? "of unknown version"}`)
+console.log(
+  `sqlite: ${timed} rounds; SQLite ${version?.[1] ?? "of unknown version"}` +
+    (SQLITE_EXTRA.length > 0 ? `; NISH_SQLITE_CFLAGS ${SQLITE_EXTRA.join(" ")}` : "")
+)
 if (variant !== null) {
   const what = baseAt === null ? variant : `base, main.ts on ${baseRev}'s std/ and runtime/ (${baseAt})`
   console.log(`  variant: ${what}, against ${labels[against.base]} and its copy`)
@@ -668,6 +897,15 @@ for (let w = 0; w < WORKLOADS.length; w++) {
         ` IQR ${ns(iqr(times[w][k]))}`
     )
   }
+  const perRow = WORKLOADS[w].perRow
+  if (perRow !== undefined) {
+    for (const k of ranBy(WORKLOADS[w])) {
+      console.log(
+        `  ${labels[k].padEnd(10)} median ${(median(times[w][k]) / perRow).toFixed(1)} ns/row,` +
+          ` IQR ${(iqr(times[w][k]) / perRow).toFixed(1)} ns/row`
+      )
+    }
+  }
   const same = WORKLOADS[w].same
   if (same !== undefined) {
     // Against the other workload's build, timed in the same rounds.
@@ -677,7 +915,26 @@ for (let w = 0; w < WORKLOADS.length; w++) {
         ` (${(((median(n) - median(s)) / median(s)) * 100).toFixed(1)}% of ${same}'s median)`
     )
   }
-  if (!WORKLOADS[w].noTwin) {
+  if (WORKLOADS[w].cursorTwin) {
+    // Per walked row as well as per request: each call walks the same rows.
+    const walked = Number(/^rows (\d+)/.exec(answers[w])[1]) / WORKLOADS[w].count
+    for (const k of ranBy(WORKLOADS[w])) {
+      const xs = times[w][k].map((call) => call / walked)
+      console.log(
+        `  ${labels[k].padEnd(10)} min ${ns(min(xs))}/walked row, median ${ns(median(xs))}/walked row`
+      )
+    }
+    const gaps = [["nish - C cursor", n, times[w][cursorSt]]]
+    if (cargo !== null) {
+      gaps.push(["nish mt - C cursor mt", nm, times[w][cursorSide.at(-1)]])
+    }
+    for (const [label, a, b] of gaps) {
+      console.log(
+        `  ${label.padEnd(21)} min ${signed(min(a) - min(b))}, median ${signed(median(a) - median(b))}` +
+          ` (${pct(a, b)} of the second's median)`
+      )
+    }
+  } else if (!WORKLOADS[w].noTwin) {
     console.log(
       `  nish - C   min ${signed(min(n) - min(t))}, median ${signed(median(n) - median(t))}` +
         ` (${(((median(n) - median(t)) / median(t)) * 100).toFixed(1)}% of C's median)`
@@ -694,7 +951,7 @@ for (let w = 0; w < WORKLOADS.length; w++) {
       band(`${base} against its copy`, b, bc)
     }
   }
-  if (rs !== undefined && !WORKLOADS[w].noTwin) {
+  if (rs !== undefined && ranBy(WORKLOADS[w]).includes(5)) {
     for (const [label, a, b] of [
       ["nish mt - C mt", nm, tm],
       ["Rust mt - C mt", rs, tm],

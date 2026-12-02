@@ -2425,7 +2425,38 @@ export const main = (): i32 => {
   `` `f` cannot have a function type here: a function type may only annotate a parameter of a top-level function, which is monomorphised for each function it is given, and this is a parameter of a method or a constructor ``,
   with `a parameter of a function type` for the second
   (`tests/cases/reject_fnarg_method`, `reject_fnarg_nested`); a method or a
-  constructor takes a reference through an alias instead. Anywhere else — a
+  constructor takes a reference through an alias instead. Two `std/` methods
+  are the exceptions, each known by its package and path: `ThreadScope.spawn`
+  (`nish/threads`), whose task is named at the call, and
+  `Cursor.withRecord` (`nish/sqlite`), whose reader is named at the call and
+  is handed a lent record view. A method of the same name in another module
+  is refused as any other is.
+- **A lent record view stays in its reader.** `Cursor.withRecord(fn)` calls
+  `fn` with a `readonly u8[]` whose data is the row's record in SQLite's own
+  memory, and empties it when `fn` returns, so the reader keeps it in place
+  by the rule a [lent module storage](#module-storage) keeps: it may index
+  it, read its `length`, loop over it with `for of`, call a method that reads
+  it, copy it with `slice` or `String.fromBytes`, and lend it on to a
+  function or method of its program that keeps it in place the same way,
+  judged by that callee's own body for as many hops as it lends on.
+  Binding it under another name, returning it, storing it in a field,
+  capturing it in a nested arrow, passing it to a parameter that does any of
+  these, or lending it to an `async` function is
+  `` The record view `record` is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record` ``
+  (NL2842, `tests/link/reject_with_record_view`; the reader that only reads
+  is `tests/link/std_sqlite_with_record`). The check keys on the callee being
+  `withRecord`, not on the reader's name or shape. A method of another module
+  that the view is lent to is judged by its own body, and one that keeps the
+  view is refused (`hoard.take(record)` in
+  `tests/link/reject_with_record_routes`, with a reader named through a
+  `const` alias, an imported reader, an assignment to an outer variable, a
+  push onto an outer array and a capture in the reader's own nested arrow).
+  The reader is an arrow written at the call, or a top-level function named
+  there (`cur.withRecord(firstByte)`), whose own body is judged the same way. Any
+  other reader, such as a function's own parameter `fn` it forwards
+  (`return c.withRecord(fn)`), has a body the check cannot see at the call, and is refused there with
+  `` The record view passed to `fn` is lent only while the reader runs: ... ``
+  (`tests/link/reject_with_record_forward`). Anywhere else — a
   field, a local, an array element, a return type, an alias — a function type
   is the type of a [function reference](#function-references), and what is
   stored there is checked against it:
@@ -5179,6 +5210,31 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   (`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
   is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
   (`reject_struct_field_f64`).
+- An **optional class field with a default**, `unit?: string = "day"`,
+  may be left out of an object literal, which then stores the default; a
+  field set by name or copied by a spread keeps the value it was given
+  (`tests/cases/obj_lit_field_default`). It is how an options bag such as
+  Temporal's `{ largestUnit: "year" }` has a fixed layout and is still
+  written with only the options a caller sets. The field keeps its slot and
+  its type — the `?` adds no `undefined` — and `new` stores the same default
+  a literal does. The default is a literal of the field's type — a number
+  (a `-` before one included), a string, a template with no substitution,
+  `true`, `false` or `null` — so every literal that leaves the field out
+  stores the same constant; anything else, `[]`, `new Map()`, a call or a
+  name, is
+  `` Field `items` of class `Opts`: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores ``
+  (NL2843; `reject_class_optional_default_array`,
+  `reject_class_optional_default_call`,
+  `tests/link/class_optional_default_not_literal`), and a literal of another
+  type is refused as any field initializer's is
+  (`reject_class_optional_default_type`). A `?` field needs the default — a
+  bare `unit?: string`, and a `?` on an interface field, are still
+  `cannot be optional (every field has a fixed slot)` — and a field without
+  `?` is still missing when left out, initializer or not
+  (`reject_class_optional_default_required`, `reject_class_literal_default`).
+  TypeScript accepts the same class as written; `--emit-ts` writes each
+  literal with the defaults it left out after its last entry, so a field
+  Node reads holds the default and not `undefined`.
 - A **nullable context** gives an object literal the struct inside it:
   wherever one of the contexts above expects `E | null` — a declared local,
   a `return`, an arrow's concise body, a ternary arm whose other arm is

@@ -771,15 +771,15 @@ export const checkLiteralInitializer = (
   }
 }
 
-/** The sentence for an interface field whose default is not a plain literal. */
-const interfaceDefaultMessage = (what: string): string =>
-  `${what}: an interface field's default must be a literal (a number, a string, a boolean or \`null\`), which every object literal that leaves the field out stores`
+/** The sentence for an optional field whose default is not a plain literal. */
+const optionalDefaultMessage = (what: string): string =>
+  `${what}: an optional field's default must be a literal (a number, a string, a boolean or \`null\`), which every object literal that leaves the field out stores`
 
 /**
- * Whether `init` may be an interface field's default: a number (negated or
+ * Whether `init` may be an optional field's default: a number (negated or
  * not), a string, a template with no holes, `true`, `false` or `null`.
  */
-const interfaceDefault = (init: Node): boolean => {
+const optionalDefault = (init: Node): boolean => {
   switch (init.kind) {
     case NodeKind.Number:
     case NodeKind.String:
@@ -833,7 +833,10 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   // A field is the member `readonly` is *legal* on, which is why there is no
   // call to `rejectMemberModifiers` here: `static` is the only modifier a field
   // cannot carry, and it is read after the marker.
-  if ((decl.flags & FLAG_OPTIONAL) !== 0) {
+  // `unit?: string = "day"` is the one optional field: a class's, with a
+  // default that fills its slot when an object literal leaves it out.
+  const optional = (decl.flags & FLAG_OPTIONAL) !== 0
+  if (optional && (owner.kind !== STRUCT_CLASS || decl.children[2].kind === NodeKind.Empty)) {
     ctx.error(decl, `${what} cannot be optional (every field has a fixed slot)`)
     return
   }
@@ -888,6 +891,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   const field = new FieldInfo(name, type, decl)
   field.index = owner.fields.length
   field.readonly = (decl.flags & FLAG_READONLY) !== 0
+  field.optional = optional
   field.spelling = annotationSpelling(ctx, true, decl.children[1])
   if (owned) {
     owner.owned.push(new OwnedField(name))
@@ -895,13 +899,13 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   const initializer = decl.children[2]
   if (initializer.kind !== NodeKind.Empty) {
     const notLiteral = `${what}: initializers must be literals (assign other values in the constructor)`
-    if (owner.kind === STRUCT_INTERFACE && !interfaceDefault(initializer)) {
-      // An interface's default is stored by every object literal that leaves
-      // the field out, and `--emit-ts` writes it into each such literal, so
-      // it is a value that reads the same anywhere: no fresh `[]` or `new`,
-      // which a class's constructor makes once per object, and no enum
+    if (optional && !optionalDefault(initializer)) {
+      // An optional field's default is stored by every object literal that
+      // leaves the field out, and `--emit-ts` writes it into each such
+      // literal, so it is a value that reads the same anywhere: no fresh `[]`
+      // or `new`, which a constructor makes once per object, and no enum
       // member, whose name another module may not have in scope.
-      ctx.error(initializer, interfaceDefaultMessage(what))
+      ctx.error(initializer, optionalDefaultMessage(what))
     } else if (initializer.kind === NodeKind.Array) {
       // `[]`: a fresh empty array per object, of the element type the field
       // declares, so a filled one would be a literal of no element type yet.
@@ -1749,6 +1753,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
         continue
       }
       info.implementsNames.push(target.name)
+      info.implementsInfos.push(target)
       if (prefix === null || declaredFieldCount(target) > declaredFieldCount(prefix)) {
         prefix = target
       }

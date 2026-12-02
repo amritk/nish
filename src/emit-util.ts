@@ -12,7 +12,7 @@
 // definition of "is this a `push`" is the cheapest way to keep them agreeing.
 
 import { bufferSignature, isNetWrittenLetter } from "./nish-modules"
-import { CheckedProgram, FieldInfo, inlineElementStruct, STRUCT_INTERFACE, StructInfo } from "./program"
+import { CheckedProgram, FieldInfo, inlineElementStruct, StructInfo } from "./program"
 import { FLAG_OPTIONAL, Node, NodeKind } from "./nodes"
 import { Local } from "./symbols"
 import { T_STRING, TypeTable } from "./types"
@@ -442,19 +442,15 @@ export const unwrapStringPassthrough = (program: CheckedProgram, expr: Node): No
 }
 
 /**
- * The defaulted fields of interface `info` that the object literal `expr`
- * leaves out, in declaration order: a field set by name or copied by a
- * spread keeps the value it was given, and every other one with an
- * initializer takes it (`checkObjectLiteral`). Empty for a class, whose
- * literal names every field.
+ * The optional fields (`f?: T = lit`) of class `info` that the object literal
+ * `expr` leaves out, in declaration order: a field set by name or copied by a
+ * spread keeps the value it was given, and every other one takes its
+ * initializer (`checkObjectLiteral`).
  */
 export const omittedDefaults = (program: CheckedProgram, info: StructInfo, expr: Node): FieldInfo[] => {
   const omitted: FieldInfo[] = []
-  if (info.kind !== STRUCT_INTERFACE) {
-    return omitted
-  }
   for (const field of info.fields) {
-    if (field.initializer !== null && !literalSets(program, expr, field.name)) {
+    if (field.optional && !literalSets(program, expr, field.name)) {
       omitted.push(field)
     }
   }

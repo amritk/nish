@@ -1326,6 +1326,9 @@ const sessionClock = byFinding("session clock")
 /** The changelog words of the loop-guarded additions (`emitAddGuards`, src/emit-arrays.ts). */
 const LOOP_GUARD = "counted loop's x + i for overflow once"
 const loopGuard = byFinding(LOOP_GUARD)
+/** The release-note words of the JSON feed S3 stage, which adds the decimal writers to nish/bytes. */
+const PUT_DECIMAL = "putDecimalI32 and putDecimalI64"
+const putDecimal = byFinding(PUT_DECIMAL)
 
 /** The changelog line of the stage that runs TLS in the Postgres carrier. */
 const PG_TLS = "Postgres over TLS in the carrier"
@@ -1445,6 +1448,69 @@ const typedBuffers = () =>
     changelog: TYPED_BUFFERS,
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
+
+/** The changelog words of WP67 S1: the Error base, the error-type rule, `Failure` and `r.context`. */
+const FAILURE_CORE = "the Error base, the error-type rule and the Failure core"
+const failureCore = () =>
+  [
+    "tests/cases/error_base_cause_string.ts",
+    "tests/cases/error_base_emit_ts.ts",
+    "tests/cases/error_base_implements.ts",
+    "tests/cases/error_base_new.ts",
+    "tests/cases/error_base_new_cause.ts",
+    "tests/cases/error_base_widen.ts",
+    "tests/cases/failure_core_from_class.ts",
+    "tests/cases/failure_core_from_enum.ts",
+    "tests/cases/failure_core_from_failure.ts",
+    "tests/cases/failure_core_from_string.ts",
+    "tests/cases/failure_core_generic.ts",
+    "tests/cases/failure_core_generic_from.ts",
+    "tests/cases/failure_core_generic_wrap.ts",
+    "tests/cases/failure_core_internal.ts",
+    "tests/cases/failure_core_location.ts",
+    "tests/cases/failure_core_own_code.ts",
+    "tests/cases/failure_core_public.ts",
+    "tests/cases/failure_core_wrap.ts",
+    "tests/cases/res_context_class.ts",
+    "tests/cases/res_context_code.ts",
+    "tests/cases/res_context_enum.ts",
+    "tests/cases/res_context_failure.ts",
+    "tests/cases/res_context_generic_void.ts",
+    "tests/cases/res_context_ok.ts",
+    "tests/cases/res_context_string.ts",
+    "docs/cookbook/err-error-base.ts",
+    "docs/cookbook/err-failure-context.ts",
+    "tests/link/error_cross_module/main.ts",
+    "bench/std-failure.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_CORE,
+    why: "the program names the Error base, `new Error`, `Failure` or `r.context`, which are new in this release, so the reference refuses it",
+  }))
+
+/**
+ * The compiler modules WP67 S1 adds as corpus programs, whose IR the callee
+ * exit facts (#2560) move as they move every other `src/` program's.
+ */
+const failureCoreExitFacts = () =>
+  Object.entries({
+    "src/emit-ts-failure.ts": [
+      "bounds.ll",
+      "emit-ts-control.ll",
+      "emit-ts-edits.ll",
+      "parallel.ll",
+      ...EXIT_FACTS_SRC,
+    ],
+    "src/failure.ts": ["bounds.ll", "parallel.ll", ...EXIT_FACTS_SRC],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: EXIT_FACTS,
+      why: "a compiler module new with WP67 S1, in which a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+    }))
+  )
 
 /** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
 const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
@@ -12119,6 +12185,18 @@ const cursorReadRow = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_READ_ROW, why }))
   )
 
+/** The changelog words of the sqlite-step-rowid S1 stage, which adds `Cursor.nextRowid` and `Cursor.previousRowid`. */
+const CURSOR_STEP_ROWID = "Cursor.nextRowid and previousRowid — step and read the rowid in one call"
+/**
+ * The mains that reach nish/sqlite's Cursor move when it gains nextRowid,
+ * previousRowid and the step-status read behind them. Compared only under
+ * `--no-sidecars`, where the wasm sidecar no longer hides them.
+ */
+const cursorStepRowid = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
+  )
+
 /** The release-note words of `jsonPutString` (std/json.ts). */
 const JSON_PUT_STRING = "jsonPutString"
 /** The release-note words of `Http1Server.tick` (std/net/http1-server.ts). */
@@ -14983,6 +15061,19 @@ const DECLARED = [
       "tests/link/std_sqlite_cursor_row/main.ts": ["exit"],
     }
   ),
+  ...cursorStepRowid(
+    "std/sqlite.ts's Cursor gains nextRowid and previousRowid, which call nishsqlite_cursor_next_rowid or _previous_rowid and, on no row, _step_status, so a main that reaches a Cursor moves",
+    {
+      "tests/link/std_sqlite_cursor_count/main.ts": ["main.ll"],
+      "tests/link/std_sqlite_cursor_record/main.ts": ["main.ll"],
+    }
+  ),
+  ...cursorStepRowid(
+    "the program calls Cursor.nextRowid, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
+    }
+  ),
   ...wp84Deflate(
     "WP84 S2 proves std/compress/deflate.ts's panic sites but its contract's five (guards before each read, a Deflater that marks a store which would not fit and answers DEFLATE_NO_ROOM, a Huffman build that answers DEFLATE_ERR_HUFFMAN), so Deflater gains its overrun field and the deflate and inflate code moves wherever it is reached",
     {
@@ -16683,6 +16774,8 @@ const DECLARED = [
   ...protobufModule(),
   ...protoClasses(),
   ...typedBuffers(),
+  ...failureCore(),
+  ...failureCoreExitFacts(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
@@ -28119,6 +28212,37 @@ const DECLARED = [
     file: "hkdf.ll",
     changelog: HKDF_ASCII_LABEL,
     why: "a test program new in this change, pinning the non-ASCII label refusal; the reference builds it against its own std/, whose hkdf.ts has no hkdfLabelAscii",
+  },
+  ...putDecimal(
+    "nish/bytes gains putDecimalI32, putDecimalI64, their helpers and the 200-byte digit-pair table, so the bytes.ll module every program linking nish/bytes writes defines them and renumbers its strings after the table",
+    {
+      "bench/brotli/main.ts": ["bytes.ll"],
+      "tests/link/compress_compress_window/main.ts": ["bytes.ll"],
+      "tests/link/compress_decompress_window/main.ts": ["bytes.ll"],
+      "tests/link/compress_stream_window/main.ts": ["bytes.ll"],
+      "tests/link/net_http3_server_refused_config/main.ts": ["bytes.ll"],
+      "tests/link/net_http_compressor_direct/main.ts": ["bytes.ll"],
+      "tests/link/net_http_direct_strict/main.ts": ["bytes.ll"],
+      "tests/link/net_quic_reset_token_window/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_copy_held_gzip/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_copy_proved/main.ts": ["bytes.ll"],
+      "tests/link/std_gzip_window_codes/main.ts": ["bytes.ll"],
+      "tests/link/std_http_compress_window/main.ts": ["bytes.ll"],
+      "tests/link/std_json_field_closed_world/main.ts": ["bytes.ll"],
+      "tests/link/std_json_writer_lengths/main.ts": ["bytes.ll"],
+    }
+  ),
+  {
+    program: "tests/link/std_bytes_decimal/main.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "a test program new in this change, pinning putDecimalI32 and putDecimalI64; the reference builds it against its own std/, whose nish/bytes has no such export, and refuses it",
+  },
+  {
+    program: "bench/wp68-decimal.ts",
+    file: "exit",
+    changelog: PUT_DECIMAL,
+    why: "the bench imports putDecimalI32 and putDecimalI64, which the seed's nish/bytes does not export",
   },
   {
     program: "tests/link/net_http3_server_refused_config/main.ts",

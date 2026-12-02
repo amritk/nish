@@ -45,6 +45,7 @@
 import { isSortInstance } from "./arrays"
 import { isOptionalChain, omittedDefaults } from "./emit-util"
 import { Operands, splice, Walk } from "./emit-ts-edits"
+import { failureCallRow, failureClassRow, failureTypeRow } from "./emit-ts-failure"
 import {
   FLAG_GATHERED,
   FLAG_OPTIONAL,
@@ -58,7 +59,7 @@ import {
 import { CheckedProgram, FieldInfo, STRUCT_INTERFACE } from "./program"
 import { K_ARRAY, T_BOOL, T_CPTR, T_F32, T_I64, T_U64 } from "./types"
 import { STORAGE_NAMESPACE } from "./emit-ts-storage"
-import { jsonQuote, StringBuilder } from "./strings"
+import { jsonQuote } from "./strings"
 import { arrayMethodOfLocal } from "./std-modules"
 
 /** Whether `type` is a record an array holds inline: an interface no class implements. */
@@ -337,6 +338,10 @@ const arrayMethodRow = (walk: Walk, node: Node, method: string): string | null =
 
 /** The rewrite of a builtin array method call — `pop`, `push` of a record, `set` — or `null`. */
 const recordCallRow = (walk: Walk, node: Node, operands: Operands): string | null => {
+  const failure = failureCallRow(walk, node)
+  if (failure !== null) {
+    return failure
+  }
   const callee = node.children[0]
   const arrayMethod = callee.kind === NodeKind.Ident ? arrayMethodOfLocal(callee.text) : ""
   if (arrayMethod !== "") {
@@ -649,19 +654,21 @@ export const recordsRow = (walk: Walk, node: Node, operands: Operands): string |
       return checkedPatternHead(walk, node, operands)
     case NodeKind.Object:
       return defaultsRow(walk, node, operands)
-    case NodeKind.Interface:
-      return interfaceRow(walk, node)
+    case NodeKind.TypeRef:
+      return failureTypeRow(walk, node)
+    case NodeKind.Class:
+      return failureClassRow(walk, node, operands)
     default:
       return null
   }
 }
 
 /**
- * An object literal of an interface that leaves defaulted fields out
- * (`omittedDefaults`), with each default written after the last entry:
- * TypeScript has no field default, and after every spread a default cannot
- * be overwritten by a field the spread's value has and the interface lacks,
- * which the native copy never reads either.
+ * An object literal of a class that leaves optional fields out
+ * (`omittedDefaults`), with each default written after the last entry: under
+ * Node a plain object has no class initializer to fill them, and after every
+ * spread a default cannot be overwritten by a field the spread's value has and
+ * the class lacks, which the native copy never reads either.
  */
 const defaultsRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   const type = walk.typeAt(node)
@@ -700,7 +707,7 @@ const defaultsRow = (walk: Walk, node: Node, operands: Operands): string | null 
 const isSpace = (c: i32): boolean => c === 32 || c === 9 || c === 10 || c === 13
 
 /**
- * An interface field default as TypeScript: `collectField` keeps it to a
+ * An optional field's default as TypeScript: `collectField` keeps it to a
  * literal, so it is written again from the tree, not cut from a module the
  * literal may not be in, and at a 64-bit integer type as a `bigint`.
  */
@@ -729,28 +736,6 @@ const numberDefault = (text: string, type: i32): string => {
     return `${text}n`
   }
   return type === T_F32 ? `Math.fround(${text})` : text
-}
-
-/**
- * An interface with field defaults, which TypeScript does not allow on a
- * property signature (TS1246), written without them: each literal that
- * leaves a field out has it written in (`defaultsRow`).
- */
-const interfaceRow = (walk: Walk, node: Node): string | null => {
-  const text = walk.source.text
-  const sb = new StringBuilder()
-  let cursor = node.start
-  for (const field of node.children[1].children) {
-    if (field.kind === NodeKind.Field && field.children[2].kind !== NodeKind.Empty) {
-      sb.add(text.substring(cursor, field.children[1].end))
-      cursor = field.children[2].end
-    }
-  }
-  if (cursor === node.start) {
-    return null
-  }
-  sb.add(text.substring(cursor, node.end))
-  return sb.toText()
 }
 
 /**

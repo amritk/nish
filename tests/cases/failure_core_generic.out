@@ -1,0 +1,7 @@
+LOAD cannot load <- disk full
+LOAD cannot load <- no row
+LOAD cannot load <- ENOENT
+LOAD cannot load <- no row
+LOAD cannot load <- disk full
+LOAD cannot load <- ENOENT
+load failed true

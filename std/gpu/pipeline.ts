@@ -2,7 +2,14 @@
 // `GpuContext` they are opened on. A pipeline is described by a plain
 // `RenderPipelineBuilder`, checked whole by `createRenderPipeline` before the
 // device sees it, so a bad attribute or entry name answers an `Err`.
-import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "nish/gpu/context"
+import {
+  GpuContext,
+  GpuError,
+  GPU_ERROR_DEVICE_LOST,
+  GPU_ERROR_USAGE,
+  GPU_FORMAT_RGBA8,
+  GPU_FORMAT_RGBA8_SRGB,
+} from "nish/gpu/context"
 import {
   NishGfxComputePipeline,
   NishGfxPipeline,
@@ -137,6 +144,11 @@ export class RenderPipelineBuilder {
   blend: i32
   /** The `GPU_STEP_*` value its vertex buffer advances by. */
   step: i32
+  /**
+   * The `GPU_FORMAT_*` value it writes: a `RenderTexture`'s, for a pass that
+   * draws into one. 0, the default, writes the context's frames' format.
+   */
+  colorFormat: i32
   /** @internal Each attribute's `GPU_VERTEX_*` format. */
   formats: i32[]
   /** @internal Each attribute's byte offset in a vertex. */
@@ -159,6 +171,7 @@ export class RenderPipelineBuilder {
     this.topology = GPU_TOPOLOGY_TRIANGLES
     this.blend = GPU_BLEND_NONE
     this.step = GPU_STEP_VERTEX
+    this.colorFormat = 0
     this.formats = []
     this.offsets = []
     this.locations = []
@@ -225,6 +238,9 @@ const builderProblem = (b: RenderPipelineBuilder): string => {
   if (b.step !== GPU_STEP_VERTEX && b.step !== GPU_STEP_INSTANCE) {
     return "a step is a GPU_STEP_* value"
   }
+  if (b.colorFormat !== 0 && b.colorFormat !== GPU_FORMAT_RGBA8 && b.colorFormat !== GPU_FORMAT_RGBA8_SRGB) {
+    return "a colour format is 0, GPU_FORMAT_RGBA8 or GPU_FORMAT_RGBA8_SRGB"
+  }
   const n: i32 = toI32(b.formats.length)
   if (n > GPU_MAX_ATTRIBUTES || toI32(b.offsets.length) !== n || toI32(b.locations.length) !== n) {
     return "a pipeline takes at most GPU_MAX_ATTRIBUTES attributes"
@@ -275,7 +291,13 @@ export class RenderPipeline {
     const fs = b.fragmentEntry
     const desc: NishGfxPipelineDesc | null =
       d !== null && s !== null && vs.indexOf("\u0000") < 0 && fs.indexOf("\u0000") < 0
-        ? nishgfx_pipeline_desc_new(s, vs, fs, gpu.colorFormat(), toU64(b.stride))
+        ? nishgfx_pipeline_desc_new(
+            s,
+            vs,
+            fs,
+            b.colorFormat !== 0 ? toU32(b.colorFormat) : gpu.colorFormat(),
+            toU64(b.stride)
+          )
         : null
     if (desc !== null) {
       for (let i = 0; i < b.formats.length && i < b.offsets.length && i < b.locations.length; i++) {

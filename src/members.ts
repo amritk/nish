@@ -51,6 +51,17 @@ import {
   refuseParameterMember,
 } from "./generics"
 import { assignInto, checkExpression, linkedParent, templateFix } from "./expressions"
+import {
+  checkNewError,
+  checkWrapCall,
+  ERROR_OBJECT,
+  errorKind,
+  errorLiteralMessage,
+  isNewError,
+  isNewFailure,
+  isWrapCall,
+  newFailureMessage,
+} from "./failure"
 import { recordUpdateFusion } from "./fusion"
 import { FLAG_OPTIONAL, isGatheredRest, Node, NodeKind } from "./nodes"
 import { fitArguments } from "./declarations"
@@ -79,7 +90,6 @@ import {
   ROLE_CONSTRUCTOR,
   SpreadCopy,
   STRUCT_CLASS,
-  STRUCT_INTERFACE,
   StructInfo,
 } from "./program"
 import { simdCompareMessage } from "./simd"
@@ -414,6 +424,9 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     ctx.errorAtProperty(access, unionMemberMessage(ctx, receiverExpr, receiver, access.text))
     return T_ERROR
   }
+  if (isWrapCall(ctx, expr, receiver)) {
+    return checkWrapCall(ctx, expr, scope) // WP67: `e.wrap(code, message)`
+  }
   if (receiver === T_STRING) {
     return checkStringMethod(ctx, expr, access, args, scope)
   }
@@ -720,13 +733,22 @@ const refuseTemporalBag = (
 }
 
 /**
- * WP64 S4: whether a Temporal method's parameter is an options bag, an
- * interface (`DifferenceOptions | null`) an object literal fills, rather than
- * a class such as `Temporal.Duration` that a property bag stands in for.
+ * WP64 S4: whether a Temporal method's parameter is an options bag, a class
+ * of `?` fields with defaults (`DifferenceOptions`) that an object literal
+ * fills, rather than a class such as `Temporal.Duration` that a property bag
+ * stands in for.
  */
 const isOptionsBag = (ctx: CheckContext, param: i32): boolean => {
   const info = ctx.program.structByType(ctx.table.stripNull(param))
-  return info !== null && info.kind !== STRUCT_CLASS
+  if (info === null || info.fields.length === 0) {
+    return false
+  }
+  for (const field of info.fields) {
+    if (!field.optional) {
+      return false
+    }
+  }
+  return true
 }
 
 /**
@@ -763,6 +785,12 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   }
   const name = temporal !== "" ? temporal : callee.text
   const args = expr.children[2]
+  if (isNewError(ctx, expr)) {
+    return checkNewError(ctx, expr, scope) // WP67
+  }
+  if (isNewFailure(ctx, expr, scope)) {
+    return ctx.errorType(callee, newFailureMessage())
+  }
   const arrayType = checkNewArray(ctx, expr, name, scope)
   if (arrayType !== -1) {
     return arrayType
@@ -1156,6 +1184,11 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
       `\`declare class ${info.name}\` is built with \`new ${info.name}()\`, which zero-fills it: an object literal cannot lay out a C struct`
     )
   }
+  // WP67: an error is built by its constructor, `new Error` or a `Failure`
+  // factory; under Node a literal would be no `Error` at all.
+  if (errorKind(ctx, target) === ERROR_OBJECT) {
+    return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
+  }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
@@ -1229,11 +1262,10 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
     return target
   }
   for (const field of info.fields) {
-    // An interface field with a default may be left out: the literal stores
-    // the default (`emitObjectLiteral`). A class's literal still sets every
-    // field, as TypeScript has it.
-    const defaulted = info.kind === STRUCT_INTERFACE && field.initializer !== null
-    if (!defaulted && !namedIn(seen, field.name) && !namedIn(spread, field.name)) {
+    // A class's `f?: T = lit` may be left out: the literal stores the
+    // default (`emitObjectLiteral`). Every other field is set, as TypeScript
+    // has it.
+    if (!field.optional && !namedIn(seen, field.name) && !namedIn(spread, field.name)) {
       ctx.error(
         expr,
         `Object literal for \`${ctx.table.typeName(info.type)}\` is missing field \`${field.name}\``

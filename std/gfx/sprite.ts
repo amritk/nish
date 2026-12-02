@@ -58,11 +58,15 @@ export const GFX_RUNS = new Int32Array(1 + 3 * 16384)
 /**
  * The frame's settings the runner reads: slots 0 to 3 the clear colour's red,
  * green, blue and alpha, 0 to 1; slots 4 and 5 the width and height of the
- * framebuffer `nish/gfx/framebuffer` presented this frame, 0 for none; and
- * slots 8 to 13 the last ended batch's camera: its x, y, zoom, rotation,
- * view width and view height.
+ * framebuffer `nish/gfx/framebuffer` presented this frame, 0 for none; slot
+ * 6 one more than the first run of the overlay, the sprites drawn on the
+ * window after every pass, 0 for none; and slots 8 to 13 the last ended
+ * batch's camera: its x, y, zoom, rotation, view width and view height.
  */
 export const GFX_FRAME = new Float64Array(16)
+
+/** The slot of `GFX_FRAME` that holds one more than the overlay's first run, 0 for no overlay. */
+export const GFX_FRAME_OVERLAY: i32 = 6
 
 // The first of GFX_FRAME's camera slots.
 const GFX_FRAME_CAMERA: i32 = 8
@@ -89,6 +93,7 @@ export const gfxBeginFrame = (): void => {
   GFX_RUNS[0] = 0
   GFX_FRAME[4] = 0.0
   GFX_FRAME[5] = 0.0
+  GFX_FRAME[GFX_FRAME_OVERLAY] = 0.0
 }
 
 /**
@@ -364,13 +369,16 @@ const gfxPutRun = (texture: i32, first: i32, count: i32): void => {
   GFX_RUNS[0] = n + 1
 }
 
-/** Appends sprite slot `slot`, of texture `texture`, to the runs, growing the last run when it is of the same texture. */
-const gfxAddRun = (texture: i32, slot: i32): void => {
+/**
+ * Appends sprite slot `slot`, of texture `texture`, to the runs, growing the
+ * last run when it is of the same texture and past the first `floor` runs.
+ */
+const gfxAddRun = (texture: i32, slot: i32, floor: i32): void => {
   if (slot < 0 || slot >= GFX_MAX_SPRITES) {
     return
   }
   const n: i32 = GFX_RUNS[0]
-  if (n >= 1 && n <= GFX_MAX_SPRITES) {
+  if (n >= 1 && n > floor && n <= GFX_MAX_SPRITES) {
     const last: i32 = toI32(3) * n - toI32(2)
     const count: i32 = GFX_RUNS[last + 2]
     if (GFX_RUNS[last] === texture && count >= 0 && count < GFX_MAX_SPRITES) {
@@ -381,16 +389,21 @@ const gfxAddRun = (texture: i32, slot: i32): void => {
   gfxPutRun(texture, slot, 1)
 }
 
-/** Groups the first `count` staged sprites by texture, in order within each, into `GFX_INSTANCES` and `GFX_RUNS`. */
-const gfxWriteSorted = (count: i32): void => {
-  if (count < 0 || count > GFX_MAX_SPRITES) {
+/**
+ * Groups staged sprites `from` to below `to` by texture, in order within
+ * each, into the same slots of `GFX_INSTANCES`, appending their runs to
+ * `GFX_RUNS`.
+ */
+const gfxWriteSorted = (from: i32, to: i32): void => {
+  if (from < 0 || to > GFX_MAX_SPRITES || from >= to) {
     return
   }
   // A counting sort: each texture's sprite count, then where each texture's
   // sprites start, then each sprite in turn to its texture's next slot. No
-  // count passes `count`, so the guards below never refuse.
+  // slot passes `to`, so the guards below never refuse.
   const starts = new Int32Array(257) // GFX_MAX_TEXTURES + 1
-  for (let i: i32 = 0; i < count; i++) {
+  starts[0] = from
+  for (let i: i32 = from; i < to; i++) {
     const t: i32 = GFX_STAGE_TEXTURES[i]
     if (t >= 0 && t < GFX_MAX_TEXTURES) {
       const c: i32 = starts[t + 1]
@@ -408,13 +421,13 @@ const gfxWriteSorted = (count: i32): void => {
   }
   // One run a texture that has sprites.
   for (let t: i32 = 0; t < GFX_MAX_TEXTURES; t++) {
-    const from: i32 = starts[t]
-    const to: i32 = starts[t + 1]
-    if (from >= 0 && from < GFX_MAX_SPRITES && to > from && to >= 1 && to <= GFX_MAX_SPRITES) {
-      gfxPutRun(t, from, to - from)
+    const first: i32 = starts[t]
+    const last: i32 = starts[t + 1]
+    if (first >= 0 && first < GFX_MAX_SPRITES && last > first && last >= 1 && last <= GFX_MAX_SPRITES) {
+      gfxPutRun(t, first, last - first)
     }
   }
-  for (let i: i32 = 0; i < count; i++) {
+  for (let i: i32 = from; i < to; i++) {
     const t: i32 = GFX_STAGE_TEXTURES[i]
     if (t >= 0 && t < GFX_MAX_TEXTURES) {
       const slot: i32 = starts[t]
@@ -426,14 +439,18 @@ const gfxWriteSorted = (count: i32): void => {
   }
 }
 
-/** Writes the first `count` staged sprites in the order given into `GFX_INSTANCES` and `GFX_RUNS`. */
-const gfxWriteInOrder = (count: i32): void => {
-  if (count < 0 || count > GFX_MAX_SPRITES) {
+/**
+ * Writes staged sprites `from` to below `to` in the order given into the
+ * same slots of `GFX_INSTANCES`, appending their runs to `GFX_RUNS` and
+ * growing none of the first `floor` runs.
+ */
+const gfxWriteInOrder = (from: i32, to: i32, floor: i32): void => {
+  if (from < 0 || to > GFX_MAX_SPRITES) {
     return
   }
-  for (let i: i32 = 0; i < count; i++) {
+  for (let i: i32 = from; i < to; i++) {
     gfxCopySprite(i, i)
-    gfxAddRun(GFX_STAGE_TEXTURES[i], i)
+    gfxAddRun(GFX_STAGE_TEXTURES[i], i, floor)
   }
 }
 
@@ -451,6 +468,8 @@ export class SpriteBatch {
   count: i32
   /** The sprites dropped: past `GFX_MAX_SPRITES`, or of a texture out of range. */
   dropped: i32
+  /** The staged sprites before the overlay, or -1 when `overlay` was not called. */
+  overlayAt: i32
 
   /**
    * An empty batch.
@@ -462,6 +481,21 @@ export class SpriteBatch {
     this.sortByTexture = true
     this.count = 0
     this.dropped = 0
+    this.overlayAt = -1
+  }
+
+  /**
+   * Starts the overlay: the sprites staged from here on are drawn on the
+   * window after every pass (`nish/gfx/pass`), at full size and unstyled,
+   * while those before it are drawn into the scene the passes read. A batch
+   * that never calls it draws every sprite into the scene, and a second call
+   * changes nothing: the overlay starts at the first. A new batch has no
+   * overlay, and neither does a frame whose batch never calls it.
+   */
+  overlay(): void {
+    if (this.overlayAt < 0) {
+      this.overlayAt = this.count
+    }
   }
 
   /**
@@ -542,10 +576,22 @@ export class SpriteBatch {
     GFX_FRAME[GFX_FRAME_CAMERA + 4] = camera.viewWidth
     GFX_FRAME[GFX_FRAME_CAMERA + 5] = camera.viewHeight
     GFX_RUNS[0] = 0
+    GFX_FRAME[GFX_FRAME_OVERLAY] = 0.0
+    const count: i32 = this.count
+    const split: i32 = this.overlayAt >= 0 && this.overlayAt <= count ? this.overlayAt : count
     if (this.sortByTexture) {
-      gfxWriteSorted(this.count)
+      gfxWriteSorted(toI32(0), split)
     } else {
-      gfxWriteInOrder(this.count)
+      gfxWriteInOrder(toI32(0), split, toI32(0))
+    }
+    if (split < count) {
+      const scene: i32 = GFX_RUNS[0]
+      if (this.sortByTexture) {
+        gfxWriteSorted(split, count)
+      } else {
+        gfxWriteInOrder(split, count, scene)
+      }
+      GFX_FRAME[GFX_FRAME_OVERLAY] = toF64(scene) + 1.0
     }
   }
 }

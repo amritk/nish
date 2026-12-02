@@ -8577,6 +8577,39 @@ if (dealtHere("emitTs")) {
     }
   }
 
+  // WP67 S1: the `nish/failure` module a program's errors are written with
+  // extends the platform's `Error` (`failureClassRow` in
+  // src/emit-ts-failure.ts), so a `Failure` is an `instanceof Error`, carries
+  // a native stack, and its chain is the native `cause` a tool reads; a text
+  // cause a generic instance hands over becomes a `PlainError` link.
+  const failureModule = path.join(work, "records", "failure-uncalled", "nish", "failure.ts")
+  const native = spawnSync(
+    "node",
+    [
+      ...emitTsNodeFlags,
+      "--input-type=module",
+      "-e",
+      `const f = await import(${JSON.stringify(failureModule)});
+const inner = f.newError("inner", null);
+const head = f.failureWrap(inner, f.FailureCode.Internal, "head", false, "here");
+const text = f.newError("outer", "a text");
+console.log([
+  inner instanceof globalThis.Error,
+  head instanceof globalThis.Error,
+  typeof head.stack === "string" && head.stack.includes("head"),
+  head.cause === inner,
+  globalThis.Error.prototype.toString.call(head) === "Failure: head",
+  text.cause instanceof globalThis.Error && text.cause.message === "a text" && text.cause.cause === null,
+].join(" "));`,
+    ],
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "emit-ts: nish/failure's Error and Failure extend the platform's Error with its native cause",
+    native.status === 0 && native.stdout === "true true true true true true\n",
+    shown(native)
+  )
+
   // The CRLF fixture is only a CRLF case while its line ends survive checkout;
   // a checkout that turned them into LF would leave the group passing on LF.
   check(
@@ -13177,7 +13210,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws) raises it with its line.
-  const EXEMPT_LINES = 61
+  const EXEMPT_LINES = 62
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -13983,7 +14016,8 @@ if (dealtHere("sqliteLink")) {
     // expect the connection's mutex held as SQLite's own API holds it. A
     // SQLITE_DEBUG, THREADSAFE=1 build asserts that on every such call, so a
     // helper that calls every exported cursor and key function (walks a table
-    // both ways, seeks a rowid, reads each kind of column, builds integer,
+    // both ways, steps and reads the rowid in one call, seeks a rowid, reads
+    // each kind of column, builds integer,
     // text and byte keys and seeks on them) exits 0 only if each takes it.
     {
       const helper = path.join(sqDir, "mutex-held.c")
@@ -14012,6 +14046,9 @@ int32_t nishsqlite_key_i64(int32_t, int64_t);
 int32_t nishsqlite_key_bytes(int32_t, const uint8_t *, uint64_t, int32_t, int32_t);
 int32_t nishsqlite_cursor_column_type(int32_t, int32_t);
 int64_t nishsqlite_cursor_rowid(int32_t);
+int64_t nishsqlite_cursor_next_rowid(int32_t);
+int64_t nishsqlite_cursor_previous_rowid(int32_t);
+int32_t nishsqlite_cursor_step_status(int32_t);
 int main(void) {
   uint8_t buf[512];
   int64_t sum = 0;
@@ -14039,6 +14076,10 @@ int main(void) {
   for (int32_t k = 0; k < 300; k++) buf[k] = k == 299 ? '7' : '0';
   if (nishsqlite_key_reset(i) != 0 || nishsqlite_key_bytes(i, buf, sizeof buf, 0, 300) != 0 ||
       nishsqlite_cursor_seek(i, 1) != 1 || nishsqlite_cursor_rowid(i) != 7) return 14;
+  if (nishsqlite_cursor_seek_rowid(c, 250) != 1 || nishsqlite_cursor_next_rowid(c) != 251 ||
+      nishsqlite_cursor_previous_rowid(c) != 250 || nishsqlite_cursor_step_status(c) != 100) return 15;
+  if (nishsqlite_cursor_last(c) != 1 || nishsqlite_cursor_next_rowid(c) != INT64_MIN ||
+      nishsqlite_cursor_step_status(c) != 101) return 16;
   if (nishsqlite_cursor_close(c) != 0 || nishsqlite_end_read(db) != 0) return 7;
   return nishsqlite_close(db) == 0 ? 0 : 8;
 }
@@ -14254,6 +14295,37 @@ int main(void) {
           (probe?.error ?? "") + built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr.slice(0, 4000)}` : "")
         )
       }
+    }
+
+    // The pages a feed read asks the pager for: begin_read asks for page 1
+    // once, and a seek to the row before the cursor's steps back within the
+    // leaf instead of descending from the root, falling back to the full seek
+    // at a gap or the first row. tests/link/std_sqlite_cursor_feed/feed-fetches.c
+    // counts them with sqlite3_db_status and prints the table's depth.
+    {
+      const exe = path.join(sqDir, "feed-fetches")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=1",
+          path.join(root, "tests", "link", "std_sqlite_cursor_feed", "feed-fetches.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
+      check(
+        "sqlite-link: begin_read fetches one page, and a seek to the row before steps back within its leaf but at a gap or the first row",
+        ran !== null && ran.status === 0 && Number(ran.stdout) >= 2,
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
     }
 
     // What ships of runtime/sqlite/: its units, its headers and its notice.
@@ -14615,6 +14687,201 @@ int main(void) {
         shapesRun.stdout === fs.readFileSync(path.join(root, shapesDir, "expected.out"), "utf8"),
       shapesDebug.stderr + (shapesRun ? shapesRun.stdout.slice(-2000) + shapesRun.stderr : "")
     )
+
+    // SQLITE_OMIT_UTF16 is not a default: a program may declare SQLite's
+    // UTF-16 functions, and the default SQLite must still define them. The
+    // calls take null handles, which SQLite answers without a connection
+    // (columnMem's null value, errmsg16's static out-of-memory text).
+    const utf16Source = path.join(sqDir, "utf16.ts")
+    fs.writeFileSync(
+      utf16Source,
+      [
+        "declare function sqlite3_column_text16(stmt: CPtr | null, i: i32): CPtr | null;",
+        "declare function sqlite3_errmsg16(db: CPtr | null): CPtr | null;",
+        "declare function sqlite3_compileoption_used(name: string): i32;",
+        'console.log(`OMIT_UTF16 ${sqlite3_compileoption_used("OMIT_UTF16")}`);',
+        'console.log(`column_text16 null ${sqlite3_column_text16(null, 0) === null ? 1 : 0}`);',
+        'console.log(`errmsg16 set ${sqlite3_errmsg16(null) !== null ? 1 : 0}`);',
+        "",
+      ].join("\n")
+    )
+    const utf16 = link(utf16Source, "utf16")
+    const utf16Run = utf16.status === 0 ? runOut("utf16") : null
+    check(
+      "sqlite-link: the default SQLite keeps its UTF-16 functions: a program declaring sqlite3_column_text16 and sqlite3_errmsg16 links and runs",
+      utf16Run !== null &&
+        utf16Run.status === 0 &&
+        utf16Run.stdout === "OMIT_UTF16 0\ncolumn_text16 null 1\nerrmsg16 set 1\n",
+      utf16.stderr + (utf16Run ? utf16Run.stdout + utf16Run.stderr : "")
+    )
+    // The UTF-16 functions are what the opt-in removes: the same program
+    // built under it fails to link, and the link names both missing
+    // symbols on an undefined-reference line (lld: "undefined symbol:", GNU
+    // ld: "undefined reference to").
+    const omit = { NISH_SQLITE_CFLAGS: "-DSQLITE_OMIT_UTF16" }
+    const utf16Omit = link(utf16Source, "utf16-omit", [], omit)
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols",
+      utf16Omit.status !== 0 &&
+        utf16Omit.status !== null &&
+        /undefined (reference|symbol).*sqlite3_column_text16/.test(utf16Omit.stderr) &&
+        /undefined (reference|symbol).*sqlite3_errmsg16/.test(utf16Omit.stderr),
+      `status ${utf16Omit.status}\n${utf16Omit.stderr}`
+    )
+    // -DSQLITE_OMIT_UTF16 is the opt-in (docs/guide/using-nish/cli.md): the
+    // whole statement API of nish/sqlite answers as it does by default
+    // (std_sqlite's expected output), the option reads 1, and a cursor reads
+    // the same bytes as the default build's. Its encoding check reads the
+    // file's text-encoding header, not `PRAGMA main.encoding` (a pragma the
+    // option removes), both inside a read transaction and inside a write one
+    // (where the adapter caches no shape).
+    const stdSqliteDir = path.join("tests", "link", "std_sqlite")
+    const stdOmit = link(path.join(stdSqliteDir, "main.ts"), "std-omit-utf16", [], omit)
+    const stdOmitRun = stdOmit.status === 0 ? runOut("std-omit-utf16") : null
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected output",
+      stdOmitRun !== null &&
+        stdOmitRun.status === 0 &&
+        stdOmitRun.stdout === fs.readFileSync(path.join(root, stdSqliteDir, "expected.out"), "utf8"),
+      stdOmit.stderr + (stdOmitRun ? stdOmitRun.stdout.slice(-2000) + stdOmitRun.stderr : "")
+    )
+    const walkSource = [
+      "const walk = (db: Database, buf: u8[], label: string): void => {",
+      '  const cur = db.openCursor("t", "a,b");',
+      "  if (!cur.isOk()) {",
+      "    console.log(`${label} cursor refused ${cur.error.code}`);",
+      "    return;",
+      "  }",
+      "  const c = cur.value;",
+      '  let on = c.first().expect("first");',
+      "  while (on) {",
+      '    const n = c.columnInto(1, buf, 0).expect("columnInto");',
+      "    console.log(`${label} ${c.rowid()} ${n} ${String.fromBytes(buf, 0, n)}`);",
+      '    on = c.next().expect("next");',
+      "  }",
+      "};",
+    ]
+    const optInSource = path.join(sqDir, "omit-utf16.ts")
+    fs.writeFileSync(
+      optInSource,
+      [
+        'import { Database, OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";',
+        ...walkSource,
+        "export const main = (): i32 => {",
+        '  const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");',
+        '  db.exec("CREATE TABLE t(a INTEGER PRIMARY KEY, b TEXT); INSERT INTO t VALUES (1, \'ünïcödé\'), (2, \'plain\')").expect("exec");',
+        "  const st = db",
+        "    .prepare(\"SELECT sqlite_compileoption_used('OMIT_UTF16'), upper(b), length(b), hex(b), b < 'z' FROM t WHERE a = 1\")",
+        '    .expect("prepare");',
+        '  st.step().expect("step");',
+        '  console.log(`OMIT_UTF16 ${st.columnI64(0)}`);',
+        '  console.log(`${st.columnText(1) ?? "null"} ${st.columnI64(2)} ${st.columnText(3) ?? "null"} ${st.columnI64(4)}`);',
+        '  st.finalize().expect("finalize");',
+        "  const buf = new Array<u8>(64);",
+        '  db.beginRead().expect("beginRead");',
+        '  walk(db, buf, "read");',
+        '  db.endRead().expect("endRead");',
+        '  db.begin().expect("begin");',
+        '  db.exec("INSERT INTO t VALUES (3, \'ÿ€\')").expect("insert");',
+        '  walk(db, buf, "write");',
+        '  db.commit().expect("commit");',
+        "  return 0;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    const optInDefault = link(optInSource, "omit-utf16-default")
+    const optIn = link(optInSource, "omit-utf16", [], omit)
+    const optInDefaultRun = optInDefault.status === 0 ? runOut("omit-utf16-default") : null
+    const optInRun = optIn.status === 0 ? runOut("omit-utf16") : null
+    const optInRows =
+      "üNïCöDé 7 C3BC6EC3AF63C3B664C3A9 0\n" +
+      "read 1 11 ünïcödé\nread 2 5 plain\n" +
+      "write 1 11 ünïcödé\nwrite 2 5 plain\nwrite 3 5 ÿ€\n"
+    check(
+      "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links nish/sqlite, reads OMIT_UTF16 1, and answers SQL and cursors (in a read and a write transaction) byte for byte as the default does",
+      optInDefaultRun !== null &&
+        optInDefaultRun.status === 0 &&
+        optInDefaultRun.stdout === `OMIT_UTF16 0\n${optInRows}` &&
+        optInRun !== null &&
+        optInRun.status === 0 &&
+        optInRun.stdout === `OMIT_UTF16 1\n${optInRows}`,
+      optInDefault.stderr +
+        optIn.stderr +
+        (optInDefaultRun ? optInDefaultRun.stdout + optInDefaultRun.stderr : "") +
+        (optInRun ? optInRun.stdout + optInRun.stderr : "")
+    )
+    // A UTF-16 file, written by the default build. The default reads its text
+    // as UTF-8 and refuses a cursor on it (SQLITE_SCHEMA: a cursor answers
+    // stored bytes as they are, so the header check refuses any encoding but
+    // UTF-8). The opt-in cannot read the file at all: its schema text is
+    // UTF-16, which it parses as UTF-8, so a prepare answers SQLITE_CORRUPT.
+    const utf16Db = path.resolve(sqDir, "utf16le.db")
+    fs.rmSync(utf16Db, { force: true })
+    const utf16WriterSource = path.join(sqDir, "utf16-writer.ts")
+    fs.writeFileSync(
+      utf16WriterSource,
+      [
+        'import { OPEN_CREATE, OPEN_READWRITE, openDatabase } from "nish/sqlite";',
+        `const db = openDatabase(${JSON.stringify(utf16Db)}, OPEN_READWRITE | OPEN_CREATE).expect("open");`,
+        'db.exec("PRAGMA encoding = \'UTF-16le\'; CREATE TABLE t(a INTEGER PRIMARY KEY, b TEXT); INSERT INTO t VALUES (1, \'é\')").expect("exec");',
+        'db.close().expect("close");',
+        "",
+      ].join("\n")
+    )
+    const utf16ReaderSource = path.join(sqDir, "utf16-reader.ts")
+    fs.writeFileSync(
+      utf16ReaderSource,
+      [
+        'import { Database, OPEN_READONLY, openDatabase } from "nish/sqlite";',
+        ...walkSource,
+        "export const main = (): i32 => {",
+        `  const db = openDatabase(${JSON.stringify(utf16Db)}, OPEN_READONLY).expect("open");`,
+        '  const prepared = db.prepare("SELECT b FROM t");',
+        "  if (!prepared.isOk()) {",
+        "    console.log(`prepare refused ${prepared.error.code}`);",
+        "    return 0;",
+        "  }",
+        "  const st = prepared.value;",
+        '  st.step().expect("step");',
+        "  const buf = new Array<u8>(64);",
+        '  const n = st.columnInto(0, buf, 0).expect("columnInto");',
+        "  let bytes = \"\";",
+        "  for (let i = 0; i < n; i++) {",
+        "    bytes = `${bytes} ${buf[i]}`;",
+        "  }",
+        "  console.log(`bytes${bytes}`);",
+        '  st.finalize().expect("finalize");',
+        '  db.beginRead().expect("beginRead");',
+        '  walk(db, buf, "utf16");',
+        '  db.endRead().expect("endRead");',
+        "  return 0;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    const utf16Writer = link(utf16WriterSource, "utf16-writer")
+    const utf16WriterRun = utf16Writer.status === 0 ? runOut("utf16-writer") : null
+    const utf16Reader = link(utf16ReaderSource, "utf16-reader")
+    const utf16ReaderOmit = link(utf16ReaderSource, "utf16-reader-omit", [], omit)
+    const utf16ReaderRun = utf16WriterRun?.status === 0 && utf16Reader.status === 0 ? runOut("utf16-reader") : null
+    const utf16ReaderOmitRun =
+      utf16WriterRun?.status === 0 && utf16ReaderOmit.status === 0 ? runOut("utf16-reader-omit") : null
+    check(
+      "sqlite-link: a UTF-16 file the default build wrote reads as UTF-8 there with its cursor refused (SQLITE_SCHEMA), and answers SQLITE_CORRUPT to a prepare under -DSQLITE_OMIT_UTF16",
+      utf16ReaderRun !== null &&
+        utf16ReaderRun.status === 0 &&
+        utf16ReaderRun.stdout === "bytes 195 169\nutf16 cursor refused 17\n" &&
+        utf16ReaderOmitRun !== null &&
+        utf16ReaderOmitRun.status === 0 &&
+        utf16ReaderOmitRun.stdout === "prepare refused 11\n",
+      utf16Writer.stderr +
+        (utf16WriterRun ? utf16WriterRun.stdout + utf16WriterRun.stderr : "") +
+        utf16Reader.stderr +
+        utf16ReaderOmit.stderr +
+        (utf16ReaderRun ? utf16ReaderRun.stdout + utf16ReaderRun.stderr : "") +
+        (utf16ReaderOmitRun ? utf16ReaderOmitRun.stdout + utf16ReaderOmitRun.stderr : "")
+    )
     // countRange's program with SQLite's counters and asserts on. Its steady
     // seek and count loop is then measured, not trivially flat: its last line
     // says the counters ran, and the rest is the default build's output.
@@ -14775,6 +15042,21 @@ int main(void) {
         rowDebugRun.status === 0 &&
         rowDebugRun.stdout === fs.readFileSync(path.join(root, rowDir, "expected.out"), "utf8"),
       rowDebug.stderr + (rowDebugRun ? rowDebugRun.stdout.slice(-2000) + rowDebugRun.stderr : "")
+    )
+    // Cursor.nextRowid and previousRowid under SQLite's asserts, on the
+    // THREADSAFE=2 build `bench/sqlite/run.mjs --threads` measures: each step
+    // reads the key of the row it landed on, across leaf and overflow pages.
+    const rowidDir = path.join("tests", "link", "std_sqlite_cursor_rowid")
+    const rowidDebug = link(path.join(rowidDir, "main.ts"), "rowid-debug", [], {
+      NISH_SQLITE_CFLAGS: "-DSQLITE_DEBUG -DSQLITE_THREADSAFE=2",
+    })
+    const rowidDebugRun = rowidDebug.status === 0 ? runOut("rowid-debug") : null
+    check(
+      "sqlite-link: std_sqlite_cursor_rowid passes with SQLite's asserts on (-DSQLITE_DEBUG -DSQLITE_THREADSAFE=2)",
+      rowidDebugRun !== null &&
+        rowidDebugRun.status === 0 &&
+        rowidDebugRun.stdout === fs.readFileSync(path.join(root, rowidDir, "expected.out"), "utf8"),
+      rowidDebug.stderr + (rowidDebugRun ? rowidDebugRun.stdout.slice(-2000) + rowidDebugRun.stderr : "")
     )
     // Cursor.record, RowRecord and reopenCursor under SQLite's asserts: the
     // record copy reads the payload as SQLite's own accessors do, overflow
@@ -21486,7 +21768,7 @@ if (dealtHere("runtimeChecks")) {
         ["reset", "a send the peer resets fails once as SEND_FAILED, and its record is freed once"],
         ["coalesce", "a head+body response and three back-to-back writes each leave as one SEND (NURING-40)"],
         ["inflight", "writes behind a SEND in flight join one record and arrive in order across short sends (NURING-40)"],
-        ["pool", "a burst leaves no buffer on an idle slot and exactly UR_SENDPOOL_MAX cached, and steady responses allocate none (NURING-41)"],
+        ["pool", "a burst leaves no buffer on an idle slot and one cached a live connection, 64, and steady responses allocate none (NURING-41)"],
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
@@ -21498,6 +21780,337 @@ if (dealtHere("runtimeChecks")) {
           continue
         }
         check(`uring: runtime-uring.c ${mode}: ${what}`, run.status === 0, `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`)
+      }
+      // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
+      // a harness written here includes runtime-net.c and decodes handles of
+      // a set it lays out by hand, with no kernel. Each ring's conns array is
+      // 1,024 wide whatever the set's `slots`, so a slot field past `slots`
+      // reads a live entry of the harness's own and only nr_decode's
+      // `sl >= slots` refusal answers it NULL.
+      {
+        const src = path.join(buildDir, "ring-decode-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#include "runtime-net.c"
+#define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
+int32_t nish_signal_fd_made(void) { return -1; }
+void nish_signal_fd_closing(int32_t fd) { (void)fd; }
+static struct nr_conn wide[1024];
+int main(void) {
+  static struct nr_set S;
+  nr_layout(&S, 1000);
+  if (S.sbits != 10 || S.rbits != 20 || S.gmask != 1023) FAIL("1000 slots: S %d, B %d, G-1 %u", S.sbits, S.rbits, S.gmask);
+  S.conns[3] = wide;
+  nr_sets[0] = &S;
+  nr_nsets = 1;
+  for (int i = 0; i < 1024; i++) { wide[i].open = 1; wide[i].gen = 7; }
+  struct nr_set *s; int32_t ring, slot;
+  int32_t last = nr_encode(&S, 0, 3, 999);
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("the last slot, 999 of 1000, does not round-trip");
+  for (uint32_t sl = 1000; sl < 1024; sl++) {
+    int32_t forged = NR_BASE + (3 << 20) + (int32_t)(sl | 7u << 10);
+    if (nr_decode(forged, &s, &ring, &slot)) FAIL("slot field %u of a 1000-slot ring decodes", sl);
+  }
+  if (nr_decode(NR_BASE + (4 << 20) + (int32_t)(999 | 7u << 10), &s, &ring, &slot)) FAIL("a handle naming ring 4, which has no table, decodes");
+  wide[999].gen = 8;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle of the slot's last generation decodes");
+  wide[999].gen = 7 + 1024;
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("the generation does not cycle at G = 1024");
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("a handle does not decode twice");
+  wide[999].gen++;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot was reused");
+  wide[999].gen--;
+  wide[999].open = 0;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot closed");
+  wide[999].open = 1;
+  wide[999].lingering = 1;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes while its slot lingers");
+  wide[999].lingering = 0;
+  S.dead = 1;
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its set died");
+  S.dead = 0;
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("a handle is lost to a refused decode");
+  for (uint32_t g = 0; g < 4096; g += 333) {
+    wide[5].gen = g;
+    if (nr_encode(&S, 0, 3, 5) != NR_BASE + (3 << 20) + (int32_t)(5 | (g % 1024) << 10)) FAIL("1000 slots: gen %u encodes off the layout", g);
+  }
+  static struct nr_set W;
+  nr_layout(&W, 20000);
+  if (W.sbits != 15 || W.rbits != 21 || W.gmask != 63) FAIL("20000 slots: S %d, B %d, G-1 %u", W.sbits, W.rbits, W.gmask);
+  static struct nr_set P;
+  nr_layout(&P, 1024);
+  if (P.sbits != 10 || P.rbits != 20 || P.gmask != 1023) FAIL("1024 slots: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  nr_layout(&P, 65536);
+  if (P.sbits != 16 || P.rbits != 22 || P.gmask != 63) FAIL("65536 slots: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  nr_layout(&P, 1);
+  if (P.sbits != 0 || P.rbits != 20 || P.gmask != (1u << 20) - 1) FAIL("1 slot: S %d, B %d, G-1 %u", P.sbits, P.rbits, P.gmask);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-decode-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-uring.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
+        check(
+          "uring: a ring of 1,000 slots lays its handles out by shift and mask: slot 999 round-trips, a slot field of 1,000 to 1,023 is refused, a handle naming a ring with no table is refused, a stale generation is refused, a handle is refused once its slot is reused, closed or lingering or its set dies, and G is 1,024 (64 at 20,000 and 65,536 slots)",
+          run !== null && run.status === 0 && run.stdout === "ok\n",
+          built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+        )
+      }
+      // An empty ring is not serviced (runtime-uring.c, `ur_has_work`;
+      // NURING-54): a harness that includes runtime-uring.c, built with
+      // -finstrument-functions, counts entries to `ur_service`. 100 waits of
+      // timeout 0 on an idle set must service no ring and leave the set's
+      // descriptor unreadable, and a byte a client sends must still arrive
+      // through waits of timeout 0 alone.
+      {
+        const src = path.join(buildDir, "ring-idle-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define _GNU_SOURCE
+#include "runtime-uring.c"
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <stdio.h>
+static int cq_services;
+__attribute__((no_instrument_function)) void __cyg_profile_func_enter(void *fn, void *site) {
+  (void)site;
+  if (fn == (void *)ur_service) cq_services++;
+}
+__attribute__((no_instrument_function)) void __cyg_profile_func_exit(void *fn, void *site) { (void)fn; (void)site; }
+#define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
+int main(void) {
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 8) != 0 || getsockname(l, (struct sockaddr *)&a, &al) != 0) FAIL("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) { printf("skip: no ring (%d)\n", rc); return 0; }
+  struct nish_uring_event ev[16];
+  for (int i = 0; i < 4; i++) (void)nish_uring_wait(s, 0, ev, 16);
+  int before = cq_services;
+  for (int i = 0; i < 100; i++) if (nish_uring_wait(s, 0, ev, 16) != 0) FAIL("an idle set answers an event");
+  int idle = cq_services - before;
+  struct pollfd q = {nish_uring_fd(s), POLLIN, 0};
+  if (poll(&q, 1, 0) != 0) FAIL("the set's descriptor is readable after 100 idle waits");
+  int c = socket(AF_INET, SOCK_STREAM, 0);
+  if (c < 0 || connect(c, (struct sockaddr *)&a, sizeof a) != 0 || write(c, "x", 1) != 1) FAIL("client");
+  int accepted = 0, data = 0;
+  for (int i = 0; i < 2000 && !data; i++) {
+    int n = nish_uring_wait(s, 0, ev, 16);
+    for (int k = 0; k < n; k++) {
+      if (ev[k].kind == 1) accepted = 1;
+      if (ev[k].kind == 2 && ev[k].res == 1 && ev[k].data[0] == 'x') data = 1;
+    }
+    if (!data) usleep(1000);
+  }
+  if (!accepted || !data) FAIL("a byte sent to a set polled only with timeout 0 is not taken (accepted %d)", accepted);
+  if (cq_services == before + idle) FAIL("the client's ring was never serviced");
+  if (idle != 0) FAIL("100 waits of timeout 0 on an idle set service a ring %d times", idle);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-idle-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", "-finstrument-functions", src, "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: an idle set's wait of timeout 0: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: 100 waits of timeout 0 on an idle set service no ring and leave its descriptor unreadable, and a byte a client sends is still taken by waits of timeout 0 alone",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+      }
+      // The send-record free list follows the ring's live connections
+      // (runtime-uring.c, `ur_pool_cap`; NURING-41): one cached record a live
+      // connection, never fewer than UR_SENDPOOL_MIN (32) nor more than
+      // UR_SENDPOOL_MAX (1,024), and a close frees what the list holds past
+      // the new cap. The harness reuses tests/runtime/uring-test.c's helpers:
+      // 100 clients each take a record in one burst, all 100 come back to the
+      // list, then closing 60 slots leaves 40 cached and closing 30 more
+      // leaves the floor of 32.
+      {
+        const src = path.join(buildDir, "ring-poolcap-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define main uring_test_main
+#include "${path.join(root, "tests/runtime/uring-test.c")}"
+#undef main
+#define PC_CLIENTS 100
+static int closes(struct nish_uring_set *s, const int *ring, const int *slot, int from, int to) {
+  long long deadline = now_ms() + 10000;
+  for (int c = from; c < to; c++) {
+    int rc;
+    while ((rc = nish_uring_close(s, ring[c], slot[c])) == -EAGAIN) {
+      if (now_ms() > deadline) return fail("a close was refused");
+      struct nish_uring_event ev[EVENTS_MAX];
+      if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+    }
+    if (rc != 0) return fail("a close answered an error");
+  }
+  return 0;
+}
+int main(void) {
+  struct ur_ring fake;
+  memset(&fake, 0, sizeof fake);
+  uint32_t want[][2] = {{0, 32}, {10, 32}, {32, 32}, {33, 33}, {100, 100}, {1024, 1024}, {5000, 1024}};
+  for (unsigned i = 0; i < sizeof want / sizeof want[0]; i++) {
+    fake.live = want[i][0];
+    if (ur_pool_cap(&fake) != want[i][1]) {
+      printf("ur_pool_cap at %u live answers %u, not %u\n", want[i][0], ur_pool_cap(&fake), want[i][1]);
+      return 1;
+    }
+  }
+  int p = nish_uring_probe();
+  if (p < 0) { printf("skip: no ring (%d)\n", p); return 0; }
+  alarm(120);
+  struct nish_uring_set *s;
+  int l, fd[PC_CLIENTS], ring[PC_CLIENTS], slot[PC_CLIENTS];
+  struct sockaddr_in a;
+  if (inproc_open(PC_CLIENTS, &s, &l, &a) != 0) return 1;
+  for (int c = 0; c < PC_CLIENTS; c++)
+    if (move_accept(s, c, &a, &fd[c], &ring[c], &slot[c]) != 0) return 1;
+  static uint8_t out[CO_HEAD + CO_BODY], in[CO_HEAD + CO_BODY];
+  for (int c = 0; c < PC_CLIENTS; c++) {
+    for (int i = 0; i < CO_HEAD + CO_BODY; i++) out[i] = pattern(c, i);
+    if (nish_uring_send(s, ring[c], slot[c], out, CO_HEAD) != CO_HEAD ||
+        nish_uring_send(s, ring[c], slot[c], out + CO_HEAD, CO_BODY) != CO_BODY)
+      return fail("a burst send was refused");
+  }
+  for (int c = 0; c < PC_CLIENTS; c++) {
+    if (drain_slot(s, ring[c], slot[c]) != 0) return 1;
+    for (int i = 0; i < CO_HEAD + CO_BODY; i++) out[i] = pattern(c, i);
+    if (read_all(fd[c], in, sizeof in) != 0 || memcmp(in, out, sizeof in) != 0) return fail("a burst response did not arrive in order");
+  }
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  if (st.pool_held != 0 || st.pool_cached != PC_CLIENTS) {
+    printf("after a burst on 100 live connections: %ld held, %ld cached, not 0 and 100\n", (long)st.pool_held, (long)st.pool_cached);
+    return 1;
+  }
+  if (closes(s, ring, slot, 0, 60) != 0) return 1;
+  nish_uring_stats(s, &st);
+  if (st.pool_cached != 40) { printf("closing 60 of 100 leaves %ld cached, not 40\n", (long)st.pool_cached); return 1; }
+  if (closes(s, ring, slot, 60, 90) != 0) return 1;
+  nish_uring_stats(s, &st);
+  if (st.pool_cached != 32) { printf("closing 30 more leaves %ld cached, not 32\n", (long)st.pool_cached); return 1; }
+  nish_uring_destroy(s);
+  for (int c = 0; c < PC_CLIENTS; c++) close(fd[c]);
+  close(l);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-poolcap-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: the send-record free list's cap: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: a ring's send-record free list keeps one record a live connection within 32 to 1,024: 100 after a burst on 100 connections, 40 once 60 close, 32 once 30 more close",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+      }
+      // A send the kernel still holds at close comes back later, through
+      // ur_complete's stale branch into ur_release, after the close has
+      // lowered the ring's live count (NURING-41). Four clients never read,
+      // so each slot's head send waits on a full socket while most of 16 MiB
+      // queues behind it; closing all four returns the queued records to a
+      // list already at the floor of 32, and the four cancelled heads arrive
+      // after that. ur_release's cap must free them: with its test replaced
+      // by `if (1)` the list ends at 36.
+      {
+        const src = path.join(buildDir, "ring-poolcap-late-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define main uring_test_main
+#include "${path.join(root, "tests/runtime/uring-test.c")}"
+#undef main
+#define LT_CLIENTS 4
+#define LT_BYTES (16 << 20)
+int main(void) {
+  int p = nish_uring_probe();
+  if (p < 0) { printf("skip: no ring (%d)\n", p); return 0; }
+  alarm(120);
+  struct nish_uring_set *s;
+  int l, fd[LT_CLIENTS], ring[LT_CLIENTS], slot[LT_CLIENTS];
+  struct sockaddr_in a;
+  if (inproc_open(LT_CLIENTS, &s, &l, &a) != 0) return 1;
+  for (int c = 0; c < LT_CLIENTS; c++) {
+    if (move_accept(s, c, &a, &fd[c], &ring[c], &slot[c]) != 0) return 1;
+    int small = 4096;
+    (void)setsockopt(fd[c], SOL_SOCKET, SO_RCVBUF, &small, sizeof small);
+  }
+  static uint8_t out[LT_BYTES];
+  memset(out, 'x', sizeof out);
+  for (int c = 0; c < LT_CLIENTS; c++)
+    if (nish_uring_send(s, ring[c], slot[c], out, LT_BYTES) != LT_BYTES) return fail("a send was refused");
+  /* Let the heads go to the kernel and the sockets fill. */
+  for (int i = 0; i < 20; i++) {
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  for (int c = 0; c < LT_CLIENTS; c++)
+    if (nish_uring_queued(s, ring[c], slot[c]) <= 0) {
+      /* A host whose socket buffers take 16 MiB leaves nothing for the close to catch. */
+      printf("skip: a slot's sends all went before the close\n");
+      return 0;
+    }
+  long long deadline = now_ms() + 10000;
+  for (int c = 0; c < LT_CLIENTS; c++) {
+    int rc;
+    while ((rc = nish_uring_close(s, ring[c], slot[c])) == -EAGAIN) {
+      if (now_ms() > deadline) return fail("a close was refused");
+      struct nish_uring_event ev[EVENTS_MAX];
+      if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+    }
+    if (rc != 0) return fail("a close answered an error");
+  }
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  if (st.pool_held != LT_CLIENTS) {
+    printf("after the closes the kernel holds %ld records, not %d\n", (long)st.pool_held, LT_CLIENTS);
+    return 1;
+  }
+  deadline = now_ms() + 10000;
+  while (st.pool_held > 0) {
+    if (now_ms() > deadline) { printf("%ld sends never came back\n", (long)st.pool_held); return 1; }
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+    nish_uring_stats(s, &st);
+  }
+  if (st.pool_cached != 32) {
+    printf("the late completions leave %ld cached, not the floor of 32\n", (long)st.pool_cached);
+    return 1;
+  }
+  nish_uring_destroy(s);
+  for (int c = 0; c < LT_CLIENTS; c++) close(fd[c]);
+  close(l);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-poolcap-late-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-net.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: a send completing after its close: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: four sends the kernel still holds at close complete afterwards and are freed past the cap, leaving the free list at its floor of 32, not 36",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
       }
     }
   }
@@ -31426,6 +32039,33 @@ if (dealtHere("releaseChecks")) {
       [
         "ffi_buffer_counted_by_panic.ts",
         "`CountedBy` is declared by the program's own `.d.ts` (checked below with one)",
+      ],
+      [
+        "failure_core_readonly.ts",
+        // WP67 S1: the negative pins that an error's `message` is readonly
+        // (its `.err`); tsc refuses the assignment too, with TS2540.
+        "a negative: assigning an error's readonly `message`, refused by tsc as by nish (TS2540)",
+      ],
+      [
+        "failure_core_wrap.ts",
+        // WP67 S1 (Decided Q1): `e.wrap(...)` on any error value is nish's
+        // spelling; runtime/nish.d.ts can declare `wrap` only on `Failure`, and
+        // `Failure.from` is the spelling both accept (failure_core_from_class).
+        "`wrap` on a non-`Failure` error is nish-only; `Failure.from` is the portable spelling (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_core_generic_wrap.ts",
+        // WP67 S1: the same divergence as failure_core_wrap, inside a generic
+        // function (`why.wrap(code, ...)` on a `string`), so each instance's
+        // code is checked; tsc knows `wrap` and `wrapPublic` only on `Failure`.
+        "`wrap`/`wrapPublic` on a `string` in a generic is nish-only, as in failure_core_wrap (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_core_generic_from.ts",
+        // WP67 S1: nish refuses a union bound (`<E extends Error | string>`),
+        // so the generic's `E` is unconstrained; tsc's `Failure.from` takes
+        // `Error | string` and refuses a bare `E` (TS2345).
+        "`Failure.from` of an unconstrained `E`: nish checks each instantiation, tsc wants the `Error | string` bound nish refuses",
       ],
     ])
     // The cases whose clauses fall through on purpose, checked in a project

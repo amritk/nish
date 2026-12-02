@@ -3173,10 +3173,7 @@ export class Parser {
       field.flags = field.flags | FLAG_OPTIONAL
     }
     field.children.push(this.parseTypeAnnotation())
-    // `largestUnit: string = "day"`, a default: the field may then be left
-    // out of an object literal (`checkObjectLiteral`). TypeScript reads it
-    // as class C does; `collectField` keeps it to a literal.
-    field.children.push(this.eat(TOK_ASSIGN) ? this.parseExpression() : this.empty())
+    field.children.push(this.empty())
     this.eatMemberSeparator()
     field.end = this.previousEnd
     return field

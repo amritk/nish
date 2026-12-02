@@ -16,6 +16,9 @@
 //                    same, for a screenshot or a pixel test
 //   --frames N       stop after N turns of the loop (0: no limit)
 //   --hud            start with the HUD shown (F1 toggles it)
+//   --style NAME     the style chain to start with, in a demo that has one
+//                    (none, neon, ink, pixel, riso, crt; Tab cycles them)
+//   --cycle N        step to the next style every N draws (0: never)
 //
 // The bench line's statistics, over the frames in the ring:
 //   fpsMedian   1000 / the median frame time in ms
@@ -23,6 +26,9 @@
 //   frameP99Ms  the 99th percentile frame time, by nearest rank
 //   cpuMsMedian the median of frameCpuMs, the loop thread's work a frame
 //   gpuMsMedian null: no timestamp query is read back
+//   style       the style chain the run ended on: "none" in a demo that
+//               declared no chain (demoStyled)
+//   chainGpuMs  null: the chain's passes are not timed on the GPU either
 //   allocsPerFrame the arena bytes a frame leaves behind: the growth of the
 //                  arena mark at demoFrame from the second draw to the last,
 //                  over the draws between, as bench/gfx-sprites pins it at 0
@@ -45,13 +51,13 @@ import {
 } from "nish/gfx"
 import { GFX_PRESENT_FIFO, GFX_PRESENT_IMMEDIATE, GFX_PRESENT_MAILBOX } from "nish/gfx"
 import { GfxInput } from "nish/gfx/input"
-import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE } from "nish/term"
+import { ACTION_PRESS, EVENT_KEY, KEY_ESCAPE, KEY_TAB } from "nish/term"
 
 /** The frame times the ring holds: the last 4,096. */
 export const DEMO_RING: i32 = 4096
 
 // The options demoArgs read. A BENCH, TIME, FRAMES, WIDTH or HEIGHT of -1 is "not given".
-const OPT = new Float64Array(9)
+const OPT = new Float64Array(11)
 const OPT_BENCH: i32 = 0
 const OPT_VSYNC: i32 = 1
 const OPT_WINDOWED: i32 = 2
@@ -61,6 +67,17 @@ const OPT_HEIGHT: i32 = 5
 const OPT_TIME: i32 = 6
 const OPT_FRAMES: i32 = 7
 const OPT_HUD: i32 = 8
+const OPT_STYLE: i32 = 9
+const OPT_CYCLE: i32 = 10
+
+/** The style chains `--style` names, from 0: none, neon, ink, pixel, riso, crt. */
+export const DEMO_STYLES: i32 = 6
+
+// The style chain: [STYLE_AT] the one drawn, an index below DEMO_STYLES,
+// and [STYLE_DECLARED] 1 once a demo called demoStyled.
+const STYLE = new Float64Array(2)
+const STYLE_AT: i32 = 0
+const STYLE_DECLARED: i32 = 1
 
 // The frame times in ms and each frame's frameCpuMs, rings of DEMO_RING,
 // and the scratch a statistic sorts in.
@@ -143,6 +160,8 @@ export const demoArgs = (args: string[]): string => {
   OPT[OPT_TIME] = NOT_GIVEN
   OPT[OPT_FRAMES] = NOT_GIVEN
   OPT[OPT_HUD] = 0.0
+  OPT[OPT_STYLE] = 0.0
+  OPT[OPT_CYCLE] = 0.0
   const n: i32 = args.length
   // A flag that takes a value skips the argument after it.
   let skip: boolean = false
@@ -153,7 +172,13 @@ export const demoArgs = (args: string[]): string => {
     }
     const flag = args[i]
     const value = i + 1 < args.length ? args[i + 1] : ""
-    const takes: boolean = flag === "--bench" || flag === "--time" || flag === "--frames" || flag === "--size"
+    const takes: boolean =
+      flag === "--bench" ||
+      flag === "--time" ||
+      flag === "--frames" ||
+      flag === "--size" ||
+      flag === "--style" ||
+      flag === "--cycle"
     if (takes && i + 1 >= n) {
       return `${flag} needs a value`
     }
@@ -193,10 +218,97 @@ export const demoArgs = (args: string[]): string => {
         return `--size takes WxH, each side a whole number from 1 to 16384, not \`${value}\``
       }
       skip = true
+    } else if (flag === "--style") {
+      const at: i32 = demoStyleIndex(value)
+      if (at < 0) {
+        return `--style takes one of none, neon, ink, pixel, riso, crt, not \`${value}\``
+      }
+      OPT[OPT_STYLE] = toF64(at)
+      skip = true
+    } else if (flag === "--cycle") {
+      OPT[OPT_CYCLE] = numberOf(value)
+      if (!whole(OPT[OPT_CYCLE], 0.0, 2147483647.0)) {
+        return `--cycle takes a whole number of draws, 0 or more, not \`${value}\``
+      }
+      skip = true
     }
   }
   return ""
 }
+
+/**
+ * The name of style chain `at`, as `--style` takes it.
+ *
+ * @param at an index from 0 to `DEMO_STYLES` - 1
+ * @returns the name, or "none" for an index out of range
+ */
+export const demoStyleName = (at: i32): string => {
+  if (at === 1) {
+    return "neon"
+  }
+  if (at === 2) {
+    return "ink"
+  }
+  if (at === 3) {
+    return "pixel"
+  }
+  if (at === 4) {
+    return "riso"
+  }
+  if (at === 5) {
+    return "crt"
+  }
+  return "none"
+}
+
+/**
+ * The index of the style chain `name` names.
+ *
+ * @param name a name as `--style` takes it
+ * @returns its index, or -1 for a name no chain has
+ */
+export const demoStyleIndex = (name: string): i32 => {
+  for (let i: i32 = 0; i < DEMO_STYLES; i++) {
+    if (demoStyleName(i) === name) {
+      return i
+    }
+  }
+  return -1
+}
+
+/**
+ * Declares that the demo draws a style chain: from here on Tab steps to the
+ * next style and the bench line names the one drawn. Call it after
+ * `demoArgs`; it starts at the style `--style` named.
+ */
+export const demoStyled = (): void => {
+  STYLE[STYLE_DECLARED] = 1.0
+  STYLE[STYLE_AT] = OPT[OPT_STYLE]
+}
+
+/**
+ * The style chain to draw this frame.
+ *
+ * @returns an index from 0 to `DEMO_STYLES` - 1, 0 (none) until `demoStyled`
+ */
+export const demoStyle = (): i32 => {
+  const at: i32 = toI32(STYLE[STYLE_AT])
+  return STYLE[STYLE_DECLARED] !== 0.0 && at >= 0 && at < DEMO_STYLES ? at : 0
+}
+
+/** Steps to the next style chain, after crt back to none. It allocates nothing. */
+export const demoNextStyle = (): void => {
+  const next: f64 = toF64(demoStyle()) + 1.0
+  STYLE[STYLE_AT] = next >= toF64(DEMO_STYLES) ? 0.0 : next
+}
+
+/**
+ * The draws between style steps `--cycle` asked for.
+ *
+ * @returns the draws, 0 for no cycling
+ */
+export const demoCycle = (): i32 =>
+  OPT[OPT_CYCLE] >= 1.0 && OPT[OPT_CYCLE] <= 2147483647.0 ? toI32(Math.floor(OPT[OPT_CYCLE])) : 0
 
 /**
  * Readies the frame timing and notes the window's size: call it after
@@ -279,7 +391,8 @@ export const demoResized = (width: i32, height: i32): void => {
 }
 
 /**
- * Reads a step's input: notes a resize, and an Escape press ends the run.
+ * Reads a step's input: notes a resize, an Escape press ends the run, and
+ * in a demo that called `demoStyled` a Tab press steps to the next style.
  * Call it once a step with what `gfxReadInput` answered.
  *
  * @param input the step's input
@@ -291,6 +404,14 @@ export const demoInput = (input: GfxInput): void => {
     const e = events[i]
     if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_ESCAPE) {
       stopApp()
+    }
+    if (
+      e.type === EVENT_KEY &&
+      e.action === ACTION_PRESS &&
+      e.key === KEY_TAB &&
+      STYLE[STYLE_DECLARED] !== 0.0
+    ) {
+      demoNextStyle()
     }
   }
 }
@@ -581,6 +702,8 @@ export const demoReport = (demo: string): void => {
     `"frameP99Ms":${jsonNumber(p99)}`,
     `"cpuMsMedian":${jsonNumber(cpu)}`,
     `"gpuMsMedian":null`,
+    `"style":${jsonString(demoStyleName(demoStyle()))}`,
+    `"chainGpuMs":null`,
     `"scale":${jsonNumber(frameScale())}`,
     `"allocsPerFrame":${jsonNumber(allocs)}`,
     `"drawArenaBytes":${jsonNumber(held)}`,

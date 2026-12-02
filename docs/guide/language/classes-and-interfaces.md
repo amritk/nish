@@ -148,17 +148,18 @@ section shows.
 
 ### A field with a default
 
-An interface field may be given a default with `=`. An object literal can
-then leave that field out, and it holds the default; one it sets, by name or
-through a spread, keeps the value it was given. This is how an options
-record reads at the call: a caller writes only the options it changes.
+A class field marked `?` may be given a default with `=`. An object literal
+can then leave that field out, and it holds the default; one it sets, by
+name or through a spread, keeps the value it was given. This is how an
+options record reads at the call: a caller writes only the options it
+changes.
 
 <!-- nish:ok -->
 ```ts
-interface Format {
-  width: i32 = 8;
-  fill: string = " ";
-  text: string;
+class Format {
+  width?: i32 = 8;
+  fill?: string = " ";
+  text: string = "";
 }
 
 const pad = (f: Format): string => {
@@ -176,22 +177,23 @@ export const main = (): i32 => {
 };
 ```
 
-The default is a literal: a number, a string, `true`, `false` or `null`.
-Each literal that leaves the field out stores that same value, so an array,
-a `new` or a call, which would be one shared object or would run at every
-literal, is refused (NL2831):
+The `?` does not make the field `undefined`: it always holds a value, the
+default unless the literal set it. A field without `?` must still be named
+in every literal, even with an initializer, since that initializer is what
+`new` stores. The default is a literal: a number, a string, `true`, `false`
+or `null`. Each literal that leaves the field out stores that same value, so
+an array, a `new` or a call, which would be one shared object or would run
+at every literal, is refused (NL2843):
 
-<!-- nish:err NL2831 -->
+<!-- nish:err NL2843 -->
 ```ts
-interface Batch {
-  items: i32[] = [];
+class Batch {
+  items?: i32[] = [];
 }
 ```
 
-TypeScript does not allow a default in an interface, so `--emit-ts` writes
-the interface without it and fills the defaults into each literal that left
-them out. A class field's `=` is different: it is what the constructor
-stores, and a literal of a class still sets every field.
+`--emit-ts` fills the defaults into each literal that left them out, so the
+program reads the same values under Node.
 
 ### A record type always has a name
 

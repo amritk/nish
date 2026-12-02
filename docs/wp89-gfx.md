@@ -744,7 +744,8 @@ harness.
   present mode the surface gave is reported, never assumed: `framePresentMode`
   reads it back after configure.
 - **Flags.** `--bench SECONDS`, `--vsync`, `--windowed`, `--offscreen`,
-  `--size WxH`, `--time T`, `--frames N`, `--hud`
+  `--size WxH`, `--time T`, `--frames N`, `--hud`, `--style NAME`,
+  `--cycle N`
   ([the guide's table](guide/using-nish/gfx-games.md#measuring-a-demo)).
 - **The ring.** The last 4,096 frame times and each frame's `frameCpuMs`, in
   module storage allocated before the first frame: a hook reaches no object
@@ -754,10 +755,12 @@ harness.
   (and the page's loop on `wasm32`, where `monotonicNanos` is refused) sets
   from the loop's own clock: 0 on the first frame, and unclamped, so a stall
   past the steps' 250 ms limit reads as itself.
-- **The line.** One JSON object of 15 fields: `demo`, `adapter`,
+- **The line.** One JSON object of 17 fields: `demo`, `adapter`,
   `presentMode`, `width`, `height`, `displayHz`, `frames`, `fpsMedian`,
-  `fpsLow1`, `frameP99Ms`, `cpuMsMedian`, `gpuMsMedian`, `scale`,
-  `allocsPerFrame`, `drawArenaBytes`. `fpsLow1` is 1000 over the mean of the slowest 1% (at
+  `fpsLow1`, `frameP99Ms`, `cpuMsMedian`, `gpuMsMedian`, `style`,
+  `chainGpuMs`, `scale`, `allocsPerFrame`, `drawArenaBytes`. `style` is the
+  style chain the run ended on, `none` in a demo that declares no chain;
+  `chainGpuMs` is `null`, since the chain's passes are not timed on the GPU. `fpsLow1` is 1000 over the mean of the slowest 1% (at
   least one frame), `frameP99Ms` the 99th percentile by nearest rank.
   `gpuMsMedian` is `null`: no timestamp query is read back.
   `allocsPerFrame` is the arena bytes a frame leaves behind: the growth of
@@ -772,7 +775,8 @@ harness.
   string or NaN in its place reads as not a number, and an infinity is past
   every range; `--bench`
   or `--time` outside 0 to 86400 seconds, `--frames` not a whole 0 to
-  2147483647, a `--size` side not a whole 1 to 16384) answer a line on stderr from
+  2147483647, a `--size` side not a whole 1 to 16384, a `--style` not one of
+  the six names, a `--cycle` not a whole 0 to 2147483647) answer a line on stderr from
   `demoArgs`, and the demo exits 2 before it opens the GPU.
 - **Ending a run.** `--bench` ends a run with `stopApp`, which `runApp`'s loop
   reads after the turn's present. The wasm32 twin's `stopApp` does nothing:
@@ -792,6 +796,96 @@ harness.
   offscreen run of 600 frames with the HUD shown, `--size`, and
   `--bench 1` with no frame limit, which only `stopApp` ends.
 
+## 12. Render passes (S12b)
+
+`std/gfx/pass.ts` lets a `runApp` game draw its own WGSL into the scene and
+chain post passes into the surface. Every target, pipeline and bind group is
+made before the first frame; a frame writes only fixed tables, and allocates
+nothing.
+
+- **The hooks.** `App.setup` runs once after the GPU opens and declares the
+  targets (`gfxTarget`, `gfxTargetScaled`) and shaders (`gfxShader`);
+  `App.scene` and `App.post` record a frame's passes.
+- **The frame.** `update` and `draw`; the scene hook; the sprites into the
+  scene, kept when the scene hook recorded a pass into `GFX_TARGET_SCENE`
+  and cleared when it did not (a scene hook that draws only into its own
+  targets leaves the sprites a cleared scene); the post
+  hook and `gfxPassPresent` (the scene unless it names another target); the
+  upscale of the presented target to the surface; the overlay last, at the
+  surface's size and unstyled.
+- **The bindings.** One group 0 for every shader: 0 a linear sampler, 1 to 3
+  the targets `gfxBind` names, 4 a 64-byte uniform block read at a dynamic
+  offset (64 slots of 256 bytes, one per draw), 5 a nearest
+  sampler. Entries `vs` and `fs`, no vertex buffer.
+- **The capacities.** 8 targets, 16 shaders and 65,536 bytes of WGSL, 256
+  records and 64 draws a frame, 65,536 vertices a draw, a side of 1 to
+  16,384 (`GFX_MAX_*`).
+- **The refusals.** A declaration past a capacity, a side of 0, a divisor of
+  0 or an empty shader answers -1. A draw with no pass open, of a dead
+  shader, of a shader whose format is not its target's, of 0 or too many
+  vertices, or sampling its own target, a bind outside 1 to 3, and a frame
+  past a cap answer false and mark the frame not ready. A frame that is not
+  ready draws none of its passes: the sprites go into a cleared scene and
+  the scene is presented.
+- **The replay.** Natively, `std/gfx` replays the records through `std/gpu`
+  after re-checking them (`gfxPassesDrawable`); on a page,
+  `runtime/page-gfx.mjs` replays the same records on WebGPU and refuses the
+  same frames (`passesDrawable`).
+- **The viewport.** Under dynamic resolution the frame draws only the top
+  left `gfxPassScale()` of each side of the scene and of a scaled target, so
+  a pass into either draws through a viewport over that part, and the texels
+  past it keep their clear or an earlier frame's draw. A pass into a fixed
+  target draws all of it. A shader that samples a scaled target clamps its
+  coordinates to that part (`docs/guide/using-nish/gfx-games.md`). The page
+  draws at a scale of 1, so its viewport is the whole target.
+- **What the shim adds.** `nishgfx_pipeline_desc_pass_layout` gives a
+  pipeline the shared layout, `nishgfx_bind_group_new_pass` makes the
+  group, `nishgfx_pass_set_bind_group_offset` sets it at a dynamic offset,
+  and `nishgfx_pass_set_viewport` sets the pass's viewport. `nish-gfx.c`'s
+  `.text` at -O2 (clang 18, x86-64) goes from 16,922 to 18,250 bytes
+  (+1,328); the shim has no ceiling in `tests/runtime-budgets.js`.
+- **The checks.** `tests/gfx/checks/passes.js`: each refusal, a 16 by 9 grid
+  of the presented frame matched natively under lavapipe and in Chromium
+  (`tests/gfx/grids/`), and 600 frames natively that leave the arena as they
+  found it after the first. `tests/gfx/passes-scale.ts`, at a forced scale
+  of 0.5, checks the viewport, the per-draw uniform offset and
+  `gfxShaderError`'s answer for an id out of range. A resize is
+  checked by no case (GFX-15 in `docs/security/gfx.md`).
+
+## 13. The demo style chains (S13)
+
+`examples/gfx/demos/styles.ts` draws `examples/gfx/demos/test-scene.ts`, a
+fixed scene of flat shapes over a gradient, into the scene target, and
+restyles it through a chain of `std/gfx/pass.ts` passes into the surface.
+Its six styles, each original WGSL:
+
+| Style | Chain |
+| --- | --- |
+| `none` | The scene presented as drawn. |
+| `neon` | A threshold into a half-size target, a bloom blurred down to an eighth and back up, added to the scene with a chromatic fringe and film grain. |
+| `ink` | Four bands of light on paper noise, then dark outlines where the scene's colour jumps between neighbouring pixels (the scene writes no depth). |
+| `pixel` | A quarter-size image in a 16-colour palette under a 4 by 4 Bayer dither, drawn back up with a nearest sampler. |
+| `riso` | Three spot inks, pink, teal and yellow, each a halftone screen at its own angle, printed a little out of register on paper. |
+| `crt` | Barrel curvature, scanlines, an aperture mask and the half-size target as a phosphor glow. |
+
+- **Targets.** Two surface-size targets the chains ping-pong through and
+  five scaled ones (a half, a quarter, an eighth and the bloom's two
+  up-sampled levels), all made in `App.setup`,
+  before the first frame. A switch writes the style's index in module
+  storage and allocates nothing that outlives its draw.
+- **Switching.** `--style NAME` starts on a style, Tab moves to the next,
+  and `--cycle N` moves to the next every `N` draws, for a run with no
+  input. The HUD names the style, and the `--bench` line reports the one
+  the run ended on.
+- **The checks.** `tests/gfx/checks/styles.js`: each style at 320x180 and
+  `--time 2`, read back as a 16 by 9 grid of cell means and matched within
+  3 a channel against `tests/gfx/grids/styles-<name>.txt`; a build with
+  one pass of each chain changed, which must miss every golden; and 600
+  frames of `--cycle 50` with the HUD shown, which must leave no arena
+  bytes behind and hold at most 48 arena bytes a draw (the figure on lavapipe
+  and Metal, with or without switching), against a build whose switch keeps a string
+  in the frame, which must hold more.
+
 ## Stages
 
 | Stage | What |
@@ -808,3 +902,5 @@ harness.
 | S10 | Windows, on WP79. |
 | S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts` natively and `examples/gfx/compute-page.ts` on a page, both running `examples/gfx/saxpy.ts`. |
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
+| S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
+| S13 | `examples/gfx/demos/styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |

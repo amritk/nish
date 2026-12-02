@@ -1,5 +1,5 @@
-// A class field's initializer is the constructor's: a class literal still
-// names every field.
+// A class field's initializer without `?` is the constructor's: a class
+// literal still names every field but an optional one.
 class Opts {
   unit: string = "day"
   name: string = ""

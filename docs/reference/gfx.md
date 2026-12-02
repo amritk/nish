@@ -377,10 +377,13 @@ class App
 | `mode: i32` | `GFX_RUN_CONTINUOUS`, the default, or `GFX_RUN_WAIT_EVENTS`. |
 | `offscreen: boolean` | Draw with no window, into a target read back into `pixels` after the last frame: for tests. |
 | `pixels: u8[]` | Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. |
+| `post: GfxFrameHook \| null` | Called once a frame after the sprite batch is drawn into the scene, with the step fraction, or never when null: it records the post passes that read the scene and names the target the window shows with `gfxPassPresent`. |
 | `presentMode: i32` | How the window presents, once `runApp` has opened it: `GFX_PRESENT_FIFO` with `vsync`; without it `GFX_PRESENT_MAILBOX` where the display offers it, else `GFX_PRESENT_IMMEDIATE`, else Fifo. 0 offscreen. |
 | `refreshHz: f64` | The refresh rate, in hertz, of the display the window is on, read when the loop starts and again when the window moves to another display: dynamic resolution budgets each frame against it, or against 60 while it is 0. 0 offscreen and where the display reports no rate. |
 | `scale: f64` | The scale the last frame was drawn at: 1 without dynamic resolution. |
+| `scene: GfxFrameHook \| null` | Called once a frame after `draw`, with the step fraction, or never when null: it records the game's own passes into the scene, which the sprite batch is then drawn over. |
 | `sceneResizes: i32` | The times dynamic resolution remade its target for a new window size. |
+| `setup: GfxHook \| null` | Called once, after the GPU opens and before the first frame, or never when null: where a game declares its pass targets and shaders (`gfxTarget`, `gfxShader` in `nish/gfx/pass`). |
 | `step: GfxHook \| null` | Called `stepsPerSecond` times a second, or never when null. |
 | `stepsPerSecond: f64` | The fixed steps a second, 1 to 10000: 60 by default. |
 | `stepsRun: i32` | The steps run so far. |

@@ -375,7 +375,7 @@ export const emitObjectLiteral = (emitter: Emitter, expr: Node): string => {
 }
 
 /**
- * Store the default of each interface field the literal `expr` leaves out,
+ * Store the default of each optional class field the literal `expr` leaves out,
  * which only a field with one may be (`checkObjectLiteral`): a field set by
  * name or copied by a spread keeps the value it was given.
  */
@@ -664,6 +664,20 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   const infos: StructInfo[] = []
   for (const info of emitter.program.structList) {
     infos.push(info)
+  }
+  // A library that writes no `.ll` of its own has its functions copied into
+  // each module that reaches them, so the copies' own non-generic classes,
+  // which no program names (`std/failure.ts`'s `PlainError` and
+  // `FailureField`, WP67), are laid out here. A generic one is instantiated
+  // by the module that names it.
+  for (const library of emitter.libraries) {
+    if (library.writesNoOutput()) {
+      for (const info of library.structList) {
+        if (info.origin === library.source && info.instance === null) {
+          infos.push(info)
+        }
+      }
+    }
   }
   // WP55: a root's trace descriptors measure every struct it reaches.
   for (const info of rootClosureStructs(emitter)) {
