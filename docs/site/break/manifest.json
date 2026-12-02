@@ -12,7 +12,7 @@
     "runtime/page-game.mjs": "e04a2f9298c97b0876de51794d6d912331e07b5e3d1d3e075d457c1ff987c87b",
     "runtime/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
     "runtime/runtime-wasm.c": "5251049cf0387951fb4d7123779e7beb46170d0b2faeb7bfca279920a95ec37d",
-    "scripts/build.sh": "9ee61e4a4a616150b6a8b1aa82ff1c462f1217e70f7cdb20f85976e4e00434f6",
+    "scripts/build.sh": "d2fe53672333816ea0aeb3344ff51d9f70a927477c80b1c5235d650b7a9e992b",
     "src/break-director.ts": "ee91aeb9d4fefb8f5a3f12061bea52a46ce494e21d9a5af6797d3f95e59cbadf",
     "src/break-game.ts": "36971b080637b8c5ac82a4ef7ba4886b8646db50f5bcfe231b464172f0b11d3a",
     "src/break-gfx.ts": "65392dd02176bdecf72bcf3630b9dc05f8f03f2d445f0bd5259789c4a433c120",

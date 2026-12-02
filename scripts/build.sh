@@ -750,6 +750,16 @@ case "$CC" in /*) ;; */*) CC="$(pwd)/$CC" ;; esac
 # path in it (-Iinclude) resolves against runtime/sqlite/, the directory every
 # unit is compiled from. A -D or -U in it for one of these names replaces the
 # default, so the compile does not warn about a macro defined twice.
+# SQLITE_OMIT_UTF16 is not a default, and NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16
+# is the documented opt-in (docs/guide/using-nish/cli.md). It removes 20 of the
+# 22 sqlite3_*16 functions the default defines (sqlite3_column_bytes16 and
+# sqlite3_value_bytes16 stay), and PRAGMA encoding with them, so a UTF-16
+# database file's text reads back as its raw bytes and every nish/sqlite
+# openCursor is refused with SQLITE_DONE (its encoding check asks that pragma).
+# For that it saves about 3 KB of a linked program's .text (0.3% under speed,
+# 0.4% under size) and no time bench/sqlite can measure. tests/run.js pins
+# both: the default keeps sqlite3_column_text16, and the opt-in links
+# nish/sqlite.
 if [ "$threads" = 1 ] && [ "$profile" != wasi ]; then sqlite_threadsafe=2; else sqlite_threadsafe=0; fi
 sqlite_extra=()
 read -r -a sqlite_extra <<< "${NISH_SQLITE_CFLAGS:-}"

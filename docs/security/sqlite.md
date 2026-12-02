@@ -429,6 +429,42 @@ Every unit in `runtime/sqlite/` is compiled with:
 names replaces the default. A program built with it is compiled with what its
 builder chose, and this record covers only the defaults.
 
+`SQLITE_OMIT_UTF16` is not a default; `NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16`
+is the documented opt-in, and the one option besides the defaults this record
+tests. No call in `std/sqlite.ts` or `nish-sqlite.c` uses a UTF-16 function
+or constant, but a program may declare any of the 22 `sqlite3_*16` functions
+the default defines (`sqlite3.h` lists 26; one is for Windows and three need
+`SQLITE_ENABLE_COLUMN_METADATA`), and the default keeps them: "sqlite-link: the default
+SQLite keeps its UTF-16 functions: a program declaring sqlite3_column_text16
+and sqlite3_errmsg16 links and runs" fails when the option becomes a default.
+Under the opt-in:
+
+- 20 of those 22 functions are gone (`sqlite3_column_bytes16` and
+  `sqlite3_value_bytes16` stay), so a program that declares one of them fails
+  to link;
+- SQLite reads every database as UTF-8, so a UTF-16 file's text comes back as
+  its raw bytes (`sqlite3.c` compiles out the 34 `#ifndef SQLITE_OMIT_UTF16`
+  blocks, the conversions among them);
+- `PRAGMA encoding` is compiled out with them and answers no row, so the
+  cursor check that the database is UTF-8 ([Cursors](#cursors)) gets
+  `SQLITE_DONE` and every `openCursor` is refused with it (101). This fails
+  closed: no cursor reads a file whose encoding was not checked. Letting the
+  check pass when there is no UTF-16 to meet is left to a change to
+  `nish-sqlite.c`.
+
+Statements answer as the default does: "sqlite-link: under
+NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected
+output", and "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links
+nish/sqlite, reads OMIT_UTF16 1, answers SQL as the default does and refuses
+a cursor with SQLITE_DONE" pins the same rows from both builds and the
+refusal. It saves 3,344 bytes of `.text` (0.3%) in `tests/link/std_sqlite`
+linked under `speed` and 2,192 (0.4%) under `size`, and no measurable time.
+Over five interleaved `bench/sqlite` runs of each build, the SQL workloads'
+medians moved between −1.7% and +6.3%, in no steady direction, and the
+bench's byte-identical copy of the nish program moved by a different amount
+from the program itself (+1.5% against +6.3% on `insert`, +4.9% against +0.2%
+on `lookup`).
+
 `SQLITE_MAX_EXPR_DEPTH=0` removes the limit, so a deeply enough nested
 expression recurses until the stack overflows and the process dies. Only SQL
 text reaches the parser, and it is trusted, so this is recorded here rather
@@ -478,6 +514,12 @@ In `tests/run.js`, section `sqlite-link`:
   either fails it.
 - "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_THREADSAFE=1 compiles runtime/sqlite/ alone again, into a new entry, and replaces the default"
   — a builder's option replaces the default rather than joining it.
+- "sqlite-link: the default SQLite keeps its UTF-16 functions: a program declaring sqlite3_column_text16 and sqlite3_errmsg16 links and runs"
+  — `SQLITE_OMIT_UTF16` stays out of the defaults.
+- "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, std_sqlite prints its expected output"
+  and "sqlite-link: NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16 links nish/sqlite, reads OMIT_UTF16 1, answers SQL as the default does and refuses a cursor with SQLITE_DONE"
+  — the opt-in builds, answers statements as the default does, and refuses
+  a cursor rather than skip its encoding check.
 - "sqlite-link: a program that does not call SQLite compiles no C, adds no entry and links no SQLite symbol"
   — a program that never names SQLite carries none of its code.
 - "sqlite-link: a string constant that names `@sqlite3_open` does not link SQLite"
