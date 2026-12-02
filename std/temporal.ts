@@ -66,7 +66,7 @@ import {
 /** Nanoseconds in a second. */
 const TEMPORAL_NS_PER_SECOND: i64 = 1000000000
 
-/** Seconds in a day; a day is 24 hours in every type here, none of which has a zone. */
+/** Seconds in a day; a day is 24 hours in every type here but ZonedDateTime. */
 const TEMPORAL_SECONDS_PER_DAY: i64 = 86400
 
 /** Nanoseconds in a day. */

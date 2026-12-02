@@ -30,9 +30,12 @@ const ZONES = [
   "Europe/Berlin",
 ]
 
-/** Runs `cmd` and returns its stdout; throws on a nonzero exit. */
+/** Runs `cmd` and returns its stdout; throws when it cannot start (naming the error code, `ENOENT` for a missing `cmd`) or exits nonzero. */
 const run = (cmd, argv) => {
   const r = spawnSync(cmd, argv, { encoding: "utf8" })
+  if (r.error !== undefined) {
+    throw new Error(`${cmd} ${argv.join(" ")}: ${r.error.code ?? r.error.message}`)
+  }
   if (r.status !== 0) {
     throw new Error(`${cmd} ${argv.join(" ")}: ${r.stderr}`)
   }

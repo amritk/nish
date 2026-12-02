@@ -52070,6 +52070,26 @@ if (!only || "std_temporal_zoned".includes(only)) {
       `exit ${r.status}\n${r.stdout}${r.stderr}`
     )
   }
+  // The other half: a linked program that resolves a named zone reaches both,
+  // $TZDIR through getenv and the TZif file through readFileBytesSync, and
+  // nothing else (every other capability is denied, so one more fails the build).
+  const zoned = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [
+      path.join(linkDir, "std_temporal_zoned", "main.ts"),
+      "--link",
+      path.join(dir, "zoned"),
+      "--deny",
+      "entropy,exit,ffi,fs.write,net,process.spawn,signal,tty,unsafe",
+      "--capabilities",
+    ]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: the zoned program, linked, reaches env and fs.read and no other capability",
+    zoned.status === 0 && /^capabilities: env, fs\.read \(not deterministic\)$/m.test(zoned.stderr),
+    `exit ${zoned.status}\n${zoned.stdout}${zoned.stderr}`
+  )
 }
 
 // nish/temporal-tzif reads no file and no environment, so it builds for
