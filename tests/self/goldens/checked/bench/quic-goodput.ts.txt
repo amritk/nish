@@ -8676,7 +8676,7 @@ function quicWorkerMark(config: QuicServerConfig, cid: u8[]): void -> @nish.quic
   stackSites=0 stackLocals=0
   local -2:9 k: i32 (const)
   callee -2:18 quicWorkerByte -> @nish.quicWorkerByte
-function quicConnConfigFits(config: QuicServerConfig): boolean -> @nish.quicConnConfigFits
+function quicConnConfigFits(config: QuicServerConfig): boolean -> @nish.quicConnConfigFits [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer config: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0

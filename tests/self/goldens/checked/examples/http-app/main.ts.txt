@@ -48312,6 +48312,8 @@ import h3ReservedHttp2Frame from "nish/net/http3-frame" -> function @nish.h3Rese
 import h3VarintLength from "nish/net/http3-frame" -> function @nish.h3VarintLength
 import QUIC_STATE_CONNECTED from "nish/net/quic" -> const QUIC_STATE_CONNECTED
 import QuicConnection from "nish/net/quic" -> struct QuicConnection
+import QuicServerConfig from "nish/net/quic" -> struct QuicServerConfig
+import quicConnConfigFits from "nish/net/quic" -> function @nish.quicConnConfigFits
 import QUIC_STREAM_END from "nish/net/quic-stream" -> const QUIC_STREAM_END
 import QUIC_STREAM_ERR_RESET from "nish/net/quic-stream" -> const QUIC_STREAM_ERR_RESET
 import QuicStream from "nish/net/quic-stream" -> struct QuicStream
@@ -48544,29 +48546,42 @@ function http3CapFault(what: string, value: i64, low: i64, high: i64): string ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_from_i64
   stackSites=0 stackLocals=0
-function http3ConnectionFault(config: Http3Config, quic: QuicConnection): string -> @nish.http3ConnectionFault
+function http3ShapeFault(config: Http3Config, bufferSize: i64, bidi: i64, uni: i64, local: i64, windowData: i64, datagrams: boolean): string -> @nish.http3ShapeFault
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.QuicDatagramQueue.capacity nish.http3CapFault nish_str_concat nish_str_from_i64
+  escaping: bidi local uni
+  calls: nish.http3CapFault nish_str_concat nish_str_from_i64
   pointer config: size=32 writesThrough=false captured=false
-  pointer quic: size=768 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 room: i64 (const)
-  local +1:9 bidi: i64 (const)
-  local +5:9 caps: string[] (const)
+  local +4:9 caps: string[] (const)
+  callee +5:5 http3CapFault -> @nish.http3CapFault
   callee +6:5 http3CapFault -> @nish.http3CapFault
   callee +7:5 http3CapFault -> @nish.http3CapFault
   callee +8:5 http3CapFault -> @nish.http3CapFault
   callee +9:5 http3CapFault -> @nish.http3CapFault
   callee +10:5 http3CapFault -> @nish.http3CapFault
   callee +11:5 http3CapFault -> @nish.http3CapFault
-  callee +12:5 http3CapFault -> @nish.http3CapFault
+  callee +17:5 http3CapFault -> @nish.http3CapFault
   callee +18:5 http3CapFault -> @nish.http3CapFault
   callee +19:5 http3CapFault -> @nish.http3CapFault
-  callee +20:5 http3CapFault -> @nish.http3CapFault
-  local +22:14 fault: string (const)
-  local +30:9 each: i64 (const)
-  local +35:9 datagrams: boolean (const)
-  callee +35:30 QuicDatagramQueue.capacity -> @nish.QuicDatagramQueue.capacity
+  local +21:14 fault: string (const)
+  local +29:9 each: i64 (const)
+function http3ConnectionFault(config: Http3Config, quic: QuicConnection): string -> @nish.http3ConnectionFault
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.QuicDatagramQueue.capacity nish.http3ShapeFault
+  pointer config: size=32 writesThrough=false captured=false passedTo=nish.http3ShapeFault#0
+  pointer quic: size=768 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 http3ShapeFault -> @nish.http3ShapeFault
+  callee +7:5 QuicDatagramQueue.capacity -> @nish.QuicDatagramQueue.capacity
+function http3ConfigFault(config: Http3Config, quicConfig: QuicServerConfig): string -> @nish.http3ConfigFault [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.http3ShapeFault nish.quicConnConfigFits
+  pointer config: size=32 writesThrough=false captured=false passedTo=nish.http3ShapeFault#0
+  pointer quicConfig: size=128 writesThrough=false captured=false passedTo=nish.quicConnConfigFits#0
+  stackSites=0 stackLocals=0
+  callee +0:8 quicConnConfigFits -> @nish.quicConnConfigFits
+  callee +4:10 http3ShapeFault -> @nish.http3ShapeFault
 function http3Deadline(since: i64, wait: i32): i64 -> @nish.http3Deadline
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.fptosi.sat.i64.f64
@@ -52323,7 +52338,7 @@ function quicWorkerMark(config: QuicServerConfig, cid: u8[]): void -> @nish.quic
   stackSites=0 stackLocals=0
   local -2:9 k: i32 (const)
   callee -2:18 quicWorkerByte -> @nish.quicWorkerByte
-function quicConnConfigFits(config: QuicServerConfig): boolean -> @nish.quicConnConfigFits
+function quicConnConfigFits(config: QuicServerConfig): boolean -> @nish.quicConnConfigFits [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer config: size=128 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -58034,6 +58049,7 @@ import BufferPool from "nish/net/buffer-pool" -> struct BufferPool
 import HttpDate from "nish/net/http1-server" -> struct HttpDate
 import Http3Config from "nish/net/http3" -> struct Http3Config
 import Http3Connection from "nish/net/http3" -> struct Http3Connection
+import http3ConfigFault from "nish/net/http3" -> function @nish.http3ConfigFault
 import H3_NO_ERROR from "nish/net/http3-frame" -> const H3_NO_ERROR
 import h3Count from "nish/net/http3-frame" -> function @nish.h3Count
 import QUIC_CONN_CID_LENGTH from "nish/net/quic" -> const QUIC_CONN_CID_LENGTH
@@ -58840,16 +58856,18 @@ function openHttp3Server(quicConfig: QuicServerConfig, config: Http3Config, fd: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Http3Server.constructor
   escaping: fd size
-  calls: nish.Http3Server.constructor nish.http3ServerSizeFault nish.http3ServerTimeoutFault nish_alloc_struct
-  pointer quicConfig: size=128 writesThrough=true captured=true passedTo=nish.Http3Server.constructor#1
-  pointer config: size=32 writesThrough=true captured=true passedTo=nish.http3ServerTimeoutFault#0 nish.Http3Server.constructor#2
+  calls: nish.Http3Server.constructor nish.http3ConfigFault nish.http3ServerSizeFault nish.http3ServerTimeoutFault nish_alloc_struct
+  pointer quicConfig: size=128 writesThrough=true captured=true passedTo=nish.http3ConfigFault#1 nish.Http3Server.constructor#1
+  pointer config: size=32 writesThrough=true captured=true passedTo=nish.http3ServerTimeoutFault#0 nish.http3ConfigFault#0 nish.Http3Server.constructor#2
   pointer listenerEntropy: size=0 writesThrough=true captured=false passedTo=nish.Http3Server.constructor#5
   stackSites=0 stackLocals=0
   local +0:9 timeouts: string (const)
   callee +0:28 http3ServerTimeoutFault -> @nish.http3ServerTimeoutFault
   local +4:9 fault: string (const)
   callee +4:25 http3ServerSizeFault -> @nish.http3ServerSizeFault
-  callee +8:13 new Http3Server -> @nish.Http3Server.constructor
+  local +8:9 refused: string (const)
+  callee +8:27 http3ConfigFault -> @nish.http3ConfigFault
+  callee +12:13 new Http3Server -> @nish.Http3Server.constructor
 module std/net/quic-listener.ts [package nish]
 import AesKey from "nish/crypto/aes" -> struct AesKey
 import aesGcmSeal from "nish/crypto/aes" -> function @nish.aesGcmSeal
