@@ -8,6 +8,7 @@
 import {
   Camera2D,
   GFX_FRAME,
+  GFX_FRAME_OVERLAY,
   GFX_INSTANCES,
   GFX_INSTANCE_FLOATS,
   GFX_MAX_SPRITES,
@@ -170,10 +171,12 @@ class SpriteBatch
 | `camera: Camera2D` | The camera every sprite is seen through. |
 | `count: i32` | The sprites staged so far. |
 | `dropped: i32` | The sprites dropped: past `GFX_MAX_SPRITES`, or of a texture out of range. |
+| `overlayAt: i32` | The staged sprites before the overlay, or -1 when `overlay` was not called. |
 | `sortByTexture: boolean` | Whether `end` groups the sprites by texture, one draw each; true by default. |
 | `clear(r: f64, g: f64, b: f64): void` | Sets the colour the frame is cleared to before anything is drawn; it stays for later frames until set again. |
 | `draw(s: Sprite): boolean` | Stages a sprite. |
 | `end(): void` | Hands the frame's sprites and its camera to the runner, grouped by texture when `sortByTexture` is set. The batch may be drawn into again and ended again; each `end` replaces what the last one handed over. |
+| `overlay(): void` | Starts the overlay: the sprites staged from here on are drawn on the window after every pass (`nish/gfx/pass`), at full size and unstyled, while those before it are drawn into the scene the passes read. A batch that never calls it draws every sprite into the scene, and a second call changes nothing: the overlay starts at the first. A new batch has no overlay, and neither does a frame whose batch never calls it. |
 | `rect(x: f64, y: f64, width: f64, height: f64, r: f64, g: f64, b: f64, a: f64): boolean` | Stages a filled rectangle: a sprite of `GFX_TEXTURE_WHITE`, its origin its top-left corner. |
 
 ### TextureAtlas
@@ -205,9 +208,18 @@ class TextureAtlas
 
 The frame's settings the runner reads: slots 0 to 3 the clear colour's red,
 green, blue and alpha, 0 to 1; slots 4 and 5 the width and height of the
-framebuffer `nish/gfx/framebuffer` presented this frame, 0 for none; and
-slots 8 to 13 the last ended batch's camera: its x, y, zoom, rotation,
-view width and view height.
+framebuffer `nish/gfx/framebuffer` presented this frame, 0 for none; slot
+6 one more than the first run of the overlay, the sprites drawn on the
+window after every pass, 0 for none; and slots 8 to 13 the last ended
+batch's camera: its x, y, zoom, rotation, view width and view height.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`GFX_FRAME_OVERLAY: i32`
+
+The slot of `GFX_FRAME` that holds one more than the overlay's first run, 0 for no overlay.
 
 </scalar-card>
 

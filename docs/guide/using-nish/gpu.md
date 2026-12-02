@@ -209,6 +209,10 @@ Windowed, the surface may have no texture for a frame, while the window is
 being resized or is minimised. That frame's pass is not `ready()`, its draws do
 nothing, and the frame is skipped rather than failing.
 
+A game on `runApp` need not open its own frames to draw WGSL: `nish/gfx/pass`
+draws its shaders into the scene and after it, with every pipeline made
+before the first frame ([Your own shaders](gfx-games.md#your-own-shaders)).
+
 ## Compute
 
 A compute shader runs over storage buffers with no frame and no surface.

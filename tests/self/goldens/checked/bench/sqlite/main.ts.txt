@@ -694,6 +694,21 @@ function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32 -> @nishsqlite
   sharedWrite: foreign
   pointer buf: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function nishsqlite_lend_code(): i32 -> @nishsqlite_lend_code
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function sqliteLend(h: i32): u8[] | null -> @nish.sqliteLend
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+  callee +0:45 sqliteLend -> @nish.sqliteLend
+function sqliteGiveBack(window: u8[]): i32 -> @nish.sqliteGiveBack
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer window: size=0 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee +0:47 sqliteGiveBack -> @nish.sqliteGiveBack
 function sqliteNegated(n: i32): i32 -> @nish.sqliteNegated
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

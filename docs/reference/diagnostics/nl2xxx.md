@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 833 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 834 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16024,4 +16024,12 @@ The message of an error contains:
 
 ```log
 ` is an error type, and an error is built by `new`, by `new Error(message)` or by a `Failure` factory, never by an object literal or spread: under Node a literal is a plain object, not an `Error`, and has no stack
+```
+
+## NL2842
+
+The message of an error contains:
+
+```log
+… is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record`
 ```

@@ -1,0 +1,18 @@
+PASS  fill
+PASS  beginRead
+PASS  before the first step: MISUSE
+PASS  table: 200 rows
+PASS  table: every row lends the bytes record copies
+PASS  index: 200 entries
+PASS  index: every entry lends the bytes record copies
+PASS  seekRowid 7
+PASS  inside the call
+PASS    every other call answers MISUSE
+PASS  after it the cursor reads again
+PASS  close
+PASS  on a closed cursor: MISUSE
+PASS  ix close
+PASS  the database answers after the call
+PASS  endRead
+PASS  db close
+std_sqlite_with_record: 17 passed, 0 failed, 0 skipped

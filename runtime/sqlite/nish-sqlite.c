@@ -253,6 +253,18 @@ typedef struct nishsqlite_conn {
  * that may step while the connection's cursors stay open. */
 #define NISH_SQLITE_PLAIN 1
 
+/* The thread's lent record (`nishsqlite_cursor_lend`): the header of the one
+ * view a `withRecord` call reads, and the table lengths the lend hid. While
+ * `nishsqlite_lending` is set the thread's three tables read as empty, so
+ * every handle lookup answers NULL and every call that names a handle answers
+ * SQLITE_MISUSE, with no check on any call's path; `nishsqlite_open` checks
+ * the flag, the one entry point that names no handle. */
+static NISH_TLS nish_array nishsqlite_window;
+static NISH_TLS int32_t nishsqlite_lending;
+static NISH_TLS int32_t nishsqlite_lend_rc;
+static NISH_TLS int32_t nishsqlite_hidden[3];
+static NISH_TLS sqlite3_mutex *nishsqlite_lend_mx;
+
 /* What the last failed `nishsqlite_open` said, kept because the connection it
  * came from is closed before the open answers. */
 static NISH_TLS char nishsqlite_open_message[256];
@@ -386,7 +398,7 @@ static int nishsqlite_authorize(void *user, int action, const char *a, const cha
  * anything else is SQLITE_MISUSE, where SQLite leaves it undefined. */
 int32_t nishsqlite_open(const char *path, int32_t flags) {
   int32_t mode = flags & 7;
-  if ((flags & ~NISH_SQLITE_OPEN_FLAGS) != 0 || (mode != 1 && mode != 2 && mode != 6)) {
+  if (nishsqlite_lending || (flags & ~NISH_SQLITE_OPEN_FLAGS) != 0 || (mode != 1 && mode != 2 && mode != 6)) {
     strcpy(nishsqlite_open_message, sqlite3_errstr(SQLITE_MISUSE));
     return -SQLITE_MISUSE;
   }
@@ -1775,4 +1787,67 @@ static int32_t unlocked_cursor_record(nishsqlite_cursor *cur, uint8_t *buf, uint
 
 int32_t nishsqlite_cursor_record(int32_t h, uint8_t *buf, uint64_t n) {
   NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_record(cur, buf, n));
+}
+
+/* withRecord: lends the current row's record in place, SQLite's record format
+ * whole as `nishsqlite_cursor_record` copies it, as the thread's one window
+ * (`nishsqlite_window`): the bytes on the cursor's page, or the cursor's own
+ * copy (`record_of`) for a record that is not all on its page. The lend holds
+ * the connection's mutex and hides the thread's handle tables until
+ * `nishsqlite_cursor_give_back`, so nothing on the thread can move the
+ * cursor, end its read or free its page while the window points into it:
+ * every call that names a handle answers SQLITE_MISUSE, a second lend
+ * among them. NULL on a refusal, its code for `nishsqlite_lend_code`:
+ * SQLITE_MISUSE with no row, for a closed cursor or inside a lend,
+ * SQLITE_ABORT when the row has moved, SQLITE_CORRUPT for a record longer
+ * than SQLite allows, or what reading an overflow record answered. */
+static int unlocked_cursor_lend(nishsqlite_cursor *cur) {
+  if (cur == NULL || !cur->has_row) return SQLITE_MISUSE;
+  if (sqlite3BtreeCursorHasMoved(cur->bt)) return SQLITE_ABORT;
+  u32 sz = 0;
+  const void *p = NULL;
+  int rc = record_of(cur, &sz, &p);
+  if (rc != SQLITE_OK) return rc;
+  nishsqlite_window.len = sz;
+  nishsqlite_window.cap = sz;
+  nishsqlite_window.data = (char *)p;
+  return SQLITE_OK;
+}
+
+nish_array *nishsqlite_cursor_lend(int32_t h) {
+  nishsqlite_cursor *cur = cursor_of(h);
+  sqlite3_mutex *mx = cur ? cur->mutex : NULL;
+  sqlite3_mutex_enter(mx);
+  int rc = unlocked_cursor_lend(cur);
+  if (rc != SQLITE_OK) {
+    sqlite3_mutex_leave(mx);
+    nishsqlite_lend_rc = rc;
+    return NULL;
+  }
+  nishsqlite_lending = 1;
+  nishsqlite_lend_mx = mx;
+  nishsqlite_hidden[0] = nishsqlite_dbs.len;
+  nishsqlite_hidden[1] = nishsqlite_stmts.len;
+  nishsqlite_hidden[2] = nishsqlite_cursors.len;
+  nishsqlite_dbs.len = nishsqlite_stmts.len = nishsqlite_cursors.len = 0;
+  return &nishsqlite_window;
+}
+
+/* The code the thread's last refused lend answered. */
+int32_t nishsqlite_lend_code(void) { return nishsqlite_lend_rc; }
+
+/* Ends the lend: empties the window, so a view the program kept reads as
+ * empty, shows the tables again and leaves the mutex. SQLITE_MISUSE for a
+ * window that is not the thread's lent one. */
+int32_t nishsqlite_cursor_give_back(nish_array *window) {
+  if (!nishsqlite_lending || window != &nishsqlite_window) return SQLITE_MISUSE;
+  nishsqlite_window.len = 0;
+  nishsqlite_window.cap = 0;
+  nishsqlite_window.data = NULL;
+  nishsqlite_dbs.len = nishsqlite_hidden[0];
+  nishsqlite_stmts.len = nishsqlite_hidden[1];
+  nishsqlite_cursors.len = nishsqlite_hidden[2];
+  nishsqlite_lending = 0;
+  sqlite3_mutex_leave(nishsqlite_lend_mx);
+  return SQLITE_OK;
 }

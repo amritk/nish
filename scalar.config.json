@@ -1589,6 +1589,21 @@
                               ]
                             }
                           },
+                          "/pass": {
+                            "type": "page",
+                            "title": "pass",
+                            "filepath": "docs/reference/gfx/pass.md",
+                            "head": {
+                              "title": "pass · Nish",
+                              "meta": [{ "property": "og:title", "content": "pass" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/pass"
+                                }
+                              ]
+                            }
+                          },
                           "/scale": {
                             "type": "page",
                             "title": "scale",

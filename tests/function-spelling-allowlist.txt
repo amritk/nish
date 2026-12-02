@@ -40,6 +40,10 @@ tests/parser/names-bindings.ts  # exercises the parser's function-declaration bi
 tests/parser/recovery.ts  # syntax-recovery fixture; its declarations are what recovers
 tests/link/window_contract_free_function/main.ts  # a `function`-declared window forwarder is the subject
 tests/link/window_contract_host_forward/main.ts  # a `function`-declared window forwarder is the subject
+tests/link/reject_with_record_forward/main.ts  # a named `function` reader of withRecord is the subject; NL2842 judges a top-level FunctionDecl by its body
+tests/link/reject_with_record_routes/main.ts  # a named `function` reader of withRecord is the subject; NL2842 judges a top-level FunctionDecl by its body
+tests/link/reject_with_record_routes/readers.ts  # an imported named `function` reader of withRecord is the subject
+tests/link/reject_with_record_view/main.ts  # a named `function` reader of withRecord is the subject; NL2842 judges a top-level FunctionDecl by its body
 
 # The codemod cannot parse these (each names a function after a keyword:
 # `catch`, or a word TypeScript reads as an operator), or misreads them.
