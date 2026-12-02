@@ -63,6 +63,7 @@ import {
   NishGfxTexture,
   NishGfxView,
   NishGfxWindow,
+  nishgfx_adapter_name,
   nishgfx_adapter_release,
   nishgfx_adapter_request,
   nishgfx_bind_group_buffer,
@@ -147,6 +148,12 @@ import {
 ```
 
 <scalar-grid cols="2">
+
+<scalar-card title="nishgfx_​adapter_​name" icon="phosphor/regular/function" href="#nishgfx_adapter_name">
+
+Copy the adapter's name, the device name wgpu reports (its description when the device name is empty), into out as NUL-terminated UTF-8.
+
+</scalar-card>
 
 <scalar-card title="nishgfx_​adapter_​release" icon="phosphor/regular/function" href="#nishgfx_adapter_release">
 
@@ -745,6 +752,47 @@ An SDL3 window, with the ring its input and window events queue in.
 </scalar-grid>
 
 ## Functions
+
+<a id="nishgfx_adapter_name" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_adapter_name
+
+Copy the adapter's name, the device name wgpu reports (its description when
+the device name is empty), into out as NUL-terminated UTF-8. A name longer
+than cap - 1 bytes is cut to cap - 1.
+
+```ts
+const nishgfx_adapter_name: (
+  adapter: NishGfxAdapter,
+  out: u8[],
+  cap: u64,
+) => i32
+```
+
+<scalar-field name="adapter" type="NishGfxAdapter" required>
+
+the adapter to name
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+the buffer the name is copied into
+
+</scalar-field>
+
+<scalar-field name="cap" type="u64" required>
+
+the bytes out holds
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the name's bytes copied, not counting the NUL; -1 (out untouched)
+when adapter or out is null, cap is 0, or wgpu answers no information
+
+</scalar-field>
 
 <a id="nishgfx_adapter_release" style="scroll-margin-top: 65px"></a>
 

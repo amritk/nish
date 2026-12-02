@@ -1649,3 +1649,26 @@ int32_t nishgfx_buffer_read_f32(NishGfxDevice *dev, NishGfxBuffer *b, uint64_t o
   uint64_t cap_bytes = (uint64_t)cap > UINT64_MAX / 4 ? UINT64_MAX : (uint64_t)cap * 4;
   return buffer_read(dev, b, offset, dst, cap_bytes, count * 4);
 }
+
+/* ---- adapter name ------------------------------------------------------ */
+
+static size_t view_length(WGPUStringView v) {
+  if (v.data == NULL) return 0;
+  return v.length == WGPU_STRLEN ? strlen(v.data) : v.length;
+}
+
+int32_t nishgfx_adapter_name(NishGfxAdapter *a, void *out, size_t cap) {
+  if (a == NULL || out == NULL || cap == 0) return -1;
+  WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
+  if (wgpuAdapterGetInfo(a->adapter, &info) != WGPUStatus_Success) return -1;
+  WGPUStringView name = info.device;
+  if (view_length(name) == 0) name = info.description;
+  size_t len = view_length(name);
+  /* At most cap - 1 bytes and the NUL, so the copy ends inside out. */
+  if (len > cap - 1) len = cap - 1;
+  if (len > INT32_MAX) len = INT32_MAX;
+  if (len > 0) memcpy(out, name.data, len);
+  ((char *)out)[len] = '\0';
+  wgpuAdapterInfoFreeMembers(info);
+  return (int32_t)len;
+}

@@ -731,6 +731,67 @@ Open questions:
 - `nish:` builtin modules have no twin lookup; their source is the
   compiler's.
 
+## 11. The demo harness (S12)
+
+Every demo under `examples/gfx/` runs on `examples/gfx/demos/harness.ts`,
+which owns the flags, the frame timing and the one line `--bench` prints, and
+`examples/gfx/demos/hud.ts`, the overlay F1 shows. `examples/gfx/demos/sprites.ts`,
+the sprites game's native entry, is the first on it; `examples/gfx/sprites.ts`
+stays the page module, because a wasm32 build has no argv or stdout for the
+harness.
+
+- **Default.** Borderless fullscreen at the display's size, vsync off. The
+  present mode the surface gave is reported, never assumed: `framePresentMode`
+  reads it back after configure.
+- **Flags.** `--bench SECONDS`, `--vsync`, `--windowed`, `--offscreen`,
+  `--size WxH`, `--time T`, `--frames N`, `--hud`
+  ([the guide's table](guide/using-nish/gfx-games.md#measuring-a-demo)).
+- **The ring.** The last 4,096 frame times and each frame's `frameCpuMs`, in
+  module storage allocated before the first frame: a hook reaches no object
+  made outside it. The first two draws are left out: the first has no frame
+  before it, and the second times the first frame, which holds the
+  pipelines' and the textures' first use. A run of N frames has N - 2. The times are `frameTimeMs`, which `runFrame`
+  (and the page's loop on `wasm32`, where `monotonicNanos` is refused) sets
+  from the loop's own clock: 0 on the first frame, and unclamped, so a stall
+  past the steps' 250 ms limit reads as itself.
+- **The line.** One JSON object of 15 fields: `demo`, `adapter`,
+  `presentMode`, `width`, `height`, `displayHz`, `frames`, `fpsMedian`,
+  `fpsLow1`, `frameP99Ms`, `cpuMsMedian`, `gpuMsMedian`, `scale`,
+  `allocsPerFrame`, `drawArenaBytes`. `fpsLow1` is 1000 over the mean of the slowest 1% (at
+  least one frame), `frameP99Ms` the 99th percentile by nearest rank.
+  `gpuMsMedian` is `null`: no timestamp query is read back.
+  `allocsPerFrame` is the arena bytes a frame leaves behind: the growth of
+  `Arena.mark` at `demoFrame` from the second draw to the last, over the
+  draws between, the figure `bench/gfx-sprites` pins as its arena per
+  frame. It is 0, and `tests/gfx/checks/harness.js` checks that it is.
+  `drawArenaBytes` is the arena bytes a timed draw holds while it runs:
+  the mark at `demoFrameEnd`, which a demo calls last in `draw`, less the
+  mark at `demoFrame`, read before the draw's scope frees them. It is 536
+  for `sprites.ts` with the HUD shown, the ceiling the same file pins.
+- **Bad flags.** A missing value and one out of range (a flag, an empty
+  string or NaN in its place reads as not a number, and an infinity is past
+  every range; `--bench`
+  or `--time` outside 0 to 86400 seconds, `--frames` not a whole 0 to
+  2147483647, a `--size` side not a whole 1 to 16384) answer a line on stderr from
+  `demoArgs`, and the demo exits 2 before it opens the GPU.
+- **Ending a run.** `--bench` ends a run with `stopApp`, which `runApp`'s loop
+  reads after the turn's present. The wasm32 twin's `stopApp` does nothing:
+  the browser's loop is the page's, so `--bench` ends a run only natively.
+- **What the shim adds.** `nishgfx_adapter_name` copies the adapter's device
+  name (its description when the name is empty) into a caller's buffer, at
+  most `cap - 1` bytes and a NUL, and answers -1 with nothing written for a
+  null adapter, a null buffer or a cap of 0. `std/gfx` reads it once into
+  module storage, so `adapterName(out)` copies at most `out.length` bytes
+  from Nish. `frameScale`, `framePresentMode` and `frameRefreshHz` read what
+  the loop already held; the wasm32 twin answers 1, 0 and 0, and
+  `adapterName` 0. `frameTimeMs` is the one getter both targets answer from
+  the loop.
+- **The checks.** `tests/gfx/checks/harness.js`: the statistics over
+  synthetic times (`tests/gfx/harness-stats.ts`), the shim's bounds in C
+  (`tests/gfx/harness-adapter.c`), the bench line field by field from an
+  offscreen run of 600 frames with the HUD shown, `--size`, and
+  `--bench 1` with no frame limit, which only `stopApp` ends.
+
 ## Stages
 
 | Stage | What |
@@ -746,3 +807,4 @@ Open questions:
 | S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites`, `bench/gfx-idle` and their budgets. |
 | S10 | Windows, on WP79. |
 | S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts` natively and `examples/gfx/compute-page.ts` on a page, both running `examples/gfx/saxpy.ts`. |
+| S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
