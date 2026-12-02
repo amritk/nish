@@ -1150,17 +1150,17 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
  * answers at once when it is the current one; anything else descends from the
  * root, one page fetch per level below it. A walk down the rowids (newest
  * first) seeks the row before each time, so here that case steps back within
- * the leaf instead, and falls back to the full seek when the row before is
- * not `rowid` (a gap, or the first row). It reads the cursor's state and key,
- * and writes nothing SQLite owns. */
+ * the leaf instead, and falls back to the full seek whenever the step does not
+ * land on `rowid` (a gap, the first row, or an error, which the seek then
+ * answers). It reads the cursor's state and key, and writes nothing SQLite
+ * owns. */
 static int32_t unlocked_cursor_seek_rowid(nishsqlite_cursor *cur, int64_t rowid) {
   if (cur == NULL || cur->is_index) return -SQLITE_MISUSE;
   BtCursor *bt = cur->bt;
-  if (cur->has_row && rowid < INT64_MAX && bt->eState == CURSOR_VALID &&
+  if (rowid < INT64_MAX && bt->eState == CURSOR_VALID &&
       (bt->curFlags & BTCF_ValidNKey) != 0 && bt->info.nKey == rowid + 1) {
     int rc = sqlite3BtreePrevious(bt, 0);
     if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(bt) == rowid) return moved(cur, rc, 1);
-    if (rc != SQLITE_OK && rc != SQLITE_DONE) return moved(cur, rc, 0);
   }
   int res = -1;
   int rc = sqlite3BtreeTableMoveto(bt, rowid, 0, &res);
