@@ -1,0 +1,9 @@
+5
+b ok
+LOAD m <- boom
+LOAD m <- gone
+ok
+5
+LOAD m <- boom
+LOAD m <- gone
+RAW

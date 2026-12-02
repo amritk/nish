@@ -46,6 +46,7 @@
 
 import { Operands, splice, Walk } from "./emit-ts-edits"
 import { FLAG_EXPORTED, Node, NodeKind } from "./nodes"
+import { EnumInfo } from "./program"
 import { addJsonQuoted, StringBuilder } from "./strings"
 
 /** The control row's rewrite of `node`, or `null` to leave it to the next row. */
@@ -183,10 +184,25 @@ const callsOrReturn = (walk: Walk, node: Node): boolean => {
   return false
 }
 
+/**
+ * The enum `decl` declares, found by its declaration rather than its name: a
+ * second module's `enum Kind` is keyed `Kind.2` (`TypeTable.declaredEnumOf`),
+ * and the name found the first, as `std/failure.ts`'s `FailureCode` beside a
+ * module's own did (`tests/cases/failure_core_own_code`).
+ */
+const enumDeclaredBy = (walk: Walk, decl: Node): EnumInfo | null => {
+  for (const info of walk.program.enumList) {
+    if (info.decl === decl) {
+      return info
+    }
+  }
+  return null
+}
+
 /** `const E = { … } as const;` and the type of the same name, for an `enum` this module declares. */
 const enumText = (walk: Walk, node: Node): string | null => {
   const name = node.children[0]
-  const info = walk.program.ownEnum(name.text)
+  const info = enumDeclaredBy(walk, node)
   if (info === null) {
     return null
   }

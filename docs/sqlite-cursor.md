@@ -178,7 +178,7 @@ class RowRecord {                     // a record `record` copied, decoded
 
 A cursor reads one snapshot, so it lives inside a read transaction:
 
-- `db.beginRead()` runs `BEGIN` and then a read of `sqlite_schema`, so the main
+- `db.beginRead()` runs `BEGIN` and then `PRAGMA main.schema_version`, so the main
   database's read transaction is current (`sqlite3_txn_state(db, "main")` is
   `SQLITE_TXN_READ`) and the snapshot and schema it reads are fixed.
 - `db.openCursor` answers `MISUSE` unless the main database is in a read
@@ -301,7 +301,7 @@ committed change of as many DDL statements reaches the same cookie. This is
 SQLite's own test of whether a prepared statement still matches the schema.
 `nishsqlite_close` releases the kept references under the connection's mutex.
 
-`beginRead` and `endRead` prepare their `BEGIN`, schema read and `COMMIT`
+`beginRead` and `endRead` prepare their `BEGIN`, `PRAGMA schema_version` and `COMMIT`
 once per connection (`SQLITE_PREPARE_PERSISTENT`) and reset them after each
 run. On `bench/sqlite`'s database, one read transaction per call, that took a
 point lookup from 72.0 to 6.2 µs and a feed read from 84.5 to 16.1 µs; the same
@@ -431,7 +431,8 @@ sets before an unpack; and the cursor's seek `UnpackedRecord`, zeroed at open
 and given `pKeyInfo` and `aMem` then, and `nField`, `default_rc`, `errCode` and
 `eqSeen` before each seek or count, as the VDBE's `OP_SeekGE` fills its own.
 It writes no member of `BtCursor`, `Btree`, `BtShared`, `Mem` (only through
-`sqlite3VdbeMem*`) or `sqlite3`.
+`sqlite3VdbeMem*`) or `sqlite3`. Of `BtCursor` it reads `eState`, `curFlags`
+and `info.nKey`, for `seekRowid`'s step back.
 
 The seek follows `OP_SeekGE`/`OP_SeekGT`/`OP_SeekLE`/`OP_SeekLT`:
 `sqlite3BtreeIndexMoveto` with `default_rc` +1 for GE and LT and -1 for GT and
@@ -445,6 +446,93 @@ it) is compared with the one-value key: equal counts it, after it moves `k` on
 in index order and compares again, and past the last `k` the walk ends. A
 NULL sorts before every number and a TEXT or BLOB after, so neither is
 counted, and a REAL compares with `k` by value; `col = k` counts the same.
+
+## What a read fetches
+
+Every page a B-tree call reads is one `sqlite3PagerGet`, and one
+`sqlite3PcacheFetch` under it, a hit or a miss. A cursor keeps its table's
+root page, so a seek from elsewhere fetches one page per level below the root
+and a step within a leaf fetches none. Beyond that:
+
+- `beginRead`'s `PRAGMA main.schema_version` takes the read lock, which
+  fetches page 1, and reads the cookie from it. It replaced a
+  `SELECT 1 FROM main.sqlite_schema LIMIT 1`, whose cursor fetched page 1 a
+  second time. The schema needs no check here: an open checks the cookie under
+  the transaction (see "The schema check").
+- `seekRowid(r)` from the row `r + 1` steps back with `sqlite3BtreePrevious`,
+  the mirror of `sqlite3BtreeTableMoveto`'s own step on from `r - 1`: a walk
+  down the rowids fetches a page only at a leaf's edge. When the row before is
+  not `r` (a gap) or there is none (the first row), it seeks from the root as
+  before.
+
+The step back can cost more than the plain descent it replaces. At a gap
+where `r + 1` is the first cell of its leaf, `sqlite3BtreePrevious` fetches
+the previous leaf (and the interior page above it) to find the row before
+`r` is not there. The fallback seek then starts from that row, `r - 1`, so
+`sqlite3BtreeTableMoveto`'s own step on from `r - 1` fetches the leaf of
+`r + 1` again before it descends. A seek to such a gap fetches two pages more
+than a descent from elsewhere; `feed-fetches.c` pins exactly that (exit 20).
+Where `r + 1` begins a subtree rather than a leaf, each step crosses the
+levels above it too: on a three-level table the scratch run measured four
+pages more, and the bound is 2 × (levels − 1). Such a seek answers 0 either
+way. A step back that lands below `r` already proves `r` absent, so answering
+0 there without the fallback seek would remove the cost; it is not made here.
+
+The counts below are those of the page cache path, which `:memory:` and a
+file database take unless a caller sets `PRAGMA mmap_size` (the adapter sets
+none). A file read through mmap fetches its pages above page 1 with
+`getPageMMap`, which bumps neither count, so there they read lower.
+
+A feed read (20 index entries newest first, 20 posts down the rowids, 20
+authors, one like count) on the contest seed, each suspect measured on its
+own under `sqlite3_db_status` (`CACHE_HIT + CACHE_MISS`). "previous" moves to
+the next post with `previous()`; "seek-only" with `seekRowid`, as
+`bench/sqlite`'s `walkFeed` does. A 0 is a measured zero:
+
+| Cursor op | Before, previous | Before, seek-only | After, previous | After, seek-only |
+| --- | ---: | ---: | ---: | ---: |
+| `beginRead` | 2 | 2 | 1 | 1 |
+| `reopenCursor`, 4 per pass | 0 | 0 | 0 | 0 |
+| index `first` (3 levels) | 3 | 3 | 3 | 3 |
+| index `next` × 19, index `rowid` × 20 | 0 | 0 | 0 | 0 |
+| `countRange`: its index seek | 3 | 3 | 3 | 3 |
+| `countRange`: its walk | 0 | 0 | 0 | 0 |
+| posts: first `seekRowid` | 3 | 3 | 3 | 3 |
+| posts: 19 moves on | 1 (`previous`) | 38 | 1 (`previous`) | 1 |
+| authors: 20 `seekRowid`s | 41 | 41 | 41 | 41 |
+| moved and restore checks | 0 | 0 | 0 | 0 |
+| record, `columnI64`, `columnInto`, `readRow` | 0 | 0 | 0 | 0 |
+| `endRead` | 0 | 0 | 0 | 0 |
+| **Total** | **53** | **90** | **52** | **52** |
+
+On `bench/sqlite`'s database the index has four levels, so `first` costs 4
+and the totals are 54 and 91 before, 53 after. Why each kept source is
+inherent:
+
+- **`beginRead`, 1:** the read lock fetches page 1 and the cookie is read from
+  it; no read can take the lock without it.
+- **`reopenCursor`, 0:** a close and an open. The open's shape check is keyed
+  on the cookie, which page 1 already gave, and opening fetches no page until
+  the first move.
+- **Index `first`, one per level:** a descent from a fresh cursor fetches the
+  root and every level below it. `next` and `rowid` then stay in the leaf.
+- **`countRange`, one per level:** all of it is the seek to `k`; the walk over
+  the like entries stays in the leaf it lands in.
+- **Posts, 3 + 1:** the first post is a fresh descent, root and two levels;
+  the 19 after it step back within leaves and cross one leaf edge.
+- **Authors, 41:** 20 unrelated rowids. The first descent is 3; each of the
+  19 after it restarts at the held root and fetches an interior page and a
+  leaf, 2. Saving them would mean keeping positions beyond one cursor's own,
+  or writing SQLite's cursor, which the adapter does not do.
+- **Moved and restore checks, 0:** `sqlite3BtreeCursorHasMoved` reads the
+  cursor's state only, and the adapter never calls `sqlite3BtreeCursorRestore`:
+  with no write in the read transaction, no cursor is left needing a reseek.
+- **Column and record reads, 0:** they read the cell on the page the cursor
+  holds. A record that overflows would fetch its overflow pages; the feed's do
+  not.
+
+`tests/link/std_sqlite_cursor_feed/feed-fetches.c` counts `beginRead`, the
+walk down the rowids and the leaf-edge gap with `sqlite3_db_status`.
 
 ## The build decision
 
@@ -523,8 +611,10 @@ If a rowid is missing, so the target is a gap, the `Next` it took is wasted
 and it then does the full search from the root. `BTCF_ValidNKey` is set only
 by a seek that hits its key exactly on a leaf or by reading the cell's info,
 so a seek that misses leaves it clear and the next seek is a full descent
-too. There is no fast path for the
-cached key minus one, so a descending seek always searches from the root.
+too. A seek to the cached key minus one steps back with
+`sqlite3BtreePrevious` and returns if the row it lands on has that key (the
+adapter's own step, "What a read fetches"); a gap there wastes the step and
+then searches from the root, as an ascending one does.
 
 `bench/sqlite/run.mjs` (the `walk-*` workloads, `bench/README.md`) times all
 six forms on the dense rowids of `posts`. Each walk reads the same rows and
@@ -532,9 +622,10 @@ prints the same checksum. A walk of 20 rows includes its one opening seek; a
 walk of 5000 rows (`-wide`) spreads that seek out. The table gives the median
 ns per row over 12 rounds, for the build and its byte-identical copy, then
 the `--threads` build (SQLite `THREADSAFE=2`, where each cursor call takes
-the connection mutex). It was measured with `node bench/sqlite/run.mjs` on a
-4-core cloud container, with the bench code of the squash commit that added
-this section to `main`:
+the connection mutex). Both tables were measured with
+`node bench/sqlite/run.mjs` on a 4-core cloud container, with the bench code
+of the squash commit that added this section to `main`. The first ran before
+the adapter's step back for a descending seek was merged in:
 
 | Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -545,32 +636,51 @@ this section to `main`:
 | seek, ascending | 130.1 | 123.5 | 140.3 | 64.2 | 64.7 | 66.8 |
 | seek, descending | 264.4 | 256.2 | 261.6 | 176.8 | 176.1 | 179.9 |
 
-What the table shows:
+The second ran with the step back in (`--only` the twelve `walk-*`
+workloads):
 
-- **A descending seek costs about 2.8 times a step** at 5000 rows (176.8
-  against 63.0) and about twice at 20 rows. This is the missing fast path.
-  To read backwards, use `previous` or `previousRowid`.
-- **`nextRowid` is faster than `next` + `rowid` in the default build:** 10%
-  at 20 rows (134.5 against 149.9, with the copies 134.0 against 151.7) and
-  6% at 5000 rows (63.0 against 67.2, copies 62.6 against 67.7). Both are
-  outside their noise bands (build against copy: 0.4% and 0.6% for
-  `nextRowid`, 1.2% and 0.7% for `next` + `rowid`). In
-  the `--threads` build the difference is 3% at 20 rows and 0.4% at 5000,
-  both inside the rows' per-row IQRs (7.7 to 22.9 ns at 20, 6.7 to 8.0 at
-  5000), so no gain is claimed there.
-- **`previousRowid` shows no gain over `previous` + `rowid`.** At 20 rows
-  the copies cross (143.9 and 127.0 against 132.6 and 141.3). At 5000 rows
-  it measured 4 to 5% slower (63.4 and 64.4 against 61.1 and 61.4).
-- **An ascending seek and `nextRowid` cost the same within this run's
+| Walk | 20 rows | 20, copy | 20, threads | 5000 rows | 5000, copy | 5000, threads |
+| --- | --- | --- | --- | --- | --- | --- |
+| `next` + `rowid` | 129.7 | 134.3 | 143.5 | 65.6 | 64.6 | 66.3 |
+| `nextRowid` | 143.7 | 132.0 | 131.9 | 63.0 | 63.5 | 65.3 |
+| `previous` + `rowid` | 131.3 | 129.9 | 130.7 | 63.1 | 64.7 | 67.9 |
+| `previousRowid` | 127.5 | 130.9 | 125.9 | 61.9 | 62.9 | 64.9 |
+| seek, ascending | 137.1 | 133.4 | 127.3 | 68.7 | 64.3 | 65.2 |
+| seek, descending | 132.6 | 131.7 | 138.0 | 64.0 | 61.2 | 65.7 |
+
+What the tables show:
+
+- **A descending seek cost about 2.8 times a step without the step back**
+  at 5000 rows (176.8 against 63.0) and about twice at 20 rows. With it, it
+  costs what a step does: 64.0 and 61.2 against `previousRowid`'s 61.9 and
+  62.9 at 5000 rows, 132.6 and 131.7 against 127.5 and 130.9 at 20.
+- **`nextRowid` is faster than `next` + `rowid` at 5000 rows in the default
+  build:** 6% in the first run (63.0 against 67.2, copies 62.6 against
+  67.7) and 4% in the second (63.0 against 65.6, copies 63.5 against 64.6),
+  outside the noise bands (build against copy: 0.6% and 0.8% for
+  `nextRowid`, 0.7% and 1.5% for `next` + `rowid`). At 20 rows the first run
+  measured 10% (134.5 against 149.9, copies 134.0 against 151.7); the second
+  did not reproduce it (143.7 and 132.0 against 129.7 and 134.3), nor did a
+  rerun of those two walks (133.6 and 131.9 against 131.6 and 132.9), so no
+  gain is claimed at 20 rows. In the `--threads` build the difference is
+  inside the rows' per-row IQRs in both runs, so no gain is claimed there.
+- **`previousRowid` shows no gain over `previous` + `rowid`.** In the first
+  run the copies cross at 20 rows (143.9 and 127.0 against 132.6 and 141.3)
+  and it measured 4 to 5% slower at 5000 (63.4 and 64.4 against 61.1 and
+  61.4); in the second it measured 2% faster at 5000 (61.9 and 62.9 against
+  63.1 and 64.7), inside the second's noise band for `previous` (2.5%).
+- **An ascending seek and `nextRowid` cost the same within each run's
   spread:** 130.1 and 123.5 against 134.5 and 134.0 at 20 rows, 64.2 and
-  64.7 against 63.0 and 62.6 at 5000.
+  64.7 against 63.0 and 62.6 at 5000, in the first run.
 
 The rule: read forward, either with `nextRowid` or with ascending
 `seekRowid`. They cost the same where the rowids are dense. Where the rowids
 have gaps, each missing rowid costs the ascending seek a wasted step and a
 full search (read from the code; the bench has no gaps), so walk with
-`nextRowid`. Read backwards with `previous` or
-`previousRowid`, never by seeking each rowid downwards.
+`nextRowid`. Read backwards the same way: `previousRowid` and a descending
+`seekRowid` cost the same where the rowids are dense, and each missing rowid
+costs the descending seek a wasted step back and a full search, so where the
+rowids have gaps walk with `previous` or `previousRowid`.
 
 ## Out of scope
 

@@ -1446,6 +1446,69 @@ const typedBuffers = () =>
     why: "the program passes an f32[], i32[], u16[] or u32[] buffer to a declared C function, which the reference refuses because it lends only u8[]",
   }))
 
+/** The changelog words of WP67 S1: the Error base, the error-type rule, `Failure` and `r.context`. */
+const FAILURE_CORE = "the Error base, the error-type rule and the Failure core"
+const failureCore = () =>
+  [
+    "tests/cases/error_base_cause_string.ts",
+    "tests/cases/error_base_emit_ts.ts",
+    "tests/cases/error_base_implements.ts",
+    "tests/cases/error_base_new.ts",
+    "tests/cases/error_base_new_cause.ts",
+    "tests/cases/error_base_widen.ts",
+    "tests/cases/failure_core_from_class.ts",
+    "tests/cases/failure_core_from_enum.ts",
+    "tests/cases/failure_core_from_failure.ts",
+    "tests/cases/failure_core_from_string.ts",
+    "tests/cases/failure_core_generic.ts",
+    "tests/cases/failure_core_generic_from.ts",
+    "tests/cases/failure_core_generic_wrap.ts",
+    "tests/cases/failure_core_internal.ts",
+    "tests/cases/failure_core_location.ts",
+    "tests/cases/failure_core_own_code.ts",
+    "tests/cases/failure_core_public.ts",
+    "tests/cases/failure_core_wrap.ts",
+    "tests/cases/res_context_class.ts",
+    "tests/cases/res_context_code.ts",
+    "tests/cases/res_context_enum.ts",
+    "tests/cases/res_context_failure.ts",
+    "tests/cases/res_context_generic_void.ts",
+    "tests/cases/res_context_ok.ts",
+    "tests/cases/res_context_string.ts",
+    "docs/cookbook/err-error-base.ts",
+    "docs/cookbook/err-failure-context.ts",
+    "tests/link/error_cross_module/main.ts",
+    "bench/std-failure.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_CORE,
+    why: "the program names the Error base, `new Error`, `Failure` or `r.context`, which are new in this release, so the reference refuses it",
+  }))
+
+/**
+ * The compiler modules WP67 S1 adds as corpus programs, whose IR the callee
+ * exit facts (#2560) move as they move every other `src/` program's.
+ */
+const failureCoreExitFacts = () =>
+  Object.entries({
+    "src/emit-ts-failure.ts": [
+      "bounds.ll",
+      "emit-ts-control.ll",
+      "emit-ts-edits.ll",
+      "parallel.ll",
+      ...EXIT_FACTS_SRC,
+    ],
+    "src/failure.ts": ["bounds.ll", "parallel.ll", ...EXIT_FACTS_SRC],
+  }).flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: EXIT_FACTS,
+      why: "a compiler module new with WP67 S1, in which a check a private method or module-local callee already made is now assumed after its call, so the check goes and the module's IR moves",
+    }))
+  )
+
 /** The changelog words of entropy-result's builtin-result stage, a `crypto.getRandomValues` that answers a `Result`. */
 const ENTROPY_RESULT = "getRandomValues returns a Result instead of exiting"
 const entropyResult = () =>
@@ -16708,6 +16771,8 @@ const DECLARED = [
   ...protobufModule(),
   ...protoClasses(),
   ...typedBuffers(),
+  ...failureCore(),
+  ...failureCoreExitFacts(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),

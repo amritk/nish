@@ -374,6 +374,10 @@ export const main = (): i32 => {
 - **Moves answer whether there is a row.** `first`, `last`, `next`,
   `previous`, `seekRowid` (a table) and `seek` (an index) answer `Ok(true)` on
   a row and `Ok(false)` when there is none.
+- **A seek to a neighbouring rowid is a step.** `seekRowid(r)` from the row
+  `r - 1` or `r + 1` moves one row, as `next` or `previous` does, so a walk
+  up or down the rowids reads a new page only at a leaf's edge. Any other
+  seek descends from the table's root.
 - **A seek compares a key prefix.** Build it with `keyReset` and then
   `keyI64`, `keyText` or `keyTextBytes`, one per key column, in order.
   `seek(SEEK_GE)`, `SEEK_GT`, `SEEK_LE` or `SEEK_LT` then lands on the first

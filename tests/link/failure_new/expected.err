@@ -1,0 +1,1 @@
+main.ts:8:17: error: `new Failure(...)` is not how a `Failure` is built: write `Failure.internal(code, message)`, `Failure.public(code, message)` or `Failure.from(e, code, message)`, which record the call site
