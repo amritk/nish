@@ -52,6 +52,7 @@ class Cursor {
   selectRow(cols: readonly i32[]): Result<void, i32>
   readRow(ints: i64[], spans: i32[], text: u8[]): Result<i32, i32>
   record(buf: u8[]): Result<i32, i32> // the row's record, as stored, into buf
+  withRecord<R>(fn: (record: readonly u8[]) => R): Result<R, i32> // fn over the record in place
   close(): Result<void, i32>
 }
 
@@ -144,6 +145,27 @@ class RowRecord {                     // a record `record` copied, decoded
   reads many fields of many rows. A table row's record holds NULL for an
   INTEGER PRIMARY KEY column, whose value is `rowid()`; an index entry's ends
   with its rowid.
+- `withRecord(fn)` calls `fn` with the current row's record where SQLite
+  holds it, with no copy: a view into the page for a record on one page, or
+  into the cursor's own buffer, which `sqlite3BtreePayload` fills, for one on
+  overflow pages. It answers `Ok(fn(view))`; `MISUSE` with no row, on a
+  closed cursor or for a call inside another `withRecord`, `ABORT` when the
+  row moved and `CORRUPT` for a record longer than SQLite allows, as
+  `record` does, and then `fn` is not called. While `fn` runs the runtime
+  holds the cursor's lock and hides the thread's three handle tables, so
+  every other SQLite call on the thread, on any connection, answers
+  `MISUSE` (`rowid` 0): nothing can move the page under the view. On return
+  the view is emptied (length 0, no data) before the tables come back. The
+  checker keeps the view in `fn` (NL2831,
+  [docs/LANGUAGE.md](LANGUAGE.md#function-parameters)): `fn` reads it by
+  index, `length`, `for of`, the read-only methods and `slice` or
+  `String.fromBytes`, which copy, and may lend it on to a function that does
+  the same; it may not bind, return, store or capture it. The lend, the
+  closure call and the give-back cost about 51 instructions a row, which the
+  dropped copy repays from about 235 bytes of record on, and an overflow
+  record is copied either way
+  ([docs/sqlite-record-view.md](sqlite-record-view.md)); `record` and
+  `RowRecord` are unchanged.
 - `RowRecord` is the decoder for it in `nish/sqlite`: `read(cur)` takes the
   record into its own buffer, growing it when a record is longer, and reads
   the header as `sqlite3VdbeRecordUnpack` does, bound for bound (a last field

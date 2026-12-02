@@ -5,9 +5,10 @@ record exactly as the database stores it, into a buffer the caller owns. A
 reader that decodes the record format itself (the twelve-dollar server
 contest's `Rec` is one) then reads only the fields it needs. The copy also
 includes bytes that reader never reads, and the buffer has to grow to the
-longest record. The `with-record` stage would add `Cursor.withRecord(fn)`,
+longest record. The `with-record` stage added `Cursor.withRecord(fn)`,
 which lends SQLite's local payload to `fn` as a readonly `u8[]` and falls back
-to a copy for a record that spills onto overflow pages.
+to a copy for a record that spills onto overflow pages
+([docs/sqlite-cursor.md](sqlite-cursor.md#the-surface)).
 
 This note measures what such an in-place read could save, for three row
 shapes, before that stage is built. Its last section gives the verdict.

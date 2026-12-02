@@ -363,6 +363,50 @@ reads it;
 the helper above is built without `SQLITE_DEBUG` for that reason. The suite's
 `-DSQLITE_DEBUG` runs do not reach this path.
 
+### The record view (`withRecord`)
+
+`Cursor.withRecord(fn)` hands `fn` a `readonly u8[]` whose data is SQLite's
+own memory: the cursor's page for a record on one page, or the cursor's
+buffer (`record_of`) for one on overflow pages. `nishsqlite_cursor_lend`
+builds the view and `nishsqlite_cursor_give_back` ends it. Only
+`withRecord` calls them, through `std/sqlite.ts`'s unexported `sqliteLend`
+and `sqliteGiveBack`, whose bodies the compiler writes
+(`src/emit-shm-window.ts`); a program's own `declare function` cannot take
+or answer a `u8[]` as its header, so it cannot call either to make a view. What keeps the view from outliving the bytes, each
+with the check that fails without it:
+
+| Property | Where | Check that fails without it |
+| --- | --- | --- |
+| No row, before the first step, is `SQLITE_MISUSE`, and `fn` is not called | `unlocked_cursor_lend` (`has_row`) | "link/std_sqlite_with_record: exits with 0 and stdout matches expected.out" ("before the first step: MISUSE") |
+| A closed cursor is `SQLITE_MISUSE` | `unlocked_cursor_lend` (`cur == NULL`) | the same check ("on a closed cursor: MISUSE") |
+| The view holds exactly the bytes `record` copies, on a page, on overflow pages and through an index | `unlocked_cursor_lend`, `record_of` | the same check ("table: every row lends the bytes record copies", "index: every entry lends the bytes record copies") |
+| While `fn` runs every other call on the thread answers `SQLITE_MISUSE` (`rowid` 0): the same cursor's `record`, another cursor, `openDatabase` and `exec`, so nothing on the thread moves the page or ends the read | `nishsqlite_cursor_lend` hides the three handle tables (`.len = 0`); `nishsqlite_open` checks `nishsqlite_lending` | the same check ("every other call answers MISUSE", one bit a call) |
+| A nested `withRecord` is `SQLITE_MISUSE`, so the thread's one window is never lent twice | the hidden tables (`cursor_of` answers NULL) | the same check ("every other call answers MISUSE", bit 4) |
+| After `fn` the tables come back and the cursor reads again | `nishsqlite_cursor_give_back` | the same check ("after it the cursor reads again", "the database answers after the call") |
+| The same under `--threads` (`SQLITE_THREADSAFE=2`), where the lend state is thread-local and the lend holds the connection's mutex | `static NISH_TLS` state, `sqlite3_mutex_enter` | "link/std_sqlite_with_record_threads: exits with 0 and stdout matches expected.out" |
+| `fn`, and every function or method it lends the view on to, never binds, returns, stores or captures the view or passes it to a parameter that does (NL2831) | `checkWithRecordReader`, `lentViewStays` (`src/module-storage.ts`) | "link/reject_with_record_view: --json reports every diagnostic in expected.json, and no other": one diagnostic each for a bound, a returned, a stored and a captured view, and one each for a function and a method it is passed to that stores it; `reads`, which lends it to a function and a method that only read it, is accepted |
+
+Untested:
+
+- `SQLITE_ABORT` for a row that moved and `SQLITE_CORRUPT` for an oversized
+  record, as for `record` above: each needs a corrupt file or a moved row
+  the suite has no harness for.
+- The emptying of the view on return (`len`, `cap` and `data` cleared in
+  `nishsqlite_cursor_give_back`): NL2831 refuses every program that could
+  keep the view, so no test can observe it; it is a second line under the
+  checker.
+- The `async` refusal in `lentViewStays`: an `async` reader is refused first
+  by NL2639 (its type does not return `R`), and a call to an `async`
+  function the reader does not await by NL2645, so no program reaches it.
+- `nishsqlite_cursor_give_back`'s `SQLITE_MISUSE` for a window that is not
+  the thread's lent one: the compiler passes only the lent one.
+- That another thread blocks on the connection's mutex while `fn` runs: the
+  `--threads` test runs on one thread.
+
+The lend refuses every handle call on the thread, not only those on the
+cursor's connection: one flag and three lengths, with no check on any
+call's path, where a per-connection refusal would add one to each.
+
 ### The unix-excl VFS
 
 `openDatabase` passes `OPEN_URI` through to `sqlite3_open_v2`, so a

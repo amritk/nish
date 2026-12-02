@@ -4055,7 +4055,28 @@ export const main = (): i32 => {
   `` `f` cannot have a function type here: a function type may only annotate a parameter of a top-level function, which is monomorphised for each function it is given, and this is a parameter of a method or a constructor ``,
   with `a parameter of a function type` for the second
   (`tests/cases/reject_fnarg_method`, `reject_fnarg_nested`); a method or a
-  constructor takes a reference through an alias instead. Anywhere else — a
+  constructor takes a reference through an alias instead. Two `std/` methods
+  are the exceptions, each known by its package and path: `ThreadScope.spawn`
+  (`nish/threads`), whose task is named at the call, and
+  `Cursor.withRecord` (`nish/sqlite`), whose reader is named at the call and
+  is handed a lent record view. A method of the same name in another module
+  is refused as any other is.
+- **A lent record view stays in its reader.** `Cursor.withRecord(fn)` calls
+  `fn` with a `readonly u8[]` whose data is the row's record in SQLite's own
+  memory, and empties it when `fn` returns, so the reader keeps it in place
+  by the rule a [lent module storage](#module-storage) keeps: it may index
+  it, read its `length`, loop over it with `for of`, call a method that reads
+  it, copy it with `slice` or `String.fromBytes`, and lend it on to a
+  function or method of its program that keeps it in place the same way,
+  judged by that callee's own body for as many hops as it lends on.
+  Binding it under another name, returning it, storing it in a field,
+  capturing it in a nested arrow, passing it to a parameter that does any of
+  these, or lending it to an `async` function is
+  `` The record view `record` is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record` ``
+  (NL2831, `tests/link/reject_with_record_view`; the reader that only reads
+  is `tests/link/std_sqlite_with_record`). The check keys on the callee being
+  `withRecord`, not on the reader's name or shape, and a call through an
+  interface is refused, since the method it reaches is not known. Anywhere else — a
   field, a local, an array element, a return type, an alias — a function type
   is the type of a [function reference](#function-references), and what is
   stored there is checked against it:
@@ -18272,6 +18293,9 @@ messages are exact for the cases cited; other entries quote the checker
   or a function type**:
   `` `f` cannot have a function type here: ... `` (`reject_fnarg_method`,
   `reject_fnarg_nested`)
+- **a `Cursor.withRecord` view that leaves its reader**:
+  `` The record view `record` is lent only while the reader runs: ... ``
+  (NL2831, `tests/link/reject_with_record_view`)
 - **a function reference to a function it cannot hold, or used other than
   called, compared, stored or passed**: NL2725, NL2726, NL2727, NL2728,
   NL2729, NL2730, NL2732, NL2733, NL2734, NL2735, NL2736, NL2737, NL2739,

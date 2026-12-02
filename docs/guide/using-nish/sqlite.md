@@ -408,6 +408,31 @@ export const main = (): i32 => {
   refusal is the code `columnType` gives the first column it refuses, so a
   column the cursor does not have is `Err(SQLITE_RANGE)` here, not from
   `selectRow`; `readRow` before any `selectRow` is `Err(SQLITE_MISUSE)`.
+- **`record` copies a row's raw record; `withRecord` reads it in place.**
+  A program that decodes SQLite's record format itself reads the whole row
+  with `record(buf)`, which copies it into `buf` and answers its length (grow
+  `buf` and call again when that is more than `buf.length`). `withRecord(fn)`
+  calls `fn` with the same bytes where SQLite holds them and answers
+  `Ok(fn(view))`, copying nothing for a record on its page:
+
+  ```typescript
+  const firstByte = (record: readonly u8[]): i32 =>
+    record.length > 0 ? toI32(record[0]) : -1;
+
+  const head = cur.withRecord(firstByte); // Ok(the record's first byte)
+  ```
+
+  The view lasts only while `fn` runs. Every other SQLite call the thread
+  makes inside `fn` answers `Err(SQLITE_MISUSE)`, a nested `withRecord`
+  included, and the view is empty once `fn` returns. So `fn`, and anything
+  it hands the view to, may index it, read its `length`, loop over it and
+  copy bytes out with `slice` or `String.fromBytes`, but not keep it: binding
+  it to another name, storing it, returning it or capturing it in an arrow is
+  error NL2831. It answers what `record` does with no row, a closed cursor or
+  a moved row. Use it for rows of a kilobyte and more: there it saves about
+  250 instructions a row, while on small rows the call costs about what the
+  copy saves, and a record too long for its page (an overflow record) is
+  copied either way, so `record` stays the reader for those.
 - **Anything that could change what a cursor reads closes it.** That includes
   `exec`, `commit`, `rollback`, stepping a statement that writes, and
   `endRead`. A closed cursor answers `Err(SQLITE_MISUSE)`, and `rowid` and

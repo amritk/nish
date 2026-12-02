@@ -29118,6 +29118,42 @@ a program using a window imports `nish/sync/shm`, so it is a link program and
 has no single-module listing here
 ([LANGUAGE.md](LANGUAGE.md#shared-memory-between-processes-nishsyncshm-and-nishsyncring)).
 
+### A SQLite record in place: `Cursor.withRecord`
+
+`std/sqlite.ts` declares `sqliteLend` and `sqliteGiveBack` the same way, a
+body that calls itself, and the compiler writes each as one call into
+`runtime/sqlite/nish-sqlite.c` (`src/shm-window.ts`). `withRecord<R>(fn)` is
+a template instantiated for each reader, with the reader's captures passed
+after `this`, so the reader is a direct call, not a closure through a
+pointer. `nishsqlite_cursor_lend` answers null on a refusal, so its declare
+carries no `nonnull` and the body tests it; `nishsqlite_lend_code` then
+gives the code. The reader `agrees` in `tests/link/std_sqlite_with_record`
+passes, as `@agrees$arrow0`, compiles to:
+
+```llvm
+declare %struct.nish_array* @nishsqlite_cursor_lend(i32 noundef) #0
+declare noundef i32 @nishsqlite_cursor_give_back(%struct.nish_array* nonnull) #0
+
+define internal noundef align 8 %struct.nish_array* @nish.sqliteLend(i32 noundef %h) #0 {
+  %0 = call %struct.nish_array* @nishsqlite_cursor_lend(i32 %h)
+
+define noundef i64 @nish.Cursor.withRecord$bool$fn.13.agrees$arrow0(%struct.Cursor* noundef nonnull readonly align 8 dereferenceable(16) nocapture %this, i32 noundef %cap.0, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %cap.1) #0 {
+  %2 = call %struct.nish_array* @nish.sqliteLend(i32 %1)
+  %4 = icmp eq %struct.nish_array* %3, null
+  br i1 %4, label %if.then, label %if.end
+if.then:
+  %5 = call i32 @nishsqlite_lend_code()
+if.end:
+  %9 = call i1 @agrees$arrow0(%struct.nish_array* %8, i32 %cap.0, %struct.nish_array* %cap.1)
+  %11 = call i32 @nish.sqliteGiveBack(%struct.nish_array* %10)
+```
+
+The give-back runs on the one path out of the reader, and the reader's
+answer is packed into the `Result` after it. The runtime calls are pinned
+by `tests/link/std_sqlite_with_record/expected.ir`; like a shared region's
+window, a program using it imports a `std/` module, so it has no
+single-module listing here ([docs/sqlite-cursor.md](sqlite-cursor.md#the-surface)).
+
 ### `T | null` and narrowing
 
 A nullable value is the same pointer type as `T`; `null` is the constant
