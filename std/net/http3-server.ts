@@ -1860,8 +1860,8 @@ const http3ServerCheckSize = (size: i32): void => {
  * @param size How many slots, 1 to 65536.
  * @param listenerEntropy `QUIC_LISTENER_ENTROPY_SIZE` random bytes, copied and then zeroed in this array
  *   when the server is built.
- * @returns `Ok` with the server, or `Err` naming the first fault: `size`, `idleTimeout` or `headTimeout`
- *   out of range, or the rule each slot's connection would break.
+ * @returns `Ok` with the server, or `Err` naming the first fault: the rule each slot's connection would
+ *   break, then `idleTimeout` or `headTimeout`, then `size`, out of range.
  */
 export const openHttp3Server = (
   quicConfig: QuicServerConfig,
@@ -1870,6 +1870,12 @@ export const openHttp3Server = (
   size: i32,
   listenerEntropy: u8[]
 ): Result<Http3Server, string> => {
+  // First, so nothing stands between the timeout and size checks and the
+  // constructor whose guards they discharge.
+  const refused: string = http3ConfigFault(config, quicConfig)
+  if (refused.length > 0) {
+    return Err(refused)
+  }
   const timeouts: string = http3ServerTimeoutFault(config)
   if (timeouts.length > 0) {
     return Err(timeouts)
@@ -1877,10 +1883,6 @@ export const openHttp3Server = (
   const fault: string = http3ServerSizeFault(size)
   if (fault.length > 0) {
     return Err(fault)
-  }
-  const refused: string = http3ConfigFault(config, quicConfig)
-  if (refused.length > 0) {
-    return Err(refused)
   }
   return Ok(new Http3Server(quicConfig, config, fd, size, listenerEntropy))
 }
