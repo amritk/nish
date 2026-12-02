@@ -197,7 +197,7 @@ shown).
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
-| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies |
+| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits |
 | [`nish/temporal`](dates-and-times.md) | `PlainDate`, `PlainTime`, `PlainDateTime`, `Instant` and `Duration`: JavaScript's `Temporal`, in the ISO calendar, natively and under Node |
 | [`nish/random`](#nishrandom) | `Rng`, a seeded generator of random numbers and dice (`nextInt`) that answers the same under Node |
 | [`nish/cli`](#nishcli) | `HelpMenu` and `styleFor`: a `--help` menu in the terminal theme's own colours, plain when piped; `nish/cli-flags`' `FlagTable` parses the flags, positionals and subcommand that menu lists |
@@ -2913,6 +2913,40 @@ control byte — the byte your writer has to escape.
 Natively each run reads 16 or 32 bytes at a time and the copy is one block
 move; under Node they are plain loops with the same answers. The runs take
 longer the longer the run is, so they are for text, never for secret data.
+
+### Numbers in decimal
+
+A program that writes text into a buffer it reuses — a log line, a CSV row, a
+protocol header, a JSON document — needs an integer's digits there too, and
+`${v}` would build a string only to copy it in. `putDecimalI32(dst, at, v)`
+and `putDecimalI64(dst, at, v)` write `v` in decimal into `dst` from `at`,
+spelled as `${v}` spells it (a `-` for a negative, the minimum included), and
+answer the index just past the last digit, where the next write goes. Where
+`at` is negative or the digits do not all fit, they answer -1 and write
+nothing, so a full buffer is a test of the answer, never a panic, and a
+`--deny-panics` program may call them.
+
+<!-- nish:ok -->
+```ts
+import { putDecimalI32, putDecimalI64 } from "nish/bytes";
+
+export const main = (): i32 => {
+  const line: u8[] = new Array<u8>(32);
+  let at = putDecimalI32(line, 0, -42);
+  if (at < 0 || at >= line.length) {
+    return 1;
+  }
+  line[at] = 44; // ","
+  at = putDecimalI64(line, at + 1, 9007199254740991);
+  console.log(`${at}`); // 20: "-42,9007199254740991"
+  console.log(`${putDecimalI32(line, 30, 1000)}`); // -1: four digits, two bytes of room
+  return 0;
+};
+```
+
+They count the digits first, so the room is one test, then write them right
+to left two at a time from a table of the hundred pairs. `JsonWriter`'s
+`i32`, `u32` and `i64` write their numbers with them.
 
 ## `nish/sqlite`
 
