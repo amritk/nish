@@ -58,6 +58,68 @@ export const GFX_PRESENT_MAILBOX: i32 = 4
  */
 export const frameCpuMs = (): f64 => 0.0
 
+// GFX_APP's slot the page writes each frame's time into, before `update`:
+// runtime/page-gfx.mjs's APP_FRAME_TIME.
+const GFX_APP_FRAME_TIME: i32 = 9
+
+/**
+ * The time from the start of the frame before this one to the start of this
+ * one, in milliseconds, as the loop's own clock read it: monotonic natively,
+ * the page's animation-frame time in the browser. Unlike `update`'s `dt` it
+ * is not clamped to `GFX_LONGEST_FRAME_MS`, so a stall shows at its length.
+ * Under `GFX_RUN_WAIT_EVENTS` it includes the wait for the event that woke
+ * the loop. Read in a hook, it is this frame's.
+ *
+ * @returns the milliseconds, 0 on the first frame
+ */
+export const frameTimeMs = (): f64 => GFX_APP[GFX_APP_FRAME_TIME]
+
+/**
+ * The scale the last frame was drawn at: the page always draws at the
+ * canvas's size, so in the browser it is always 1, as `App.scale` is.
+ *
+ * @returns 1
+ */
+export const frameScale = (): f64 => 1.0
+
+/**
+ * How the window presents: the canvas presents itself, so in the browser it
+ * is always 0, as `App.presentMode` is.
+ *
+ * @returns 0
+ */
+export const framePresentMode = (): i32 => 0
+
+/**
+ * The display's refresh rate: the page reports none, so in the browser it is
+ * always 0, as `App.refreshHz` is.
+ *
+ * @returns 0
+ */
+export const frameRefreshHz = (): f64 => 0.0
+
+/**
+ * Copies the GPU adapter's name into `out`: the page names none, so in the
+ * browser it copies nothing, as `App.adapter` is "".
+ *
+ * @param out the bytes the name would be copied into
+ * @returns 0
+ */
+export const adapterName = (out: u8[]): i32 => {
+  // None of out's bytes is written: the page names no adapter.
+  const copied: i32 = 0
+  return copied <= toI32(out.length) ? copied : 0
+}
+
+/**
+ * Ends the running loop natively. The page runs the browser's loop and has
+ * no way in from here, so in the browser it does nothing and the page keeps
+ * drawing.
+ */
+export const stopApp = (): void => {
+  // The page's loop is the browser's: nothing here can end it.
+}
+
 // Where a counter the loop keeps stops: it saturates rather than wraps.
 const GFX_MAX_COUNT: i32 = 2147483647
 
@@ -70,6 +132,8 @@ export class App {
   stepsPerSecond: f64
   /** The window's title. */
   title: string
+  /** The name of the GPU adapter: always "" in the browser, where the page names none. */
+  adapter: string
   /** Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. */
   fakeFrameMs: f64
   /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
@@ -155,6 +219,7 @@ export class App {
     this.sceneResizes = 0
     this.presentMode = 0
     this.refreshHz = 0.0
+    this.adapter = ""
   }
 }
 
@@ -193,7 +258,11 @@ const gfxFramesInFlight = (app: App): i32 => {
  * @returns how many steps it ran
  */
 export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
+  const clock = sched.clock
+  const lastMs: f64 = clock.last
+  const started: boolean = clock.started
   const steps = sched.begin(nowMs)
+  GFX_APP[GFX_APP_FRAME_TIME] = started ? nowMs - lastMs : 0.0
   const step = app.step
   for (let i: i32 = 0; i < steps; i++) {
     if (step !== null) {

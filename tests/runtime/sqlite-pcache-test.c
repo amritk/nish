@@ -15,8 +15,13 @@
  * commit's truncate, which has nothing to drop, must not reach pcache1 (there
  * it would scan the whole table after a split); and after every transaction
  * the adapter's bound must cover every key and may not pass the database's
- * last page. Exit 0 with "parks skipped dropped" on stdout, each above zero or the
- * test proved nothing; any other exit names the step that failed. */
+ * last page. After every fetch and rekey the key the page took must be at or
+ * under `below` unless it is the parked page's, and with none parked `below`
+ * must equal `bound`: a fetch takes the adapter's call only above `below`, so
+ * a raise of `below` it skipped would fail here ("raised" counts the fetches
+ * that land between `below` and `bound`, beside the parked page). Exit 0 with
+ * "parks skipped dropped raised" on stdout, each above zero or the test proved
+ * nothing; any other exit names the step that failed. */
 
 #include "nish-sqlite.c"
 
@@ -34,7 +39,7 @@ static sqlite3_pcache_methods2 below; /* the default cache's methods */
 static recorded *caches[8];
 static nishsqlite_pcache *handles[8]; /* the adapter's handles, as SQLite sees them */
 static sqlite3_pcache_methods2 adapter;
-static int parks, skipped, dropped, failed;
+static int parks, skipped, dropped, raised, failed;
 static int committing; /* inside a COMMIT, whose truncate never has pages to drop */
 
 static void fail(int step) {
@@ -150,9 +155,26 @@ static sqlite3_pcache *over_create(int size, int extra, int purgeable) {
   return p;
 }
 
+/* The page now at `key` is the parked one or at or under `below`, and with
+ * none parked `below` is `bound`. */
+static void took(nishsqlite_pcache *c, unsigned int key) {
+  if (key > c->bound) fail(26);
+  if (key != c->parked && key > c->below) fail(27);
+  if (c->parked == 0 && c->below != c->bound) fail(28);
+}
+
+static sqlite3_pcache_page *over_fetch(sqlite3_pcache *p, unsigned int key, int create) {
+  nishsqlite_pcache *c = (nishsqlite_pcache *)p;
+  if (c->parked != 0 && key != c->parked && key > c->below && key <= c->bound) raised++;
+  sqlite3_pcache_page *page = adapter.xFetch(p, key, create);
+  if (page != NULL) took(c, key);
+  return page;
+}
+
 static void over_rekey(sqlite3_pcache *p, sqlite3_pcache_page *page, unsigned int from, unsigned int to) {
   if (to > ((nishsqlite_pcache *)p)->bound) parks++;
   adapter.xRekey(p, page, from, to);
+  took((nishsqlite_pcache *)p, to);
 }
 
 static void over_truncate(sqlite3_pcache *p, unsigned int limit) {
@@ -165,6 +187,7 @@ static void over_truncate(sqlite3_pcache *p, unsigned int limit) {
   }
   adapter.xTruncate(p, limit);
   if (r != NULL && highest(r) >= limit) fail(23);
+  if (c->parked == 0 && c->below != c->bound) fail(28);
 }
 
 static void over_destroy(sqlite3_pcache *p) {
@@ -221,6 +244,7 @@ int main(int argc, char **argv) {
   static sqlite3_pcache_methods2 over;
   over = adapter;
   over.xCreate = over_create;
+  over.xFetch = over_fetch;
   over.xRekey = over_rekey;
   over.xTruncate = over_truncate;
   over.xDestroy = over_destroy;
@@ -262,6 +286,6 @@ int main(int argc, char **argv) {
   }
   sqlite3_finalize(st);
   if (sqlite3_close(db) != SQLITE_OK) return 11;
-  printf("%d %d %d\n", parks, skipped, dropped);
-  return parks > 0 && skipped > 0 && dropped > 0 ? 0 : 12;
+  printf("%d %d %d %d\n", parks, skipped, dropped, raised);
+  return parks > 0 && skipped > 0 && dropped > 0 && raised > 0 ? 0 : 12;
 }

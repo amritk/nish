@@ -40,6 +40,8 @@ const APP_STARTED = 5;
 const APP_FULLSCREEN = 6;
 const APP_WIDTH = 7;
 const APP_HEIGHT = 8;
+// std/gfx.wasm32.ts's own slot: the frame's unclamped time, which frameTimeMs reads.
+const APP_FRAME_TIME = 9;
 
 // The storage nish/gfx declares, which the module's `layout` must name:
 // nish/gfx imports nish/gfx/sprite, which imports nish/gfx/texture.
@@ -290,7 +292,10 @@ export const createGfxLoop = ({
         sched.request();
       }
       if (sched.due()) {
+        const lastMs = sched.clock.last;
+        const started = sched.clock.started;
         const steps = sched.begin(nowMs);
+        storage().GFX_APP[APP_FRAME_TIME] = started ? nowMs - lastMs : 0;
         for (let i = 0; i < steps; i++) {
           if (hasStep) {
             game.step();

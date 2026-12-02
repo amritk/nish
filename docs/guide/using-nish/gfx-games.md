@@ -207,6 +207,69 @@ and `app.refreshHz` is 0.
 waiting app; [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#games-nishgfx) has
 their figures.
 
+A hook holds no `App`, so the loop's status has getters a hook can call:
+`frameScale()` is `app.scale` (1 before the first frame),
+`framePresentMode()` is `app.presentMode`, `frameRefreshHz()` is
+`app.refreshHz`, `frameTimeMs()` is the milliseconds from the last frame's
+start to this one's on the loop's own clock (0 on the first frame, and never
+clamped as the steps are), and `adapterName(out)` copies the GPU adapter's name into a
+`u8[]`, cut to its length, and answers the bytes copied (0 before `runApp`
+opens the GPU). `stopApp()` ends the loop after the frame being drawn, which
+is presented first, and `runApp` then returns 0 as it does when the window
+closes. In a browser the getters answer 1, 0, 0 and 0, and `stopApp` does
+nothing: the page runs the loop.
+
+## Measuring a demo
+
+`examples/gfx/demos/harness.ts` is the harness the `examples/gfx` demos share
+(`examples/gfx/demos/sprites.ts` runs the sprites game on it; `examples/gfx/sprites.ts` stays the page module, since a wasm32 build has no arguments or standard output for the harness to read and print). By default a demo runs borderless
+fullscreen at the display's size with vsync off, and prints the present mode
+it got. Its flags:
+
+| Flag | What |
+| --- | --- |
+| `--bench SECONDS` | Stop after `SECONDS` of frames, 0 to 86400 (0: run to `--frames` or the window's close), and print one JSON line of statistics. |
+| `--vsync` | Wait for the display's refresh. |
+| `--windowed` | A window of `--size`, not borderless fullscreen. |
+| `--offscreen` | No window: draw into a target. |
+| `--size WxH` | The window's or target's size, each side a whole number from 1 to 16384. |
+| `--time T` | Fix the clock at `T` seconds, 0 to 86400, so every frame is the same. |
+| `--frames N` | Stop after `N` turns of the loop, a whole number from 0 (no limit) to 2147483647. |
+| `--hud` | Start with the HUD shown; F1 toggles it. |
+
+A flag that takes a value refuses a missing one and one out of the range
+the table gives (a flag, an empty string or `NaN` in its place is no number,
+and `Infinity` is past every range): the demo prints one line to stderr and exits 2
+before it opens the GPU.
+
+```sh
+NISH_GFX_PREFIX=$PWD/build/gfx/linux-x86_64 nish examples/gfx/demos/sprites.ts --link sprites
+./sprites --offscreen --frames 600 --bench 0
+```
+
+```json
+{"demo":"sprites","adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","presentMode":"none","width":512,"height":512,"displayHz":0,"frames":600,"fpsMedian":...,"fpsLow1":...,"frameP99Ms":...,"cpuMsMedian":...,"gpuMsMedian":null,"scale":1,"allocsPerFrame":0,"drawArenaBytes":...}
+```
+
+The statistics cover the last 4,096 frame times, read from `frameTimeMs()`,
+with the first two draws left out (the first has no frame before it, and
+the second times the first frame, which holds the pipelines' and the
+textures' first use), so a run of `N` frames has `N - 2`: `fpsMedian` is 1000 over the median frame time, `fpsLow1` is 1000 over
+the mean of the slowest 1% (at least one frame), `frameP99Ms` is the 99th
+percentile by nearest rank, and `cpuMsMedian` is the median of
+`frameCpuMs()`. `gpuMsMedian` is `null`: no GPU timestamp is read.
+`allocsPerFrame` is the arena bytes a frame leaves behind, the growth of
+`Arena.mark` at `demoFrame` across the timed draws over their count: 0 when
+every draw frees what it made. `drawArenaBytes` is the arena bytes a draw
+holds while it runs, the mean of `Arena.mark` at `demoFrameEnd` less
+`Arena.mark` at `demoFrame`; the draw's scope frees them when it returns. The HUD shows the frame rate, a graph of the last 240 frames,
+the CPU time, the scale, the present mode and the adapter, in a bitmap font
+drawn with `SpriteBatch`.
+
+`--bench` ends a run through `stopApp`, so it ends a run only natively. In a
+browser the page keeps drawing, and a demo there stops with `--frames` or
+not at all.
+
 ## In a browser
 
 Compiled for `wasm32`, the same file runs in a page under `nish/page/gfx`,

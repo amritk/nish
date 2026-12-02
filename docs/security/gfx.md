@@ -347,6 +347,46 @@ presentMode and refreshHz and never reads them" and "gfx: std/gfx.wasm32.ts hold
 at 1". The two bounds read only from the code are GFX-12; the refresh rate the
 controller budgets against, and the sRGB check's reach, are GFX-13.
 
+## The demo harness (S12)
+
+WP89 S12 adds `examples/gfx/demos/harness.ts` and `hud.ts`, and to `nish/gfx`
+the getters `frameScale`, `framePresentMode`, `frameRefreshHz`,
+`adapterName` and `stopApp`, and to the shim `nishgfx_adapter_name`. What
+reaches them from outside the program is the command line, which the
+harness reads only into numbers, refusing a malformed one, and the
+adapter's name, which wgpu-native reports. Each bound below was mutated out
+and the check it names failed; for the third row that check is the native
+link of `tests/gfx/harness-stats.ts`, which the compiler refuses.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| `nishgfx_adapter_name` copies at most `cap - 1` bytes of the name and a NUL, and writes nothing past `cap` | `nishgfx_adapter_name` (`nish-gfx.c:1667-1671`) | "gfx: nishgfx_adapter_name into a cap of 4 copies 3 bytes of the name and a NUL, and writes nothing past the cap" and "gfx: nishgfx_adapter_name into a cap of 1 copies only the NUL" |
+| A null adapter, a null buffer and a cap of 0 answer -1 and write nothing | `nishgfx_adapter_name` (`:1661`) | "gfx: nishgfx_adapter_name answers -1 and writes nothing for a cap of 0, a null adapter and a null buffer" |
+| `adapterName(out)` copies at most `out.length` bytes, from the name `std/gfx` holds | `adapterName` (`std/gfx.ts:263`) | "gfx: tests/gfx/harness-stats.ts links natively": with the bound gone the write into `out` is an index the prover cannot discharge, and the no-panic link of the test that calls it is refused at compile time. "gfx: adapterName copies a name of 5 to 256 bytes whole, and only its first 4 bytes into a 4-byte buffer" pins the copy's length but is never reached by that mutation |
+| `stopApp` ends `runApp`'s loop after the turn's present, so `--bench SECONDS` ends a run with no frame limit | the `GFX_STOP` read in `runApp`'s loop (`std/gfx.ts:964`) | "gfx: --bench 1 with no frame limit ends the loop through stopApp, runs to 0 within 30 s and prints its line" |
+| A draw of the harness and the HUD holds more than 0 and at most 536 arena bytes while it runs (`drawArenaBytes`), on Linux (lavapipe) and macOS (Metal): CI's gfx job runs the check on both, and 536 is the Linux figure | what the game and `hudDraw` make each draw; `demoFrame` and `demoFrameEnd` read `Arena.mark` inside the draw, before its scope frees them | "gfx: a draw of examples/gfx/demos/sprites.ts with the HUD shown holds more than 0 and at most 536 arena bytes between demoFrame and demoFrameEnd (drawArenaBytes)" |
+| A missing or out-of-range `--bench`, `--time`, `--frames` or `--size` value is refused (a flag, an empty string or NaN in its place is no number, and an infinity is past every range; `--bench` and `--time` outside 0 to 86400 seconds, `--frames` outside 0 to 2147483647, a `--size` side outside 1 to 16384): a line on stderr, exit 2, nothing on stdout | `demoArgs`, and `main`'s exit in `examples/gfx/demos/sprites.ts` | "gfx: a malformed --bench, --time, --frames or --size value (NaN, empty, infinite, negative, past 86400 seconds, a flag, missing, 320X200, 0x0, a side past 16384) exits 2 with a line on stderr" |
+
+The `drawArenaBytes` row's mutation made `hudDraw` give the batch a new
+`Camera2D`: the camera outlives `hudDraw` in the draw's batch, the draw
+holds 584 bytes, and the check fails. It sees only what lives into the
+draw's own scope: a callee's temporary that dies with the callee (a
+`Float64Array(8)` local to `hudDraw`, which was the first mutation tried
+and passed) is freed by the callee's own arena scope, or put on the stack,
+before `demoFrameEnd` reads the mark.
+
+`allocsPerFrame`, the arena bytes a frame leaves behind (the growth of the
+mark at `demoFrame` across the timed draws), is checked to be 0 by "gfx: a
+frame of examples/gfx/demos/sprites.ts with the HUD shown leaves no arena
+bytes behind (allocsPerFrame 0)". It is not a row: no mutation of the demo
+raises it. The draw's arena scope frees what the draw made when it
+returns, and the two ways to keep an allocation past the frame (a
+top-level `let`, a module-level `string[]`) are refused at compile time, so
+the guard is the compiler's.
+
+`std/gfx.wasm32.ts`'s `stopApp` does nothing and its getters answer 1, 0, 0
+and 0: the browser's loop is the page's. No check reads them on `wasm32`.
+
 ## nish/page/gfx in the browser
 
 On `wasm32`, `runtime/page-gfx.mjs` takes the browser's input and the

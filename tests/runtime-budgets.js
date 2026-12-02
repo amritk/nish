@@ -1086,6 +1086,9 @@ export const SQLITE_BUILD_DEFINES = [
  * is the default one behind a handle of the adapter's own, called through the methods
  * `SQLITE_CONFIG_GETPCACHE2` hands out, rather than pcache1's functions with `iMaxKey`
  * written back: the nine pass-through methods and the handle's create and destroy (271).
+ * Measured **11,157 bytes** on 2026-12-02 (565,396 for the unit), 11,144 on `main` before
+ * it, once a fetch at or under the page cache's second bound, `below`, runs one compare
+ * and the rest is out of line in `nishsqlite_pcache_raise` (13).
  */
 const RUNTIME_SQLITE_TEXT_BUDGET = 11264
 

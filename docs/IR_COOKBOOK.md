@@ -30297,7 +30297,14 @@ export const leapDay = (): Temporal.PlainDate => nextDay(Temporal.PlainDate.from
 %struct.Duration = type { i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i32, i1 }
 %struct.PlainTime = type { i32, i32, i32, i32, i32, i32, i64 }
 %struct.PlainDateTime = type { i8*, i8*, i64, i64, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1 }
+%struct.ZonedDateTime = type { i8*, i8*, i64, double, double, i64, i32, i64, i64, i8*, i8*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, %struct.TemporalZone* }
+%struct.TemporalZone = type { i64, i8*, %struct.TzifZone* }
+%struct.Instant = type { double, i64, i32 }
+%struct.TzifZone = type { i64, i32, %struct.nish_array*, %struct.nish_array*, %struct.TzifRule* }
+%struct.TzifRule = type { i64, i64, i1, %struct.TzifRuleDate*, %struct.TzifRuleDate* }
+%struct.TzifRuleDate = type { i32, i32, i32, i32, i64 }
 %struct.nish_result.$PlainDate.str = type { i1, %struct.PlainDate*, i8* }
+%struct.nish_array = type { i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"P1D\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"2024-02-28\00" }, align 8
@@ -30312,6 +30319,7 @@ declare noundef nonnull align 8 dereferenceable(24) %struct.nish_result.$PlainDa
 declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDate.until(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDate.since(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDate.toPlainDateTime(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.PlainDate.toZonedDateTime(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.durationFrom(i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.Duration.constructor(%struct.Duration* noundef nonnull noalias align 8 dereferenceable(88) nocapture, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef, i64 noundef) #0
 declare noundef nonnull align 8 i8* @nish.Duration.toString(%struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
@@ -30335,11 +30343,48 @@ declare noundef nonnull align 8 i8* @nish.PlainDateTime.toJSON(%struct.PlainDate
 declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.PlainDateTime.toPlainDate(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.PlainDateTime.toPlainTime(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.withPlainTime(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainTime* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.PlainDateTime.toZonedDateTime(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare noundef zeroext i1 @nish.PlainDateTime.equals(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #1
 declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.add(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.PlainDateTime.subtract(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDateTime.until(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.PlainDateTime.since(%struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture, %struct.PlainDateTime* noundef nonnull readonly align 8 dereferenceable(104) nocapture) #0
+declare void @nish.ZonedDateTime.constructor(%struct.ZonedDateTime* noundef nonnull noalias align 8 dereferenceable(168) nocapture, i64 noundef, i64 noundef, i8* noundef nonnull noalias readonly align 8, %struct.TemporalZone* noundef align 8) #0
+declare noundef nonnull align 8 i8* @nish.ZonedDateTime.toString(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.ZonedDateTime.toJSON(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef zeroext i1 @nish.ZonedDateTime.equals(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.ZonedDateTime.add(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.ZonedDateTime.subtract(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.ZonedDateTime.until(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.ZonedDateTime.since(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, %struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.ZonedDateTime.withTimeZone(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.ZonedDateTime.startOfDay(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef align 8 %struct.ZonedDateTime* @nish.ZonedDateTime.getTimeZoneTransition(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.Instant* @nish.ZonedDateTime.toInstant(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nish.ZonedDateTime.toPlainDate(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(32) %struct.PlainTime* @nish.ZonedDateTime.toPlainTime(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(104) %struct.PlainDateTime* @nish.ZonedDateTime.toPlainDateTime(%struct.ZonedDateTime* noundef nonnull readonly align 8 dereferenceable(168) nocapture) #0
+declare void @nish.TemporalZone.constructor(%struct.TemporalZone* noundef nonnull noalias align 8 dereferenceable(24) nocapture, i8* noundef nonnull noalias readonly align 8, i64 noundef, %struct.TzifZone* noundef align 8) #2
+declare noundef i64 @nish.TemporalZone.offsetAt(%struct.TemporalZone* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i64 noundef) #3
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.TemporalZone.candidates(%struct.TemporalZone* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i64 noundef) #0
+declare void @nish.Instant.constructor(%struct.Instant* noundef nonnull noalias align 8 dereferenceable(24) nocapture, i64 noundef, i64 noundef) #0
+declare noundef nonnull align 8 i8* @nish.Instant.toString(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.Instant.toJSON(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(168) %struct.ZonedDateTime* @nish.Instant.toZonedDateTimeISO(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef zeroext i1 @nish.Instant.equals(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #1
+declare noundef nonnull align 8 dereferenceable(24) %struct.Instant* @nish.Instant.add(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.Instant* @nish.Instant.subtract(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Duration* noundef nonnull readonly align 8 dereferenceable(88) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Instant.until(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare noundef nonnull align 8 dereferenceable(88) %struct.Duration* @nish.Instant.since(%struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture, %struct.Instant* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #0
+declare void @nish.TzifZone.constructor(%struct.TzifZone* noundef nonnull noalias align 8 dereferenceable(40) nocapture, i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i64 noundef, %struct.TzifRule* noundef align 8) #2
+declare noundef i32 @nish.TzifZone.countUpTo(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef i64 @nish.TzifZone.offsetAt(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef zeroext i1 @nish.TzifZone.changesAt(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef i64 @nish.TzifZone.nextTransition(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef i64 @nish.TzifZone.previousTransition(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #3
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.TzifZone.candidates(%struct.TzifZone* noundef nonnull readonly align 8 dereferenceable(40) nocapture, i64 noundef) #0
+declare void @nish.TzifRule.constructor(%struct.TzifRule* noundef nonnull noalias align 8 dereferenceable(40) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext, %struct.TzifRuleDate* noundef nonnull align 8 dereferenceable(24), %struct.TzifRuleDate* noundef nonnull align 8 dereferenceable(24)) #2
+declare void @nish.TzifRuleDate.constructor(%struct.TzifRuleDate* noundef nonnull noalias align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i64 noundef) #2
 
 define internal noundef nonnull align 8 dereferenceable(72) %struct.PlainDate* @nextDay(%struct.PlainDate* noundef nonnull readonly align 8 dereferenceable(72) nocapture %d) #0 {
 entry:
@@ -30357,6 +30402,8 @@ entry:
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { nounwind readonly "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
