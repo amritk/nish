@@ -1030,25 +1030,42 @@ const bytesDigitCount32 = (m: u32): integer<1, 10> => {
  * pass, because it is what proves the stores.
  */
 const bytesPutDigits32 = (dst: u8[], end: i32, m: u32): void => {
-  const hundred: u32 = 100
-  const length: i32 = toI32(dst.length)
   let rest: u32 = m
   let k: i32 = end
-  while (rest >= hundred && k >= 2 && k <= length) {
-    const pair: u32 = rest % hundred
-    rest = (rest - pair) / hundred
-    const p: i32 = toI32(pair) * 2
+  while (rest >= 100 && k >= 2 && k <= dst.length) {
+    const pair: i32 = toI32(rest % 100)
+    // The pair is taken off first: under Node a `u32` is a `number`, whose
+    // `/` does not truncate.
+    rest = (rest - toU32(pair)) / 100
+    const p: i32 = pair * 2
     dst[k - 2] = BYTES_DIGIT_PAIRS[p]
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
     k -= 2
   }
-  const last: i32 = toI32(rest)
-  if (last >= 10 && last < 100 && k >= 2 && k <= length) {
-    dst[k - 2] = BYTES_DIGIT_PAIRS[last * 2]
-    dst[k - 1] = BYTES_DIGIT_PAIRS[last * 2 + 1]
-  } else if (last < 10 && k >= 1 && k <= length) {
-    dst[k - 1] = BYTES_DIGIT_PAIRS[last * 2 + 1]
+  // Below 100 now; the `%` is what proves the index.
+  const p: i32 = toI32(rest % 100) * 2
+  if (rest >= 10 && k >= 2 && k <= dst.length) {
+    dst[k - 2] = BYTES_DIGIT_PAIRS[p]
+    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
+  } else if (k >= 1 && k <= dst.length) {
+    dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
   }
+}
+
+/**
+ * The index `width` bytes past `at` in `dst`, or -1 when `at` is negative or
+ * they do not all fit. Counted down from the length, so no sum can overflow.
+ */
+const bytesSpanEnd = (dst: u8[], at: i32, width: i32): i32 => {
+  if (at < 0 || width < 0) {
+    return -1
+  }
+  const room: i32 = dst.length - at
+  if (room < 0) {
+    return -1
+  }
+  const gap: i32 = room - width
+  return gap < 0 ? -1 : dst.length - gap
 }
 
 /**
@@ -1080,14 +1097,14 @@ export const putDecimalI32 = (dst: u8[], at: i32, v: i32): i32 => {
   const one: u32 = 1
   const m: u32 = v < 0 ? toU32(~v) + one : toU32(v)
   const sign: integer<0, 1> = v < 0 ? 1 : 0
-  const width: i32 = sign + bytesDigitCount32(m)
-  if (at < 0 || at > toI32(dst.length) - width) {
+  const digits: integer<1, 10> = bytesDigitCount32(m)
+  const end: i32 = bytesSpanEnd(dst, at, sign + digits)
+  if (end < 0) {
     return -1
   }
-  if (sign === 1) {
+  if (sign === 1 && at >= 0 && at < dst.length) {
     dst[at] = toU8(BYTES_MINUS)
   }
-  const end: i32 = at + width
   bytesPutDigits32(dst, end, m)
   return end
 }
@@ -1126,23 +1143,20 @@ export const putDecimalI64 = (dst: u8[], at: i32, v: i64): i32 => {
     }
   }
   const sign: integer<0, 1> = v < toI64(0) ? 1 : 0
-  const digits: integer<10, 19> = count >= 10 && count <= 19 ? count : 19
-  const width: i32 = sign + digits
-  if (at < 0 || at > toI32(dst.length) - width) {
+  const end: i32 = bytesSpanEnd(dst, at, sign + count)
+  if (end < 0) {
     return -1
   }
-  if (sign === 1) {
+  if (sign === 1 && at >= 0 && at < dst.length) {
     dst[at] = toU8(BYTES_MINUS)
   }
-  const end: i32 = at + width
-  const length: i32 = toI32(dst.length)
   // Down to nine digits, which a `u32` holds.
-  let left: i32 = digits
+  let left: i32 = count
   let k: i32 = end
-  while (left > 9 && k >= 2 && k <= length) {
-    const pair: u64 = rest % hundred
-    rest = (rest - pair) / hundred
-    const p: i32 = toI32(pair) * 2
+  while (left > 9 && k >= 2 && k <= dst.length) {
+    const pair: i32 = toI32(rest % hundred)
+    rest = rest / hundred
+    const p: i32 = pair * 2
     dst[k - 2] = BYTES_DIGIT_PAIRS[p]
     dst[k - 1] = BYTES_DIGIT_PAIRS[p + 1]
     k -= 2
