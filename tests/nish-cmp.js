@@ -28078,6 +28078,11 @@ const DECLARED = [
       "tests/link/net_http_compressor_direct/main.ts": ["bytes.ll"],
       "tests/link/net_http_direct_strict/main.ts": ["bytes.ll"],
       "tests/link/net_quic_reset_token_window/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_copy_held_gzip/main.ts": ["bytes.ll"],
+      "tests/link/std_bytes_copy_proved/main.ts": ["bytes.ll"],
+      "tests/link/std_gzip_window_codes/main.ts": ["bytes.ll"],
+      "tests/link/std_http_compress_window/main.ts": ["bytes.ll"],
+      "tests/link/std_json_field_closed_world/main.ts": ["bytes.ll"],
     }
   ),
   {
