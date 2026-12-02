@@ -1838,6 +1838,7 @@ const LINK_READ_LATER = [
   "std_json_tokenizer",
   "std_json_typed",
   "std_json_value",
+  "std_temporal_zoned",
   "thread_channel_string_many",
   "thread_scope_reclaim",
   "thread_task_release",
@@ -51948,6 +51949,147 @@ if (!only || "std_temporal".includes(only)) {
       judged.problems.join("\n")
     )
   }
+}
+
+// The zoned cross-check: `tests/link/std_temporal_zoned` has every case
+// answered again by the engine's own `Temporal`, whose zones are ICU's tzdata.
+if (!only || "std_temporal_zoned".includes(only)) {
+  if (globalThis.Temporal === undefined) {
+    skip(`link/std_temporal_zoned: Node ${process.version} has no Temporal to answer the cases with`)
+  } else {
+    const zonedCheck = await import(pathToFileURL(path.join(linkDir, "std_temporal_zoned", "check.mjs")).href)
+    const judged = zonedCheck.judge(globalThis.Temporal)
+    check(
+      `link/std_temporal_zoned: each of the ${judged.count} cases answers under Node's Temporal as expected.out says`,
+      judged.count > 0 && judged.problems.length === 0,
+      judged.problems.join("\n")
+    )
+  }
+}
+
+// The link loop runs `tests/link/std_temporal_zoned` with the environment it
+// inherits, so its zones come from the machine's /usr/share/zoneinfo. Here the
+// same binary runs again with TZDIR naming the vendored zoneinfo/ (built from
+// zones.zi by regen.mjs, which must still reproduce it byte for byte), and
+// must print expected.out again: the vectors hold under the tzdata release
+// pinned in the repository, not only under the runner's.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const caseDir = path.join(linkDir, "std_temporal_zoned")
+  const regen = spawnSync("node", [path.join(caseDir, "regen.mjs"), "--check"], { cwd: root, encoding: "utf8" })
+  if (regen.status !== 0 && /zic/.test(`${regen.stderr}`) && /ENOENT|not found/.test(`${regen.stderr}`)) {
+    skip("link/std_temporal_zoned: no zic to rebuild zoneinfo/ from zones.zi with")
+  } else {
+    check(
+      "link/std_temporal_zoned: regen.mjs --check rebuilds zoneinfo/ from zones.zi byte for byte",
+      regen.status === 0,
+      `${regen.stdout}${regen.stderr}`
+    )
+  }
+  const fixture = linkTests.includes("std_temporal_zoned")
+  const exe = path.join(buildDir, "link", "std_temporal_zoned", "app")
+  const run =
+    fixture && fs.existsSync(exe)
+      ? spawnSync(exe, [], { encoding: "utf8", env: { ...process.env, TZDIR: path.join(caseDir, "zoneinfo") } })
+      : null
+  const want = fs.readFileSync(path.join(caseDir, "expected.out"), "utf8")
+  check(
+    "link/std_temporal_zoned: with TZDIR at the vendored zoneinfo/, the program prints expected.out",
+    run !== null && run.status === 0 && run.stdout === want,
+    run !== null
+      ? `exit ${run.status}\n${run.stderr}\n${run.stdout}`
+      : fixture
+        ? `no such binary: ${exe}`
+        : "no such fixture: tests/link/std_temporal_zoned"
+  )
+}
+
+// On wasm32 there is no file to read a zone from (S6 embeds the database), and
+// a zone id is a runtime string, so any program that reaches ZonedDateTime
+// reaches the TZif loader: the build is refused, naming getenv, rather than
+// answering a RangeError at run time. A program that names no zone still
+// builds there with nish/temporal imported.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const dir = path.join(buildDir, "temporal_zoned_wasm32")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const plain = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [path.join(linkDir, "std_temporal", "main.ts"), "--target", "wasm32", "-o", `${path.join(dir, "plain")}/`]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: a nish/temporal program that names no zone builds for wasm32",
+    plain.status === 0 && fs.existsSync(path.join(dir, "plain", "main.ll")),
+    `${plain.stdout}${plain.stderr}`
+  )
+  const zoned = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [path.join(linkDir, "std_temporal_zoned", "main.ts"), "--target", "wasm32", "-o", `${path.join(dir, "zoned")}/`]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: a program that reaches ZonedDateTime is refused for wasm32, naming getenv",
+    zoned.status === 1 && /`getenv` reaches the operating system, and a wasm32 build has none/.test(zoned.stderr),
+    `${zoned.stdout}${zoned.stderr}`
+  )
+}
+
+// Only code that resolves a named zone reaches the TZif loader, so a linked
+// program that names none reaches no capability at all, `env` and `fs.read`
+// included. An open build judges every exported std method, toZonedDateTime
+// among them, which is why the std_temporal args files grant both.
+if (!only || "std_temporal_zoned".includes(only)) {
+  const dir = path.join(buildDir, "temporal_no_zone")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const plainDateOnly = path.join(dir, "plain_date.ts")
+  fs.writeFileSync(
+    plainDateOnly,
+    [
+      'import { PlainDate, plainDateFrom } from "nish/temporal"',
+      "",
+      "export const main = (): i32 => {",
+      '  const date: PlainDate = plainDateFrom("2024-02-28")',
+      "  console.log(date.add(plainDateFrom(\"2024-03-01\").since(date)).toString())",
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  for (const [label, entry, exe] of [
+    ["a PlainDate-only program", plainDateOnly, "plain_date"],
+    ["a Duration-only program (std_temporal_duration_min)", path.join(linkDir, "std_temporal_duration_min", "main.ts"), "duration"],
+  ]) {
+    const r = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", path.join(dir, exe), "--deny", "env,fs.read", "--capabilities"]), {
+      cwd: root,
+      encoding: "utf8",
+    })
+    check(
+      `link/std_temporal_zoned: ${label}, linked, reaches no capability: no env, no fs.read`,
+      r.status === 0 && /^capabilities: none \(deterministic\)$/m.test(r.stderr),
+      `exit ${r.status}\n${r.stdout}${r.stderr}`
+    )
+  }
+  // The other half: a linked program that resolves a named zone reaches both,
+  // $TZDIR through getenv and the TZif file through readFileBytesSync, and
+  // nothing else (every other capability is denied, so one more fails the build).
+  const zoned = spawnSync(
+    NISH,
+    withAllowPanics(NISH, [
+      path.join(linkDir, "std_temporal_zoned", "main.ts"),
+      "--link",
+      path.join(dir, "zoned"),
+      "--deny",
+      "entropy,exit,ffi,fs.write,net,process.spawn,signal,tty,unsafe",
+      "--capabilities",
+    ]),
+    { cwd: root, encoding: "utf8" }
+  )
+  check(
+    "link/std_temporal_zoned: the zoned program, linked, reaches env and fs.read and no other capability",
+    zoned.status === 0 && /^capabilities: env, fs\.read \(not deterministic\)$/m.test(zoned.stderr),
+    `exit ${zoned.status}\n${zoned.stdout}${zoned.stderr}`
+  )
 }
 
 // nish/temporal-tzif reads no file and no environment, so it builds for
