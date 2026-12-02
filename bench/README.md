@@ -2173,6 +2173,8 @@ statement prepared once. Text is copied into one reused buffer, with
 | `feed` | 10,000 | Reads the 20 newest posts: 20 rows of five columns. |
 | `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Nish only. |
 | `feed-cursor` | 10,000 | Does the same walk, but opens the read transaction and the four cursors on every call. Nish only. |
+| `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
+| the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
 | `notes-small`, `notes-kb`, `notes-overflow` | 20,000, 5,000, 2,000 | Reads 20 consecutive notes from a random id: Nish with one `Cursor.record` call a row, C with `id >= ? ORDER BY id LIMIT 20`. |
 | `insert` | 20,000 | Runs `INSERT … RETURNING id, created_at` in autocommit. |
 | `insert-txn` | 100,000 | Makes the same calls inside one transaction, which separates the cost of a call from the cost of its commit. |
@@ -2196,6 +2198,25 @@ Neither twin has a cursor path, so `run.mjs` runs both on the build and its
 copy only. Its report sets each against
 `feed`'s build times from the same rounds, not against C. Its figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#the-feed-through-cursors-against-sql).
+
+**The `walk-*` workloads** read N consecutive rowids of `posts` (N is 20, or
+5,000 for `-wide`) on one cursor that is opened once, inside one read
+transaction, before the timed loop. Each call starts 7,919 rows after the
+previous call's start, so the calls spread over the table. The six ways:
+
+- `walk-next`: one `seekRowid` to the first row, then `next` and `rowid` a row;
+- `walk-next-rowid`: the seek, then `nextRowid` a row;
+- `walk-previous` and `walk-previous-rowid`: the same from the last row back;
+- `walk-seek-up`: `seekRowid` each id, ascending;
+- `walk-seek-down`: `seekRowid` each id, descending.
+
+Each adds the rowids it reads to the checksum. The sum does not depend on the
+order, so the six of a width must print one line; `--validate` checks that.
+Neither twin has a cursor path, so they run on the build, its copy and, with
+cargo, the `--threads` build, where every cursor call takes the connection's
+mutex. The report adds each side's median and IQR per row. Their figures and
+what they show are in
+[docs/sqlite-cursor.md](../docs/sqlite-cursor.md#reading-consecutive-rows).
 
 **The record walk** (`notes-*`) is what [`Cursor.record`](../docs/sqlite-cursor.md)
 costs a reader that decodes SQLite's record format itself. The Nish side opens

@@ -425,6 +425,64 @@ export const main = (): i32 => {
   in ` DESC`, and databases whose encoding is not UTF-8 are refused with
   `SQLITE_SCHEMA`.
 
+### Stepping and reading the rowid in one call
+
+A loop that needs each row's rowid, and not only its columns, can step with
+`nextRowid()` (or `previousRowid()`) where it would call `next()` (or
+`previous()`) and then `rowid()`. It answers `Ok` with the rowid of the row it
+moved to, and `Err(SQLITE_DONE)` past the last row (before the first). Any
+other `Err` is the code `next` would answer: `SQLITE_MISUSE` when the cursor
+has no row to move from or has been closed, or SQLite's own. The row's columns
+read as they do after `next`.
+
+<!-- allow-panics: calls `std/sqlite.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { Database, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "nish/sqlite";
+
+const ids = (db: Database): Result<void, i32> => {
+  db.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)").orReturn();
+  db.exec("INSERT INTO t VALUES (3, 'ada'), (8, 'bo'), (21, 'cy')").orReturn();
+  db.beginRead().orReturn();
+  const opened = db.openCursor("t", "id,name");
+  if (opened.isErr()) {
+    return Err(opened.error.extendedCode);
+  }
+  const cur = opened.value;
+  const at: i64 = 8;
+  if (cur.seekRowid(at).orReturn()) {
+    const id = cur.nextRowid();
+    if (id.isOk()) {
+      console.log(`after 8: ${id.value}`);
+    }
+    const end = cur.nextRowid();
+    if (end.isErr() && end.error === SQLITE_DONE) {
+      console.log("21 is the last row");
+    }
+  }
+  return db.endRead();
+};
+
+export const main = (): i32 => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    console.error(opened.error.message);
+    return 1;
+  }
+  const db = opened.value;
+  const done = ids(db);
+  if (done.isErr()) {
+    console.error(db.error(done.error).message);
+  }
+  return db.close().isOk() && done.isOk() ? 0 : 1;
+};
+```
+
+To read a run of consecutive rowids, step through them with `nextRowid`
+rather than calling `seekRowid` once per rowid. The section
+[Reading consecutive rows](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#reading-consecutive-rows)
+has the measured costs.
+
 How it works, and the rules the adapter keeps, are in
 [Reading SQLite through B-tree cursors](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md).
 

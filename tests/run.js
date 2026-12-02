@@ -14016,7 +14016,8 @@ if (dealtHere("sqliteLink")) {
     // expect the connection's mutex held as SQLite's own API holds it. A
     // SQLITE_DEBUG, THREADSAFE=1 build asserts that on every such call, so a
     // helper that calls every exported cursor and key function (walks a table
-    // both ways, seeks a rowid, reads each kind of column, builds integer,
+    // both ways, steps and reads the rowid in one call, seeks a rowid, reads
+    // each kind of column, builds integer,
     // text and byte keys and seeks on them) exits 0 only if each takes it.
     {
       const helper = path.join(sqDir, "mutex-held.c")
@@ -14045,6 +14046,9 @@ int32_t nishsqlite_key_i64(int32_t, int64_t);
 int32_t nishsqlite_key_bytes(int32_t, const uint8_t *, uint64_t, int32_t, int32_t);
 int32_t nishsqlite_cursor_column_type(int32_t, int32_t);
 int64_t nishsqlite_cursor_rowid(int32_t);
+int64_t nishsqlite_cursor_next_rowid(int32_t);
+int64_t nishsqlite_cursor_previous_rowid(int32_t);
+int32_t nishsqlite_cursor_step_status(int32_t);
 int main(void) {
   uint8_t buf[512];
   int64_t sum = 0;
@@ -14072,6 +14076,10 @@ int main(void) {
   for (int32_t k = 0; k < 300; k++) buf[k] = k == 299 ? '7' : '0';
   if (nishsqlite_key_reset(i) != 0 || nishsqlite_key_bytes(i, buf, sizeof buf, 0, 300) != 0 ||
       nishsqlite_cursor_seek(i, 1) != 1 || nishsqlite_cursor_rowid(i) != 7) return 14;
+  if (nishsqlite_cursor_seek_rowid(c, 250) != 1 || nishsqlite_cursor_next_rowid(c) != 251 ||
+      nishsqlite_cursor_previous_rowid(c) != 250 || nishsqlite_cursor_step_status(c) != 100) return 15;
+  if (nishsqlite_cursor_last(c) != 1 || nishsqlite_cursor_next_rowid(c) != INT64_MIN ||
+      nishsqlite_cursor_step_status(c) != 101) return 16;
   if (nishsqlite_cursor_close(c) != 0 || nishsqlite_end_read(db) != 0) return 7;
   return nishsqlite_close(db) == 0 ? 0 : 8;
 }
@@ -15067,6 +15075,21 @@ int main(void) {
         rowDebugRun.status === 0 &&
         rowDebugRun.stdout === fs.readFileSync(path.join(root, rowDir, "expected.out"), "utf8"),
       rowDebug.stderr + (rowDebugRun ? rowDebugRun.stdout.slice(-2000) + rowDebugRun.stderr : "")
+    )
+    // Cursor.nextRowid and previousRowid under SQLite's asserts, on the
+    // THREADSAFE=2 build `bench/sqlite/run.mjs --threads` measures: each step
+    // reads the key of the row it landed on, across leaf and overflow pages.
+    const rowidDir = path.join("tests", "link", "std_sqlite_cursor_rowid")
+    const rowidDebug = link(path.join(rowidDir, "main.ts"), "rowid-debug", [], {
+      NISH_SQLITE_CFLAGS: "-DSQLITE_DEBUG -DSQLITE_THREADSAFE=2",
+    })
+    const rowidDebugRun = rowidDebug.status === 0 ? runOut("rowid-debug") : null
+    check(
+      "sqlite-link: std_sqlite_cursor_rowid passes with SQLite's asserts on (-DSQLITE_DEBUG -DSQLITE_THREADSAFE=2)",
+      rowidDebugRun !== null &&
+        rowidDebugRun.status === 0 &&
+        rowidDebugRun.stdout === fs.readFileSync(path.join(root, rowidDir, "expected.out"), "utf8"),
+      rowidDebug.stderr + (rowidDebugRun ? rowidDebugRun.stdout.slice(-2000) + rowidDebugRun.stderr : "")
     )
     // Cursor.record, RowRecord and reopenCursor under SQLite's asserts: the
     // record copy reads the payload as SQLite's own accessors do, overflow

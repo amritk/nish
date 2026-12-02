@@ -1119,12 +1119,19 @@ export const SQLITE_BUILD_DEFINES = [
  * written back: the nine pass-through methods and the handle's create and destroy (271).
  * Measured **11,157 bytes** on 2026-12-02 (565,396 for the unit), 11,144 on `main` before
  * it, once a fetch at or under the page cache's second bound, `below`, runs one compare
- * and the rest is out of line in `nishsqlite_pcache_raise` (13). Measured **11,361 bytes**
- * on 2026-12-02 (565,600 for the unit), 11,119 on `main` before it (the feed read's
- * fewer page fetches took 38 off 11,157), once a cursor call on the handle its thread
- * used last runs one compare and one load, the slot lookup out of line in
- * `cursor_lookup` and the cached pair cleared where a slot is given back (69), and an
- * index cursor's rowid is read in place from its record's last bytes (173).
+ * and the rest is out of line in `nishsqlite_pcache_raise` (13).
+ * Measured **11,299 bytes** on 2026-12-02 (565,538 for the unit), 11,157 on `main`
+ * before it, and **11,261** (565,500) once merged over `main`'s 11,119, the cursor's
+ * one-step-back seek in, with `Cursor.nextRowid` and `previousRowid`: the step and the rowid read in
+ * one call, `nishsqlite_cursor_next_rowid` and `_previous_rowid` 25 each, `step_rowid`
+ * 47 and `nishsqlite_cursor_step_status` 24; with the step and the rowid read each called
+ * from two exports, clang keeps them out of line at -Oz (`nishsqlite_cursor_next` and
+ * `_previous` 73 to 12 + 68 each, `nishsqlite_cursor_rowid` 340 to 12 + 335, +21 in all).
+ * Measured **MEASURED bytes** on 2026-12-02 (UNIT for the unit), 11,261 on `main`
+ * before it, once a cursor call on the handle its thread used last runs one compare and
+ * one load, the slot lookup out of line in `cursor_lookup` and the cached pair cleared
+ * where a slot is given back, and an index cursor's rowid is read in place from its
+ * record's last bytes.
  */
 const RUNTIME_SQLITE_TEXT_BUDGET = 11520
 
