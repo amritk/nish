@@ -6,6 +6,7 @@
 // the page's classes here, as the wasm32 build does.
 import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "./context.wasm32"
 import { Buffer } from "./buffer.wasm32"
+import { RenderTarget } from "./frame.wasm32"
 import { ComputePipeline, RenderPipeline } from "./pipeline.wasm32"
 import {
   GpuHostBindGroup,
@@ -254,6 +255,27 @@ export class BindGroup {
     const t = texture.texture
     if (g === 0 || t === 0) {
       return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the group or the texture has no device"))
+    }
+    if (binding < 0 || gpuBindGroupTexture(g, toU32(binding), t) !== 0) {
+      return Err(new GpuError(GPU_ERROR_USAGE, BINDING_REFUSED))
+    }
+    return Ok(true)
+  }
+
+  /**
+   * Binds what `target` holds to `binding`, replacing what it bound, for a
+   * shader to sample. A pass may not sample the texture it draws into.
+   *
+   * @param binding the `@binding` number in the shader, 0 or above
+   * @param target the render texture bound, from `createRenderTexture`
+   * @returns Ok, or an Err for a group or texture the device refused, a
+   * negative binding or a 17th binding
+   */
+  bindTarget(binding: i32, target: RenderTarget): Result<boolean, GpuError> {
+    const g = this.group
+    const t = target.offscreen
+    if (g === 0 || t === 0) {
+      return Err(new GpuError(GPU_ERROR_DEVICE_LOST, "the group or the target has no texture"))
     }
     if (binding < 0 || gpuBindGroupTexture(g, toU32(binding), t) !== 0) {
       return Err(new GpuError(GPU_ERROR_USAGE, BINDING_REFUSED))
