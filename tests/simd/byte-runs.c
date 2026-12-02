@@ -512,8 +512,6 @@ int main(int argc, char **argv) {
   avx2_note = "avx2 not built: not an x86 target";
 #endif
 
-  /* The JSON writer's walks: the entry under each pin, and each walk alone
-     over the lengths it takes. */
   /* The JSON writer's walks: the entry with each long walk stored (the
      resolver below checks which one each pin stores), and each walk alone
      over the lengths it takes. */

@@ -459,7 +459,9 @@ static int64_t nish_run_base(int cls, const uint8_t *p, int64_t from, int64_t to
 /* Which path `NISH_SIMD` and this machine pick, runtime-simd.c's
    `nish_any_choose`: 0 for the scalar one, 1 for the base one, 2 for AVX2.
    A number rather than a kernel, so the run kernels and the JSON writer each
-   map it to their own paths and neither links the other's. */
+   map it to their own paths and neither links the other's. The writer has no
+   scalar walk on x86-64: under `NISH_SIMD=scalar` it takes the 16-byte SSE2
+   base walk, as under `base`. */
 static int nish_run_level(void) {
   const char *pin = getenv("NISH_SIMD");
   if (pin != NULL && strcmp(pin, "scalar") == 0) return 0;
@@ -826,10 +828,11 @@ __attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2(uint
 }
 
 /* The walk a string over 32 bytes takes: at first the one that asks the run
-   kernels' chooser, which then stores the AVX2 walk or, for `NISH_SIMD=base`
-   or `scalar` or a machine without AVX2, the base walk, so `NISH_SIMD` pins
-   the writer as it pins the kernels. Read and written with relaxed atomics,
-   as `nish_run` is. */
+   kernels' chooser, which then stores the AVX2 walk, or the 16-byte SSE2 base
+   walk for `NISH_SIMD=base`, for a machine without AVX2 and for
+   `NISH_SIMD=scalar` too: the writer has no scalar walk on x86-64, so
+   `scalar` pins the base walk, not a byte loop. Read and written with relaxed
+   atomics, as `nish_run` is. */
 typedef int32_t (*nish_json_long_path)(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i, int64_t to);
 static int32_t nish_json_long_first(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s, int64_t i, int64_t to);
 static nish_json_long_path nish_json_long = nish_json_long_first;
