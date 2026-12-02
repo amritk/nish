@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7c4b4b7226da89b02b3c1ecb1826102bfa58bcc3c383a14f1a6117be5dd9b948
+// vector-contract-sha256: 3b214eda314784f26424b974719de38af846baccea60f9dc94bfb9797205e57a
 
 import { Suite } from "nish/testing";
 import { sha256 } from "nish/crypto/sha256";
@@ -25,21 +25,24 @@ const hexOf = (bytes: u8[]): string => {
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
-  const n: i32 = toI32(hex.length) >> 1;
-  const out: u8[] = new Array<u8>(n);
-  for (let i: i32 = 0; i < n; i += 1) {
-    out[i] = toU8(nibble(hex.charCodeAt(2 * i)) * 16 + nibble(hex.charCodeAt(2 * i + 1)));
+  const out: u8[] = [];
+  const n: i32 = toI32(hex.length);
+  for (let i: i32 = 0; i < n - 1; i += 2) {
+    out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
   }
   return out;
 };
 
-/** One hex digit's value. */
+/** One lowercase hex digit's value (0 for any other character). */
 const nibble = (c: number): i32 => {
   const v: i32 = toI32(c);
-  if (v >= 97) {
+  if (v >= 97 && v <= 102) {
     return v - 87;
   }
-  return v - 48;
+  if (v >= 48 && v <= 57) {
+    return v - 48;
+  }
+  return 0;
 };
 
 /** Equal contents, or both null. */
@@ -47,12 +50,13 @@ const bytesEq = (a: u8[] | null, b: u8[] | null): boolean => {
   if (a === null || b === null) {
     return a === null && b === null;
   }
-  const n: i32 = toI32(a.length);
-  if (n !== toI32(b.length)) {
+  const x: u8[] = a;
+  const y: u8[] = b;
+  if (x.length !== y.length) {
     return false;
   }
-  for (let i: i32 = 0; i < n; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i: i32 = 0; i < toI32(x.length); i += 1) {
+    if (i < y.length && x[i] !== y[i]) {
       return false;
     }
   }
@@ -207,8 +211,9 @@ const clause_P_LEN_256 = (t: Suite): boolean => {
     "a22628c51c5c676fd6a4e4526a7444c25e5b811042d7041c22ac75706f20ef080dd453ddf261a64cc6aa8e4f0409ca5795b010f4bff471c1789600779dafa01b05866814b46a0fbd31e67b3264da6d81645375f7404aa51c8d1f057bb452a5f191e3be585810c5bdd295e9d028de170292c65f64b531631dda5d50fd6916492af20fb6325143a88da5247f304b7ac3da94415553dd4d5ac13f8aff7435cd33b19b8c3a79a853cd8af212674adca0dc00536bc2fbbdc78d880c15fd7926cc93404614b8c8603ad13f7e7c7c33ad4aabee779e5b6715c134f43242611207d2e44da7aecf7a347b",
     "9ab983fc29ecc6bf1ef50ebbcb6ebdab7f8c1bf42976a6d638ce0e475babc044cd54badc2976365e2ccfd9bf5a348bfbc088621ccc4d13c810fff47fd2bf1431a317783c5a23b9cd6e2e68f939676be6ab6bb468f9594cc77aa45ef6338b75eb931ea2d0d109245ecbb67ffc3fb52cbb90b2d3bfde27139ce619d71d1c818180db11396318f686cc1d0e57534423759210ccbe0a315e83c0d30e26dfd3e10ab08c6cd6068172",
   ];
-  for (let i: i32 = 0; i < 29; i += 1) {
-    const v_m: u8[] = unhex(table_m[i]);
+  for (let i: i32 = 0; i < 29 && i < table_m.length; i += 1) {
+    const r_m: string = table_m[i];
+    const v_m: u8[] = unhex(r_m);
     const holds: boolean = (toI32(sha256(v_m).length) === 32);
     if (!holds) {
       return t.fail("[P-LEN-256] sha256 gives 32 bytes for any message (R-DIGEST, R-SHA256-OUT)", `sample ${i + 1} of 29 (len(m) = ${toI32(v_m.length)}): the assertion is false`);
@@ -290,9 +295,11 @@ const clause_P_CHUNK = (t: Suite): boolean => {
     "1c",
     "d4",
   ];
-  for (let i: i32 = 0; i < 30; i += 1) {
-    const v_m: u8[] = unhex(table_m[i]);
-    const v_b: u8[] = unhex(table_b[i]);
+  for (let i: i32 = 0; i < 30 && i < table_m.length && i < table_b.length; i += 1) {
+    const r_m: string = table_m[i];
+    const r_b: string = table_b[i];
+    const v_m: u8[] = unhex(r_m);
+    const v_b: u8[] = unhex(r_b);
     const holds: boolean = !bytesEq(sha256(v_m), sha256(concatBytes(v_m, v_b)));
     if (!holds) {
       return t.fail("[P-CHUNK] the digest depends on every byte: appending one byte changes it (R-DIGEST)", `sample ${i + 1} of 30 (len(m) = ${toI32(v_m.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
@@ -313,7 +320,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_P_LEN_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CHUNK(t) ? "1" : "0"}`;
   const code: i32 = t.done();
-  const nonce: string = toI32(process.argv.length) > 1 ? process.argv[1] : "-";
+  const argv: string[] = process.argv;
+  const nonce: string = 1 < argv.length ? argv[1] : "-";
   console.log(`vector-done ${nonce} ${ran}`);
   return code;
 };

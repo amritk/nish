@@ -15,7 +15,7 @@ stages:
         content: Add instruction-count programs to bench/instructions.json (see bench/README.md, Instruction counts, and bench/run.mjs) that call the functions this package changes - HKDF extract and expand, HMAC, a JWT verify and an X.509 parse, whichever the nine existing crypto kernels do not reach; baseline them on CI's runner before any site is changed, and take every count from CI's table, never a local run — see WP83 S1
         status: pending
       - id: s1-fix
-        content: Remove or prove every site in std/crypto/sha1.ts, std/crypto/sha256.ts, std/crypto/sha512.ts, std/crypto/hmac.ts, std/crypto/hkdf.ts, std/crypto/ct.ts, std/crypto/base64url.ts, std/crypto/scram.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP83 S1
+        content: 'Remove or prove every site in std/crypto/sha1.ts, std/crypto/sha256.ts, std/crypto/sha512.ts, std/crypto/hmac.ts, std/crypto/hkdf.ts, std/crypto/ct.ts, std/crypto/base64url.ts, std/crypto/scram.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP83 S1'
         status: pending
       - id: s1-security
         content: Update the docs/security std/crypto record where a fixed finding moved; keep every wipe and the constant-time property (the nish:secret wipe test under opt -O2 must still pass) — see WP83 S1
@@ -33,7 +33,7 @@ stages:
     issue: 2148
     todos:
       - id: s2-fix
-        content: Remove or prove every site in std/crypto/aes.ts, std/crypto/chacha20poly1305.ts, std/crypto/x25519.ts, std/crypto/ed25519.ts, std/crypto/bcrypt.ts, std/crypto/bcrypt-batch.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP83 S2
+        content: 'Remove or prove every site in std/crypto/aes.ts, std/crypto/chacha20poly1305.ts, std/crypto/x25519.ts, std/crypto/ed25519.ts, std/crypto/bcrypt.ts, std/crypto/bcrypt-batch.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP83 S2'
         status: pending
       - id: s2-security
         content: Update the docs/security std/crypto record where a fixed finding moved; keep every wipe and the constant-time property — see WP83 S2
@@ -51,7 +51,7 @@ stages:
     issue: 2149
     todos:
       - id: s3-fix
-        content: Remove or prove every site in std/crypto/p256.ts, std/crypto/p384.ts, std/crypto/rsa.ts, std/crypto/jwt.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP83 S3
+        content: 'Remove or prove every site in std/crypto/p256.ts, std/crypto/p384.ts, std/crypto/rsa.ts, std/crypto/jwt.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP83 S3'
         status: pending
       - id: s3-security
         content: Update the docs/security std/crypto record where a fixed finding moved; keep every wipe and the constant-time property — see WP83 S3
@@ -69,7 +69,7 @@ stages:
     issue: 2150
     todos:
       - id: s4-fix
-        content: Remove or prove every site in std/crypto/x509.ts, std/crypto/pki.ts, std/crypto/pki-roots.ts, std/crypto/x509-random.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP83 S4
+        content: 'Remove or prove every site in std/crypto/x509.ts, std/crypto/pki.ts, std/crypto/pki-roots.ts, std/crypto/x509-random.ts the way #2103 did (no nish:unsafe, no made-up-value guards, a Result where the failure is real, a proof where unreachable) — see WP83 S4'
         status: pending
       - id: s4-security
         content: Update the docs/security std/crypto record where a fixed finding moved — see WP83 S4
@@ -106,6 +106,39 @@ stages:
         status: pending
       - id: s5-pins
         content: Regenerate the pinned std line numbers, the checked goldens and docs/reference, add the nish-cmp DECLARED and file exit entries the IR moves need, and lower tests/std-panics.json to the exact new counts with the before and after table in the PR body — see WP83 S5, Pins and ratchet
+        status: pending
+  - id: s6-hkdf-labels
+    title: WP83 S6 — an HKDF label with a character above U+007F is refused, not truncated
+    goal: hkdfLabel, hkdfLabelInto, hkdfLabelOrNull and the held derive path refuse a label or prefix holding any code unit above 0x7F, answering null or false the way the length refusals do, so two labels can no longer build one HkdfLabel (owner decision 2026-12-02 — refuse, not UTF-8 encode).
+    issue: 2520
+    verification: node tests/run.js crypto && node tests/run.js link && node tests/run.js std-panics && node tests/run.js instructions && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js
+    todos:
+      - id: s6-refuse
+        content: Add the above-0x7F refusal to every charCodeAt label and prefix write in std/crypto/hkdf.ts (about lines 441, 823 and 827) and document it on each public Expand-Label form — see WP83 S6
+        status: pending
+      - id: s6-test
+        content: Add a tests/link case that derives with a non-ASCII label and fails when the check is removed, including the two-labels-one-key example from the issue — see WP83 S6
+        status: pending
+      - id: s6-record
+        content: Add a K1 row to docs/security/crypto-k1.md citing the test, and update its docs/security/README.md row — see WP83 S6
+        status: pending
+  - id: s7-review-leftovers
+    title: WP83 S7 — crypto and TLS review leftovers from the examples-strict run
+    goal: 'The non-blocking crypto and TLS findings from #2489''s review (via #2497) are fixed or recorded - Sha256.absorbWindow''s silent no-op, a buffer pool of size 0, fetch''s untested arms, the key-schedule Held callers that drop the boolean, and the stale hmac line pins in the crypto record.'
+    verification: node tests/run.js crypto && node tests/run.js net && node tests/run.js link && node tests/run.js std-panics && node tests/run.js instructions && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js
+    issue: 2654
+    todos:
+      - id: s7-absorb
+        content: Make Sha256.absorbWindow (std/crypto/sha256.ts:606) refuse an out-of-range window visibly or prove its one caller in range — see WP83 S7
+        status: pending
+      - id: s7-pool-fetch
+        content: Decide and test std/net/buffer-pool.ts at size 0, and add tests/link cases for fetch's untested arms — see WP83 S7
+        status: pending
+      - id: s7-held
+        content: Make the tests/link callers of the key-schedule Held functions read the boolean they answer — see WP83 S7
+        status: pending
+      - id: s7-docs
+        content: Fix the stale std/crypto/hmac.ts line pins in docs/security/crypto-k1.md and the base64EncodeInto message — see WP83 S7
         status: pending
 ---
 
@@ -290,3 +323,25 @@ Follow rules 2 to 6. Run `node tests/run.js std-panics --update-std-panics` and 
 ### Out of scope
 
 The sites S1, S3 and S4 left in their modules are not in scope: base64url, hmac, jwt, pki-roots, x509-random and x509, which their own records already cover. A residual entry for those modules is a later change. So is making the residual coverage check apply to every std/ module.
+
+## WP83 S6 — an HKDF label with a character above U+007F is refused, not truncated
+
+Issue #2520 (found in review of #2519). [`std/crypto/hkdf.ts`](../../std/crypto/hkdf.ts) writes an HKDF label one UTF-16 code unit at a time as `toU8(toI32(label.charCodeAt(k)))` (about lines 441, 823 and 827), and checks `label.length > 249` in code units, while RFC 8446 §7.1 counts bytes. `toU8` truncates, so a code unit above 0xFF keeps only its low byte and two different labels (for example `"š"`, U+0161, and `"a"`, 0x61) build the same `HkdfLabel` and derive the same key. No TLS or QUIC caller reaches it (they pass ASCII literals); a user program calling `hkdfExpandLabelSha256`/`384`, their `Secret` and held twins, or `hkdfExpandLabelInto` does.
+
+**Decision (owner, 2026-12-02): refuse.** A label or prefix holding any code unit above 0x7F answers `null` (the one-shot and `Secret` forms) or `false` (the `*Into` and `*Held` forms), the way the length refusals already answer. It is not UTF-8 encoded.
+
+- Add the check to every label and prefix write path, before any byte is written, and leave the derived key of every ASCII label byte-identical (the TLS 1.3 and QUIC vectors still pass).
+- Document the refusal in each public Expand-Label form's doc comment (`@returns`).
+- A `tests/link` case derives with a non-ASCII label, expects the refusal, and fails when the check is removed. It also shows the two labels above no longer derive one key.
+- A K1 row in [`docs/security/crypto-k1.md`](../../docs/security/crypto-k1.md) (Fixed, citing the test) and its [`docs/security/README.md`](../../docs/security/README.md) row.
+- Rerun vector's `check` and `mutate` on the HKDF contract if one exists. No `bench/instructions.json` row may rise.
+
+## WP83 S7 — crypto and TLS review leftovers from the examples-strict run
+
+From #2497 (crypto and TLS part, from the review of #2489). Confirm each item is still live on `main` first; drop any a later PR fixed and say so in the PR body. Already gone on 2026-12-02 and out of scope: the HMAC second digest (a second `digestInto` answers `false`), the `tls-certificates.md` opt-out, and the `getRandomValues` callers (#2614).
+
+- `Sha256.absorbWindow` ([`std/crypto/sha256.ts:606`](../../std/crypto/sha256.ts)) absorbs nothing on an out-of-range window. Its only caller passes a fixed in-range window: prove that window and drop the silent branch, or answer `false`.
+- [`std/net/buffer-pool.ts`](../../std/net/buffer-pool.ts) with size 0: pin what it does with a `tests/run.js` check, and refuse it at construction if it is meaningless.
+- `std/net/fetch.ts` arms the review found untested: a `tests/link` case for each.
+- The `tests/link` callers of the key-schedule `*Held` functions drop the boolean they answer: read it and fail the case on `false`.
+- Stale `std/crypto/hmac.ts` line pins in [`docs/security/crypto-k1.md`](../../docs/security/crypto-k1.md) (check every `hmac.ts:NNN` against the file), and the `base64EncodeInto` message.

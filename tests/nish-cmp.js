@@ -27984,6 +27984,12 @@ const DECLARED = [
     why: "the module declares HpackCursor.reset, which returns i1 where the reference's returns void, and HpackDecoder.working, HpackWork.constructor, HpackCursor.constructor and HpackCursor.reset no longer reach a panic, so their declarations take the other attribute group",
   },
   {
+    program: "tests/link/net_http3_server_refused_config/main.ts",
+    file: "hkdf.ll",
+    changelog: HKDF_ASCII_LABEL,
+    why: "a program that links hkdf.ts, which gains hkdfLabelAscii for hkdfLabelOrNull and hkdfExpandLabelInto to refuse a label holding a code unit above 0x7F, so the module defines one more function and renumbers the attribute groups after it; the program and the refusal landed in separate changes, so neither declared the pair",
+  },
+  {
     program: "tests/link/crypto_hkdf_held_into_output_try/main.ts",
     file: "hkdf.ll",
     changelog: HKDF_ASCII_LABEL,
