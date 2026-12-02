@@ -664,7 +664,7 @@ What each shape shows:
 - **Dense AVX2 8 KB:** 172,290 → 100,785.
 - **Cost:** +9 instructions on a 16 to 32 B string with one escape.
 
-#2686 recorded rises of +11 to +18 instructions on `std-ring`, `std-json-typed` and `pg-carrier` in `raises`. Its `wp68-decimal` new/old medians were 0.965 for drawn i32 (noise), 0.786 for status codes, 0.810 for i64 and 0.540 for u32.
+#2686 measured rises of +11 to +18 instructions on `std-ring`, `std-json-typed` and `pg-carrier`, far inside the gate's +0.100% tolerance, so none needed a `raises` entry. Its `wp68-decimal` new/old medians were 0.965 for drawn i32 (noise), 0.786 for status codes, 0.810 for i64 and 0.540 for u32.
 
 #### Whole run, timed, `3dede2c9` against `a70427e6`
 
@@ -700,7 +700,7 @@ The pretty median is 1.5% slower, inside its 2.3% band. #2686 measured `json-wri
 | decode-std 507 B | 2,000.0 | 2,043.5 | ±3.8% |
 | decode-old 507 B | 2,159.6 | 2,138.9 | ±0.1% |
 
-Verify 507 B's medians differ by 6%, but its rounds spread 35% and its minimums are 3,186.5 and 3,237.9, so it is not read as a gain. Decode-old 148 B, at −3.3%, is outside its band, but no commit in the range touches JWT's decode, so it is not claimed either. Every other case is inside its band.
+Verify 507 B's medians differ by 6%, but its rounds spread 35% and its minimums are 3,186.5 and 3,237.9, so it is not read as a gain. Decode-old 148 B, at −3.3%, is outside its band, but the range changes nothing under `std/jwt*`, `std/base64*`, `std/crypto` or `bench/jwt-verify`, so it is not claimed either. Every other case is inside its band.
 
 **`node bench/runtime-copies/run.mjs --base-compiler <3dede2c9's nish>`**, median ns, 16 rounds, each tree's compiler building `a70427e6`'s program:
 
@@ -751,7 +751,19 @@ Nothing here is claimed.
 
 The runs had no failures, no lost requests and no closes. The in-run copy bands on server µs reach 9.2%, and the p99 bands reach 180%, so this is noise.
 
-SQLITE_PLACEHOLDER
+**`node bench/sqlite/run.mjs --no-rust`**, `a70427e6` only, `main.ts` against `twin.c`, 12 rounds, SQLite 3.54.1, ns a call:
+
+| Case | nish min / median | C min / median | nish − C, median | Band min / median |
+| --- | ---: | ---: | ---: | ---: |
+| lookup | 6,256 / 6,659 | 6,227 / 6,436 | +3.5% | 0.0% / 2.5% |
+| feed | 21,826 / 22,934 | 20,198 / 21,459 | +6.9% | 2.9% / 5.4% |
+| notes-small | 5,274 / 5,542 | 6,237 / 6,610 | −16.2% | 0.6% / 3.7% |
+| notes-kb | 19,917 / 22,226 | 22,046 / 23,447 | −5.2% | 1.0% / 4.5% |
+| notes-overflow | 52,877 / 56,329 | 70,973 / 76,724 | −26.6% | 3.5% / 9.5% |
+| insert | 20,055 / 21,167 | 20,232 / 21,260 | −0.4% | 0.0% / 0.9% |
+| insert-txn | 6,055 / 6,470 | 6,130 / 6,372 | +1.5% | 0.5% / 3.7% |
+
+`--base 3dede2c9` cannot build: `a70427e6`'s `bench/sqlite/main.ts` calls `Cursor.nextRowid` and `Cursor.previousRowid`, which `3dede2c9`'s std does not have, and the bench itself changed in the range. So this table states where main stands against C, not a change. Neither side writes JSON. The run's cursor and walk rows, which have no C twin, are left out.
 
 #### The instructions gate
 
