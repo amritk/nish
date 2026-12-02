@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|insert|insert-txn> <db> <count>
+//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|notes|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -31,6 +31,12 @@
 //   columns read by one `Cursor.readRow` call instead of one call a column,
 //   the column lists chosen by `selectRow` once, before the timed loop; the
 //   likes count still reads its key with `columnI64`.
+// - notes: the record walk, on a database `twin notes-seed` makes (small,
+//   KB-sized or overflowing rows): one cursor on the notes table, opened
+//   before the timed loop; a call seeks a random id and reads 20 consecutive
+//   rows, each with one `Cursor.record` call, decoding the fields it folds
+//   with its own walk of the record header (NoteRecord). twin.c's `notes`
+//   reads the same rows with `id >= ? ORDER BY id LIMIT 20`.
 // - insert: `INSERT … RETURNING id, created_at` in autocommit, WAL with
 //   `synchronous=NORMAL`; `insert-txn` the same calls inside one transaction,
 //   which tells a call's cost from its commit's.
@@ -296,6 +302,169 @@ const walkFeedCounted = (
   return ok ? rows : -1
 }
 
+/** The rows a notes walk reads from its random start: twin.c's NOTES_RUN. */
+const NOTES_RUN: i32 = 20
+/** The notes table's fields, in its record: id (NULL), user_id, score, title, body, created_at. */
+const NOTE_FIELDS: i32 = 6
+
+/**
+ * One notes row read with `Cursor.record` and decoded here, by a walk of
+ * SQLite's record header (https://sqlite.org/fileformat2.html#record_format):
+ * the header's length, then a serial type per field, each a varint; the
+ * fields' bytes follow the header in order. The id is the row's key and
+ * reads as NULL in the record, so it is `rowid()`.
+ */
+class NoteRecord {
+  buf: u8[]
+  /** The next byte the varint reader reads. */
+  at: i32 = 0
+  /** Set when a varint runs past the header or a field past the record. */
+  bad: boolean = false
+  /** Each field's serial type and offset in `buf`. */
+  types: u64[]
+  offsets: i32[]
+
+  constructor() {
+    this.buf = new Array<u8>(256)
+    this.types = new Array<u64>(NOTE_FIELDS)
+    this.offsets = new Array<i32>(NOTE_FIELDS)
+  }
+
+  /** The varint at `at`, whose bytes end before `end`; `at` moves past it. */
+  varint(end: i32): u64 {
+    const buf: u8[] = this.buf
+    let v: u64 = 0
+    for (let k: i32 = 0; k < 9; k += 1) {
+      const at: i32 = this.at
+      if (at < 0 || at >= end || at >= toI32(buf.length)) {
+        this.bad = true
+        return 0
+      }
+      const b: u64 = toU64(buf[at])
+      this.at = at + 1
+      if (k === 8) {
+        // The ninth byte gives all eight of its bits.
+        return (v << 8) | b
+      }
+      v = (v << 7) | (b & 0x7f)
+      if (b < 0x80) {
+        return v
+      }
+    }
+    return v
+  }
+
+  /**
+   * The current row read and folded as twin.c's fold_note folds it: id,
+   * user_id, the score's eight bytes as two big-endian words, title,
+   * created_at, then body's length and its first 16 bytes.
+   *
+   * @returns false when the read failed or the record is not a note's.
+   */
+  read(cur: Cursor, f: Fold): boolean {
+    let r = cur.record(this.buf)
+    if (r.isOk() && r.value > toI32(this.buf.length)) {
+      this.buf = new Array<u8>(r.value)
+      r = cur.record(this.buf)
+    }
+    if (r.isErr() || r.value > toI32(this.buf.length)) {
+      return false
+    }
+    const n: i32 = r.value
+    this.bad = false
+    this.at = 0
+    const header: u64 = this.varint(n)
+    if (this.bad || header > toU64(n)) {
+      return false
+    }
+    const end: i32 = toI32(header)
+    // A field's offset is the header's end plus every earlier field's size.
+    let off: i64 = toI64(end)
+    for (let c: i32 = 0; c < NOTE_FIELDS; c += 1) {
+      const t: u64 = this.varint(end)
+      if (this.bad || t === 10 || t === 11) {
+        return false
+      }
+      this.types[c] = t
+      this.offsets[c] = toI32(off)
+      off += serialSize(t)
+      if (off > toI64(n)) {
+        return false
+      }
+    }
+    const buf: u8[] = this.buf
+    const types: u64[] = this.types
+    const offsets: i32[] = this.offsets
+    f.add(toU32(cur.rowid()))
+    // user_id: an integer of 1 to 8 bytes, or the constant 0 or 1.
+    f.add(toU32(intAt(buf, offsets[1], types[1])))
+    // score: a float, its eight bytes big-endian.
+    if (types[2] !== 7) {
+      return false
+    }
+    f.add(be32(buf, offsets[2]))
+    f.add(be32(buf, offsets[2] + 4))
+    if (!isText(types[3]) || !isText(types[4]) || !isText(types[5])) {
+      return false
+    }
+    f.span(buf, offsets[3], toI32(serialSize(types[3])))
+    f.span(buf, offsets[5], toI32(serialSize(types[5])))
+    const body: i32 = toI32(serialSize(types[4]))
+    f.add(toU32(body))
+    f.span(buf, offsets[4], body < 16 ? body : 16)
+    return true
+  }
+}
+
+/** A serial type's size in bytes: 0 to 9 by the table, then a BLOB's or TEXT's length. */
+const serialSize = (t: u64): i64 => {
+  if (t >= 12) {
+    // Even N is a BLOB of (N - 12) / 2 bytes, odd N TEXT of (N - 13) / 2.
+    return toI64((t - 12) >> 1)
+  }
+  if (t === 5) {
+    return 6
+  }
+  if (t === 6 || t === 7) {
+    return 8
+  }
+  if (t >= 1 && t <= 4) {
+    return toI64(t)
+  }
+  return 0
+}
+
+/** True for a TEXT serial type: odd and at least 13. */
+const isText = (t: u64): boolean => t >= 13 && (t & 1) === 1
+
+/** The four bytes at `at` as a big-endian word. */
+const be32 = (buf: u8[], at: i32): u32 =>
+  (toU32(buf[at]) << 24) | (toU32(buf[at + 1]) << 16) | (toU32(buf[at + 2]) << 8) | toU32(buf[at + 3])
+
+/**
+ * An integer field of serial type `t` at `at`: 1 to 6 a big-endian two's
+ * complement integer of 1, 2, 3, 4, 6 or 8 bytes, 8 and 9 the constants 0
+ * and 1, anything else 0.
+ */
+const intAt = (buf: u8[], at: i32, t: u64): i64 => {
+  if (t === 9) {
+    return 1
+  }
+  if (t < 1 || t > 6) {
+    return 0
+  }
+  const width: i32 = toI32(serialSize(t))
+  let v: u64 = 0
+  for (let k: i32 = 0; k < width; k += 1) {
+    v = (v << 8) | toU64(buf[at + k])
+  }
+  if (width < 8 && (v >> toU64(width * 8 - 1)) === 1) {
+    // Negative: the bits above the field's width are ones.
+    v = v | (~toU64(0) << toU64(width * 8))
+  }
+  return toI64(v)
+}
+
 /**
  * One feed call through cursors, as a request makes it: `beginRead`, open the
  * four cursors, walk them, `endRead`, which closes them. Answers the rows
@@ -456,6 +625,57 @@ export const main = (): number => {
         }
       }
       t1 = monotonicNanos()
+    } else {
+      failed = count
+    }
+    if (db.endRead().isErr()) {
+      failed += 1
+    }
+  } else if (mode === "notes") {
+    // One read transaction and one cursor, opened before the timed loop; a
+    // call seeks a random id and reads NOTES_RUN consecutive rows, each with
+    // one `record` call and the header walk above.
+    if (db.beginRead().isErr()) {
+      return 2
+    }
+    const opened = db.openCursor("notes", "id,user_id,score,title,body,created_at")
+    if (opened.isOk()) {
+      const cur = opened.value
+      const rec = new NoteRecord()
+      // Untimed: the last id, which bounds the walks' starts.
+      const last = cur.last()
+      const total: i64 = last.isOk() && last.value ? cur.rowid() : 0
+      if (total >= toI64(NOTES_RUN)) {
+        const starts: u32 = toU32(total - toI64(NOTES_RUN) + 1)
+        let x: u32 = 2463534242
+        t0 = monotonicNanos()
+        for (let i: i32 = 0; i < count; i += 1) {
+          x = x ^ (x << 13)
+          x = x ^ (x >> 17)
+          x = x ^ (x << 5)
+          const s = cur.seekRowid(toI64(x % starts) + 1)
+          let on: boolean = s.isOk() && s.value
+          if (!on) {
+            failed += 1
+          }
+          for (let k: i32 = 0; on && k < NOTES_RUN; k += 1) {
+            rows += 1
+            if (!rec.read(cur, f)) {
+              failed += 1
+            }
+            if (k + 1 < NOTES_RUN) {
+              const nx = cur.next()
+              on = nx.isOk() && nx.value
+              if (!on) {
+                failed += 1
+              }
+            }
+          }
+        }
+        t1 = monotonicNanos()
+      } else {
+        failed = count
+      }
     } else {
       failed = count
     }

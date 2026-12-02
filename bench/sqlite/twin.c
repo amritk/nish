@@ -9,7 +9,9 @@
  *                                  the same generator from another seed and at
  *                                  other sizes: run.mjs trains a --variant pgo
  *                                  build on such a database, not the timed one
- *   twin <workload> <db> <count>   lookup | feed | insert | insert-txn
+ *   twin notes-seed <db> <shape>   the record walk's notes table, one shape a
+ *                                  database: small, kb or overflow rows
+ *   twin <workload> <db> <count>   lookup | feed | insert | insert-txn | notes
  *   twin options <db>              SQLite's compile options, one a line, which
  *                                  run.mjs holds twin.rs's against
  *
@@ -234,6 +236,104 @@ static void make_bodies(void) {
     for (int j = 0; j < body_len(k); j++) bodies[k * 256 + j] = j % 6 == 5 ? ' ' : (uint8_t)('a' + (j * 7 + k) % 26);
 }
 
+/* ---- The notes: one table at three row sizes ---------------------------- */
+
+/* The record walk (`notes`) reads a table of its own, not the challenge's:
+ * posts.body is at most 500 bytes, and the walk needs rows of several KB and
+ * rows that spill onto overflow pages. Each shape is its own database, made
+ * by `twin notes-seed <db> <shape>` with the default 4096-byte page, on which
+ * a table row keeps up to 4061 bytes of its record on the page. */
+#define NOTES_SQL                                                                                  \
+  "CREATE TABLE notes (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, score REAL NOT NULL,"      \
+  " title TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)"
+/* A walk reads NOTES_RUN consecutive rows from a random id. */
+#define NOTES_RUN 20
+
+struct shape {
+  const char *name;
+  int rows, body_min, body_max;
+};
+/* small: posts' sizes; kb: 2,000 to 3,500 bytes, every record on its page;
+ * overflow: 6,000 to 24,000 bytes, every record on one to six overflow pages. */
+static const struct shape SHAPES[] = {
+    {"small", 100000, 40, 400}, {"kb", 20000, 2000, 3500}, {"overflow", 5000, 6000, 24000}};
+
+static int notes_seed(const char *path, const char *name) {
+  const struct shape *sh = NULL;
+  for (int k = 0; k < COUNT(SHAPES); k++)
+    if (strcmp(SHAPES[k].name, name) == 0) sh = &SHAPES[k];
+  if (sh == NULL) {
+    fprintf(stderr, "twin notes-seed: no shape %s (small, kb or overflow)\n", name);
+    return 2;
+  }
+  remove(path);
+  sqlite3 *db = NULL;
+  if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK) die(db, path);
+  exec(db, "PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF");
+  exec(db, NOTES_SQL);
+  exec(db, "BEGIN");
+  const int64_t start = 1735689600000; /* 2025-01-01T00:00:00Z */
+  static char text[24064];
+  char title[64], ts[32];
+  sqlite3_stmt *st =
+      prepare(db, "INSERT INTO notes (id, user_id, score, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?)");
+  for (int i = 1; i <= sh->rows; i++) {
+    int user = 1 + pick(USERS);
+    /* A quarter past a whole number, so the REAL is stored as a float. */
+    double score = pick(100000) + 0.25;
+    const char *adjective = ADJECTIVES[pick(COUNT(ADJECTIVES))];
+    const char *noun = NOUNS[pick(COUNT(NOUNS))];
+    int tn = snprintf(title, sizeof title, "%s %s %d", adjective, noun, i);
+    int want = sh->body_min + pick(sh->body_max - sh->body_min + 1), n = 0;
+    while (n < want) {
+      const char *word = WORDS[pick(COUNT(WORDS))];
+      n += snprintf(text + n, sizeof text - (size_t)n, "%s%s", n > 0 ? " " : "", word);
+    }
+    iso(start + (int64_t)i * 6113, ts);
+    sqlite3_bind_int(st, 1, i);
+    sqlite3_bind_int(st, 2, user);
+    sqlite3_bind_double(st, 3, score);
+    sqlite3_bind_text(st, 4, title, tn, SQLITE_STATIC);
+    sqlite3_bind_text(st, 5, text, want, SQLITE_STATIC);
+    sqlite3_bind_text(st, 6, ts, -1, SQLITE_STATIC);
+    if (sqlite3_step(st) != SQLITE_DONE) die(db, "notes");
+    sqlite3_reset(st);
+  }
+  sqlite3_finalize(st);
+  exec(db, "COMMIT");
+  if (sqlite3_close(db) != SQLITE_OK) die(db, "close");
+  printf("seeded %s: %d notes of %d to %d bytes\n", path, sh->rows, sh->body_min, sh->body_max);
+  return 0;
+}
+
+/* `n` bytes at `p` folded with their length first, as main.ts's Fold.span
+ * folds them. */
+static uint32_t fold_span(uint32_t sum, const unsigned char *p, int n) {
+  sum = fold(sum, (uint32_t)n);
+  for (int k = 0; k < n; k++) sum = fold(sum, p[k]);
+  return sum;
+}
+
+/* One note as the record walk folds it: id, user_id, the score's bits high
+ * word first, title, created_at, then body's length and its first 16 bytes.
+ * Text is folded where SQLite answers it, with no copy: what a C reader of
+ * the API does. */
+static uint32_t fold_note(uint32_t sum, sqlite3_stmt *st) {
+  sum = fold(sum, (uint32_t)sqlite3_column_int64(st, 0));
+  sum = fold(sum, (uint32_t)sqlite3_column_int64(st, 1));
+  double score = sqlite3_column_double(st, 2);
+  uint64_t bits;
+  memcpy(&bits, &score, sizeof bits);
+  sum = fold(sum, (uint32_t)(bits >> 32));
+  sum = fold(sum, (uint32_t)bits);
+  sum = fold_span(sum, sqlite3_column_text(st, 3), sqlite3_column_bytes(st, 3));
+  sum = fold_span(sum, sqlite3_column_text(st, 5), sqlite3_column_bytes(st, 5));
+  const unsigned char *body = sqlite3_column_text(st, 4);
+  int n = sqlite3_column_bytes(st, 4);
+  sum = fold(sum, (uint32_t)n);
+  return fold_span(sum, body, n < 16 ? n : 16);
+}
+
 static int options(const char *path) {
   sqlite3 *db = NULL;
   if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK) die(db, path);
@@ -270,8 +370,9 @@ int main(int argc, char **argv) {
     return seed(argv[2], argv[3], users, posts, likes);
   }
   if (argc == 3 && strcmp(argv[1], "options") == 0) return options(argv[2]);
+  if (argc == 4 && strcmp(argv[1], "notes-seed") == 0) return notes_seed(argv[2], argv[3]);
   if (argc != 4) {
-    fprintf(stderr, "usage: twin seed <db> <schema.sql> [<seed> <users> <posts> <likes>] | twin options <db> | twin <lookup|feed|insert|insert-txn> <db> <count>\n");
+    fprintf(stderr, "usage: twin seed <db> <schema.sql> [<seed> <users> <posts> <likes>] | twin notes-seed <db> <small|kb|overflow> | twin options <db> | twin <lookup|feed|insert|insert-txn|notes> <db> <count>\n");
     return 2;
   }
   const char *mode = argv[1];
@@ -348,6 +449,31 @@ int main(int argc, char **argv) {
     sqlite3_finalize(st);
     exec(db, "DELETE FROM posts WHERE id > 500000");
     exec(db, "PRAGMA wal_checkpoint(TRUNCATE)");
+  } else if (strcmp(mode, "notes") == 0) {
+    /* Untimed: the table's last id, which bounds the walks' starts. */
+    sqlite3_stmt *last = prepare(db, "SELECT max(id) FROM notes");
+    int rows_in = sqlite3_step(last) == SQLITE_ROW ? sqlite3_column_int(last, 0) : 0;
+    sqlite3_finalize(last);
+    if (rows_in < NOTES_RUN) die(db, "notes: too few rows");
+    sqlite3_stmt *st = prepare(db, "SELECT id, user_id, score, title, body, created_at FROM notes"
+                                   " WHERE id >= ? ORDER BY id LIMIT 20");
+    uint32_t x = 2463534242u;
+    t0 = nanos();
+    for (int i = 0; i < count; i++) {
+      x ^= x << 13;
+      x ^= x >> 17;
+      x ^= x << 5;
+      if (sqlite3_bind_int64(st, 1, (int64_t)(x % (uint32_t)(rows_in - NOTES_RUN + 1)) + 1) != SQLITE_OK) failed++;
+      int rc;
+      while ((rc = sqlite3_step(st)) == SQLITE_ROW) {
+        rows++;
+        sum = fold_note(sum, st);
+      }
+      if (rc != SQLITE_DONE) failed++;
+      sqlite3_reset(st);
+    }
+    t1 = nanos();
+    sqlite3_finalize(st);
   } else {
     fprintf(stderr, "twin: unknown workload %s\n", mode);
     return 2;
