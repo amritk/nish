@@ -5357,20 +5357,72 @@ export class ZonedDateTime {
    * (Temporal's default `largestUnit: "hour"`), every field with one sign.
    *
    * @param other the later moment
+   * @param options the largest and smallest unit, increment and rounding mode; a day or larger needs both in one zone
    * @returns the difference
    */
-  until(other: ZonedDateTime): Duration {
-    return temporalBalance(temporalZonedSpan(this, other), TEMPORAL_UNIT_HOUR)
+  until(other: ZonedDateTime, options: DifferenceOptions | null = null): Duration {
+    if (options === null) {
+      return temporalBalance(temporalZonedSpan(this, other), TEMPORAL_UNIT_HOUR)
+    }
+    return temporalZonedDifference("ZonedDateTime.until", this, other, options, false)
   }
 
   /**
-   * The exact time from `other` to this moment: `other.until(this)`.
+   * The exact time from `other` to this moment: `other.until(this)` without
+   * options, and with them the difference to `other` rounded with the mode's
+   * ceiling and floor swapped, then negated, as Temporal's `since` reads them.
    *
    * @param other the earlier moment
+   * @param options the largest and smallest unit, increment and rounding mode; a day or larger needs both in one zone
    * @returns the difference
    */
-  since(other: ZonedDateTime): Duration {
-    return temporalBalance(temporalZonedSpan(other, this), TEMPORAL_UNIT_HOUR)
+  since(other: ZonedDateTime, options: DifferenceOptions | null = null): Duration {
+    if (options === null) {
+      return temporalBalance(temporalZonedSpan(other, this), TEMPORAL_UNIT_HOUR)
+    }
+    return temporalZonedDifference("ZonedDateTime.since", this, other, options, true)
+  }
+
+  /**
+   * This moment rounded to `roundingIncrement` of `smallestUnit`, a day at
+   * most. A day rounds by 1 alone, between the instants the day starts and
+   * the next one does, so a day the zone shortens or lengthens rounds by its
+   * own length; a smaller unit rounds the wall-clock time and resolves it
+   * with this moment's offset where the zone still offers it, else as
+   * `compatible`.
+   *
+   * @param options the unit, increment and rounding mode
+   * @returns the rounded moment
+   */
+  round(options: RoundOptions): ZonedDateTime {
+    const what: string = "ZonedDateTime.round"
+    const inc: i32 = options.roundingIncrement
+    temporalCheckIncrement(what, inc, 0, false)
+    const mode: i32 = temporalParseMode(what, options.roundingMode)
+    const unit: i32 = temporalRoundingUnit(what, options, TEMPORAL_UNIT_DAY)
+    const umode: i32 = temporalUnsignedMode(mode, false)
+    if (unit === TEMPORAL_UNIT_DAY) {
+      temporalCheckIncrement(what, inc, 1, true)
+      const start: i64 = temporalDayStart(this.zone, this.epochDay)
+      const end: i64 = temporalDayStart(this.zone, temporalAdd(this.epochDay, 1))
+      const length: i64 = temporalMul(temporalMul(temporalSub(end, start), 1000000), 1000)
+      const r: TemporalSpan = temporalRoundUnsigned(
+        new TemporalSpan(temporalSub(this.epochSeconds, start), toI64(this.nanosecondOfSecond)),
+        length,
+        umode
+      )
+      return new ZonedDateTime(temporalAdd(start, r.seconds), toI64(r.nanos), this.timeZoneId, this.zone)
+    }
+    temporalCheckIncrement(what, inc, temporalMaxIncrement(unit), false)
+    const r: TemporalSpan = temporalRoundUnsigned(new TemporalSpan(0, this.nanoOfDay), temporalIncrementNanos(unit, inc), umode)
+    const local: i64 = temporalAdd(temporalMul(this.epochDay, 86400), r.seconds)
+    let seconds: i64 = temporalResolveLocal(this.zone, local, TEMPORAL_COMPATIBLE)
+    for (const o of this.zone.candidates(local)) {
+      if (temporalMul(temporalMul(o, 1000000), 1000) === this.offsetNanoseconds) {
+        seconds = temporalSub(local, o)
+      }
+    }
+    return new ZonedDateTime(seconds, toI64(r.nanos), this.timeZoneId, this.zone)
   }
 
   /**
@@ -5486,6 +5538,96 @@ export class ZonedDateTime {
 const temporalOffsetText = (seconds: i64): string => {
   const out: u8[] = new Array<u8>(16)
   return temporalText(out, temporalPutOffset(out, 0, seconds, true))
+}
+
+/**
+ * Temporal's DifferenceZonedDateTime: the calendar difference from `a` to
+ * `b`, in units up to `largest`, a day at least, the date part ending on the
+ * last day whose wall-clock time of `a` does not pass `b`.
+ */
+const temporalZonedDiff = (a: ZonedDateTime, b: ZonedDateTime, largest: i32): TemporalDiff => {
+  const exact: TemporalSpan = temporalZonedSpan(a, b)
+  const sign: i32 = exact.sign()
+  if (sign === 0) {
+    return new TemporalDiff(0, 0, 0, 0, temporalZeroSpan())
+  }
+  if (a.epochDay === b.epochDay) {
+    return new TemporalDiff(0, 0, 0, 0, exact)
+  }
+  // Step back from `b`'s date until `a`'s wall-clock time on it does not
+  // pass `b`: at most twice going forward, once going back.
+  const timeSign: i32 = temporalSign(temporalSub(b.nanoOfDay, a.nanoOfDay))
+  let correction: i64 = timeSign !== 0 && timeSign !== sign ? 1 : 0
+  let rest: TemporalSpan | null = temporalZonedRest(a, b, correction, sign)
+  if (rest === null) {
+    correction = temporalAdd(correction, 1)
+    rest = temporalZonedRest(a, b, correction, sign)
+  }
+  if (rest === null && sign > 0 && correction < 2) {
+    correction = 2
+    rest = temporalZonedRest(a, b, correction, sign)
+  }
+  const day: i64 = sign > 0 ? temporalSub(b.epochDay, correction) : temporalAdd(b.epochDay, correction)
+  const time: TemporalSpan = rest ?? temporalZeroSpan()
+  const date: TemporalDiff = temporalDateUntil(a.epochDay, day, largest > TEMPORAL_UNIT_DAY ? largest : TEMPORAL_UNIT_DAY)
+  return new TemporalDiff(date.years, date.months, date.weeks, date.days, time)
+}
+
+/**
+ * The time from `a`'s wall-clock time on the day `correction` days before
+ * `b`'s date (after it when `sign` is negative) to `b`, or null when it runs
+ * against `sign`.
+ */
+const temporalZonedRest = (a: ZonedDateTime, b: ZonedDateTime, correction: i64, sign: i32): TemporalSpan | null => {
+  const day: i64 = sign > 0 ? temporalSub(b.epochDay, correction) : temporalAdd(b.epochDay, correction)
+  const left: TemporalSpan = temporalLocalEpoch(a.zone, day, a.nanoOfDay)
+  const rest: TemporalSpan = new TemporalSpan(temporalSub(b.epochSeconds, left.seconds), toI64(b.nanosecondOfSecond)).plus(
+    new TemporalSpan(0, -toI64(left.nanos))
+  )
+  const past: i32 = rest.sign()
+  return past === 0 || past === sign ? rest : null
+}
+
+/**
+ * A zoned difference with options (Temporal's DifferenceTemporalZonedDateTime):
+ * an exact time for units below a day, else the calendar difference in one
+ * zone, rounded against it, then negated for `since`.
+ */
+const temporalZonedDifference = (
+  what: string,
+  a: ZonedDateTime,
+  b: ZonedDateTime,
+  options: DifferenceOptions,
+  since: boolean
+): Duration => {
+  const s: TemporalSettings = temporalDifferenceSettings(
+    what,
+    options,
+    since,
+    TEMPORAL_UNIT_NANOSECOND,
+    TEMPORAL_UNIT_YEAR,
+    TEMPORAL_UNIT_HOUR,
+    TEMPORAL_UNIT_NANOSECOND
+  )
+  if (s.largest < TEMPORAL_UNIT_DAY) {
+    return temporalTimeDifference(temporalZonedSpan(a, b), s, since)
+  }
+  if (a.timeZoneId !== b.timeZoneId) {
+    temporalRangeError(`${what}: a largestUnit of a day or more needs both moments in one time zone`)
+  }
+  const exact: TemporalDiff = temporalZonedDiff(a, b, s.largest)
+  const d: TemporalDiff = s.rounds()
+    ? temporalRoundRelative(
+        exact,
+        new TemporalSpan(b.epochSeconds, toI64(b.nanosecondOfSecond)),
+        a.epochDay,
+        a.nanoOfDay,
+        a.zone,
+        s
+      )
+    : exact
+  const out: Duration = d.toDuration(TEMPORAL_UNIT_HOUR)
+  return since ? out.negated() : out
 }
 
 /** The span from `a` to `b`. */
