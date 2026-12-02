@@ -206,13 +206,22 @@ export const FAILURE_TAG: string = "std.Failure"
  * module that builds the class stores, and every query compares, the same
  * address (docs/wp67-error-causes.md §6).
  */
-export const errorTagConstant = (emitter: Emitter, tag: string, text: string): string => {
+export const errorTagConstant = (emitter: Emitter, tag: string, text: string): string =>
+  addressedString(emitter, `@.errname.${tag}`, text)
+
+/**
+ * A string constant whose address is its identity: `global`, `linkonce_odr`
+ * and not `unnamed_addr`, holding `text`. Every module that names `global`
+ * defines it with the same text, so the program keeps one copy and an
+ * address compare tells it from every other string.
+ */
+export const addressedString = (emitter: Emitter, global: string, text: string): string => {
   const array = `[${text.length + 1} x i8]`
   const type = `{ i64, ${array} }`
   emitter.declareGlobal(
-    `@.errname.${tag} = linkonce_odr constant ${type} { i64 ${text.length}, ${array} c"${irEscape(text)}\\00" }, align 8`
+    `${global} = linkonce_odr constant ${type} { i64 ${text.length}, ${array} c"${irEscape(text)}\\00" }, align 8`
   )
-  return `bitcast (${type}* @.errname.${tag} to i8*)`
+  return `bitcast (${type}* ${global} to i8*)`
 }
 
 /**

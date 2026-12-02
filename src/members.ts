@@ -61,6 +61,8 @@ import {
   isNewError,
   isNewFailure,
   isWrapCall,
+  checkFailureQuery,
+  isFailureQuery,
   newFailureMessage,
 } from "./failure"
 import { recordUpdateFusion } from "./fusion"
@@ -427,6 +429,9 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
   }
   if (isWrapCall(ctx, expr, receiver)) {
     return checkWrapCall(ctx, expr, scope) // WP67: `e.wrap(code, message)`
+  }
+  if (isFailureQuery(ctx, expr, receiver)) {
+    return checkFailureQuery(ctx, expr, receiver, scope) // WP67 S2: `e.hasCode(code)`
   }
   if (receiver === T_STRING) {
     return checkStringMethod(ctx, expr, access, args, scope)

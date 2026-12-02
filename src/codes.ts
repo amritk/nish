@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1023
+export const RULE_COUNT: i32 = 1025
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -371,6 +371,8 @@ const diagnosticRules = (): string[] => [
   "NL2427",
   "` cannot be a union variant: its first field must be its tag, a field whose type is one member of an enum, such as `readonly kind: Kind.Circle = Kind.Circle`",
   "NL2523",
+  "`findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`",
+  "NL2846",
   ", and the only arrays a declared C function takes are of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, whose elements have one layout on every target",
   "NL2551",
   "` is not supported: a promise is never a value — `await` each call where it is made, or `awaitAll(f(x), g(y))` from `nish:async` to wait on several together",
@@ -1570,6 +1572,8 @@ const diagnosticRules = (): string[] => [
   "NL2289",
   "Cannot declare a variable of type void",
   "NL2183",
+  "` is a query of an error, called as `",
+  "NL2847",
   "` must be declared `const`, not `let`",
   "NL2272",
   "`, which is not one of its parameters",

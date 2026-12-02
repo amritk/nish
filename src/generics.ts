@@ -1566,6 +1566,22 @@ export const checkGenericCall = (
   expr: Node,
   template: TemplateInfo,
   scope: Scope
+): i32 => checkGenericCallBound(ctx, expr, template, scope, "", -1)
+
+/**
+ * `checkGenericCall` with the type parameter `preset` bound to `type` before
+ * any argument is unified, or with nothing bound where `preset` is empty: the
+ * one way a call's type argument comes from somewhere other than its
+ * arguments, which WP67's `findCause` takes from the declared type at its use
+ * (`checkFindCause` in `src/failure.ts`).
+ */
+export const checkGenericCallBound = (
+  ctx: CheckContext,
+  expr: Node,
+  template: TemplateInfo,
+  scope: Scope,
+  preset: string,
+  type: i32
 ): i32 => {
   if (refuseUnawaitedCall(ctx, expr, (template.decl.flags & FLAG_ASYNC) !== 0)) {
     return T_ERROR
@@ -1582,6 +1598,9 @@ export const checkGenericCall = (
   const functional = template.owner === null || isSpawnTemplate(template) || isWithRecordTemplate(template)
   const names = typeParamSet(template)
   const bindings = new StringMap()
+  if (preset.length > 0) {
+    bindings.set(preset, type)
+  }
   let argTypes: i32[] = []
   // Which arguments are checked after the others: a function argument, and a
   // literal that takes its type from what the others bind. An enum member's
@@ -1592,11 +1611,13 @@ export const checkGenericCall = (
   let i = 0
   while (i < args.children.length && i < parameters.children.length) {
     // A rest parameter's gathered arguments take their element type from
-    // what the others bind, as a literal does.
+    // what the others bind, as a literal does, and so does a `null` handed
+    // where a type parameter is bound beforehand (`findCause`'s witness).
     const deferred =
       (functional && isFunctionParameter(parameters.children[i])) ||
       isContextualLiteral(args.children[i]) ||
-      isGatheredRest(args.children[i])
+      isGatheredRest(args.children[i]) ||
+      (preset.length > 0 && args.children[i].kind === NodeKind.Null)
     // WP31 §7: an argument keeps its range, so `identity(r)` binds `T` to it.
     const type = deferred ? T_VOID : checkExpression(ctx, args.children[i], scope, WANT_RANGE)
     const constant =

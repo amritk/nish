@@ -32067,6 +32067,19 @@ if (dealtHere("releaseChecks")) {
         // `Error | string` and refuses a bare `E` (TS2345).
         "`Failure.from` of an unconstrained `E`: nish checks each instantiation, tsc wants the `Error | string` bound nish refuses",
       ],
+      [
+        "failure_query_has_code.ts",
+        // WP67 S2: `e.hasCode(code)` on any error, a string or an enum is
+        // nish's; lib's `Error` cannot gain a method, so runtime/nish.d.ts
+        // declares `hasCode` only on `Failure`, as with failure_core_wrap.
+        "`hasCode` on a non-`Failure` error, a string or an enum is nish-only (docs/LANGUAGE.md)",
+      ],
+      [
+        "failure_query_generic.ts",
+        // WP67 S2: the generic bodies type-check under tsc; `main`'s
+        // `db.hasCode` on a class error is the same divergence as above.
+        "`hasCode` on a non-`Failure` error is nish-only, as in failure_query_has_code (docs/LANGUAGE.md)",
+      ],
     ])
     // The cases whose clauses fall through on purpose, checked in a project
     // without `noFallthroughCasesInSwitch`. Named one by one, so a new case

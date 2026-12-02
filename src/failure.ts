@@ -23,9 +23,10 @@
 
 import { CheckContext } from "./context"
 import { checkExpression } from "./expressions"
-import { checkGenericCall } from "./generics"
+import { refuseOnWasm } from "./builtins"
+import { checkGenericCall, checkGenericCallBound } from "./generics"
 import { Node, NodeKind } from "./nodes"
-import { CheckedProgram, StructInfo } from "./program"
+import { CheckedProgram, STRUCT_CLASS, StructInfo } from "./program"
 import { coercesTo } from "./structs"
 import {
   ERROR_NEW_LOCAL,
@@ -36,6 +37,12 @@ import {
   FAILURE_WRAP_TEXT_LOCAL,
   FAILURE_WRAP_ENUM_LOCAL,
   FAILURE_SPECIFIER,
+  FAILURE_FIND_CAUSE_LOCAL,
+  FAILURE_FIND_CAUSE_TEXT_LOCAL,
+  FAILURE_HAS_CODE_LOCAL,
+  FAILURE_HAS_CODE_TEXT_LOCAL,
+  FAILURE_WITH_CONTEXT_LOCAL,
+  FAILURE_WITH_TIME_LOCAL,
   RESULT_CONTEXT_ENUM_LOCAL,
   RESULT_CONTEXT_ENUM_VOID_LOCAL,
   RESULT_CONTEXT_LOCAL,
@@ -438,6 +445,8 @@ export const isRetargetable = (callee: Node): boolean => {
     local === FAILURE_WRAP_LOCAL ||
     local === FAILURE_WRAP_TEXT_LOCAL ||
     local === FAILURE_WRAP_ENUM_LOCAL ||
+    local === FAILURE_HAS_CODE_LOCAL ||
+    local === FAILURE_HAS_CODE_TEXT_LOCAL ||
     isContextLocal(local)
   )
 }
@@ -464,6 +473,19 @@ export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): bo
   const local = callee.text
   if (local === FAILURE_NEW_LOCAL) {
     return checkCode(ctx, args.children[0], scope)
+  }
+  if (local === FAILURE_HAS_CODE_LOCAL || local === FAILURE_HAS_CODE_TEXT_LOCAL) {
+    const head = checkExpression(ctx, args.children[0], scope, -1)
+    if (head === T_ERROR) {
+      return false
+    }
+    const kind = errorKind(ctx, head)
+    if (kind === ERROR_NONE) {
+      ctx.errorType(args.children[0], notErrorMessage(ctx, "The error", head))
+      return false
+    }
+    callee.text = kind === ERROR_OBJECT ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
+    return true
   }
   let next = ""
   let at = args.children[0]
@@ -498,6 +520,158 @@ export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): bo
   callee.text = next
   // `new Error` takes no code; a wrap and a `context` take theirs second.
   return isErrorLocal(local) || checkCode(ctx, args.children[1], scope)
+}
+
+// ---- The queries (WP67 S2) ------------------------------------------------------------
+//
+// `e.withContext(key, value)` and `e.withTime()` on a `Failure`, and
+// `e.hasCode(code)` on any error type, are rewritten as a wrap is, with the
+// receiver first and no visibility or site after it: none of them builds a
+// failure of its own. `findCause(e)` is a free function whose class comes
+// from the declared type at its use, handed to its template as `C`.
+
+/** The `Failure` instantiation `type` is, or `null`. */
+const failureInstanceOf = (ctx: CheckContext, type: i32): StructInfo | null => {
+  if (!ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
+    return null
+  }
+  const info = ctx.program.struct(ctx.table.nameOf(type))
+  return info !== null && isFailureInstance(info) ? info : null
+}
+
+/**
+ * Whether `expr`, a method call on a value of type `receiver`, is one of the
+ * queries: `withContext` or `withTime` on a `Failure`, or `hasCode` on an
+ * error type with no method of that name of its own.
+ */
+export const isFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32): boolean => {
+  const name = expr.children[0].text
+  if (name === "withContext" || name === "withTime") {
+    return failureInstanceOf(ctx, receiver) !== null
+  }
+  if (name !== "hasCode") {
+    return false
+  }
+  if (ctx.table.isStruct(receiver)) {
+    const info = ctx.program.struct(ctx.table.nameOf(receiver))
+    if (info !== null && (info.method(name) !== null || info.methodTemplate(name) !== null)) {
+      return false
+    }
+  }
+  return errorKind(ctx, receiver) !== ERROR_NONE
+}
+
+/** `e.withContext(key, value)`, `e.withTime()` and `e.hasCode(code)`, rewritten and checked. */
+export const checkFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32, scope: Scope): i32 => {
+  const access = expr.children[0]
+  const args = expr.children[1].children
+  const head = access.children[0]
+  if (access.text === "withContext") {
+    if (args.length !== 2) {
+      return ctx.errorType(expr, "`withContext` is a query of an error, called as `e.withContext(key, value)`")
+    }
+    return query(ctx, expr, access, FAILURE_WITH_CONTEXT_LOCAL, [head, args[0], args[1]], scope)
+  }
+  if (access.text === "withTime") {
+    if (args.length !== 0) {
+      return ctx.errorType(expr, "`withTime` is a query of an error, called as `e.withTime()`")
+    }
+    // `Date.now()` is the stamp, and a wasm32 build has no clock to read.
+    if (refuseOnWasm(ctx, access, "withTime")) {
+      return T_ERROR
+    }
+    return query(ctx, expr, access, FAILURE_WITH_TIME_LOCAL, [head], scope)
+  }
+  if (args.length !== 1) {
+    return ctx.errorType(expr, "`hasCode` is a query of an error, called as `e.hasCode(code)`")
+  }
+  const local = errorKind(ctx, receiver) === ERROR_OBJECT ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
+  return query(ctx, expr, access, local, [head, args[0]], scope)
+}
+
+/** `expr` rewritten in place into the call of the template under `local` with `written`. */
+const query = (ctx: CheckContext, expr: Node, access: Node, local: string, written: Node[], scope: Scope): i32 => {
+  const name = new Node(NodeKind.Ident, access.start, access.end)
+  name.id = access.id
+  name.text = local
+  const args = expr.children[1]
+  if (written[0].start < args.start) {
+    args.start = written[0].start
+  }
+  args.children = written
+  expr.children[0] = name
+  return callTemplate(ctx, expr, local, scope)
+}
+
+/**
+ * Whether the call `expr` is `findCause(e)`: a written `findCause` no
+ * declaration of the module takes, in a module given `Error`, or a call
+ * already rewritten to its template, in a generic body checked again.
+ */
+export const isFindCause = (ctx: CheckContext, expr: Node, scope: Scope): boolean => {
+  const callee = expr.children[0]
+  if (callee.kind !== NodeKind.Ident) {
+    return false
+  }
+  const name = callee.text
+  if (name === FAILURE_FIND_CAUSE_LOCAL || name === FAILURE_FIND_CAUSE_TEXT_LOCAL) {
+    return true
+  }
+  return (
+    name === "findCause" &&
+    failureError(ctx) !== null &&
+    scope.lookup(name) === null &&
+    !ctx.capturesOuter(name) &&
+    ctx.functionBindings.get(name) === null &&
+    ctx.template(name) === null &&
+    ctx.signature(name) === null
+  )
+}
+
+/** The rule `findCause` breaks when its class cannot be read from its use. */
+const FIND_CAUSE_RULE: string =
+  "`findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`"
+
+/**
+ * `findCause(e)` where the declared type `want` is `C | null`: the call of
+ * `failureFindCause(e, null)` with `C` bound, or `failureFindCauseText` for a
+ * string or enum `e`, which has no link to find.
+ */
+export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
+  const callee = expr.children[0]
+  const args = expr.children[1]
+  const rewritten = callee.text !== "findCause"
+  if (!rewritten && args.children.length !== 1) {
+    return ctx.errorType(expr, "`findCause` is a query of an error, called as `findCause(e)`")
+  }
+  if (want < 0 || want === T_ERROR) {
+    return ctx.errorType(expr, FIND_CAUSE_RULE)
+  }
+  const cls = ctx.table.stripNull(want)
+  const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.struct(ctx.table.nameOf(cls)) : null
+  if (info === null || info.kind !== STRUCT_CLASS || errorKind(ctx, cls) !== ERROR_OBJECT) {
+    return ctx.errorType(expr, `\`${ctx.table.typeName(cls)}\` is not a class that implements \`Error\`; ${FIND_CAUSE_RULE}`)
+  }
+  const head = args.children[0]
+  const type = checkExpression(ctx, head, scope, -1)
+  if (type === T_ERROR) {
+    return T_ERROR
+  }
+  const kind = errorKind(ctx, type)
+  if (kind === ERROR_NONE) {
+    return ctx.errorType(head, notErrorMessage(ctx, "The error", type))
+  }
+  const local = kind === ERROR_OBJECT ? FAILURE_FIND_CAUSE_LOCAL : FAILURE_FIND_CAUSE_TEXT_LOCAL
+  if (!rewritten) {
+    args.children = [head, madeNode(ctx.program, expr, NodeKind.Null, "")]
+    ctx.program.grewNodes()
+  }
+  callee.text = local
+  const template = ctx.template(local)
+  if (template === null) {
+    return ctx.errorType(expr, FIND_CAUSE_RULE)
+  }
+  return checkGenericCallBound(ctx, expr, template, scope, "C", cls)
 }
 
 // ---- The class tag (WP67 S2) ----------------------------------------------------------

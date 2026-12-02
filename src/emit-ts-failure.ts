@@ -24,6 +24,9 @@ import {
   ERROR_ENUM_LOCAL,
   ERROR_NEW_LOCAL,
   ERROR_TEXT_LOCAL,
+  FAILURE_FIND_CAUSE_LOCAL,
+  FAILURE_FIND_CAUSE_TEXT_LOCAL,
+  FAILURE_HAS_CODE_LOCAL,
   FAILURE_SPECIFIER,
   FAILURE_WRAP_ENUM_LOCAL,
   FAILURE_WRAP_LOCAL,
@@ -36,6 +39,7 @@ import {
   RESULT_CONTEXT_VOID_LOCAL,
 } from "./std-modules"
 import { jsonQuote } from "./strings"
+import { StructInfo } from "./program"
 
 /**
  * The `std/failure.ts` function a dotted local names, read off the import the
@@ -91,6 +95,32 @@ export const failureCallRow = (walk: Walk, node: Node): string | null => {
     return null
   }
   const list = node.children[1]
+  if (walk.failureModule) {
+    const seam = seamCall(walk, callee.text, list)
+    if (seam !== null) {
+      return seam
+    }
+  }
+  if (callee.text === "findCause" && walk.untyped) {
+    // As written, `findCause(e)` names no template: only its declared type does.
+    walk.missType()
+    return null
+  }
+  if (callee.text === FAILURE_FIND_CAUSE_LOCAL) {
+    return findCauseCall(walk, node, argument(walk, list, 0))
+  }
+  if (callee.text === FAILURE_FIND_CAUSE_TEXT_LOCAL) {
+    // A string or enum head has no link to find.
+    return `(${argument(walk, list, 0)}, null)`
+  }
+  if (walk.inInstance && callee.text === FAILURE_HAS_CODE_LOCAL) {
+    // One copy for every instance: a string or enum head, which another
+    // instance may hand, has no chain to walk.
+    const head = argument(walk, list, 0)
+    const has = walk.failureName("failureHasCode")
+    const error = walk.failureType("Error")
+    return `((h: unknown, c: string): boolean => typeof h === "object" && h !== null ? ${has}(h as ${error}, c) : false)(${head}, ${argument(walk, list, 1)})`
+  }
   if (walk.inInstance) {
     const uniform = instanceTemplate(callee.text)
     if (uniform !== "") {
@@ -118,6 +148,67 @@ export const failureCallRow = (walk: Walk, node: Node): string | null => {
     texts.push(argument(walk, list, i))
   }
   return `${walk.failureName(template)}(${texts.join(", ")})`
+}
+
+/**
+ * A call of one of the private seams `std/failure.ts`'s queries rest on
+ * (`src/failure-seams.ts`), written as what TypeScript can tell at run time,
+ * or `null` for any other call. `failureCodeType` is erased to `""`: an enum
+ * member is its text there, so a `Failure<A>` and a `Failure<B>` holding the
+ * same text are one. `failureCast` is never reached, since `findCause` is
+ * written inline at its call (`findCauseCall`).
+ */
+const seamCall = (walk: Walk, name: string, list: Node): string | null => {
+  if (name === "failureCodeText") {
+    return `String(${argument(walk, list, 0)})`
+  }
+  if (name === "failureCodeType") {
+    return `(${argument(walk, list, 0)}, "")`
+  }
+  if (name === "failureLink") {
+    return `((l: Error): Failure<string> | null => l instanceof Failure ? l as Failure<string> : null)(${argument(walk, list, 0)})`
+  }
+  return null
+}
+
+/**
+ * `const c: C | null = findCause(e)`, written inline: the chain walk of
+ * `failureFindCause`, matching each link by its class tag, the `name` text
+ * Nish compares by address (docs/wp67-error-causes.md §6). In TypeScript two
+ * classes whose `name` is the same text are one, and a `Failure<X>` target
+ * matches any `Failure`, its code type being erased (`seamCall`).
+ */
+const findCauseCall = (walk: Walk, node: Node, head: string): string | null => {
+  const type = walk.typeAt(node)
+  if (type < 0) {
+    return null
+  }
+  const target = walk.table.stripNull(type)
+  const info = walk.program.struct(walk.table.nameOf(target))
+  const tag = info === null ? "" : tagText(info)
+  if (tag === "") {
+    walk.fail(
+      `--emit-ts: the \`findCause\` at ${walk.source.path}:${walk.source.lineOf(node.start)} names no class with a tag`
+    )
+    return null
+  }
+  const error = walk.failureType("Error")
+  const match = `l.name === ${jsonQuote(tag)}`
+  const walkBody =
+    `let l = typeof h === "object" ? h as ${error} | null : null; const seen: ${error}[] = []; ` +
+    `while (l !== null && seen.length < 64) { if (seen.includes(l)) return null; ` +
+    `if (${match}) return l as unknown as C; seen.push(l); l = l.cause } return null`
+  return `(<C>(h: unknown): C | null => { ${walkBody} })(${head})`
+}
+
+/** The class tag text of the error class `info`: `Failure` for an instance, else its `name` literal. */
+const tagText = (info: StructInfo): string => {
+  if (info.instance !== null) {
+    return "Failure"
+  }
+  const field = info.field("name")
+  const init: Node | null = field === null ? null : field.initializer
+  return init !== null && init.kind === NodeKind.String ? init.text : ""
 }
 
 /**
@@ -242,7 +333,14 @@ const unrewritten = (callee: Node): boolean => {
     return false
   }
   const method = callee.text
-  if (method === "wrap" || method === "wrapPublic" || method === "context") {
+  if (
+    method === "wrap" ||
+    method === "wrapPublic" ||
+    method === "context" ||
+    method === "withContext" ||
+    method === "withTime" ||
+    method === "hasCode"
+  ) {
     return true
   }
   const receiver = callee.children[0]

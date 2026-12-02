@@ -1586,6 +1586,7 @@ failure came from:
 | --- | --- |
 | `name` | `"Failure"` |
 | `message`, `cause` | the `Error` prefix |
+| `codeText`, `codeType` | the code's text, and a name for `C`; they sit right after the prefix, so a walk reads them from any `Failure` without knowing `C` |
 | `code` | the failure's code, a member of `C` |
 | `public` | whether `code` and `message` may be shown to a caller outside the program; `false` unless built by `Failure.public` or `wrapPublic` |
 | `location` | the call site of the factory, `wrap` or `context` that built it, `file:line:col`; a constant string. The path is the one a runtime panic message names: a `std/` module by its name, any other relative to the directory of the `package.json` nearest above the entry, or the entry's own directory where there is none |
@@ -1618,6 +1619,55 @@ call site (`tests/link/failure_new`), and each factory takes exactly a code
 and a message (`` `Failure.internal` takes a code and a message ``,
 `tests/link/failure_arity`). The `location` costs a pointer: the checker
 passes the call site as a constant (`failure_core_location`).
+
+**The class tag.** An error class's `name` is its *tag*: the field is
+initialised where it is declared to the class's own name and assigned nowhere
+else, so a `name` holds one constant per class (`` `Wrong.name` is the class
+tag of an error class: it is initialised where it is declared to the class's
+own name, `"Wrong"`, and assigned nowhere else, constructors included ``,
+NL2843, `tests/link/error_tag_init`, `error_tag_assign`). Natively the slot
+holds the address of the class's own `@.errname.<Class>` string, so a
+`findCause` compares one pointer, and every `Failure<C>` shares Failure's
+(`tests/cases/error_tag_class`, `error_tag_failure`, `error_tag_prefixes`).
+Two rules follow:
+
+- `Failure<C>` is the only generic error class. Another is refused, because
+  one tag cannot name each instantiation: `` Class `Boxed` is generic and
+  implements `Error`: an error class's tag names one class, so `Failure<C>` is
+  the only generic error class; declare a class per instantiation instead ``
+  (NL2844, `tests/link/error_tag_generic`).
+- Every other interface an error class implements declares `readonly name`,
+  so no write through it can change the tag (NL2845,
+  `tests/link/error_tag_writable`, a plain, a wider and a generic interface).
+
+**Context, time and the chain.** Four more spellings read or extend a
+failure:
+
+| Spelling | Answers | Test |
+| --- | --- | --- |
+| `f.withContext(key, value)` | a new `Failure` whose `context` is `f`'s with `{ key, value }` appended; a repeated key is kept, and `location` stays `f`'s | `failure_context_fields` |
+| `f.withTime()` | a new `Failure` with `timed` true and `time` the current Unix time in milliseconds (`Date.now()`); it needs the `clock` capability and is refused on `--target wasm32` | `failure_time_stamp`, `tests/link/failure_time_wasm` |
+| `e.hasCode(code)` | whether `e`, when a `Failure`, or any `Failure` in its chain of causes, has a code whose text is `code`; on any error type, a `string` or a string enum | `failure_query_has_code` |
+| `findCause(e)` | the first link of `e`'s chain, `e` itself included, whose class is `C`, or `null`; `C` is the declared type at the use, `C \| null` | `failure_query_find_cause` |
+
+`findCause` compares each link's class tag with `C`'s, and for a
+`Failure<X>` target also the code type the link was built with, so a
+`Failure<AppCode>` is not a `Failure<IoCode>` even where the code texts
+match. A `string` or string-enum head answers `null`. The walk stops at a link
+it has already visited, and after 64 links. The class comes from the declared
+type and implements `Error`; a bare call, or one whose type is not an error
+class, is refused: `` `findCause` takes the class it looks for from the
+declared type at its use, and that class implements `Error`: write `const c:
+DbError | null = findCause(e)` `` (NL2846, `tests/link/failure_find_cause`).
+Each query takes exactly its own arguments (NL2847,
+`tests/link/failure_query_arity`). Inside a generic, `e.hasCode` needs a
+receiver whose type is known, as `e.wrap` does: a `Failure<K>` is, a bare or
+`Error`-constrained type parameter is not; `findCause` takes any `E extends
+Error` (`failure_query_generic`).
+
+Under `--emit-ts` the walk compares `name` texts, so two classes whose names
+are the same text match each other there, and a `Failure<X>` target matches
+any `Failure`.
 
 A program does not import any of this. Naming `Error`, `Failure`,
 `FailureCode` or `FailureField`, or calling one of the spellings above, loads

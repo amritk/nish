@@ -597,6 +597,19 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `time` is not `f64 | null`; it is `timed: boolean` plus `time: f64` (P10).
   **Changed:** `withTime` is refused on wasm32, with a negative (P10).
   `findCause`'s spelling waits on Q2 (P11).
+  **As built:** S2 decided Q2 and shipped `findCause` with the queries:
+  `const c: C | null = findCause(e)`, the class taken from the declared type
+  (NL2846 refuses a bare call or a non-error class), alongside
+  `withContext`, `withTime` and `hasCode`. Each query is a method or call the
+  checker rewrites to a body in `std/failure.ts`, which rests on four private
+  seams (`failureCodeText`, `failureCodeType`, `failureLink`, `failureCast`)
+  that the emitter lowers in place (`src/failure-seams.ts`): a tag load and a
+  pointer compare, and for a `Failure<X>` target a compare of `codeType`, an
+  `@.errcode.<X>` constant, so a `Failure<A>` never answers for a
+  `Failure<B>`. `withTime` needs the `clock` capability. Under `--emit-ts`
+  the walk compares `name` texts (S3 keeps `instanceof` for its builtins);
+  there two classes named alike match, and any `Failure` answers a
+  `Failure<X>` target. Each query takes exactly its own arguments (NL2847).
 - **S3 — the free builtins and serializers.** `findCause`'s form per Q2; under
   `--emit-ts` the lowering is `instanceof`.
 - **S4 — `expect` prints the chain.** Built as planned on P5's no-allocation
@@ -651,5 +664,5 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   field (P1). `nish` takes `e.wrap` and `e.wrapPublic` on any error, where
   `tsc` knows them only on a `Failure`, because lib's `Error` cannot gain a
   method; `Failure.from(e, code, message)` is the spelling both accept.
-- **Q2 (S2, S3).** `findCause`'s spelling: the class from the declared type
-  (recommended) or an exception that admits `findCause<C>(e)` (P11).
+- **Q2 (S2, S3), decided.** `findCause`'s spelling is the class from the
+  declared type, `const c: C | null = findCause(e)` (S2, "As built").
