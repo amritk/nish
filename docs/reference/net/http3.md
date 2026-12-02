@@ -28,6 +28,7 @@ import {
   H3_WRITABLE,
   Http3Config,
   Http3Connection,
+  http3ConfigFault,
 } from "nish/net/http3";
 ```
 
@@ -64,6 +65,12 @@ const serve = (h3: Http3Connection): void => {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="http3​Config​Fault" icon="phosphor/regular/function" href="#http3configfault">
+
+Why `config` is not an HTTP/3 configuration every `Http3Connection` over a `QuicConnection` made under `quicConfig` can run, or "" when it is: the `fault` each such connection would name, read from the two configurations before any connection is made.
+
+</scalar-card>
 
 <scalar-card title="Http3​Config" icon="phosphor/regular/cube" href="#http3config">
 
@@ -242,6 +249,41 @@ starts empty and nothing is sent; `Http3Server` fills it from its
 </scalar-detail>
 
 Written from RFC 9114 and RFC 9204, not ported from another implementation.
+
+## Functions
+
+### http3ConfigFault
+
+Why `config` is not an HTTP/3 configuration every `Http3Connection` over a
+`QuicConnection` made under `quicConfig` can run, or "" when it is: the
+`fault` each such connection would name, read from the two configurations
+before any connection is made. A `quicConfig` `QuicConnection` itself
+refuses is named as that.
+
+```ts
+const http3ConfigFault: (
+  config: Http3Config,
+  quicConfig: QuicServerConfig,
+) => string
+```
+
+<scalar-field name="config" type="Http3Config" required>
+
+The HTTP/3 configuration each connection would keep.
+
+</scalar-field>
+
+<scalar-field name="quicConfig" type="QuicServerConfig" required>
+
+The QUIC configuration each connection's `QuicConnection` would be made under.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+The first rule broken, or "" when there is none.
+
+</scalar-field>
 
 ## Classes
 

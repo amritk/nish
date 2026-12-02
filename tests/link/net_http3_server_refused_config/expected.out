@@ -1,0 +1,7 @@
+defaults: opened with 4 slots
+a section past half a buffer: Err: Http3Connection: maxFieldSectionSize of 16369, outside 1 to 16368
+WebTransport without datagrams: Err: Http3Connection: WebTransport needs QUIC datagrams, and the QUIC maxDatagramFrameSize is 0
+datagrams without WebTransport: Err: Http3Connection: QUIC datagrams advertised with WebTransport off (webtransportSessions 0)
+a window too small for 16 request streams: Err: Http3Connection: a connection window of 65536, under 16416 bytes for each of 16 request streams' field sections
+two client unidirectional streams: Err: Http3Connection: the QUIC unidirectional stream limit of 2, outside 3 to 1024
+a QUIC configuration QuicConnection refuses: Err: Http3Connection: the QUIC configuration has limits QuicConnection refuses, so it gets no streams
