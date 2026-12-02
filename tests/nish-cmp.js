@@ -17957,6 +17957,26 @@ const DECLARED = [
     changelog: "the local time zone and Temporal.Now ISO functions",
     why: "the program imports `nish/temporal`, which gains ZonedDateTime and the Now functions (WP64 S3b, S3c), so it writes both tzif modules, the module's IR and the header gain the new exports, and main's IR declares their types",
   })),
+  // WP64 S4: an optional class field with a literal default is new, so the
+  // seed refuses the programs that declare one or use the global Temporal
+  // options bags, and `nish/temporal`'s new option classes move the types a
+  // Duration program's IR declares.
+  ...[
+    ["tests/cases/obj_lit_field_default.ts", "an optional field with a default"],
+    ["docs/cookbook/cls-field-default.ts", "an optional field with a default"],
+    ["tests/link/temporal_global_until_options/main.ts", "the global `Temporal`"],
+  ].map(([program, what]) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: `the program uses ${what}, which the seed refuses (an optional field has no fixed slot there, and it has no global \`Temporal\`), so only the candidate compiles it (WP64 S4)`,
+  })),
+  ...["std_temporal_duration_min", "std_temporal_duration_min_ns", "std_temporal_hours_range"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "main.ll",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program imports Duration from `nish/temporal`, whose round, total and with now take option classes (WP64 S4), so main's IR declares their struct types and the types after them are renumbered",
+  })),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.

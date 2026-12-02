@@ -759,8 +759,8 @@
     },
     {
       "module": "std/temporal.ts",
-      "function": "temporalRangeError",
-      "reason": "a documented RangeError as JS Temporal throws for out-of-range fields or arithmetic; the …OrNull parsers and try… variants return the failure instead"
+      "function": "temporalThrow",
+      "reason": "a documented RangeError or TypeError as JS Temporal throws for out-of-range fields, arithmetic or an option it does not accept; the …OrNull parsers and try… variants return the failure instead"
     },
     {
       "module": "std/term-pixels.ts",

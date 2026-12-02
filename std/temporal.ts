@@ -1317,11 +1317,11 @@ const temporalRoundUnsigned = (m: TemporalSpan, unit: i64, umode: i32): Temporal
   const within: i64 = toI64(temporalModSmall(m.seconds, 86400)) * TEMPORAL_NS_PER_SECOND + toI64(m.nanos)
   const rem: i64 = temporalFloorMod(within, unit)
   const rest: i64 = temporalSub(unit, rem)
-  const cmp: i32 = rem > rest ? 1 : rem < rest ? -1 : 0
+  const cmp: i32 = temporalCompareI64(rem, rest)
   // The quotient's parity is that of the day's own plus, when a day holds an
   // odd count of units, the days'.
   const perDay: i64 = temporalFloorDiv(TEMPORAL_NS_PER_DAY, unit)
-  const qOdd: boolean = (temporalFloorDiv(within, unit) & 1) !== ((perDay & 1) & (days & 1))
+  const qOdd: boolean = (temporalFloorDiv(within, unit) & 1) !== (perDay & 1 & (days & 1))
   const kept: i64 = temporalSub(within, rem)
   const away: boolean = temporalRoundsAway(umode, rem !== 0, cmp, qOdd)
   return new TemporalSpan(temporalMul(days, 86400), away ? temporalAdd(kept, unit) : kept)
@@ -1656,7 +1656,10 @@ const temporalZeroSpan = (): TemporalSpan => new TemporalSpan(0, 0)
  * `zone`, resolved as `compatible`; as UTC where `zone` is null.
  */
 const temporalLocalEpoch = (zone: TemporalZone | null, epochDay: i64, nanoOfDay: i64): TemporalSpan => {
-  const local: i64 = temporalAdd(temporalMul(epochDay, 86400), temporalFloorDiv(nanoOfDay, TEMPORAL_NS_PER_SECOND))
+  const local: i64 = temporalAdd(
+    temporalMul(epochDay, 86400),
+    temporalFloorDiv(nanoOfDay, TEMPORAL_NS_PER_SECOND)
+  )
   const sub: i64 = temporalFloorMod(nanoOfDay, TEMPORAL_NS_PER_SECOND)
   if (zone === null) {
     return new TemporalSpan(local, sub)
@@ -1688,10 +1691,27 @@ const temporalOriginPlus = (
   weeks: i64,
   days: i64
 ): TemporalSpan =>
-  temporalLocalEpoch(zone, temporalDatePlus(epochDay, years, months, temporalAdd(temporalMul(weeks, 7), days)), nanoOfDay)
+  temporalLocalEpoch(
+    zone,
+    temporalDatePlus(epochDay, years, months, temporalAdd(temporalMul(weeks, 7), days)),
+    nanoOfDay
+  )
 
 /** -1, 0 or 1 as `a` is before, equal to or after `b`. */
-const temporalCompareI32 = (a: i32, b: i32): i32 => (a < b ? -1 : a > b ? 1 : 0)
+const temporalCompareI32 = (a: i32, b: i32): i32 => {
+  if (a < b) {
+    return -1
+  }
+  return a > b ? 1 : 0
+}
+
+/** -1, 0 or 1 as `a` is below, equal to or above `b`. */
+const temporalCompareI64 = (a: i64, b: i64): i32 => {
+  if (a < b) {
+    return -1
+  }
+  return a > b ? 1 : 0
+}
 
 /**
  * The date difference from `one` to `two`, epoch days, in units up to
@@ -1722,7 +1742,10 @@ const temporalDateUntil = (one: i64, two: i64, largest: i32): TemporalDiff => {
       }
     }
     const base: i64 = temporalAdd(temporalMul(temporalAdd(toI64(y1), years), 12), toI64(m1))
-    const target: i64 = temporalAdd(temporalMul(toI64(temporalCivilYear(c2)), 12), toI64(temporalCivilMonth(c2)))
+    const target: i64 = temporalAdd(
+      temporalMul(toI64(temporalCivilYear(c2)), 12),
+      toI64(temporalCivilMonth(c2))
+    )
     months = temporalSub(target, base)
     if (months !== 0 && byDay === sign) {
       months = temporalSub(months, toI64(sign))
@@ -1751,7 +1774,11 @@ const temporalDateTimeUntil = (e1: i64, t1: i64, e2: i64, t2: i64, largest: i32)
     adjusted = temporalAdd(e2, toI64(timeSign))
     time = time.plus(new TemporalSpan(timeSign > 0 ? -86400 : 86400, 0))
   }
-  const date: TemporalDiff = temporalDateUntil(e1, adjusted, largest > TEMPORAL_UNIT_DAY ? largest : TEMPORAL_UNIT_DAY)
+  const date: TemporalDiff = temporalDateUntil(
+    e1,
+    adjusted,
+    largest > TEMPORAL_UNIT_DAY ? largest : TEMPORAL_UNIT_DAY
+  )
   if (largest < TEMPORAL_UNIT_DAY) {
     return new TemporalDiff(0, 0, 0, 0, time.plus(new TemporalSpan(temporalMul(date.days, 86400), 0)))
   }
@@ -1848,7 +1875,12 @@ const temporalNudgeCalendar = (
   const qOdd: boolean = ((incr < 2 ? r1Abs : temporalTruncDiv(r1Abs, incr)) & 1) === 1
   const away: boolean =
     temporalSpanCompare(an, ad) === 0 ||
-    temporalRoundsAway(temporalUnsignedMode(mode, sign < 0), an.sign() !== 0, temporalSpanCompare(an.plus(an), ad), qOdd)
+    temporalRoundsAway(
+      temporalUnsignedMode(mode, sign < 0),
+      an.sign() !== 0,
+      temporalSpanCompare(an.plus(an), ad),
+      qOdd
+    )
   if (away) {
     return new TemporalNudge(new TemporalDiff(y2, mo2, w2, d2, temporalZeroSpan()), end, true)
   }
@@ -1873,7 +1905,9 @@ const temporalNudgeDayOrTime = (
   if (largest < TEMPORAL_UNIT_DAY) {
     return new TemporalNudge(new TemporalDiff(d.years, d.months, d.weeks, 0, rounded), epoch, expanded)
   }
-  const rest: TemporalSpan = rounded.plus(new TemporalSpan(temporalMul(temporalSub(0, roundedDays), 86400), 0))
+  const rest: TemporalSpan = rounded.plus(
+    new TemporalSpan(temporalMul(temporalSub(0, roundedDays), 86400), 0)
+  )
   return new TemporalNudge(new TemporalDiff(d.years, d.months, d.weeks, roundedDays, rest), epoch, expanded)
 }
 
@@ -1900,7 +1934,11 @@ const temporalNudgeZoned = (
     const days: i64 = temporalAdd(d.days, toI64(sign))
     return new TemporalNudge(new TemporalDiff(d.years, d.months, d.weeks, days, again), end.plus(again), true)
   }
-  return new TemporalNudge(new TemporalDiff(d.years, d.months, d.weeks, d.days, rounded), start.plus(rounded), false)
+  return new TemporalNudge(
+    new TemporalDiff(d.years, d.months, d.weeks, d.days, rounded),
+    start.plus(rounded),
+    false
+  )
 }
 
 /** Temporal's BubbleRelativeDuration: carry a rounded-up unit on into the larger ones, up to `largest`. */
@@ -1954,8 +1992,10 @@ const temporalBubbleTo = (
 ): TemporalDiff | null => {
   const s: i64 = toI64(sign)
   const years: i64 = unit === TEMPORAL_UNIT_YEAR ? temporalAdd(out.years, s) : out.years
-  const months: i64 =
-    unit === TEMPORAL_UNIT_YEAR ? 0 : unit === TEMPORAL_UNIT_MONTH ? temporalAdd(out.months, s) : out.months
+  let months: i64 = unit === TEMPORAL_UNIT_MONTH ? temporalAdd(out.months, s) : out.months
+  if (unit === TEMPORAL_UNIT_YEAR) {
+    months = 0
+  }
   const weeks: i64 = unit === TEMPORAL_UNIT_WEEK ? temporalAdd(out.weeks, s) : 0
   const end: TemporalSpan = temporalOriginPlus(zone, e1, t1, years, months, weeks, 0)
   const short: i32 = temporalSpanCompare(nudged, end)
@@ -1963,6 +2003,25 @@ const temporalBubbleTo = (
     return null
   }
   return new TemporalDiff(years, months, weeks, 0, temporalZeroSpan())
+}
+
+/** The nudge `temporalRoundRelative` rounds `d` by: calendar units, a zoned day or time, or a plain one. */
+const temporalNudge = (
+  sign: i32,
+  d: TemporalDiff,
+  dest: TemporalSpan,
+  e1: i64,
+  t1: i64,
+  zone: TemporalZone | null,
+  s: TemporalSettings
+): TemporalNudge => {
+  if (s.smallest >= TEMPORAL_UNIT_WEEK || (zone !== null && s.smallest === TEMPORAL_UNIT_DAY)) {
+    return temporalNudgeCalendar(sign, d, dest, e1, t1, zone, s.inc, s.smallest, s.mode)
+  }
+  if (zone !== null) {
+    return temporalNudgeZoned(sign, d, e1, t1, zone, s.inc, s.smallest, s.mode)
+  }
+  return temporalNudgeDayOrTime(d, dest, s.largest, s.inc, s.smallest, s.mode)
 }
 
 /**
@@ -1978,12 +2037,7 @@ const temporalRoundRelative = (
   s: TemporalSettings
 ): TemporalDiff => {
   const sign: i32 = d.sign() < 0 ? -1 : 1
-  const nudge: TemporalNudge =
-    s.smallest >= TEMPORAL_UNIT_WEEK || (zone !== null && s.smallest === TEMPORAL_UNIT_DAY)
-      ? temporalNudgeCalendar(sign, d, dest, e1, t1, zone, s.inc, s.smallest, s.mode)
-      : zone !== null
-        ? temporalNudgeZoned(sign, d, e1, t1, zone, s.inc, s.smallest, s.mode)
-        : temporalNudgeDayOrTime(d, dest, s.largest, s.inc, s.smallest, s.mode)
+  const nudge: TemporalNudge = temporalNudge(sign, d, dest, e1, t1, zone, s)
   if (nudge.expanded && s.smallest !== TEMPORAL_UNIT_WEEK) {
     const from: i32 = s.smallest > TEMPORAL_UNIT_DAY ? s.smallest : TEMPORAL_UNIT_DAY
     return temporalBubble(sign, nudge.diff, nudge.epoch, e1, t1, zone, s.largest, from)
@@ -2008,9 +2062,18 @@ const temporalDateSettings = (what: string, options: DifferenceOptions, since: b
  * against the calendar and negated for `since` (Temporal's
  * DifferencePlainDateTimeWithRounding).
  */
-const temporalWallDifference = (e1: i64, t1: i64, e2: i64, t2: i64, s: TemporalSettings, since: boolean): Duration => {
+const temporalWallDifference = (
+  e1: i64,
+  t1: i64,
+  e2: i64,
+  t2: i64,
+  s: TemporalSettings,
+  since: boolean
+): Duration => {
   const exact: TemporalDiff = temporalDateTimeUntil(e1, t1, e2, t2, s.largest)
-  const d: TemporalDiff = s.rounds() ? temporalRoundRelative(exact, temporalLocalEpoch(null, e2, t2), e1, t1, null, s) : exact
+  const d: TemporalDiff = s.rounds()
+    ? temporalRoundRelative(exact, temporalLocalEpoch(null, e2, t2), e1, t1, null, s)
+    : exact
   const out: Duration = d.toDuration(s.largest > TEMPORAL_UNIT_DAY ? TEMPORAL_UNIT_DAY : s.largest)
   return since ? out.negated() : out
 }
@@ -2041,7 +2104,10 @@ const temporalClamp = (x: i32, most: i32, reject: boolean): i32 => {
   if (reject) {
     return x
   }
-  return x < 0 ? 0 : x > most ? most : x
+  if (x < 0) {
+    return 0
+  }
+  return x > most ? most : x
 }
 
 /** The date `with` lands on: a month or day under 1 raises; past their range they clamp unless `reject`. */
@@ -3787,7 +3853,11 @@ export class PlainDateTime {
 }
 
 /** The settings of a date-time's difference: every unit, days by default. */
-const temporalDateTimeSettings = (what: string, options: DifferenceOptions, since: boolean): TemporalSettings =>
+const temporalDateTimeSettings = (
+  what: string,
+  options: DifferenceOptions,
+  since: boolean
+): TemporalSettings =>
   temporalDifferenceSettings(
     what,
     options,
@@ -4827,7 +4897,11 @@ export class Instant {
     if (options === null) {
       return temporalBalance(temporalInstantSpan(this, other), TEMPORAL_UNIT_SECOND)
     }
-    return temporalTimeDifference(temporalInstantSpan(this, other), temporalInstantSettings("Instant.until", options, false), false)
+    return temporalTimeDifference(
+      temporalInstantSpan(this, other),
+      temporalInstantSettings("Instant.until", options, false),
+      false
+    )
   }
 
   /**
@@ -4843,7 +4917,11 @@ export class Instant {
     if (options === null) {
       return temporalBalance(temporalInstantSpan(other, this), TEMPORAL_UNIT_SECOND)
     }
-    return temporalTimeDifference(temporalInstantSpan(this, other), temporalInstantSettings("Instant.since", options, true), true)
+    return temporalTimeDifference(
+      temporalInstantSpan(this, other),
+      temporalInstantSettings("Instant.since", options, true),
+      true
+    )
   }
 
   /**
@@ -4872,7 +4950,11 @@ export class Instant {
 }
 
 /** The settings of an instant's difference: units up to an hour, seconds by default. */
-const temporalInstantSettings = (what: string, options: DifferenceOptions, since: boolean): TemporalSettings =>
+const temporalInstantSettings = (
+  what: string,
+  options: DifferenceOptions,
+  since: boolean
+): TemporalSettings =>
   temporalDifferenceSettings(
     what,
     options,
@@ -5559,13 +5641,20 @@ export class ZonedDateTime {
         temporalMul(temporalMul(temporalSub(this.epochSeconds, start), 1000000), 1000),
         toI64(this.nanosecondOfSecond)
       )
-      const left: i64 = temporalSub(temporalMul(temporalMul(temporalSub(end, start), 1000000), 1000), progress)
-      const cmp: i32 = progress > left ? 1 : progress < left ? -1 : 0
+      const left: i64 = temporalSub(
+        temporalMul(temporalMul(temporalSub(end, start), 1000000), 1000),
+        progress
+      )
+      const cmp: i32 = temporalCompareI64(progress, left)
       const away: boolean = temporalRoundsAway(umode, progress !== 0, cmp, false)
       return new ZonedDateTime(away ? end : start, 0, this.timeZoneId, this.zone)
     }
     temporalCheckIncrement(what, inc, temporalMaxIncrement(unit), false)
-    const r: TemporalSpan = temporalRoundUnsigned(new TemporalSpan(0, this.nanoOfDay), temporalIncrementNanos(unit, inc), umode)
+    const r: TemporalSpan = temporalRoundUnsigned(
+      new TemporalSpan(0, this.nanoOfDay),
+      temporalIncrementNanos(unit, inc),
+      umode
+    )
     const local: i64 = temporalAdd(temporalMul(this.epochDay, 86400), r.seconds)
     let seconds: i64 = temporalResolveLocal(this.zone, local, TEMPORAL_COMPATIBLE)
     for (const o of this.zone.candidates(local)) {
@@ -5720,7 +5809,11 @@ const temporalZonedDiff = (a: ZonedDateTime, b: ZonedDateTime, largest: i32): Te
   }
   const day: i64 = sign > 0 ? temporalSub(b.epochDay, correction) : temporalAdd(b.epochDay, correction)
   const time: TemporalSpan = rest ?? temporalZeroSpan()
-  const date: TemporalDiff = temporalDateUntil(a.epochDay, day, largest > TEMPORAL_UNIT_DAY ? largest : TEMPORAL_UNIT_DAY)
+  const date: TemporalDiff = temporalDateUntil(
+    a.epochDay,
+    day,
+    largest > TEMPORAL_UNIT_DAY ? largest : TEMPORAL_UNIT_DAY
+  )
   return new TemporalDiff(date.years, date.months, date.weeks, date.days, time)
 }
 
@@ -5729,12 +5822,18 @@ const temporalZonedDiff = (a: ZonedDateTime, b: ZonedDateTime, largest: i32): Te
  * `b`'s date (after it when `sign` is negative) to `b`, or null when it runs
  * against `sign`.
  */
-const temporalZonedRest = (a: ZonedDateTime, b: ZonedDateTime, correction: i64, sign: i32): TemporalSpan | null => {
+const temporalZonedRest = (
+  a: ZonedDateTime,
+  b: ZonedDateTime,
+  correction: i64,
+  sign: i32
+): TemporalSpan | null => {
   const day: i64 = sign > 0 ? temporalSub(b.epochDay, correction) : temporalAdd(b.epochDay, correction)
   const left: TemporalSpan = temporalLocalEpoch(a.zone, day, a.nanoOfDay)
-  const rest: TemporalSpan = new TemporalSpan(temporalSub(b.epochSeconds, left.seconds), toI64(b.nanosecondOfSecond)).plus(
-    new TemporalSpan(0, -toI64(left.nanos))
-  )
+  const rest: TemporalSpan = new TemporalSpan(
+    temporalSub(b.epochSeconds, left.seconds),
+    toI64(b.nanosecondOfSecond)
+  ).plus(new TemporalSpan(0, -toI64(left.nanos)))
   const past: i32 = rest.sign()
   return past === 0 || past === sign ? rest : null
 }
