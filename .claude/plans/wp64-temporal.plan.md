@@ -85,13 +85,13 @@ stages:
         status: pending
   - id: s4-option-bags
     title: WP64 S4 — option bags for until, since, round, total and with
-    goal: largestUnit, smallestUnit and rounding options work for until, since, round, total and with, spelled as Temporal's object literals, through a language change that lets an interface field with an initializer be left out.
+    goal: largestUnit, smallestUnit and rounding options work for until, since, round, total and with, spelled as Temporal's object literals, through a language change that lets an optional class field with a literal initializer (`f?: T = lit`) be left out of an object literal.
     verification: node tests/run.js temporal && npm run check && npm run lint
     status: pending
     issue: 1977
     todos:
       - id: s4-construct
-        content: Let an interface field with an initializer be left out of an object literal, taking its default, as a new construct with its full checklist — see WP64 S4 — option bags for until, since, round, total and with
+        content: Let an optional class field with a literal initializer (`f?: T = lit`) be left out of an object literal, taking its default, as a new construct (the 2026-12-02 spelling; draft #2689 carries over) with its full checklist — see WP64 S4 — option bags for until, since, round, total and with
         status: pending
       - id: s4-layout
         content: Add the option-bag interfaces and the units and rounding to until, since, round, total and with in std/temporal — see WP64 S4 — option bags for until, since, round, total and with
@@ -152,7 +152,7 @@ Derived from the stages' goals (the run started from this plan, not from free te
 5. With `TZDIR` pointing at the vendored zones, `zonedDateTimeFrom("2024-03-10T02:30:00[America/New_York]")` answers `2024-03-10T03:30:00-04:00[America/New_York]`, a 2024 New York day has `hoursInDay` 23 and 25 at the two transitions, and every `tests/link/std_temporal_zoned` case prints what Node's `Temporal` prints.
 6. `nowTimeZoneId()` answers `America/New_York` under `TZ=America/New_York` and `Europe/Paris` under `TZ=:Europe/Paris`, and under `TZ=../../etc/passwd` or `TZ=/etc/passwd` answers the `/etc/localtime` fallback, never a path.
 7. `nish` reports no capability for a program that uses only `PlainDate`, `fs.read` for one that loads a zone, and `env` and `fs.read` for one that calls `nowTimeZoneId`.
-8. An interface field with an initializer may be left out of an object literal and takes its default; `a.until(b, { largestUnit: "year" })`, `round({ smallestUnit: "hour" })`, `total` and `with` compile and answer as Node's `Temporal` does.
+8. A class field `f?: T = lit` (optional, with a literal initializer) may be left out of an object literal and takes its default; `a.until(b, { largestUnit: "year" })`, `round({ smallestUnit: "hour" })`, `total` and `with` compile and answer as Node's `Temporal` does.
 9. `PlainYearMonth` and `PlainMonthDay` parse, print and (for `PlainYearMonth`) add as Node's `Temporal` does, and `toLocaleString()` answers what `toString()` does on every Temporal type.
 10. A wasm32 build with the embed flag resolves an IANA zone and prints the same line as the native build; the same program in a wasm32 or `--deterministic` build without the flag is refused with a message naming the flag; `epochNanosecondsI64` of an in-range `Instant` equals Node's `epochNanoseconds`.
 
@@ -237,6 +237,14 @@ Option bags on any S3 method (S4), the global `Temporal.ZonedDateTime` spelling 
 Optional-field literals: an interface field with an initializer may be left out of an object literal and takes its default, which gives Temporal's `{ largestUnit: "year" }` a layout. The spelling stays portable to Node's `Temporal` and serves every `std/` options type. It ships as a new construct with the full checklist (`docs/ARCHITECTURE.md` → "How to add a construct"): a `docs/LANGUAGE.md` rule, a golden `.ll`, an `llvm-as` pass, a native round trip, negatives, a cookbook entry and a guide page. OQ3 and OQ5 were not part of this answer: `Duration`'s fields and the `RangeError` panics with their `…OrNull` twins stay as S1 built them, and this stage does not change them. The construct may not be *used* in `src/` until a release ships it (the rolling freeze); `std/` uses it.
 
 **Owns:** `src/**`, `runtime/nish.d.ts`, `docs/LANGUAGE.md`, `docs/cookbook/**`, `docs/guide/**`, `scalar.config.json`, `std/temporal.ts`, `tests/cases/**`, `tests/link/**`, `tests/differential/**`, `tests/run.js`, `tests/nish-cmp.js`, `bench/temporal.ts`, `bench/instructions.json`, `docs/wp64-temporal.md`, `scripts/undocumented.txt`, `bench/run.mjs`, `tests/std-panics.json`
+
+### Decision (spelling, #1977, 2026-12-02)
+The 2026-11-21 spelling, an initializer on an interface field, cannot be written in any file Biome or `tsc` checks (Biome: `parse: ';' expected`, unsuppressable; `tsc`: TS1246), and `std/temporal.ts` and the cookbook are both checked. The owner replaced the spelling and kept the meaning (decision comment 7336870764): **an optional class field with a literal initializer**, `class DifferenceOptions { largestUnit?: string = "auto" }`. An object literal of such a class may leave out a `?` field that has an initializer, and the field takes its default; `tsc` accepts the literal structurally and Biome parses the class.
+
+- **Draft #2689 carries over** (branch `feature/wp64-temporal/s4-option-bags`): the layout, the default-storing codegen, NL2831 and the remaining refusals stay.
+- **Changes:** the parser drops the interface-field initializer, and the field lookup moves to the class's `?` fields. The interface-default cases and negatives become class-field ones.
+- **Narrows:** `reject_class_literal_default` applies only to a field with neither `?` nor an initializer.
+- The construct still may not be *used* in `src/` until a release ships it; `std/temporal.ts` uses it for the option bags.
 
 ## WP64 S5 — PlainYearMonth, PlainMonthDay and toLocaleString as toString
 The two remaining plain types, and `toLocaleString` answering as `toString` since localization needs ICU data.
