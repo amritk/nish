@@ -290,6 +290,7 @@ class Cursor
 | `seek(op: i32): Result<boolean, i32>` | Moves an index cursor by its seek key, compared with each entry's first key columns, so a key with fewer values than the index is a prefix: `SEEK_GE` and `SEEK_GT` land on the first entry at or after the key, `SEEK_LE` and `SEEK_LT` on the last at or before it, the `E` forms counting an equal entry. The key stays, for the next seek. |
 | `seekRowid(rowid: i64): Result<boolean, i32>` | Moves a table cursor to the row whose rowid is `rowid`. |
 | `selectRow(cols: readonly i32[]): Result<void, i32>` | Chooses the columns `readRow` reads, in order; a column may repeat. The list holds until the next `selectRow`, so a loop chooses it once and calls `readRow` per row. It allocates one buffer of 11 bytes per column and checks no index: `readRow` answers `SQLITE_RANGE` for one outside the cursor's columns. |
+| `withRecord<R>(fn: (record: readonly u8[]) => R): Result<R, i32>` | Calls `fn` with the current row's record, as `record` copies it, read in place: the bytes on SQLite's page, or the cursor's own copy for a record longer than its page holds. Nothing is copied for a record on its page, which saves `record`'s copy on rows of a kilobyte and more. While `fn` runs, every other SQLite call the thread makes answers `SQLITE_MISUSE`, so nothing can move the cursor or end its read under the view, and the view is emptied when `fn` returns. The checker keeps the view inside the call: `fn` may index it, read its length and pass it to a parameter that is itself only read, never keep it. |
 
 ### Database
 

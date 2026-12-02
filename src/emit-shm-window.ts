@@ -23,12 +23,16 @@ export const emitShmWindowBody = (emitter: Emitter, sig: FunctionSig, role: i32)
     return
   }
   if (role === SQLITE_LEND) {
-    const window = fn.emitValue(`call %struct.nish_array* ${emitter.useRuntime("nishsqlite_cursor_lend")}(i32 ${h})`)
+    const window = fn.emitValue(
+      `call %struct.nish_array* ${emitter.useRuntime("nishsqlite_cursor_lend")}(i32 ${h})`
+    )
     fn.emit(`ret %struct.nish_array* ${window}`)
     return
   }
   if (role !== SHM_GIVE_BACK) {
-    const done = fn.emitValue(`call i32 ${emitter.useRuntime("nishsqlite_cursor_give_back")}(%struct.nish_array* ${h})`)
+    const done = fn.emitValue(
+      `call i32 ${emitter.useRuntime("nishsqlite_cursor_give_back")}(%struct.nish_array* ${h})`
+    )
     fn.emit(`ret i32 ${done}`)
     return
   }

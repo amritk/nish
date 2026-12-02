@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 822 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 823 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -15936,4 +15936,12 @@ The message of an error contains:
 
 ```log
 …is outside the subset of Temporal this version binds
+```
+
+## NL2831
+
+The message of an error contains:
+
+```log
+… is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record`
 ```
