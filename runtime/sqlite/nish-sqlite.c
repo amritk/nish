@@ -1152,8 +1152,11 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
  * first) seeks the row before each time, so here that case steps back within
  * the leaf instead, and falls back to the full seek whenever the step does not
  * land on `rowid` (a gap, the first row, or an error, which the seek then
- * answers). It reads the cursor's state and key, and writes nothing SQLite
- * owns. */
+ * answers). At a gap whose next row begins a leaf, that costs two pages more
+ * than a plain descent: the step fetches the leaf before, and SQLite's seek
+ * steps forward from it again (docs/sqlite-cursor.md, "What a read fetches").
+ * It reads the cursor's state and key; it assigns no SQLite field, and moves
+ * the cursor only through SQLite's own functions, as `next` does. */
 static int32_t unlocked_cursor_seek_rowid(nishsqlite_cursor *cur, int64_t rowid) {
   if (cur == NULL || cur->is_index) return -SQLITE_MISUSE;
   BtCursor *bt = cur->bt;
