@@ -1407,8 +1407,7 @@ export class JsonWriter {
   }
 
   /**
-   * `v` in decimal: one an `i32` holds takes `putDecimalI32`, and one past it,
-   * ten digits, `putDecimalI64`.
+   * `v` in decimal, as `String(v)` spells it.
    *
    * @param v - the value to write.
    */
@@ -1416,7 +1415,8 @@ export class JsonWriter {
     if (!jsonWriterValueDue(this)) {
       return
     }
-    // The largest `u32` whose digits fit an `i32`; a module constant cannot be a `u32`.
+    // One an `i32` holds takes `putDecimalI32`; past that, ten digits, `putDecimalI64`.
+    // A module constant cannot be a `u32`.
     const i32Max: u32 = 2147483647
     const end: i32 =
       v <= i32Max ? putDecimalI32(this.buf, this.end, toI32(v)) : putDecimalI64(this.buf, this.end, toI64(v))
