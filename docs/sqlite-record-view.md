@@ -5,9 +5,10 @@ record exactly as the database stores it, into a buffer the caller owns. A
 reader that decodes the record format itself (the twelve-dollar server
 contest's `Rec` is one) then reads only the fields it needs. The copy also
 includes bytes that reader never reads, and the buffer has to grow to the
-longest record. The `with-record` stage would add `Cursor.withRecord(fn)`,
+longest record. The `with-record` stage added `Cursor.withRecord(fn)`,
 which lends SQLite's local payload to `fn` as a readonly `u8[]` and falls back
-to a copy for a record that spills onto overflow pages.
+to a copy for a record that spills onto overflow pages
+([docs/sqlite-cursor.md](sqlite-cursor.md#the-surface)).
 
 This note measures what such an in-place read could save, for three row
 shapes, before that stage is built. Its last section gives the verdict.
@@ -316,3 +317,74 @@ the reader for small rows. notes-overflow should not move. The one-KB line
 is argued from instruction counts alone: the `with-record` stage measures
 the closure's cost first, and the threshold stands only if the saving at one
 KB, about 125 Ir, still exceeds it.
+
+## The closure's cost, measured by the `with-record` stage
+
+The stage measured `Cursor.withRecord(fn)` against `Cursor.record` before
+writing its guide page, at commit 0271e451 (the stage's runtime and `std/`
+commit, which a squash merge drops), with the method above: callgrind over
+the whole run of a copy of `bench/sqlite/main.ts` built with
+`--allow-panics`. The copy lives outside the repository and `bench/` is
+unchanged, so no commit `main` can reach reproduces these figures: the
+adopt stage, which owns `bench/sqlite/`, is to measure them again from a
+bench in the repository and replace this table. The copy adds a mode `notesview` to
+the `notes` reader whose one change is how a row's bytes are reached:
+`read` copies with `cur.record(this.buf)` as the bench does, and `readView`
+reads the record in place,
+
+```ts
+readView(cur: Cursor, f: Fold): boolean {
+  const id: i64 = cur.rowid()
+  const rec: NoteRecord = this
+  const r = cur.withRecord((view: readonly u8[]): boolean => rec.decode(view, toI32(view.length), id, f))
+  return r.isOk() && r.value
+}
+```
+
+and both hand the bytes to the same `decode`, the bench's header walk taking
+`readonly u8[]`. The rowid is read before the call, since every handle call
+inside it answers `MISUSE`.
+
+```
+valgrind --tool=callgrind ./nish notes     build/bench/sqlite/notes-<shape>.db <calls>
+valgrind --tool=callgrind ./nish notesview build/bench/sqlite/notes-<shape>.db <calls>
+```
+
+with small at 2,000 calls (40,000 rows), kb at 500 (10,000) and overflow at
+200 (4,000). Each pair printed the same checksum. Whole-run instructions
+divided by rows:
+
+| Shape | `record` Ir/row | `withRecord` Ir/row | Change |
+| --- | ---: | ---: | ---: |
+| small | 1,923.1 | 1,918.7 | −4.4 |
+| kb | 2,735.2 | 2,483.2 | −252.0 |
+| overflow | 3,166.1 | 3,213.5 | +47.4 |
+
+So the lend, the closure call and the give-back together cost 50.6 Ir a
+row on both on-page shapes. That figure is inferred, not counted: it is the
+copy a shape saves less the gain it shows (small's 55.0 Ir copy less its
+4.4 Ir gain, and kb's 302.6 Ir copy less its 252.0). A `-g` build's self
+costs on small name where it goes, but they do not add up to it:
+`nishsqlite_cursor_lend` 57 Ir a row, `record_of` (inlined into the copying
+path, a call here) 23, `nishsqlite_cursor_give_back` 19 and the arrow 23,
+122 in all, against the copying path's `nishsqlite_cursor_record` 56 and
+`memcpy` 51, with the reader's own frame 16 lower. A `-g` build inlines
+differently from the measured one, so these show where the cost sits, not
+its size.
+
+**Verdict: the one-KB threshold stands.** The fixed cost, 50.6 Ir, is
+below the about 128 Ir the copy costs at one KB (27.6 Ir plus 0.0978 Ir a
+byte), so a reader of on-page rows of one KB or more gains: about 77 Ir a
+row at one KB by that line, and 252 Ir a row, 9.2% of the profiled run's
+instructions divided by its rows, on kb's rows of about 2.8 KB. On small
+rows the closure costs nearly all the copy saves: withRecord is 4.4 Ir a
+row (0.2%) faster there, too little to recommend a switch, so `record`
+stays the reader for small rows. By the same line the copy costs the same
+50.6 Ir at about 235 bytes, so the break-even is well below one KB. The
+advice stays at one KB because no shape between small's 104 bytes and kb's
+2.8 KB was run: the gain there is read off a line fitted to two points,
+and below one KB it is under 77 Ir a row, about 3% of a row's read at
+most, a gain a reader's closure is not worth until measured. An overflow
+record is copied either way, into the cursor's buffer instead of the
+caller's, so withRecord pays its fixed cost and saves nothing: overflow
+rows read 47.4 Ir (1.5%) slower, and `record` stays their reader too.
