@@ -160,7 +160,10 @@ class RowRecord {                     // a record `record` copied, decoded
   [docs/LANGUAGE.md](LANGUAGE.md#function-parameters)): `fn` reads it by
   index, `length`, `for of`, the read-only methods and `slice` or
   `String.fromBytes`, which copy, and may lend it on to a function that does
-  the same; it may not bind, return, store or capture it. The lend, the
+  the same; it may not bind, return, store or capture it. `fn` is an arrow
+  written at the call or a top-level function named there; one forwarded as a
+  value, such as a caller's own parameter, is refused, since its body is not
+  known at the call. The lend, the
   closure call and the give-back cost about 51 instructions a row, which the
   dropped copy repays from about 235 bytes of record on, and an overflow
   record is copied either way

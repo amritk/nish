@@ -15943,5 +15943,5 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-… is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record`
+… is lent only while the reader runs: `withRecord` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its `length`, loops over it, calls a method that reads it, copies it (`slice`, `String.fromBytes`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is `async`; copy the bytes it needs with `slice`, or use `Cursor.record`
 ```

@@ -37,6 +37,7 @@ import {
   CheckedProgram,
   ConstInfo,
   FunctionSig,
+  Instantiation,
   STRUCT_CLASS,
   STRUCT_INTERFACE,
   StructInfo,
@@ -613,8 +614,9 @@ const refuseMethod = (ctx: CheckContext, info: ConstInfo, node: Node, method: st
 const checkStorageCall = (ctx: CheckContext, call: Node): void => {
   const callee = call.children[0]
   const args = call.children[1]
-  if (callsWithRecord(ctx, call)) {
-    checkWithRecordReader(ctx, args)
+  const withRecord = withRecordInstance(ctx, call)
+  if (withRecord !== null) {
+    checkWithRecordReader(ctx, withRecord, args)
   }
   let pushesCopy = false
   const method =
@@ -661,41 +663,68 @@ const checkStorageCall = (ctx: CheckContext, call: Node): void => {
   }
 }
 
-/** Whether `call` is bound to `nish/sqlite`'s `Cursor.withRecord`. */
-const callsWithRecord = (ctx: CheckContext, call: Node): boolean => {
+/** The instance of `nish/sqlite`'s `Cursor.withRecord` `call` is bound to, or null. */
+const withRecordInstance = (ctx: CheckContext, call: Node): Instantiation | null => {
   const sig = ctx.program.nodeCallees[call.id]
   if (sig === null) {
-    return false
+    return null
   }
   const instance = sig.instance
   if (instance === null) {
-    return false
+    return null
   }
   const template = instance.template
-  return template !== null && isWithRecordTemplate(template)
+  return template !== null && isWithRecordTemplate(template) ? instance : null
 }
+
+/** NL2831, for the view a reader is lent, which `what` names. */
+const recordViewMessage = (what: string): string =>
+  `The record view ${what} is lent only while the reader runs: \`withRecord\` empties it when the reader returns, so the reader, an arrow written in place or a top-level function named by reference, and each function or method it lends the view on to, only indexes it, reads its \`length\`, loops over it, calls a method that reads it, copies it (\`slice\`, \`String.fromBytes\`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is \`async\`; copy the bytes it needs with \`slice\`, or use \`Cursor.record\``
 
 /**
  * The view `Cursor.withRecord` lends its reader is the row's record in place,
- * emptied when the reader returns, so the reader, `args`'s one arrow (a
- * function reference was written as one), may only read it there
- * (`lentViewStays`). Refused at the reader's parameter.
+ * emptied when the reader returns, so the reader may only read it there
+ * (`lentViewStays`). The reader is `args`'s one argument: an arrow written in
+ * place (a local function reference was written as one), checked through its
+ * body, or a top-level function named by reference, checked through its
+ * parameter as a function the view is lent on to. Any other value (a
+ * parameter, a field, a call's answer) has a body the checker cannot see from
+ * here, so it is refused: a generic wrapper that forwards its own `fn` would
+ * otherwise hand `withRecord` a reader no check ever reached.
  */
-const checkWithRecordReader = (ctx: CheckContext, args: Node): void => {
+const checkWithRecordReader = (ctx: CheckContext, instance: Instantiation, args: Node): void => {
   if (args.children.length !== 1) {
     return
   }
-  const arrow = unwrapParens(args.children[0])
-  if (arrow.kind !== NodeKind.Arrow || arrow.children[1].children.length !== 1) {
+  const reader = unwrapParens(args.children[0])
+  if (reader.kind === NodeKind.Arrow) {
+    if (reader.children[1].children.length !== 1) {
+      return
+    }
+    const param = reader.children[1].children[0]
+    const name = param.children[0].text
+    if (!lentViewStays(ctx, reader, name)) {
+      ctx.error(param, recordViewMessage(`\`${name}\``))
+    }
     return
   }
-  const param = arrow.children[1].children[0]
-  const name = param.children[0].text
-  if (!lentViewStays(ctx, arrow, name)) {
-    ctx.error(
-      param,
-      `The record view \`${name}\` is lent only while the reader runs: \`withRecord\` empties it when the reader returns, so the reader, and each function or method it lends the view on to, only indexes it, reads its \`length\`, loops over it, calls a method that reads it, copies it (\`slice\`, \`String.fromBytes\`) or lends it on the same way — never binds, returns, stores or captures it in a nested arrow, passes it elsewhere, or is \`async\`; copy the bytes it needs with \`slice\`, or use \`Cursor.record\``
-    )
+  // The function the call bound `withRecord`'s `fn` to, never a lookup by
+  // name: a local reference spelled like a top-level function is passed as an
+  // arrow that calls it, and a forwarded parameter as the caller's arrow.
+  const template = instance.template
+  let bound: FunctionSig | null = null
+  if (template !== null && template.decl.children[1].children.length === 1) {
+    bound = instance.functionBindings.get(template.decl.children[1].children[0].children[0].text)
+  }
+  if (bound === null || bound.decl.kind !== NodeKind.FunctionDecl || bound.paramNames.length !== 1) {
+    const shown = reader.kind === NodeKind.Ident ? reader.text : dottedName(reader)
+    ctx.error(reader, recordViewMessage(shown !== "" ? `passed to \`${shown}\`` : "passed to this reader"))
+    return
+  }
+  const queue = new LendQueue(true)
+  queue.add(bound, bound.paramNames[0])
+  if (!lentQueueStays(ctx, queue)) {
+    ctx.error(reader, recordViewMessage(`\`${bound.paramNames[0]}\` of \`${bound.sourceName}\``))
   }
 }
 

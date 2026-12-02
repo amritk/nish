@@ -1,6 +1,8 @@
 // `Cursor.withRecord` lends its reader the row's record in place and empties
 // the view when the reader returns, so a reader may only read the view there:
-// each reader below but `reads` lets it go further, and is refused at its parameter.
+// each reader below but `reads` and `readsNamed` lets it go further, and is refused
+// at its parameter, or at the top-level function a call names (`same`).
+// A reader passed on as a value is `reject_with_record_forward`.
 import { OPEN_CREATE, OPEN_READWRITE, Cursor, openDatabase } from "nish/sqlite";
 
 class Keep {
@@ -72,11 +74,23 @@ const holds = (cur: Cursor, dec: Decoder): boolean =>
 const reads = (cur: Cursor, dec: Decoder): boolean =>
   cur.withRecord((record: readonly u8[]): i32 => dec.decode(record) + first(record)).isOk();
 
+/** Answers its parameter, so as a named reader it keeps the view. */
+function same(record: readonly u8[]): readonly u8[] {
+  return record;
+}
+
+/** Names a top-level reader that keeps the view. */
+const named = (cur: Cursor): boolean => cur.withRecord(same).isOk();
+
+/** Names a top-level reader that only reads the view: accepted. */
+const readsNamed = (cur: Cursor): boolean => cur.withRecord(first).isOk();
+
 const readers = (cur: Cursor, keep: Keep): i32 => {
   let n = 0;
   if (binds(cur) && returns(cur) && stores(cur, keep)) n = n + 1;
   if (captures(cur) && passes(cur, keep) && reads(cur, new Decoder())) n = n + 1;
   if (holds(cur, new Decoder())) n = n + 1;
+  if (named(cur) && readsNamed(cur)) n = n + 1;
   return n;
 };
 

@@ -13,6 +13,7 @@ import isCollectionStruct from "./generics" -> function @isCollectionStruct
 import CheckedProgram from "./program" -> struct CheckedProgram
 import ConstInfo from "./program" -> struct ConstInfo
 import FunctionSig from "./program" -> struct FunctionSig
+import Instantiation from "./program" -> struct Instantiation
 import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
 import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import StructInfo from "./program" -> struct StructInfo
@@ -363,38 +364,39 @@ function refuseMethod(ctx: CheckContext, info: ConstInfo, node: Node, method: st
 function checkStorageCall(ctx: CheckContext, call: Node): void -> @checkStorageCall
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkWithRecordReader
-  calls: CheckContext.error callsWithRecord checkStorageUses checkWithRecordReader lendsStorage nish_panic_index nish_str_concat nish_str_eq refuseMethod rewrittenArrayMethod storageElementOf storageHoldsRecords storageNamed storesInlineElements unwrapParens
-  pointer ctx: size=448 writesThrough=true captured=true passedTo=callsWithRecord#0 checkWithRecordReader#0 storageNamed#0 refuseMethod#0 storageNamed#0 refuseMethod#0 checkStorageUses#0 checkStorageUses#0 lendsStorage#0 storageElementOf#0 storageHoldsRecords#0 checkStorageUses#0 CheckContext.error#0 checkStorageUses#0
-  pointer call: size=40 writesThrough=false captured=false passedTo=callsWithRecord#1 lendsStorage#1
+  calls: CheckContext.error checkStorageUses checkWithRecordReader lendsStorage nish_panic_index nish_str_concat nish_str_eq refuseMethod rewrittenArrayMethod storageElementOf storageHoldsRecords storageNamed storesInlineElements unwrapParens withRecordInstance
+  pointer ctx: size=448 writesThrough=true captured=true passedTo=withRecordInstance#0 checkWithRecordReader#0 storageNamed#0 refuseMethod#0 storageNamed#0 refuseMethod#0 checkStorageUses#0 checkStorageUses#0 lendsStorage#0 storageElementOf#0 storageHoldsRecords#0 checkStorageUses#0 CheckContext.error#0 checkStorageUses#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=withRecordInstance#1 lendsStorage#1
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
   local +1:9 args: Node (const)
-  callee +2:7 callsWithRecord -> @callsWithRecord
-  callee +3:5 checkWithRecordReader -> @checkWithRecordReader
-  local +5:7 pushesCopy: boolean (let)
-  local +6:9 method: string (const)
-  callee +7:66 rewrittenArrayMethod -> @rewrittenArrayMethod
-  local +11:11 sorted: ConstInfo | null (const)
-  callee +11:20 storageNamed -> @storageNamed
-  callee +13:7 refuseMethod -> @refuseMethod
-  local +18:11 info: ConstInfo | null (const)
-  callee +18:18 storageNamed -> @storageNamed
-  callee +20:7 refuseMethod -> @refuseMethod
-  local +21:18 arg: Node (const)
-  callee +22:9 checkStorageUses -> @checkStorageUses
-  callee +27:44 storesInlineElements -> @storesInlineElements
-  callee +29:3 checkStorageUses -> @checkStorageUses
-  local +30:12 i: i32 (let)
-  local +31:11 arg: Node (const)
-  callee +32:9 lendsStorage -> @lendsStorage
-  local +35:11 info: ConstInfo | null (const)
-  callee +35:18 storageElementOf -> @storageElementOf
-  callee +36:26 storageHoldsRecords -> @storageHoldsRecords
-  callee +37:7 checkStorageUses -> @checkStorageUses
-  callee +37:29 unwrapParens -> @unwrapParens
-  callee +39:9 CheckContext.error -> @CheckContext.error
-  callee +46:5 checkStorageUses -> @checkStorageUses
-function callsWithRecord(ctx: CheckContext, call: Node): boolean -> @callsWithRecord
+  local +2:9 withRecord: Instantiation | null (const)
+  callee +2:22 withRecordInstance -> @withRecordInstance
+  callee +4:5 checkWithRecordReader -> @checkWithRecordReader
+  local +6:7 pushesCopy: boolean (let)
+  local +7:9 method: string (const)
+  callee +8:66 rewrittenArrayMethod -> @rewrittenArrayMethod
+  local +12:11 sorted: ConstInfo | null (const)
+  callee +12:20 storageNamed -> @storageNamed
+  callee +14:7 refuseMethod -> @refuseMethod
+  local +19:11 info: ConstInfo | null (const)
+  callee +19:18 storageNamed -> @storageNamed
+  callee +21:7 refuseMethod -> @refuseMethod
+  local +22:18 arg: Node (const)
+  callee +23:9 checkStorageUses -> @checkStorageUses
+  callee +28:44 storesInlineElements -> @storesInlineElements
+  callee +30:3 checkStorageUses -> @checkStorageUses
+  local +31:12 i: i32 (let)
+  local +32:11 arg: Node (const)
+  callee +33:9 lendsStorage -> @lendsStorage
+  local +36:11 info: ConstInfo | null (const)
+  callee +36:18 storageElementOf -> @storageElementOf
+  callee +37:26 storageHoldsRecords -> @storageHoldsRecords
+  callee +38:7 checkStorageUses -> @checkStorageUses
+  callee +38:29 unwrapParens -> @unwrapParens
+  callee +40:9 CheckContext.error -> @CheckContext.error
+  callee +47:5 checkStorageUses -> @checkStorageUses
+function withRecordInstance(ctx: CheckContext, call: Node): Instantiation | null -> @withRecordInstance
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isWithRecordTemplate nish_panic_index
   pointer ctx: size=448 writesThrough=false captured=false
@@ -404,19 +406,38 @@ function callsWithRecord(ctx: CheckContext, call: Node): boolean -> @callsWithRe
   local +4:9 instance: Instantiation | null (const)
   local +8:9 template: TemplateInfo | null (const)
   callee +9:31 isWithRecordTemplate -> @isWithRecordTemplate
-function checkWithRecordReader(ctx: CheckContext, args: Node): void -> @checkWithRecordReader
+function recordViewMessage(what: string): string -> @recordViewMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function checkWithRecordReader(ctx: CheckContext, instance: Instantiation, args: Node): void -> @checkWithRecordReader
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via lentViewStays
-  calls: CheckContext.error lentViewStays nish_panic_index nish_str_concat unwrapParens
-  pointer ctx: size=448 writesThrough=true captured=true passedTo=lentViewStays#0 CheckContext.error#0
+  calls: CheckContext.error FunctionBindings.get LendQueue.add LendQueue.constructor dottedName lentQueueStays lentViewStays nish_panic_index nish_str_concat nish_str_eq recordViewMessage unwrapParens
+  pointer ctx: size=448 writesThrough=true captured=true passedTo=lentViewStays#0 CheckContext.error#0 CheckContext.error#0 lentQueueStays#0 CheckContext.error#0
+  pointer instance: size=192 writesThrough=false captured=false
   pointer args: size=40 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 arrow: Node (const)
-  callee +0:17 unwrapParens -> @unwrapParens
-  local +4:9 param: Node (const)
-  local +5:9 name: string (const)
-  callee +6:8 lentViewStays -> @lentViewStays
-  callee +7:5 CheckContext.error -> @CheckContext.error
+  stackSites=1 stackLocals=1
+  local +0:9 reader: Node (const)
+  callee +0:18 unwrapParens -> @unwrapParens
+  local +5:11 param: Node (const)
+  local +6:11 name: string (const)
+  callee +7:10 lentViewStays -> @lentViewStays
+  callee +8:7 CheckContext.error -> @CheckContext.error
+  callee +8:24 recordViewMessage -> @recordViewMessage
+  local +15:9 template: TemplateInfo | null (const)
+  local +16:7 bound: FunctionSig | null (let)
+  callee +18:13 FunctionBindings.get -> @FunctionBindings.get
+  local +21:11 shown: string (const)
+  callee +21:66 dottedName -> @dottedName
+  callee +22:5 CheckContext.error -> @CheckContext.error
+  callee +22:23 recordViewMessage -> @recordViewMessage
+  local +25:9 queue: LendQueue (const)
+  callee +25:17 new LendQueue -> @LendQueue.constructor
+  callee +26:3 LendQueue.add -> @LendQueue.add
+  callee +27:8 lentQueueStays -> @lentQueueStays
+  callee +28:5 CheckContext.error -> @CheckContext.error
+  callee +28:23 recordViewMessage -> @recordViewMessage
 function lendsStorage(ctx: CheckContext, call: Node, i: i32, arg: Node): boolean -> @lendsStorage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via lendableParameter

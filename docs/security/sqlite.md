@@ -383,8 +383,8 @@ with the check that fails without it:
 | While `fn` runs every other call on the thread answers `SQLITE_MISUSE` (`rowid` 0): the same cursor's `record`, another cursor, `openDatabase` and `exec`, so nothing on the thread moves the page or ends the read | `nishsqlite_cursor_lend` hides the three handle tables (`.len = 0`); `nishsqlite_open` checks `nishsqlite_lending` | the same check ("every other call answers MISUSE", one bit a call) |
 | A nested `withRecord` is `SQLITE_MISUSE`, so the thread's one window is never lent twice | the hidden tables (`cursor_of` answers NULL) | the same check ("every other call answers MISUSE", bit 4) |
 | After `fn` the tables come back and the cursor reads again | `nishsqlite_cursor_give_back` | the same check ("after it the cursor reads again", "the database answers after the call") |
-| The same under `--threads` (`SQLITE_THREADSAFE=2`), where the lend state is thread-local and the lend holds the connection's mutex | `static NISH_TLS` state, `sqlite3_mutex_enter` | "link/std_sqlite_with_record_threads: exits with 0 and stdout matches expected.out" |
-| `fn`, and every function or method it lends the view on to, never binds, returns, stores or captures the view or passes it to a parameter that does (NL2831) | `checkWithRecordReader`, `lentViewStays` (`src/module-storage.ts`) | "link/reject_with_record_view: --json reports every diagnostic in expected.json, and no other": one diagnostic each for a bound, a returned, a stored and a captured view, and one each for a function and a method it is passed to that stores it; `reads`, which lends it to a function and a method that only read it, is accepted |
+| The same lend, MISUSE answers and give-back in a `--threads` build (`SQLITE_THREADSAFE=2`) | the `NISH_TLS` build of `nishsqlite_cursor_lend` and `nishsqlite_cursor_give_back` | "link/std_sqlite_with_record_threads: exits with 0 and stdout matches expected.out" (one thread: it shows the build lends and answers the same, not the two thread properties under Untested) |
+| `fn`, and every function or method it lends the view on to, never binds, returns, stores or captures the view or passes it to a parameter that does (NL2831); `fn` is an arrow written at the call or a bound top-level function, and any other reader is refused at the call | `checkWithRecordReader`, `lentViewStays`, `lentQueueStays` (`src/module-storage.ts`) | "link/reject_with_record_view: --json reports every diagnostic in expected.json, and no other": one diagnostic each for a bound, a returned, a stored and a captured view, one each for a function and a method it is passed to that stores it, and one for a top-level function named as the reader that returns it (`same`); `reads`, which lends it to a function and a method that only read it, and `readsNamed`, which names one that only reads it, are accepted. "link/reject_with_record_forward: --json reports every diagnostic in expected.json, and no other": a reader forwarded as a parameter (`peek`'s `fn`) is refused at the call |
 
 Untested:
 
@@ -400,8 +400,14 @@ Untested:
   function the reader does not await by NL2645, so no program reaches it.
 - `nishsqlite_cursor_give_back`'s `SQLITE_MISUSE` for a window that is not
   the thread's lent one: the compiler passes only the lent one.
-- That another thread blocks on the connection's mutex while `fn` runs: the
-  `--threads` test runs on one thread.
+- Under `--threads`, that the lend state (`nishsqlite_lending`, the window
+  and the hidden table lengths) is thread-local (`static NISH_TLS`), so a
+  lend on one thread hides nothing on another: the `--threads` test runs on
+  one thread, and passes with the state shared.
+- Under `--threads`, that the lend holds the connection's mutex
+  (`sqlite3_mutex_enter` in `nishsqlite_cursor_lend`, `sqlite3_mutex_leave`
+  in `nishsqlite_cursor_give_back`), so another thread blocks on it while
+  `fn` runs: the same one-thread test passes without either call.
 
 The lend refuses every handle call on the thread, not only those on the
 cursor's connection: one flag and three lengths, with no check on any
