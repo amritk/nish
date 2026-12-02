@@ -11,8 +11,9 @@
  * so its records are 4 to 11 bytes and the short ones have their rowid's bytes
  * gathered; one of 130 columns, whose record header is past 127 bytes and so
  * its length is a two-byte varint; and one whose key is 5000 bytes, so its records leave their
- * page. A walk of each index must answer, entry by entry, the rowids SQL's
- * `ORDER BY` over the same key answers.
+ * page. A walk of each index, by `next` and `rowid` and again by `nextRowid`,
+ * must answer, entry by entry, the rowids SQL's `ORDER BY` over the same key
+ * answers.
  *
  * Handles: a cursor call answers SQLITE_MISUSE for a cursor closed while it is
  * the cached one, after its read ends while cached, from another thread while
@@ -87,6 +88,21 @@ static int walk(int32_t db, const char *index, const char *cols, const char *ord
     compared++;
   }
   if (r != 0 || nishsqlite_step(s) != 101 || n != 2 * NROWIDS) return 0;
+  if (nishsqlite_finalize(s) != 0) return 0;
+  /* Again with nextRowid's step-and-read, whose read is the same one; a
+   * rowid of INT64_MIN is a row only when the step's status says so. */
+  s = nishsqlite_prepare(db, order);
+  if (s <= 0 || nishsqlite_cursor_first(c) != 1 || nishsqlite_step(s) != 100) return 0;
+  if (nishsqlite_cursor_rowid(c) != nishsqlite_column_i64(s, 0)) return 0;
+  compared++;
+  for (n = 1;; n++) {
+    int64_t id = nishsqlite_cursor_next_rowid(c);
+    if (id == INT64_MIN && nishsqlite_cursor_step_status(c) != SQLITE_ROW) break;
+    if (nishsqlite_step(s) != 100 || id != nishsqlite_column_i64(s, 0)) return 0;
+    compared++;
+  }
+  if (nishsqlite_cursor_step_status(c) != SQLITE_DONE || nishsqlite_step(s) != 101 || n != 2 * NROWIDS)
+    return 0;
   return nishsqlite_finalize(s) == 0 && nishsqlite_cursor_close(c) == 0;
 }
 

@@ -1127,11 +1127,12 @@ export const SQLITE_BUILD_DEFINES = [
  * 47 and `nishsqlite_cursor_step_status` 24; with the step and the rowid read each called
  * from two exports, clang keeps them out of line at -Oz (`nishsqlite_cursor_next` and
  * `_previous` 73 to 12 + 68 each, `nishsqlite_cursor_rowid` 340 to 12 + 335, +21 in all).
- * Measured **MEASURED bytes** on 2026-12-02 (UNIT for the unit), 11,261 on `main`
+ * Measured **11,503 bytes** on 2026-12-02 (565,742 for the unit), 11,261 on `main`
  * before it, once a cursor call on the handle its thread used last runs one compare and
  * one load, the slot lookup out of line in `cursor_lookup` and the cached pair cleared
- * where a slot is given back, and an index cursor's rowid is read in place from its
- * record's last bytes.
+ * where a slot is given back (69), and an index cursor's rowid is read in place from its
+ * record's last bytes (173), in `unlocked_cursor_rowid`, which `nextRowid` and
+ * `previousRowid` read through too.
  */
 const RUNTIME_SQLITE_TEXT_BUDGET = 11520
 
