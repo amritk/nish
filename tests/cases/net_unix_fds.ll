@@ -1,4 +1,5 @@
 %struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"build/test/\00" }, align 8
@@ -27,7 +28,7 @@ declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare noundef i64 @nish_arena_mark() #0
 declare void @nish_arena_release(i64 noundef) #0
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #0
-declare void @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
+declare noundef i32 @nish_write_file(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
 declare noundef i32 @nish_unlink(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noundef i32 @nish_net_close(i32 noundef) #1
 declare noundef i32 @nish_unix_listen(i8* noundef nonnull readonly align 8 nocapture, i32 noundef, i32 noundef) #0
@@ -219,6 +220,7 @@ join.end:
 
 define noundef i32 @setUp() #1 {
 entry:
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %live.addr = alloca i32, align 4
   %dead.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
@@ -230,28 +232,43 @@ entry:
   %5 = call i8* @longPath(i32 107)
   %6 = call i8* @nish_arena_keep(i64 %4, i8* %5)
   %7 = call i32 @nish_unlink(i8* %6)
-  call void @nish_write_file(i8* bitcast ({ i64, [25 x i8] }* @.str.7 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*))
-  %8 = call i32 @nish_unix_listen(i8* bitcast ({ i64, [25 x i8] }* @.str.3 to i8*), i32 4, i32 0)
-  store i32 %8, i32* %live.addr, align 4
-  %9 = call i32 @nish_unix_listen(i8* bitcast ({ i64, [25 x i8] }* @.str.4 to i8*), i32 4, i32 0)
-  store i32 %9, i32* %dead.addr, align 4
-  %10 = load i32, i32* %dead.addr, align 4
-  %11 = call i32 @nish_net_close(i32 %10)
-  %12 = load i32, i32* %dead.addr, align 4
-  %13 = icmp sge i32 %12, 0
-  br i1 %13, label %cond.true, label %cond.false
+  %8 = call i32 @nish_write_file(i8* bitcast ({ i64, [25 x i8] }* @.str.7 to i8*), i8* bitcast ({ i64, [5 x i8] }* @.str.8 to i8*))
+  %9 = icmp eq i32 %8, 0
+  %10 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %9, i1* %10, align 1
+  %11 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %8, i32* %11, align 4
+  %12 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %13 = load i1, i1* %12, align 1
+  %14 = xor i1 %13, true
+  br i1 %14, label %if.then, label %if.end
+
+if.then:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 -1
+
+if.end:
+  %15 = call i32 @nish_unix_listen(i8* bitcast ({ i64, [25 x i8] }* @.str.3 to i8*), i32 4, i32 0)
+  store i32 %15, i32* %live.addr, align 4
+  %16 = call i32 @nish_unix_listen(i8* bitcast ({ i64, [25 x i8] }* @.str.4 to i8*), i32 4, i32 0)
+  store i32 %16, i32* %dead.addr, align 4
+  %17 = load i32, i32* %dead.addr, align 4
+  %18 = call i32 @nish_net_close(i32 %17)
+  %19 = load i32, i32* %dead.addr, align 4
+  %20 = icmp sge i32 %19, 0
+  br i1 %20, label %cond.true, label %cond.false
 
 cond.true:
-  %14 = load i32, i32* %live.addr, align 4
+  %21 = load i32, i32* %live.addr, align 4
   br label %cond.end
 
 cond.false:
   br label %cond.end
 
 cond.end:
-  %15 = phi i32 [ %14, %cond.true ], [ -1, %cond.false ]
+  %22 = phi i32 [ %21, %cond.true ], [ -1, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %15
+  ret i32 %22
 }
 
 define internal noundef i32 @cycle() #1 {
