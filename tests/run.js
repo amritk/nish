@@ -21526,20 +21526,20 @@ int main(void) {
   if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle of the slot's last generation decodes");
   wide[999].gen = 7 + 1024;
   if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("the generation does not cycle at G = 1024");
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("a cached handle does not decode again");
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999] || ring != 3 || slot != 999) FAIL("a handle does not decode twice");
   wide[999].gen++;
-  if (nr_decode(last, &s, &ring, &slot)) FAIL("a cached handle decodes after its slot was reused");
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot was reused");
   wide[999].gen--;
   wide[999].open = 0;
-  if (nr_decode(last, &s, &ring, &slot)) FAIL("a cached handle decodes after its slot closed");
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its slot closed");
   wide[999].open = 1;
   wide[999].lingering = 1;
-  if (nr_decode(last, &s, &ring, &slot)) FAIL("a cached handle decodes while its slot lingers");
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes while its slot lingers");
   wide[999].lingering = 0;
   S.dead = 1;
-  if (nr_decode(last, &s, &ring, &slot)) FAIL("a cached handle decodes after its set died");
+  if (nr_decode(last, &s, &ring, &slot)) FAIL("a handle decodes after its set died");
   S.dead = 0;
-  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("a cached handle is lost to a refused hit");
+  if (nr_decode(last, &s, &ring, &slot) != &wide[999]) FAIL("a handle is lost to a refused decode");
   for (uint32_t g = 0; g < 4096; g += 333) {
     wide[5].gen = g;
     if (nr_encode(&S, 0, 3, 5) != NR_BASE + (3 << 20) + (int32_t)(5 | (g % 1024) << 10)) FAIL("1000 slots: gen %u encodes off the layout", g);
@@ -21563,10 +21563,81 @@ int main(void) {
         const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", src, "runtime/runtime-uring.c", "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
         const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8" }) : null
         check(
-          "uring: a ring of 1,000 slots lays its handles out by shift and mask: slot 999 round-trips, a slot field of 1,000 to 1,023 is refused, a stale generation is refused, a cached handle is refused once its slot is reused, closed or lingering or its set dies, and G is 1,024 (64 at 20,000 and 65,536 slots)",
+          "uring: a ring of 1,000 slots lays its handles out by shift and mask: slot 999 round-trips, a slot field of 1,000 to 1,023 is refused, a stale generation is refused, a handle is refused once its slot is reused, closed or lingering or its set dies, and G is 1,024 (64 at 20,000 and 65,536 slots)",
           run !== null && run.status === 0 && run.stdout === "ok\n",
           built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
         )
+      }
+      // An empty ring is not serviced (runtime-uring.c, `ur_has_work`;
+      // NURING-54): a harness that includes runtime-uring.c, built with
+      // -finstrument-functions, counts entries to `ur_service`. 100 waits of
+      // timeout 0 on an idle set must service no ring and leave the set's
+      // descriptor unreadable, and a byte a client sends must still arrive
+      // through waits of timeout 0 alone.
+      {
+        const src = path.join(buildDir, "ring-idle-test.c")
+        fs.writeFileSync(
+          src,
+          String.raw`#define _GNU_SOURCE
+#include "runtime-uring.c"
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <stdio.h>
+static int cq_services;
+__attribute__((no_instrument_function)) void __cyg_profile_func_enter(void *fn, void *site) {
+  (void)site;
+  if (fn == (void *)ur_service) cq_services++;
+}
+__attribute__((no_instrument_function)) void __cyg_profile_func_exit(void *fn, void *site) { (void)fn; (void)site; }
+#define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
+int main(void) {
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 8) != 0 || getsockname(l, (struct sockaddr *)&a, &al) != 0) FAIL("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {8, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) { printf("skip: no ring (%d)\n", rc); return 0; }
+  struct nish_uring_event ev[16];
+  for (int i = 0; i < 4; i++) (void)nish_uring_wait(s, 0, ev, 16);
+  int before = cq_services;
+  for (int i = 0; i < 100; i++) if (nish_uring_wait(s, 0, ev, 16) != 0) FAIL("an idle set answers an event");
+  int idle = cq_services - before;
+  struct pollfd q = {nish_uring_fd(s), POLLIN, 0};
+  if (poll(&q, 1, 0) != 0) FAIL("the set's descriptor is readable after 100 idle waits");
+  int c = socket(AF_INET, SOCK_STREAM, 0);
+  if (c < 0 || connect(c, (struct sockaddr *)&a, sizeof a) != 0 || write(c, "x", 1) != 1) FAIL("client");
+  int accepted = 0, data = 0;
+  for (int i = 0; i < 2000 && !data; i++) {
+    int n = nish_uring_wait(s, 0, ev, 16);
+    for (int k = 0; k < n; k++) {
+      if (ev[k].kind == 1) accepted = 1;
+      if (ev[k].kind == 2 && ev[k].res == 1 && ev[k].data[0] == 'x') data = 1;
+    }
+    if (!data) usleep(1000);
+  }
+  if (!accepted || !data) FAIL("a byte sent to a set polled only with timeout 0 is not taken (accepted %d)", accepted);
+  if (cq_services == before + idle) FAIL("the client's ring was never serviced");
+  if (idle != 0) FAIL("100 waits of timeout 0 on an idle set service a ring %d times", idle);
+  printf("ok\n");
+  return 0;
+}
+`
+        )
+        const exe = path.join(buildDir, "ring-idle-test")
+        const built = spawnSync("clang", ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-Wno-unused-function", "-finstrument-functions", src, "-Iruntime", "-o", exe], { cwd: root, encoding: "utf8" })
+        const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : null
+        if (run && run.status === 0 && run.stdout.startsWith("skip:")) skip(`uring: an idle set's wait of timeout 0: ${run.stdout.trim()}`)
+        else
+          check(
+            "uring: 100 waits of timeout 0 on an idle set service no ring and leave its descriptor unreadable, and a byte a client sends is still taken by waits of timeout 0 alone",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
       }
     }
   }

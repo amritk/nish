@@ -1498,6 +1498,14 @@ static int ur_flagged(const struct ur_ring *r) {
   return (__atomic_load_n(r->sq_flags, __ATOMIC_ACQUIRE) & (UR_SQ_TASKRUN | UR_SQ_CQ_OVERFLOW)) != 0;
 }
 
+/* Whether servicing the ring could do anything: completions to reap, work
+ * the kernel flagged (every ring has TASKRUN_FLAG, so deferred task work
+ * shows here), or submissions and marked sends to hand over. A ring with none
+ * would reap nothing, flush nothing and enter nothing in `ur_service`. */
+static int ur_has_work(const struct ur_ring *r) {
+  return r->to_submit || r->nmarked || ur_flagged(r) || *r->cq_head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
+}
+
 /* The longest sleep on a set: the kernel's eventfd signal can be lost
  * (NURING-8), so the timer is what wakes a sleeper to service a ring the
  * kernel flagged. 10 ms bounds a lost wake's delay; idle, it costs a set 100
@@ -1589,7 +1597,8 @@ int32_t nish_uring_wait(struct nish_uring_set *s, int32_t timeout_ms, struct nis
 again:
   ur_catch_up(s);
   int n = 0;
-  for (int ri = 0; ri < s->nrings && n < cap; ri++) n += ur_service(s, ri, ev + n, cap - n);
+  for (int ri = 0; ri < s->nrings && n < cap; ri++)
+    if (ur_has_work(s->rings[ri])) n += ur_service(s, ri, ev + n, cap - n);
   ur_submit_queued(s);
   s->events_seen += (uint64_t)n;
   if (n > 0) return n;
