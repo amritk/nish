@@ -51,10 +51,10 @@ const FEED: i32 = 20
 /** The widest id span counted by one `countRange`, the submission's own. */
 const RANGE_MAX: i32 = 256
 
-/** The byte width of a record field of serial type `t`. */
-const widthOf = (t: i64): i64 => {
+/** The byte width of a record field of serial type `t`, as `Rec`'s header reads it. */
+const widthOf = (t: i32): i32 => {
   if (t >= 12) {
-    return (t - 12) >> toI64(1)
+    return (t - 12) >> 1
   }
   if (t < 5) {
     return t
@@ -65,32 +65,41 @@ const widthOf = (t: i64): i64 => {
   return t < 8 ? 8 : 0
 }
 
-/** SQLite's NULL, integer, float, text and blob, read from a record's serial type. */
-const storageOf = (t: i64): i32 => {
-  if (t >= 12) {
-    return (t & 1) === 1 ? SQLITE_TEXT : 4
-  }
-  if (t === 7) {
-    return 2
-  }
-  return t === 0 || t === 10 || t === 11 ? 5 : SQLITE_INTEGER
-}
-
 /**
  * The header of a record, read in place: the serial type and start of each of
- * its first four fields. Any record SQLite writes is read, a varint of up to
- * nine bytes anywhere in it, unlike `Rec`'s fast path.
+ * its first four fields, in `Rec`'s plain fields and by `Rec`'s own fast path
+ * (a one-byte header length, serial types of one or two bytes), so `after`
+ * decodes as `before` does and the two differ by the copy alone. A record that
+ * path refuses is read by a general walk, a varint of up to nine bytes
+ * anywhere in it, where `Rec` hands it to `RowRecord`.
  */
 class Fields {
-  types: i64[]
-  starts: i32[]
   count: i32 = 0
   /** The varint `varint` read last. */
   value: i64 = 0
+  private t0: i32 = 0
+  private t1: i32 = 0
+  private t2: i32 = 0
+  private t3: i32 = 0
+  private o0: i32 = 0
+  private o1: i32 = 0
+  private o2: i32 = 0
+  private o3: i32 = 0
 
-  constructor() {
-    this.types = new Array<i64>(4)
-    this.starts = new Array<i32>(4)
+  private set(k: i32, t: i32, at: i32): void {
+    if (k === 0) {
+      this.t0 = t
+      this.o0 = at
+    } else if (k === 1) {
+      this.t1 = t
+      this.o1 = at
+    } else if (k === 2) {
+      this.t2 = t
+      this.o2 = at
+    } else {
+      this.t3 = t
+      this.o3 = at
+    }
   }
 
   /** The varint at `at` into `value`; where the next byte is, or -1 past `end`. */
@@ -113,52 +122,130 @@ class Fields {
     return -1
   }
 
-  /** `b`'s first `max` (at most 4) fields; false when the header or a field runs past the record. */
-  read(b: readonly u8[], max: i32): boolean {
+  /** Any record's first `max` fields, by varints; false when the header or a field runs past the record. */
+  general(b: readonly u8[], max: i32): boolean {
     const n: i32 = toI32(b.length)
     let i: i32 = this.varint(b, 0, n)
     if (i < 0 || this.value > toI64(n)) {
       return false
     }
     const h: i32 = toI32(this.value)
-    let at: i64 = toI64(h)
+    let at: i32 = h
     let k: i32 = 0
-    while (k < max && k < 4 && i < h) {
+    while (k < max && i < h) {
       i = this.varint(b, i, h)
-      if (i < 0) {
+      // A serial type past an i32 is a field longer than any record here.
+      if (i < 0 || this.value > toI64(2147483647)) {
         return false
       }
-      const t: i64 = this.value
-      const sz: i64 = widthOf(t)
-      this.types[k] = t
-      this.starts[k] = toI32(at)
+      const t: i32 = toI32(this.value)
+      const sz: i32 = widthOf(t)
+      if (sz > n - at) {
+        return false
+      }
+      this.set(k, t, at)
       at += sz
-      if (at > toI64(n)) {
-        return false
-      }
       k += 1
     }
     this.count = k
     return true
   }
 
+  /**
+   * `b`'s first `max` (1 to 4) fields, by `Rec.header`'s fast path when the
+   * record has its shape, else by `general`; false when the header or a field
+   * runs past the record. The fast path is written here rather than in a
+   * method of its own: the checker follows a lent view through at most eight
+   * parameters (`LEND_DEPTH`), and one more would pass that.
+   */
+  read(b: readonly u8[], max: i32): boolean {
+    const m: i32 = max > 4 ? 4 : max
+    const n: i32 = toI32(b.length)
+    const h: i32 = n < 1 ? 128 : toI32(b[0])
+    if (h < 128 && h <= n) {
+      let i: i32 = 1
+      let d: i32 = h
+      let k: i32 = 0
+      let fits: boolean = true
+      while (fits && k < m && i < h) {
+        let t: i32 = toI32(b[i])
+        if (t < 128) {
+          i += 1
+        } else if (i + 1 < h && toI32(b[i + 1]) < 128) {
+          t = ((t & 127) << 7) | toI32(b[i + 1])
+          i += 2
+        } else {
+          fits = false
+        }
+        if (fits) {
+          this.set(k, t, d)
+          d += widthOf(t)
+          fits = d <= n
+          k += 1
+        }
+      }
+      if (fits) {
+        this.count = k
+        return true
+      }
+    }
+    return this.general(b, m)
+  }
+
+  private serial(k: i32): i32 {
+    if (k === 0) {
+      return this.t0
+    }
+    if (k === 1) {
+      return this.t1
+    }
+    return k === 2 ? this.t2 : this.t3
+  }
+
+  /** Where field `k`'s bytes start in the record. */
+  start(k: i32): i32 {
+    if (k < 0 || k >= this.count) {
+      return 0
+    }
+    if (k === 0) {
+      return this.o0
+    }
+    if (k === 1) {
+      return this.o1
+    }
+    return k === 2 ? this.o2 : this.o3
+  }
+
   /** Field `k`'s storage class, as `Rec.type` answers it. */
   type(k: i32): i32 {
-    return k >= 0 && k < this.count ? storageOf(this.types[k]) : 5
+    if (k < 0 || k >= this.count) {
+      return 5
+    }
+    const t: i32 = this.serial(k)
+    if (t >= 12) {
+      return (t & 1) === 1 ? SQLITE_TEXT : 4
+    }
+    if (t === 7) {
+      return 2
+    }
+    return t === 0 || t === 10 || t === 11 ? 5 : SQLITE_INTEGER
   }
 
   /** Field `k`'s length when it is text or a blob, else 0. */
   size(k: i32): i32 {
-    const t: i64 = k >= 0 && k < this.count ? this.types[k] : 0
-    return t >= 12 ? toI32((t - 12) >> toI64(1)) : 0
+    if (k < 0 || k >= this.count) {
+      return 0
+    }
+    const t: i32 = this.serial(k)
+    return t >= 12 ? (t - 12) >> 1 : 0
   }
 
-  /** Field `k`'s integer, read big-endian from `b`; 0 for one that is not stored as 1 to 6 or 8 bytes. */
+  /** Field `k`'s integer, read big-endian from `b` as `Rec.int` reads it; 0 for one not stored as 1 to 6 or 8 bytes. */
   int(b: readonly u8[], k: i32): i64 {
     if (k < 0 || k >= this.count) {
       return 0
     }
-    const t: i64 = this.types[k]
+    const t: i32 = this.serial(k)
     if (t === 8) {
       return 0
     }
@@ -168,8 +255,8 @@ class Fields {
     if (t < 1 || t > 6) {
       return 0
     }
-    const len: i32 = toI32(widthOf(t))
-    const at: i32 = this.starts[k]
+    const len: i32 = widthOf(t)
+    const at: i32 = this.start(k)
     if (at < 0 || at + len > toI32(b.length)) {
       return 0
     }
@@ -423,9 +510,9 @@ class Feed {
     out.bytes(this.frag[0], 0, 6)
     out.int(id)
     out.bytes(this.frag[1], 0, 8)
-    out.string(view, f.starts[2], f.size(2))
+    out.string(view, f.start(2), f.size(2))
     out.bytes(this.frag[2], 0, 14)
-    out.string(view, f.starts[3], f.size(3))
+    out.string(view, f.start(3), f.size(3))
     out.bytes(this.frag[3], 0, 10)
     return true
   }
@@ -436,7 +523,7 @@ class Feed {
     if (!f.read(view, 2) || f.type(1) !== SQLITE_TEXT) {
       return false
     }
-    this.out.string(view, f.starts[1], f.size(1))
+    this.out.string(view, f.start(1), f.size(1))
     return true
   }
 
