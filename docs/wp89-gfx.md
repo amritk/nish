@@ -857,7 +857,8 @@ nothing.
 `examples/gfx/demos/styles.ts` draws `examples/gfx/demos/test-scene.ts`, a
 fixed scene of flat shapes over a gradient, into the scene target, and
 restyles it through a chain of `std/gfx/pass.ts` passes into the surface.
-Its six styles, each original WGSL:
+The chain is `examples/gfx/demos/chain.ts`, a module every demo on the
+harness uses. Its six styles, each original WGSL:
 
 | Style | Chain |
 | --- | --- |
@@ -873,6 +874,14 @@ Its six styles, each original WGSL:
   up-sampled levels), all made in `App.setup`,
   before the first frame. A switch writes the style's index in module
   storage and allocates nothing that outlives its draw.
+- **The module.** A demo calls `chainSetup()` in its `App.setup`, after
+  its own shaders and targets, sets `app.post = chainPost`, and may call
+  `chainDepthInAlpha(true)` when its scene writes depth into alpha, so
+  ink outlines depth jumps instead of colour (off by default).
+  `demoDefaultStyle(name)` (`harness.ts`) picks the style a demo starts on
+  when `--style` is not given. The chain declares 7 targets and 9 shaders
+  against the runner's caps of 8 and 16, which leaves a demo 1 target and
+  7 shaders of its own.
 - **Switching.** `--style NAME` starts on a style, Tab moves to the next,
   and `--cycle N` moves to the next every `N` draws, for a run with no
   input. The HUD names the style, and the `--bench` line reports the one
@@ -903,4 +912,4 @@ Its six styles, each original WGSL:
 | S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts` natively and `examples/gfx/compute-page.ts` on a page, both running `examples/gfx/saxpy.ts`. |
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
-| S13 | `examples/gfx/demos/styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
+| S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |

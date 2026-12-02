@@ -1,5 +1,5 @@
-// WP89 S13's checks: examples/gfx/demos/styles.ts, the demo style chains.
-// Each of the six styles is drawn natively offscreen at 320x180 at a fixed
+// WP89 S13's checks: examples/gfx/demos/styles.ts, the test scene drawn
+// through chain.ts, the demo style chains. Each of the six styles is drawn natively offscreen at 320x180 at a fixed
 // --time, and its readback, averaged into a 16 by 9 grid that the program
 // prints with --grid, is matched against tests/gfx/grids/styles-<name>.txt.
 // A build with one pass of each chain mutated must then miss every golden,
@@ -30,7 +30,7 @@ const TOLERANCE = 3
 const DRAW_ARENA_BYTES = 48
 
 // One pass of each chain changed, its golden's row must go red. Each edit
-// is a string of styles.ts and what replaces it; none is reached by another
+// is a string of chain.ts and what replaces it; none is reached by another
 // style's chain.
 const MUTANTS = [
   ["none", "gfxPassPresent(GFX_TARGET_SCENE)\n", "gfxPassPresent(IDS[ID_HALF])\n"],
@@ -46,23 +46,23 @@ const MUTANTS = [
 ]
 
 // A switch that allocates: the style's name, built into the frame's scope
-// on the draw that switches.
+// of styles.ts on the draw that switches.
 const SWITCH_ALLOC = [
   "  const batch = new SpriteBatch(",
-  '  const label: string = cycle > 0 && CLOCK[1] === 0.0 ? "style " + demoStyleName(demoStyle()) : ""\n  CLOCK[1] = CLOCK[1] + toF64(label.length) * 0.0\n  const batch = new SpriteBatch(',
+  '  const label: string = cycle > 0 && CLOCK[0] === 0.0 ? "style " + demoStyleName(demoStyle()) : ""\n  CLOCK[0] = CLOCK[0] + toF64(label.length) * 0.0\n  const batch = new SpriteBatch(',
 ]
-const SWITCH_IMPORTS = ["  demoStyled,\n", "  demoStyleName,\n  demoStyled,\n"]
+const SWITCH_IMPORTS = ["  demoNextStyle,\n", "  demoNextStyle,\n  demoStyle,\n  demoStyleName,\n"]
 
-/** The demos copied to `dir` with `edits` applied to styles.ts: whether every edit applied. */
-const mutate = (root, dir, edits) => {
+/** The demos copied to `dir` with `edits` applied to `name`: whether every edit applied. */
+const mutate = (root, dir, name, edits) => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
-  for (const name of fs.readdirSync(path.join(root, DEMOS))) {
-    if (name.endsWith(".ts")) {
-      fs.copyFileSync(path.join(root, DEMOS, name), path.join(dir, name))
+  for (const entry of fs.readdirSync(path.join(root, DEMOS))) {
+    if (entry.endsWith(".ts")) {
+      fs.copyFileSync(path.join(root, DEMOS, entry), path.join(dir, entry))
     }
   }
-  const file = path.join(dir, "styles.ts")
+  const file = path.join(dir, name)
   let text = fs.readFileSync(file, "utf8")
   let applied = true
   for (const [from, to] of edits) {
@@ -155,6 +155,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
   const applied = mutate(
     root,
     mutantDir,
+    "chain.ts",
     MUTANTS.map(([, from, to]) => [from, to])
   )
   const mutantExe = path.join(buildDir, "styles-mutant-exe")
@@ -162,7 +163,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
   check(
     "gfx: examples/gfx/demos/styles.ts with one pass of each style chain changed links",
     mutantBuilt?.status === 0,
-    applied ? shown(mutantBuilt) : "a mutation's text is not in styles.ts exactly once"
+    applied ? shown(mutantBuilt) : "a mutation's text is not in chain.ts exactly once"
   )
   if (mutantBuilt?.status === 0) {
     for (const [style] of MUTANTS) {
@@ -204,7 +205,7 @@ export default ({ check, skip, shown, nish, root, buildDir }) => {
     shown(cycled)
   )
   const allocDir = path.join(buildDir, "styles-switch-alloc")
-  const allocApplied = mutate(root, allocDir, [SWITCH_ALLOC, SWITCH_IMPORTS])
+  const allocApplied = mutate(root, allocDir, "styles.ts", [SWITCH_ALLOC, SWITCH_IMPORTS])
   const allocExe = path.join(buildDir, "styles-switch-alloc-exe")
   const allocBuilt = allocApplied
     ? link(nish, root, prefix, path.join(allocDir, "styles.ts"), allocExe)

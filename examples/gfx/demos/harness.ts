@@ -18,6 +18,7 @@
 //   --hud            start with the HUD shown (F1 toggles it)
 //   --style NAME     the style chain to start with, in a demo that has one
 //                    (none, neon, ink, pixel, riso, crt; Tab cycles them)
+//                    (default: the demo's demoDefaultStyle, else none)
 //   --cycle N        step to the next style every N draws (0: never)
 //
 // The bench line's statistics, over the frames in the ring:
@@ -74,10 +75,12 @@ const OPT_CYCLE: i32 = 10
 export const DEMO_STYLES: i32 = 6
 
 // The style chain: [STYLE_AT] the one drawn, an index below DEMO_STYLES,
-// and [STYLE_DECLARED] 1 once a demo called demoStyled.
-const STYLE = new Float64Array(2)
+// [STYLE_DECLARED] 1 once a demo called demoStyled, and [STYLE_DEFAULT]
+// the one it starts on when `--style` is absent.
+const STYLE = new Float64Array(3)
 const STYLE_AT: i32 = 0
 const STYLE_DECLARED: i32 = 1
+const STYLE_DEFAULT: i32 = 2
 
 // The frame times in ms and each frame's frameCpuMs, rings of DEMO_RING,
 // and the scratch a statistic sorts in.
@@ -160,7 +163,7 @@ export const demoArgs = (args: string[]): string => {
   OPT[OPT_TIME] = NOT_GIVEN
   OPT[OPT_FRAMES] = NOT_GIVEN
   OPT[OPT_HUD] = 0.0
-  OPT[OPT_STYLE] = 0.0
+  OPT[OPT_STYLE] = NOT_GIVEN
   OPT[OPT_CYCLE] = 0.0
   const n: i32 = args.length
   // A flag that takes a value skips the argument after it.
@@ -277,13 +280,30 @@ export const demoStyleIndex = (name: string): i32 => {
 }
 
 /**
+ * Sets the style chain a demo starts on when `--style` is absent: none
+ * until a demo calls this. Call it before `demoStyled`.
+ *
+ * @param name a name as `--style` takes it
+ * @returns false, leaving the default as it was, for a name no chain has
+ */
+export const demoDefaultStyle = (name: string): boolean => {
+  const at: i32 = demoStyleIndex(name)
+  if (at < 0) {
+    return false
+  }
+  STYLE[STYLE_DEFAULT] = toF64(at)
+  return true
+}
+
+/**
  * Declares that the demo draws a style chain: from here on Tab steps to the
  * next style and the bench line names the one drawn. Call it after
- * `demoArgs`; it starts at the style `--style` named.
+ * `demoArgs`; it starts at the style `--style` named, else at the
+ * `demoDefaultStyle`.
  */
 export const demoStyled = (): void => {
   STYLE[STYLE_DECLARED] = 1.0
-  STYLE[STYLE_AT] = OPT[OPT_STYLE]
+  STYLE[STYLE_AT] = OPT[OPT_STYLE] >= 0.0 ? OPT[OPT_STYLE] : STYLE[STYLE_DEFAULT]
 }
 
 /**
