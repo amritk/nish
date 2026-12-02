@@ -154,6 +154,9 @@ for (let i = 2; i < argv.length; i++) {
 if (!(rounds >= 2)) {
   fail("--rounds needs at least 2")
 }
+if (validate && instructions) {
+  fail("--validate and --instructions are separate runs: pass one")
+}
 // What each --variant builds: a profile to link with, the --cpu level, or the
 // C twin's -march=native.
 const VARIANTS = {
@@ -633,12 +636,20 @@ if (instructions) {
   const w = WORKLOADS[byName.get("feed-cursor-walk")]
   const dir = path.join(outDir, "instructions")
   fs.mkdirSync(dir, { recursive: true })
-  /** What `bin` executes running `w` `count` times, and the rows it read. */
+  /** What `bin` executes running `w` `count` times, and what it read. */
   const counted = (bin, count) => {
     const out = path.join(dir, `${path.basename(bin)}-${count}.cachegrind`)
     const r = spawnSync(
       valgrind,
-      ["--tool=cachegrind", "--cache-sim=no", `--cachegrind-out-file=${out}`, bin, w.name, db, String(count)],
+      [
+        "--tool=cachegrind",
+        "--cache-sim=no",
+        `--cachegrind-out-file=${out}`,
+        bin,
+        w.name,
+        bin === exeVariant ? dbVariant : db,
+        String(count),
+      ],
       { cwd: root, encoding: "utf8", env: {} }
     )
     if (r.status !== 0) {
@@ -649,17 +660,20 @@ if (instructions) {
     if (sum === null) {
       fail(`no summary line in ${path.relative(root, out)}`)
     }
-    return { instructions: Number(sum[1]), rows: Number(m[1]) }
+    return { instructions: Number(sum[1]), answer: `rows ${m[1]} checksum ${m[2]} count ${m[4]}` }
   }
+  // What each side must read: `feed`'s line at the same count, from the
+  // build, not counted.
+  const feed = WORKLOADS[byName.get(w.same)]
+  const expected = (count) => runOnce(exe, { ...feed, count }).answer
   const [lo, hi] = INSTRUCTION_COUNTS
   console.log(`${w.name}: instructions per call under cachegrind, from ${lo} and ${hi} calls`)
-  // Each call walks the same rows, so every run's rows a call must agree.
-  let walked = null
+  const feedAt = [expected(lo), expected(hi)]
+  const walked = Number(/^rows (\d+)/.exec(feedAt[0])[1]) / lo
   for (const k of cursorSide.filter((side) => side !== 1)) {
     const [a, b] = [counted(bins[k], lo), counted(bins[k], hi)]
-    walked ??= a.rows / lo
-    if (a.rows !== walked * lo || b.rows !== walked * hi) {
-      fail(`${labels[k]} read ${a.rows} and ${b.rows} rows, not ${walked} a call`)
+    if (a.answer !== feedAt[0] || b.answer !== feedAt[1]) {
+      fail(`${labels[k]} printed ${a.answer} and ${b.answer}, not ${w.same}'s ${feedAt[0]} and ${feedAt[1]}`)
     }
     const per = (b.instructions - a.instructions) / (hi - lo)
     console.log(
