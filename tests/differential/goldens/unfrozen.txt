@@ -317,6 +317,7 @@ cases/failure_core_location added after R6: no rewriter to freeze it with
 cases/failure_core_own_code added after R6: no rewriter to freeze it with
 cases/failure_core_public added after R6: no rewriter to freeze it with
 cases/failure_core_wrap added after R6: no rewriter to freeze it with
+cases/failure_query_chain_limit added after R6: no rewriter to freeze it with
 cases/failure_query_find_cause added after R6: no rewriter to freeze it with
 cases/failure_query_generic added after R6: no rewriter to freeze it with
 cases/failure_query_has_code added after R6: no rewriter to freeze it with

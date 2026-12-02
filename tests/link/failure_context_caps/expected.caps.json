@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "entry": "main.ts",
+  "deterministic": true,
+  "capabilities": [],
+  "packages": [
+    {
+      "name": "<root>",
+      "capabilities": [],
+      "modules": [
+        {
+          "path": "main.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "main",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "main.ts:6:48", "allowed": true }
+              ]
+            }
+          ]
+        },
+        {
+          "path": "query.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "annotate",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "holds",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nish",
+      "capabilities": [],
+      "modules": [
+        {
+          "path": "std/failure.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "Failure<AppCode>.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Failure<string>.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FailureField.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "failureFindCause<DbError>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:519:5", "allowed": true }
+              ]
+            },
+            {
+              "name": "failureHasCode",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:483:5", "allowed": true }
+              ]
+            },
+            {
+              "name": "failureWithContext<AppCode>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:446:35", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:448:5", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:450:3", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:450:16", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:451:10", "allowed": true }
+              ]
+            },
+            {
+              "name": "failureWrap<AppCode>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:253:18", "allowed": true },
+                { "kind": "oom", "at": "std/failure.ts:253:72", "allowed": true }
+              ]
+            },
+            {
+              "name": "newError",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/failure.ts:189:74", "allowed": true }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

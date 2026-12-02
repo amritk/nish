@@ -763,7 +763,7 @@ export const markErrorTag = (ctx: CheckContext, info: StructInfo): void => {
   const name = failure ? "Failure" : tagText(ctx, info)
   const init = field.initializer
   if (init === null || init.kind !== NodeKind.String || init.text !== name) {
-    ctx.error(init !== null ? init : field.decl, errorTagMessage(name, name))
+    ctx.error(init !== null ? init : field.decl, errorTagMessage(failure ? "Failure" : info.name, name))
     return
   }
   field.errorClass = info

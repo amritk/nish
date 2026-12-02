@@ -773,11 +773,6 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
 }
 
 /**
- * The LLVM type of one field in its struct body. An inline array field is one
- * member, so no field's index moves: the header, then its `K` slots
- * (`src/inline-arrays.ts`). A nested layout is its whole body, by value.
- */
-/**
  * `%struct.<info> = type { ... }`, the body line `structTypeDeclarations`
  * writes, for a seam that reads a struct no declaration of the module names
  * (`src/failure-seams.ts`); `addTypeDecl` keeps one copy of the same text.
@@ -791,6 +786,11 @@ export const structBodyLine = (emitter: Emitter, info: StructInfo): string => {
   return `%struct.${info.name} = type {${body}}`
 }
 
+/**
+ * The LLVM type of one field in its struct body. An inline array field is one
+ * member, so no field's index moves: the header, then its `K` slots
+ * (`src/inline-arrays.ts`). A nested layout is its whole body, by value.
+ */
 const fieldLLVMType = (emitter: Emitter, field: FieldInfo): string => {
   if (field.boxed) {
     return SLICE_TYPE

@@ -1523,11 +1523,13 @@ const failureQueries = () =>
     "tests/cases/failure_query_find_cause.ts",
     "tests/cases/failure_query_generic.ts",
     "tests/cases/failure_query_has_code.ts",
+    "tests/cases/failure_query_chain_limit.ts",
     "tests/cases/failure_query_has_code_enum.ts",
     "tests/cases/failure_time_stamp.ts",
     "docs/cookbook/err-failure-find-cause.ts",
     "tests/link/failure_find_cause_code_type/main.ts",
     "tests/link/failure_time_caps/main.ts",
+    "tests/link/failure_context_caps/main.ts",
   ].map((program) => ({
     program,
     file: "exit",

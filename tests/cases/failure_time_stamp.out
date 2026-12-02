@@ -1,1 +1,2 @@
-false true EOF short read
+false true EOF short read true
+file=a.txt
