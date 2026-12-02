@@ -122,7 +122,7 @@ export const main = (): i32 => {
 An interface describes a record by its fields — no methods. You create one
 with an object literal, which takes its type from where it is written (an
 annotation, a parameter, a return type) and must set every field exactly
-once:
+once, except one with a default:
 
 <!-- nish:ok -->
 ```ts
@@ -145,6 +145,53 @@ Behaviour that belongs to an interface is a top-level function that takes
 it, as `corner` does here. An object literal has fields only: no methods and
 no computed keys. It may spread another record into itself, as the next
 section shows.
+
+### A field with a default
+
+An interface field may be given a default with `=`. An object literal can
+then leave that field out, and it holds the default; one it sets, by name or
+through a spread, keeps the value it was given. This is how an options
+record reads at the call: a caller writes only the options it changes.
+
+<!-- nish:ok -->
+```ts
+interface Format {
+  width: i32 = 8;
+  fill: string = " ";
+  text: string;
+}
+
+const pad = (f: Format): string => {
+  let out = f.text;
+  while (out.length < f.width) {
+    out = f.fill + out;
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  console.log(pad({ text: "42" }));
+  console.log(pad({ text: "42", fill: "0" }));
+  return 0;
+};
+```
+
+The default is a literal: a number, a string, `true`, `false` or `null`.
+Each literal that leaves the field out stores that same value, so an array,
+a `new` or a call, which would be one shared object or would run at every
+literal, is refused (NL2831):
+
+<!-- nish:err NL2831 -->
+```ts
+interface Batch {
+  items: i32[] = [];
+}
+```
+
+TypeScript does not allow a default in an interface, so `--emit-ts` writes
+the interface without it and fills the defaults into each literal that left
+them out. A class field's `=` is different: it is what the constructor
+stores, and a literal of a class still sets every field.
 
 ### A record type always has a name
 

@@ -79,6 +79,7 @@ import {
   ROLE_CONSTRUCTOR,
   SpreadCopy,
   STRUCT_CLASS,
+  STRUCT_INTERFACE,
   StructInfo,
 } from "./program"
 import { simdCompareMessage } from "./simd"
@@ -1218,7 +1219,11 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
     return target
   }
   for (const field of info.fields) {
-    if (!namedIn(seen, field.name) && !namedIn(spread, field.name)) {
+    // An interface field with a default may be left out: the literal stores
+    // the default (`emitObjectLiteral`). A class's literal still sets every
+    // field, as TypeScript has it.
+    const defaulted = info.kind === STRUCT_INTERFACE && field.initializer !== null
+    if (!defaulted && !namedIn(seen, field.name) && !namedIn(spread, field.name)) {
       ctx.error(
         expr,
         `Object literal for \`${ctx.table.typeName(info.type)}\` is missing field \`${field.name}\``

@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1008
+export const RULE_COUNT: i32 = 1009
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -393,6 +393,8 @@ const diagnosticRules = (): string[] => [
   "NL4017",
   "` is generic, and a generic class cannot implement `Compact` in this version: its links would stay full pointers; drop the type parameters or the marker",
   "NL2798",
+  ": an interface field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores",
+  "NL2831",
   "`: a value is stored in the table as it is, so it may not be `void`, nor an interface, whose record would be copied in rather than shared (use a class)",
   "NL2354",
   ", and a buffer window lends only `u8[]`, `u16[]`, `u32[]`, `i32[]`, `f32[]` or `f64[]` (or the typed array of each): copy the values into one of those",

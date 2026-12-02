@@ -771,6 +771,31 @@ export const checkLiteralInitializer = (
   }
 }
 
+/** The sentence for an interface field whose default is not a plain literal. */
+const interfaceDefaultMessage = (what: string): string =>
+  `${what}: an interface field's default must be a literal (a number, a string, a boolean or \`null\`), which every object literal that leaves the field out stores`
+
+/**
+ * Whether `init` may be an interface field's default: a number (negated or
+ * not), a string, a template with no holes, `true`, `false` or `null`.
+ */
+const interfaceDefault = (init: Node): boolean => {
+  switch (init.kind) {
+    case NodeKind.Number:
+    case NodeKind.String:
+    case NodeKind.True:
+    case NodeKind.False:
+    case NodeKind.Null:
+      return true
+    case NodeKind.Template:
+      return init.children.length === 1
+    case NodeKind.Unary:
+      return init.text === "-" && init.children[0].kind === NodeKind.Number
+    default:
+      return false
+  }
+}
+
 /** One field of a class or interface, appended to `owner`. */
 const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
   const name = decl.children[0].text
@@ -870,7 +895,14 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   const initializer = decl.children[2]
   if (initializer.kind !== NodeKind.Empty) {
     const notLiteral = `${what}: initializers must be literals (assign other values in the constructor)`
-    if (initializer.kind === NodeKind.Array) {
+    if (owner.kind === STRUCT_INTERFACE && !interfaceDefault(initializer)) {
+      // An interface's default is stored by every object literal that leaves
+      // the field out, and `--emit-ts` writes it into each such literal, so
+      // it is a value that reads the same anywhere: no fresh `[]` or `new`,
+      // which a class's constructor makes once per object, and no enum
+      // member, whose name another module may not have in scope.
+      ctx.error(initializer, interfaceDefaultMessage(what))
+    } else if (initializer.kind === NodeKind.Array) {
       // `[]`: a fresh empty array per object, of the element type the field
       // declares, so a filled one would be a literal of no element type yet.
       if (type !== T_ERROR && (initializer.children.length > 0 || !ctx.table.isArray(type))) {

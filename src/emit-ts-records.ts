@@ -43,7 +43,7 @@
 // the composer, which this row tells by setting `walk.instanceChoice`.
 
 import { isSortInstance } from "./arrays"
-import { isOptionalChain } from "./emit-util"
+import { isOptionalChain, omittedDefaults } from "./emit-util"
 import { Operands, splice, Walk } from "./emit-ts-edits"
 import {
   FLAG_GATHERED,
@@ -55,9 +55,10 @@ import {
   patternNamesStart,
   patternOf,
 } from "./nodes"
-import { CheckedProgram, STRUCT_INTERFACE } from "./program"
-import { K_ARRAY, T_BOOL, T_CPTR, T_I64, T_U64 } from "./types"
+import { CheckedProgram, FieldInfo, STRUCT_INTERFACE } from "./program"
+import { K_ARRAY, T_BOOL, T_CPTR, T_F32, T_I64, T_U64 } from "./types"
 import { STORAGE_NAMESPACE } from "./emit-ts-storage"
+import { jsonQuote, StringBuilder } from "./strings"
 import { arrayMethodOfLocal } from "./std-modules"
 
 /** Whether `type` is a record an array holds inline: an interface no class implements. */
@@ -646,9 +647,110 @@ export const recordsRow = (walk: Walk, node: Node, operands: Operands): string |
       return checkedPattern(walk, node, operands)
     case NodeKind.ForOf:
       return checkedPatternHead(walk, node, operands)
+    case NodeKind.Object:
+      return defaultsRow(walk, node, operands)
+    case NodeKind.Interface:
+      return interfaceRow(walk, node)
     default:
       return null
   }
+}
+
+/**
+ * An object literal of an interface that leaves defaulted fields out
+ * (`omittedDefaults`), with each default written after the last entry:
+ * TypeScript has no field default, and after every spread a default cannot
+ * be overwritten by a field the spread's value has and the interface lacks,
+ * which the native copy never reads either.
+ */
+const defaultsRow = (walk: Walk, node: Node, operands: Operands): string | null => {
+  const type = walk.typeAt(node)
+  if (type <= T_CPTR) {
+    return null
+  }
+  let omitted: FieldInfo[] = []
+  for (const info of walk.program.structList) {
+    if (info.type === type) {
+      omitted = omittedDefaults(walk.program, info, node)
+    }
+  }
+  if (omitted.length === 0) {
+    return null
+  }
+  const parts: string[] = []
+  for (const field of omitted) {
+    const init = field.initializer
+    if (init !== null) {
+      parts.push(`${field.name}: ${defaultText(init, field.type)}`)
+    }
+  }
+  const text = operands.any ? splice(walk, node, operands) : walk.spanOf(node)
+  // Before the closing `}`, after the last entry and any trailing comma.
+  let at = text.length - 1
+  while (at > 0 && isSpace(text.charCodeAt(at - 1))) {
+    at = at - 1
+  }
+  const opened = at > 0 && text.charCodeAt(at - 1) === 123 // `{`
+  const comma = opened || text.charCodeAt(at - 1) === 44 ? " " : ", "
+  const space = at === text.length - 1 ? " " : ""
+  return `${text.substring(0, at)}${comma}${parts.join(", ")}${space}${text.substring(at)}`
+}
+
+/** Whether `c` is a space, a tab or a line break. */
+const isSpace = (c: i32): boolean => c === 32 || c === 9 || c === 10 || c === 13
+
+/**
+ * An interface field default as TypeScript: `collectField` keeps it to a
+ * literal, so it is written again from the tree, not cut from a module the
+ * literal may not be in, and at a 64-bit integer type as a `bigint`.
+ */
+const defaultText = (init: Node, type: i32): string => {
+  switch (init.kind) {
+    case NodeKind.Number:
+      return numberDefault(init.text, type)
+    case NodeKind.Unary:
+      return `-${numberDefault(init.children[0].text, type)}`
+    case NodeKind.String:
+      return jsonQuote(init.text)
+    case NodeKind.Template:
+      return jsonQuote(init.children[0].text)
+    case NodeKind.True:
+      return "true"
+    case NodeKind.False:
+      return "false"
+    default:
+      return "null"
+  }
+}
+
+/** A number default at `type`: a `bigint` at a 64-bit integer, the nearest float at f32. */
+const numberDefault = (text: string, type: i32): string => {
+  if (type === T_I64 || type === T_U64) {
+    return `${text}n`
+  }
+  return type === T_F32 ? `Math.fround(${text})` : text
+}
+
+/**
+ * An interface with field defaults, which TypeScript does not allow on a
+ * property signature (TS1246), written without them: each literal that
+ * leaves a field out has it written in (`defaultsRow`).
+ */
+const interfaceRow = (walk: Walk, node: Node): string | null => {
+  const text = walk.source.text
+  const sb = new StringBuilder()
+  let cursor = node.start
+  for (const field of node.children[1].children) {
+    if (field.kind === NodeKind.Field && field.children[2].kind !== NodeKind.Empty) {
+      sb.add(text.substring(cursor, field.children[1].end))
+      cursor = field.children[2].end
+    }
+  }
+  if (cursor === node.start) {
+    return null
+  }
+  sb.add(text.substring(cursor, node.end))
+  return sb.toText()
 }
 
 /**

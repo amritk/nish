@@ -6805,6 +6805,26 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   (`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
   is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
   (`reject_struct_field_f64`).
+- An **interface field with a default**, `unit: string = "day"`, may be
+  left out of an object literal, which then stores the default; a field set
+  by name or copied by a spread keeps the value it was given
+  (`tests/cases/obj_lit_field_default`). It is how an options bag such as
+  Temporal's `{ largestUnit: "year" }` has a fixed layout and is still
+  written with only the options a caller sets. The default is a literal of
+  the field's type — a number (a `-` before one included), a string, a
+  template with no substitution, `true`, `false` or `null` — so every
+  literal that leaves the field out stores the same constant; anything else,
+  `[]`, `new Map()`, a call or a name, is
+  `` Field `items` of interface `Opts`: an interface field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores ``
+  (NL2831; `reject_iface_default_array`, `reject_iface_default_call`,
+  `tests/link/iface_default_not_literal`), and a literal of another type is
+  refused as a class field's is (`reject_iface_default_type`). A field with
+  no default is still missing when left out (`reject_iface_default_required`),
+  and a class field's initializer is its constructor's, so a literal of a
+  class still names every field (`reject_class_literal_default`).
+  TypeScript refuses an initializer in an interface (TS1246), so `--emit-ts`
+  writes the interface without it and each literal with the defaults it left
+  out after its last entry.
 - A **nullable context** gives an object literal the struct inside it:
   wherever one of the contexts above expects `E | null` — a declared local,
   a `return`, an arrow's concise body, a ternary arm whose other arm is

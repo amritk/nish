@@ -26183,6 +26183,15 @@ attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 ```
 <!-- cookbook:end cls-interface -->
 
+### Interface field defaults
+
+A literal that leaves out a field with a default stores the default's
+constant into it, the same store a field written by name gets; the default
+costs nothing at a literal that sets the field.
+
+<!-- cookbook:begin cls-field-default -->
+<!-- cookbook:end cls-field-default -->
+
 ### Object spread: field copies
 
 `{ ...b, x: 1, z: 2 }` is the literal written out: `b` is evaluated once, and
