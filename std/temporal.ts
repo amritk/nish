@@ -4110,6 +4110,113 @@ export class Duration {
   subtract(other: Duration): Duration {
     return this.add(other.negated())
   }
+
+  /**
+   * This duration rounded to `roundingIncrement` of `smallestUnit` and
+   * balanced up to `largestUnit`, each day counted as 24 hours, as
+   * Temporal's `Duration.prototype.round` does without `relativeTo`. One of
+   * the two units is required; `largestUnit` left out or `"auto"` is the
+   * larger of `smallestUnit` and this duration's largest non-zero unit.
+   * Panics with a `RangeError` when the duration has years, months or weeks,
+   * or either unit is one, whose length depends on a date.
+   *
+   * @param options the units, increment and rounding mode
+   * @returns the rounded duration
+   */
+  round(options: RoundOptions): Duration {
+    const what: string = "Duration.round"
+    const s: TemporalSettings = temporalDurationSettings(what, options, temporalLargestUnit(this))
+    const span: TemporalSpan = temporalSpanOfDuration(this, true)
+    const rounded: TemporalSpan = s.rounds() ? temporalRoundSpan(span, s.smallest, s.inc, s.mode) : span
+    return temporalBalance(rounded, s.largest)
+  }
+
+  /**
+   * This duration counted in `unit`, each day as 24 hours, as Temporal's
+   * `Duration.prototype.total` does without `relativeTo`: `PT1H30M` is
+   * 1.5 hours. Panics with a `RangeError` when the duration has years,
+   * months or weeks, or `unit` is one, whose length depends on a date.
+   *
+   * @param options the unit to count in
+   * @returns the duration's length in `unit`
+   */
+  total(options: TotalOptions): f64 {
+    const what: string = "Duration.total"
+    const unit: i32 = temporalParseUnit(what, options.unit)
+    if (unit === TEMPORAL_UNIT_ABSENT) {
+      temporalRangeError(`${what}: unit is required`)
+    }
+    if (unit < 0) {
+      temporalRangeError(`${what}: unit ${options.unit} is not allowed here`)
+    }
+    if (unit > TEMPORAL_UNIT_DAY || temporalLargestUnit(this) > TEMPORAL_UNIT_DAY) {
+      temporalRangeError(`${what}: years, months or weeks need a relativeTo date`)
+    }
+    const span: TemporalSpan = temporalSpanOfDuration(this, true)
+    const negative: boolean = span.sign() < 0
+    const m: TemporalSpan = negative ? span.negated() : span
+    const n: f64 = toF64(m.nanos)
+    let out: f64 = 0
+    if (unit >= TEMPORAL_UNIT_SECOND) {
+      const per: i64 = temporalUnitSeconds(unit)
+      const whole: i64 = temporalFloorDiv(m.seconds, per)
+      const part: i64 = temporalFloorMod(m.seconds, per)
+      out = toF64(whole) + (toF64(part) * 1000000000 + n) / (toF64(per) * 1000000000)
+    } else {
+      const ns: f64 = toF64(temporalIncrementNanos(unit, 1))
+      out = toF64(m.seconds) * (1000000000 / ns) + n / ns
+    }
+    return negative ? 0 - out : out
+  }
+}
+
+/** The seconds in `unit`, a second to a day. */
+const temporalUnitSeconds = (unit: i32): i64 => {
+  if (unit === TEMPORAL_UNIT_DAY) {
+    return TEMPORAL_SECONDS_PER_DAY
+  }
+  if (unit === TEMPORAL_UNIT_HOUR) {
+    return 3600
+  }
+  return unit === TEMPORAL_UNIT_MINUTE ? 60 : 1
+}
+
+/**
+ * The settings `Duration.round` reads (Temporal's, without `relativeTo`):
+ * `largestUnit` left out or `"auto"` is the larger of `smallestUnit` and
+ * `existing`, the duration's own; neither unit, nor `existing`, may be a
+ * week or larger.
+ */
+const temporalDurationSettings = (what: string, options: RoundOptions, existing: i32): TemporalSettings => {
+  let largest: i32 = temporalParseUnit(what, options.largestUnit)
+  const inc: i32 = options.roundingIncrement
+  temporalCheckIncrement(what, inc, 0, false)
+  const mode: i32 = temporalParseMode(what, options.roundingMode)
+  let smallest: i32 = temporalParseUnit(what, options.smallestUnit)
+  if (smallest === TEMPORAL_UNIT_AUTO) {
+    temporalRangeError(`${what}: smallestUnit ${options.smallestUnit} is not allowed here`)
+  }
+  if (smallest === TEMPORAL_UNIT_ABSENT) {
+    if (largest === TEMPORAL_UNIT_ABSENT) {
+      temporalRangeError(`${what}: smallestUnit or largestUnit is required`)
+    }
+    smallest = TEMPORAL_UNIT_NANOSECOND
+  }
+  if (largest < 0) {
+    const fallback: i32 = existing > smallest ? existing : smallest
+    largest = fallback
+  }
+  if (largest < smallest) {
+    temporalRangeError(`${what}: largestUnit is smaller than smallestUnit`)
+  }
+  if (existing > TEMPORAL_UNIT_DAY || largest > TEMPORAL_UNIT_DAY) {
+    temporalRangeError(`${what}: years, months or weeks need a relativeTo date`)
+  }
+  temporalCheckIncrement(what, inc, temporalMaxIncrement(smallest), false)
+  if (inc > 1 && smallest === TEMPORAL_UNIT_DAY && largest !== smallest) {
+    temporalRangeError(`${what}: roundingIncrement ${inc} of days needs largestUnit day`)
+  }
+  return new TemporalSettings(largest, smallest, inc, mode)
 }
 
 /**
