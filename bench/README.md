@@ -438,7 +438,7 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the sixty-seven programs: the
+`bench/instructions.json` holds one count for each of the sixty-nine programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, twelve crypto kernels (the nine of
 `bench/crypto/`'s families with HMAC-SHA-256 and HKDF-SHA-256, and
@@ -474,7 +474,7 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all sixty-seven and print them against the baseline
+node bench/run.mjs --instructions            # count all sixty-nine and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
@@ -566,7 +566,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all sixty-seven restamps them. `--update --only Queens` stamps a `commit` and
+all sixty-nine restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:

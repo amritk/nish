@@ -47,7 +47,7 @@ import { FLAG_ASYNC, FLAG_EXPORTED, FLAG_SCRIPT, Node, NodeKind } from "./nodes"
 import { ROOT_PACKAGE } from "./packages"
 import { CheckedProgram } from "./program"
 import { dirname, joinPath, normalizePath, relativePath, resolvePath } from "./paths"
-import { isMathModule } from "./std-modules"
+import { isFailureModule, isMathModule } from "./std-modules"
 import { StringBuilder } from "./strings"
 import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER } from "./temporal-global"
 
@@ -261,16 +261,18 @@ const runtimeImport = (keyword: string, names: StringSet): string =>
   names.size() === 0 ? "" : `${keyword} ${braceList(names)} from "${RUNTIME}"\n`
 
 /**
- * The import line of what `--deterministic` routed to `nish/math`, from where
- * `out` is written to where the math library is (`outputPathOf`). A name with
- * no `nish/math` module to import it from stops the compile with an internal
- * error (exit 70): the loader adds the module whenever the walk routes a call.
+ * The import line of what `--deterministic` routed to `nish/math`, or of what
+ * the module takes from `nish/failure` (`failure`), from where `out` is
+ * written to where that module is (`outputPathOf`). A name with no such
+ * module to import it from stops the compile with an internal error (exit
+ * 70): the loader adds the module whenever the walk routes a call to it.
  */
-const mathImport = (
+const stdImport = (
   out: string,
   outputs: string[],
   modules: ModuleUnit[],
   names: StringSet,
+  failure: boolean,
   json: boolean
 ): string => {
   if (names.size() === 0) {
@@ -278,13 +280,16 @@ const mathImport = (
   }
   let k = 0
   for (const unit of modules) {
-    if (k < outputs.length && isMathModule(unit.packageName, unit.name)) {
+    const found = failure
+      ? isFailureModule(unit.packageName, unit.name)
+      : isMathModule(unit.packageName, unit.name)
+    if (k < outputs.length && found) {
       const target = outputs[k]
       return `import ${braceList(names)} from "${relativeSpecifier(out, target)}"\n`
     }
     k = k + 1
   }
-  noMathModule(json)
+  noStdModule(failure ? "nish/failure" : "nish/math", json)
   return ""
 }
 
@@ -320,10 +325,10 @@ const noTemporalModule = (json: boolean): void => {
   )
 }
 
-/** Stop with an internal error (exit 70): a call was routed to `nish/math` and the loader did not add it. */
-const noMathModule = (json: boolean): void => {
+/** Stop with an internal error (exit 70): a name was routed to `module` and the loader did not add it. */
+const noStdModule = (module: string, json: boolean): void => {
   process.exit(
-    internalErrorFor("emit-ts: a call routed to nish/math, and no nish/math module was loaded", json)
+    internalErrorFor(`emit-ts: a name routed to ${module}, and no ${module} module was loaded`, json)
   )
 }
 
@@ -437,6 +442,7 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
     const walk = new Walk(unit.checker.program, unit.checker.ctx.table, unit.source, unit.nodeCount)
     walk.defaultWrappers = unit.checker.ctx.defaultWrappers
     walk.warnStubs = unit.packageName === ROOT_PACKAGE
+    walk.failureModule = isFailureModule(unit.packageName, unit.name)
     walk.deterministic = unit.checker.ctx.deterministic
     walk.optionalChaining = unit.checker.ctx.compatAllows("optional-chaining")
     let slot = 0
@@ -538,12 +544,14 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
       walk.helpers.size() === 0 &&
       walk.widths.size() === 0 &&
       walk.mathNames.size() === 0 &&
+      walk.failureNames.size() === 0 &&
       !usesTemporalGlobal(walk.program) &&
       !isModule(unit.file)
     const header =
       runtimeImport("import", walk.helpers) +
       runtimeImport("import type", walk.widths) +
-      mathImport(out, outputs, modules, walk.mathNames, compilation.opts.json) +
+      stdImport(out, outputs, modules, walk.mathNames, false, compilation.opts.json) +
+      stdImport(out, outputs, modules, walk.failureNames, true, compilation.opts.json) +
       temporalImport(out, outputs, unit, walk.program, compilation.opts.json) +
       (walk.hostHandle ? HOST_HANDLE_ALIAS : "") +
       (walk.hostHandle && scriptFile ? "export {}\n" : "") +

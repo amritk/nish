@@ -10,25 +10,25 @@
 import { idx } from "nish/runtime"
 import type { i64, i32, u64 } from "nish/runtime"
 const first = <T>(xs: T[]): T => {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
 
 const wide = <T>(xs: T[]): i64 => {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
 
 const put = <T>(xs: T[], v: T): void => {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
 
 const size = <T>(s: string, x: T): i32 => {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
 
 class Box<T> {
   item: T
   constructor(item: T) {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
   both(): T[] {
     return [this.item, this.item]
@@ -38,16 +38,16 @@ class Box<T> {
 class Counter<T> {
   n: i32
   constructor(n: i32) {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
 }
 
 class Tally<T> {
   n: u64 = (() => {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   })()
   empty(): boolean {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
 }
 
@@ -57,7 +57,7 @@ class Bag {
     this.n = 3
   }
   pick<T>(xs: T[]): T {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
 }
 
@@ -72,7 +72,7 @@ class Pile {
 }
 
 const drain = <T>(p: Pile, x: T): i32 => {
-    throw new Error("--emit-ts: a generic no instance reaches")
+    throw new globalThis.Error("--emit-ts: a generic no instance reaches")
   }
 
 export const main = (): number => {

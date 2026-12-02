@@ -23,6 +23,7 @@ import { checkExpression } from "./expressions"
 import { isParameterValue } from "./generics"
 import { Node, NodeKind } from "./nodes"
 import { CheckedProgram } from "./program"
+import { checkResultContext, failureError } from "./failure"
 import { Local, Scope } from "./symbols"
 import { R_ERR, R_OK, T_BOOL, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
 
@@ -325,7 +326,7 @@ const checkExpect = (ctx: CheckContext, call: Node, args: Node, receiver: i32, s
   return ok
 }
 
-/** `r.isOk()`, `r.isErr()`, `r.orReturn()`, `r.unwrapOr(d)`, `r.expect(m)`. */
+/** `r.isOk()`, `r.isErr()`, `r.orReturn()`, `r.unwrapOr(d)`, `r.expect(m)`, `r.context(...)`. */
 export const checkResultMethod = (
   ctx: CheckContext,
   call: Node,
@@ -348,6 +349,9 @@ export const checkResultMethod = (
   }
   if (name === "expect") {
     return checkExpect(ctx, call, args, receiver, scope)
+  }
+  if (name === "context" && failureError(ctx) !== null) {
+    return checkResultContext(ctx, call, receiver, scope) // WP67
   }
   ctx.errorAtProperty(
     access,
