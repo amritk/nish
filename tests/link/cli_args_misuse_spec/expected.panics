@@ -206,7 +206,7 @@
 {"name":"Map<string, CliFlag>.reserveSlots","symbol":"nish.Map$str$$CliFlag.reserveSlots","module":"std/collections.ts","line":573,"panics":[{"kind":"oom","line":587,"column":23,"allowed":true},{"kind":"overflow","line":589,"column":21,"proven":true},{"kind":"overflow","line":596,"column":19,"proven":true}]},
 {"name":"Map<string, CliFlag>.walkKeys","symbol":"nish.Map$str$$CliFlag.walkKeys","module":"std/collections.ts","line":608,"panics":[]},
 {"name":"Map<string, CliFlag>.walkValues","symbol":"nish.Map$str$$CliFlag.walkValues","module":"std/collections.ts","line":617,"panics":[]},
-{"name":"probeTable<string>","symbol":"nish.probeTable$str","module":"std/collections.ts","line":113,"panics":[{"kind":"index","line":126,"column":18,"proven":true},{"kind":"index","line":135,"column":9,"proven":true},{"kind":"index","line":137,"column":17,"proven":true}]},
+{"name":"probeTable<string>","symbol":"nish.probeTable$str","module":"std/collections.ts","line":113,"panics":[{"kind":"map-seed","line":114,"column":13,"allowed":true},{"kind":"index","line":126,"column":18,"proven":true},{"kind":"index","line":135,"column":9,"proven":true},{"kind":"index","line":137,"column":17,"proven":true}]},
 {"name":"truncate<string>","symbol":"nish.truncate$str","module":"std/collections.ts","line":299,"panics":[{"kind":"pop","line":301,"column":5,"proven":true}]},
 {"name":"truncate<CommandRec>","symbol":"nish.truncate$$CommandRec","module":"std/collections.ts","line":299,"panics":[{"kind":"pop","line":301,"column":5,"proven":true}]},
 {"name":"truncate<u32>","symbol":"nish.truncate$u32","module":"std/collections.ts","line":299,"panics":[{"kind":"pop","line":301,"column":5,"proven":true}]},
