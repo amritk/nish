@@ -82,7 +82,7 @@ stages:
   - id: s5-emit-ts-node
     title: DOCS S5 — say in AI.md how Node finds the nish runtime for --emit-ts output
     goal: Following docs/AI.md's --emit-ts check with a compiler from install.sh runs the emitted program under Node instead of failing with ERR_MODULE_NOT_FOUND.
-    verification: node docs/check-links.mjs && npm run lint
+    verification: node docs/check-links.mjs && npm run lint && node tests/run.js docs
     status: pending
     issue: 2000
     todos:
@@ -128,3 +128,14 @@ Issue #2000. `docs/AI.md` gives `nish program.ts --emit-ts out/` then `node out/
 This stage takes the issue's first fix: AI.md gets the missing step (for example `npm install nish@<the compiler's version>` in or above `out/`, or a link to the guide's paragraph), and the PR shows the commands working as written. The issue's second fix, shipping a `package.json` with the runtime `exports` in the release tree so a `node_modules/nish` link to the install works offline, changes the release packaging. It is a separate stage if the owner wants it, not part of this one.
 
 Likely files: `docs/AI.md`, possibly `docs/guide/using-nish/to-typescript.md`.
+
+**Owns:** `docs/AI.md`, `skills/writing-nish/SKILL.md`, `docs/guide/using-nish/to-typescript.md`, `docs/guide/using-nish/cli.md`
+**Model:** sonnet
+
+`skills/writing-nish/SKILL.md` is AI.md's short form and repeats the same two commands, so it gets the same step. The two guide pages change only to keep their wording in step with AI.md. `node tests/run.js docs` compiles the marked examples of all four files.
+
+Acceptance criteria (signed off with `/feature #2000`):
+1. `docs/AI.md`'s `--emit-ts` block names the step that makes `nish` resolvable from `out/`, consistent with `docs/guide/using-nish/to-typescript.md`.
+2. `skills/writing-nish/SKILL.md`'s one-line version says the same.
+3. With a compiler from `install.sh`, the commands as written run a program under Node and print and exit the same as the native binary.
+4. `main` CI is green after the merge.
