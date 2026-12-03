@@ -40029,8 +40029,13 @@ server.on("exit", (code, sig) => {
     // epoll fails the program. Its exit status is the verdict: 2 says rings
     // were refused, 3 that the kernel takes no filter, 4 that its io_uring has
     // no IORING_FEAT_EXT_ARG, each a counted skip. `batch.ts signal` adds
-    // signalFd() to the loop, asks for 256 events with a maxWaitMs of 5,000,
-    // and a SIGTERM sent 300 ms in must end the wait within 2,500 ms.
+    // signalFd() to the loop, asks for 256 events with a maxWaitMs of
+    // INT32_MAX, and a SIGTERM sent 300 ms in must end the wait within
+    // 2,500 ms. It runs with `polltimeout.c` preloaded, which exits 6 on a
+    // poll(2) timeout below -1: nr_batch's slice once summed an int
+    // `max_wait_ms + 7`, which wraps there to a slice of -268,435,455, and
+    // poll(2) takes a negative timeout as no bound, so only the signal ended
+    // that wait.
     const noepoll = path.join(dir, "noepoll")
     const ne = known
       ? spawnSync("clang", ["-O1", "-o", noepoll, path.join(linkDir, "net_ring_batch", "noepoll.c")], {
@@ -40053,15 +40058,23 @@ server.on("exit", (code, sig) => {
         br === null ? `does not build\n${shown(bb.exe === null ? bb.c : ne)}` : `signal ${br.signal}\n${shown(br)}`
       )
     }
-    const sr = bb.exe === null ? null : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000 })
-    const sigName = "net_ring: a SIGTERM ends a pollWaitBatch for 256 events long before its maxWaitMs"
+    const polltimeout = path.join(dir, "polltimeout.so")
+    const pt = spawnSync("clang", ["-O1", "-shared", "-fPIC", "-o", polltimeout, path.join(linkDir, "net_ring_batch", "polltimeout.c"), "-ldl"], {
+      encoding: "utf8",
+    })
+    const sr =
+      bb.exe === null || pt.status !== 0
+        ? null
+        : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000, killSignal: "SIGKILL", env: { ...process.env, LD_PRELOAD: polltimeout } })
+    const sigName =
+      "net_ring: a SIGTERM ends a pollWaitBatch for 256 events with a maxWaitMs of INT32_MAX in time, and its slices hand poll(2) no negative timeout"
     if (sr !== null && sr.status === 2) {
       skip(`${sigName}: the kernel refused rings`)
     } else {
       check(
         sigName,
         sr !== null && sr.status === 0 && sr.stdout.includes("signal: SIGTERM ended a wait for 256 after "),
-        sr === null ? `does not build\n${shown(bb.c)}` : `signal ${sr.signal}\n${shown(sr)}`
+        sr === null ? `does not build\n${shown(bb.exe === null ? bb.c : pt)}` : `signal ${sr.signal}\n${shown(sr)}`
       )
     }
     // `batch.ts apart`: a wait for 8 with a maxWaitMs of 3,000 on a loop no
@@ -40289,14 +40302,15 @@ if (!only || "net_handler_batch".includes(only)) {
 // it. run.sh builds ring-base from base-source.sh's copy, which drops the
 // lines between `bench:batch begin` and `end`. The seed (0.45.1) is such a
 // compiler: it must build the copy, and run.sh must build ring-base from it
-// and not ask ring-base for a `batch` line.
+// and not ask ring-base or its byte-identical ring-base-copy for a `batch`
+// line.
 if (!only || "handler-ring base".includes(only)) {
   const seedBin = path.join(root, "build", "seed", "bin", "nish")
   const runSh = fs.readFileSync(path.join(root, "bench", "handler-ring", "run.sh"), "utf8")
   check(
     "handler-ring: run.sh builds ring-base from base-source.sh's copy and asks only its own builds for a batch line",
     /bash "\$root\/bench\/handler-ring\/base-source\.sh" "\$out\/server-base\.ts"/.test(runSh) &&
-      /if \[ "\$kind" != ring-base \] && ! grep -q "\^batch/.test(runSh),
+      /if \[ "\$kind" != ring-base \] && \[ "\$kind" != ring-base-copy \] && ! grep -q "\^batch/.test(runSh),
     "run.sh's base build or its batch check moved; this check reads both"
   )
   if (!HAS_CLANG || !fs.existsSync(seedBin)) {
