@@ -148,7 +148,7 @@ stages:
         status: completed
       - id: expect-goldens
         content: Regenerate the .ll and --emit-panics goldens that move and add DECLARED entries in tests/nish-cmp.js — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
   - id: s5-std
     title: WP67 S5 — std keeps every cause
     goal: Every std conversion site in the S0 inventory keeps the original instead of folding it into text, and std's error classes implement Error (D12).
