@@ -1518,8 +1518,8 @@ struct FetchError (class) size=40 align=8 exported
   field name: string index=0 offset=0 readonly initialized
   field message: string index=1 offset=8 readonly
   field cause: Error | null index=2 offset=16 readonly
-  field code: i32 index=3 offset=24 readonly
-  field text: string index=4 offset=32 readonly
+  field code: i32 index=3 offset=24
+  field text: string index=4 offset=32
   constructor -> @nish.FetchError.constructor
 struct FetchResponse (class) size=48 align=8 exported
   field status: i32 index=0 offset=0 initialized

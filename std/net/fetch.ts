@@ -2444,9 +2444,9 @@ export class FetchError implements Error {
   /** The `HttpClientFault` the failing step recorded, or null for a failure made by hand. */
   readonly cause: Error | null
   /** The `HTTP_E_*` code. */
-  readonly code: i32
+  code: i32
   /** The same text as `message`, kept for code written before `FetchError` implemented `Error`. */
-  readonly text: string
+  text: string
 
   /**
    * A failure with its code, message and cause.

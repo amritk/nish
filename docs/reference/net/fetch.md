@@ -499,10 +499,10 @@ class FetchError
 | --- | --- |
 | `new FetchError(code: i32, message: string, cause: Error \| null = null)` | A failure with its code, message and cause. |
 | `readonly cause: Error \| null` | The `HttpClientFault` the failing step recorded, or null for a failure made by hand. |
-| `readonly code: i32` | The `HTTP_E_*` code. |
+| `code: i32` | The `HTTP_E_*` code. |
 | `readonly message: string` | The code's name, a colon and what went wrong, such as `dns: example.invalid could not be looked up`. |
 | `readonly name: string` | The class's name, `FetchError`. |
-| `readonly text: string` | The same text as `message`, kept for code written before `FetchError` implemented `Error`. |
+| `text: string` | The same text as `message`, kept for code written before `FetchError` implemented `Error`. |
 
 ### FetchPool
 
