@@ -139,7 +139,7 @@ export class ShmError implements Error {
   /** The class's name, `ShmError`. */
   readonly name: string = "ShmError"
   /** What it means, such as `File exists`. */
-  readonly message: string
+  message: string
   /** Always null: the errno is where the failure starts. */
   readonly cause: Error | null = null
   /** The errno, positive: `SHM_NOT_FOUND`, `SHM_EXISTS` and the rest. */

@@ -30,6 +30,7 @@ import {
   HTTP_E_TOTAL_TIMEOUT,
   HTTP_E_URL,
   HttpBodyReader,
+  HttpClientFault,
   HttpOptions,
   HttpRequest,
   HttpResponse,
@@ -121,6 +122,12 @@ A client: the options, the proxy settings, and at most one open connection, kept
 <scalar-card title="Http​Body​Reader" icon="phosphor/regular/cube" href="#httpbodyreader">
 
 A response's body, read as it arrives: de-chunked, bounded by `maxBodyBytes`, and ending where the framing says it ends, so a cut-short body is an error and never taken for a whole one.
+
+</scalar-card>
+
+<scalar-card title="Http​Client​Fault" icon="phosphor/regular/cube" href="#httpclientfault">
+
+A failure a shared step of the HTTP client found: an `HTTP_E_*` code and its sentence, before the code's name is put in front.
 
 </scalar-card>
 
@@ -480,8 +487,9 @@ The proxy URL the request goes through, or "" when it goes direct.
 ### FetchError
 
 Why an async `fetch` failed: an `HTTP_E_*` code and its sentence, the
-code's name first, as `FetchSyncClient.errorText` reads. The text never
-holds a URL's credentials or query.
+code's name first, as `FetchSyncClient.errorText` reads. The message never
+holds a URL's credentials or query. Its `cause` is the `HttpClientFault`
+the client's step recorded, which `findCause` reaches.
 
 ```ts
 class FetchError
@@ -489,9 +497,12 @@ class FetchError
 
 | Member | |
 | --- | --- |
-| `new FetchError(code: i32, text: string)` | A failure with its code and text. |
-| `code: i32` | The `HTTP_E_*` code. |
-| `text: string` | The code's name, a colon and what went wrong, such as `dns: example.invalid could not be looked up`. |
+| `new FetchError(code: i32, message: string, cause: Error \| null = null)` | A failure with its code, message and cause. |
+| `readonly cause: Error \| null` | The `HttpClientFault` the failing step recorded, or null for a failure made by hand. |
+| `readonly code: i32` | The `HTTP_E_*` code. |
+| `readonly message: string` | The code's name, a colon and what went wrong, such as `dns: example.invalid could not be looked up`. |
+| `readonly name: string` | The class's name, `FetchError`. |
+| `readonly text: string` | The same text as `message`, kept for code written before `FetchError` implemented `Error`. |
 
 ### FetchPool
 
@@ -574,6 +585,25 @@ class HttpBodyReader
 | `client: FetchSyncClient` | The client that made the response; it carries the connection the body arrives on. |
 | `read(buf: u8[], off: i32, n: i32): i32` | Up to `n` body bytes into `buf[off ..]`: how many (at least one), 0 at the end of the body, or a negated `HTTP_E_*` code, the client's `errorText` saying why. It waits for at least one byte, no more, so an event stream is read event by event. A window outside `buf` panics; an empty one answers 0 at once, reading nothing, so 0 means the end only when `n` is positive. |
 | `readAll(limit: i32): u8[] \| null` | The rest of the body in one array, or null on an error or once it passes `limit` bytes (`HTTP_E_BODY_TOO_LARGE`, and the connection is closed). |
+
+### HttpClientFault
+
+A failure a shared step of the HTTP client found: an `HTTP_E_*` code and
+its sentence, before the code's name is put in front. A failed async
+`fetch` keeps it as its `FetchError`'s `cause`, so `findCause` reaches it.
+
+```ts
+class HttpClientFault
+```
+
+| Member | |
+| --- | --- |
+| `new HttpClientFault()` |  |
+| `readonly cause: Error \| null` | Always null: the fault is where the failure starts. |
+| `code: i32` | The `HTTP_E_*` code; 0 until `fail`. |
+| `message: string` | What went wrong, such as `example.invalid could not be looked up`; empty until `fail`. |
+| `readonly name: string` | The class's name, `HttpClientFault`. |
+| `fail(code: i32, text: string): void` | Records the failure, replacing any earlier one. |
 
 ### HttpOptions
 

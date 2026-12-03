@@ -891,11 +891,13 @@ class PgError
 | Member | |
 | --- | --- |
 | `new PgError(severity: string, code: string, message: string, detail: string, hint: string, constraint: string, position: string)` | Builds the record from the fields of one ErrorResponse or NoticeResponse; a program reads it from `lastError` or `lastNotice` rather than building one. |
+| `readonly cause: Error \| null` | Always null: the server's response is where the failure starts. |
 | `readonly code: string` | The SQLSTATE, five characters: `23505` is a unique violation. |
 | `readonly constraint: string` | The constraint that was violated, or "". |
 | `readonly detail: string` | The detail, or "". |
 | `readonly hint: string` | The hint, or "". |
 | `readonly message: string` | The primary message. |
+| `readonly name: string` | The class's name, `PgError`. |
 | `readonly position: string` | The 1-based character position in the statement's text, or "". |
 | `readonly severity: string` | ERROR, FATAL or PANIC; WARNING, NOTICE, DEBUG, INFO or LOG for a notice. Never localised, unless the server sent no `V` field (before 9.6) and the localised `S` field stands in for it. |
 
