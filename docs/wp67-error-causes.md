@@ -1,8 +1,8 @@
 # WP67: Error as the base, Failure for applications, and every error keeps its cause
 
-**Status: S1 to S3 built** (the `Error` base, the error-type rule, the
+**Status: S1 to S4 built** (the `Error` base, the error-type rule, the
 `Failure` core and `r.context`; the class tag, context, time and the chain
-queries; rendering a chain); S4 to S8 proposed. The stages are in §10 and on
+queries; rendering a chain; `expect` printing the chain); S5 to S8 proposed. The stages are in §10 and on
 [the tracking issue](https://github.com/amritk/nish/issues/2576).
 [LANGUAGE.md](LANGUAGE.md#the-error-base-and-failure) is normative for what S1
 built.
@@ -630,6 +630,37 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   record is [`docs/security/error-render.md`](security/error-render.md).
 - **S4 — `expect` prints the chain.** Built as planned on P5's no-allocation
   design.
+  **As built:** `expect`'s error arm calls one new runtime function,
+  `nish_panic_chain(message, text, head, failureTag)` (`runtime/runtime.c`),
+  instead of the `nish_write` and `nish_exit(1)` tail it shared with `panic`.
+  It claims the first panic as `nish_panic` does, writes `message`, then for
+  a `string` or string-enum error `: ` and its text, or for an error object
+  walks the chain: `: ` before the head, `\ncaused by: ` before each cause.
+  A link whose `name` field holds the address of `@.errname.std.Failure`
+  (the tag S2 compares) prints as `codeText: message (location)`, any other
+  as `name: message`, reading the fields by index (`name` 0, `message` 1,
+  `cause` 2, and for a `Failure` `codeText` 3 and `location` 5), so the walk
+  needs no call back into `std/failure.ts` and `std/failure.ts` is unchanged.
+  Bytes below 32 and 127 print as `\xHH`, S3's escape. A link already seen
+  (64 pointers on the C stack) or a 65th link ends the walk with
+  `\n(cause chain truncated)`, as `errorText` ends it. Exit status 1, the
+  first-panic claim and `NISH_FUZZ_ABORT` are `nish_panic`'s; `panic` itself
+  is unchanged. `src/attributes.ts` counts the new callee as an `expect`
+  tail's (`expectTailCallees`), so `--deny-panics`, the effect sets and the
+  site report read it as before, and the wasm host's link step tags its
+  call with the site as it tags `nish_panic`.
+  **Deviations.** Under `--target wasm32` with a host, the plan's "each
+  piece a `nish_write`" does not hold: `nish_host_panic` throws on its first
+  call, so `runtime/runtime-wasm.c` gathers the pieces into one static
+  4096-byte buffer, cut at its end, and sends one `NISH_PANIC_MESSAGE`; it
+  still allocates nothing. A wasm32 build without a host traps, as its
+  `nish_panic` does. `--emit-ts` is unchanged: `Result.expect` in
+  `runtime/core/result.mjs` still calls `panic(message)` and prints the
+  message alone, outside this stage's files; a follow-up can render the
+  chain there with S3's `errorText`. The IR oracle in
+  `tests/panics-oracle.js` does not read `nish_panic_chain` as a panic path;
+  `expect` is never proven, so no function it reaches is one the oracle
+  holds clean.
 - **S5 — std keeps every cause.** Measured against §4.1's 159 lines, not the
   plan's 54. The sites move: fetch 3288 → `3587`, bcrypt 2005 → `2090`, regex
   4968 → `6041` (and `6046`). Add `handler.ts:2727` (flattens) and the four
