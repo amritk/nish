@@ -12,9 +12,12 @@
 // reached epoll would fail the run.
 //
 // With `signal`: the loop also watches `signalFd()`. One client writes, and
-// the program asks for 256 events with a `maxWaitMs` of 5,000 while a child
-// (this program, `killer <pid>`) sends it SIGTERM 300 ms later. The signal
-// must be reported well before the batch's bound.
+// the program asks for 256 events with a `maxWaitMs` of INT32_MAX, whose
+// slice sum `nr_batch` widens before it adds, while a child (this program,
+// `killer <pid>`) sends it SIGTERM 300 ms later. The signal must be reported
+// well before the batch's bound. tests/run.js runs this mode under
+// `polltimeout.c`, which fails it on a poll(2) timeout below -1: the slice
+// an int sum wrapped to.
 //
 // With `apart`: the ring listener is in no loop, and a second loop holds only
 // a UDP socket with one datagram due. A wait for 8 with a `maxWaitMs` of
@@ -420,7 +423,7 @@ export const main = (): i32 => {
     }
     let waits: i32 = 0
     while (since(started) < 10000) {
-      const n: i32 = pollWaitBatch(loop, ready, 10000, 256, 5000)
+      const n: i32 = pollWaitBatch(loop, ready, 10000, 256, 2147483647)
       waits += 1
       if (n < 0) {
         console.log(`a wait for 256 answered ${n}`)

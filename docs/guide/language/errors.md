@@ -384,6 +384,102 @@ const find = (): Result<i32, NotFound | Denied> => Err(new NotFound());
 export const main = (): i32 => find().unwrapOr(0);
 ```
 
+### Adding detail and asking the chain
+
+A `Failure` carries more than its message, and a caller can ask a chain of
+causes what it holds:
+
+- `f.withContext(key, value)` is a new `Failure` with the pair added to
+  `f.context`. A key already there is kept, and `location` stays where `f` was
+  built.
+- `f.withTime()` is a new `Failure` with `timed` true and `time` the current
+  Unix time in milliseconds. Reading the clock is a capability, `clock`, so a
+  sandboxed program has to grant it. It is refused on `--target wasm32`.
+- `e.hasCode(code)` is whether `e`, or any `Failure` in its chain of causes,
+  has the code whose text is `code`. It works on any error, a `string` or a
+  string enum.
+- `findCause(e)` is the first link in the chain whose class is the declared
+  type, or `null`. Write the type where the result goes: a bare
+  `findCause(e)` is refused because the compiler can't tell what to look for.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+
+class DbError implements Error {
+  readonly name: string = "DbError";
+  readonly message: string;
+  readonly cause: Error | null;
+
+  constructor(message: string, cause: Error | null) {
+    this.message = message;
+    this.cause = cause;
+  }
+}
+
+export const main = (): i32 => {
+  const db = new DbError("query failed", null);
+  const top = Failure.from(db, AppCode.Load, "cannot load the user")
+    .withContext("user", "42");
+  console.log(`${top.hasCode("LOAD")}`);
+  for (const field of top.context) {
+    console.log(`${field.key}=${field.value}`);
+  }
+  const found: DbError | null = findCause(top);
+  if (found !== null) {
+    console.log(found.message);
+  }
+  return 0;
+};
+```
+
+`findCause` matches a link by its class, through the `name` every error
+class sets to its own constant, and a `Failure<C>` target matches only a
+`Failure` whose code type is `C`. The walk stops after 64 links, or when a
+link comes round again.
+
+### Printing a chain
+
+When the failure reaches someone, write the whole chain out:
+
+- `errorChain(e)` is one line per link, `e` first. A `Failure` reads
+  `CODE: message (location)`, any other error `name: message`, and a string
+  or enum error its own text.
+- `errorText(e)` is those lines as one string, each cause after
+  `caused by: `.
+- `f.toLogJson()` is one line of JSON for a log: the code, message,
+  location, context and, once stamped, the time, with a `cause` array of the
+  links below it.
+- `f.toPublic()` is what a client may see: the code and message of a failure
+  made with `Failure.public` or `wrapPublic`, and `INTERNAL` with a fixed
+  message for any other. `f.toPublicJson()` is that as JSON.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+enum IoCode { Missing = "ENOENT" }
+
+export const main = (): i32 => {
+  const io = Failure.internal(IoCode.Missing, "no such file");
+  const top = io.wrap(AppCode.Load, "cannot load the config");
+  console.log(errorText(top));
+  console.log(top.toPublicJson());
+  return 0;
+};
+```
+
+prints:
+
+```log
+LOAD: cannot load the config (main.ts:6:15)
+caused by: ENOENT: no such file (main.ts:5:14)
+{"code":"INTERNAL","message":"An unexpected error occurred"}
+```
+
+A control character in a message is written `\x0a` and the like, so a
+message can't fake a line of its own. A walk that meets the same link twice,
+or runs past 64 links, stops and says `(cause chain truncated)`.
+
 ## When failure is not an option: `panic`
 
 `throw` is refused, with a message that names the two replacements:

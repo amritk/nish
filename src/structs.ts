@@ -16,6 +16,7 @@
 // interface it names.
 
 import { attachOverloads } from "./overloads"
+import { markErrorTag, writableNameMessage } from "./failure"
 import { admitsSecretField, checkHolderReleaser, secretFieldMessage, secretFieldOf } from "./secret"
 import {
   DISPOSE_METHOD,
@@ -1733,6 +1734,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
     }
     rejectEmptyHandle(ctx, info, decl)
     checkHolderReleaser(ctx, info)
+    markErrorTag(ctx, info)
   } else {
     for (const member of decl.children[1].children) {
       if (member.kind === NodeKind.Field) {
@@ -1805,6 +1807,11 @@ export const checkImplements = (ctx: CheckContext, cls: StructInfo): void => {
     // what makes every module lay `I[]` out the same way.
     iface.implemented = true
     iface.compactImplementer = iface.compactImplementer || cls.compact
+    const writable = writableNameMessage(ctx, cls, iface)
+    if (writable !== null) {
+      ctx.error(cls.decl.children[0], writable)
+      continue
+    }
     let i = 0
     while (i < iface.fields.length) {
       const want = iface.fields[i]

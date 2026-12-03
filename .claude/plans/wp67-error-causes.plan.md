@@ -82,28 +82,28 @@ stages:
     todos:
       - id: error-tag
         content: Give every object of a class that implements Error the class tag P3 chose, in src/emit-classes.ts and the layout docs, and prove a class that implements other interfaces keeps every prefix — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: with-context
         content: Add e.withContext(key, value), returning a new Failure whose context is the old pairs plus the new one in order, a repeated key kept beside the first — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: failure-time
         content: Add e.withTime(), returning a new Failure stamped with Date.now() as timed true plus time f64 (P10, not f64 | null), refused on wasm32 with a negative, so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: has-find-code
         content: Add e.hasCode(code) over every Failure link and findCause(e) taking its class from the declared type at the use (const db: DbError | null = findCause(err), per Q2), returning the first link of that class or null, a bare findCause(e) with no declared type refused, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: find-cause-code
         content: Add the code for a findCause whose declared type does not implement Error or is missing, with a tests/link negative and expected.err (moved from S1) — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: tag-rules
         content: Refuse an implementer's name assigned anywhere but its own initialiser, a generic Error implementer other than Failure<C> (new code), and another listed interface that does not declare name readonly (new code; negatives for a plain, a wider and a generic interface) — design note §10 — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: s2-plan-file
         content: Bring this plan file from feature/wp67-error-causes/plan into the PR, so main gets the fourth run's Owns, and mark this stage's todos completed — see WP67 S2 — the class tag, context, timestamp and chain queries
-        status: pending
+        status: completed
       - id: s2-cases
         content: Add tests/cases/error_tag_*, failure_context_* and failure_query_* with goldens, plus the emit-ts lowering of each — see Tests
-        status: pending
+        status: completed
   - id: s3-render
     title: WP67 S3 — rendering a failure for people, logs and clients
     goal: errorChain and errorText render any error type's chain, e.toLogJson writes the whole failure as one JSON object, and e.toPublic hands a client only what visibility allows.
@@ -112,25 +112,25 @@ stages:
     todos:
       - id: builtin-check
         content: Declare errorChain and errorText in runtime/nish.d.ts, check them in src/builtins.ts, list them in src/capabilities.ts and lower them per E in src/emit-builtins.ts — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: log-json
         content: Add e.toLogJson() writing name, code, message, visibility, location, time when stamped, context and the cause array as one JSON object, every string JSON-escaped — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: to-public
         content: Add e.toPublic() and e.toPublicJson(), giving the code and message of a public head and INTERNAL with a fixed message otherwise, never context, location or a cause — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: chain-cap
         content: Stop every walk at a link already visited or after 64 links and end it with a truncation line (D4) — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: chain-escape
         content: Escape C0 controls and DEL in each errorText link and add the docs/security record and its docs/security/README.md row, citing the check that fails without each bound — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: s3-plan-file
         content: Mark this stage's todos completed in this plan file — see WP67 S3 — rendering a failure for people, logs and clients
-        status: pending
+        status: completed
       - id: s3-cases
         content: Add tests/cases/err_chain_* and failure_render_* with goldens and llvm-as, plus the emit-ts lowering of each — see Tests
-        status: pending
+        status: completed
   - id: s4-expect
     title: WP67 S4 — expect prints the error and every cause
     goal: r.expect(msg) on an Err prints msg, the error and one caused-by line per link on stderr without allocating, with exit status 1 unchanged.
