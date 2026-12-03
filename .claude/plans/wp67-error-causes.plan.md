@@ -572,7 +572,7 @@ Moving fields to make room for the `Error` prefix, or turning a string error int
 
 - `HttpClientFault` is exported, implements `Error` (its `text` is now `message`), and is `FetchError`'s cause. `FetchError` keeps `text` as an alias of `message` so existing readers still compile; `FetchSyncClient.errorText` stays, since it is the sync client's own out-parameter, not a `Result`.
 - `SqliteError`, `PgError` and `ShmError` implement `Error` with a null `cause`: the SQLite code, the server's response and the errno are where each failure starts. Every existing field keeps its type and mutability.
-- bcrypt's lane parse error at the old 2090 is now passed through unflattened (the parser names its caller). The 374 parse error and temporal 1961 have no underlying failure, so they get no cause.
+- bcrypt's lane parse error at the old 2090 is no longer rebuilt from the parser's text: the parsers answer the bare reason and each caller prefixes it once. The 374 parse error and temporal 1961 have no underlying failure, so they get no cause.
 - regex compile errors and `handler.ts` stay strings: the message and byte offset are the whole failure.
 - term-io's raw-mode refusal now carries the runtime's errno; no test reaches it (recorded in `docs/security/term.md`).
 - One `tests/link/std_*_cause` case per changed module (fetch, sqlite, shm, postgres, bcrypt, term-pixels) shows `findCause` or `errorChain` reaching the std error.
