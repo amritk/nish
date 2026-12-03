@@ -2495,7 +2495,8 @@ how many pairs, at most `ready.length / 2` and at most 64 (the rest stay ready f
 Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs`
 more for `minEvents` pairs, so a busy ring loop takes its events in batches. `minEvents` is
 checked once per slice of `maxWaitMs / 8`, rounded up, so the wait may end up to one slice
-after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second wait starts only once an event is in.
+after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second
+wait starts only once an event is in.
 The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
 listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
 second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or

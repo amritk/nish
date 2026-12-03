@@ -1,4 +1,4 @@
-/* The `net_ring` section's LD_PRELOAD for `batch.ts signal` (NURING-45):
+/* The `net_ring` section's LD_PRELOAD for `batch.ts signal` (NURING-60):
  * forwards every poll(2) and exits 6 on a timeout below -1. poll(2) takes
  * any negative timeout as no bound, and the runtime only ever means -1, so a
  * lower one is a slice that wrapped: `nr_batch` once summed an int
