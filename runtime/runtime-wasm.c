@@ -595,6 +595,72 @@ void nish_panic_div(_Bool by_zero) { nish_panic_div_at(-1, by_zero); }
 void nish_panic_overflow(uint32_t op) { nish_panic_overflow_at(-1, op); }
 void nish_exit(int32_t code) { NISH_DIE(NISH_PANIC_EXIT, -1, 0, 0, (double)code, 0); }
 void nish_panic(const void *s) { nish_panic_at(-1, s); }
+/* `expect`'s chain (WP67 S4; runtime.c's nish_panic_chain renders the same
+ * lines). The page's import throws on its first call, so the pieces cannot go
+ * one by one: they are gathered into a static buffer, cut at its size, and
+ * sent as one message, with no heap. Pointers are 4 bytes here, so a link's
+ * words are read as `void *`s, as natively. */
+#define NISH_CHAIN_LIMIT 64
+static char nish_chain_buf[4096];
+static uint32_t nish_chain_len;
+static void nish_chain_put(const char *p, uint64_t n) {
+  for (uint64_t i = 0; i < n && nish_chain_len < sizeof nish_chain_buf; i++) {
+    nish_chain_buf[nish_chain_len++] = p[i];
+  }
+}
+static void nish_chain_escaped(const void *s) {
+  static const char hex[] = "0123456789abcdef";
+  uint64_t len = *(const uint64_t *)s;
+  const unsigned char *data = (const unsigned char *)s + 8;
+  for (uint64_t i = 0; i < len; i++) {
+    unsigned char c = data[i];
+    if (c >= 32 && c != 127) {
+      nish_chain_put((const char *)&data[i], 1);
+      continue;
+    }
+    char esc[4] = {'\\', 'x', hex[c >> 4], hex[c & 15]};
+    nish_chain_put(esc, 4);
+  }
+}
+void nish_panic_chain_at(int32_t site, const void *msg, const void *text, const void *head,
+                         const void *failure_tag) {
+  nish_chain_len = 0;
+  nish_chain_put((const char *)msg + 8, *(const uint64_t *)msg);
+  if (text) {
+    nish_chain_put(": ", 2);
+    nish_chain_escaped(text);
+  }
+  const void *seen[NISH_CHAIN_LIMIT];
+  int32_t count = 0;
+  for (const void *const *link = (const void *const *)head; link;
+       link = (const void *const *)link[2]) {
+    _Bool visited = 0;
+    for (int32_t i = 0; i < count; i++) visited |= seen[i] == link;
+    if (visited || count >= NISH_CHAIN_LIMIT) {
+      nish_chain_put("\n(cause chain truncated)", 24);
+      break;
+    }
+    seen[count] = link;
+    if (count++ == 0) nish_chain_put(": ", 2);
+    else nish_chain_put("\ncaused by: ", 12);
+    if (link[0] == failure_tag) {
+      nish_chain_escaped(link[3]);
+      nish_chain_put(": ", 2);
+      nish_chain_escaped(link[1]);
+      nish_chain_put(" (", 2);
+      nish_chain_escaped(link[5]);
+      nish_chain_put(")", 1);
+    } else {
+      nish_chain_escaped(link[0]);
+      nish_chain_put(": ", 2);
+      nish_chain_escaped(link[1]);
+    }
+  }
+  NISH_DIE(NISH_PANIC_MESSAGE, site, nish_chain_buf, nish_chain_len, 0, 0);
+}
+void nish_panic_chain(const void *msg, const void *text, const void *head, const void *failure_tag) {
+  nish_panic_chain_at(-1, msg, text, head, failure_tag);
+}
 #else
 void nish_panic_index(uint64_t idx, uint64_t len) { (void)idx; (void)len; __builtin_trap(); }
 void nish_panic_slice(int64_t s, int64_t e, int64_t len) { (void)s; (void)e; (void)len; __builtin_trap(); }
@@ -606,6 +672,10 @@ void nish_exit(int32_t code) { (void)code; __builtin_trap(); }
  * parameter checks it on entry (WP31 §9), so this is what lets such a module
  * link; the loader throws a RangeError before the call reaches it. */
 void nish_panic(const void *s) { (void)s; __builtin_trap(); }
+void nish_panic_chain(const void *msg, const void *text, const void *head, const void *failure_tag) {
+  (void)msg; (void)text; (void)head; (void)failure_tag;
+  __builtin_trap();
+}
 #endif
 /* ---- Streaming reads (WP44 §9 Q7): the checker refuses `fileOpen`,
  * `fileReadAt`, `fileSize` and `fileClose` on a freestanding wasm32 target

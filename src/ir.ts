@@ -87,7 +87,7 @@ const panicCallKind = (instr: string): string => {
   if (!instr.startsWith("call void @nish_panic")) {
     return ""
   }
-  if (instr.startsWith("call void @nish_panic(")) {
+  if (instr.startsWith("call void @nish_panic(") || instr.startsWith("call void @nish_panic_chain(")) {
     return "panic"
   }
   if (instr.startsWith("call void @nish_panic_index(")) {
