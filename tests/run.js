@@ -40295,14 +40295,15 @@ if (!only || "net_handler_batch".includes(only)) {
 // it. run.sh builds ring-base from base-source.sh's copy, which drops the
 // lines between `bench:batch begin` and `end`. The seed (0.45.1) is such a
 // compiler: it must build the copy, and run.sh must build ring-base from it
-// and not ask ring-base for a `batch` line.
+// and not ask ring-base or its byte-identical ring-base-copy for a `batch`
+// line.
 if (!only || "handler-ring base".includes(only)) {
   const seedBin = path.join(root, "build", "seed", "bin", "nish")
   const runSh = fs.readFileSync(path.join(root, "bench", "handler-ring", "run.sh"), "utf8")
   check(
     "handler-ring: run.sh builds ring-base from base-source.sh's copy and asks only its own builds for a batch line",
     /bash "\$root\/bench\/handler-ring\/base-source\.sh" "\$out\/server-base\.ts"/.test(runSh) &&
-      /if \[ "\$kind" != ring-base \] && ! grep -q "\^batch/.test(runSh),
+      /if \[ "\$kind" != ring-base \] && \[ "\$kind" != ring-base-copy \] && ! grep -q "\^batch/.test(runSh),
     "run.sh's base build or its batch check moved; this check reads both"
   )
   if (!HAS_CLANG || !fs.existsSync(seedBin)) {
