@@ -134,7 +134,7 @@ stages:
   - id: s4-expect
     title: WP67 S4 — expect prints the error and every cause
     goal: r.expect(msg) on an Err prints msg, the error and one caused-by line per link on stderr without allocating, with exit status 1 unchanged.
-    verification: node tests/run.js res_expect_chain && node tests/run.js panics && node tests/run.js c-symbols && node tests/run.js wasi && node tests/nish-cmp.js
+    verification: node tests/run.js res_expect_chain && node tests/run.js panics && node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js
     issue: 2581
     todos:
       - id: expect-runtime
@@ -432,6 +432,7 @@ These bind S1 to S7 and override the sketch above where they differ.
 - **S3 (§10).** `findCause`'s form per Q2; under `--emit-ts` it lowers to `instanceof`.
 - **S5 (§10).** Measured against S0's 159 lines; main now has 209 `Err(` lines in 27 files, so S5 re-measures first. The sites moved: fetch 3587, bcrypt 2090, regex 6041 and 6046; add `handler.ts:2727` (flattens) and the four drops; `sqlite.ts:428` needs no change.
 - **S6 (§10).** Reword NL2023's suggestion to offer `.context(...)`.
+- **Fifth run (#2699 takeover).** S3 merged outside the run as #2707 (`88b1096c`). S4 and S5 both depend only on S3 and own disjoint hand-edited files, so they are built in parallel; S6 waits for both (it owns `src/**`, as S4 does), and S7 for S6. S4 also owns `std/failure.ts` for a non-allocating per-link render, and the `error-render` row of `docs/security/README.md`; its verification adds `budget` and `performance` (CLAUDE.md: a `src/` change runs `performance`, a runtime `.text` change moves its budget). #2702 (acceptance criterion 3, an Ok's allocation) is still open and binds no stage.
 
 ## WP67 S1 — the Error base, the error-type rule and the Failure core
 
@@ -535,9 +536,9 @@ Each bound cites the check that fails without it. `node scripts/security-scope.m
 
 ## WP67 S4 — expect prints the error and every cause
 
-**Owns:** `src/**`, `runtime/runtime.c`, `runtime/runtime-wasm.c`, `runtime/nish.h`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md` (its runtime rows), new `tests/cases/res_expect_chain*`, the `.ll` and `--emit-panics` goldens of existing `tests/cases/*` whose `expect` IR moves, `docs/guide/language/errors.md`, `docs/LANGUAGE.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, the S3 security record, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
+**Owns:** `src/**`, `std/failure.ts` (only a non-allocating per-link render the lowering calls, if it needs one), `runtime/runtime.c`, `runtime/runtime-wasm.c`, `runtime/nish.h`, `tests/runtime-budgets.js`, `docs/wp7-runtime.md` (its runtime rows), new `tests/cases/res_expect_chain*`, the `.ll` and `--emit-panics` goldens of existing `tests/cases/*` whose `expect` IR moves, `docs/guide/language/errors.md`, `docs/LANGUAGE.md`, `docs/cookbook/**`, `docs/wp67-error-causes.md`, the S3 security record (`docs/security/error-render.md`) and its row in `docs/security/README.md`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
 
-**Depends on:** S3 merged (each link renders as S3 does).
+**Depends on:** S3 merged (each link renders as S3 does). Built in parallel with S5: the two stages' hand-owned files are disjoint, and whichever merges second takes in main and regenerates the generated files.
 
 `r.expect(m)` on an Err writes `m: <link 0>`, then one `caused by: <link n>` line per further link, rendered as S3 does. The first-panic claim, `NISH_FUZZ_ABORT` and exit 1 are all unchanged.
 
@@ -554,7 +555,7 @@ It is added to [`runtime/runtime.c`](../../runtime/runtime.c) and reserved in `s
 
 **Owns:** `std/net/fetch.ts`, `std/net/handler.ts`, `std/temporal.ts`, `std/term-pixels.ts`, `std/crypto/bcrypt.ts`, `std/crypto/bcrypt-batch.ts`, `std/regex.ts`, `std/sqlite.ts`, `std/net/postgres*.ts`, `std/sync/shm.ts`, `std/sync/ring.ts`, `std/term-io.ts`, the `docs/security/*.md` records whose scope names those files and their `docs/security/README.md` rows, the `docs/guide/` pages that quote those modules' error text, new `tests/cases/` and `tests/link/` cases for each module's chain, the `std/<file>.ts:LINE:COL` pins in `tests/` and `docs/` that its line moves shift, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`, `bench/instructions.json` (its own rows, and only a fall). Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
 
-**Depends on:** S3 merged (its cases reach the original through `findCause` or `errorChain`).
+**Depends on:** S3 merged (its cases reach the original through `findCause` or `errorChain`). Built in parallel with S4 (see S4).
 
 Per D12, std keeps its typed classes and each one `implements Error`.
 
@@ -572,7 +573,7 @@ Moving fields to make room for the `Error` prefix, or turning a string error int
 
 **Owns:** `src/**`, new `tests/link/` negatives and positives for the guard, every file under `examples/`, `tests/cases/`, `tests/link/` and `docs/guide/` that S0's guard-hit inventory names, `docs/LANGUAGE.md`, `docs/wp67-error-causes.md`, the plan file (its own stage's todos), and its own entries in the shared files `tests/run.js`, `tests/nish-cmp.js` and `tests/differential/known-failures.txt`. Generated (regenerate, never hand-edit): `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its `scalar.config.json` routes, `docs/IR_COOKBOOK.md`, `tests/wordings/*.err`, `tests/link/*/expected.caps.json`, `tests/link/*/expected.panics`, `docs/reference/diagnostics/**`, `examples/break-web/help.ts`, `docs/site/break/**`.
 
-**Depends on:** S5 merged (std lands clean first).
+**Depends on:** S4 and S5 merged (std lands clean first, and S6 owns `src/**` as S4 does).
 
 **What it checks.** Inside a branch where `r` is narrowed to its error arm (`isErr()`, `!r.ok`, or the else of `isOk()`), a `return Err(x)` is a compile error (D2) unless the original is *kept*. Kept means exactly one of:
 - `x` is `r.error` itself;
