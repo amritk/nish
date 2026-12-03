@@ -50,6 +50,7 @@ the record that found it. The notes below the table name each such finding.
 | JSON | [json.md](json.md) | `std/json-tokenizer.ts`; the typed layer: `std/json-typed.ts`, `src/json-typed.ts`, `src/emit-json.ts`; the dynamic tree: `std/json-value.ts`, `JsonWriter.keyBytes` and `stringBytes` in `std/json.ts`; the global `Map`'s key hashes: `std/collections.ts`, `src/emit-map.ts` | 0 / 0 / 2 / 2 | 0 / 0 / 0 / 2 ¹⁰ |
 | Percent-decoding, query strings and URL parsing | [url.md](url.md) | `std/net/url.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹² |
 | YAML into a JsonDocument | [yaml.md](yaml.md) | `std/yaml-json.ts`, `std/yaml.ts` (the merge check) | 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 |
+| Error chain rendering | [error-render.md](error-render.md) | The rendering section of `std/failure.ts`; its rewrite in `importFailure` and `importFailureCall` (`src/checker.ts`) and `renderCall` (`src/emit-ts-failure.ts`) | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 2 |
 | `nish:secret` checker rules | [secret.md](secret.md) | `src/secret.ts`; `Compilation.checkSecrets` in `src/compilation.ts`; the field rule's `src/structs.ts`, `src/members.ts`, `src/interop-header.ts`, `src/attributes.ts`, `src/codes.ts` and `src/types.ts` | 0 / 0 / 2 / 3 | 0 / 0 / 0 / 0 |
 | HTTP router | [router.md](router.md) | `std/net/router.ts` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 ¹³ |
 | Static files | [static.md](static.md) | `std/net/static.ts` | 0 / 0 / 0 / 3 | 0 / 0 / 0 / 4 ³² |
@@ -640,6 +641,8 @@ only.
 | STATIC-12 | Low | `std/net/static.ts` | Not proven free of panics; `examples/http-app` reaches none of the sites | — |
 | CI-4 | Low | `src/c-import.ts` (`readHeader`, `readMacros`) | A header clang refuses has clang's errors printed to stderr as clang wrote them, escape bytes and lines of any file it includes among them, as running clang on the header by hand prints them; the module is not written | — |
 | TZ-2 | Low | `std/temporal-tzif-load.ts` (`tzifLoad`) | A zone file is read whole before `tzifParse` refuses one over 1 MiB, so an id naming a large file under the zoneinfo directory costs a read of all of it; the directory is the program's. Untested | — |
+| ERRR-1 | Low | `std/failure.ts` (`escapeControls`) | A backslash is kept, so a message holding the text `\x0a` renders as one that held a newline | — |
+| ERRR-2 | Low | `std/failure.ts` (`escapeControls`) | C1 controls in UTF-8 and the bidirectional overrides pass through a rendered line unescaped | — |
 
 #382 also tracks the emitter half of CG-6. The codegen stage closed CG-6 by
 refusing `orReturn` inside a `scope()` region. Joining before the return in

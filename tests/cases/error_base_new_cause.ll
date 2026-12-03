@@ -1,6 +1,8 @@
 %struct.Error = type { i8*, i8*, %struct.Error* }
 %struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
 %struct.PlainError = type { i8*, i8*, %struct.Error* }
+%struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"socket closed\00" }, align 8

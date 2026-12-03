@@ -389,7 +389,68 @@ declare class Failure<C = FailureCode> implements Error {
    * @returns whether a `Failure` in the chain carries it.
    */
   hasCode(code: string): boolean;
+  /**
+   * This failure and its cause chain as one line of JSON for a log: the
+   * head's `name`, `code`, `message`, `public`, `location`, `time` when
+   * stamped, and `context` (keys in order, a repeated key an array), then a
+   * `cause` array of the links below it. The walk stops at a link it has
+   * read before and after 64 links, and then writes `"truncated":true`.
+   * Capability: none.
+   *
+   * @returns the JSON text.
+   */
+  toLogJson(): string;
+  /**
+   * What a caller outside the program may be shown: this failure's code and
+   * message when `public` is true, else `INTERNAL` and
+   * `An unexpected error occurred`. Capability: none.
+   *
+   * @returns the public view.
+   */
+  toPublic(): PublicFailure;
+  /**
+   * `toPublic()` as JSON, `{"code":...,"message":...}`. Capability: none.
+   *
+   * @returns the JSON text.
+   */
+  toPublicJson(): string;
 }
+
+/** The code and message of a failure that a caller may be shown. */
+declare class PublicFailure {
+  /** The code's text, or `INTERNAL`. */
+  readonly code: string;
+  /** The message, or `An unexpected error occurred`. */
+  readonly message: string;
+  /**
+   * A public view.
+   *
+   * @param code the code's text.
+   * @param message the message.
+   */
+  constructor(code: string, message: string);
+}
+
+/**
+ * `e`'s cause chain, one rendered line per link, head first: a `Failure` as
+ * `CODE: message (location)`, any other error as `name: message`, a string
+ * or an enum error as its text. Control characters are written as `\xHH`.
+ * The walk stops at a link it has read before and after 64 links, and then
+ * adds `(cause chain truncated)`. Capability: none.
+ *
+ * @param e the error whose chain is rendered.
+ * @returns the rendered lines.
+ */
+declare function errorChain(e: Error | string): string[];
+
+/**
+ * `errorChain(e)` as one text: the head's line, then `caused by: ` and each
+ * link's line, one per line. Capability: none.
+ *
+ * @param e the error whose chain is rendered.
+ * @returns the rendered text.
+ */
+declare function errorText(e: Error | string): string;
 
 /**
  * The first link of `e`'s cause chain, `e` included, whose class is `C`, or

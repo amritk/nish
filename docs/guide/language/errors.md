@@ -438,6 +438,48 @@ class sets to its own constant, and a `Failure<C>` target matches only a
 `Failure` whose code type is `C`. The walk stops after 64 links, or when a
 link comes round again.
 
+### Printing a chain
+
+When the failure reaches someone, write the whole chain out:
+
+- `errorChain(e)` is one line per link, `e` first. A `Failure` reads
+  `CODE: message (location)`, any other error `name: message`, and a string
+  or enum error its own text.
+- `errorText(e)` is those lines as one string, each cause after
+  `caused by: `.
+- `f.toLogJson()` is one line of JSON for a log: the code, message,
+  location, context and, once stamped, the time, with a `cause` array of the
+  links below it.
+- `f.toPublic()` is what a client may see: the code and message of a failure
+  made with `Failure.public` or `wrapPublic`, and `INTERNAL` with a fixed
+  message for any other. `f.toPublicJson()` is that as JSON.
+
+<!-- nish:ok -->
+```ts
+enum AppCode { Load = "LOAD" }
+enum IoCode { Missing = "ENOENT" }
+
+export const main = (): i32 => {
+  const io = Failure.internal(IoCode.Missing, "no such file");
+  const top = io.wrap(AppCode.Load, "cannot load the config");
+  console.log(errorText(top));
+  console.log(top.toPublicJson());
+  return 0;
+};
+```
+
+prints:
+
+```log
+LOAD: cannot load the config (main.ts:6:15)
+caused by: ENOENT: no such file (main.ts:5:14)
+{"code":"INTERNAL","message":"An unexpected error occurred"}
+```
+
+A control character in a message is written `\x0a` and the like, so a
+message can't fake a line of its own. A walk that meets the same link twice,
+or runs past 64 links, stops and says `(cause chain truncated)`.
+
 ## When failure is not an option: `panic`
 
 `throw` is refused, with a message that names the two replacements:

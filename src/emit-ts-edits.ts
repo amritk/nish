@@ -512,10 +512,11 @@ export class Walk {
   /**
    * Ask for one of the failure types the checker imported implicitly, and
    * answer the name to write it by: its own, since the module declares none
-   * of that name. `FailureCode` is a value too, as an enum is.
+   * of that name. `FailureCode` is a value too, as an enum is, and
+   * `PublicFailure` is a class a program constructs.
    */
   failureType(name: string): string {
-    this.failureNames.add(name === "FailureCode" ? name : `type ${name}`)
+    this.failureNames.add(name === "FailureCode" || name === "PublicFailure" ? name : `type ${name}`)
     return name
   }
 

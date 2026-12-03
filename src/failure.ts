@@ -43,6 +43,15 @@ import {
   FAILURE_HAS_CODE_TEXT_LOCAL,
   FAILURE_WITH_CONTEXT_LOCAL,
   FAILURE_WITH_TIME_LOCAL,
+  FAILURE_CHAIN_LOCAL,
+  FAILURE_CHAIN_TEXT_LOCAL,
+  FAILURE_CHAIN_ENUM_LOCAL,
+  FAILURE_RENDER_LOCAL,
+  FAILURE_RENDER_TEXT_LOCAL,
+  FAILURE_RENDER_ENUM_LOCAL,
+  FAILURE_TO_LOG_JSON_LOCAL,
+  FAILURE_TO_PUBLIC_LOCAL,
+  FAILURE_TO_PUBLIC_JSON_LOCAL,
   RESULT_CONTEXT_ENUM_LOCAL,
   RESULT_CONTEXT_ENUM_VOID_LOCAL,
   RESULT_CONTEXT_LOCAL,
@@ -447,6 +456,7 @@ export const isRetargetable = (callee: Node): boolean => {
     local === FAILURE_WRAP_ENUM_LOCAL ||
     local === FAILURE_HAS_CODE_LOCAL ||
     local === FAILURE_HAS_CODE_TEXT_LOCAL ||
+    renderOf(local) !== "" ||
     isContextLocal(local)
   )
 }
@@ -485,6 +495,20 @@ export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): bo
       return false
     }
     callee.text = kind === ERROR_OBJECT ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
+    return true
+  }
+  const render = renderOf(local)
+  if (render !== "") {
+    const head = checkExpression(ctx, args.children[0], scope, -1)
+    if (head === T_ERROR) {
+      return false
+    }
+    const kind = errorKind(ctx, head)
+    if (kind === ERROR_NONE) {
+      ctx.errorType(args.children[0], notErrorMessage(ctx, "The error", head))
+      return false
+    }
+    callee.text = renderLocal(render, kind, head)
     return true
   }
   let next = ""
@@ -546,7 +570,7 @@ const failureInstanceOf = (ctx: CheckContext, type: i32): StructInfo | null => {
  */
 export const isFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32): boolean => {
   const name = expr.children[0].text
-  if (name === "withContext" || name === "withTime") {
+  if (name === "withContext" || name === "withTime" || isRenderMethod(name)) {
     return failureInstanceOf(ctx, receiver) !== null
   }
   if (name !== "hasCode") {
@@ -584,6 +608,15 @@ export const checkFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32, 
       return T_ERROR
     }
     return query(ctx, expr, access, FAILURE_WITH_TIME_LOCAL, [head], scope)
+  }
+  if (isRenderMethod(access.text)) {
+    if (args.length > 0) {
+      return ctx.errorType(
+        expr,
+        `\`${access.text}\` is a query of an error, called as \`e.${access.text}()\``
+      )
+    }
+    return query(ctx, expr, access, renderMethodLocal(access.text), [head], scope)
   }
   if (args.length !== 1) {
     return ctx.errorType(expr, "`hasCode` is a query of an error, called as `e.hasCode(code)`")
@@ -628,16 +661,20 @@ export const isFindCause = (ctx: CheckContext, expr: Node, scope: Scope): boolea
   if (name === FAILURE_FIND_CAUSE_LOCAL || name === FAILURE_FIND_CAUSE_TEXT_LOCAL) {
     return true
   }
-  return (
-    name === "findCause" &&
-    failureError(ctx) !== null &&
-    scope.lookup(name) === null &&
-    !ctx.capturesOuter(name) &&
-    ctx.functionBindings.get(name) === null &&
-    ctx.template(name) === null &&
-    ctx.signature(name) === null
-  )
+  return name === "findCause" && isFreeQuery(ctx, name, scope)
 }
+
+/**
+ * Whether the written callee `name` is the built-in query: the module was
+ * given `Error`, and no declaration of the module takes the name.
+ */
+const isFreeQuery = (ctx: CheckContext, name: string, scope: Scope): boolean =>
+  failureError(ctx) !== null &&
+  scope.lookup(name) === null &&
+  !ctx.capturesOuter(name) &&
+  ctx.functionBindings.get(name) === null &&
+  ctx.template(name) === null &&
+  ctx.signature(name) === null
 
 /** The rule `findCause` breaks when its class cannot be read from its use. */
 const FIND_CAUSE_RULE: string =
@@ -686,6 +723,91 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
     return ctx.errorType(expr, FIND_CAUSE_RULE)
   }
   return checkGenericCallBound(ctx, expr, template, scope, "C", cls)
+}
+
+// ---- Rendering (WP67 S3) -------------------------------------------------------------
+//
+// `errorChain(e)` and `errorText(e)` are free functions over any error type,
+// rewritten as `hasCode` is, to a template per kind of `e`; in a generic body
+// checked again `retargetFailure` picks it afresh. `e.toLogJson()`,
+// `e.toPublic()` and `e.toPublicJson()` are queries of a `Failure`
+// (`checkFailureQuery`).
+
+/** Whether `name` is one of the rendering methods of a `Failure`. */
+const isRenderMethod = (name: string): boolean =>
+  name === "toLogJson" || name === "toPublic" || name === "toPublicJson"
+
+/** The template local of the `Failure` rendering method `name`. */
+const renderMethodLocal = (name: string): string => {
+  if (name === "toLogJson") {
+    return FAILURE_TO_LOG_JSON_LOCAL
+  }
+  return name === "toPublic" ? FAILURE_TO_PUBLIC_LOCAL : FAILURE_TO_PUBLIC_JSON_LOCAL
+}
+
+/** Which free rendering function the rewritten callee `local` is, `errorChain` or `errorText`, or the empty string. */
+const renderOf = (local: string): string => {
+  if (
+    local === FAILURE_CHAIN_LOCAL ||
+    local === FAILURE_CHAIN_TEXT_LOCAL ||
+    local === FAILURE_CHAIN_ENUM_LOCAL
+  ) {
+    return "errorChain"
+  }
+  if (
+    local === FAILURE_RENDER_LOCAL ||
+    local === FAILURE_RENDER_TEXT_LOCAL ||
+    local === FAILURE_RENDER_ENUM_LOCAL
+  ) {
+    return "errorText"
+  }
+  return ""
+}
+
+/** The template `render` (`errorChain` or `errorText`) calls for an error of kind `kind` and type `type`. */
+const renderLocal = (render: string, kind: i32, type: i32): string => {
+  const chain = render === "errorChain"
+  if (kind === ERROR_OBJECT) {
+    return chain ? FAILURE_CHAIN_LOCAL : FAILURE_RENDER_LOCAL
+  }
+  if (type === T_STRING) {
+    return chain ? FAILURE_CHAIN_TEXT_LOCAL : FAILURE_RENDER_TEXT_LOCAL
+  }
+  return chain ? FAILURE_CHAIN_ENUM_LOCAL : FAILURE_RENDER_ENUM_LOCAL
+}
+
+/**
+ * Whether the call `expr` is a written `errorChain(e)` or `errorText(e)`, in
+ * a module given `Error`, where no declaration of the module takes the name.
+ */
+export const isErrorRender = (ctx: CheckContext, expr: Node, scope: Scope): boolean => {
+  const callee = expr.children[0]
+  if (callee.kind !== NodeKind.Ident) {
+    return false
+  }
+  const name = callee.text
+  return (name === "errorChain" || name === "errorText") && isFreeQuery(ctx, name, scope)
+}
+
+/** `errorChain(e)` and `errorText(e)`, rewritten to the template for `e`'s kind and checked. */
+export const checkErrorRender = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
+  const callee = expr.children[0]
+  const args = expr.children[1].children
+  const name = callee.text
+  if (args.length !== 1) {
+    return ctx.errorType(expr, `\`${name}\` is a query of an error, called as \`${name}(e)\``)
+  }
+  const type = checkExpression(ctx, args[0], scope, -1)
+  if (type === T_ERROR) {
+    return T_ERROR
+  }
+  const kind = errorKind(ctx, type)
+  if (kind === ERROR_NONE) {
+    return ctx.errorType(args[0], notErrorMessage(ctx, "The error", type))
+  }
+  const local = renderLocal(name, kind, type)
+  callee.text = local
+  return callTemplate(ctx, expr, local, scope)
 }
 
 // ---- The class tag (WP67 S2) ----------------------------------------------------------

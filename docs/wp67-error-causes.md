@@ -1,7 +1,8 @@
 # WP67: Error as the base, Failure for applications, and every error keeps its cause
 
-**Status: S1 built** (the `Error` base, the error-type rule, the `Failure`
-core and `r.context`); S2 to S8 proposed. The stages are in §10 and on
+**Status: S1 to S3 built** (the `Error` base, the error-type rule, the
+`Failure` core and `r.context`; the class tag, context, time and the chain
+queries; rendering a chain); S4 to S8 proposed. The stages are in §10 and on
 [the tracking issue](https://github.com/amritk/nish/issues/2576).
 [LANGUAGE.md](LANGUAGE.md#the-error-base-and-failure) is normative for what S1
 built.
@@ -612,6 +613,21 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `Failure<X>` target. Each query takes exactly its own arguments (NL2847).
 - **S3 — the free builtins and serializers.** `findCause`'s form per Q2; under
   `--emit-ts` the lowering is `instanceof`.
+  **As built:** `errorChain`, `errorText`, `toLogJson`, `toPublic` and
+  `toPublicJson` are not builtins in `src/builtins.ts`, as the plan had them,
+  but calls the checker rewrites to bodies in `std/failure.ts`
+  (`failureErrorChain` and the rest), as S2's queries are, with a `Text` and
+  an `Enum` twin for a `string` or string-enum error; a generic instance
+  retargets its call per `E`. So the walk is S2's, through `failureLink`, and
+  `--emit-ts` runs the same bodies rather than `instanceof`. A string-enum
+  error renders as its text, as §8 says, not its member name. To let
+  `failureLink` read every field through a `Failure<string>` view, `Failure`'s
+  fields were reordered (`code` last, after the two flags), which keeps an
+  enum `Failure` at 72 bytes. `toLogJson` and `toPublicJson` quote through a
+  local `jsonQuote` that `tests/link/failure_render_json_quote` holds equal to
+  `nish/json`'s `jsonStringifyString` for every byte below 128, rather than
+  importing `std/json`. A rendered line escapes C0 and DEL as `\xHH`. The
+  record is [`docs/security/error-render.md`](security/error-render.md).
 - **S4 — `expect` prints the chain.** Built as planned on P5's no-allocation
   design.
 - **S5 — std keeps every cause.** Measured against §4.1's 159 lines, not the
