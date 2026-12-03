@@ -55,7 +55,7 @@ class Bag {
   popped(): i32 {
     this.ps.pop().x = this.refill();
     const refilled = this.ps[0].x;
-    this.ps.pop().y += this.grow();
+    this.ps.pop().y = this.grow();
     return refilled * 10000 + this.ps[0].y * 10 + this.ps.length;
   }
   drained(): i32 {
