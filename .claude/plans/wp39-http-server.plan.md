@@ -292,6 +292,25 @@ stages:
       - id: soa-measure
         content: Measure D1 misses and ns per request interleaved against main and record it in bench/http1-conn/README.md and docs/BENCHMARKS.md — see WP39 H1 SoA hot block
         status: pending
+  - id: lazy-h2-streams
+    title: WP39 G7 — HTTP/2 stream state given to a slot only once its first bytes are the preface
+    goal: 'On a listenHttp1 that takes h2c peers by preface, a slot holds no HTTP/2 stream table until its 24 bytes match the preface, and gives it back when the connection closes, so a million held HTTP/1.1 connections idle at about the RSS they do with no h2c carrier (owner decision on #2015, 2026-12-01).'
+    after: [g7-h2c-preface]
+    verification: node tests/run.js net_http_server && node tests/run.js net_http2_cleartext && node tests/run.js httparena_entry && node tests/run.js net && node scripts/security-scope.mjs && npm run lint && node docs/check-links.mjs
+    issue: 2703
+    todos:
+      - id: lazy-h2-tables
+        content: Replace the slot × perConnection2 h2Streams and h2Reqs tables in std/net/http-server.ts with per-connection tables taken from a free list on the preface match (or on accept on listenH2c and listenHttp2Tls) and returned on close, with every request's entry still resolving — see WP39 G7 lazy HTTP/2 stream state
+        status: pending
+      - id: lazy-h2-tests
+        content: Extend tests/link/net_http_server* with h2c and HTTP/1.1 peers interleaved on an opted-in port, a table reused after close, Arena.used() flat over warmed rounds, and h2c refused past the slots' tables — see WP39 G7 lazy HTTP/2 stream state
+        status: pending
+      - id: lazy-h2-measure
+        content: Measure idle and holding RSS of the HttpArena entry's 8080 process at 1,048,576 slots with h2c by preface against no h2c carrier, and record it in bench/httparena/README.md and docs/BENCHMARKS.md — see WP39 G7 lazy HTTP/2 stream state
+        status: pending
+      - id: lazy-h2-docs
+        content: Amend docs/http-one-handler.md, docs/security/http-server.md and the façade's docs/guide page for what an h2c-by-preface slot costs before and after its preface — see WP39 G7 lazy HTTP/2 stream state
+        status: pending
 ---
 
 # WP39 — the HTTP server, follow-ups and open decisions
@@ -422,6 +441,19 @@ Owner decision on #2401 (2026-11-28), criterion 8. #2394 measured only a stand-i
 
 - Build the struct-of-arrays hot block in [`std/net/http1-server.ts`](../../std/net/http1-server.ts), with the public API unchanged and an idle connection still about 1.1 KiB.
 - Measure it with `node bench/http1-conn/run.mjs --connections 10000 --rounds 15 --base <main>` and `bash bench/http1-conn/misses.sh`, interleaved. Adopt it only with a gain beyond the noise band; otherwise record "no gain" with the figures in [`bench/http1-conn/README.md`](../../bench/http1-conn/README.md) and [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md).
+
+## WP39 G7 — HTTP/2 stream state given to a slot only once its first bytes are the preface
+
+Owner decision on #2015 (2026-12-01): plan this follow-up to `g7-h2c-preface`; the HttpArena entry keeps `unary-grpc` on 8080 beside `connections-1m` meanwhile.
+
+`listenHttp1`'s `h2c` calls `clearHttp2`, which calls `h2Grow(slots, perOf(config))`. That allocates `h2Streams` and `h2Reqs` as `slots × perConnection2` `i32`s each, for every HTTP/1.1 slot, before any peer arrives. The HttpArena entry's 8080 process gives each worker up to 1,048,576 slots at 100 streams, so the two tables alone are about 839 MB. [`bench/httparena/README.md`](../../bench/httparena/README.md#held-connections) measured one such worker idling at about 1 GB of RSS, against 148 MB with an h2c port of its own. `Http2CleartextServer` already builds its `Http2Connection`s on first accept; only the façade's tables are eager.
+
+- Give each HTTP/2 connection its own stream table (`perConnection2` entries for its stream and its request) when the slot is decided as HTTP/2: on the preface match on an opted-in `listenHttp1`, on accept on `listenH2c` and `listenHttp2Tls`. A slot decided as HTTP/1.1 never takes one.
+- Memory is a bump arena ([`docs/http-one-handler.md`](../../docs/http-one-handler.md), "What the arena can hold"), so a closed connection's table goes on a free list and the next HTTP/2 connection reuses it; nothing is freed, and `Arena.used()` stays flat over warmed rounds. The high-water mark is the most HTTP/2 connections open at once, not the slot count.
+- A request's `entry` keeps naming its cell through `httpServerCell`; the widening path in `h2Grow`, for a second HTTP/2 listener with a wider `maxStreams`, still moves every live entry.
+- Measure with the entry's two-process layout, on the machine the record names: idle RSS at 1,048,576 slots with h2c by preface against with none, and the holding RSS of the largest fleet the box can hold. The result says whether the entry can return to one process (more than one h2c carrier a server, the other change WP71 S2c names, is not part of this stage).
+
+Likely files: `std/net/http-server.ts`, `tests/link/net_http_server*`, `tests/link/httparena_entry`, `bench/httparena/README.md`, `docs/BENCHMARKS.md`, `docs/http-one-handler.md`, `docs/security/http-server.md`, `docs/guide/`.
 
 ## Out of scope
 - **E9, submitting the entry to TechEmpower.** TechEmpower archived TechEmpower/FrameworkBenchmarks on 2026-03-24 ([its issue 10932](https://github.com/TechEmpower/FrameworkBenchmarks/issues/10932)) and takes no entries; #1859 is closed as not planned. The entry stays in `bench/techempower/` as this repository's benchmark, and a public number goes through [WP71](https://github.com/amritk/nish/pull/1809)'s HttpArena entry.
