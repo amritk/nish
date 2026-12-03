@@ -1556,14 +1556,38 @@ const stdErrorCauses = () =>
     ["tests/link/net_http_fetch/main.ts", ["main.ll"]],
     ["tests/link/net_http_fetch_f64/main.ts", ["main.ll"]],
     ["tests/link/net_http_fetch_tls/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_outbound/main.ts", ["main.ll"]],
+    ["tests/link/net_outbound_f64/main.ts", ["main.ll"]],
+    ["tests/link/net_serve_pg/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_cancel/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_flat/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_async_pipeline/main.ts", ["server.ll"]],
+    ["tests/link/std_postgres_replay/main.ts", ["fuzz.ll"]],
+    ["tests/link/std_postgres_tls/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/std_postgres_unix_target/main.ts", ["main.ll"]],
+    ["tests/link/tfb_async_db/main.ts", ["server.ll"]],
   ].flatMap(([program, files]) =>
     files.map((file) => ({
       program,
       file,
       changelog: STD_CAUSES,
-      why: "`FetchError` now implements `Error` and keeps `HttpClientFault` as its cause, so every module of a program that imports std/net/fetch.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own and its lines move",
+      why: "`FetchError` and `PgError` now implement `Error`, and `FetchError` keeps `HttpClientFault` as its cause, so every module of a program that imports std/net/fetch.ts or std/net/postgres.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own and its lines move",
     }))
   )
+    .concat(
+      [
+        "tests/link/std_bcrypt_cause/main.ts",
+        "tests/link/std_fetch_cause/main.ts",
+        "tests/link/std_postgres_cause/main.ts",
+        "tests/link/std_term_pixels_cause/main.ts",
+      ].map((program) => ({
+        program,
+        file: "exit",
+        changelog: STD_CAUSES,
+        why: "the program reads a std error's chain with `errorChain` or `findCause`, names the newly exported `HttpClientFault`, or uses `PgError` as a cause, which this release allows, so the reference refuses it",
+      }))
+    )
 
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
 const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
