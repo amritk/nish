@@ -648,7 +648,11 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   is unchanged. `src/attributes.ts` counts the new callee as an `expect`
   tail's (`expectTailCallees`), so `--deny-panics`, the effect sets and the
   site report read it as before, and the wasm host's link step tags its
-  call with the site as it tags `nish_panic`.
+  call with the site as it tags `nish_panic`. The two functions add 493
+  bytes to the core runtime's `.text` at `-Oz` (2,094 → 2,587), raised in
+  `tests/runtime-budgets.js` with `docs/wp7-runtime.md`'s row;
+  `tests/cases/res_expect_chain` pins stderr and exit status per arm, and
+  `docs/security/error-render.md` records the panic (ERRR-3, ERRR-4).
   **Deviations.** Under `--target wasm32` with a host, the plan's "each
   piece a `nish_write`" does not hold: `nish_host_panic` throws on its first
   call, so `runtime/runtime-wasm.c` gathers the pieces into one static

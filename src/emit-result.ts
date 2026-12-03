@@ -632,11 +632,6 @@ const emitUnwrapOr = (emitter: Emitter, expr: Node, receiver: i32): string => {
 }
 
 /**
- * `r.expect(message)`: the message on stderr and exit 1, the same ending
- * `panic(message)` and an out-of-range index have. `nish_panic` is `noreturn`,
- * which is what makes the `unreachable` legal.
- */
-/**
  * Whether the error type `type` is `std/failure.ts`'s `Error` or a class
  * that implements it (its `name` is a class tag, `markErrorTag`): an object
  * whose first three words are its name, message and cause.
@@ -687,6 +682,11 @@ const emitExpectPanic = (emitter: Emitter, layout: ResultLayout, object: string,
   emitter.fn.emit("unreachable")
 }
 
+/**
+ * `r.expect(message)`: on an `Err`, the message, the error and its causes on
+ * stderr and exit 1 (`emitExpectPanic`). The panic is `noreturn`, which is
+ * what makes the `unreachable` legal.
+ */
 const emitExpect = (emitter: Emitter, expr: Node, receiver: i32): string => {
   declareResultTypes(emitter, receiver)
   const layout = resultLayoutOf(emitter, receiver)
