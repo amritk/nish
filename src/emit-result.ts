@@ -673,16 +673,17 @@ const emitExpectPanic = (emitter: Emitter, layout: ResultLayout, object: string,
     return
   }
   const error = loadSlot(emitter, layout, object, layout.errorIndex, type)
+  // A text error has no link to walk, so it takes no `Failure` tag either.
   let words = ""
   if (text) {
     const value = type === T_STRING ? error : emitEnumStringOf(emitter, type, error)
-    words = `i8* ${value}, i8* null`
+    words = `i8* ${value}, i8* null, i8* null`
   } else {
     const head = emitter.fn.emitValue(`bitcast ${emitter.llvm(type)} ${error} to i8*`)
-    words = `i8* null, i8* ${head}`
+    const tag = errorTagConstant(emitter, FAILURE_TAG, "Failure")
+    words = `i8* null, i8* ${head}, i8* ${tag}`
   }
-  const tag = errorTagConstant(emitter, FAILURE_TAG, "Failure")
-  emitter.fn.emit(`call void ${emitter.useRuntime("nish_panic_chain")}(i8* ${message}, ${words}, i8* ${tag})`)
+  emitter.fn.emit(`call void ${emitter.useRuntime("nish_panic_chain")}(i8* ${message}, ${words})`)
   emitter.fn.emit("unreachable")
 }
 
