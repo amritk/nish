@@ -1682,10 +1682,10 @@ const emitCArrayAssignment = (emitter: Emitter, expr: Node, elem: i32, slot: str
 export class StoreReceiver {
   address: string
   base: ArrayBase | null
-  elem: i32
   idx: string
-  dropped: boolean
   done: IRBlock | null
+  elem: i32
+  dropped: boolean
 
   constructor(address: string, base: ArrayBase | null, elem: i32, idx: string, dropped: boolean) {
     this.address = address

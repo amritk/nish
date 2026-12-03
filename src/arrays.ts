@@ -1588,7 +1588,8 @@ class RefWalk {
     const operands = orderedOperands(node)
     let i = 0
     while (i < operands.length) {
-      const source = elementSource(this.program, this.table, operands[i])
+      const operand = operands[i]
+      const source = elementSource(this.program, this.table, operand)
       if (source !== null) {
         const root = referenceRoot(source)
         let j = i + 1
@@ -1596,7 +1597,7 @@ class RefWalk {
           const what = mutationOf(this.program, this.table, operands[j], root)
           if (what !== "") {
             this.report(
-              operands[i],
+              operand,
               `\`${what}\` runs after this reads an element of \`${root}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
             )
             return
