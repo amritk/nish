@@ -1411,3 +1411,18 @@ exec clang "$@"
 The parallel `-c` steps interleave their output. Running
 `opt -passes='lto-pre-link<O3>' -print-changed -filter-print-funcs=nish.bcryptBody`
 on the emitted `.ll` gives the pass-by-pass trace in one stream.
+
+## WP67 S5: a lane's parse error is passed through
+
+`bcryptVerifyN` answered a malformed lane by folding the parser's string
+into a second one (`bcrypt: lane 2: ` around `bcryptParseHash`'s text).
+`bcryptParse` and `bcryptParseHash` now take the prefix, `bcryptVerify`
+passes `"bcrypt: "` and `bcryptVerifyN` passes `` `bcrypt: lane ${k}: ` `` and
+returns the parser's error itself. The text is byte for byte what it was,
+so the lane rows of `tests/link/crypto_bcrypt_width` still hold;
+`tests/link/std_bcrypt_cause` ("link/std_bcrypt_cause: exits with 0 and stdout matches expected.out") keeps the lane's
+error as a cause under the caller's and prints the chain.
+
+`bcryptHash`'s refusal of a salt the encoder cannot read stays a sentence of
+its own: the encoder answers null with no detail, so there is no lower error
+to keep.

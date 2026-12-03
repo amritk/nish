@@ -574,7 +574,9 @@ result code, so a failure costs nothing until you ask about it. `error(code)`,
 on the `Database` or `Statement` whose call failed, turns the code into a
 `SqliteError`. Ask before the next call, which replaces the message.
 
-A `SqliteError` has three fields:
+A `SqliteError` implements `Error`, so `Failure.from` and `findCause` keep
+and find it under your own error; its `name` is `SqliteError` and its `cause`
+is null, since SQLite's code is where the failure starts. Its other fields:
 
 - `extendedCode`, SQLite's extended result code, such as 2067 for
   `SQLITE_CONSTRAINT_UNIQUE`;
