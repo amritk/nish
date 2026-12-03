@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 839 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 840 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16072,4 +16072,12 @@ The message of an error contains:
 
 ```log
 ` is a query of an error, called as `
+```
+
+## NL2848
+
+The message of an error contains:
+
+```log
+`, and may move that element or put another in its slot before the store; compute the right side into a local first
 ```

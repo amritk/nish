@@ -1183,8 +1183,8 @@ const elementSource = (program: CheckedProgram, table: TypeTable, expr: Node): N
 
 /**
  * Every inline-element array this call may grow or shorten: the receiver of a
- * `push` / `pop`, and every mutable array argument of a user call, since the
- * callee is free to push through it. A `readonly T[]` parameter is exactly the
+ * `push` / `pop`, and every mutable array argument of a user call or a `new`,
+ * since the callee is free to push through it. A `readonly T[]` parameter is exactly the
  * promise that it does not, and is skipped.
  */
 const collectMutations = (program: CheckedProgram, table: TypeTable, call: Node, out: Mutation[]): void => {
@@ -1208,7 +1208,7 @@ const collectMutations = (program: CheckedProgram, table: TypeTable, call: Node,
     return
   }
   const offset = callee.owner === null ? 0 : 1
-  const args = call.children[1]
+  const args = call.kind === NodeKind.New ? call.children[2] : call.children[1]
   let i = 0
   while (i < args.children.length) {
     const arg = args.children[i]
@@ -1219,6 +1219,70 @@ const collectMutations = (program: CheckedProgram, table: TypeTable, call: Node,
     }
     i = i + 1
   }
+}
+
+/**
+ * What, anywhere inside `node`, may grow or shorten the inline-element array
+ * rooted at `root` -- a call's or a `new`'s text, as `collectMutations` names
+ * it -- or `""` when nothing does.
+ */
+const mutationOf = (program: CheckedProgram, table: TypeTable, node: Node, root: string): string => {
+  if (node.kind === NodeKind.Call || node.kind === NodeKind.New) {
+    const found: Mutation[] = []
+    collectMutations(program, table, node, found)
+    for (const m of found) {
+      if (m.root === root) {
+        return m.what
+      }
+    }
+  }
+  for (const child of node.children) {
+    const what = mutationOf(program, table, child, root)
+    if (what !== "") {
+      return what
+    }
+  }
+  return ""
+}
+
+/** Whether a binary operator writes its left operand: `=` and every `op=`. */
+const writesLeft = (op: string): boolean => {
+  if (op === "=") {
+    return true
+  }
+  if (op.length < 2 || !op.endsWith("=")) {
+    return false
+  }
+  return op !== "===" && op !== "!==" && op !== "==" && op !== "!=" && op !== "<=" && op !== ">="
+}
+
+/**
+ * The operands `node` evaluates left to right and uses only once all of them
+ * have run: a call's or a `new`'s arguments, an object literal's values and an
+ * array literal's elements. Empty for every other node.
+ */
+const orderedOperands = (node: Node): Node[] => {
+  const out: Node[] = []
+  if (node.kind === NodeKind.Call) {
+    for (const arg of node.children[1].children) {
+      out.push(arg)
+    }
+  } else if (node.kind === NodeKind.New) {
+    for (const arg of node.children[2].children) {
+      out.push(arg)
+    }
+  } else if (node.kind === NodeKind.Array) {
+    for (const element of node.children) {
+      out.push(element)
+    }
+  } else if (node.kind === NodeKind.Object) {
+    for (const property of node.children) {
+      if (property.children.length > 0) {
+        out.push(property.children[0])
+      }
+    }
+  }
+  return out
 }
 
 /**
@@ -1491,6 +1555,8 @@ class RefWalk {
       this.visitLoop(node)
       return
     }
+    this.checkOperandOrder(node)
+    this.checkFieldStore(node)
     if (node.kind === NodeKind.Call) {
       this.visitCall(node)
       return
@@ -1505,6 +1571,74 @@ class RefWalk {
     this.overwrite(node)
     if (node.kind === NodeKind.Binary && node.text === "=") {
       this.visitAssignment(node)
+    }
+  }
+
+  /**
+   * An operand that reads an inline element (`ps[0]`, `ps.pop()`) is that
+   * element's address, held unnamed until the call or literal uses it; an
+   * operand after it that may push to or pop from the same array can move or
+   * reuse that storage first (`f(ps[0], grow(ps))`). The checker's walk only;
+   * the observing one has nothing to record here.
+   */
+  checkOperandOrder(node: Node): void {
+    if (this.ctx === null || this.reported) {
+      return
+    }
+    const operands = orderedOperands(node)
+    let i = 0
+    while (i < operands.length) {
+      const source = elementSource(this.program, this.table, operands[i])
+      if (source !== null) {
+        const root = referenceRoot(source)
+        let j = i + 1
+        while (root !== UNNAMED && j < operands.length) {
+          const what = mutationOf(this.program, this.table, operands[j], root)
+          if (what !== "") {
+            this.report(
+              operands[i],
+              `\`${what}\` runs after this reads an element of \`${root}\`, and the push may move that storage first; copy the fields you need into locals before pushing`
+            )
+            return
+          }
+          j = j + 1
+        }
+      }
+      i = i + 1
+    }
+  }
+
+  /**
+   * `ps[i].x = v` and `ps[i].x op= v` name their element before the right
+   * side runs, as JavaScript does. A right side that pushes to or pops from
+   * `ps` can take that element out of the array or put another in its slot,
+   * and JavaScript's store then lands in the object it took out; the slot it
+   * writes here holds whatever is there now. The emitter keeps a store it
+   * cannot see this for in bounds (`emitStoreReceiver`, CG-14); one it can see
+   * is refused.
+   */
+  checkFieldStore(node: Node): void {
+    if (this.ctx === null || this.reported || node.kind !== NodeKind.Binary || !writesLeft(node.text)) {
+      return
+    }
+    const target = unwrapParens(node.children[0])
+    if (target.kind !== NodeKind.Member) {
+      return
+    }
+    const source = elementSource(this.program, this.table, target.children[0])
+    if (source === null) {
+      return
+    }
+    const root = referenceRoot(source)
+    if (root === UNNAMED) {
+      return
+    }
+    const what = mutationOf(this.program, this.table, node.children[1], root)
+    if (what !== "") {
+      this.report(
+        target,
+        `\`${what}\` runs after this names an element of \`${root}\`, and may move that element or put another in its slot before the store; compute the right side into a local first`
+      )
     }
   }
 

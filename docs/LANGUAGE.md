@@ -9755,12 +9755,23 @@ Three consequences, each of them a rule:
   (`arr_ref_alias_clone`). A loop is checked as a whole, because a
   `push` at the bottom of the body reaches a reference taken at the top on the
   next pass. `ps.push(ps[i])` is refused for the same reason, in one message of
-  its own (`reject_arr_element_push_self`).
+  its own (`reject_arr_element_push_self`), and so are an element read as an
+  argument, element or property before a later one that pushes to its array,
+  `sum(ps[0], grow(ps))` (`reject_element_operand_order`), and a field store
+  into an element whose right side does, `ps[0].x = grow(ps)` (NL2848,
+  `reject_element_store_moves`).
 
 The rule rejects some programs that would have been safe — a call is taken to
 mutate every mutable array it is handed, because whether the callee pushes is a
 whole-program question the checker does not answer. `readonly T[]` is how a
 signature promises it does not.
+
+It also misses a push the call is not handed the array for: a method that
+pushes to `this.ps`, called while a reference into `this.ps` is held, or a
+call handed an object that holds the array. A field store into the element
+is safe whichever way (`tests/cases/cg_sec_element_store_moves`); a held
+reference read afterwards is not yet refused
+([codegen.md](security/codegen.md), CG-15).
 
 ### Fixed-length array fields are stored inline
 
@@ -15942,6 +15953,16 @@ entry:
   grow(xs)` writes the block `grow` moved the elements to, and an index `v`
   shrank past panics (`tests/cases/cg_sec_compound_element_order`);
   `p.f op= v` reads the field before `v` (`tests/cases/cls_compound_field`);
+  `ps[i].f = v` and `ps[i].f op= v`, into an array that stores its records
+  inline, name the element before `v` and store into its slot as `v` left the
+  array, or make no store when `v` shortened the array past `i`, since
+  JavaScript's then lands in an object no array holds; `ps.pop().f = v` with a
+  `v` that can push or pop makes no store for the same reason
+  (`tests/cases/cg_sec_element_store_moves`). Where the push or pop is visible
+  at the store, a call handed `ps` or a `ps.push(...)` in `v`, the store is
+  refused (NL2848, `reject_element_store_moves`), as is an element of `ps`
+  passed before an argument that pushes to it, `f(ps[0], grow(ps))`
+  (NL2291, `reject_element_operand_order`);
   the target expression is evaluated **once** whichever `op=` it is, so
   `a[next()] |= 1` calls `next()` a single time and pays for a single bounds
   check (`tests/cases/arr_element_bitwise_assign`);
