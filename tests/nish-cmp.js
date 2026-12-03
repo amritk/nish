@@ -1530,6 +1530,41 @@ const failureRender = () =>
     why: "the program names `errorChain`, `errorText`, `toLogJson`, `toPublic` or `toPublicJson`, which are new in this release, so the reference refuses it",
   }))
 
+/** The changelog words of WP67 S5: the std error classes keep their cause. */
+const STD_CAUSES = "std keeps every cause"
+const stdErrorCauses = () =>
+  [
+    ["bench/httparena/main.ts", ["protobuf.ll"]],
+    [
+      "tests/link/httparena_entry/main.ts",
+      [
+        "crypto_p256_plain.ll",
+        "crypto_x25519_plain.ll",
+        "fixtures.ll",
+        "hex.ll",
+        "keys.ll",
+        "net_tls_common_client.ll",
+        "net_tls_common_server.ll",
+        "protobuf.ll",
+        "secrets.ll",
+        "typed.ll",
+      ],
+    ],
+    ["tests/link/net_fetch_async_https/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_fetch_async_https_flat/main.ts", ["certs.ll", "hex.ll"]],
+    ["tests/link/net_fetch_async_policy/main.ts", ["server.ll"]],
+    ["tests/link/net_http_fetch/main.ts", ["main.ll"]],
+    ["tests/link/net_http_fetch_f64/main.ts", ["main.ll"]],
+    ["tests/link/net_http_fetch_tls/main.ts", ["certs.ll", "hex.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: STD_CAUSES,
+      why: "`FetchError` now implements `Error` and keeps `HttpClientFault` as its cause, so every module of a program that imports std/net/fetch.ts declares the `Error`, `FailureField` and `PublicFailure` structs ahead of its own and its lines move",
+    }))
+  )
+
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
 const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
 const failureQueries = () =>
@@ -16873,6 +16908,7 @@ const DECLARED = [
   ...failureCoreExitFacts(),
   ...failureQueries(),
   ...failureRender(),
+  ...stdErrorCauses(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),
