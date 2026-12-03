@@ -457,8 +457,9 @@ verdict, and a kernel that refuses rings, takes no filter or has no
   SIGTERM ends a pollWaitBatch for 256 events with a maxWaitMs of INT32_MAX
   in time, and its slices hand poll(2) no negative timeout".
   Before/after: with `nr_batch`'s break on the `signalFd()` poll removed, the
-  check fails (`signal: SIGTERM ended a wait for 256 after 9999 ms, in 2
-  waits`, on the sliced window); restored, it passes.
+  check fails (the program outlives the check's 60 s timeout and is killed
+  with `SIGKILL`: the SIGTERM no longer ends the INT32_MAX window); restored,
+  it passes.
 - **A batch window pumps at most eight times** (NURING-46). "net_ring: a
   pollWaitBatch window that bytes trickle into waits and pumps at most 8
   times and enters the ring fewer than 50 times" reads the stats line's

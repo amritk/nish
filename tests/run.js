@@ -40058,7 +40058,7 @@ server.on("exit", (code, sig) => {
     const sr =
       bb.exe === null || pt.status !== 0
         ? null
-        : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000, env: { ...process.env, LD_PRELOAD: polltimeout } })
+        : spawnSync(bb.exe, ["signal"], { encoding: "utf8", timeout: 60000, killSignal: "SIGKILL", env: { ...process.env, LD_PRELOAD: polltimeout } })
     const sigName =
       "net_ring: a SIGTERM ends a pollWaitBatch for 256 events with a maxWaitMs of INT32_MAX in time, and its slices hand poll(2) no negative timeout"
     if (sr !== null && sr.status === 2) {
