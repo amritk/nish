@@ -436,12 +436,14 @@ declare class PublicFailure {
  * `CODE: message (location)`, any other error as `name: message`, a string
  * or an enum error as its text. Control characters are written as `\xHH`.
  * The walk stops at a link it has read before and after 64 links, and then
- * adds `(cause chain truncated)`. Capability: none.
+ * adds `(cause chain truncated)`. `E` is any error type, a generic one
+ * included; the checker refuses a value that is not an error (NL2831).
+ * Capability: none.
  *
  * @param e the error whose chain is rendered.
  * @returns the rendered lines.
  */
-declare function errorChain(e: Error | string): string[];
+declare function errorChain<E>(e: E): string[];
 
 /**
  * `errorChain(e)` as one text: the head's line, then `caused by: ` and each
@@ -450,7 +452,7 @@ declare function errorChain(e: Error | string): string[];
  * @param e the error whose chain is rendered.
  * @returns the rendered text.
  */
-declare function errorText(e: Error | string): string;
+declare function errorText<E>(e: E): string;
 
 /**
  * The first link of `e`'s cause chain, `e` included, whose class is `C`, or

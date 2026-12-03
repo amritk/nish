@@ -1234,13 +1234,15 @@ the value a zero mask selects.
 `CODE: message (location)`, any other error as `name: message`, a string
 or an enum error as its text. Control characters are written as `\xHH`.
 The walk stops at a link it has read before and after 64 links, and then
-adds `(cause chain truncated)`. Capability: none.
+adds `(cause chain truncated)`. `E` is any error type, a generic one
+included; the checker refuses a value that is not an error (NL2831).
+Capability: none.
 
 ```ts
-const errorChain: (e: Error | string) => string[]
+const errorChain: <E>(e: E) => string[]
 ```
 
-<scalar-field name="e" type="Error | string" required>
+<scalar-field name="e" type="E" required>
 
 the error whose chain is rendered.
 
@@ -1258,10 +1260,10 @@ the rendered lines.
 link's line, one per line. Capability: none.
 
 ```ts
-const errorText: (e: Error | string) => string
+const errorText: <E>(e: E) => string
 ```
 
-<scalar-field name="e" type="Error | string" required>
+<scalar-field name="e" type="E" required>
 
 the error whose chain is rendered.
 
