@@ -1,12 +1,15 @@
 ---
 name: WP97 — Nish in Vite apps and every Vite-based framework
 overview: A Nish module can already reach a Vite page as wasm, but no Vite app can call Nish from server code, and no component can react to a Nish module's state. Target Vite itself rather than named frameworks. Add a socket-free request entry (HTTP/1.1 bytes in and out over the existing codec and serve.ts handler), a Web Fetch adapter over a Node addon, SSR entries in nish/vite, and a framework-neutral store with thin React, Vue and Solid bindings. Any Vite meta-framework (Nuxt, TanStack Start, SolidStart, SvelteKit, Astro, React Router) then uses Nish through the seams they all share, while component rendering stays with the framework.
-labels: []
+priority: 310
+labels: [ready]
+issue: 2716
 stages:
   - id: s1-design
     title: WP97 S1 — the design note, the Vite seams and a measured spike
     goal: docs/wp97-web-frameworks.md fixes the request ABI, the server adapter, the store contract and how nish/vite tells client from server loads, and records how each Vite meta-framework reaches those seams, backed by a hand-built spike.
     verification: the note exists with every section the stage lists, each framework recipe is run by hand at a recorded version, its spike figures name their commit and command, and node docs/check-links.mjs passes
+    issue: 2717
     todos:
       - id: s1-seams
         content: Write the Vite seams in docs/wp97-web-frameworks.md (the ssr load flag and Vite's environments, the Web Fetch handler) and the supported Vite range — see WP97 S1
@@ -30,6 +33,7 @@ stages:
     title: WP97 S2 — nish/net/dispatch, one request answered with no socket
     goal: std/net/dispatch.ts parses a whole HTTP/1.1 request from bytes with the existing codec, routes it, runs the program's serve.ts handler to completion and writes the response as bytes, so any host can drive the same handler a native server runs.
     verification: node tests/run.js net_dispatch && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 2718
     todos:
       - id: s2-module
         content: Add dispatch and DispatchLimits to std/net/dispatch.ts over http1-codec, Router and serve.ts Request and Response, refusing a malformed or over-cap request with the status serve answers — see WP97 S2
@@ -48,6 +52,7 @@ stages:
     goal: An --emit-napi-async export taking and returning a u8[] or a string works through its name-Async wrapper by a malloc-ed copy, so dispatch runs off Node's event loop. This takes over the deferred WP24 S4 and closes it.
     verification: node tests/run.js napi && node scripts/security-scope.mjs && npm run check && npm run lint
     related: [1959]
+    issue: 2719
     todos:
       - id: s3-copy
         content: Copy u8[] and string arguments and results across the name-Async shim in src/interop-napi.ts by a malloc-ed copy, freed on every path — see WP97 S3
@@ -62,6 +67,7 @@ stages:
     title: WP97 S4 — nish/node, a Web Fetch adapter and an addon build helper
     goal: A JS project calls buildAddon to compile a Nish entry to a .node addon with its .d.ts, and nishRoute(addon) gives a (req Request) => Promise of Response function that any Fetch-style server route mounts.
     verification: node tests/run.js node_route && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 2720
     todos:
       - id: s4-dts
         content: Write a .d.ts beside the --emit-napi shim, naming each export and its Async form with the JS types the shim takes and gives — see WP97 S4
@@ -79,6 +85,7 @@ stages:
     title: WP97 S5 — nish/vite server entries, for any Vite SSR build
     goal: The nish/vite plugin takes server entries and answers a server-side load of one with the S4 addon, in vite build and vite serve, so any Vite meta-framework's server code imports Nish while client entries stay wasm.
     verification: node tests/run.js vite && npm run lint && node docs/check-links.mjs
+    issue: 2721
     todos:
       - id: s5-plugin
         content: Add the server option to runtime/vite.mjs, answering a server-side load of a server entry with a module that loads the built addon and re-exports its functions and a route made by nishRoute — see WP97 S5
@@ -96,6 +103,7 @@ stages:
     title: WP97 S6 — the Nish store, with React, Vue and Solid bindings
     goal: A wasm entry nish/vite loads is a store that Svelte reads directly and that nish/react, nish/vue and nish/solid read in a few lines each, so a component re-renders when a Nish call changes the state it shows.
     verification: node tests/run.js web_store && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 2722
     todos:
       - id: s6-contract
         content: Add the store contract to the module the nish/vite plugin generates for a wasm entry (subscribe and version, firing after each export call that may write) — see WP97 S6
@@ -110,6 +118,7 @@ stages:
     title: WP97 S7 — a plain Vite example in CI, and the guide page with a recipe per framework
     goal: examples/web/vite-ssr is a plain Vite app with a bound component and a Nish server route that CI builds and drives, and the guide's new web-frameworks page teaches it, with a short recipe per Vite meta-framework from S1.
     verification: node tests/run.js web_vite_ssr && node docs/check-links.mjs && npm run lint
+    issue: 2723
     todos:
       - id: s7-example
         content: Add examples/web/vite-ssr, a plain Vite SSR app (Vite's middleware mode under node, no framework) with a useNish counter and a route answered by the S5 server entry — see WP97 S7
@@ -125,6 +134,7 @@ stages:
     goal: The S2 dispatch entry builds for wasm32 and answers a Web Request where a Vite meta-framework deploys to an edge runtime, once WP54 lets async run on wasm.
     verification: a stage plan written when WP54 lands, its own verification set there
     labels: [deferred]
+    issue: 2724
     todos:
       - id: s8-plan
         content: Write this stage's plan once WP54 ships async on wasm — see WP97 S8
