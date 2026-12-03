@@ -3718,6 +3718,16 @@
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/secret" }]
                     }
                   },
+                  "/error-render": {
+                    "type": "page",
+                    "title": "Error chain rendering",
+                    "filepath": "docs/security/error-render.md",
+                    "head": {
+                      "title": "Error chain rendering · Nish",
+                      "meta": [{ "property": "og:title", "content": "Error chain rendering" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/error-render" }]
+                    }
+                  },
                   "/term": {
                     "type": "page",
                     "title": "nish:term",

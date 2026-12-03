@@ -124,10 +124,11 @@ export const isCollectionsModule = (packageName: string, name: string): boolean 
 
 /**
  * `nish/failure`: the `Error` base and the `Failure` class (docs/wp67-error-causes.md).
- * A program never imports it: naming `Error`, `Failure`, `FailureCode` or
- * `FailureField`, or calling `new Error`, `Failure.*`, `wrap`, `wrapPublic`,
- * `context`, `withContext`, `withTime`, `hasCode` or `findCause`, is what
- * loads it (the checker's `importFailure`).
+ * A program never imports it: naming `Error`, `Failure`, `FailureCode`,
+ * `FailureField` or `PublicFailure`, or calling `new Error`, `Failure.*`,
+ * `wrap`, `wrapPublic`, `context`, `withContext`, `withTime`, `hasCode`,
+ * `findCause`, `errorChain`, `errorText`, `toLogJson`, `toPublic` or
+ * `toPublicJson`, is what loads it (the checker's `importFailure`).
  */
 export const FAILURE_SPECIFIER: string = "nish/failure"
 
@@ -164,6 +165,24 @@ export const FAILURE_HAS_CODE_TEXT_LOCAL: string = "Failure.hasCodeText"
 export const FAILURE_FIND_CAUSE_LOCAL: string = "Failure.findCause"
 /** `failureFindCauseText`: `findCause(e)` on a string or string enum, which has no links. */
 export const FAILURE_FIND_CAUSE_TEXT_LOCAL: string = "Failure.findCauseText"
+/** `failureErrorChain`: `errorChain(e)` on an `Error` (WP67 S3). */
+export const FAILURE_CHAIN_LOCAL: string = "Failure.errorChain"
+/** `failureErrorChainText`: `errorChain(e)` on a string error. */
+export const FAILURE_CHAIN_TEXT_LOCAL: string = "Failure.errorChainText"
+/** `failureErrorChainEnum`: `errorChain(e)` on a string enum error. */
+export const FAILURE_CHAIN_ENUM_LOCAL: string = "Failure.errorChainEnum"
+/** `failureErrorText`: `errorText(e)` on an `Error`. */
+export const FAILURE_RENDER_LOCAL: string = "Failure.errorText"
+/** `failureErrorTextText`: `errorText(e)` on a string error. */
+export const FAILURE_RENDER_TEXT_LOCAL: string = "Failure.errorTextText"
+/** `failureErrorTextEnum`: `errorText(e)` on a string enum error. */
+export const FAILURE_RENDER_ENUM_LOCAL: string = "Failure.errorTextEnum"
+/** `failureToLogJson`: `e.toLogJson()` on a `Failure`. */
+export const FAILURE_TO_LOG_JSON_LOCAL: string = "Failure.toLogJson"
+/** `failureToPublic`: `e.toPublic()` on a `Failure`. */
+export const FAILURE_TO_PUBLIC_LOCAL: string = "Failure.toPublic"
+/** `failureToPublicJson`: `e.toPublicJson()` on a `Failure`. */
+export const FAILURE_TO_PUBLIC_JSON_LOCAL: string = "Failure.toPublicJson"
 
 /** `resultContext`: `r.context(...)` on a `Result` whose error is an `Error`. */
 export const RESULT_CONTEXT_LOCAL: string = "Result.context"

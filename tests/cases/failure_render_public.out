@@ -1,0 +1,6 @@
+NOT_FOUND no "such" user
+INTERNAL An unexpected error occurred
+{"code":"NOT_FOUND","message":"no \"such\" user"}
+{"code":"INTERNAL","message":"An unexpected error occurred"}
+{"code":"NOT_FOUND","message":"user missing"}
+{"code":"INTERNAL","message":"An unexpected error occurred"}

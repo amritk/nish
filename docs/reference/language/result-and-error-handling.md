@@ -350,8 +350,28 @@ enum `E` matches a `Failure` whose code is one of `E`'s texts, and a
 there, so a code type TypeScript cannot see is told apart only natively
 (`tests/link/failure_find_cause_code_type`).
 
+**Rendering a chain.** Five more spellings write a chain out:
+
+| Spelling | Answers | Test |
+| --- | --- | --- |
+| `errorChain(e)` | a `string[]`, one line per link of `e`'s chain, `e` first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a `string` or string-enum error as its text | `err_chain_object`, `err_chain_text` |
+| `errorText(e)` | `errorChain(e)`'s lines joined, each after the first on its own line behind `caused by: ` | `err_chain_object` |
+| `f.toLogJson()` | one line of JSON: the head's `name`, `code`, `message`, `public`, `location`, `time` (ISO 8601, when stamped) and `context` (a repeated key an array), then a `cause` array of the links below it, a non-`Failure` link as its `name` and `message` | `failure_render_log_json` |
+| `f.toPublic()` | a `PublicFailure` holding the head's code and message when it was made public (`Failure.public`, `wrapPublic`), else `INTERNAL` and `An unexpected error occurred`; context, location and causes stay behind | `failure_render_public` |
+| `f.toPublicJson()` | `f.toPublic()` as `{"code":...,"message":...}` | `failure_render_public`, `tests/link/failure_render_json_quote` |
+
+The walk is `findCause`'s: it stops at a link it has already read and after
+64 links, and then ends with a `(cause chain truncated)` line, or
+`"truncated":true` after the JSON `cause` array (`err_chain_truncated`). In a
+rendered line each C0 control byte and DEL is written `\xHH`, so a message
+cannot start a line of its own; a backslash and every other byte are kept. The
+JSON forms quote as `JSON.stringify` does. `errorChain` and `errorText` take an
+error, a `string` or a string enum, inside a generic too; each spelling takes
+exactly its own arguments (NL2847, NL2831, `tests/link/failure_render_arity`).
+`PublicFailure` is a class a program may name and construct.
+
 A program does not import any of this. Naming `Error`, `Failure`,
-`FailureCode` or `FailureField`, or calling one of the spellings above, loads
+`FailureCode`, `FailureField` or `PublicFailure`, or calling one of the spellings above, loads
 the bodies from an internal standard module, `std/failure.ts`, which is
 compiled into each module that uses it; a program that names none of them
 loads nothing.

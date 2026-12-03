@@ -1512,6 +1512,24 @@ const failureCoreExitFacts = () =>
     }))
   )
 
+/** The changelog words of WP67 S3, rendering an error's chain of causes. */
+const FAILURE_RENDER = "render a cause chain"
+const failureRender = () =>
+  [
+    "tests/cases/err_chain_generic.ts",
+    "tests/cases/err_chain_object.ts",
+    "tests/cases/err_chain_text.ts",
+    "tests/cases/err_chain_truncated.ts",
+    "tests/cases/failure_render_log_json.ts",
+    "tests/cases/failure_render_public.ts",
+    "tests/link/failure_render_json_quote/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: FAILURE_RENDER,
+    why: "the program names `errorChain`, `errorText`, `toLogJson`, `toPublic` or `toPublicJson`, which are new in this release, so the reference refuses it",
+  }))
+
 /** The changelog words of WP67 S2, the class tag, context, timestamp and chain queries. */
 const FAILURE_QUERIES = "the class tag, context, timestamp and chain queries"
 const failureQueries = () =>
@@ -16854,6 +16872,7 @@ const DECLARED = [
   ...failureCore(),
   ...failureCoreExitFacts(),
   ...failureQueries(),
+  ...failureRender(),
   ...targetFiles(),
   ...exportedBindings(),
   ...entropyResult(),

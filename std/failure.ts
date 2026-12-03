@@ -11,10 +11,12 @@
  *     };
  *
  * **A program does not import this module.** Naming `Error`, `Failure`,
- * `FailureCode` or `FailureField`, or calling `new Error(...)`,
- * `Failure.internal(...)`, `Failure.public(...)`, `Failure.from(...)`,
- * `e.wrap(...)`, `e.wrapPublic(...)`, `r.context(...)`, `e.withContext(...)`,
- * `e.withTime()`, `e.hasCode(...)` or `findCause(e)`, is what loads it (the
+ * `FailureCode`, `FailureField` or `PublicFailure`, or calling
+ * `new Error(...)`, `Failure.internal(...)`, `Failure.public(...)`,
+ * `Failure.from(...)`, `e.wrap(...)`, `e.wrapPublic(...)`, `r.context(...)`,
+ * `e.withContext(...)`, `e.withTime()`, `e.hasCode(...)`, `findCause(e)`,
+ * `errorChain(e)`, `errorText(e)`, `e.toLogJson()`, `e.toPublic()` or
+ * `e.toPublicJson()`, is what loads it (the
  * checker's `importFailure`). The checker routes each of those calls to a
  * template here and passes the call site as the last argument, so a
  * `Failure`'s `location` is a constant string and costs a pointer. A module
@@ -66,10 +68,13 @@ export class FailureField {
  * error it wraps and the call site that built it. Every field is `readonly`:
  * a change is a new head.
  *
- * `codeText` and `codeType` come straight after the `Error` prefix, so they
- * sit at the same offset in every `Failure<C>`: a walk that holds a link as
- * an `Error` reads a `Failure`'s code as text (`e.hasCode`) and asks which
- * `C` it was built with (`findCause`) without knowing `C`.
+ * `code`, the one field whose size depends on `C`, comes last, so every other
+ * field sits at the same offset in every `Failure<C>`: a walk that holds a
+ * link as an `Error` reads a `Failure`'s code as text (`e.hasCode`), asks
+ * which `C` it was built with (`findCause`) and renders its visibility,
+ * location, context and time (`e.toLogJson()`) without knowing `C`. The two
+ * flags sit just before it, so an `i32` code fills the slot they leave and a
+ * `Failure` of an enum is 72 bytes.
  */
 export class Failure<C> implements Error {
   readonly name: string = "Failure"
@@ -77,12 +82,12 @@ export class Failure<C> implements Error {
   readonly cause: Error | null
   readonly codeText: string
   readonly codeType: string
-  readonly code: C
-  readonly public: boolean
   readonly location: string
   readonly context: readonly FailureField[]
-  readonly timed: boolean
   readonly time: f64
+  readonly public: boolean
+  readonly timed: boolean
+  readonly code: C
 
   constructor(
     code: C,
@@ -98,12 +103,12 @@ export class Failure<C> implements Error {
     this.cause = cause
     this.codeText = failureCodeText(code)
     this.codeType = failureCodeType(code)
-    this.code = code
-    this.public = shown
     this.location = location
     this.context = context
-    this.timed = timed
     this.time = time
+    this.public = shown
+    this.timed = timed
+    this.code = code
   }
 }
 
@@ -128,14 +133,28 @@ const failureCodeText = <C>(_code: C): string => ""
 const failureCodeType = <C>(_code: C): string => ""
 
 /**
- * `link` as a `Failure`, when its class tag is `Failure`'s, else `null`. Only
- * the fields every `Failure<C>` shares (the prefix, `codeText` and
- * `codeType`) may be read through the answer.
+ * `link` as a `Failure`, when its class tag is `Failure`'s, else `null`. Every
+ * field but `code`, which comes last, may be read through the answer.
  *
  * @param _link - a link of a cause chain
  * @returns the link as a `Failure<string>`, or `null`
  */
 const failureLink = (_link: Error): Failure<string> | null => null
+
+/**
+ * What a client is shown of a failure (`e.toPublic()`): the code and message
+ * of a head made public, or `INTERNAL` and a fixed message. It never holds
+ * context, a location or a cause.
+ */
+export class PublicFailure {
+  readonly code: string
+  readonly message: string
+
+  constructor(code: string, message: string) {
+    this.code = code
+    this.message = message
+  }
+}
 
 /**
  * `link` as a `C`, when its class tag is `C`'s, and, for a `Failure<X>`,
@@ -530,3 +549,430 @@ export const failureFindCause = <C>(head: Error, none: C | null): C | null => {
  * @returns `null`
  */
 export const failureFindCauseText = <C, E>(_head: E, none: C | null): C | null => none
+
+// ---- Rendering (WP67 S3) --------------------------------------------------------------
+//
+// `errorChain(e)` and `errorText(e)` render any error's chain for a person,
+// `e.toLogJson()` writes a whole `Failure` for a log, and `e.toPublic()` and
+// `e.toPublicJson()` keep for a client only what the head allows. Each walk
+// is `failureHasCode`'s: it stops at a link it has read before and after
+// `CHAIN_LIMIT` links, and then says so.
+
+/** The line a walk that stopped early ends with (docs/wp67-error-causes.md D4). */
+const TRUNCATED: string = "(cause chain truncated)"
+
+/** The code `toPublic` gives for a head that is not public (D11). */
+const INTERNAL_CODE: string = "INTERNAL"
+
+/** The message `toPublic` gives for a head that is not public (D11). */
+const INTERNAL_MESSAGE: string = "An unexpected error occurred"
+
+/** Unix milliseconds of 9999-12-31T23:59:59.999Z, the last time with a four-digit year. */
+const LAST_TIME: f64 = 253402300799999
+
+/**
+ * The character code of the lowercase hex digit of the low four bits of
+ * `nibble`.
+ *
+ * @param nibble - a number whose low four bits are the digit
+ * @returns the code of `0` to `9` or `a` to `f`
+ */
+const hexDigit = (nibble: i32): i32 => {
+  const digit = nibble & 15
+  return digit < 10 ? 48 + digit : 87 + digit
+}
+
+/**
+ * `text` with each C0 control byte and DEL written as `\xHH`, so a message
+ * cannot start a line of its own or move a terminal's cursor. Every other
+ * byte, a backslash and the bytes of UTF-8 included, is kept as it is.
+ *
+ * @param text - a code, name, message or location
+ * @returns the text with its control bytes escaped
+ */
+const escapeControls = (text: string): string => {
+  const n: i32 = toI32(text.length)
+  const parts: string[] = []
+  // The first byte of the plain run not yet copied into `parts`.
+  let run: i32 = 0
+  for (let i: i32 = 0; i < n; i += 1) {
+    const code: i32 = toI32(text.charCodeAt(i))
+    if (code >= 32 && code !== 127) {
+      continue
+    }
+    if (run >= 0 && run < i) {
+      parts.push(text.substring(run, i))
+    }
+    const high: string = String.fromCharCode(hexDigit(code >> 4))
+    const low: string = String.fromCharCode(hexDigit(code))
+    parts.push(`\\x${high}${low}`)
+    run = i + 1
+  }
+  if (run === 0) {
+    return text
+  }
+  if (run >= 0 && run < n) {
+    parts.push(text.substring(run, n))
+  }
+  return parts.join("")
+}
+
+/**
+ * The letter after the backslash of a JSON short escape of byte `code`, or 0
+ * where it has none: `std/json.ts`'s `jsonShortEscape`.
+ *
+ * @param code - a byte that needs escaping
+ * @returns the escape's letter, or 0
+ */
+const jsonLetter = (code: i32): i32 => {
+  if (code === 34 || code === 92) {
+    return code
+  }
+  if (code === 10) {
+    return 110
+  }
+  if (code === 9) {
+    return 116
+  }
+  if (code === 13) {
+    return 114
+  }
+  if (code === 8) {
+    return 98
+  }
+  if (code === 12) {
+    return 102
+  }
+  return 0
+}
+
+/**
+ * `text` as a JSON string, quotes included, escaped as `std/json.ts`'s
+ * `jsonStringifyString` escapes it: `"`, `\` and every byte below a space.
+ * `tests/run.js` holds the two to the same answer.
+ *
+ * @param text - any text
+ * @returns the JSON string literal
+ */
+const jsonQuote = (text: string): string => {
+  const n: i32 = toI32(text.length)
+  const parts: string[] = ['"']
+  let run: i32 = 0
+  for (let i: i32 = 0; i < n; i += 1) {
+    const code: i32 = toI32(text.charCodeAt(i))
+    if (code >= 32 && code !== 34 && code !== 92) {
+      continue
+    }
+    if (run >= 0 && run < i) {
+      parts.push(text.substring(run, i))
+    }
+    const letter: i32 = jsonLetter(code)
+    if (letter !== 0) {
+      parts.push(`\\${String.fromCharCode(letter)}`)
+    } else {
+      const high: string = String.fromCharCode(hexDigit(code >> 4))
+      const low: string = String.fromCharCode(hexDigit(code))
+      parts.push(`\\u00${high}${low}`)
+    }
+    run = i + 1
+  }
+  if (run === 0) {
+    return `"${text}"`
+  }
+  if (run >= 0 && run < n) {
+    parts.push(text.substring(run, n))
+  }
+  parts.push('"')
+  return parts.join("")
+}
+
+/**
+ * `value`, a whole number from 0 to 9999, in decimal with zeros in front to
+ * `width` digits.
+ *
+ * @param value - the number
+ * @param width - the fewest digits to write
+ * @returns its digits
+ */
+const padded = (value: f64, width: i32): string => {
+  let lead: f64 = 100
+  if (width >= 4) {
+    lead = 10000
+  } else if (width === 3) {
+    lead = 1000
+  }
+  const text = `${toI32(value + lead)}`
+  return text.substring(1, text.length)
+}
+
+/**
+ * Unix milliseconds `time` as an ISO 8601 UTC time,
+ * `YYYY-MM-DDTHH:MM:SS.mmmZ`. A time before 1970, or NaN, is written as
+ * 1970-01-01T00:00:00.000Z and one after the year 9999 as its last
+ * millisecond, so the year always has four digits.
+ *
+ * The date follows Howard Hinnant's `civil_from_days` ("chrono-Compatible
+ * Low-Level Date Algorithms"), which its author donated to the public domain,
+ * as `httpDateWrite` in `std/net/http-fields.ts` does: days are counted from
+ * 0000-03-01, so a leap day is the last day of its year. Each step is `f64`
+ * arithmetic on whole numbers below 2^53, so none rounds or overflows, and
+ * `--emit-ts` writes the same text.
+ *
+ * @param time - Unix milliseconds
+ * @returns the time's ISO 8601 text
+ */
+const isoTime = (time: f64): string => {
+  // `time >= 0` is false for NaN too, which is written as 0.
+  let t: f64 = 0
+  if (time >= 0) {
+    t = Math.floor(time <= LAST_TIME ? time : LAST_TIME)
+  }
+  const days: f64 = Math.floor(t / 86400000)
+  const inDay: f64 = t - days * 86400000
+  // From 0000-03-01 to 1970-01-01 is 719,468 days.
+  const z: f64 = days + 719468
+  const era: f64 = Math.floor(z / 146097)
+  const dayOfEra: f64 = z - era * 146097
+  const yearOfEra: f64 = Math.floor(
+    (dayOfEra - Math.floor(dayOfEra / 1460) + Math.floor(dayOfEra / 36524) - Math.floor(dayOfEra / 146096)) /
+      365
+  )
+  const dayOfYear: f64 =
+    dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100))
+  // Months from March, each 30 or 31 days by the 153-day rule.
+  const marchMonth: f64 = Math.floor((5 * dayOfYear + 2) / 153)
+  const day: f64 = dayOfYear - Math.floor((153 * marchMonth + 2) / 5) + 1
+  const month: f64 = marchMonth < 10 ? marchMonth + 3 : marchMonth - 9
+  const year: f64 = yearOfEra + era * 400 + (month <= 2 ? 1 : 0)
+  const hour: f64 = Math.floor(inDay / 3600000)
+  const minute: f64 = Math.floor(inDay / 60000) - hour * 60
+  const second: f64 = Math.floor(inDay / 1000) - Math.floor(inDay / 60000) * 60
+  const milli: f64 = inDay - Math.floor(inDay / 1000) * 1000
+  return `${padded(year, 4)}-${padded(month, 2)}-${padded(day, 2)}T${padded(hour, 2)}:${padded(minute, 2)}:${padded(second, 2)}.${padded(milli, 3)}Z`
+}
+
+/**
+ * One link as a person reads it: a `Failure` as `CODE: message (location)`,
+ * any other error as `name: message`, each piece's control bytes escaped.
+ *
+ * @param link - a link of a cause chain
+ * @returns its line
+ */
+const renderLink = (link: Error): string => {
+  const failure = failureLink(link)
+  if (failure !== null) {
+    return `${escapeControls(failure.codeText)}: ${escapeControls(failure.message)} (${escapeControls(failure.location)})`
+  }
+  return `${escapeControls(link.name)}: ${escapeControls(link.message)}`
+}
+
+/**
+ * Each link of `head`'s chain, the head first, rendered into `lines`; then
+ * `TRUNCATED` where the walk stopped at a link it had read before or after
+ * `CHAIN_LIMIT` links.
+ *
+ * @param head - the error
+ * @param lines - where the lines go
+ */
+const renderChain = (head: Error, lines: string[]): void => {
+  const seen: Error[] = []
+  let link: Error | null = head
+  while (link !== null) {
+    if (seen.length >= CHAIN_LIMIT || visited(seen, link)) {
+      lines.push(TRUNCATED)
+      return
+    }
+    lines.push(renderLink(link))
+    seen.push(link)
+    link = link.cause
+  }
+}
+
+/**
+ * `errorChain(e)` on an `Error`: one line per link, the head first, then
+ * `(cause chain truncated)` where the walk stopped early.
+ *
+ * @param head - the error
+ * @returns the chain's lines
+ */
+export const failureErrorChain = (head: Error): string[] => {
+  const lines: string[] = []
+  renderChain(head, lines)
+  return lines
+}
+
+/**
+ * `errorChain(e)` on a string error, which is its own one line.
+ *
+ * @param head - the error
+ * @returns its text, escaped, as the one line
+ */
+export const failureErrorChainText = <E>(head: E): string[] => [escapeControls(`${head}`)]
+
+/**
+ * `errorChain(e)` on an enum error, whose one line is the member's text.
+ *
+ * @param head - the error
+ * @returns the member's text, escaped, as the one line
+ */
+export const failureErrorChainEnum = <E>(head: E): string[] => [escapeControls(String(head))]
+
+/**
+ * `errorText(e)` on an `Error`: the head's line, then a `caused by: ` line
+ * per link, then `(cause chain truncated)` where the walk stopped early.
+ *
+ * @param head - the error
+ * @returns the chain as one text
+ */
+export const failureErrorText = (head: Error): string => {
+  const lines: string[] = []
+  renderChain(head, lines)
+  const parts: string[] = []
+  let first = true
+  for (const line of lines) {
+    if (first) {
+      parts.push(line)
+      first = false
+    } else if (line === TRUNCATED) {
+      parts.push(`\n${line}`)
+    } else {
+      parts.push(`\ncaused by: ${line}`)
+    }
+  }
+  return parts.join("")
+}
+
+/**
+ * `errorText(e)` on a string error: its text.
+ *
+ * @param head - the error
+ * @returns its text, escaped
+ */
+export const failureErrorTextText = <E>(head: E): string => escapeControls(`${head}`)
+
+/**
+ * `errorText(e)` on an enum error: the member's text.
+ *
+ * @param head - the error
+ * @returns the member's text, escaped
+ */
+export const failureErrorTextEnum = <E>(head: E): string => escapeControls(String(head))
+
+/**
+ * A failure's context as a JSON object: each key once, in the order it was
+ * first given, and a key given more than once as the array of its values in
+ * order (D10).
+ *
+ * @param context - the failure's fields
+ * @returns the JSON object
+ */
+const contextJson = (context: readonly FailureField[]): string => {
+  const parts: string[] = ["{"]
+  for (let i = 0; i < context.length; i++) {
+    const field = context[i]
+    let known = false
+    for (let j = 0; j < i; j++) {
+      if (context[j].key === field.key) {
+        known = true
+      }
+    }
+    if (known) {
+      continue
+    }
+    // Whether the key is repeated, and so writes its values as an array.
+    let seen = false
+    let many = false
+    for (const other of context) {
+      if (other.key === field.key) {
+        many = many || seen
+        seen = true
+      }
+    }
+    if (toI32(parts.length) > 1) {
+      parts.push(",")
+    }
+    parts.push(jsonQuote(field.key))
+    parts.push(many ? ":[" : ":")
+    let first = true
+    for (const other of context) {
+      if (other.key === field.key) {
+        parts.push(first ? "" : ",")
+        parts.push(jsonQuote(other.value))
+        first = false
+      }
+    }
+    parts.push(many ? "]" : "")
+  }
+  parts.push("}")
+  return parts.join("")
+}
+
+/**
+ * The members a `Failure` writes in `toLogJson`, the head's and a cause's
+ * alike, with no braces: name, code, message, visibility, location, the time
+ * when stamped, and the context.
+ *
+ * @param failure - the failure, through the view every `Failure<C>` shares
+ * @returns the members, comma-separated
+ */
+const failureMembers = (failure: Failure<string>): string => {
+  const time = failure.timed ? `,"time":${jsonQuote(isoTime(failure.time))}` : ""
+  return `"name":${jsonQuote(failure.name)},"code":${jsonQuote(failure.codeText)},"message":${jsonQuote(failure.message)},"public":${failure.public ? "true" : "false"},"location":${jsonQuote(failure.location)}${time},"context":${contextJson(failure.context)}`
+}
+
+/**
+ * `e.toLogJson()`: the whole failure as one JSON object, its causes in a
+ * `cause` array, the nearest first. A `Failure` cause writes the head's
+ * members but `cause`, any other error its `name` and `message`. Where the
+ * walk stopped early, `"truncated":true` follows the array.
+ *
+ * @param e - the failure
+ * @returns the JSON text
+ */
+export const failureToLogJson = <C>(e: Failure<C>): string => {
+  const head: Error = e
+  const seen: Error[] = [head]
+  const causes: string[] = []
+  let truncated = false
+  let link: Error | null = e.cause
+  while (link !== null) {
+    if (seen.length >= CHAIN_LIMIT || visited(seen, link)) {
+      truncated = true
+      break
+    }
+    const failure = failureLink(link)
+    if (failure !== null) {
+      causes.push(`{${failureMembers(failure)}}`)
+    } else {
+      causes.push(`{"name":${jsonQuote(link.name)},"message":${jsonQuote(link.message)}}`)
+    }
+    seen.push(link)
+    link = link.cause
+  }
+  const own = failureLink(head)
+  const members = own === null ? "" : failureMembers(own)
+  const tail = truncated ? ',"truncated":true' : ""
+  return `{${members},"cause":[${causes.join(",")}]${tail}}`
+}
+
+/**
+ * `e.toPublic()`: the head's code and message where it was made public
+ * (`Failure.public`, `wrapPublic`), else `INTERNAL` and a fixed message
+ * (D11). Context, the location and every cause stay behind.
+ *
+ * @param e - the failure
+ * @returns what a client may be shown
+ */
+export const failureToPublic = <C>(e: Failure<C>): PublicFailure =>
+  e.public ? new PublicFailure(e.codeText, e.message) : new PublicFailure(INTERNAL_CODE, INTERNAL_MESSAGE)
+
+/**
+ * `e.toPublicJson()`: `e.toPublic()` as `{"code":...,"message":...}`.
+ *
+ * @param e - the failure
+ * @returns the JSON text
+ */
+export const failureToPublicJson = <C>(e: Failure<C>): string => {
+  const shown = failureToPublic(e)
+  return `{"code":${jsonQuote(shown.code)},"message":${jsonQuote(shown.message)}}`
+}

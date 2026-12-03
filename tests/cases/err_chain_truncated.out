@@ -1,0 +1,10 @@
+65
+STEP: 7 (
+STEP: 6 (
+(cause chain truncated)
+2
+Loop: again
+caused by: Loop: again
+(cause chain truncated)
+true true false
+2
