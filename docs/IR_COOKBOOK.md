@@ -20646,6 +20646,68 @@ attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end err-failure-find-cause -->
 
+### `expect` on an `Err`: the message, the error and every cause
+
+`r.expect("open db")` branches on the tag and, on an `Err`, passes the
+message, the error's head link and `@.errname.std.Failure`, `Failure`'s
+class tag, to `@nish_panic_chain`. The runtime prints `open db: ` and the
+first link, then one `caused by: ` line per further link: a link whose
+`name` pointer is the `Failure` tag renders as `CODE: message (location)`,
+any other as `name: message`. It escapes control bytes as `\xHH`, stops at a
+link it has printed or after 64, and writes from the stack, so it allocates
+nothing. A `string` or string-enum error passes its text in the second word
+and `null` for the head and tag.
+
+<!-- cookbook:begin err-expect-chain -->
+```ts
+const open = (r: Result<i32, Failure<string>>): i32 => r.expect("open db")
+```
+
+```llvm
+%struct.Error = type { i8*, i8*, %struct.Error* }
+%struct.FailureField = type { i8*, i8* }
+%struct.PublicFailure = type { i8*, i8* }
+%struct.Failure$str = type { i8*, i8*, %struct.Error*, i8*, i8*, i8*, %struct.nish_array*, double, i1, i1, i8* }
+%struct.PlainError = type { i8*, i8*, %struct.Error* }
+%struct.nish_result.i32.$Failure$str = type { i1, i32, %struct.Failure$str* }
+%struct.nish_array = type { i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"open db\00" }, align 8
+@.errname.std.Failure = linkonce_odr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"Failure\00" }, align 8
+
+declare void @nish_panic_chain(i8* noundef nonnull readonly align 8 nocapture, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture) #1
+
+define internal noundef i32 @open$(%struct.nish_result.i32.$Failure$str* noundef nonnull align 8 dereferenceable(16) readonly nocapture %r) #0 {
+entry:
+  %0 = getelementptr inbounds %struct.nish_result.i32.$Failure$str, %struct.nish_result.i32.$Failure$str* %r, i32 0, i32 0
+  %1 = load i1, i1* %0, align 1
+  br i1 %1, label %res.ok, label %res.panic
+
+res.panic:
+  %2 = getelementptr inbounds %struct.nish_result.i32.$Failure$str, %struct.nish_result.i32.$Failure$str* %r, i32 0, i32 2
+  %3 = load %struct.Failure$str*, %struct.Failure$str** %2, align 8
+  %4 = bitcast %struct.Failure$str* %3 to i8*
+  call void @nish_panic_chain(i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*), i8* null, i8* %4, i8* bitcast ({ i64, [8 x i8] }* @.errname.std.Failure to i8*))
+  unreachable
+
+res.ok:
+  %5 = getelementptr inbounds %struct.nish_result.i32.$Failure$str, %struct.nish_result.i32.$Failure$str* %r, i32 0, i32 1
+  %6 = load i32, i32* %5, align 4
+  ret i32 %6
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end err-expect-chain -->
+
 ## Expressions
 
 ### Ternary
@@ -35895,6 +35957,7 @@ declare noundef nonnull align 8 i8* @nish_arch() #0
 declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #2
 declare noalias noundef nonnull align 8 %struct.nish_array* @nish_alloc_array(i64 noundef, i64 noundef) #3
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #8
+declare void @nish_panic_chain(i8* noundef nonnull readonly align 8 nocapture, i8* readonly nocapture, i8* readonly nocapture, i8* readonly nocapture) #8
 declare void @nish_panic_index(i64 noundef, i64 noundef) #8
 declare void @nish_panic_slice(i64 noundef, i64 noundef, i64 noundef) #8
 declare void @nish_panic_div(i1 noundef zeroext) #8
