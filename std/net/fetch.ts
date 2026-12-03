@@ -2445,17 +2445,20 @@ export class FetchError implements Error {
   readonly cause: Error | null
   /** The `HTTP_E_*` code. */
   readonly code: i32
+  /** The same text as `message`, kept for code written before `FetchError` implemented `Error`. */
+  readonly text: string
 
   /**
    * A failure with its code, message and cause.
    * @param code The `HTTP_E_*` code.
    * @param message The code's name, a colon and the sentence.
-   * @param cause The fault the failing step recorded; null for none.
+   * @param cause The fault the failing step recorded; null, the default, for none.
    */
-  constructor(code: i32, message: string, cause: Error | null) {
+  constructor(code: i32, message: string, cause: Error | null = null) {
     this.message = message
     this.cause = cause
     this.code = code
+    this.text = message
   }
 }
 
