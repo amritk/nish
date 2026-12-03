@@ -1863,44 +1863,45 @@ function termIoRefusal(): string -> @nish.termIoRefusal
 function openTerminal(options: TerminalOptions): Result<Terminal, string> -> @nish.openTerminal [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.termIoRefusal
-  calls: llvm.fptosi.sat.i32.f64 nish.TermProbe.constructor nish.TermProbe.done nish.TermProbe.feed nish.TermProbe.finish nish.TermProbe.heldEvents nish.TermProbe.result nish.TermProbe.timedOut nish.Terminal.constructor nish.Terminal.enable nish.enterAltScreen nish.hideCursor nish.leaveAltScreen nish.probeQueries nish.resetStyle nish.showCursor nish.termIoEnv nish.termIoNowMs nish.termIoRefusal nish_alloc_struct nish_ceil nish_panic_slice nish_read_stdin nish_set_raw_mode nish_set_terminal_restore nish_str_concat nish_str_eq nish_terminal_size nish_wait_stdin nish_write
+  calls: llvm.fptosi.sat.i32.f64 nish.TermProbe.constructor nish.TermProbe.done nish.TermProbe.feed nish.TermProbe.finish nish.TermProbe.heldEvents nish.TermProbe.result nish.TermProbe.timedOut nish.Terminal.constructor nish.Terminal.enable nish.enterAltScreen nish.hideCursor nish.leaveAltScreen nish.probeQueries nish.resetStyle nish.showCursor nish.termIoEnv nish.termIoNowMs nish.termIoRefusal nish_alloc_struct nish_ceil nish_panic_slice nish_read_stdin nish_set_raw_mode nish_set_terminal_restore nish_str_concat nish_str_eq nish_str_from_i32 nish_terminal_size nish_wait_stdin nish_write
   pointer options: size=64 writesThrough=true captured=true passedTo=nish.Terminal.constructor#1
   stackSites=1 stackLocals=1
   local +0:9 refused: string (const)
   callee +0:27 termIoRefusal -> @nish.termIoRefusal
-  local +7:9 env: TermEnv (const)
-  callee +7:24 termIoEnv -> @nish.termIoEnv
-  local +8:9 size: i32[] (const)
-  local +9:7 cols: i32 (let)
-  local +10:7 rows: i32 (let)
-  callee +15:22 resetStyle -> @nish.resetStyle
-  callee +15:37 showCursor -> @nish.showCursor
-  callee +15:52 leaveAltScreen -> @nish.leaveAltScreen
-  callee +16:9 enterAltScreen -> @nish.enterAltScreen
-  callee +16:28 hideCursor -> @nish.hideCursor
-  callee +16:43 probeQueries -> @nish.probeQueries
-  local +17:9 probe: TermProbe (const)
-  callee +17:28 new TermProbe -> @nish.TermProbe.constructor
-  callee +17:59 termIoNowMs -> @nish.termIoNowMs
-  local +18:9 buf: u8[] (const)
-  local +20:7 finished: boolean (let)
-  callee +21:24 TermProbe.done -> @nish.TermProbe.done
-  local +22:11 nowMs: f64 (const)
-  callee +22:24 termIoNowMs -> @nish.termIoNowMs
-  callee +23:9 TermProbe.timedOut -> @nish.TermProbe.timedOut
-  local +27:11 left: i32 (const)
-  local +29:13 n: i32 (const)
-  callee +31:9 TermProbe.feed -> @nish.TermProbe.feed
-  callee +31:28 termIoNowMs -> @nish.termIoNowMs
-  callee +33:9 TermProbe.finish -> @nish.TermProbe.finish
-  callee +33:22 termIoNowMs -> @nish.termIoNowMs
-  callee +39:5 TermProbe.finish -> @nish.TermProbe.finish
-  callee +39:18 termIoNowMs -> @nish.termIoNowMs
-  local +41:9 term: Terminal (const)
-  callee +41:26 new Terminal -> @nish.Terminal.constructor
-  callee +41:48 TermProbe.result -> @nish.TermProbe.result
-  callee +41:76 TermProbe.heldEvents -> @nish.TermProbe.heldEvents
-  callee +42:3 Terminal.enable -> @nish.Terminal.enable
+  local +6:9 raw: i32 (const)
+  local +10:9 env: TermEnv (const)
+  callee +10:24 termIoEnv -> @nish.termIoEnv
+  local +11:9 size: i32[] (const)
+  local +12:7 cols: i32 (let)
+  local +13:7 rows: i32 (let)
+  callee +18:22 resetStyle -> @nish.resetStyle
+  callee +18:37 showCursor -> @nish.showCursor
+  callee +18:52 leaveAltScreen -> @nish.leaveAltScreen
+  callee +19:9 enterAltScreen -> @nish.enterAltScreen
+  callee +19:28 hideCursor -> @nish.hideCursor
+  callee +19:43 probeQueries -> @nish.probeQueries
+  local +20:9 probe: TermProbe (const)
+  callee +20:28 new TermProbe -> @nish.TermProbe.constructor
+  callee +20:59 termIoNowMs -> @nish.termIoNowMs
+  local +21:9 buf: u8[] (const)
+  local +23:7 finished: boolean (let)
+  callee +24:24 TermProbe.done -> @nish.TermProbe.done
+  local +25:11 nowMs: f64 (const)
+  callee +25:24 termIoNowMs -> @nish.termIoNowMs
+  callee +26:9 TermProbe.timedOut -> @nish.TermProbe.timedOut
+  local +30:11 left: i32 (const)
+  local +32:13 n: i32 (const)
+  callee +34:9 TermProbe.feed -> @nish.TermProbe.feed
+  callee +34:28 termIoNowMs -> @nish.termIoNowMs
+  callee +36:9 TermProbe.finish -> @nish.TermProbe.finish
+  callee +36:22 termIoNowMs -> @nish.termIoNowMs
+  callee +42:5 TermProbe.finish -> @nish.TermProbe.finish
+  callee +42:18 termIoNowMs -> @nish.termIoNowMs
+  local +44:9 term: Terminal (const)
+  callee +44:26 new Terminal -> @nish.Terminal.constructor
+  callee +44:48 TermProbe.result -> @nish.TermProbe.result
+  callee +44:76 TermProbe.heldEvents -> @nish.TermProbe.heldEvents
+  callee +45:3 Terminal.enable -> @nish.Terminal.enable
 function TermInput.constructor(this: TermInput, keys: KeyState): void -> @nish.TermInput.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: keys
@@ -3074,17 +3075,13 @@ function Framebuffer.pixelData(this: Framebuffer): i32[] -> @nish.Framebuffer.pi
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Framebuffer.tryResize(this: Framebuffer, width: i32, height: i32): Result<void, string> -> @nish.Framebuffer.tryResize [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
-  sharedWrite: +0:7
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.pixelsTryResize
   escaping: height width
-  calls: nish.pixelsSizeProblem nish_alloc_struct
-  pointer this: size=16 writesThrough=true captured=false
+  calls: nish.pixelsTryResize
+  pointer this: size=16 writesThrough=true captured=false passedTo=nish.pixelsTryResize#0
   stackSites=0 stackLocals=0
-  local -14:11 area: i64 (const)
-  callee -10:18 pixelsSizeProblem -> @nish.pixelsSizeProblem
-  local -8:11 count: i32 (const)
-  callee -4:18 pixelsSizeProblem -> @nish.pixelsSizeProblem
-  local -1:13 length: integer<0, 2147483647> (const)
+  callee +0:12 pixelsTryResize -> @nish.pixelsTryResize
 function Framebuffer.set(this: Framebuffer, x: i32, y: i32, colour: i32): void -> @nish.Framebuffer.set [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -3114,17 +3111,28 @@ function Framebuffer.clear(this: Framebuffer): void -> @nish.Framebuffer.clear [
   sharedWrite: +0:5
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function pixelsTryResize(fb: Framebuffer, who: string, width: i32, height: i32): Result<void, string> -> @nish.pixelsTryResize
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: +0:5
+  escaping: height who width
+  calls: nish.pixelsSizeProblem nish_alloc_struct
+  pointer fb: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -14:9 area: i64 (const)
+  callee -10:16 pixelsSizeProblem -> @nish.pixelsSizeProblem
+  local -8:9 count: i32 (const)
+  callee -4:16 pixelsSizeProblem -> @nish.pixelsSizeProblem
+  local -1:11 length: integer<0, 2147483647> (const)
 function tryFramebuffer(width: i32, height: i32): Result<Framebuffer, string> -> @nish.tryFramebuffer [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
-  sharedWrite: via nish.Framebuffer.tryResize
+  sharedWrite: via nish.pixelsTryResize
   escaping: height width
-  calls: nish.Framebuffer.constructor nish.Framebuffer.tryResize nish.pixelsSizeProblem nish_alloc_struct
+  calls: nish.Framebuffer.constructor nish.pixelsTryResize nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 fb: Framebuffer (const)
   callee +0:27 new Framebuffer -> @nish.Framebuffer.constructor
   local +1:9 sized: Result<void, string> (const)
-  callee +1:39 Framebuffer.tryResize -> @nish.Framebuffer.tryResize
-  callee +3:16 pixelsSizeProblem -> @nish.pixelsSizeProblem
+  callee +1:39 pixelsTryResize -> @nish.pixelsTryResize
 function scaleFramebuffer(src: Framebuffer, divisor: i32, dst: Framebuffer): void -> @nish.scaleFramebuffer [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
