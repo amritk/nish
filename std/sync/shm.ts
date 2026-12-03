@@ -135,11 +135,15 @@ export const SHM_INVALID: i32 = 22
 export const SHM_TOO_MANY: i32 = 24
 
 /** Why a region could not be created, opened, unlinked or closed. */
-export class ShmError {
+export class ShmError implements Error {
+  /** The class's name, `ShmError`. */
+  readonly name: string = "ShmError"
+  /** What it means, such as `File exists`. */
+  readonly message: string
+  /** Always null: the errno is where the failure starts. */
+  readonly cause: Error | null = null
   /** The errno, positive: `SHM_NOT_FOUND`, `SHM_EXISTS` and the rest. */
   code: i32
-  /** What it means, such as `File exists`. */
-  message: string
 
   /**
    * The error for one errno, with its text: `strerror`'s, except that 95

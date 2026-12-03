@@ -345,11 +345,12 @@ const bcryptSettingOf = (salt: u8[], cost: i32): u8[] => {
  * `BF_crypt`'s parse of a hash or setting: `$2a$`, `$2b$` or `$2y$`, two cost
  * digits from 04 to 31, `$` and 22 salt characters. The prefix it answers has
  * the last salt character canonical, its low four bits cleared, as the
- * reference writes it.
+ * reference writes it. Its `Err` starts with `who`: `bcrypt: `, or
+ * `bcrypt: lane k: ` for a batch's lane k.
  */
-const bcryptParse = (text: string): Result<BcryptParsed, string> => {
+const bcryptParse = (text: string, who: string): Result<BcryptParsed, string> => {
   if (toI32(text.length) < BCRYPT_SETTING_LENGTH) {
-    return Err("bcrypt: hash too short")
+    return Err(`${who}hash too short`)
   }
   const minor: i32 = toI32(text.charCodeAt(2))
   if (
@@ -358,20 +359,20 @@ const bcryptParse = (text: string): Result<BcryptParsed, string> => {
     toI32(text.charCodeAt(3)) !== 36 ||
     (minor !== 97 && minor !== 98 && minor !== 121)
   ) {
-    return Err("bcrypt: not a $2a$, $2b$ or $2y$ hash")
+    return Err(`${who}not a $2a$, $2b$ or $2y$ hash`)
   }
   const d1: i32 = toI32(text.charCodeAt(4)) - 48
   const d2: i32 = toI32(text.charCodeAt(5)) - 48
   if (d1 < 0 || d1 > 9 || d2 < 0 || d2 > 9 || toI32(text.charCodeAt(6)) !== 36) {
-    return Err("bcrypt: the cost is not two digits")
+    return Err(`${who}the cost is not two digits`)
   }
   const cost: i32 = d1 * 10 + d2
   if (cost < BCRYPT_MIN_COST || cost > BCRYPT_MAX_COST) {
-    return Err("bcrypt: the cost is outside 04 to 31")
+    return Err(`${who}the cost is outside 04 to 31`)
   }
   const salt: u32[] | null = bcryptDecodeSalt(text, 7)
   if (salt === null) {
-    return Err("bcrypt: the salt is not bcrypt base64")
+    return Err(`${who}the salt is not bcrypt base64`)
   }
   const prefix: u8[] = new Array<u8>(29)
   for (let i: i32 = 0; i < toI32(prefix.length) - 1 && i < toI32(text.length); i++) {
@@ -909,7 +910,7 @@ export const bcryptHash = (password: Secret<u8[]>, salt: u8[], cost: i32): Resul
  *   or an `Err` for a malformed hash.
  */
 export const bcryptVerify = (password: Secret<u8[]>, hash: string): Result<boolean, string> => {
-  const parsed: Result<BcryptParsed, string> = bcryptParseHash(hash)
+  const parsed: Result<BcryptParsed, string> = bcryptParseHash(hash, "bcrypt: ")
   if (parsed.isErr()) {
     return Err(parsed.error)
   }
@@ -924,13 +925,14 @@ const bcryptVerifyOne = (password: Secret<u8[]>, parsed: BcryptParsed, hash: str
 
 /**
  * `hash` parsed for verifying: 60 characters, its setting well-formed and its
- * digest in bcrypt's base64, or an `Err` naming what is not.
+ * digest in bcrypt's base64, or an `Err` naming what is not, starting with
+ * `who` as `bcryptParse`'s does.
  */
-const bcryptParseHash = (hash: string): Result<BcryptParsed, string> => {
+const bcryptParseHash = (hash: string, who: string): Result<BcryptParsed, string> => {
   if (hash.length !== 60) {
-    return Err("bcrypt: a hash is 60 characters")
+    return Err(`${who}a hash is 60 characters`)
   }
-  const parsed: Result<BcryptParsed, string> = bcryptParse(hash)
+  const parsed: Result<BcryptParsed, string> = bcryptParse(hash, who)
   if (parsed.isErr()) {
     return Err(parsed.error)
   }
@@ -941,7 +943,7 @@ const bcryptParseHash = (hash: string): Result<BcryptParsed, string> => {
     }
   }
   if (alphabet < 0) {
-    return Err("bcrypt: the digest is not bcrypt base64")
+    return Err(`${who}the digest is not bcrypt base64`)
   }
   return parsed
 }
@@ -2084,10 +2086,9 @@ export const bcryptVerifyN = (
   const lanes: BcryptParsed[] = []
   for (let k: i32 = 0; k < BCRYPT_BATCH_LANES && k < toI32(hashes.length); k++) {
     if ((mask & (1 << k)) !== 0) {
-      const parsed: Result<BcryptParsed, string> = bcryptParseHash(hashes[k])
+      const parsed: Result<BcryptParsed, string> = bcryptParseHash(hashes[k], `bcrypt: lane ${k}: `)
       if (parsed.isErr()) {
-        const why: string = parsed.error.startsWith("bcrypt: ") ? parsed.error.substring(8) : parsed.error
-        return Err(`bcrypt: lane ${k}: ${why}`)
+        return Err(parsed.error)
       }
       lanes.push(parsed.value)
     } else {

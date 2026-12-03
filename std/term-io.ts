@@ -924,8 +924,11 @@ export const openTerminal = (options: TerminalOptions): Result<Terminal, string>
   if (refused !== "") {
     return Err(refused)
   }
-  if (setRawMode(true) !== 0) {
-    return Err("the terminal refused raw mode")
+  // The runtime's answer is a negative errno, such as -25 when stdin is not a
+  // terminal; the message keeps it, since it is all the runtime said.
+  const raw: i32 = setRawMode(true)
+  if (raw !== 0) {
+    return Err(`the terminal refused raw mode (error ${raw})`)
   }
   const env: TermEnv = termIoEnv(options.graphics)
   const size: i32[] = terminalSize()

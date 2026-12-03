@@ -227,13 +227,17 @@ export const sqliteVersion = (): string => {
 }
 
 /** A failure, with SQLite's message for it. Built only when asked for, by `error(code)`. */
-export class SqliteError {
+export class SqliteError implements Error {
+  /** The class's name, `SqliteError`. */
+  readonly name: string = "SqliteError"
+  /** SQLite's message, such as `UNIQUE constraint failed: t.id`. */
+  message: string
+  /** Always null: SQLite's code is where the failure starts. */
+  readonly cause: Error | null = null
   /** The primary result code, such as `SQLITE_CONSTRAINT`. */
   code: i32
   /** The extended code, such as `SQLITE_CONSTRAINT_UNIQUE` (2067). */
   extendedCode: i32
-  /** SQLite's message, such as `UNIQUE constraint failed: t.id`. */
-  message: string
 
   /**
    * Builds the error from an extended code, keeping its low byte as `code`.
@@ -243,9 +247,9 @@ export class SqliteError {
    * @param message The text to report, usually SQLite's message for the code.
    */
   constructor(extendedCode: i32, message: string) {
+    this.message = message
     this.code = extendedCode & 0xff
     this.extendedCode = extendedCode
-    this.message = message
   }
 }
 
