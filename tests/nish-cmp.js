@@ -16859,6 +16859,18 @@ const DECLARED = [
   ...entropyResult(),
   ...temporalGlobal(),
   {
+    program: "tests/cases/cg_sec_element_store_moves.ts",
+    file: "cg_sec_element_store_moves.ll",
+    changelog: "store into an inline element where the right side left it",
+    why: "a store into a field of an inline array element takes the element's address again after a right side that may resize the array, and skips the store when the element left it, so retake.store and retake.done blocks join each such store (CG-14)",
+  },
+  {
+    program: "tests/link/reject_element_store_moves/main.ts",
+    file: "exit",
+    changelog: "store into an inline element where the right side left it",
+    why: "a field store whose right side visibly pushes to, pops or splices the receiver's array is refused with NL2848, which the reference compiled (CG-14)",
+  },
+  {
     program: "tests/cases/net_window_guarded_len.ts",
     file: "exit",
     changelog: "prove a net-call window whose length is a guarded local",
