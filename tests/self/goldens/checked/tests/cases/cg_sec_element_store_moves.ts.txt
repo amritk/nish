@@ -60,7 +60,7 @@ function Bag.popped(this: Bag): i32 -> @Bag.popped [method]
   stackSites=0 stackLocals=0
   callee +0:23 Bag.refill -> @Bag.refill
   local +1:11 refilled: i32 (const)
-  callee +2:24 Bag.grow -> @Bag.grow
+  callee +2:23 Bag.grow -> @Bag.grow
 function Bag.drained(this: Bag): i32 -> @Bag.drained [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

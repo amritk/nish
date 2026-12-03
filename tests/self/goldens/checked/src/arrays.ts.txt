@@ -994,21 +994,22 @@ function RefWalk.visit(this: RefWalk, node: Node): void -> @RefWalk.visit [metho
 function RefWalk.checkOperandOrder(this: RefWalk, node: Node): void -> @RefWalk.checkOperandOrder [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.report
-  calls: RefWalk.report elementSource mutationOf nish_panic_index nish_str_concat nish_str_eq orderedOperands referenceRoot
+  calls: RefWalk.report elementSource mutationOf nish_str_concat nish_str_eq orderedOperands referenceRoot
   pointer this: size=88 writesThrough=true captured=false passedTo=RefWalk.report#0
   pointer node: size=40 writesThrough=false captured=false passedTo=orderedOperands#0
   stackSites=0 stackLocals=0
   local +0:11 operands: Node[] (const)
   callee +0:22 orderedOperands -> @orderedOperands
   local +1:9 i: i32 (let)
-  local +3:13 source: Node | null (const)
-  callee +3:22 elementSource -> @elementSource
-  local +5:15 root: string (const)
-  callee +5:22 referenceRoot -> @referenceRoot
-  local +6:13 j: i32 (let)
-  local +8:17 what: string (const)
-  callee +8:24 mutationOf -> @mutationOf
-  callee +10:13 RefWalk.report -> @RefWalk.report
+  local +3:13 operand: Node (const)
+  local +4:13 source: Node | null (const)
+  callee +4:22 elementSource -> @elementSource
+  local +6:15 root: string (const)
+  callee +6:22 referenceRoot -> @referenceRoot
+  local +7:13 j: i32 (let)
+  local +9:17 what: string (const)
+  callee +9:24 mutationOf -> @mutationOf
+  callee +11:13 RefWalk.report -> @RefWalk.report
 function RefWalk.checkFieldStore(this: RefWalk, node: Node): void -> @RefWalk.checkFieldStore [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RefWalk.report

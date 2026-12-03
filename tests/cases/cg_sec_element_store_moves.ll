@@ -395,75 +395,67 @@ bounds.ok:
   %29 = load i8*, i8** %28, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %30 = bitcast i8* %29 to %struct.P*
   %31 = getelementptr inbounds %struct.P, %struct.P* %30, i64 %27
-  %32 = getelementptr inbounds %struct.P, %struct.P* %31, i32 0, i32 1
-  %33 = load i32, i32* %32, align 4
-  %34 = call i32 @Bag.grow(%struct.Bag* %this)
-  %35 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %33, i32 %34)
+  %32 = call i32 @Bag.grow(%struct.Bag* %this)
+  br label %retake.done.1
+
+retake.dropped.1:
+  %33 = getelementptr inbounds %struct.P, %struct.P* %31, i32 0, i32 1
+  store i32 %32, i32* %33, align 4
+  br label %retake.done.1
+
+retake.done.1:
+  %34 = load i32, i32* %refilled.addr, align 4
+  %35 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %34, i32 10000)
   %36 = extractvalue { i32, i1 } %35, 0
   %37 = extractvalue { i32, i1 } %35, 1
   br i1 %37, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  br label %retake.done.1
-
-retake.dropped.1:
-  %38 = getelementptr inbounds %struct.P, %struct.P* %31, i32 0, i32 1
-  store i32 %36, i32* %38, align 4
-  br label %retake.done.1
-
-retake.done.1:
-  %39 = load i32, i32* %refilled.addr, align 4
-  %40 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %39, i32 10000)
-  %41 = extractvalue { i32, i1 } %40, 0
-  %42 = extractvalue { i32, i1 } %40, 1
-  br i1 %42, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  %43 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %44 = load %struct.nish_array*, %struct.nish_array** %43, align 8, !tbaa !15
-  %45 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %44, i64 0, i32 0
-  %46 = load i64, i64* %45, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %47 = icmp ult i64 0, %46
-  br i1 %47, label %bounds.ok.1, label %bounds.fail.1
+  %38 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
+  %39 = load %struct.nish_array*, %struct.nish_array** %38, align 8, !tbaa !15
+  %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %39, i64 0, i32 0
+  %41 = load i64, i64* %40, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %42 = icmp ult i64 0, %41
+  br i1 %42, label %bounds.ok.1, label %bounds.fail.1
 
 bounds.fail.1:
-  call void @nish_panic_index(i64 0, i64 %46)
+  call void @nish_panic_index(i64 0, i64 %41)
   unreachable
 
 bounds.ok.1:
-  %48 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %44, i64 0, i32 2
-  %49 = load i8*, i8** %48, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %50 = bitcast i8* %49 to %struct.P*
-  %51 = getelementptr inbounds %struct.P, %struct.P* %50, i64 0
-  %52 = getelementptr inbounds %struct.P, %struct.P* %51, i32 0, i32 1
-  %53 = load i32, i32* %52, align 4
-  %54 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %53, i32 10)
-  %55 = extractvalue { i32, i1 } %54, 0
-  %56 = extractvalue { i32, i1 } %54, 1
-  br i1 %56, label %ovf.fail, label %ovf.ok.2
+  %43 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %39, i64 0, i32 2
+  %44 = load i8*, i8** %43, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %45 = bitcast i8* %44 to %struct.P*
+  %46 = getelementptr inbounds %struct.P, %struct.P* %45, i64 0
+  %47 = getelementptr inbounds %struct.P, %struct.P* %46, i32 0, i32 1
+  %48 = load i32, i32* %47, align 4
+  %49 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %48, i32 10)
+  %50 = extractvalue { i32, i1 } %49, 0
+  %51 = extractvalue { i32, i1 } %49, 1
+  br i1 %51, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  %52 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %36, i32 %50)
+  %53 = extractvalue { i32, i1 } %52, 0
+  %54 = extractvalue { i32, i1 } %52, 1
+  br i1 %54, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  %57 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %41, i32 %55)
-  %58 = extractvalue { i32, i1 } %57, 0
-  %59 = extractvalue { i32, i1 } %57, 1
-  br i1 %59, label %ovf.fail, label %ovf.ok.3
+  %55 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
+  %56 = load %struct.nish_array*, %struct.nish_array** %55, align 8, !tbaa !15
+  %57 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %56, i64 0, i32 0
+  %58 = load i64, i64* %57, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %59 = trunc i64 %58 to i32
+  %60 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %53, i32 %59)
+  %61 = extractvalue { i32, i1 } %60, 0
+  %62 = extractvalue { i32, i1 } %60, 1
+  br i1 %62, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
-  %60 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %61 = load %struct.nish_array*, %struct.nish_array** %60, align 8, !tbaa !15
-  %62 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %61, i64 0, i32 0
-  %63 = load i64, i64* %62, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %64 = trunc i64 %63 to i32
-  %65 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %58, i32 %64)
-  %66 = extractvalue { i32, i1 } %65, 0
-  %67 = extractvalue { i32, i1 } %65, 1
-  br i1 %67, label %ovf.fail, label %ovf.ok.4
-
-ovf.ok.4:
-  ret i32 %66
+  ret i32 %61
 
 ovf.fail:
-  %ovf.op = phi i32 [ 0, %bounds.ok ], [ 2, %retake.done.1 ], [ 2, %bounds.ok.1 ], [ 0, %ovf.ok.2 ], [ 0, %ovf.ok.3 ]
+  %ovf.op = phi i32 [ 2, %retake.done.1 ], [ 2, %bounds.ok.1 ], [ 0, %ovf.ok.1 ], [ 0, %ovf.ok.2 ]
   call void @nish_panic_overflow(i32 %ovf.op)
   unreachable
 }

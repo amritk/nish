@@ -103,13 +103,13 @@ struct ArrayUse (class) size=32 align=8
   field len: boolean index=3 offset=24
   field data: boolean index=4 offset=25
   constructor -> @ArrayUse.constructor
-struct StoreReceiver (class) size=48 align=8 exported
+struct StoreReceiver (class) size=40 align=8 exported
   field address: string index=0 offset=0
   field base: ArrayBase | null index=1 offset=8
-  field elem: i32 index=2 offset=16
-  field idx: string index=3 offset=24
-  field dropped: boolean index=4 offset=32
-  field done: IRBlock | null index=5 offset=40
+  field idx: string index=2 offset=16
+  field done: IRBlock | null index=3 offset=24
+  field elem: i32 index=4 offset=32
+  field dropped: boolean index=5 offset=36
   constructor -> @StoreReceiver.constructor
 struct AppendRange (class) size=56 align=8
   field name: string index=0 offset=0
@@ -1330,11 +1330,11 @@ function emitCArrayAssignment(emitter: Emitter, expr: Node, elem: i32, slot: str
 function StoreReceiver.constructor(this: StoreReceiver, address: string, base: ArrayBase | null, elem: i32, idx: string, dropped: boolean): void -> @StoreReceiver.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: address base dropped elem idx
-  pointer this: size=48 writesThrough=true captured=false
+  pointer this: size=40 writesThrough=true captured=false
   pointer base: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function emitStoreReceiver(emitter: Emitter, receiver: Node, rhs: Node): StoreReceiver -> @emitStoreReceiver [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=48
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via Emitter.typeOf
   calls: Emitter.declareType Emitter.emitExpression Emitter.typeOf StoreReceiver.constructor cArrayField emitArrayBase emitBoundsCheck emitIndex inlineStruct loadElement mayResize nish_alloc_struct nish_panic_index nish_str_eq unwrapParens
   pointer emitter: size=432 writesThrough=true captured=false passedTo=inlineStruct#0 Emitter.typeOf#0 mayResize#0 Emitter.typeOf#0 Emitter.declareType#0 emitArrayBase#0 emitIndex#0 emitBoundsCheck#0 loadElement#0 inlineStruct#0 Emitter.typeOf#0 mayResize#0 Emitter.emitExpression#0
@@ -1370,7 +1370,7 @@ function retakeReceiver(emitter: Emitter, receiver: StoreReceiver): string -> @r
   sharedWrite: +0:5
   calls: IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock baseLength elementPointer nish_str_concat
   pointer emitter: size=432 writesThrough=false captured=false passedTo=baseLength#0 elementPointer#0
-  pointer receiver: size=48 writesThrough=true captured=false
+  pointer receiver: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -9:9 fn: IRFunction (const)
   local -4:11 unreached: IRBlock (const)
@@ -1395,7 +1395,7 @@ function finishReceiver(emitter: Emitter, receiver: StoreReceiver): void -> @fin
   sharedWrite: via IRFunction.emit
   calls: IRFunction.emit IRFunction.placeBlock nish_str_concat
   pointer emitter: size=432 writesThrough=false captured=false
-  pointer receiver: size=48 writesThrough=false captured=false
+  pointer receiver: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 done: IRBlock | null (const)
   callee +4:3 IRFunction.emit -> @IRFunction.emit
