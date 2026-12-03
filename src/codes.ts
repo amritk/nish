@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1025
+export const RULE_COUNT: i32 = 1026
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -613,6 +613,8 @@ const diagnosticRules = (): string[] => [
   "NL2345",
   "`): an awaited call's frame is nested in its caller's, so recursion through `await` has no size — write it as a loop",
   "NL2648",
+  "`, and may move that element or put another in its slot before the store; compute the right side into a local first",
+  "NL2848",
   "Type aliases cannot be exported: an alias names a type inside one module (declare it in every module that needs it)",
   "NL2276",
   "with no type annotation, in a class that is not generic: it holds the class's typed JSON options and is not a field",

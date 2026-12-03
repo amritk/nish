@@ -32028,6 +32028,13 @@ if (dealtHere("releaseChecks")) {
         "`pop` is `T` here and `T | undefined` in lib.es5 (see runtime/nish.d.ts)",
       ],
       [
+        "cg_sec_element_store_moves.ts",
+        // The same `pop` divergence: CG-14 stores into a field of the popped
+        // element while the right side pushes, which is the store that must be
+        // dropped, so the case writes `ps.pop().x = ...`, TS2532 in lib.es5.
+        "`pop` is `T` here and `T | undefined` in lib.es5 (see runtime/nish.d.ts)",
+      ],
+      [
         "arr_typed_push_pop.ts",
         // WP33 R2: the case pins that a `Float64Array` flowing into an `f64[]`
         // binding may be pushed there, which is exactly the assignment lib.es5
