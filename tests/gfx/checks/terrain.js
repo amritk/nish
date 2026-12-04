@@ -52,6 +52,14 @@ const RUN = [
 // averages 20 by 20 pixels, so one device's rounding moves it by less.
 const TOLERANCE = 3
 
+// The pixel-art frame's tolerance. The chain snaps each pixel to a palette
+// and a dither, so a scene colour within 3 lands on another ink on another
+// rasteriser: at --time 40 the recorded grid (lavapipe on LLVM 20.1.2) was
+// 10 a channel from llvmpipe on LLVM 21.1.8 and from Metal in CI, which were
+// 9 apart. The --style none frame misses the pixel grid by more than 12 in
+// 125 of its 144 cells, and a check below holds that it misses.
+const PIXEL_TOLERANCE = 12
+
 // The hash checks' map and frame: a 256-texel map makes fast.
 const HASH_RUN = ["--side", "256", "--size", "320x180", "--frames", "1", "--time", TIME]
 
@@ -371,7 +379,7 @@ export default (harness) => {
   const firstBench = benchOf(first)
   const pixelDiffers =
     first.status === 0 && firstBench?.style === "pixel" && firstBench?.scale === 1
-      ? matchGrid("terrain-pixel", gridOfRun(first), TOLERANCE)
+      ? matchGrid("terrain-pixel", gridOfRun(first), PIXEL_TOLERANCE)
       : "not run"
   check(
     `gfx: examples/gfx/demos/terrain.ts at 320x180, --scale 1 and --time ${TIME} reads back as tests/gfx/grids/terrain-pixel.txt, its --bench line naming style pixel`,
@@ -393,6 +401,14 @@ export default (harness) => {
     `gfx: examples/gfx/demos/terrain.ts --style none presents the frame bench/gfx-terrain/main.ts draws, its grid within ${TOLERANCE} of the bench's in every channel`,
     sameDiffers === null,
     `${sameDiffers}\n${shown(plain)}`
+  )
+  const pixelWant = readGrid("terrain-pixel")
+  check(
+    `gfx: examples/gfx/demos/terrain.ts --style none misses tests/gfx/grids/terrain-pixel.txt within its ${PIXEL_TOLERANCE}, so that tolerance still sees the style chain`,
+    plainGrid !== null &&
+      pixelWant !== null &&
+      gridDifference(pixelWant, plainGrid, PIXEL_TOLERANCE) !== null,
+    shown(plain)
   )
 
   // The automatic scale, by --frame-ms, and its mutants.

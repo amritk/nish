@@ -754,8 +754,11 @@ its slope light's gain changed prints another hash than
 bench/gfx-terrain/main.ts, for a 256-texel map at 320x180" is its mutation;
 with no C compiler they skip. With a GPU, "gfx: examples/gfx/demos/terrain.ts
 at 320x180, --scale 1 and --time 40 reads back as
-tests/gfx/grids/terrain-pixel.txt, its --bench line naming style pixel",
-its `--style none` twin against `terrain-none.txt`, and "gfx:
+tests/gfx/grids/terrain-pixel.txt, its --bench line naming style pixel"
+(within 12 a channel, the spread the palette snap showed across lavapipe
+and Metal; "gfx: examples/gfx/demos/terrain.ts --style none misses
+tests/gfx/grids/terrain-pixel.txt within its 12, so that tolerance still sees
+the style chain" holds that margin), its `--style none` twin against `terrain-none.txt`, and "gfx:
 examples/gfx/demos/terrain.ts --style none presents the frame
 bench/gfx-terrain/main.ts draws, its grid within 3 of the bench's in every
 channel" pin what it presents. "gfx: examples/gfx/demos/terrain.ts

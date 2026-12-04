@@ -1227,7 +1227,13 @@ of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
       must print another hash.
   - **On the GPU:**
     - the demo's frame against `terrain-pixel.txt` and, under `--style
-      none`, against `terrain-none.txt` and the bench's grid;
+      none`, against `terrain-none.txt` and the bench's grid. The pixel
+      frame is held within 12 a channel, not 3: the palette snap turns a
+      scene colour within 3 into another ink on another rasteriser, and
+      the grid recorded on lavapipe (LLVM 20.1.2) read 10 from llvmpipe
+      (LLVM 21.1.8) and from Metal in CI, which read 9 apart. The `--style
+      none` frame misses it by more than 12 in 125 of 144 cells, which a
+      check holds;
     - malformed `--scale`, `--frame-ms` and `--frame-stall` values, each of
       which must exit 2;
     - the automatic scale over 120 frames at 64x36: 16 ms holds it at
