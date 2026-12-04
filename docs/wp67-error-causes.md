@@ -63,7 +63,8 @@ to convert.
 6. **A class tag** (§6) recovers a link's class once it is widened to
    `Error`, for `findCause`, `hasCode` and the renderers. It is an identity
    check, not dispatch, so nothing waits on WP60 (D5).
-7. **`expect` prints the chain** (§8), with no allocation.
+7. **`expect` prints the chain** (§8); the printing allocates nothing (a computed
+   message is built before the call, ERRR-5).
 8. **The guard** (§9): a `return Err(x)` in a branch narrowed to an error arm
    that does not keep the original is a compile error (D2).
 
@@ -656,8 +657,8 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   **Deviations.** Under `--target wasm32` with a host, the plan's "each
   piece a `nish_write`" does not hold: `nish_host_panic` throws on its first
   call, so `runtime/runtime-wasm.c` gathers the pieces into one static
-  4096-byte buffer, cut at its end, and sends one `NISH_PANIC_MESSAGE`; it
-  its printing still allocates nothing (a computed message is built before
+  4096-byte buffer, cut at its end, and sends one `NISH_PANIC_MESSAGE`; its
+  printing still allocates nothing (a computed message is built before
   the call, ERRR-5). A wasm32 build without a host traps, as its
   `nish_panic` does. `--emit-ts` is unchanged: `Result.expect` in
   `runtime/core/result.mjs` still calls `panic(message)` and prints the

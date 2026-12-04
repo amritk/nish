@@ -514,7 +514,7 @@ caused by: IoError: No such file or directory
 
 A `Failure` prints as `CODE: message (location)`, any other error class as
 `name: message`, and a `string` or string-enum error as its text. Control
-bytes print as `\xHH`, and a chain that loops or runs past 64 links ends with
+bytes in the error and its causes print as `\xHH`, and a chain that loops or runs past 64 links ends with
 `(cause chain truncated)`. The printing allocates nothing, so a literal
 message still reaches stderr when memory has run out; a message built with a
 template or `+` is built first, and that does allocate. An error that is
