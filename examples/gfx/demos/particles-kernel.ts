@@ -2,8 +2,8 @@
 // draws the particles, the layout of the 16 floats each dispatch and draw
 // reads, and the attractors' orbits the CPU writes into them. The demo,
 // examples/gfx/demos/particles.ts, runs it every frame, and
-// tests/gfx/nish/particles-step.ts runs the same kernels on 1,024 particles
-// and compares them with tests/gfx/nish/particles-reference.ts, the same
+// tests/gfx/particles-step.ts runs the same kernels on 1,024 particles
+// and compares them with tests/gfx/particles-reference.ts, the same
 // step written in Nish.
 //
 // A particle is 32 bytes, two vec4<f32>: pos (x, y, layer, 1) and vel
@@ -12,6 +12,13 @@
 // held, a fourth at the pointer. Every lattice value comes from an integer
 // hash, so the GPU and the reference agree on it exactly; the noise repeats
 // every 256 cells, so the drift wraps at 256 with no seam.
+//
+// The attractor mode maps every particle through a Clifford map each frame,
+//   x' = sin(a y) + c cos(a x),  y' = sin(b x) + d cos(b y),
+// in units scaled by S so the attractor fills the unit square. The parameters
+// morph through ATTRACT_PRESETS presets, and 1 particle in 128, picked by a
+// hash of its index and the frame, respawns at random each frame, so an orbit
+// that collapses refills. vel holds the jump, which the draw colours by.
 
 // The invocations in one workgroup, as the kernels' @workgroup_size says.
 export const PARTICLE_GROUP: i32 = 256
@@ -36,6 +43,14 @@ export const FIELD_DRAG: f64 = 1.5
 export const FIELD_SOFT: f64 = 0.04
 export const FIELD_CONFINE: f64 = 3.0
 
+// The attractor mode's presets, the seconds each is held, and the share of the
+// hold at its end spent morphing to the next.
+export const ATTRACT_PRESETS: i32 = 5
+export const ATTRACT_HOLD: f64 = 10.0
+export const ATTRACT_MORPH: f64 = 0.3
+// The frame counter wraps here, well inside an f32's exact integers.
+export const ATTRACT_FRAMES: i32 = 1048576
+
 /**
  * The compute kernels' WGSL. Group 0 is binding 0, the particles (read_write), and
  * binding 8, the 16 floats of this dispatch:
@@ -44,7 +59,10 @@ export const FIELD_CONFINE: f64 = 3.0
  *   u[2] = (attractor 0 x, y, attractor 1 x, y)
  *   u[3] = (attractor 2 x, y, attractor pull, unused)
  * `seed` fills particles [0, count) from the seed alone; `step` moves them by
- * one dt.
+ * one dt. `attract` reads its own layout:
+ *   u[0] = (scale S, frame, count, unused)
+ *   u[1] = (a, b, c, d)
+ * and maps each particle once through the Clifford map.
  */
 export const particleComputeWgsl = (): string => `
 struct Particle { pos: vec4<f32>, vel: vec4<f32> }
@@ -161,6 +179,33 @@ fn step(@builtin(global_invocation_id) id: vec3<u32>) {
   pt.vel = vec4<f32>(nv, 0.0, 0.0);
   particles[i] = pt;
 }
+
+@compute @workgroup_size(${PARTICLE_GROUP})
+fn attract(@builtin(global_invocation_id) id: vec3<u32>) {
+  let i = id.x;
+  if (i >= u32(u[0].z)) {
+    return;
+  }
+  var pt = particles[i];
+  let h = hash(i ^ hash(u32(u[0].y)));
+  if ((h & 127u) == 0u) {
+    let a = hash(h);
+    let b = hash(a);
+    pt.pos = vec4<f32>(unit(a) * 1.8 - 0.9, unit(b) * 1.8 - 0.9, pt.pos.z, 1.0);
+    pt.vel = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+    particles[i] = pt;
+    return;
+  }
+  let s = u[0].x;
+  let k = u[1];
+  let x = pt.pos.x * s;
+  let y = pt.pos.y * s;
+  let nx = (sin(k.x * y) + k.z * cos(k.x * x)) / s;
+  let ny = (sin(k.y * x) + k.w * cos(k.y * y)) / s;
+  pt.vel = vec4<f32>(nx - pt.pos.x, ny - pt.pos.y, 0.0, 0.0);
+  pt.pos = vec4<f32>(nx, ny, pt.pos.z, 1.0);
+  particles[i] = pt;
+}
 `
 
 /**
@@ -227,4 +272,130 @@ export const seedUniforms = (u: f32[], at: i32, count: i32, seed: i32): void => 
   }
   u[at + 2] = toF32(toF64(count))
   u[at + 6] = toF32(toF64(seed))
+}
+
+/**
+ * The Clifford map's parameter `j` (0 a, 1 b, 2 c, 3 d) of preset `p`, each
+ * chosen for an attractor that fills its square with no fixed point.
+ * @param p The preset, 0 to ATTRACT_PRESETS - 1.
+ * @param j The parameter, 0 to 3.
+ * @returns The parameter, or 0 for a preset out of range.
+ */
+export const attractPreset = (p: i32, j: i32): f64 => {
+  if (p < 0 || p >= ATTRACT_PRESETS) {
+    const none: f64 = 0.0
+    return none
+  }
+  const k = p * 4 + (j & 3)
+  let v: f64 = 0.0
+  switch (k) {
+    case 0:
+      v = -1.4
+      break
+    case 1:
+      v = 1.6
+      break
+    case 2:
+      v = 1.0
+      break
+    case 3:
+      v = 0.7
+      break
+    case 4:
+      v = 1.7
+      break
+    case 5:
+      v = 1.7
+      break
+    case 6:
+      v = 0.06
+      break
+    case 7:
+      v = 1.2
+      break
+    case 8:
+      v = 1.5
+      break
+    case 9:
+      v = -1.8
+      break
+    case 10:
+      v = 1.6
+      break
+    case 11:
+      v = 0.9
+      break
+    case 12:
+      v = -1.7
+      break
+    case 13:
+      v = 1.8
+      break
+    case 14:
+      v = -1.9
+      break
+    case 15:
+      v = -0.4
+      break
+    case 16:
+      v = -1.8
+      break
+    case 17:
+      v = -2.0
+      break
+    case 18:
+      v = -0.5
+      break
+    default:
+      v = -0.9
+  }
+  return v
+}
+
+/**
+ * The 16 floats of an attract dispatch, written into `u` at `at`: the
+ * presets morphed at `time` with a smoothstep over the last ATTRACT_MORPH of
+ * each hold, the scale that fits them in the unit square, and the frame the
+ * respawns are hashed from.
+ * @param u The floats to write into.
+ * @param at The first of the 16 floats to write.
+ * @param time The seconds since the mode started.
+ * @param count The particles to map.
+ * @param frame The frame, wrapped to ATTRACT_FRAMES here.
+ */
+export const attractUniforms = (u: f32[], at: i32, time: f64, count: i32, frame: i32): void => {
+  if (at < 0 || at > u.length - 16) {
+    return
+  }
+  const cycle = ATTRACT_HOLD * toF64(ATTRACT_PRESETS)
+  const t = time - Math.floor(time / cycle) * cycle
+  const held = Math.floor(t / ATTRACT_HOLD)
+  const p = toI32(held)
+  if (p < 0 || p >= ATTRACT_PRESETS) {
+    return
+  }
+  const n = p === ATTRACT_PRESETS - 1 ? 0 : p + 1
+  const into = t / ATTRACT_HOLD - held
+  const start: f64 = 1.0 - ATTRACT_MORPH
+  const none: f64 = 0.0
+  const three: f64 = 3.0
+  const raw = into <= start ? none : (into - start) / ATTRACT_MORPH
+  const m = raw * raw * (three - raw * 2.0)
+  const a = attractPreset(p, 0) + (attractPreset(n, 0) - attractPreset(p, 0)) * m
+  const b = attractPreset(p, 1) + (attractPreset(n, 1) - attractPreset(p, 1)) * m
+  const c = attractPreset(p, 2) + (attractPreset(n, 2) - attractPreset(p, 2)) * m
+  const d = attractPreset(p, 3) + (attractPreset(n, 3) - attractPreset(p, 3)) * m
+  const fit: f64 = 1.15
+  const unitF: f64 = 1.0
+  const scale = Math.max(Math.abs(c) + unitF, Math.abs(d) + unitF) * fit
+  for (let k = at; k < at + 16 && k < u.length; k++) {
+    u[k] = 0
+  }
+  u[at] = toF32(scale)
+  u[at + 1] = toF32(toF64(frame & (ATTRACT_FRAMES - 1)))
+  u[at + 2] = toF32(toF64(count))
+  u[at + 4] = toF32(a)
+  u[at + 5] = toF32(b)
+  u[at + 6] = toF32(c)
+  u[at + 7] = toF32(d)
 }

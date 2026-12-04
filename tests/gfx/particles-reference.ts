@@ -1,6 +1,6 @@
 // The particles demo's seed and step (WP89 S15) written in Nish, operation for
 // operation as examples/gfx/demos/particles-kernel.ts's WGSL does them, in
-// f32: the reference tests/gfx/nish/particles-step.ts compares the GPU's
+// f32: the reference tests/gfx/particles-step.ts compares the GPU's
 // particles with. The hash and the lattice are integers, so they agree
 // exactly; the floats differ only by the rounding a GPU may do differently
 // (a fused multiply-add, an inverseSqrt within its few ulps).
@@ -10,7 +10,7 @@ import {
   FIELD_FLOW,
   FIELD_FREQ,
   FIELD_SOFT,
-} from "../../../examples/gfx/demos/particles-kernel"
+} from "../../examples/gfx/demos/particles-kernel"
 
 /** The WGSL's `hash`: xor-shifts and two odd multiplies, wrapping as u32 does. */
 const hash = (x: u32): u32 => {
@@ -196,6 +196,66 @@ export const stepParticles = (ps: f32[], count: i32, u: f32[]): void => {
     ps[at + 1] = py + nvy * dt
     ps[at + 4] = nvx
     ps[at + 5] = nvy
+    ps[at + 6] = 0
+    ps[at + 7] = 0
+    at += 8
+  }
+}
+
+/** sin of an f32, rounded to an f32. */
+const sinF = (x: f32): f32 => toF32(Math.sin(toF64(x)))
+/** cos of an f32, rounded to an f32. */
+const cosF = (x: f32): f32 => toF32(Math.cos(toF64(x)))
+
+/**
+ * The WGSL's `attract`: particles [0, count) of `ps` mapped once through the
+ * Clifford map `u` holds, 1 in 128 respawned by the hash of its index and the
+ * frame. `u` is an attract dispatch's 16 floats.
+ * @param ps The particles, PARTICLE_FLOATS floats each.
+ * @param count The particles to map.
+ * @param u The dispatch's 16 floats.
+ */
+export const attractParticles = (ps: f32[], count: i32, u: f32[]): void => {
+  if (u.length < 16) {
+    return
+  }
+  const s = u[0]
+  const frame = hash(toU32(toI32(toF64(u[1]))))
+  const ka = u[4]
+  const kb = u[5]
+  const kc = u[6]
+  const kd = u[7]
+  const span: f32 = 1.8
+  const half: f32 = 0.9
+  const one: f32 = 1.0
+  let at = 0
+  for (let i = 0; i < count; i++) {
+    // PARTICLE_FLOATS, written out so the prover reads the bound.
+    if (at > ps.length - 8) {
+      return
+    }
+    const h = hash(toU32(i) ^ frame)
+    if ((h & 127) === 0) {
+      const a = hash(h)
+      const b = hash(a)
+      ps[at] = unit(a) * span - half
+      ps[at + 1] = unit(b) * span - half
+      ps[at + 3] = one
+      ps[at + 4] = 0
+      ps[at + 5] = 0
+    } else {
+      const px = ps[at]
+      const py = ps[at + 1]
+      const x = px * s
+      const y = py * s
+      const nx = (sinF(ka * y) + kc * cosF(ka * x)) / s
+      const ny = (sinF(kb * x) + kd * cosF(kb * y)) / s
+      ps[at] = nx
+      ps[at + 1] = ny
+      ps[at + 3] = one
+      ps[at + 4] = nx - px
+      ps[at + 5] = ny - py
+    }
     ps[at + 6] = 0
     ps[at + 7] = 0
     at += 8
