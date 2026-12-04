@@ -7017,6 +7017,61 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   (`tests/cases/reject_struct_field_empty_array`). A value of the wrong type
   is `` Field `code` of `IoError` expects a value of type i32, got f64 ``
   (`reject_struct_field_f64`).
+- An **optional class field with a default**, `unit?: string = "day"`,
+  may be left out of an object literal, which then stores the default; a
+  field set by name or copied by a spread keeps the value it was given
+  (`tests/cases/obj_lit_field_default`). It is how an options bag such as
+  Temporal's `{ largestUnit: "year" }` has a fixed layout and is still
+  written with only the options a caller sets. The field keeps its slot and
+  its type — the `?` adds no `undefined` — and `new` stores the same default
+  a literal does. The default is a literal of the field's type — a number
+  (a `-` before one included), a string, a template with no substitution,
+  `true`, `false` or `null` — so every literal that leaves the field out
+  stores the same constant; anything else, `[]`, `new Map()`, a call or a
+  name, is
+  `` Field `items` of class `Opts`: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores ``
+  (NL2849; `reject_class_optional_default_array`,
+  `reject_class_optional_default_call`,
+  `tests/link/class_optional_default_not_literal`), and a literal of another
+  type is refused as any field initializer's is
+  (`reject_class_optional_default_type`). A `?` field needs the default — a
+  bare `unit?: string`, and a `?` on an interface field, are still
+  `cannot be optional (every field has a fixed slot)` — and a field without
+  `?` is still missing when left out, initializer or not
+  (`reject_class_optional_default_required`, `reject_class_literal_default`).
+  This is where Nish and TypeScript part: `tsc --strict` reads the source's
+  field as `T | undefined` (TS18048 on `o.step * 2`), Nish as `T`.
+  `--emit-ts` keeps the `?`, so its output reads the field as `tsc` does,
+  and writes each literal with the defaults it left out after its last
+  entry, before any comma or comment that follows it, so a field Node reads
+  holds the default, not `undefined`. Source meant to check under
+  `tsc --strict` writes each such read `o.step!`, which tells `tsc` what
+  Nish already knows and emits nothing (the next rule); the older
+  spelling, `// @ts-expect-error` on the line before, is ignored by Nish
+  and still accepted (`obj_lit_field_default` in the emit-ts corpus, which
+  `tsc --strict` checks, holds each directive to a real error).
+- A **non-null assertion** `e!` is accepted only on a read Nish already
+  types as never null: in this release, a read of a class's optional field
+  with a default, `o.unit!`, through `.` with no `?.` anywhere in the
+  chain, with or without
+  parentheses around the read (`(o.unit)!`). The `!` changes nothing: the
+  value, its type and the IR are the read's without it
+  (`tests/cases/obj_lit_field_default_bang`, whose `tests/run.js` check
+  compiles the source with every `!` removed and compares the IR). It is
+  there for `tsc --strict`, which reads such a field as `T | undefined`, and
+  `--emit-ts` keeps it. Anywhere else the assertion would claim what the
+  checker cannot prove, so a `!` after a required field, a nullable field,
+  a local, any link of an optional chain (`o?.inner.unit!`), a module
+  constant's initialiser or a destructuring's right-hand side is
+  `` a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove ``
+  (NL2850; `reject_bang_required_field`, `reject_bang_nullable_field`,
+  `reject_bang_local`, `reject_bang_optional_chain`,
+  `reject_bang_chain_later_link`, `reject_bang_constant`,
+  `reject_bang_destructure`, `tests/link/bang_unproved`): narrow a nullable value with `=== null`
+  instead. A `!` after the expression is the assertion only on the same
+  line — on the next line it is the prefix `!` of a new statement — and an
+  asserted read cannot be assigned to (`o.unit! = "x"` is
+  `Only simple variables can be assigned`).
 - A **nullable context** gives an object literal the struct inside it:
   wherever one of the contexts above expects `E | null` — a declared local,
   a `return`, an arrow's concise body, a ternary arm whose other arm is
@@ -9974,7 +10029,7 @@ and `io_nish_import_global` and comparing the two bodies.
 `NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
 `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
-`unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
+`pollWaitBatchUs`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
 `recvFd`, `peerCredentials`, `netRingState` and the constants
 `NET_UNIX_UNLINK_STALE`, `NET_UNIX_STREAM`, `NET_UNIX_SEQPACKET`,
 `NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`. Each is a global too
@@ -10293,8 +10348,9 @@ that imports `nish/temporal`.
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
 
-- an options argument, `d.until(e, { largestUnit: "month" })`;
-- a property bag, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
+- an argument past the ones a method declares, `d.until(e, {}, 1)`, and an
+  options argument to `from`;
+- a property bag where a value is taken, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
   or `d.add({ days: 1 })`;
 - a string where Temporal would parse one, `d.add("P1D")` or
   `d.until("2024-03-01")`;
@@ -10303,9 +10359,16 @@ that imports `nish/temporal`.
 - `new Temporal.Instant(...)`, whose argument is a `bigint`;
 - `Temporal` used as a value, `const T = Temporal`.
 
-Each method takes Temporal's defaults: `until` and `since` answer in days for
-a date or a date-time, hours for a time and seconds for an instant, and `add`
-constrains a day past a month's end.
+**An options bag is an object literal.** `until`, `since`, `round`,
+`Duration`'s `total` and `with` take Temporal's options as `nish/temporal`'s
+options classes (`DifferenceOptions`, `RoundOptions`, `TotalOptions`,
+`AssignOptions`, and `PlainDateLike`, `PlainTimeLike` and
+`PlainDateTimeLike` for `with`'s fields), whose fields are optional with a
+default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "month" })`
+names only the options it changes. Left out, each method takes Temporal's
+defaults: `until` and `since` answer in days for a date or a date-time, hours
+for a time and seconds for an instant, and `add` and `with` constrain a day
+past a month's end. A unit, mode or increment Temporal refuses panics.
 
 **A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
 range, a string `from` cannot parse, a duration with mixed signs, the program
@@ -10315,8 +10378,9 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
-  `tests/differential/corpus/temporal_global.ts`; the negatives
-  `tests/link/temporal_global_options`,
+  `tests/differential/corpus/temporal_global.ts`,
+  `tests/link/temporal_global_until_options`; the negatives
+  `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
   `temporal_global_outside`, `temporal_global_new_instant`.
 
@@ -12811,7 +12875,7 @@ process's io_uring rings, not a descriptor, so a process holds connections
 past its `RLIMIT_NOFILE`. Its `peer` is written as zeros.
 
 - `netRead`, `netWrite`, `netWrite2`, `netClose`, `netLocalPort`,
-  `pollAdd`, `pollModify`, `pollRemove`, `pollWait` and `pollWaitBatch` take a slot handle as
+  `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch` and `pollWaitBatchUs` take a slot handle as
   they take a descriptor, with the same readiness contract: `-11` until
   `pollWait` reports it, then progress. A slot is in one loop at a time: a
   `pollAdd` to a second loop answers `-17` until the first loop removes it
@@ -13087,6 +13151,7 @@ by `tcpAccept` on a datagram socket instead, above.
 | `pollRemove` | `i32, i32` | `i32` | write |
 | `pollWait` | `i32, i32[], i32` | `i32` | write |
 | `pollWaitBatch` | `i32, i32[], i32, i32, i32` | `i32` | write |
+| `pollWaitBatchUs` | `i32, i32[], i32, i32, i32` | `i32` | write |
 
 **`pollCreate(): i32`** answers a loop: a descriptor, close-on-exec, that
 watches others.
@@ -13141,27 +13206,56 @@ batches. It writes and answers as `pollWait` does.
   next. A loop whose only descriptor is `signalFd()` hears the signal as
   soon as it arrives (below); where it does not (another descriptor in the
   loop, or a `signalFd()` already closed), the signal too waits up to `maxWaitMs`.
-- The second wait checks `minEvents` once per slice of `maxWaitMs / 8`,
-  rounded up, so a batch may end **up to one slice after** `minEvents`
-  became ready, and within about a millisecond of `maxWaitMs`.
+- The second wait sleeps in the ring itself and wakes **as soon as the
+  ring holds as many completions as pairs are still missing**, or at the
+  end of a step: a slice of `maxWaitMs / 8`, rounded up, or 10 ms where that
+  is longer, cut to what is left of the window. A completion is not always a
+  pair (a send's completion is none), so a step can end short of
+  `minEvents`; the next step waits for what is still missing. The batch
+  ends within a step of `maxWaitMs`.
+- On a loop that watches `signalFd()`, on a listener whose accepting is
+  backing off, and on one grown past its first ring, a step is at most
+  10 ms (1 ms past the first ring), so the signal ends the batch within one.
 - A `minEvents` of 1 or less, a `maxWaitMs` of 0 or less, a loop with no
   live ring listener or with two of them, and Darwin, answer exactly as
   `pollWait` does. A `ready` shorter than 2 answers `-22`.
-- *Lowering:* `nish_poll_wait_batch`; not `willreturn`. The second wait is
-  at most eight `poll(2)` sleeps, one per slice, plus one for each signal
-  handler that interrupts a slice, on `signalFd()` when the
-  loop waits directly and on nothing otherwise, each followed by one pump of
-  the ring and one collect, so a window costs at most eight pumps (plus
-  one per interrupting signal) however its completions trickle in.
+- *Lowering:* `nish_poll_wait_batch`; not `willreturn`. Each step is one
+  `io_uring_enter` with a `min_complete` of the pairs still missing (at
+  most the completion queue's size) and a timeout to the nanosecond, then
+  one pump of the ring and one collect, so a window that fills costs as
+  many enters as its completions take to arrive in groups of the missing
+  count, and one that does not fill costs at most eight, plus one for each
+  signal that interrupts a step. A kernel before 5.11 (no timed enter), or
+  a step the ring cannot take, sleeps that step in `poll(2)` instead, in
+  whole milliseconds, on `signalFd()` when the loop waits directly and on
+  nothing otherwise.
 - *Tests:* `net_poll_batch`, `link/net_ring_batch`;
   `reject_net_poll_batch_readonly`, `reject_net_poll_batch_arity`,
   `reject_net_poll_batch_wasm`, `reject_net_poll_batch_wasi`.
 
+**`pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32,
+maxWaitUs: i32): i32`** is `pollWaitBatch` with the second wait's window in
+**microseconds**, so a server can gather a batch for a fraction of a
+millisecond: under load a window of 100 to 500 µs fills or nearly fills,
+and the latency it adds stays under the network's own. Everything else is
+`pollWaitBatch`'s: the first wait, the steps, the signal and the cases that
+answer as `pollWait` does (a `maxWaitUs` of 0 or less among them).
+
+- A window shorter than 10 ms is one enter unless completions end it
+  early. Where a step falls back to `poll(2)`, it sleeps a whole
+  millisecond, so the window is then at least that.
+- *Lowering:* `nish_poll_wait_batch_us`; not `willreturn`.
+  `pollWaitBatch(l, r, t, m, w)` is `pollWaitBatchUs(l, r, t, m, w * 1000)`
+  for a `w` up to 2,147,483.
+- *Tests:* `net_poll_batch_us`, `link/net_ring_batch`;
+  `reject_net_poll_batch_us_readonly`, `reject_net_poll_batch_us_arity`,
+  `reject_net_poll_batch_us_wasm`, `reject_net_poll_batch_us_wasi`.
+
 **A ring loop sleeps on its ring.** On Linux, a loop whose only sources are
 the slots of one `NET_LISTEN_RING` listener, plus at most `signalFd()`
 watched for reading, sleeps in `io_uring_enter` on that listener's ring
-rather than on an eventfd in its epoll set, for `pollWait` and
-`pollWaitBatch` alike; `signalFd()` is then watched by a poll in the ring.
+rather than on an eventfd in its epoll set, for `pollWait`,
+`pollWaitBatch` and `pollWaitBatchUs` alike; `signalFd()` is then watched by a poll in the ring.
 Nothing a program sees changes but the cost of a wait. A kernel before 5.11,
 a listener that has grown past its first ring, a second listener, any other
 descriptor in the loop, `signalFd()` beside a ring a `--sandbox` filter
@@ -17202,7 +17296,45 @@ writes a check that can fail or calls into the runtime where it exits; it is
 `"proven": true` where a proof table lets the emitter leave the check out, and
 a function whose sites are all proven (or `oom`) has no panic path in its IR
 — `npm test` holds every golden in `tests/cases/` and `tests/link/` to that
-(`tests/panics-oracle.js`). The kinds:
+(`tests/panics-oracle.js`).
+
+Every kind the report can name, and whether the default rule allows it: an
+allowed site is listed with `"allowed": true`, never makes a function one that
+may panic, and is never refused under `--deny-panics`. A consumer of the report
+reads each site's `"allowed"` rather than keeping its own list of kinds, since
+a later release may add one (`tests/run.js` fails when this table and the
+checker disagree):
+
+| Kind | Allowed by default | Why |
+| --- | --- | --- |
+| `index` | no | a bounds check that can fail; a proof or a guard removes it |
+| `pop` | no | an empty-array check that can fail |
+| `slice` | no | a range check that can fail |
+| `divide` | no | a zero or `MIN / -1` divisor check that can fail |
+| `overflow` | no | a signed overflow check that can fail |
+| `range` | no | an `integer<Lo, Hi>` check that can fail |
+| `array-length` | no | a length check that can fail |
+| `panic` | no | the author's own `panic` call |
+| `expect` | no | `expect` on an `Err` |
+| `thread-stack` | no | the runtime exits when the system cannot give a task's thread its stack |
+| `async-poller` | no | the runtime exits when it cannot create the system's poller |
+| `async-wait` | no | the runtime exits when the poller's wait fails |
+| `map-seed` | yes | it fails closed at startup, before any of the program's code runs, so no caller has an error to answer |
+| `parallel-length` | no | a length check that can fail |
+| `spawn-slot` | no | a check that `at` is a slot of `dst`, which can fail |
+| `window` | no | a window guard that can fail |
+| `fault` | no | a fault guard that can fail |
+| `contract` | no | a caller contract that can fail |
+| `ffi-nul` | no | a check for a NUL byte inside the string, which can fail |
+| `ffi-null` | no | a `NULL` check that can fail |
+| `ffi-length` | no | a length check that can fail |
+| `region` | no | a handle check that can fail |
+| `call` | no | a call into a function that may panic |
+| `unchecked` | yes | the `nish:unsafe` import is the module's opt-in; nothing is checked |
+| `misuse` | yes, but not under `--deny-misuse` | the `nish:panic` import is the module's opt-in; `--deny-misuse` withdraws it |
+| `oom` | yes | every allocation can fail and no guard in the source prevents it |
+
+The kinds:
 
 **`index`**: `a[i]`, read or written, and `s.charCodeAt(i)`: `i` outside
 `[0, length)`; a `nish:simd` load or store whose lanes `i` to `i + N - 1`
@@ -17398,12 +17530,23 @@ also an `async-wait` site, at the same place as its `async-poller` one
   with an error instead (`tests/link/panics_async_exits`,
   `tests/link/deny_panics_async`)
 
-**`map-seed`**: the `hashKey` call inside `std/collections.ts` for a `Map` or
-`Set` key the process's secret hashes: a `string`, an integer, a `boolean` or
-an enum. The secret is drawn from the system's entropy source before `main`,
-and a program whose source fails exits there. An `f64`, `f32` or class key
-hashes without it and is not a site. Every seeded key type shares the one
-call in `std/collections.ts`, so `tests/std-panics.json` counts it once
+**`map-seed`**: the `hashKey(key)` call in `probeTable` in
+`std/collections.ts`, listed once per `probeTable` instantiation whose key the
+process's secret hashes: a `string`, an integer, a `boolean` or an enum. An
+`f64`, `f32` or class key hashes without it, so `probeTable<f64>` has no site.
+There are two secrets, each 128 bits and filled from `getentropy` by a
+constructor the compiled module registers to run before `main`: the string
+key, `nish_hash_key`, which the runtime defines, and the integer key,
+`nish_int_hash_key`, which the module defines itself; a module fills only the
+one its key types need. When the entropy source fails, the constructor
+panics with `Map: the system's entropy source failed`: a native build writes
+it and a newline to stderr and exits with status 1 (the `--profile wasm`
+runtime hands it to the page's panic import, and a freestanding `wasm32`
+build traps), before `main` and before any of the program's code runs. The
+exit happens whether or not the program ever reaches the call: the
+constructor has no source position of its own, so the report attributes it to
+the call that needs the key. Every seeded key type shares that one call, so
+`tests/std-panics.json` counts it once
 
 - *What proves it away:* nothing, and nothing needs to: the program fails
   closed at startup, before any of its code runs, so no caller has an error to
@@ -17734,7 +17877,9 @@ only a wrong program reaches
   `"proven"` for a check, `"obligation": true` for the unproven `panic` of a
   caller contract, window guard or fault guard (its callers must prove it; see
   [Panics the standard library keeps](#panics-the-standard-library-keeps)),
-  `"callee","via"` for `call` and `"allowed": true` for `oom`, `unchecked`, `map-seed` and `misuse` (not under `--deny-misuse`). Lines and
+  `"callee","via"` for `call` and `"allowed": true` for a kind the default
+  rule allows (the table above: `oom`, `unchecked`, `map-seed`, and `misuse`
+  when not under `--deny-misuse`). Lines and
   columns are 1-based, in the units a diagnostic uses. The `wrote <file>` line
   is on stderr, like the IR's. It is written once the program is checked: a
   program that does not compile writes none, and `--emit-checked` writes it

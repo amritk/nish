@@ -521,20 +521,49 @@ makes two waits instead, for three reasons:
 The cost of the second shape is that an ordinary descriptor that becomes
 ready during the second wait is reported up to `maxWaitMs` late. That bound
 is the documented one. A loop whose only descriptor is `signalFd()` hears it
-through a `poll(2)` on it and ends the batch at once whenever `nr_direct` names the loop's set: one
-live ring set, however many rings it has grown, whatever the kernel or
-`--sandbox`, and no ordinary descriptor but an open `signalFd()`. Otherwise
-the signal too waits up to `maxWaitMs`. The second wait sleeps in at most eight slices
-of `maxWaitMs / 8`, rounded up (plus one for each signal handler that
-interrupts a slice, since `poll(2)`'s `EINTR` starts another), without
-entering the ring, and after each
-pumps the set once and collects once. It first passed the pairs still
-missing as an enter's `min_complete`, but a DEFER_TASKRUN enter wakes to run
-task work for each completion, sends' included, so a window that bytes
-trickled into woke, pumped and collected once per completion (16 waits and
-62 enters in the trickle check, where the slices take 4 and 39). The cost
-of the slices is that a batch can end up to one slice after `minEvents`
-became ready. Tests: `uring`'s
+and ends the batch whenever `nr_direct` names the loop's set: one live ring
+set, however many rings it has grown, whatever the kernel or `--sandbox`, and
+no ordinary descriptor but an open `signalFd()`. It hears it through the
+ring's `POLL_ADD` within `UR_SLEEP_MAX_MS` (10 ms), or at once through a
+`poll(2)` on it where the step falls back to one (NURING-64). Otherwise the
+signal too waits up to `maxWaitMs`.
+
+The second wait is a run of steps. Each step is one `io_uring_enter` that
+passes the pairs still missing as `min_complete` (at least 1, at most the
+CQ's size) and is bounded by what is left of the window, at most a slice:
+`maxWaitMs / 8`, rounded up, but never under `UR_SLEEP_MAX_MS`. After each
+step it pumps the set once and collects once. So a window that is never
+filled costs at most eight enters, and a window under 10 ms costs one.
+`pollWaitBatchUs` takes the window in microseconds and is the same wait;
+`pollWaitBatch(..., w)` is `pollWaitBatchUs(..., w * 1000)`.
+
+Three cases keep the 10 ms step, because the bound is what hears them:
+
+- a loop that watches `signalFd()`: the poll's one completion ends no enter
+  that waits for more;
+- a ring backing off its accepts;
+- a set of several rings, which keeps `UR_DIRECT_BUSY_MS` (NURING-55).
+
+Where the ring wait is refused, the step sleeps its slice in `poll(2)` on
+`signalFd()` alone, in whole milliseconds, without entering. The ring wait
+is refused before 5.11, on a restricted ring that must watch `signalFd()`,
+and on an idle set of several rings. The same `poll(2)` step follows a ring
+wait that answered without entering and whose pump found nothing.
+
+An earlier try also passed `min_complete`, with each enter bounded as every
+ring sleep was, by `UR_SLEEP_MAX_MS`. A window that bytes trickled into woke,
+pumped and collected once per completion: 16 waits and 62 enters in the
+trickle check, whose bytes come 10 ms apart. That note put the wakes down to
+DEFER_TASKRUN running task work for each completion. The step bound is what
+the check shows matters: with steps of a slice, the same check takes 4 waits
+and 40 enters (the count includes the pumps' enters), and with steps cut to
+`UR_SLEEP_MAX_MS` it takes 16 waits and 72 enters. A completion is still not
+always a pair (a send's is not), so a step whose count was met by such
+completions enters again for what is still missing.
+
+The cost of a step is that a batch can end up to one step after `minEvents`
+became ready, when completions that are not pairs met an enter's count.
+Tests: `uring`'s
 "direct" mode, `link/net_ring_batch` (run with every epoll wait refused, so
 a batch that fell back to epoll would fail), `net_poll_batch`.
 
@@ -825,12 +854,14 @@ Each stage is one PR. Each is gated by the tests §8 names for it.
 
 ## 11. Open questions
 
-- **D4: the kernel's minimum wait.** `pollWaitBatch` makes two waits rather
-  than one enter with `min_wait_usec` (§5.5). If the ring layer's minimum
-  kernel moves to 6.12, the second wait could become the kernel's, for the
-  case where every completion is one pair. It is not measured whether the
-  saved enter matters next to the batch itself; `pollWaitBatch` keeps its
-  contract either way.
+- **D4: the kernel's minimum wait.** `pollWaitBatch` and `pollWaitBatchUs`
+  make two waits rather than one enter with `min_wait_usec` (§5.5); the
+  second passes the pairs still missing as `min_complete`, so a window that
+  fills ends on its last completion, not on a slice. If the ring layer's
+  minimum kernel moves to 6.12, the first wait could become the kernel's
+  too, for the case where every completion is one pair. It is not measured
+  whether the saved enter matters next to the batch itself; the calls keep
+  their contract either way.
 
 - **D1: opt-in or default.** This note makes the ring bit opt-in (§5.1). If
   S4 shows the ring path no dearer at low C, the bit could become the default

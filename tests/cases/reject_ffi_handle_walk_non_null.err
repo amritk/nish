@@ -1,1 +1,2 @@
-reject_ffi_handle_walk_non_null.ts:28:11: syntax error: expected `;`, found `!`
+reject_ffi_handle_walk_non_null.ts:29:10
+a non-null assertion `!` is accepted only on a read of a class's optional field with a default

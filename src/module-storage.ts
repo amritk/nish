@@ -31,7 +31,7 @@
 import { parameterSpelling } from "./checker"
 import { CheckContext } from "./context"
 import { dottedName, isAssignmentOperator, storesInlineElements, unwrapParens } from "./emit-util"
-import { FLAG_ASYNC, Node, NodeKind } from "./nodes"
+import { FLAG_ASYNC, Node, NodeKind, unwrapGrouping } from "./nodes"
 import { isCollectionStruct } from "./generics"
 import {
   CheckedProgram,
@@ -64,15 +64,18 @@ const STORAGE_MAX_BYTES: i32 = 268435456
  * `new Array<T>(n)` or `new Float32Array(n)` and the other typed arrays.
  */
 export const isStorageNew = (init: Node, typedElement: i32): boolean => {
-  const expr = unwrapParens(init)
+  const expr = unwrapGrouping(init)
   if (expr.kind !== NodeKind.New || expr.children[0].kind !== NodeKind.Ident) {
     return false
   }
   return expr.children[0].text === "Array" || typedElement >= 0
 }
 
-/** The storage `new` itself, past any parentheses. */
-export const storageNewNode = (init: Node): Node => unwrapParens(init)
+/**
+ * The storage `new` itself, past any parentheses but not past an `e!`, which
+ * leaves the initialiser a constant for `fold` to refuse.
+ */
+export const storageNewNode = (init: Node): Node => unwrapGrouping(init)
 
 /**
  * Check `info`'s element and the shape of its length, and answer the length

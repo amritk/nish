@@ -66,7 +66,7 @@ and `io_nish_import_global` and comparing the two bodies.
 `NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
 `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
-`unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
+`pollWaitBatchUs`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair`, `sendFd`,
 `recvFd`, `peerCredentials`, `netRingState` and the constants
 `NET_UNIX_UNLINK_STALE`, `NET_UNIX_STREAM`, `NET_UNIX_SEQPACKET`,
 `NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`. Each is a global too
@@ -385,8 +385,9 @@ that imports `nish/temporal`.
 **What is outside the subset is refused, naming the spelling it has**
 (NL2830). That is:
 
-- an options argument, `d.until(e, { largestUnit: "month" })`;
-- a property bag, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
+- an argument past the ones a method declares, `d.until(e, {}, 1)`, and an
+  options argument to `from`;
+- a property bag where a value is taken, `Temporal.PlainDate.from({ year: 2024, month: 2, day: 29 })`
   or `d.add({ days: 1 })`;
 - a string where Temporal would parse one, `d.add("P1D")` or
   `d.until("2024-03-01")`;
@@ -395,9 +396,16 @@ that imports `nish/temporal`.
 - `new Temporal.Instant(...)`, whose argument is a `bigint`;
 - `Temporal` used as a value, `const T = Temporal`.
 
-Each method takes Temporal's defaults: `until` and `since` answer in days for
-a date or a date-time, hours for a time and seconds for an instant, and `add`
-constrains a day past a month's end.
+**An options bag is an object literal.** `until`, `since`, `round`,
+`Duration`'s `total` and `with` take Temporal's options as `nish/temporal`'s
+options classes (`DifferenceOptions`, `RoundOptions`, `TotalOptions`,
+`AssignOptions`, and `PlainDateLike`, `PlainTimeLike` and
+`PlainDateTimeLike` for `with`'s fields), whose fields are optional with a
+default (see "Interfaces and object literals"), so `d.until(e, { largestUnit: "month" })`
+names only the options it changes. Left out, each method takes Temporal's
+defaults: `until` and `since` answer in days for a date or a date-time, hours
+for a time and seconds for an instant, and `add` and `with` constrain a day
+past a month's end. A unit, mode or increment Temporal refuses panics.
 
 **A failure is a panic.** Where Temporal throws a `RangeError`, a value out of
 range, a string `from` cannot parse, a duration with mixed signs, the program
@@ -407,8 +415,9 @@ panics with a message that starts `RangeError:`. `nish/temporal`'s
 
 - *Lowering:* an ordinary call of `nish/temporal`'s function or constructor.
 - *Tests:* `tests/link/temporal_global` and its emit-ts twin
-  `tests/differential/corpus/temporal_global.ts`; the negatives
-  `tests/link/temporal_global_options`,
+  `tests/differential/corpus/temporal_global.ts`,
+  `tests/link/temporal_global_until_options`; the negatives
+  `tests/link/temporal_global_options`, `temporal_global_until_extra`,
   `temporal_global_method_bag`, `temporal_global_method_string`,
   `temporal_global_outside`, `temporal_global_new_instant`.
 
@@ -2903,7 +2912,7 @@ process's io_uring rings, not a descriptor, so a process holds connections
 past its `RLIMIT_NOFILE`. Its `peer` is written as zeros.
 
 - `netRead`, `netWrite`, `netWrite2`, `netClose`, `netLocalPort`,
-  `pollAdd`, `pollModify`, `pollRemove`, `pollWait` and `pollWaitBatch` take a slot handle as
+  `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch` and `pollWaitBatchUs` take a slot handle as
   they take a descriptor, with the same readiness contract: `-11` until
   `pollWait` reports it, then progress. A slot is in one loop at a time: a
   `pollAdd` to a second loop answers `-17` until the first loop removes it
@@ -3179,6 +3188,7 @@ by `tcpAccept` on a datagram socket instead, above.
 | `pollRemove` | `i32, i32` | `i32` | write |
 | `pollWait` | `i32, i32[], i32` | `i32` | write |
 | `pollWaitBatch` | `i32, i32[], i32, i32, i32` | `i32` | write |
+| `pollWaitBatchUs` | `i32, i32[], i32, i32, i32` | `i32` | write |
 
 **`pollCreate(): i32`** answers a loop: a descriptor, close-on-exec, that
 watches others.
@@ -3233,27 +3243,56 @@ batches. It writes and answers as `pollWait` does.
   next. A loop whose only descriptor is `signalFd()` hears the signal as
   soon as it arrives (below); where it does not (another descriptor in the
   loop, or a `signalFd()` already closed), the signal too waits up to `maxWaitMs`.
-- The second wait checks `minEvents` once per slice of `maxWaitMs / 8`,
-  rounded up, so a batch may end **up to one slice after** `minEvents`
-  became ready, and within about a millisecond of `maxWaitMs`.
+- The second wait sleeps in the ring itself and wakes **as soon as the
+  ring holds as many completions as pairs are still missing**, or at the
+  end of a step: a slice of `maxWaitMs / 8`, rounded up, or 10 ms where that
+  is longer, cut to what is left of the window. A completion is not always a
+  pair (a send's completion is none), so a step can end short of
+  `minEvents`; the next step waits for what is still missing. The batch
+  ends within a step of `maxWaitMs`.
+- On a loop that watches `signalFd()`, on a listener whose accepting is
+  backing off, and on one grown past its first ring, a step is at most
+  10 ms (1 ms past the first ring), so the signal ends the batch within one.
 - A `minEvents` of 1 or less, a `maxWaitMs` of 0 or less, a loop with no
   live ring listener or with two of them, and Darwin, answer exactly as
   `pollWait` does. A `ready` shorter than 2 answers `-22`.
-- *Lowering:* `nish_poll_wait_batch`; not `willreturn`. The second wait is
-  at most eight `poll(2)` sleeps, one per slice, plus one for each signal
-  handler that interrupts a slice, on `signalFd()` when the
-  loop waits directly and on nothing otherwise, each followed by one pump of
-  the ring and one collect, so a window costs at most eight pumps (plus
-  one per interrupting signal) however its completions trickle in.
+- *Lowering:* `nish_poll_wait_batch`; not `willreturn`. Each step is one
+  `io_uring_enter` with a `min_complete` of the pairs still missing (at
+  most the completion queue's size) and a timeout to the nanosecond, then
+  one pump of the ring and one collect, so a window that fills costs as
+  many enters as its completions take to arrive in groups of the missing
+  count, and one that does not fill costs at most eight, plus one for each
+  signal that interrupts a step. A kernel before 5.11 (no timed enter), or
+  a step the ring cannot take, sleeps that step in `poll(2)` instead, in
+  whole milliseconds, on `signalFd()` when the loop waits directly and on
+  nothing otherwise.
 - *Tests:* `net_poll_batch`, `link/net_ring_batch`;
   `reject_net_poll_batch_readonly`, `reject_net_poll_batch_arity`,
   `reject_net_poll_batch_wasm`, `reject_net_poll_batch_wasi`.
 
+**`pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32,
+maxWaitUs: i32): i32`** is `pollWaitBatch` with the second wait's window in
+**microseconds**, so a server can gather a batch for a fraction of a
+millisecond: under load a window of 100 to 500 µs fills or nearly fills,
+and the latency it adds stays under the network's own. Everything else is
+`pollWaitBatch`'s: the first wait, the steps, the signal and the cases that
+answer as `pollWait` does (a `maxWaitUs` of 0 or less among them).
+
+- A window shorter than 10 ms is one enter unless completions end it
+  early. Where a step falls back to `poll(2)`, it sleeps a whole
+  millisecond, so the window is then at least that.
+- *Lowering:* `nish_poll_wait_batch_us`; not `willreturn`.
+  `pollWaitBatch(l, r, t, m, w)` is `pollWaitBatchUs(l, r, t, m, w * 1000)`
+  for a `w` up to 2,147,483.
+- *Tests:* `net_poll_batch_us`, `link/net_ring_batch`;
+  `reject_net_poll_batch_us_readonly`, `reject_net_poll_batch_us_arity`,
+  `reject_net_poll_batch_us_wasm`, `reject_net_poll_batch_us_wasi`.
+
 **A ring loop sleeps on its ring.** On Linux, a loop whose only sources are
 the slots of one `NET_LISTEN_RING` listener, plus at most `signalFd()`
 watched for reading, sleeps in `io_uring_enter` on that listener's ring
-rather than on an eventfd in its epoll set, for `pollWait` and
-`pollWaitBatch` alike; `signalFd()` is then watched by a poll in the ring.
+rather than on an eventfd in its epoll set, for `pollWait`,
+`pollWaitBatch` and `pollWaitBatchUs` alike; `signalFd()` is then watched by a poll in the ring.
 Nothing a program sees changes but the cost of a wait. A kernel before 5.11,
 a listener that has grown past its first ring, a second listener, any other
 descriptor in the loop, `signalFd()` beside a ring a `--sandbox` filter

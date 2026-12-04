@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 840 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 842 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16080,4 +16080,20 @@ The message of an error contains:
 
 ```log
 `, and may move that element or put another in its slot before the store; compute the right side into a local first
+```
+
+## NL2849
+
+The message of an error contains:
+
+```log
+…: an optional field's default must be a literal (a number, a string, a boolean or `null`), which every object literal that leaves the field out stores
+```
+
+## NL2850
+
+The message of an error contains:
+
+```log
+…a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove
 ```

@@ -79,6 +79,7 @@ import {
   isPlainSlot,
   patternReceiverName,
   patternSlotName,
+  unwrapGrouping,
 } from "./nodes"
 import {
   TOK_AMP,
@@ -2344,10 +2345,9 @@ export class Parser {
       list.children.push(declaration)
       return
     }
-    let base = declaration.children[2]
-    while (base.kind === NodeKind.Paren) {
-      base = base.children[0]
-    }
+    // An `e!` stays: bound to the hidden `const`, it is checked, and refused
+    // unless proved, as anywhere else.
+    let base = unwrapGrouping(declaration.children[2])
     const root = fieldPathRoot(base)
     const direct =
       declaration.children[1].kind === NodeKind.Empty && root !== null && readsDirectly(pattern, root.text)
@@ -4376,8 +4376,8 @@ export class Parser {
   }
 
   /**
-   * `.f`, `[i]` and `(args)`, applied left to right for as long as they come,
-   * and each of them after `?.`, which is the same node with FLAG_OPTIONAL
+   * `.f`, `[i]`, `(args)` and `!`, applied left to right for as long as they
+   * come, and each but `!` after `?.`, which is the same node with FLAG_OPTIONAL
    * for Phase 0 to refuse (NL1049).
    */
   parseCallOrMember(target: Node, start: i32): Node {
@@ -4399,6 +4399,18 @@ export class Parser {
       } else if (this.at(TOK_LBRACKET)) {
         node = this.parseElement(node, start)
         node.flags = flags
+      } else if (this.at(TOK_BANG) && flags === 0 && !this.newlineBefore()) {
+        // `e!`, TypeScript's non-null assertion: a `Paren` marked
+        // `FLAG_DEFINITE`, which the emitter reads straight through (a pass
+        // that matches shape before the checker uses `unwrapGrouping`), for
+        // the checker to accept only where it proves `e` is never null
+        // (`checkProvedNonNull`). On the next line, `!` starts a new
+        // statement, as TypeScript has it.
+        this.advance()
+        const bang = this.node(NodeKind.Paren, start, this.previousEnd)
+        bang.flags = FLAG_DEFINITE
+        bang.children.push(node)
+        node = bang
       } else if (this.at(TOK_LPAREN)) {
         const call = this.node(NodeKind.Call, start, this.end)
         call.flags = flags

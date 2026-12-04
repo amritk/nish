@@ -667,6 +667,7 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * which takes option 6 on a ring listener and inlines `nr_reserve`, the call to the ring
  * layer and each reserved ring's connection records allocated and written a page at a
  * time. Raised to the next 256-byte boundary, leaving 189.
+ *
  * **15,431 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,891 on `main` before,
  * once a ring receive of at least 1,024 bytes into an empty queue stays in the ring's
  * buffer as a view that `netRead` copies from once (NURING-63; 14,080 to 15,616):
@@ -676,8 +677,17 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * `nish_net_close` +57 and `nish_net_shutdown` +44, mostly `nr_touch` inlined (its own
  * copy -41); `nr_rbuf_take` +40; and `nr_bits` +7. The budget is
  * the next 256-byte boundary, leaving 185.
+ *
+ * **15,704 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 15,431 on `main` before,
+ * once a batch window's step is one ring enter with the missing pairs as `min_complete`
+ * and the window runs in microseconds, `pollWaitBatchUs` (NURING-64): the batch loop
+ * +173 (a ring step before its poll(2) fallback, inlined into `nr_poll_wait_batch`),
+ * `nr_now_us` 49, the `pollWaitBatch` and `pollWaitBatchUs` entry points 15 and 8,
+ * `nr_poll_wait` +31 for the wait's bound in microseconds, 273 in all. With the read in
+ * place above merged in the unit measures 15,704, past the 15,616 ceiling: raised to
+ * 15,872, the next 256-byte boundary, leaving 168.
  */
-const NET_TEXT_BUDGET = 15616
+const NET_TEXT_BUDGET = 15872
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1052,8 +1062,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * +95, a kept buffer skipped when the lent ring is recycled and counted taken by
  * `ur_free_bufs` (+6), inlined in it; `ur_service` +9. Raised to the next 256-byte
  * boundary, leaving 6.
+ *
+ * **11,854 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,770 on `main` before,
+ * once `nish_uring_wait_direct` takes `min_complete` capped by the CQ and its bound in
+ * microseconds, raised to the caller's step only on a single ring with no watch and no
+ * accept back-off (NURING-64): `nish_uring_wait_direct` +84. With the keep and give
+ * above merged in the unit measures 11,854, past the 11,776 ceiling: raised to 12,032,
+ * the next 256-byte boundary, leaving 178.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11776
+const RUNTIME_URING_TEXT_BUDGET = 12032
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

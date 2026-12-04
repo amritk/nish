@@ -13946,6 +13946,10 @@ const EXIT_FACTS_DECLARED = Object.entries({
 /** The changelog words of hkdf-ascii-label, whose HKDF-Expand-Label refuses a label outside ASCII. */
 const HKDF_ASCII_LABEL = "refuse an HKDF-Expand-Label label outside ASCII"
 
+/** Why the seed refuses a program that declares an optional field with a default. */
+const OPTIONAL_DEFAULT_REFUSED =
+  "the program declares an optional field with a default, which the seed refuses (an optional field has no fixed slot there)"
+
 const DECLARED = [
   ...S14_DECLARED,
   ...LOOP_CARRIED_DECLARED,
@@ -13953,6 +13957,14 @@ const DECLARED = [
   ...RSA_PSS_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  // The microsecond batch window: its pin and its cookbook entry name the
+  // builtin the 0.56.0 seed does not have.
+  ...["tests/cases/net_poll_batch_us.ts", "docs/cookbook/builtin-net-poll-batch-us.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "pollWaitBatchUs, a batch window in microseconds",
+    why: "the program calls pollWaitBatchUs from nish:net, which is new in this release, so the reference refuses it",
+  })),
   // #2496: the case that drives openHttp3Server's config check is a corpus
   // program new with that PR, so the reference builds it against its own std/.
   ...["http3-frame.ll", "main.ll", "peer.ll", "tls.ll"].map((file) => ({
@@ -18182,6 +18194,56 @@ const DECLARED = [
     changelog: "the local time zone and Temporal.Now ISO functions",
     why: "the program imports `nish/temporal`, which gains ZonedDateTime and the Now functions (WP64 S3b, S3c), so it writes both tzif modules, the module's IR and the header gain the new exports, and main's IR declares their types",
   })),
+  // WP64 S4: an optional class field with a literal default is new, so the
+  // seed refuses the programs that declare one or use the global Temporal
+  // options bags, and `nish/temporal`'s new option classes move the types a
+  // Duration program's IR declares.
+  ...[
+    ["tests/cases/obj_lit_field_default.ts", OPTIONAL_DEFAULT_REFUSED],
+    ["docs/cookbook/cls-field-default.ts", OPTIONAL_DEFAULT_REFUSED],
+    [
+      "tests/link/temporal_global_until_options/main.ts",
+      "the program calls the global `Temporal`'s `until` with an options argument, which the seed refuses as outside the subset of Temporal it binds (and its `PlainDate` has no `with`)",
+    ],
+  ].map(([program, why]) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: `${why}, so only the candidate compiles it (WP64 S4)`,
+  })),
+  ...["tests/cases/obj_lit_field_default_bang.ts", "tests/cases/obj_lit_field_default_wide.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program reads an optional field with a default through the non-null assertion `!`, which the seed's parser does not know (it reads `!` as a syntax error), so only the candidate compiles it (WP64 S4)",
+  })),
+  ...["std_temporal_duration_min", "std_temporal_duration_min_ns", "std_temporal_hours_range"].map((name) => ({
+    program: `tests/link/${name}/main.ts`,
+    file: "main.ll",
+    changelog: "option bags for until, since, round, total and with",
+    why: "the program imports Duration from `nish/temporal`, whose round, total and with now take option classes (WP64 S4), so main's IR declares their struct types and the types after them are renumbered",
+  })),
+  // The programs that reach `nish/temporal` through the global `Temporal`,
+  // which the 0.55.0 seed compiles too: the module's methods take option
+  // classes, so its IR moves, and the program's header and IR declare the
+  // option and `*Like` classes ahead of the types they renumber.
+  ...[
+    ["docs/cookbook/builtin-temporal.ts", ["builtin-temporal.h", "builtin-temporal.ll", "temporal.ll"]],
+    ["tests/differential/corpus/temporal_global.ts", ["temporal_global.h", "temporal_global.ll", "temporal.ll"]],
+    ["tests/link/caps_temporal_now/main.ts", ["main.h", "temporal.ll"]],
+    ["tests/link/caps_temporal_zone/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+    ["tests/link/temporal_global_shadow/main.ts", ["main.h", "main.ll", "temporal.ll"]],
+  ].flatMap(([program, files]) =>
+    files.map((file) => ({
+      program,
+      file,
+      changelog: "option bags for until, since, round, total and with",
+      why: file === "temporal.ll"
+        ? "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so the module's IR moves"
+        : "the program reaches `nish/temporal` through the global `Temporal`, whose until, since, round, total and with now take option classes (WP64 S4), so its header and IR declare the option and `*Like` classes and the types after them are renumbered",
+    }))
+  ),
   // WP28 C0: `nish.compat` and the `!nish.compat` metadata are new, so the
   // 0.39.0 seed refuses the key, reads no dependency's `nish` field, and
   // writes no dialect into the IR of a `--compat` build.

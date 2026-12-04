@@ -2274,10 +2274,12 @@ declare function pollRemove(loop: i32, fd: i32): i32;
 declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
 /**
  * Wait as `pollWait` does, up to `timeoutMs` for the first event, and then up to `maxWaitMs`
- * more for `minEvents` pairs, so a busy ring loop takes its events in batches. `minEvents` is
- * checked once per slice of `maxWaitMs / 8`, rounded up, so the wait may end up to one slice
- * after `minEvents` pairs became ready. An idle loop is not woken every `maxWaitMs`: the second
- * wait starts only once an event is in.
+ * more for `minEvents` pairs, so a busy ring loop takes its events in batches. On a ring loop the
+ * second wait is one io_uring enter that returns when the completions still missing are in or the
+ * window ends, whichever is first, and does not sleep when work is already queued; a kernel
+ * without timed waits, and a set of several rings once idle, check `minEvents` once per slice of
+ * `maxWaitMs / 8`, rounded up, instead. An idle loop is not woken every `maxWaitMs`: the second
+ * wait starts only once an event is in. `pollWaitBatchUs` takes the window in microseconds.
  * The batch counts the slots and listeners of a `NET_LISTEN_RING` listener; a loop with no ring
  * listener, and Darwin, answer as `pollWait` does. A descriptor that becomes ready during the
  * second wait, `signalFd()` included, is reported at most `maxWaitMs` late. `minEvents` of 1 or
@@ -2295,6 +2297,36 @@ declare function pollWait(loop: i32, ready: i32[], timeoutMs: i32): i32;
  *   negative errno.
  */
 declare function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
+/**
+ * `pollWaitBatch` with the batch's window in microseconds, for a server whose requests take
+ * microseconds and whose batch bound must not cost a millisecond of latency. Waits as `pollWait`
+ * does, up to `timeoutMs` for the first event, and then up to `maxWaitUs` more for `minEvents`
+ * pairs. On a ring loop that second wait is one io_uring enter with `minEvents` less the pairs
+ * already in as its minimum completions, capped by the ring, and a timeout to the nanosecond: it
+ * returns at whichever comes first, and does not sleep when work is already queued. Completions
+ * that are not events (a send's) can meet that minimum, and the wait then enters again for what is
+ * still missing until the window ends. An idle loop is not woken every `maxWaitUs`: the second
+ * wait starts only once an event is in. Where the ring cannot wait with a timeout (a kernel
+ * without `IORING_FEAT_EXT_ARG`, a restricted ring watching `signalFd()`, an idle set of several
+ * rings) the window is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds, so a
+ * short window there costs up to a millisecond a slice. The batch counts the slots and listeners
+ * of a `NET_LISTEN_RING` listener; a loop with no ring listener, and Darwin, answer as `pollWait`
+ * does. A descriptor that becomes ready during the second wait, `signalFd()` included, is
+ * reported at most `maxWaitUs` late, or the next millisecond in the slices. `minEvents` of 1 or
+ * less, or a `maxWaitUs` of 0 or less, is `pollWait`. Not callable in a `scope()` task or a
+ * parallel body. A call that writes `ready` is refused in a scope's region on an array a task may
+ * read, as `fill` is. Refused at compile time on wasm32 and the WASI profile (NL2404).
+ * Capability: net.
+ *
+ * @param loop the loop from `pollCreate`.
+ * @param ready receives the pairs; shorter than 2 is -22. Its length caps the batch.
+ * @param timeoutMs the most milliseconds to wait for the first event; negative: forever (-1).
+ * @param minEvents the pairs a batch waits for once the first is in.
+ * @param maxWaitUs the most microseconds the batch waits after the first event.
+ * @returns how many pairs, at most `ready.length / 2` and at most 64, 0 on a timeout, or a
+ *   negative errno.
+ */
+declare function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
 /**
  * Set one socket option from a whitelist: there is no raw level and option number, so a program
  * cannot pass a level, a name and a length through to the kernel. The ids are the runtime's own
@@ -3815,9 +3847,11 @@ declare module "nish:net" {
   /**
    * Wait as `pollWait` does for the first event, and then, on a loop holding
    * a `NET_LISTEN_RING` listener's slots, up to `maxWaitMs` more for
-   * `minEvents` pairs, checked once per slice of `maxWaitMs / 8` rounded up:
-   * the wait may end up to one slice after they became ready. An idle loop is
-   * not woken every `maxWaitMs`.
+   * `minEvents` pairs: one io_uring enter that returns when they are in or
+   * the window ends, whichever is first. Where the ring cannot wait with a
+   * timeout, `minEvents` is checked once per slice of `maxWaitMs / 8`
+   * rounded up instead. An idle loop is not woken every `maxWaitMs`.
+   * `pollWaitBatchUs` takes the window in microseconds.
    * A descriptor that becomes ready during the second wait is reported at
    * most `maxWaitMs` late. A loop with no ring listener, and Darwin, answer
    * as `pollWait` does.
@@ -3834,6 +3868,30 @@ declare module "nish:net" {
    *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
    */
   export function pollWaitBatch(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitMs: i32): i32;
+  /**
+   * `pollWaitBatch` with the window in microseconds. Waits as `pollWait`
+   * does for the first event, and then, on a loop holding a
+   * `NET_LISTEN_RING` listener's slots, up to `maxWaitUs` more for
+   * `minEvents` pairs: one io_uring enter whose minimum is the completions
+   * still missing and whose timeout is carried to the nanosecond, so a
+   * window shorter than a millisecond costs one enter and no sleep when work
+   * is already queued. Where the ring cannot wait with a timeout, the window
+   * is slept in slices of `maxWaitUs / 8` rounded up to whole milliseconds.
+   * An idle loop is not woken every `maxWaitUs`. A loop with no ring
+   * listener, and Darwin, answer as `pollWait` does.
+   *
+   * @param loop The loop.
+   * @param ready The array the pairs are written into; its length caps the
+   *   batch.
+   * @param timeoutMs The most milliseconds to wait for the first event; any
+   *   negative number waits forever.
+   * @param minEvents The pairs a batch waits for once the first is in.
+   * @param maxWaitUs The most microseconds the batch waits after the first
+   *   event.
+   * @returns The count of pairs, at most `ready.length / 2` and at most 64,
+   *   `0` on a timeout, or `-22` for a `ready` shorter than 2.
+   */
+  export function pollWaitBatchUs(loop: i32, ready: i32[], timeoutMs: i32, minEvents: i32, maxWaitUs: i32): i32;
   /**
    * Set one socket option from a whitelist. There is no way to pass a raw
    * level and option number, because that would be an untyped call into the
@@ -6861,10 +6919,11 @@ interface Set<T> {
  * `new Temporal.PlainTime(13, 5)`, `Temporal.Now.instant()` and a type written
  * `Temporal.PlainDate` are that module's functions and classes, so a program
  * that names them prints the same lines natively and under Node's own
- * `Temporal`. The subset is the ISO 8601 calendar with no time zones: each
- * method takes Temporal's defaults, and an options argument, a property bag or
- * a string where a `Temporal.Duration` or another value is taken is refused at
- * compile time with a message naming the spelling the subset has. A value out
+ * `Temporal`. The subset is the ISO 8601 calendar with no time zones: `until`,
+ * `since`, `round`, `total` and `with` take Temporal's options objects, and a
+ * property bag or a string where a `Temporal.Duration` or another value is
+ * taken is refused at compile time with a message naming the spelling the
+ * subset has. A value out
  * of range, or a string `from` cannot parse, panics with a message starting
  * `RangeError:`, as Temporal throws one.
  *
@@ -6883,6 +6942,71 @@ declare namespace Temporal {
      */
     function instant(): Instant;
   }
+
+  /** The options of `until` and `since`; a field left out keeps Temporal's default. */
+  interface DifferenceOptions {
+    /** The largest unit to answer in, `"year"` to `"nanosecond"`, or `"auto"` (the default) for the type's own. */
+    largestUnit?: string;
+    /** The smallest unit to answer in; the default is `"nanosecond"`. */
+    smallestUnit?: string;
+    /** The step `smallestUnit` rounds to, 1 (the default) or a divisor of the next unit up. */
+    roundingIncrement?: i32;
+    /** One of Temporal's nine rounding modes; the default is `"trunc"`. */
+    roundingMode?: string;
+  }
+
+  /** The options of `round`; `smallestUnit` (or, for a `Duration`, `largestUnit`) is required. */
+  interface RoundOptions {
+    /** The smallest unit to keep. */
+    smallestUnit?: string;
+    /** The largest unit a `Duration` balances up to. */
+    largestUnit?: string;
+    /** The step `smallestUnit` rounds to, 1 (the default) or a divisor of the next unit up. */
+    roundingIncrement?: i32;
+    /** One of Temporal's nine rounding modes; the default is `"halfExpand"`. */
+    roundingMode?: string;
+  }
+
+  /** The options of `Duration.total`. */
+  interface TotalOptions {
+    /** The unit to count in, `"day"` to `"nanosecond"`. */
+    unit: string;
+  }
+
+  /** How `with` treats a field out of range. */
+  interface AssignOptions {
+    /** `"constrain"` (the default) clamps the field; `"reject"` panics. */
+    overflow?: string;
+  }
+
+  /** The fields `PlainDate.with` replaces; one left out keeps this date's. */
+  interface PlainDateLike {
+    /** The year. */
+    year?: i32;
+    /** The month, 1 to 12. */
+    month?: i32;
+    /** The day of the month. */
+    day?: i32;
+  }
+
+  /** The fields `PlainTime.with` replaces; one left out keeps this time's. */
+  interface PlainTimeLike {
+    /** The hour, 0 to 23. */
+    hour?: i32;
+    /** The minute, 0 to 59. */
+    minute?: i32;
+    /** The second, 0 to 59. */
+    second?: i32;
+    /** The millisecond, 0 to 999. */
+    millisecond?: i32;
+    /** The microsecond, 0 to 999. */
+    microsecond?: i32;
+    /** The nanosecond, 0 to 999. */
+    nanosecond?: i32;
+  }
+
+  /** The fields `PlainDateTime.with` replaces; one left out keeps this date-time's. */
+  interface PlainDateTimeLike extends PlainDateLike, PlainTimeLike {}
 
   /** A calendar date in the ISO 8601 calendar, with no time and no time zone. */
   class PlainDate {
@@ -6966,15 +7090,24 @@ declare namespace Temporal {
     /**
      * The days from this date to `other`. Capability: none.
      * @param other The later date.
-     * @returns The difference, in days.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days unless `options` names other units.
      */
-    until(other: PlainDate): Duration;
+    until(other: PlainDate, options?: DifferenceOptions): Duration;
     /**
      * The days from `other` to this date. Capability: none.
      * @param other The earlier date.
-     * @returns The difference, in days.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days unless `options` names other units.
      */
-    since(other: PlainDate): Duration;
+    since(other: PlainDate, options?: DifferenceOptions): Duration;
+    /**
+     * This date with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new date.
+     */
+    with(fields: PlainDateLike, options?: AssignOptions): PlainDate;
     /**
      * This date at a time of day. Capability: none.
      * @param time The time.
@@ -7051,15 +7184,30 @@ declare namespace Temporal {
     /**
      * The time from this one to `other`. Capability: none.
      * @param other The other time.
-     * @returns The difference, in hours and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in hours and smaller units unless `options` names other units.
      */
-    until(other: PlainTime): Duration;
+    until(other: PlainTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this one. Capability: none.
      * @param other The other time.
-     * @returns The difference, in hours and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in hours and smaller units unless `options` names other units.
      */
-    since(other: PlainTime): Duration;
+    since(other: PlainTime, options?: DifferenceOptions): Duration;
+    /**
+     * This time rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded time.
+     */
+    round(options: RoundOptions): PlainTime;
+    /**
+     * This time with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new time.
+     */
+    with(fields: PlainTimeLike, options?: AssignOptions): PlainTime;
   }
 
   /** A calendar date and a wall-clock time, with no time zone. */
@@ -7188,15 +7336,30 @@ declare namespace Temporal {
     /**
      * The time from this date-time to `other`. Capability: none.
      * @param other The other date-time.
-     * @returns The difference, in days and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days and smaller units unless `options` names other units.
      */
-    until(other: PlainDateTime): Duration;
+    until(other: PlainDateTime, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this date-time. Capability: none.
      * @param other The other date-time.
-     * @returns The difference, in days and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in days and smaller units unless `options` names other units.
      */
-    since(other: PlainDateTime): Duration;
+    since(other: PlainDateTime, options?: DifferenceOptions): Duration;
+    /**
+     * This date-time rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded date-time.
+     */
+    round(options: RoundOptions): PlainDateTime;
+    /**
+     * This date-time with some fields replaced. Capability: none.
+     * @param fields The fields to replace.
+     * @param options `{ overflow: "reject" }` panics on a field out of range instead of constraining it.
+     * @returns The new date-time.
+     */
+    with(fields: PlainDateTimeLike, options?: AssignOptions): PlainDateTime;
   }
 
   /** An amount of time in calendar and clock units, all of one sign. */
@@ -7299,6 +7462,18 @@ declare namespace Temporal {
      * @returns The difference, balanced up to its largest unit.
      */
     subtract(other: Duration): Duration;
+    /**
+     * This duration rounded and balanced, in days and smaller units. Capability: none.
+     * @param options The units, increment and mode to round with.
+     * @returns The rounded duration.
+     */
+    round(options: RoundOptions): Duration;
+    /**
+     * This duration as a count of one unit, day or smaller. Capability: none.
+     * @param options The unit to count in.
+     * @returns The count, with a fraction.
+     */
+    total(options: TotalOptions): f64;
   }
 
   /** An exact point in time, counted from the Unix epoch in nanoseconds. */
@@ -7363,14 +7538,22 @@ declare namespace Temporal {
     /**
      * The time from this instant to `other`. Capability: none.
      * @param other The other instant.
-     * @returns The difference, in seconds and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
-    until(other: Instant): Duration;
+    until(other: Instant, options?: DifferenceOptions): Duration;
     /**
      * The time from `other` to this instant. Capability: none.
      * @param other The other instant.
-     * @returns The difference, in seconds and smaller units.
+     * @param options The units and rounding to answer in; left out, Temporal's defaults.
+     * @returns The difference, in seconds and smaller units unless `options` names other units.
      */
-    since(other: Instant): Duration;
+    since(other: Instant, options?: DifferenceOptions): Duration;
+    /**
+     * This instant rounded to `smallestUnit`. Capability: none.
+     * @param options The unit, increment and mode to round with.
+     * @returns The rounded instant.
+     */
+    round(options: RoundOptions): Instant;
   }
 }
