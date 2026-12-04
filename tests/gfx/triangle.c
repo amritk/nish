@@ -298,7 +298,8 @@ int main(void) {
     if (sampler == NULL) return fail("no linear sampler");
     NishGfxPipelineDesc *blended = nishgfx_pipeline_desc_new(shader, "vs", "fs", 0x16 /* RGBA8Unorm */, 0);
     if (blended == NULL) return fail("no pipeline builder");
-    int blends = (nishgfx_pipeline_desc_blend(blended, 2) == -1) + (nishgfx_pipeline_desc_blend(blended, 1) == 0);
+    int blends = (nishgfx_pipeline_desc_blend(blended, 3) == -1) + (nishgfx_pipeline_desc_blend(blended, 1) == 0) +
+                 (nishgfx_pipeline_desc_blend(blended, NISHGFX_BLEND_ADD) == 0);
     int steps = (nishgfx_pipeline_desc_step(blended, 0) == -1) + (nishgfx_pipeline_desc_step(blended, 3) == -1) +
                 (nishgfx_pipeline_desc_step(NULL, NISHGFX_STEP_INSTANCE) == -1) +
                 (nishgfx_pipeline_desc_step(blended, NISHGFX_STEP_INSTANCE) == 0) +
@@ -328,12 +329,45 @@ int main(void) {
     char skip[NISHGFX_ERROR_MESSAGE_MAX + 1];
     while (nishgfx_error_next(dev, skip, sizeof skip) != NISHGFX_ERROR_NONE) {
     }
-    if (blends != 2 || steps != 5 || bound != 16 || !again || past != 3 || offs != 6) {
-      fprintf(stderr, "triangle: blends %d, steps %d, bound %d, again %d, past %d, offscreen %d: not 2, 5, 16, 1, 3, 6\n", blends,
+    if (blends != 3 || steps != 5 || bound != 16 || !again || past != 3 || offs != 6) {
+      fprintf(stderr, "triangle: blends %d, steps %d, bound %d, again %d, past %d, offscreen %d: not 3, 5, 16, 1, 3, 6\n", blends,
               steps, bound, again, past, offs);
       return 1;
     }
-    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 2 and steps 0 and 3 are refused, a group takes 16 bindings and refuses the 17th, and an offscreen target binds as a texture does and refuses a format but RGBA8\n");
+    printf("triangle: textures refuse 0 and 16385, writes refuse 15 and 17 of 16 bytes, filter 2, blend 3 and steps 0 and 3 are refused and blend add taken, a group takes 16 bindings and refuses the 17th, and an offscreen target binds as a texture does and refuses a format but RGBA8\n");
+  }
+
+  /* A gfx pass compute shader's layout (WP89 S15a): read_write storages at
+   * bindings 0 to count - 1 and a dynamic uniform at 8. The shim refuses a
+   * count of 0 or past NISHGFX_COMPUTE_STORAGES, and a null device, shader or
+   * entry, before any reaches wgpu-native; 1 and 8 build. */
+  {
+    drain(dev);
+    static const char *step =
+        "@group(0) @binding(0) var<storage, read_write> cells: array<u32>;\n"
+        "@group(0) @binding(8) var<uniform> u: array<vec4<u32>, 4>;\n"
+        "@compute @workgroup_size(64) fn step(@builtin(global_invocation_id) id: vec3<u32>) {\n"
+        "  if (id.x < arrayLength(&cells)) { cells[id.x] = cells[id.x] + u[0].x; }\n"
+        "}\n";
+    NishGfxShader *cs = nishgfx_shader_create(dev, step);
+    if (cs == NULL) return fail("no compute shader");
+    int refused = (nishgfx_compute_pipeline_create_storage(dev, cs, "step", 0) == NULL) +
+                  (nishgfx_compute_pipeline_create_storage(dev, cs, "step", NISHGFX_COMPUTE_STORAGES + 1) == NULL) +
+                  (nishgfx_compute_pipeline_create_storage(NULL, cs, "step", 1) == NULL) +
+                  (nishgfx_compute_pipeline_create_storage(dev, NULL, "step", 1) == NULL) +
+                  (nishgfx_compute_pipeline_create_storage(dev, cs, NULL, 1) == NULL);
+    NishGfxComputePipeline *one = nishgfx_compute_pipeline_create_storage(dev, cs, "step", 1);
+    NishGfxComputePipeline *eight = nishgfx_compute_pipeline_create_storage(dev, cs, "step", NISHGFX_COMPUTE_STORAGES);
+    int built = (one != NULL) + (eight != NULL);
+    int errors = drain(dev);
+    if (one != NULL) nishgfx_compute_pipeline_release(one);
+    if (eight != NULL) nishgfx_compute_pipeline_release(eight);
+    nishgfx_shader_release(cs);
+    if (refused != 5 || built != 2 || errors != 0 || NISHGFX_COMPUTE_STORAGES != 8) {
+      fprintf(stderr, "triangle: compute layouts refused %d, built %d, errors %d: not 5, 2, 0\n", refused, built, errors);
+      return 1;
+    }
+    printf("triangle: a compute layout refuses 0 and 9 storages and a null device, shader or entry, and builds 1 and 8\n");
   }
 
   /* MapRead may only pair with CopyDst: each of these is a validation error. */
