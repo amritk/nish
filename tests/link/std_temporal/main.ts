@@ -18,6 +18,9 @@ import {
   PlainDateLike,
   PlainDateTime,
   PlainDateTimeLike,
+  PlainMonthDay,
+  plainMonthDayFrom,
+  plainMonthDayFromOrNull,
   plainDateCompare,
   plainDateFrom,
   plainDateFromOrNull,
@@ -29,6 +32,10 @@ import {
   plainTimeCompare,
   plainTimeFrom,
   plainTimeFromOrNull,
+  PlainYearMonth,
+  plainYearMonthCompare,
+  plainYearMonthFrom,
+  plainYearMonthFromOrNull,
   RoundOptions,
 } from "nish/temporal"
 import { temporalVectors } from "./vectors"
@@ -40,6 +47,36 @@ const dateFields = (d: PlainDate): string =>
 /** The fields of a duration, in the order check.mjs writes them. */
 const durationFields = (d: Duration): string =>
   `${d.years} ${d.months} ${d.weeks} ${d.days} ${d.hours} ${d.minutes} ${d.seconds} ${d.milliseconds} ${d.microseconds} ${d.nanoseconds} ${d.sign} ${d.blank}`
+
+/** The fields of a year-month, in the order check.mjs writes them. */
+const yearMonthFields = (ym: PlainYearMonth): string =>
+  `${ym.year} ${ym.month} ${ym.monthCode} ${ym.daysInMonth} ${ym.daysInYear} ${ym.monthsInYear} ${ym.inLeapYear} ${ym.calendarId}`
+
+/** `a` as the type `kind` names, written by its `toLocaleString`. */
+const locale = (kind: string, a: string): string => {
+  if (kind === "date") {
+    return plainDateFrom(a).toLocaleString()
+  }
+  if (kind === "time") {
+    return plainTimeFrom(a).toLocaleString()
+  }
+  if (kind === "datetime") {
+    return plainDateTimeFrom(a).toLocaleString()
+  }
+  if (kind === "duration") {
+    return durationFrom(a).toLocaleString()
+  }
+  if (kind === "instant") {
+    return instantFrom(a).toLocaleString()
+  }
+  if (kind === "ym") {
+    return plainYearMonthFrom(a).toLocaleString()
+  }
+  if (kind === "md") {
+    return plainMonthDayFrom(a).toLocaleString()
+  }
+  return `unknown type ${kind}`
+}
 
 /** A parse's answer: the value's string, or `RangeError` when it was refused. */
 const parsed = (text: string | null): string => (text === null ? "RangeError" : text)
@@ -240,6 +277,48 @@ const answer = (op: string, a: string, b: string, c: string): string => {
       nanosecond: field(b, "nanosecond"),
     }
     return plainDateTimeFrom(a).with(fields, assign(c)).toString()
+  }
+  if (op === "ym") {
+    const ym: PlainYearMonth | null = plainYearMonthFromOrNull(a)
+    return parsed(ym === null ? null : ym.toString())
+  }
+  if (op === "ym.fields") {
+    return yearMonthFields(plainYearMonthFrom(a))
+  }
+  if (op === "ym.add") {
+    return plainYearMonthFrom(a).add(durationFrom(b)).toString()
+  }
+  if (op === "ym.subtract") {
+    return plainYearMonthFrom(a).subtract(durationFrom(b)).toString()
+  }
+  if (op === "ym.until") {
+    return plainYearMonthFrom(a).until(plainYearMonthFrom(b), difference(c)).toString()
+  }
+  if (op === "ym.since") {
+    return plainYearMonthFrom(a).since(plainYearMonthFrom(b), difference(c)).toString()
+  }
+  if (op === "ym.compare") {
+    return `${plainYearMonthCompare(plainYearMonthFrom(a), plainYearMonthFrom(b))}`
+  }
+  if (op === "ym.toPlainDate") {
+    return plainYearMonthFrom(a).toPlainDate(parseInt(b)).toString()
+  }
+  if (op === "md") {
+    const md: PlainMonthDay | null = plainMonthDayFromOrNull(a)
+    return parsed(md === null ? null : md.toString())
+  }
+  if (op === "md.fields") {
+    const md: PlainMonthDay = plainMonthDayFrom(a)
+    return `${md.monthCode} ${md.day} ${md.calendarId}`
+  }
+  if (op === "md.equals") {
+    return `${plainMonthDayFrom(a).equals(plainMonthDayFrom(b))}`
+  }
+  if (op === "md.toPlainDate") {
+    return plainMonthDayFrom(a).toPlainDate(parseInt(b)).toString()
+  }
+  if (op === "locale") {
+    return locale(a, b)
   }
   return `unknown operation ${op}`
 }

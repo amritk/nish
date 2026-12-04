@@ -700,3 +700,20 @@ In `tests/run.js`, section `sqlite-link`:
   — only a declaration triggers the link, not text in the program.
 - "sqlite-link: the napi addon exports no `sqlite3_` symbol"
   — an addon keeps SQLite's API out of the Node process's namespace.
+
+## WP67 S5: `SqliteError` is an `Error`
+
+`SqliteError` implements `Error`: `name` (`SqliteError`), `message` and a
+`cause` that is always null, since SQLite's result code is where the failure
+starts, then `code` and `extendedCode`. A caller wraps it in a `Failure` and
+reaches it with `findCause`: `tests/link/std_sqlite_cause`
+("link/std_sqlite_cause: exits with 0 and stdout matches expected.out") opens a missing file read-only and finds code
+14 under the caller's link. No other field and no message changed.
+
+`Database.reopenCursor` built its `SqliteError` from the close's code inside
+the branch that narrowed the close's `Err`, the shape WP67 S6's guard
+refuses. It now reads the code out first and builds the error from it, so
+the `SqliteError`'s `code` still carries all the close answered.
+**Untested:** the native adapter's cursor close answers only `SQLITE_OK` or
+`SQLITE_MISUSE` (`unlocked_cursor_close`), and `reopenCursor` passes over
+`SQLITE_MISUSE`, so no run reaches that `Err`.

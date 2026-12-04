@@ -976,3 +976,13 @@ The carrier's TLS tests (PG-9, "TLS in the carrier"):
   `tests/link/std_postgres_tls_roots_panic`,
   `tests/link/std_postgres_tls_connection_panic`,
   `tests/link/std_postgres_tls_pool_panic` (Panic sites)
+
+## WP67 S5: `PgError` is an `Error`
+
+`PgError` implements `Error`: `name` (`PgError`), `message` (the server's
+`M` field, as before) and a `cause` that is always null, since the server's
+ErrorResponse is where the failure starts, then `severity`, `code`,
+`detail`, `hint`, `constraint` and `position`. The constructor's parameters
+are unchanged. `tests/link/std_postgres_cause` ("link/std_postgres_cause: exits with 0 and stdout matches expected.out")
+wraps one in a `Failure` and reaches its SQLSTATE and constraint with
+`findCause`.

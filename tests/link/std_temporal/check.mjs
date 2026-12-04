@@ -37,6 +37,9 @@ const answer = (T, op, a, b, c) => {
   const dateTime = (s) => T.PlainDateTime.from(s)
   const duration = (s) => T.Duration.from(s)
   const instant = (s) => T.Instant.from(s)
+  const yearMonth = (s) => T.PlainYearMonth.from(s)
+  const monthDay = (s) => T.PlainMonthDay.from(s)
+  const kinds = { date, time, datetime: dateTime, duration, instant, ym: yearMonth, md: monthDay }
   const parse = (f) => {
     try {
       return f().toString()
@@ -138,6 +141,38 @@ const answer = (T, op, a, b, c) => {
       return time(a).with(options(b), options(c)).toString()
     case "datetime.with":
       return dateTime(a).with(options(b), options(c)).toString()
+    case "ym":
+      return parse(() => yearMonth(a))
+    case "ym.fields": {
+      const ym = yearMonth(a)
+      return `${ym.year} ${ym.month} ${ym.monthCode} ${ym.daysInMonth} ${ym.daysInYear} ${ym.monthsInYear} ${ym.inLeapYear} ${ym.calendarId}`
+    }
+    case "ym.add":
+      return yearMonth(a).add(duration(b)).toString()
+    case "ym.subtract":
+      return yearMonth(a).subtract(duration(b)).toString()
+    case "ym.until":
+      return yearMonth(a).until(yearMonth(b), difference(c)).toString()
+    case "ym.since":
+      return yearMonth(a).since(yearMonth(b), difference(c)).toString()
+    case "ym.compare":
+      return `${T.PlainYearMonth.compare(yearMonth(a), yearMonth(b))}`
+    case "ym.toPlainDate":
+      return yearMonth(a).toPlainDate({ day: Number(b) }).toString()
+    case "md":
+      return parse(() => monthDay(a))
+    case "md.fields": {
+      const md = monthDay(a)
+      return `${md.monthCode} ${md.day} ${md.calendarId}`
+    }
+    case "md.equals":
+      return `${monthDay(a).equals(monthDay(b))}`
+    case "md.toPlainDate":
+      return monthDay(a).toPlainDate({ year: Number(b) }).toString()
+    case "locale":
+      // Node's toLocaleString formats for a locale; this module's answers
+      // what toString does, so the engine's toString is the answer.
+      return kinds[a] === undefined ? `unknown type ${a}` : kinds[a](b).toString()
     default:
       return `unknown operation ${op}`
   }
@@ -172,6 +207,20 @@ const ENGINE_DIFFERENCES = new Map([
       why: "nish/temporal has only the iso8601 calendar (docs/wp64-temporal.md §8); Node has ECMA-402's calendars",
     },
   ],
+])
+
+/**
+ * Cases the native program refuses with a `RangeError` panic, which vectors.ts
+ * cannot hold, each with the tests/run.js check that pins the native refusal
+ * (`std_temporal_options: <which> raises ...`). The engine must refuse each
+ * with a `RangeError` too.
+ */
+const REFUSALS = new Map([
+  ["ym.add|-271821-04|P1M", "ym-first"],
+  ["ym.add|+275760-09|P1M", "ym-ceiling"],
+  ["ym.subtract|-271821-05|P1M", "ym-floor"],
+  ["ym.add|-271821-05|-P1M", "ym-floor-add"],
+  ["ym.until|-271821-04|2024-01", "ym-until-first"],
 ])
 
 /**
@@ -217,5 +266,17 @@ export const judge = (T) => {
       problems.push(`${c}: Temporal says ${got}, expected.out says ${(want[i] ?? "").slice(c.length + 4)}`)
     }
   })
-  return { count: all.length, problems }
+  for (const [c, which] of REFUSALS) {
+    const [op, a = "", b = "", opts = ""] = c.split("|")
+    let got
+    try {
+      got = answer(T, op, a, b, opts)
+    } catch (e) {
+      got = e instanceof RangeError ? "RangeError" : `threw ${e}`
+    }
+    if (got !== "RangeError") {
+      problems.push(`${c}: Temporal says ${got}, but tests/run.js pins the native ${which} refusal as a RangeError`)
+    }
+  }
+  return { count: all.length + REFUSALS.size, problems }
 }
