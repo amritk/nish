@@ -209,36 +209,28 @@ entry:
   %13 = load %struct.nish_array*, %struct.nish_array** %buf.addr, align 8
   %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 0
   %15 = load i64, i64* %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %16 = icmp eq i64 %15, 0
-  br i1 %16, label %pop.empty, label %pop.ok
-
-pop.empty:
-  call void @nish_panic_index(i64 0, i64 0)
-  unreachable
-
-pop.ok:
-  %17 = sub i64 %15, 1
-  store i64 %17, i64* %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 2
-  %19 = load i8*, i8** %18, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %20 = bitcast i8* %19 to i8*
-  %21 = getelementptr inbounds i8, i8* %20, i64 %17
-  %22 = load i8, i8* %21, align 1, !alias.scope !4, !noalias !3, !tbaa !14
-  %23 = zext i8 %22 to i64
-  %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
-  %25 = load i64, i64* %24, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %26 = icmp ule i64 %12, %25
-  br i1 %26, label %ffi.ok, label %ffi.length
+  %16 = sub i64 %15, 1
+  store i64 %16, i64* %14, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %13, i64 0, i32 2
+  %18 = load i8*, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %19 = bitcast i8* %18 to i8*
+  %20 = getelementptr inbounds i8, i8* %19, i64 %16
+  %21 = load i8, i8* %20, align 1, !alias.scope !4, !noalias !3, !tbaa !14
+  %22 = zext i8 %21 to i64
+  %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
+  %24 = load i64, i64* %23, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %25 = icmp ule i64 %12, %24
+  br i1 %25, label %ffi.ok, label %ffi.length
 
 ffi.length:
   call void @nish_panic(i8* bitcast ({ i64, [71 x i8] }* @.str.0 to i8*))
   unreachable
 
 ffi.ok:
-  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 2
-  %28 = load i8*, i8** %27, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %29 = call i64 @pwrite(i32 -1, i8* %28, i64 %12, i64 %23)
-  ret i64 %29
+  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 2
+  %27 = load i8*, i8** %26, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %28 = call i64 @pwrite(i32 -1, i8* %27, i64 %12, i64 %22)
+  ret i64 %28
 }
 
 define noundef i64 @viaNew() #2 {

@@ -51,13 +51,15 @@
 // no `nish_aes_` symbol at all.
 //
 // `std/crypto/sha256.ts`'s block function, `sha256Compress`, is a seam of the
-// same kind (`isSha256Seam`), on SHA-NI or the ARMv8 SHA-256 instructions in
-// `runtime/runtime-sha256.c`, behind `nish_sha256_hw` and `NISH_SHA256`, and
-// emitted as written on wasm32. It differs in one way: its guard is in the
-// function, not its callers, so the kernel checks the same guard and answers
-// whether it ran, and the branch falls to the Nish call, which panics with its
-// own message, when it did not. The schedule array it is handed is the Nish
-// code's scratch, which the kernel keeps in registers instead.
+// same kind (`isSha256Seam`), on SHA-NI, AVX2 and BMI2, or the ARMv8 SHA-256
+// instructions in `runtime/runtime-sha256.c`, behind `nish_sha256_hw` and
+// `NISH_SHA256`, and emitted as written on wasm32. It differs in one way: its
+// guard is in the function, not its callers, so the kernel checks the same
+// guard and answers whether it ran, and the branch falls to the Nish call,
+// which panics with its own message, when it did not. The schedule array it is
+// handed is the Nish code's scratch: the SHA instructions keep the schedule in
+// registers, and the AVX2 body writes W + K there, where the hashers' wipes
+// reach it.
 //
 // WP38 S6a: `nish/bytes` has five walks lowered S1's way, the call replaced
 // outright (`bytesWalkOf`). Four are byte-class runs — JSON's blanks, the

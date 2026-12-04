@@ -133,6 +133,8 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_BLEND_NONE 0
 /** Straight alpha: src * srcAlpha + dst * (1 - srcAlpha). */
 #define NISHGFX_BLEND_ALPHA 1
+/** Additive: src * 1 + dst * 1, for colour and alpha both. */
+#define NISHGFX_BLEND_ADD 2
 
 /* Step modes nishgfx_pipeline_desc_step() takes: WGPUVertexStepMode's values. */
 /** The vertex buffer advances once a vertex. */
@@ -151,6 +153,11 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 
 /** The smallest uniform block binding 4 of the pass layout takes, in bytes: 16 floats. */
 #define NISHGFX_PASS_UNIFORM_BYTES 64
+
+/** The most read_write storage buffers nishgfx_compute_pipeline_create_storage() lays out. */
+#define NISHGFX_COMPUTE_STORAGES 8
+/** The binding of the uniform block in nishgfx_compute_pipeline_create_storage()'s layout. */
+#define NISHGFX_COMPUTE_UNIFORM_BINDING 8
 
 /** One input or window event. Fields a kind does not use are zero. */
 typedef struct NishGfxEvent {
@@ -529,7 +536,7 @@ void nishgfx_pipeline_desc_topology(NishGfxPipelineDesc *desc, uint32_t topology
  * Set how the color target blends; it starts as NISHGFX_BLEND_NONE.
  *
  * @param desc the builder
- * @param mode NISHGFX_BLEND_NONE or NISHGFX_BLEND_ALPHA
+ * @param mode NISHGFX_BLEND_NONE, NISHGFX_BLEND_ALPHA or NISHGFX_BLEND_ADD
  * @returns 0, or -1 for another mode or a null builder (the mode is unchanged)
  */
 int32_t nishgfx_pipeline_desc_blend(NishGfxPipelineDesc *desc, uint32_t mode);
@@ -548,7 +555,8 @@ int32_t nishgfx_pipeline_desc_step(NishGfxPipelineDesc *desc, uint32_t mode);
  * sampler at 0, a float 2D texture at each of 1 to 3, a uniform buffer of at
  * least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
  * (nishgfx_pass_set_bind_group_offset()), and a filtering sampler at 5, each
- * seen by both stages. The device makes the layout the first time it is
+ * seen by both stages, and a read-only storage buffer at 6, seen by the
+ * vertex stage. The device makes the layout the first time it is
  * asked for and keeps it until it is released.
  *
  * @param desc the builder
@@ -939,6 +947,24 @@ int32_t nishgfx_offscreen_read(NishGfxOffscreen *offscreen, void *dst, size_t ca
 NishGfxComputePipeline *nishgfx_compute_pipeline_create(NishGfxDevice *device, NishGfxShader *shader,
                                                         const char *entry);
 /**
+ * A compute pipeline running `entry` of `shader` over an explicit layout:
+ * group 0 holds a read_write storage buffer at each binding 0 to count - 1
+ * and a uniform buffer of at least NISHGFX_PASS_UNIFORM_BYTES at
+ * NISHGFX_COMPUTE_UNIFORM_BINDING, set with a dynamic offset
+ * (nishgfx_compute_pass_set_bind_group_offset()), each seen by the compute
+ * stage. A bind group over it comes from nishgfx_bind_group_new_compute().
+ *
+ * @param device the device it lives on
+ * @param shader the module holding the entry point
+ * @param entry the `@compute` entry point's name
+ * @param count the storage buffers, 1 to NISHGFX_COMPUTE_STORAGES
+ * @returns the pipeline, or null for a null argument, a count out of range,
+ *   or when the device answers none; a pipeline the device refuses is
+ *   reported through the device's error ring
+ */
+NishGfxComputePipeline *nishgfx_compute_pipeline_create_storage(NishGfxDevice *device, NishGfxShader *shader,
+                                                                const char *entry, uint32_t count);
+/**
  * Release a compute pipeline.
  *
  * @param pipeline the pipeline to release
@@ -977,6 +1003,18 @@ void nishgfx_compute_pass_set_pipeline(NishGfxComputePass *pass, NishGfxComputeP
  * @param group the group
  */
 void nishgfx_compute_pass_set_bind_group(NishGfxComputePass *pass, uint32_t index, NishGfxBindGroup *group);
+/**
+ * Bind `group` at `index` with one dynamic offset, for a layout of one
+ * dynamic-offset binding such as nishgfx_compute_pipeline_create_storage()'s;
+ * a null group is ignored.
+ *
+ * @param pass the pass
+ * @param index the group's index, 0 to 3
+ * @param group the group
+ * @param offset the dynamic offset, in bytes, a multiple of 256
+ */
+void nishgfx_compute_pass_set_bind_group_offset(NishGfxComputePass *pass, uint32_t index, NishGfxBindGroup *group,
+                                                uint32_t offset);
 /**
  * Dispatch x * y * z workgroups of the pass's pipeline.
  *

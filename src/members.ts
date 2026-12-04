@@ -697,7 +697,7 @@ const opaqueMemberMessage = (name: string, member: string): string =>
 /**
  * WP64 S2: a method of a class the global `Temporal` binds, given what
  * Node's Temporal takes and the subset does not: an options bag past the
- * arguments it has (`a.until(b, { largestUnit: "day" })`), or a property bag
+ * arguments it has (`t.toString({ smallestUnit: "minute" })`), or a property bag
  * or a string where it takes a `Temporal.Duration` (`d.add({ days: 1 })`,
  * `d.add("P1D")`). Refused with
  * the spelling the subset has, before the argument check says something vaguer.
@@ -723,8 +723,8 @@ const refuseTemporalBag = (
     const arg = args.children[i]
     let what = ""
     if (i >= params) {
-      what = "an options argument"
-    } else if (arg.kind === NodeKind.Object) {
+      what = "an extra argument"
+    } else if (arg.kind === NodeKind.Object && !isOptionsBag(ctx, method.paramTypes[i + 1])) {
       what = "an object"
     } else if (arg.kind === NodeKind.String && method.paramTypes[i + 1] !== T_STRING) {
       what = "a string"
@@ -736,6 +736,25 @@ const refuseTemporalBag = (
     i = i + 1
   }
   return false
+}
+
+/**
+ * WP64 S4: whether a Temporal method's parameter is an options bag, a class
+ * of `?` fields with defaults (`DifferenceOptions`) that an object literal
+ * fills, rather than a class such as `Temporal.Duration` that a property bag
+ * stands in for.
+ */
+const isOptionsBag = (ctx: CheckContext, param: i32): boolean => {
+  const info = ctx.program.structByType(ctx.table.stripNull(param))
+  if (info === null || info.fields.length === 0) {
+    return false
+  }
+  for (const field of info.fields) {
+    if (!field.optional) {
+      return false
+    }
+  }
+  return true
 }
 
 /**
@@ -1249,7 +1268,10 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
     return target
   }
   for (const field of info.fields) {
-    if (!namedIn(seen, field.name) && !namedIn(spread, field.name)) {
+    // A class's `f?: T = lit` may be left out: the literal stores the
+    // default (`emitObjectLiteral`). Every other field is set, as TypeScript
+    // has it.
+    if (!field.optional && !namedIn(seen, field.name) && !namedIn(spread, field.name)) {
       ctx.error(
         expr,
         `Object literal for \`${ctx.table.typeName(info.type)}\` is missing field \`${field.name}\``

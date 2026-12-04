@@ -6,7 +6,9 @@ export const test = (): number => {
   mkdirSync("build");
   const dir = "build/cg_sec_readdir_pass";
   mkdirSync(dir);
-  writeFileSync(`${dir}/alpha_first_entry`, "a");
+  if (writeFileSync(`${dir}/alpha_first_entry`, "a").isErr()) {
+    return 1;
+  }
   let keep = "unset";
   for (let i = 0; i < 3; i++) {
     const pad = i === 0 ? "" : "QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ";

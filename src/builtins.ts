@@ -1109,11 +1109,17 @@ export const checkBuiltinFunctionNamed = (
     }
     return T_F64
   }
+  // `readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
+  // whose `Err` is a positive errno, where Node throws: they never exit, so
+  // they are no panic site (`src/panics.ts`), and the must-use rule refuses a
+  // call that drops the answer.
   if (name === "readFileSync" || name === "readFileSyncOrNull") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return name === "readFileSync" ? T_STRING : ctx.table.nullableOf(T_STRING)
+    return name === "readFileSync"
+      ? ctx.table.resultOf(T_STRING, T_I32, R_UNKNOWN)
+      : ctx.table.nullableOf(T_STRING)
   }
   // WP34 N2. The file's bytes as they are on disk, for a DER key or a packet
   // capture: no UTF-8 is assumed, so a zero byte and a byte of 0x80 or above
@@ -1130,8 +1136,7 @@ export const checkBuiltinFunctionNamed = (
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
       checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
     }
-    requireStatementPosition(ctx, call, name)
-    return T_VOID
+    return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
   }
   if (name === "write" || name === "writeError") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {

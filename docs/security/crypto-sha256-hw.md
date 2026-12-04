@@ -1,22 +1,30 @@
-# Security audit: the SHA-256 block kernel (SHA-NI and ARMv8)
+# Security audit: the SHA-256 block kernel (SHA-NI, AVX2 and ARMv8)
 
 Part of the repository security audit (#363). This record says what was
 checked in `runtime/runtime-sha256.c`, the C kernel that runs SHA-256's block
 function on the CPU's own SHA-256 instructions, and in the branch the compiler
 puts in front of `std/crypto/sha256.ts`'s `sha256Compress` to reach it. It
 says how it was checked, what was found, and which test pins each property.
-Anchors are at #1055, the change that adds the kernel, unless a row names another commit.
+Anchors are at #1055, the change that adds the kernel, unless a row names
+another commit. The AVX2 body, for an x86-64 CPU with AVX2 and BMI2 and no
+SHA-NI, came later; its rows and paragraphs say so, and the `:line` anchors in
+Scope are at that change.
 
 ## Scope
 
-- `runtime/runtime-sha256.c`: `nish_sha256_compress` (`:161`), its guard
-  (`:163`), the inlined block for x86-64 (SHA-NI with SSSE3 and SSE4.1) and
+- `runtime/runtime-sha256.c`: `nish_sha256_compress` (`:299`), its guard
+  (`:301`), the inlined block for x86-64 (SHA-NI with SSSE3 and SSE4.1) and
   for AArch64 (the ARMv8 Cryptography Extension's `sha256h`, `sha256h2`,
-  `sha256su0` and `sha256su1`), the round-constant table (`:79`), the CPU
-  questions (`nish_sha256_cpu`, `:174` CPUID, `:187` Linux `getauxval`,
-  `:195` macOS `sysctlbyname`, `:203` any other AArch64 system), the resolver
-  `nish_sha256_hw` (`:212`, `NISH_SHA256` read at `:217`) and the wasm32 and
-  other-target stubs (`:230`, `:234`). Its contract in `runtime/nish.h`.
+  `sha256su0` and `sha256su1`), the AVX2 and BMI2 body
+  `nish_sha256_block_avx2` (`:228`, x86-64 only, a `noinline` function of its
+  own), the round-constant table (`:103`), the CPU questions
+  (`nish_sha256_cpu`, `:318` CPUID; `nish_sha256_cpu_avx2`, `:330` CPUID and
+  `xgetbv`; `:347` Linux `getauxval`, `:355` macOS `sysctlbyname`, `:363` any
+  other AArch64 system), the resolver `nish_sha256_hw` (`:400`) and the
+  first-call question it hands to `nish_sha256_resolve` (`:380`, a `noinline`,
+  `cold` function, `NISH_SHA256` read at `:385`), and the wasm32 and
+  other-target stubs. Its contract in
+  `runtime/nish.h`.
 - The lowering: `isSha256Seam` (`src/kernels.ts:178`), which picks out
   `sha256Compress` by its module and signature, and `emitKernelArm`
   (`src/emit.ts:1737`, called at `:1690`), which emits
@@ -60,13 +68,20 @@ array in other code) is in the model, which is what a wipe is for.
    negative `at`, a block ending past the source, a source longer than
    `toI32` reads), each of which must leave the state untouched and answer 0;
    then the resolver under each pin. Natively on x86-64, and on AArch64 through
-   qemu-user where binfmt is registered (with `QEMU_CPU=max`).
+   qemu-user where binfmt is registered (with `QEMU_CPU=max`). On an x86-64
+   with both bodies it runs each from the same seed, 40,040 cases in all
+   ("sha256: 40040 cases agree across sha-ni and avx2; the resolver picks
+   every pin"), and pins `NISH_SHA256=avx2` to the AVX2 body.
 3. Read the `clang -O2` assembly of the unit for x86-64 at the baseline and at
    `x86-64-v3`, and for aarch64, with `tests/ct-asm-runtime.js`: the kernel's
    arguments' contents secret, the headers and `at` public, every branch, call,
    load and store address and variable-latency instruction checked. The x86-64
    kernel spills seven times; the stack model follows each spill and its
-   reload. The aarch64 kernel does not spill.
+   reload. The aarch64 kernel does not spill. The AVX2 body is a callee the
+   reading follows, with its labels, so its one loop, on a round counter that
+   starts at 0 and steps by 16 to 48, reads as a branch on a public value; a
+   callee that loops on a secret is refused (`nish_aes_leaky_callee` in
+   `tests/simd/aes-leaky.c`).
 4. Linked `sha256_hw_vectors` and `sha256_hw_agree` with the kernel wrapped
    by a counter (`-Wl,--wrap`), ran each with `NISH_SHA256` unset and set to
    `soft`, and compared the two stdouts with each other and with
@@ -74,7 +89,8 @@ array in other code) is in the model, which is what a wipe is for.
    has. Linked a SHA-256 module for wasm32 under `--profile wasi` and the
    freestanding `--profile wasm`, and read the IR and the link for
    `nish_sha256_` references.
-5. Measured the unit's `.text*` at `-Oz` against its 512-byte budget.
+5. Measured the unit's `.text*` at `-Oz` against its budget: 495 of 512
+   bytes at #1055, 4,544 of 4,608 with the AVX2 body (3,869 of them).
 6. Built a differential program the same way, counted, and held it to Node's
    OpenSSL-backed crypto under both settings: FIPS 180-4's vectors, the
    lengths either side of each padding boundary (55, 56, 63, 64, 65, 119, 120,
@@ -126,15 +142,40 @@ taskset -c 3 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --ro
 node tests/run.js "sha256 kernel"
 ```
 
-There the default column runs the Nish body, and the "sha256 kernel" checks
-expect no kernel call under either setting.
+There the default column runs the AVX2 body, since Cascade Lake has AVX2
+and BMI2, and the "sha256 kernel" checks expect a kernel call by default and
+none under `NISH_SHA256=soft`. A CPU with neither SHA-NI nor AVX2 and BMI2
+runs the Nish body by default, and those checks expect no kernel call under
+either setting.
+
+### The AVX2 body, measured
+
+On another review container: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores,
+`sha_ni avx2 bmi2 avx512f`, TSC 2.300 GHz, OpenSSL 3.0.13. It has SHA-NI, so
+the AVX2 body was forced with `NISH_SHA256=avx2`; no CPU without SHA-NI was
+available. `node bench/sha256-block/run.mjs --compiler build/nish --avx2`, two
+runs of 14 to 16 interleaved rounds each, minimum ns a block on a 16 KiB
+message, run 1 / run 2:
+
+| Body | default x86-64 | `--cpu x86-64-v3` |
+| --- | --- | --- |
+| Nish (`NISH_SHA256=soft`) | 157.5 / 157.5 | 145.0 / 145.1 |
+| AVX2 body (`NISH_SHA256=avx2`) | 130.8 / 130.7 (−17.0%) | 129.4 / 129.6 (−10.7%) |
+| SHA-NI kernel (the default here) | 36.1 / 36.1 | 36.0 / 36.1 |
+
+A byte copy of the soft build was within ±0.1% of it on both runs. Counted by
+single-stepping under `ptrace`, the Nish body runs 3414 instructions a block
+and the AVX2 body 2140. The short-message, HMAC, HS256 and PBKDF2 rows are in
+[bench/sha256-block/README.md](https://github.com/amritk/nish/blob/main/bench/sha256-block/README.md#the-numbers),
+and the JWT rows in
+[bench/jwt-verify/README.md](https://github.com/amritk/nish/blob/main/bench/jwt-verify/README.md#the-avx2-body).
 
 ## Findings
 
 | Id | Severity | Where (before the fix) | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | SHA256HW-1 | Low | `runtime/runtime-sha256.c:163` (before the fix: `at < 0 \|\| src->len < 64 \|\| (uint64_t)at > src->len - 64`) | The kernel's guard read the source's length as it is, where `sha256Compress`'s reads it through `toI32`, which saturates at 2^31 - 1. On a source longer than that, an `at` past 2^31 - 65 was refused by the Nish guard and run by the kernel: the two paths disagreed, which the seam's contract forbids, and a driver that handed such an `at` with a shorter backing read past it (the edge case segfaulted, exit 139). No caller in `std/` reaches it: `Sha256.update` steps `at` by 64 from 0 over a length it has already narrowed with `toI32`. | **Fixed** (#1055): the guard refuses `at > INT32_MAX - 64` as well, the Nish guard's bound for every length past 2^31 - 1. Pinned by `tests/simd/sha256.c`'s "a source past 2^31 - 1 bytes, one past the last offset toI32 of its length allows", which faulted before the fix. |
-| SHA256HW-2 | Low | `runtime/runtime-sha256.c` (`nish_sha256_compress`, the inlined block) | **What the kernel cannot wipe.** On the kernel path the eight state words, the sixteen message words and every round's intermediate pass through XMM or NEON registers, and on x86-64 `clang -O2` spills seven of them to the stack. When the kernel returns they stay there until later code overwrites them, and a later memory disclosure could read them; for HMAC that is a block derived from the key. No store from C or the language reaches a register or a spill slot the compiler chose. The kernel keeps no buffer of its own and never writes `w`, the schedule the Nish path leaves in the caller's array; what it does write, the state in `h`, HMAC's hashers wipe as on the Nish path (K1-7). | Open, recorded: neither the language nor C has a way to reach it, as for AEAD-4 ([crypto-aead.md](crypto-aead.md)). |
+| SHA256HW-2 | Low | `runtime/runtime-sha256.c` (`nish_sha256_compress`, the inlined block) | **What the kernel cannot wipe.** On the kernel path the eight state words, the sixteen message words and every round's intermediate pass through XMM or NEON registers, and on x86-64 `clang -O2` spills seven of them to the stack. When the kernel returns they stay there until later code overwrites them, and a later memory disclosure could read them; for HMAC that is a block derived from the key. No store from C or the language reaches a register or a spill slot the compiler chose. The SHA-NI and ARMv8 kernels keep no buffer of their own and never write `w`, the schedule the Nish path leaves in the caller's array; what they do write, the state in `h`, HMAC's hashers wipe as on the Nish path (K1-7). The AVX2 body (added later) keeps the state and its working variables in general registers and the schedule in XMM registers, spills only its three pointer arguments (public), and writes W + K for the 64 rounds into `w`, the 64 words the Nish path writes W into, which the same wipes reach. | Open, recorded: neither the language nor C has a way to reach it, as for AEAD-4 ([crypto-aead.md](crypto-aead.md)). |
 
 The constant-time checker's own gap, found reading this kernel (aarch64's
 SHA-256 instructions read as overwriting their destination), is CT-20 in
@@ -150,6 +191,15 @@ loads and stores are at addresses those fix: `src->data + at` for sixteen
 words, `h->data` for eight, and the whole round-constant table, read in order
 from its first word to its last whatever the data. Each block runs the same
 instructions in the same order.
+
+The AVX2 body adds one loop, three passes of sixteen rounds over a counter
+that starts at 0 and steps by 16, and its loads and stores are at addresses
+that counter fixes: `w->data` for the 64 W + K words, written in the
+schedule's passes and read back in the rounds, and the round-constant table
+in order. `tests/ct-asm-runtime.js` follows the kernel's call into it and
+reads the callee with its labels, so the loop's branch is checked to be on the
+counter, and a callee whose loop tests a secret is refused
+(`nish_aes_leaky_callee`).
 
 The resolver's branches are on the CPU's feature bits and `NISH_SHA256`, never
 on data, and its answer is cached once per process. `tests/ct-asm-runtime.js`
@@ -167,7 +217,9 @@ not on the data, and both bodies are held to constant time (the walker by
 [crypto-k1.md](crypto-k1.md) and the `ct_asm_*` fixtures).
 
 **What it does not model.** The instructions' own timing: `sha256rnds2`,
-`sha256msg1`, `sha256msg2`, `pshufb`, `pblendw` and `palignr`, and `sha256h`,
+`sha256msg1`, `sha256msg2`, `pshufb`, `pblendw` and `palignr`; the AVX2 body's
+`rorx`, `andn`, `vpshufb`, `vpalignr`, `vpsrld`, `vpslld`, `vpsrlq`,
+`vpxor`, `vpaddd` and `vpshufd`, and the scalar adds, XORs and ANDs; and `sha256h`,
 `sha256h2`, `sha256su0` and `sha256su1`, are taken as data-independent. Intel
 lists the SHA extensions among the instructions whose latency does not depend
 on their data, and Arm lists the SHA-256 instructions among those FEAT_DIT
@@ -180,27 +232,31 @@ what the register allocator spills, which SHA256HW-2 records.
 
 The kernel holds secret state only in registers and the spill slots the
 compiler picks; SHA256HW-2 records both. In memory it writes only the new
-state into `h`, which the caller owns: HMAC's hashers wipe their state, block
-and schedule on the kernel path as on the Nish path (K1-7 in
-[crypto-k1.md](crypto-k1.md)), and on the kernel path the schedule is simply
-never written. The resolver holds no secret.
+state into `h`, which the caller owns, and on the AVX2 body W + K into `w`,
+the caller's schedule: HMAC's hashers wipe their state, block and schedule on
+the kernel path as on the Nish path (K1-7 in [crypto-k1.md](crypto-k1.md)).
+On the SHA-NI and ARMv8 kernels the schedule is simply never written. The
+resolver holds no secret.
 
 ## Properties verified
 
 | property | pinned by |
 | --- | --- |
-| The kernel computes FIPS 180-4's block on every path the CPU runs, against a portable block, on 20,000 seeded blocks and the specification's vectors | `simd: ${label}: ${said}` with label `sha256 native ${process.arch}` ("sha256: 20020 cases agree across sha-ni; the resolver picks every pin" on an x86-64 with SHA-NI) |
+| The kernel computes FIPS 180-4's block on every path the CPU runs, against a portable block, on 20,000 seeded blocks and the specification's vectors | `simd: ${label}: ${said}` with label `sha256 native ${process.arch}` ("sha256: 40040 cases agree across sha-ni and avx2; the resolver picks every pin" on an x86-64 with SHA-NI and AVX2) |
+| A CPU with AVX2 and BMI2 runs the AVX2 body, from the same seed | `simd: sha256 ran the avx2 path, which /proc/cpuinfo says this CPU has` |
 | The ARMv8 path is run, not only compiled, on an x86-64 host with qemu-user | `simd: sha256 aarch64 through binfmt (QEMU_CPU=max), the ARMv8 SHA-256 path names armv8-sha2 as the paths it ran` |
 | A CPU that has the instructions runs them | `simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has` |
 | Each refused shape, SHA256HW-1's included, leaves the state untouched and answers 0 | `tests/simd/sha256.c`'s `refuses(...)` rows, in the same `simd:` check |
-| The kernel branches only on public values and loads and stores only at public addresses, on both targets and both x86-64 levels | `ct_asm: runtime-sha256.c nish_sha256_compress on ${target}: no branch on a secret, call, secret-indexed access or secret-dependent latency` |
+| The kernel branches only on public values and loads and stores only at public addresses, on both targets and both x86-64 levels, the AVX2 body it calls included | `ct_asm: runtime-sha256.c nish_sha256_compress on ${target}: no branch on a secret, call, secret-indexed access or secret-dependent latency` |
+| A callee's loop that branches on a secret is refused, so the AVX2 body's loop is read, not waved through | `ct_asm: ${r.file} ${r.fn} on ${r.target}: refused for ${r.expect}` with `nish_aes_leaky_callee` ("a branch on a secret in a callee's loop") |
 | The unit exports nothing the reading leaves out | `ct_asm: runtime-sha256.c nish_sha256_hw on ${target}: exports exactly the kernels read here and nish_sha256_hw` |
 | The kernel and the walker print the same bytes, end to end, and those are the expected ones | `sha256 kernel: ${program} prints the same bytes with NISH_SHA256 unset and with NISH_SHA256=soft, and they are its expected.out` |
 | `NISH_SHA256=soft` pins the Nish path | `sha256 kernel: ${program} under NISH_SHA256=soft calls no kernel` |
+| `NISH_SHA256=avx2` runs the AVX2 body where the CPU has it, SHA-NI or not, and prints the same bytes | `sha256 kernel: ${program} under NISH_SHA256=avx2 calls the kernel and prints its expected.out`, and the resolver's pins in `tests/simd/sha256.c` |
 | Unset, the kernel runs where the CPU has it | `sha256 kernel: ${program} with NISH_SHA256 unset calls the kernel, which /proc/cpuinfo says this CPU runs` |
 | A program that never hashes links none of the unit; one that does keeps it | `simd: --profile ${profile} links hello with runtime-sha256.c to the same bytes as without it, and a program that calls the kernel runs it` |
 | A wasm32 build references no kernel and runs the Nish path | `sha256 kernel: --profile wasi compiles ${program} to IR and a .wasm that reference no nish_sha256_ symbol, and it prints its expected.out`; `simd: --profile wasi links runtime-sha256.c, and nish_sha256_hw answers 0 there`; `sha256 kernel: the freestanding --profile wasm link of a SHA-256 module compiled for the host adds runtime-sha256.c once, and hashes as Node does` |
 | An x86-64 or AArch64 toolchain without the intrinsic headers builds the stubs, not a compile error (#1087) | `runtime-sha256.c for ${triple} with the intrinsic headers hidden is the stub, nish_sha256_compress, nish_sha256_hw and nothing it asks for, where the same build with them selects the kernel`, for `x86_64-linux-gnu` and `aarch64-linux-gnu` |
-| HMAC-SHA256, HS256 and `hmacCopySha256` (PBKDF2) take the kernel by default and the Nish body under `NISH_SHA256=soft`, and both match Node's crypto on seeded keys and lengths | `sha256 kernel: the ${mode} differential prints Node's lines with NISH_SHA256 ${setting}, calling the kernel ${kernel ? "at least once" : "never"}` for `sha`, `hmac`, `hs256` and `pbkdf2` |
-| The unit stays small | `${label}: .text* at -Oz fits the ${budget} byte budget` with label `runtime-sha256.c` (495 of 512 bytes at #1055) |
+| HMAC-SHA256, HS256 and `hmacCopySha256` (PBKDF2) take the kernel by default and the Nish body under `NISH_SHA256=soft`, and both match Node's crypto on seeded keys and lengths | `sha256 kernel: the ${mode} differential prints Node's lines with NISH_SHA256 ${setting}, calling the kernel ${kernel ? "at least once" : "never"}` for `sha`, `hmac`, `hs256` and `pbkdf2`, with `NISH_SHA256` unset, `soft` and, on a CPU with AVX2 and BMI2, `avx2` |
+| The unit stays small | `${label}: .text* at -Oz fits the ${budget} byte budget` with label `runtime-sha256.c` (495 of 512 bytes at #1055; 4,544 of 4,608 with the AVX2 body) |
 | The SHA-256 instructions keep their destination's taint, on aarch64 (CT-20) and x86-64 | `AUDIT_CORNERS` in `tests/ct-asm.js` |

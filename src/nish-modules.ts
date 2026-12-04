@@ -318,7 +318,7 @@ export const nishModuleExports = (specifier: string): string => {
     return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"
   }
   if (specifier === `${BUILTIN_SCHEME}net`) {
-    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD"
+    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, pollWaitBatchUs, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD, NET_RING_RESERVE"
   }
   if (specifier === `${BUILTIN_SCHEME}term`) {
     return "readStdin, waitStdin, isTerminal, terminalSize, setRawMode, setTerminalRestore"
@@ -404,7 +404,7 @@ export const netSignature = (name: string): string => {
   if (name === "pollWait") {
     return "imi"
   }
-  if (name === "pollWaitBatch") {
+  if (name === "pollWaitBatch" || name === "pollWaitBatchUs") {
     return "imiii"
   }
   if (name === "netSetOption") {
@@ -536,6 +536,9 @@ export const netSymbol = (name: string): string => {
  * and 4 are the bits before it, and `NET_LISTEN_RING_WIDE` the bit after,
  * which asks for rings of up to 65,536 slots; `NET_LISTEN_RING_SPREAD`, 32,
  * has the rings accept from eight listeners of the port.
+ * `NET_RING_RESERVE`, 6, is `netSetOption`'s too, but the ring listener's
+ * rather than the socket's: it makes the rings for a count of connections
+ * up front.
  */
 export const netOption = (name: string): i32 => {
   if (name === "NET_TCP_NODELAY") {
@@ -552,6 +555,9 @@ export const netOption = (name: string): i32 => {
   }
   if (name === "NET_SO_RCVBUF") {
     return 5
+  }
+  if (name === "NET_RING_RESERVE") {
+    return 6
   }
   if (name === "NET_UNIX_UNLINK_STALE" || name === "NET_UNIX_STREAM") {
     return 1

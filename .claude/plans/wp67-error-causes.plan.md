@@ -139,16 +139,16 @@ stages:
     todos:
       - id: expect-runtime
         content: Add a panic that writes its message in pieces (claim, one write per link, exit) to runtime/runtime.c and runtime/runtime-wasm.c, reserved in src/c-symbols.ts — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-lowering
         content: Lower expect's error arm in src/emit-result.ts through that panic, one piece per link — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-case
         content: Add tests/cases/res_expect_chain with a stderr and exit-status check, and keep panics_expect and panics_oom passing — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
       - id: expect-goldens
         content: Regenerate the .ll and --emit-panics goldens that move and add DECLARED entries in tests/nish-cmp.js — see WP67 S4 — expect prints the error and every cause
-        status: pending
+        status: completed
   - id: s5-std
     title: WP67 S5 — std keeps every cause
     goal: Every std conversion site in the S0 inventory keeps the original instead of folding it into text, and std's error classes implement Error (D12).

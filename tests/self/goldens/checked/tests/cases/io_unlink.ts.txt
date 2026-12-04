@@ -5,7 +5,7 @@ function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write_file
   calls: nish_arena_mark nish_arena_release nish_is_dir nish_mkdir nish_print nish_read_file_or_null nish_str_concat nish_str_from_i32 nish_unlink nish_write_file
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:9 file: string (const)
-  local +5:9 dir: string (const)
-  local +7:9 refused: i32 (const)
+  local +7:9 dir: string (const)
+  local +9:9 refused: i32 (const)

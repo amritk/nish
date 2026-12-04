@@ -628,6 +628,16 @@ const isStdTwin = (module) => module.endsWith(STD_TWIN_SUFFIX)
  */
 const STD_HOST_MODULES = ["std/gpu/web.ts"]
 
+/**
+ * The std/ modules whose classes take their meaning from being the library's
+ * module: `markAtomicClass` (src/parallel.ts) makes `AtomicI32` and the atomic
+ * arrays atomic only when `isThreadsModule` sees `nish/threads`, so the same
+ * file built as a program's root is ordinary classes whose bodies have index,
+ * overflow and fault sites no importer of `nish/threads` can reach. The panic
+ * sweep builds these through an importer, as every caller sees them.
+ */
+const STD_IDENTITY_MODULES = ["std/threads.ts"]
+
 /** Whether `module` builds only for wasm32: a twin, or a host module the twins import. */
 const stdWasmOnly = (module) => isStdTwin(module) || STD_HOST_MODULES.includes(module)
 
@@ -1586,9 +1596,6 @@ if (SHARD === 1) {
     "  call void @nish_panic_slice(i64 %0, i64 %1, i64 %2)",
     "  call void @nish_panic_div(i1 zeroext %0)",
     "  call void @nish_panic_overflow(i32 0)",
-    "  %1 = call i8* @nish_read_file(i8* %0)",
-    "  call void @nish_write_file(i8* %0, i8* %1)",
-    "  call void @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_write(i8* %0, i32 2, i1 true)\n  call void @nish_exit(i32 1)",
     "ffi.nul:\n  call void @nish_panic(i8* %0)",
     "ffi.nul.3:\n  call void @nish_panic(i8* %0)",
@@ -1599,6 +1606,9 @@ if (SHARD === 1) {
     "  call void @nish_write(i8* %0, i32 2, i1 false)",
     "  %1 = call i8* @nish_read_file_or_null(i8* %0)",
     "  %1 = call i32 @nish_random_fill(%struct.nish_array* %0)",
+    "  %2 = call i32 @nish_read_file(i8* %0, i8** %1)",
+    "  %2 = call i32 @nish_write_file(i8* %0, i8* %1)",
+    "  %2 = call i32 @nish_append_file(i8* %0, i8* %1)",
     "  call void @nish_exit(i32 %0)",
   ].filter((line) => panicOracle(define([line]), clean, null).failures.length > 0)
   check(
@@ -2064,6 +2074,139 @@ const { linkShard, sectionShard } = (() => {
 })()
 /** Whether this shard runs the dealt section `key`: the filter selects it and the deal gave it here. */
 const dealtHere = (key) => DEALT_SECTIONS[key].selected && SHARD === sectionShard(key)
+
+// ---- The --emit-panics kinds and the map-seed site, against docs/LANGUAGE.md ------
+
+// Every kind `panicKindName` in `src/panics.ts` can write into an
+// `--emit-panics` report has a row in docs/LANGUAGE.md's table under "Panic
+// sites", and the row's "Allowed by default" cell says what `isAllowed`
+// answers for the constants that name it: "yes", "no", or, for a name two
+// constants share with different answers (`misuse`, which `--deny-misuse`
+// turns into `PANIC_MISUSE_DENIED`), "yes" with the flag that withdraws it.
+// A constant with no `case` is written as the `default:` name. The source is
+// read as text, so the check also fails when it finds fewer than 20 names.
+if (SHARD === 1 && selects("panics", "deny_panics")) {
+  const source = fs.readFileSync(path.join(root, "src", "panics.ts"), "utf8")
+  const constants = [...source.matchAll(/^(?:export )?const (PANIC_[A-Z0-9_]+): i32 = \d+$/gm)].map((m) => m[1])
+  const switchAt = source.indexOf("const panicKindName = ")
+  const switchText = source.slice(switchAt, source.indexOf("\n}\n", switchAt))
+  /** Constant name to the kind name it is written as. */
+  const named = new Map()
+  let pending = []
+  let defaultName
+  for (const line of switchText.split("\n")) {
+    const kase = /^\s*case (PANIC_[A-Z0-9_]+):$/.exec(line)
+    const ret = /^\s*return "([a-z-]+)"$/.exec(line)
+    if (kase) pending.push(kase[1])
+    else if (/^\s*default:$/.test(line)) pending.push("default")
+    else if (ret) {
+      for (const c of pending) {
+        if (c === "default") defaultName = ret[1]
+        else named.set(c, ret[1])
+      }
+      pending = []
+    }
+  }
+  const allowAt = source.indexOf("const isAllowed = ")
+  const allowText = source.slice(allowAt, source.indexOf("\n\n", allowAt))
+  const allowedConstants = new Set([...allowText.matchAll(/\b(PANIC_[A-Z0-9_]+)\b/g)].map((m) => m[1]))
+  /** Kind name to the set of `isAllowed` answers of the constants it names. */
+  const answers = new Map()
+  for (const c of constants) {
+    const name = named.get(c) ?? defaultName
+    answers.set(name, (answers.get(name) ?? new Set()).add(allowedConstants.has(c)))
+  }
+  const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
+  const sectionAt = docs.indexOf("\n### Panic sites\n")
+  const section = docs.slice(sectionAt, docs.indexOf("\n### ", sectionAt + 1))
+  const rows = new Map(
+    [...section.matchAll(/^\| `([a-z-]+)` \| ([^|]+?) \| [^|]+ \|$/gm)].map((m) => [m[1], m[2]])
+  )
+  const wrong = []
+  for (const [name, set] of answers) {
+    const cell = rows.get(name)
+    const want = set.size === 2 ? "mixed" : set.has(true) ? "yes" : "no"
+    const said =
+      cell === undefined
+        ? "missing"
+        : cell === "yes"
+          ? "yes"
+          : cell === "no"
+            ? "no"
+            : cell.startsWith("yes, but not under `--deny-misuse`")
+              ? "mixed"
+              : `unreadable (${cell})`
+    if (said !== want) wrong.push(`${name}: the checker answers ${want}, the table ${said}`)
+  }
+  for (const name of rows.keys()) {
+    if (!answers.has(name)) wrong.push(`${name}: in the table, but no constant is written as it`)
+  }
+  check(
+    `--emit-panics: docs/LANGUAGE.md's table lists each of the ${answers.size} kinds src/panics.ts names, allowed as isAllowed says`,
+    answers.size >= 20 && answers.has("oom") && allowedConstants.size >= 4 && wrong.length === 0,
+    `${constants.length} constants, ${answers.size} names, ${allowedConstants.size} allowed constants, ${rows.size} rows\n${wrong.join("\n")}`
+  )
+}
+
+// The `map-seed` site is where docs/LANGUAGE.md says it is: one per
+// `probeTable` instantiation whose key the process's secret hashes, at its
+// `hashKey(key)` call in std/collections.ts, `"allowed": true`; a `string` and
+// an `i32` key each have one, an `f64` key none. Each program builds under
+// `--deny-panics`, as the guide's Maps and sets page says it does.
+if (SHARD === 1 && selects("map_seed", "panics")) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-map-seed-"))
+  const lines = fs.readFileSync(path.join(root, "std", "collections.ts"), "utf8").split("\n")
+  const probeAt = lines.findIndex((line) => line.startsWith("const probeTable = "))
+  const callAt = lines.findIndex((line, at) => at > probeAt && line.includes("hashKey(key)"))
+  const where = `${callAt + 1}:${lines[callAt].indexOf("hashKey(key)") + 1}`
+  const keys = [
+    { type: "string", key: '"a"', seeded: true },
+    { type: "i32", key: "3", seeded: true },
+    { type: "f64", key: "toF64(1) / toF64(2)", seeded: false },
+  ]
+  const wrong = []
+  for (const { type, key, seeded } of keys) {
+    const src = path.join(dir, `${type}.ts`)
+    const report = path.join(dir, `${type}.panics.json`)
+    fs.writeFileSync(
+      src,
+      `export const main = (): i32 => {\n  const m = new Map<${type}, i32>()\n  m.set(${key}, 1)\n  console.log(\`\${m.get(${key}) ?? 0}\`)\n  return 0\n}\n`
+    )
+    // strict: the check is that --deny-panics accepts an allowed map-seed site
+    const built = spawnSync(NISH, [src, "--deny-panics", "--emit-panics", report, "-o", path.join(dir, `${type}.ll`)], {
+      encoding: "utf8",
+    })
+    if (built.status !== 0) {
+      wrong.push(`Map<${type}, i32>: exit ${built.status}\n${built.stderr}`)
+      continue
+    }
+    const functions = JSON.parse(fs.readFileSync(report, "utf8")).functions
+    const sites = functions.flatMap((fn) =>
+      fn.panics.filter((site) => site.kind === "map-seed").map((site) => ({ fn, site }))
+    )
+    const probe = functions.find((fn) => fn.name === `probeTable<${type}>`)
+    const want = seeded ? [`probeTable<${type}> std/collections.ts:${where} allowed`] : []
+    const got = sites.map(
+      ({ fn, site }) => `${fn.name} ${fn.module}:${site.line}:${site.column}${site.allowed === true ? " allowed" : ""}`
+    )
+    if (probe === undefined) wrong.push(`Map<${type}, i32>: no probeTable<${type}> in the report`)
+    if (got.join("\n") !== want.join("\n")) {
+      wrong.push(`Map<${type}, i32>: map-seed sites\n  want: ${want.join(", ") || "none"}\n  got:  ${got.join(", ") || "none"}`)
+    }
+  }
+  const docs = fs.readFileSync(path.join(root, "docs", "LANGUAGE.md"), "utf8")
+  const entry = docs.slice(docs.indexOf("**`map-seed`**: "), docs.indexOf("- *What proves it away:*", docs.indexOf("**`map-seed`**: ")))
+  const said = ["`hashKey(key)`", "`probeTable`", "`probeTable<f64>` has no site", "`Map: the system's entropy source failed`", "exits with status 1"].filter(
+    (words) => !entry.replace(/\s+/g, " ").includes(words.replace(/\s+/g, " "))
+  )
+  if (said.length > 0) wrong.push(`docs/LANGUAGE.md's map-seed entry no longer says: ${said.join(", ")}`)
+  check(
+    `--emit-panics: map-seed is at std/collections.ts:${where} in probeTable<string> and probeTable<i32>, allowed, and absent for an f64 key`,
+    wrong.length === 0,
+    wrong.join("\n")
+  )
+  fs.rmSync(dir, { recursive: true, force: true })
+}
 
 // ---- The host builtins, against the clock, the kernel and Node (WP34 N3) ----------
 //
@@ -3457,7 +3600,7 @@ if (!only || "net_tcp_connect".includes(only)) {
 
 // `netSetOption` under the prelude, by its global spelling for the reason
 // `net_tcp_reuseport`'s check gives: the call throws, naming itself, and the
-// five option ids read as the numbers a native build folds them to
+// six option ids read as the numbers a native build folds them to
 // (`tests/cases/net_set_option` is the native half).
 if (!only || "net_set_option".includes(only)) {
   const optionDir = path.join(buildDir, "net-prelude")
@@ -3466,11 +3609,11 @@ if (!only || "net_set_option".includes(only)) {
   fs.writeFileSync(
     idsEntry,
     "export const main = (): number => " +
-      "NET_TCP_NODELAY * 10000 + NET_TCP_QUICKACK * 1000 + NET_SO_KEEPALIVE * 100 + NET_SO_SNDBUF * 10 + NET_SO_RCVBUF === 12345 ? 0 : 1;\n"
+      "NET_TCP_NODELAY * 100000 + NET_TCP_QUICKACK * 10000 + NET_SO_KEEPALIVE * 1000 + NET_SO_SNDBUF * 100 + NET_SO_RCVBUF * 10 + NET_RING_RESERVE === 123456 ? 0 : 1;\n"
   )
   const ids = runUnderPrelude(idsEntry, [])
   check(
-    "net_set_option: under the prelude the option ids read 1 to 5, as natively",
+    "net_set_option: under the prelude the option ids read 1 to 6, as natively",
     ids.status === 0,
     shown(ids)
   )
@@ -7730,7 +7873,7 @@ if (dealtHere("stdPanics")) {
         withAllowPanics(NISH, [entry, ...target, "--emit-panics", path.join(out, "panics.json"), "-o", `${out}/`, "--json"]),
         { cwd: root, encoding: "utf8" }
       )
-    if (stdWasmOnly(module)) {
+    if (stdWasmOnly(module) || STD_IDENTITY_MODULES.includes(module)) {
       return compile(stdImporter(module, path.join(out, "importer.ts")))
     }
     const direct = await compile(module)
@@ -8175,8 +8318,9 @@ if (dealtHere("downstreamReport")) {
   // A site is open unless it is proven or of a kind that cannot panic: `oom`
   // (a failed allocation) or `unchecked` (a `nish:unsafe` read, which
   // LANGUAGE.md lists as allowed because it cannot panic). `allowed` is not
-  // read, so a `misuse` site is open. `map-seed` (a string-keyed Map's seed
-  // read, which exits only when the OS gives no randomness) is not open here:
+  // read, so a `misuse` site is open. `map-seed` (the startup seed a string,
+  // integer, boolean or enum Map or Set key needs, which exits only when the
+  // OS gives no randomness) is not open here:
   // no std/ change can prove it away, and the std-panics check already
   // counts and pins every std/ map-seed site in tests/std-panics.json.
   const open = (site) => site.kind !== "oom" && site.kind !== "unchecked" && site.kind !== "map-seed" && site.proven !== true
@@ -14058,7 +14202,7 @@ if (dealtHere("sqliteLink")) {
       fs.writeFileSync(
         helper,
         `#include <stdint.h>
-int32_t nishsqlite_open(const char *, int32_t);
+int32_t nishsqlite_open(const char *, int32_t, const char *);
 int32_t nishsqlite_exec(int32_t, const char *);
 int32_t nishsqlite_close(int32_t);
 int32_t nishsqlite_begin_read(int32_t);
@@ -14085,7 +14229,7 @@ int32_t nishsqlite_cursor_step_status(int32_t);
 int main(void) {
   uint8_t buf[512];
   int64_t sum = 0;
-  int32_t db = nishsqlite_open(":memory:", 6);
+  int32_t db = nishsqlite_open(":memory:", 6, 0);
   if (db <= 0 || nishsqlite_exec(db, "CREATE TABLE t (a INTEGER, b TEXT); CREATE INDEX ti ON t (b);"
       " CREATE INDEX ta ON t (a);"
       " WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 500)"
@@ -14165,7 +14309,7 @@ int main(void) {
         `#include <pthread.h>
 #include <stdint.h>
 #include "sqlite3.h"
-int32_t nishsqlite_open(const char *, int32_t);
+int32_t nishsqlite_open(const char *, int32_t, const char *);
 int32_t nishsqlite_exec(int32_t, const char *);
 int32_t nishsqlite_close(int32_t);
 int32_t nishsqlite_begin_read(int32_t);
@@ -14203,7 +14347,7 @@ int main(void) {
   m.xMalloc = m_malloc;
   m.xRealloc = m_realloc;
   if (sqlite3_config(SQLITE_CONFIG_MALLOC, &m) != 0) return 2;
-  int32_t db = nishsqlite_open(":memory:", 6);
+  int32_t db = nishsqlite_open(":memory:", 6, 0);
   int32_t c = opened(db);
   if (c == 0) return 3;
   int32_t s = nishsqlite_prepare(db, "SELECT length(group_concat(b)) FROM t");
@@ -14214,14 +14358,14 @@ int main(void) {
   if (nishsqlite_cursor_next(c) != -21 || nishsqlite_cursor_rowid(c) != 0 || nishsqlite_cursor_column_i64(c, 0) != 0 ||
       nishsqlite_cursor_column_type(c, 0) != -21 || nishsqlite_key_i64(c, 1) != 21 || nishsqlite_cursor_close(c) != 21) return 5;
   if (nishsqlite_finalize(s) != 0 || nishsqlite_close(db) != 0) return 6;
-  db = nishsqlite_open(":memory:", 6);
+  db = nishsqlite_open(":memory:", 6, 0);
   c = opened(db);
   if (c == 0) return 7;
   int32_t handed = c;
   pthread_t t;
   if (pthread_create(&t, 0, other_thread, &handed) != 0 || pthread_join(t, 0) != 0 || handed != 0) return 8;
   if (nishsqlite_cursor_next(c) != 1 || nishsqlite_close(db) != 0) return 9;
-  int32_t later = nishsqlite_open(":memory:", 6);
+  int32_t later = nishsqlite_open(":memory:", 6, 0);
   int32_t d = opened(later);
   if (d == 0 || d == c || nishsqlite_cursor_next(c) != -21 || nishsqlite_cursor_next(d) != 1) return 10;
   if (nishsqlite_cursor_close(d) != 0 || nishsqlite_end_read(later) != 0) return 11;
@@ -14286,6 +14430,40 @@ int main(void) {
       check(
         "sqlite-link: a commit's truncate after random index keys never reaches pcache1, though splits parked pages past the end, and a rollback's still drops its pages",
         ran !== null && ran.status === 0 && /^\d+ \d+ \d+ \d+\n$/.test(ran.stdout),
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
+    // An index cursor's rowid, read in place off the record's end by
+    // rowid() and by nextRowid's step-and-read, against SQL's rowid at
+    // every integer width, past a two-byte record header and
+    // off an overflowing record; and SQLITE_MISUSE from a cursor call while
+    // the adapter's last-handle cache names that cursor: closed, its read
+    // ended, from another thread, a forged generation of its slot.
+    // tests/runtime/sqlite-rowid-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "rowid-cache")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-rowid-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8" }
+      )
+      const ran = built.status === 0 ? spawnSync(exe, [path.join(sqDir, "rowid-cache.db")], { encoding: "utf8" }) : null
+      check(
+        "sqlite-link: an index cursor's rowid is SQL's at every integer width, and a cached cursor handle answers SQLITE_MISUSE once closed, its read ended, from another thread, lent or forged",
+        ran !== null && ran.status === 0 && ran.stdout === "156\n",
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
     }
@@ -14752,7 +14930,11 @@ int main(void) {
     // symbols on an undefined-reference line (lld: "undefined symbol:", GNU
     // ld: "undefined reference to").
     const omit = { NISH_SQLITE_CFLAGS: "-DSQLITE_OMIT_UTF16" }
+    compiledC()
     const utf16Omit = link(utf16Source, "utf16-omit", [], omit)
+    // The first link under the opt-in compiles runtime/sqlite/ for it; every
+    // later one reuses that entry and prints nothing of the compile.
+    const omitC = compiledC()
     check(
       "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, a program declaring sqlite3_column_text16 and sqlite3_errmsg16 fails to link on both symbols",
       utf16Omit.status !== 0 &&
@@ -14843,6 +15025,16 @@ int main(void) {
         optIn.stderr +
         (optInDefaultRun ? optInDefaultRun.stdout + optInDefaultRun.stderr : "") +
         (optInRun ? optInRun.stdout + optInRun.stderr : "")
+    )
+    // The opt-in builds with no warning (#2693): an option that leaves a
+    // function or variable of the amalgamation or nish-sqlite.c unused, or a
+    // macro defined twice, would show here. The compile is utf16Omit's, so
+    // its stderr carries clang's output beside the two undefined symbols.
+    const omitLinks = [utf16Omit, stdOmit, optIn]
+    check(
+      "sqlite-link: under NISH_SQLITE_CFLAGS=-DSQLITE_OMIT_UTF16, runtime/sqlite/ compiles with no compiler warning, and no opt-in link prints one",
+      sqliteC.every((u) => omitC.includes(u)) && omitLinks.every((r) => !/warning:/i.test(r.stderr)),
+      `compiled: ${omitC.join(", ")}\n${omitLinks.map((r) => r.stderr).join("")}`
     )
     // A UTF-16 file, written by the default build. The default reads its text
     // as UTF-8 and refuses a cursor on it (SQLITE_SCHEMA: a cursor answers
@@ -15896,16 +16088,20 @@ if (dealtHere("differential")) {
     d.stdout + d.stderr
   )
 
-  // The runner above is parallel, and `io_nish_import` and its twin write the
-  // same relative path by design, so what keeps one from reading the file the
-  // other just truncated is that every run has a working directory of its own
-  // (`cwdFor` in tests/differential/lib.js). The race it closed failed one run
-  // in twenty; this fails every run the isolation is gone, because each twin's
-  // file then lands somewhere other than its own directory.
-  const scratch = ["io_nish_import", "io_nish_import_global"].flatMap((name) =>
-    ["native", "node"].map((side) =>
-      path.join(cwdFor(`cases/${name}`, side), "build", "test", "io_nish_import.txt")
-    )
+  // The runner above is parallel, and corpus programs write by relative path,
+  // so what keeps one from reading a file another just truncated is that every
+  // run has a working directory of its own (`cwdFor` in
+  // tests/differential/lib.js). The race it closed failed one run in twenty;
+  // this fails every run the isolation is gone, because each file below then
+  // lands somewhere other than its own run's directory. The two programs are
+  // frozen ones that write a relative path (`io_nish_import` and its twin,
+  // which first needed the isolation, are registered in unfrozen.txt and no
+  // longer run).
+  const scratch = [
+    ["io_spawn_to", ["build", "io_spawn_to", "out.txt"]],
+    ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
+  ].flatMap(([name, file]) =>
+    ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
   )
   const astray = scratch.filter((file) => !fs.existsSync(file))
   check(
@@ -17783,6 +17979,32 @@ if (dealtHere("cryptoChecks")) {
     )
   }
 
+  // ---- WP64 S4: `e!` emits nothing ----------------------------------------------------
+  // The non-null assertion is accepted only where the checker already types the
+  // read as never null (`checkProvedNonNull`), so it must change nothing about
+  // the program: the case's IR is the IR of the same source with every `!` read
+  // written without it, the module's name aside.
+  {
+    const dir = path.join(buildDir, "bang")
+    fs.mkdirSync(dir, { recursive: true })
+    const source = fs.readFileSync(path.join(casesDir, "obj_lit_field_default_bang.ts"), "utf8")
+    const bare = source.replace(/([A-Za-z)])!(?!=)/g, "$1")
+    const irOf = (name, text) => {
+      const file = path.join(dir, `${name}.ts`)
+      fs.writeFileSync(file, text)
+      const out = path.join(dir, `${name}.ll`)
+      const r = spawnNish([file, "-o", out], { cwd: root, encoding: "utf8" })
+      return r.status === 0 ? fs.readFileSync(out, "utf8").split("\n").slice(2).join("\n") : `${r.stdout}${r.stderr}`
+    }
+    const withBang = irOf("bang", source)
+    const without = irOf("bare", bare)
+    check(
+      "obj_lit_field_default_bang: the `!` reads emit nothing, the IR is the same source's without them",
+      bare !== source && withBang.includes("define") && withBang === without,
+      `--- with !\n${withBang}\n--- without\n${without}`
+    )
+  }
+
   // ---- WP18: generics ---------------------------------------------------------------
   // The acceptance test of the whole package, and a golden cannot express it: an
   // instantiation's `define` must be *byte-identical* to the `define` of the
@@ -18953,6 +19175,42 @@ if (dealtHere("arrayChecks")) {
     }
   }
 
+  // WP67 S4: `expect` on an `Err` prints `message: `, the error, and one
+  // `caused by: ` line per further cause, escaped as `errorText` escapes, and
+  // stops at a link it has read or after 64 links. Each argument of
+  // `res_expect_chain` fails one `expect`; the location's directory is cut,
+  // since it is the path the case was compiled from. The `chain` arm puts DEL
+  // in a code and a control byte in a `Failure`'s message and in a cause's
+  // message, so dropping the escape at any of those writes fails the arm.
+  if (!only || "res_expect_chain".includes(only) || only === "panics") {
+    const chainLl = caseLl("res_expect_chain")
+    if (fs.existsSync(chainLl)) {
+      const exe = path.join(buildDir, "res_expect_chain")
+      const cc = linkNative(exe, chainLl)
+      const at = (line, col) => `(res_expect_chain.ts:${line}:${col})`
+      const steps = []
+      for (let i = 69; i > 69 - 64; i--) {
+        steps.push(`STEP: ${i} ${at(40, 9)}`)
+      }
+      for (const [arm, stdout, stderr] of [
+        ["chain", "", `load user: NOT\\x7fFOUND: no\\x02user ${at(29, 16)}\ncaused by: DbError: disk\\x01 gone\n`],
+        ["long", "7\n", `long chain: ${steps.join("\ncaused by: ")}\n(cause chain truncated)\n`],
+        ["loop", "7\n70\n", "looped: Loop: again\ncaused by: Loop: again\n(cause chain truncated)\n"],
+        ["string", "7\n70\n2\n", "read text: tab\\x09here\n"],
+        ["enum", "7\n70\n2\n1\n", "pick reason: odd\\x1bcode\n"],
+        ["class", "7\n70\n2\n1\n3\n", "open db: DbError: locked\n"],
+      ]) {
+        const run = cc.status === 0 ? spawnSync(exe, [arm], { encoding: "utf8" }) : null
+        const got = run === null ? "" : run.stderr.replace(/\([^()]*res_expect_chain\.ts:/g, "(res_expect_chain.ts:")
+        check(
+          `res_expect_chain: \`${arm}\` exits 1 with the error and its causes on stderr`,
+          run !== null && run.status === 1 && run.stdout === stdout && got === stderr,
+          run ? `exit ${run.status}\nstdout: ${run.stdout}\n--- expected\n${stderr}--- actual\n${got}` : String(cc.stderr)
+        )
+      }
+    }
+  }
+
   if (!only || "arrays".includes(only) || only.startsWith("arr")) {
     if (has("opt")) {
       for (const name of cases.filter((c) => c.startsWith("arr_") && (!only || c.includes(only)))) {
@@ -19786,10 +20044,17 @@ if (dealtHere("arrayChecks")) {
     const returnPart = (fn) =>
       fn.signature.slice("declare ".length, fn.signature.indexOf(`@${fn.name}(`)).trim()
 
-    /** A fresh allocation per call: `noalias` on a pointer return, as the runtime table uses it. */
+    /**
+     * A fresh allocation per call: `noalias` on a pointer return, as the runtime
+     * table uses it, or a string stored through a `writeonly` out-pointer, as
+     * `nish_read_file` hands back the text of `readFileSync`'s `Ok`.
+     */
     const allocatesFreshMemory = (fn) => {
       const ret = returnPart(fn)
-      return /\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)
+      return (
+        (/\bnoalias\b/.test(ret) && /(?:i8\*|%struct\.nish_array\*)$/.test(ret)) ||
+        /i8\*\* noundef nonnull nocapture writeonly\)$/.test(fn.signature)
+      )
     }
 
     /** builtin -> the first runtime symbol whose entry says the lowering allocates. */
@@ -19971,6 +20236,36 @@ if (dealtHere("arrayChecks")) {
           "terminalSize: a function returning its result keeps the arena (no nish_arena_release before the ret)",
           r.status === 0 &&
             body.includes("@nish_terminal_size(") &&
+            body.includes("@nish_str_concat(") &&
+            !body.includes("nish_arena_release"),
+          `${probeSrc}\n${ir}`
+        )
+        continue
+      }
+      // `readFileSync` answers a `Result<string, i32>`, through an out-parameter
+      // `@nish_read_file` fills (`i8**`), a shape the generator below does not
+      // write, so its probe is written out: the `Result` it returns holds the
+      // string the arena must keep.
+      if (builtin === "readFileSync") {
+        const probeSrc = [
+          "export const probe = (arg0: string): Result<string, i32> => {",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
+          "  const label = `probe ${arg0}`;",
+          "  console.log(label);",
+          "  return readFileSync(arg0);",
+          "};",
+          "",
+        ].join("\n")
+        const probeTs = path.join(buildDir, "alloc_probe_readFileSync.ts")
+        const probeLl = path.join(buildDir, "alloc_probe_readFileSync.ll")
+        fs.writeFileSync(probeTs, probeSrc)
+        const r = spawnNish([probeTs, "-o", probeLl], { cwd: root, encoding: "utf8" })
+        const ir = r.status === 0 ? fs.readFileSync(probeLl, "utf8") : r.stderr
+        const body = ir.match(/^define [^\n]*@probe\([^\n]*\{\n([\s\S]*?)^\}/m)?.[1] ?? ""
+        check(
+          "readFileSync: a function returning its result keeps the arena (no nish_arena_release before the ret)",
+          r.status === 0 &&
+            body.includes(`@${symbol}(`) &&
             body.includes("@nish_str_concat(") &&
             !body.includes("nish_arena_release"),
           `${probeSrc}\n${ir}`
@@ -21785,9 +22080,12 @@ if (dealtHere("runtimeChecks")) {
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
         ["nowake", "a client that connects while a wait of -1 sleeps on a ring whose eventfd is gone is accepted by the sleep's bound (NURING-8)"],
+        ["stale", "an idle set whose IORING_SQ_TASKRUN stays up with no task work enters at most once per UR_SLEEP_MAX_MS, not once per wait, and with its eventfd gone still accepts a client within a second (NURING-65)"],
         ["hupheld", "a slot whose recv a reset ended, held and let go, arms nothing and reports no second hangup (NURING-27)"],
-        ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, and a ring without EXT_ARG is refused it (NURING-45)"],
+        ["direct", "a direct wait on the ring (IORING_ENTER_EXT_ARG) sleeps its bound idle, ends early on its minimum, waits the bound out short of it, ends at a bound of 300 microseconds, sleeps a caller's longer bound past UR_SLEEP_MAX_MS in one enter, answers a watched pipe by POLL_ADD, does not sleep while that answer is untaken, keeps UR_SLEEP_MAX_MS while it watches one, and a ring without EXT_ARG is refused it (NURING-45)"],
         ["direct_rings", "a set of several rings takes the direct wait only while busy, sleeps in its first ring for at most the busy bound, goes back to its descriptor once a sleep finds nothing, and still takes a byte that arrives on its second ring alone (NURING-55)"],
+        ["reserve", "a reserve makes the rings for its connections up front with their buffers and slot records resident, refuses a count past rings_max with nothing made, takes a prefault's EINVAL as done, answers a prefault's ENOMEM after it made a second ring with that ring kept, and takes the one ring of a --sandbox pool and answers -ENOSPC with that ring kept, keeps the direct wait of a set with one ring in use, and a burst fills the reserved rings in order and makes none (NURING-62)"],
+        ["netreserve", "runtime-net.c's reserve of 8,193 connections answers -24 with the ring it made kept when two descriptors are left, -12 with the ring it made kept when a connection table cannot be had, then makes three rings of 4,096 slots with buffers, slot records, parked and send lists resident, makes and writes one connection table a ring, and makes none again for rings that have one (NURING-62)"],
         ["shutclose", "a close waits for its slot's shutdown, which io-wq resolves late, so the slot's next connection reads no end of the stream (NURING-39)"],
         ["closesend", "a close cancels its slot's send in flight by the send's tag, not the slot's descriptor, so a peer that stopped reading still reaches the end of the stream"],
         ["listeners", "a set given a second listener keeps accepts in flight on both and takes clients waiting on either, and holds at most eight (NURING-57)"],
@@ -21796,7 +22094,8 @@ if (dealtHere("runtimeChecks")) {
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
         ["taskrun1", "the same burst with taskrun_worth 1, entering again while any entry reaps a completion, is taken by one wait too"],
         ["overflow", "a CQ of 8 under 256 clients overflows and is drained"],
-        ["nobufs", "a recv that runs out of provided buffers is re-armed, not closed"],
+        ["nobufs", "a recv that runs out of provided buffers is parked and woken again, not closed"],
+        ["parked", "a recv out of buffers is parked on a FIFO, each wait wakes at most as many as the ring has buffers free, oldest first, with each connection's bytes in order, and a slot closed and reused while parked stays on it once (NURING-61)"],
         ["short", "an 8 MiB send the kernel takes short arrives whole and in order"],
         ["reset", "a send the peer resets fails once as SEND_FAILED, and its record is freed once"],
         ["coalesce", "a head+body response and three back-to-back writes each leave as one SEND (NURING-40)"],
@@ -21805,6 +22104,8 @@ if (dealtHere("runtimeChecks")) {
         ["shutpool", "1,000 one-byte writes, each behind a repeated shutdown, hold at most five pool buffers (NURING-43)"],
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
+        ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
+        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -21813,6 +22114,28 @@ if (dealtHere("runtimeChecks")) {
           continue
         }
         check(`uring: runtime-uring.c ${mode}: ${what}`, run.status === 0, `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`)
+      }
+      // NURING-63's view cap: the same harness and runtime-net.c built with
+      // NR_VIEWS 4, so a few receives fill a set's views and the next must be
+      // copied (uring-test.c, `viewcap`).
+      {
+        const capExe = path.join(buildDir, "uring-test-viewcap")
+        const capCc = spawnSync(
+          "clang",
+          ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-DNR_VIEWS=4", "tests/runtime/uring-test.c", "runtime/runtime-net.c", "-Iruntime", "-o", capExe],
+          { cwd: root, encoding: "utf8" }
+        )
+        check("uring: tests/runtime/uring-test.c and runtime-net.c compile with NR_VIEWS 4 under -Werror", capCc.status === 0, capCc.stderr)
+        const run = capCc.status === 0 ? spawnSync(capExe, ["viewcap"], { encoding: "utf8", timeout: 120_000 }) : null
+        if (run && run.status === 77) {
+          skip(`uring: runtime-net.c viewcap: ${run.stdout.trim()}`)
+        } else if (run) {
+          check(
+            "uring: runtime-net.c viewcap: a set built with NR_VIEWS 4 fills its four views, copies the receives after them, never keeps more than four buffers, and reads every byte in order (NURING-63)",
+            run.status === 0,
+            `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
+          )
+        }
       }
       // The slot handle layout (runtime-net.c, "Slot handles"; NURING-54):
       // a harness written here includes runtime-net.c and decodes handles of
@@ -22939,6 +23262,11 @@ if (dealtHere("simd")) {
   const cpuHasSha =
     (process.arch === "x64" && cpuFeatures.has("sha_ni") && cpuFeatures.has("sse4_1") && cpuFeatures.has("ssse3")) ||
     (process.arch === "arm64" && cpuFeatures.has("sha2"))
+  /** Whether /proc/cpuinfo names the instructions runtime-sha256.c's AVX2 body runs on. */
+  const cpuHasShaAvx2 =
+    process.arch === "x64" && cpuFeatures.has("avx2") && cpuFeatures.has("bmi1") && cpuFeatures.has("bmi2")
+  /** Whether a program with NISH_SHA256 unset should call runtime-sha256.c's kernel, on either body. */
+  const cpuRunsShaKernel = cpuHasSha || cpuHasShaAvx2
   /** The modules of tests/link/<program>, or of `source`, compiled into a directory of their own, or none with the reason. */
   const compileLinkModules = (program, dir, flags, source = path.join("tests", "link", program, "main.ts")) => {
     const r = spawnNish([source, "-o", `${dir}${path.sep}`, ...flags], {
@@ -23035,24 +23363,28 @@ if (dealtHere("simd")) {
     }
 
     // runtime/runtime-sha256.c runs SHA-256's block on SHA-NI or the ARMv8 SHA-256
-    // instructions, in place of std/crypto/sha256.ts's `sha256Compress`, by what the CPU
-    // has. tests/simd/sha256.c includes the file and holds the kernel to FIPS 180-4's
-    // block function written out word by word -- NIST's digests first, then 20,000
-    // seeded blocks at random offsets and the guard's every edge -- and checks
+    // instructions, or on AVX2 and BMI2 on an x86-64 without SHA-NI, in place of
+    // std/crypto/sha256.ts's `sha256Compress`, by what the CPU has. tests/simd/sha256.c
+    // includes the file and holds each body this CPU runs to FIPS 180-4's block
+    // function written out word by word -- NIST's digests first, then 20,000 seeded
+    // blocks at random offsets and the guard's every edge -- and checks
     // `nish_sha256_hw` under each `NISH_SHA256`. As with AES, /proc/cpuinfo's word
-    // decides whether the line must name the path.
+    // decides whether the line must name each path.
     const shaSaid = agree(`sha256 native ${process.arch}`, [], path.join(simdDir, "sha256"), native, "tests/simd/sha256.c")
     const wantSha = cpuHasSha ? (process.arch === "x64" ? "sha-ni" : "armv8-sha2") : null
+    /** Whether the summary line names `name` among the paths it ran, before any SKIPPED note. */
+    const shaRanPath = (name) => new RegExp(`cases agree across (?:[\\w-]+ and )*${name}(?: and [\\w-]+)*[ ;]`).test(shaSaid)
     if (wantSha === null) {
       skip(
         `simd: sha256: /proc/cpuinfo names no SHA-256 instructions for ${process.platform}-${process.arch}, so no kernel path is required to run`
       )
     } else {
-      check(
-        `simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`,
-        new RegExp(`cases agree across ${wantSha};`).test(shaSaid),
-        shaSaid
-      )
+      check(`simd: sha256 ran the ${wantSha} path, which /proc/cpuinfo says this CPU has`, shaRanPath(wantSha), shaSaid)
+    }
+    if (process.arch === "x64" && !cpuHasShaAvx2) {
+      skip(`simd: sha256: /proc/cpuinfo names no AVX2 and BMI2 for ${process.platform}-x64, so the avx2 path is not required to run`)
+    } else if (process.arch === "x64") {
+      check(`simd: sha256 ran the avx2 path, which /proc/cpuinfo says this CPU has`, shaRanPath("avx2"), shaSaid)
     }
 
     // WP38 S10: runtime/runtime-chacha20.c runs ChaCha20's keystream eight blocks at
@@ -23950,7 +24282,7 @@ if (dealtHere("simd")) {
   // The constant-time reading of runtime/runtime-aes.c and runtime-sha256.c
   // (tests/ct-asm-runtime.js): every kernel function's `clang -O2` assembly, for x86-64
   // and aarch64, holds no branch on a secret, no call, no load or store at a secret
-  // address and no divide of one, and reads at least one loop branch; tests/simd/aes-leaky.c's two leaks are each refused.
+  // address and no divide of one, and reads at least one loop branch, a callee's loops with their labels; tests/simd/aes-leaky.c's three leaks are each refused.
   if (!only || "ct_asm constant time assembly runtime-aes runtime-sha256".includes(only)) {
     if (!HAS_CLANG) {
       skip("ct_asm: no clang to compile runtime-aes.c and runtime-sha256.c to assembly")
@@ -24517,7 +24849,15 @@ if (dealtHere("simd")) {
           `--- NISH_SHA256 unset (exit ${hw.status})\n${hw.stdout}${hw.stderr}--- NISH_SHA256=soft (exit ${soft.status})\n${soft.stdout}${soft.stderr}`
         )
         check(`sha256 kernel: ${program} under NISH_SHA256=soft calls no kernel`, calls(soft) === 0, soft.stderr)
-        if (cpuHasSha) {
+        if (cpuHasShaAvx2) {
+          const avx2 = spawnSync(exe, [], { encoding: "utf8", env: { ...unset, NISH_SHA256: "avx2" } })
+          check(
+            `sha256 kernel: ${program} under NISH_SHA256=avx2 calls the kernel and prints its expected.out`,
+            avx2.status === 0 && avx2.stdout === want && (calls(avx2) ?? 0) > 0,
+            `exit ${avx2.status}\n${avx2.stdout}${avx2.stderr}`
+          )
+        }
+        if (cpuRunsShaKernel) {
           check(
             `sha256 kernel: ${program} with NISH_SHA256 unset calls the kernel, which /proc/cpuinfo says this CPU runs`,
             (calls(hw) ?? 0) > 0,
@@ -24525,7 +24865,7 @@ if (dealtHere("simd")) {
           )
         } else {
           check(
-            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names no SHA-256 instructions for`,
+            `sha256 kernel: ${program} with NISH_SHA256 unset calls no kernel on a CPU /proc/cpuinfo names neither SHA-256 instructions nor AVX2 and BMI2 for`,
             calls(hw) === 0,
             hw.stderr
           )
@@ -24761,8 +25101,9 @@ if (dealtHere("simd")) {
         for (const [mode, want] of Object.entries(wants)) {
           const expectedLines = `${want(rng()).join("\n")}\n`
           for (const { setting, env, kernel } of [
-            { setting: "unset", env: unset, kernel: cpuHasSha },
+            { setting: "unset", env: unset, kernel: cpuRunsShaKernel },
             { setting: "soft", env: { ...unset, NISH_SHA256: "soft" }, kernel: false },
+            ...(cpuHasShaAvx2 ? [{ setting: "avx2", env: { ...unset, NISH_SHA256: "avx2" }, kernel: true }] : []),
           ]) {
             const r = spawnSync(diffExe, [mode], { encoding: "utf8", env, maxBuffer: 1 << 26 })
             const n = calls(r)
@@ -29596,8 +29937,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookJson = path.join(capsDir, "cookbook.json")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const cookbookRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [
@@ -29625,8 +29966,8 @@ if (dealtHere("cliChecks")) {
       cookbookText
     )
     const cookbookSource = path.join(root, "docs", "cookbook", "builtin-capabilities.ts")
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const refusedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", path.join(capsDir, "refused") + path.sep, "--deny", "fs.read"]),
@@ -29677,8 +30018,8 @@ if (dealtHere("cliChecks")) {
       shownLock === null ? "no caps_lock_growth capabilities-refusal block in docs/IR_COOKBOOK.md" : shown(lockRefusedRun)
     )
     const grantedDir = path.join(capsDir, "granted") + path.sep
-    // The snippet exits and adds on purpose, so it builds as regen.sh builds
-    // it: with `--allow-panics`, named here because docs/ is strict otherwise.
+    // The snippet builds as regen.sh builds every snippet,
+    // with `--allow-panics`, named here because docs/ is strict otherwise.
     const grantedRun = spawnSync(
       NISH,
       withAllowPanics(NISH, [cookbookSource, ALLOW_PANICS, "-o", grantedDir, "--allow", "fs.read", "--deny", "net"]),
@@ -29954,7 +30295,7 @@ if (dealtHere("cliChecks")) {
       "zlib-each":
         "std/compress/deflate.ts:909:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
       "request-slot":
-        "std/net/http-server.ts:247:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
+        "std/net/http-server.ts:274:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 224 → 224 bytes",
     }
     for (const [base, want] of Object.entries(holderWant)) {
       const file = `tests/layout/compact-bench/${base}.ts`
@@ -31122,7 +31463,7 @@ if (dealtHere("cliChecks")) {
       const stdin = path.join(runDir, "stdin.ts")
       fs.writeFileSync(
         stdin,
-        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin");\n  console.log(text.length);\n  return 0;\n};\n'
+        'export const main = (): number => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
       )
       const stdinFile = fs.openSync(path.join(root, "examples", "add.ts"), "r")
       const piped = spawnNish(["run", stdin], {
@@ -39630,7 +39971,9 @@ if (!only || "net_fd_limit".includes(only)) {
 // descriptor, which waits with room for 64 and with room for one must still
 // report (NURING-18); `reset.ts` reads a slot whose peer reset it until
 // netRead answers the reset, and netWrite must then answer an errno
-// (NURING-23); `transient.ts` runs under `ulimit -n 32` with one
+// (NURING-23); `reserve.ts` reserves rings for 3,000 connections under a
+// limit of 1,024 before it accepts, and the burst must make no ring past them
+// (NURING-62); `transient.ts` runs under `ulimit -n 32` with one
 // descriptor free, so the io_uring probe answers -24, and netRingState() must
 // stay 0 and the next ring listen open rings (NURING-20), and with rings open
 // a later set whose open answers -24 must fall back to descriptors
@@ -39794,16 +40137,17 @@ server.on("exit", (code, sig) => {
       } else {
         const line = (why, run = on) => {
           const m = new RegExp(
-            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+)$`,
+            `^uring-stats ${why} port=\\d+ sends=(\\d+) pool_new=(\\d+) pool_held=(\\d+) pool_cached=(\\d+) live=(\\d+) slots=(\\d+) enters=(\\d+) windows=(\\d+) window_waits=(\\d+) nobufs=(\\d+) parked=(\\d+) parked_peak=(\\d+) parked_rearms=(\\d+) taskrun_stale=(\\d+)$`,
             "m"
           ).exec(run?.err ?? "")
           return m === null ? null : m.slice(1).map(Number)
         }
         const sig = line("signal")
         const end = line("close")
-        // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits]
+        // [sends, pool_new, pool_held, pool_cached, live, slots, enters, windows, window_waits,
+        //  nobufs, parked, parked_peak, parked_rearms, taskrun_stale]
         check(
-          "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters and batch windows on SIGUSR1 and at the listener's close",
+          "net_ring: NISH_URING_STATS=1 prints a ring set's sends, pool buffers, live slots, slots, enters, batch windows and parked recvs on SIGUSR1 and at the listener's close",
           on !== null &&
             on.why === "exit 0" &&
             sig !== null &&
@@ -39821,7 +40165,11 @@ server.on("exit", (code, sig) => {
             sig[6] >= 1 &&
             end[6] >= sig[6] &&
             end[7] >= sig[7] &&
-            end[8] >= sig[8],
+            end[8] >= sig[8] &&
+            end[9] >= sig[9] &&
+            end[10] <= end[11] &&
+            end[11] >= sig[11] &&
+            end[12] >= sig[12],
           on === null ? `does not compile and link\n${shown(b.c)}` : `${on.why}\nstdout: ${on.out}\nstderr: ${on.err}`
         )
         const off = drive("")
@@ -39869,6 +40217,19 @@ server.on("exit", (code, sig) => {
         const m = /^idle: (-?\d+) bytes per connection$/m.exec(out)
         return m !== null && Number(m[1]) < 1536
       }
+    )
+    // NURING-62: NET_RING_RESERVE makes, before the first accept, the rings
+    // 3,000 connections need at 1,024 slots, and the burst then makes none.
+    // Its refusals are pinned beside it: -22, -28 with no ring made, -95 for
+    // a plain listener, a closed descriptor and a live slot, -9 for a dead one.
+    ring(
+      "net_ring: NET_RING_RESERVE makes a listener's rings before the first accept, and 3,000 connections make no ring past them (NURING-62)",
+      "net_ring_reserve",
+      "reserve.ts",
+      1024,
+      3000,
+      "echo",
+      "reserved 3000 connections in 3 rings and served them with no ring made\n"
     )
     const fullRan = ring(
       "net_ring: a full set answers -23, a closed handle -9, and the freed slot is taken again",
@@ -40045,7 +40406,7 @@ server.on("exit", (code, sig) => {
     const bb = build("net_ring_batch", "batch.ts")
     const skips = { 2: "the kernel refused rings", 3: "the kernel takes no seccomp filter", 4: "its io_uring has no IORING_FEAT_EXT_ARG" }
     const batchName =
-      "net_ring: pollWaitBatch on ring slots answers a full batch at once, a short one at maxWaitMs, an idle one at its timeout and caps a batch at ready's room, with every epoll wait refused"
+      "net_ring: pollWaitBatch on ring slots answers a full batch at once, a short one at maxWaitMs, a short one at a pollWaitBatchUs window of 300 us in under a millisecond, an idle one at its timeout and caps a batch at ready's room, with every epoll wait refused"
     const br = bb.exe !== null && ne !== null && ne.status === 0 ? spawnSync(noepoll, [bb.exe], { encoding: "utf8", timeout: 60000 }) : null
     if (!known) {
       skip(`${batchName}: noepoll.c names the epoll waits on x86_64 and aarch64 only, not ${process.arch}`)
@@ -40109,18 +40470,28 @@ server.on("exit", (code, sig) => {
     }
     // `batch.ts trickle`: 16 bytes arrive 10 ms apart into one wait for 16
     // with a maxWaitMs of 400. Its two `signal` stats lines, before and after
-    // the wait, bound what the window did: it sleeps in at most eight slices
-    // and pumps once after each, so it waits and pumps at most 8 times, and
-    // the stretch from before the first byte to after the reads enters the
-    // ring fewer than 50 times: 4 waits and 39 enters in each of 10 runs. The
-    // window it replaced, which slept on the ring for the rest of `min`, woke
-    // once per byte: 16 waits and 62 enters in each of 10 runs.
+    // the wait, bound what the window did: each step is one enter for the
+    // bytes still missing, bounded by a slice (an eighth of the window), and
+    // pumps once after it, so it waits and pumps at most 8 times, and the
+    // stretch from before the first byte to after the reads enters the ring
+    // fewer than 50 times: 4 waits and 40 enters in each of 5 runs (39 when
+    // the steps slept in poll(2) without entering). A step cut to
+    // UR_SLEEP_MAX_MS waited 16 times and entered 72; the window before that,
+    // which slept on the ring for one completion at a time, woke once per
+    // byte: 16 waits and 62 enters.
+    // An enter that found IORING_SQ_TASKRUN stale (`taskrun_stale`,
+    // NURING-65) is the kernel's race, not the window's, and comes at most
+    // once per 10 ms or completion: those are left out of the 50, and fewer
+    // than 100 of them bound the race's retries: before them, 9 of 3,600 runs
+    // beside six CPU burners entered 510,051 to 775,993 times. After, 3,600
+    // runs entered at most 44 times less their stale ones, with at most 30
+    // stale, and none failed (both before NURING-64's one-enter step).
     const tk = bb.exe === null ? null : spawnSync(bb.exe, ["trickle"], { encoding: "utf8", timeout: 60000, env: { ...process.env, NISH_URING_STATS: "1" } })
-    const tkName = "net_ring: a pollWaitBatch window that bytes trickle into waits and pumps at most 8 times and enters the ring fewer than 50 times"
+    const tkName = "net_ring: a pollWaitBatch window that bytes trickle into waits and pumps at most 8 times and enters the ring fewer than 50 times, its stale TASKRUN retries aside"
     if (tk !== null && tk.status === 2) {
       skip(`${tkName}: the kernel refused rings`)
     } else {
-      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+)$/gm)].map((m) =>
+      const lines = [...(tk?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* enters=(\d+) windows=(\d+) window_waits=(\d+) .* taskrun_stale=(\d+)$/gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]
@@ -40133,20 +40504,22 @@ server.on("exit", (code, sig) => {
           b[1] - a[1] === 1 &&
           b[2] - a[2] >= 1 &&
           b[2] - a[2] <= 8 &&
-          b[0] - a[0] < 50,
+          b[0] - a[0] - (b[3] - a[3]) < 50 &&
+          b[3] - a[3] < 100,
         tk === null ? `does not build\n${shown(bb.c)}` : `signal ${tk.signal}\n${shown(tk)}`
       )
     }
     // `batch.ts unfilled`: one byte into a wait for 16 with a maxWaitMs of
-    // 400, so the window is never filled and sleeps its 400 ms out in slices
-    // of 50: it must wait 6 to 8 times. A window of one 400 ms sleep waits
-    // once and one of 16 slices waits 16 times; both fail.
+    // 400, so the window is never filled and sleeps its 400 ms out in enters
+    // bounded by slices of 50: it must wait 6 to 8 times (8 in each of 5
+    // runs). A window of one 400 ms sleep waits once, and one whose enters
+    // are cut to UR_SLEEP_MAX_MS waits 40 times; both fail.
     const uf = bb.exe === null ? null : spawnSync(bb.exe, ["unfilled"], { encoding: "utf8", timeout: 60000, env: { ...process.env, NISH_URING_STATS: "1" } })
     const ufName = "net_ring: a pollWaitBatch window that is never filled sleeps its maxWaitMs out in 6 to 8 slices"
     if (uf !== null && uf.status === 2) {
       skip(`${ufName}: the kernel refused rings`)
     } else {
-      const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+)$/gm)].map((m) =>
+      const lines = [...(uf?.stderr ?? "").matchAll(/^uring-stats signal port=\d+ .* windows=(\d+) window_waits=(\d+) /gm)].map((m) =>
         m.slice(1).map(Number)
       )
       const [a, b] = lines.length === 2 ? lines : [null, null]
@@ -40160,6 +40533,61 @@ server.on("exit", (code, sig) => {
           b[1] - a[1] >= 6 &&
           b[1] - a[1] <= 8,
         uf === null ? `does not build\n${shown(bb.c)}` : `signal ${uf.signal}\n${shown(uf)}`
+      )
+    }
+    // `facade.ts`: HttpServerLimits.minEvents and maxWaitUs through
+    // HttpServer. `minzero` and `waitus` hand the constructor a value outside
+    // its range and read httpServerLimit's exact panic. `plain` and `batch`
+    // serve 16 real ring requests with the default limits and with minEvents
+    // 64 and maxWaitUs 300000: `batch` fails unless the first request, which
+    // cannot fill a window of 64, was held for the 300 ms bound, so removing
+    // the batch branch of `HttpServer.wait` fails it, and the two must answer
+    // byte for byte alike (the Date header aside).
+    const fc = build("net_ring_batch", "facade.ts", ["--allow-panics"])
+    const fcRun = (mode) => (fc.exe === null ? null : spawnSync(fc.exe, [mode], { encoding: "utf8", timeout: 60000 }))
+    const fcWhy = (r) => (r === null ? `does not build\n${shown(fc.c)}` : `signal ${r.signal}\n${shown(r)}`)
+    for (const [mode, want] of [
+      ["minzero", "HttpServer: limits.minEvents 0 is outside 1 to 65536"],
+      ["waitus", "HttpServer: limits.maxWaitUs 1000001 is outside 0 to 1000000"],
+    ]) {
+      const r = fcRun(mode)
+      check(
+        `net_ring: an HttpServer refuses ${mode === "minzero" ? "limits.minEvents = 0" : "limits.maxWaitUs = 1000001"} with httpServerLimit's message`,
+        r !== null && r.status === 1 && r.stderr.trim() === want,
+        fcWhy(r)
+      )
+    }
+    // `queued`: a wait with requests already queued (timeout 0) does not hold
+    // its turn for a 300 ms window. Without `&& timeout !== 0` in
+    // HttpServer.wait, the one new request is a batch of 1 and the wait takes
+    // the window.
+    const fcQ = fcRun("queued")
+    const fcQName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 does not hold a wait that has requests queued"
+    if (fcQ !== null && fcQ.status === 2) {
+      skip(`${fcQName}: the kernel refused rings`)
+    } else {
+      check(
+        fcQName,
+        fcQ !== null && fcQ.status === 0 && fcQ.stdout.includes("queued: a wait with requests queued did not hold its turn"),
+        fcWhy(fcQ)
+      )
+    }
+    const fcPlain = fcRun("plain")
+    const fcBatch = fcRun("batch")
+    const fcName = "net_ring: an HttpServer with minEvents 64 and maxWaitUs 300000 holds a lone request for its window and answers 16 requests as the default limits do"
+    if ((fcPlain !== null && fcPlain.status === 2) || (fcBatch !== null && fcBatch.status === 2)) {
+      skip(`${fcName}: the kernel refused rings`)
+    } else {
+      const norm = (r) => (r === null ? null : r.stdout.replace(/Date: [^\\]*\\r/, "Date: X\\r"))
+      check(
+        fcName,
+        fcPlain !== null &&
+          fcBatch !== null &&
+          fcPlain.status === 0 &&
+          fcBatch.status === 0 &&
+          norm(fcPlain) === norm(fcBatch) &&
+          norm(fcBatch).startsWith("served 16: HTTP/1.1 200 OK"),
+        fcPlain === null || fcPlain.status !== 0 ? fcWhy(fcPlain) : fcWhy(fcBatch)
       )
     }
   }
@@ -50607,10 +51035,11 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
     console.log(\`spawn \${spawnSyncTo(["true"], target, "")}\`);
     return 0;
   }
-  if (mode === "append") {
-    appendFileSync(target, "through the link\\n");
-  } else {
-    writeFileSync(target, "through the link\\n");
+  const written =
+    mode === "append" ? appendFileSync(target, "through the link\\n") : writeFileSync(target, "through the link\\n");
+  if (written.isErr()) {
+    console.log(\`\${mode} refused: errno \${written.error}\`);
+    return 1;
   }
   console.log(\`\${mode} went through\`);
   return 0;
@@ -50646,8 +51075,8 @@ if (!only || "rt4_nofollow".includes(only) || "shim symlink".includes(only)) {
         { cwd: dir, encoding: "utf8" }
       )
     for (const [mode, refused] of [
-      ["write", "exit 1\nstdout: stderr: nish: cannot write link\n"],
-      ["append", "exit 1\nstdout: stderr: nish: cannot write link\n"],
+      ["write", "exit 1\nstdout: write refused: errno 40\nstderr: "],
+      ["append", "exit 1\nstdout: append refused: errno 40\nstderr: "],
       ["spawn", "exit 0\nstdout: spawn -1\nstderr: "],
     ]) {
       const runs = []
@@ -52683,6 +53112,152 @@ if (!only || "std_temporal_zoned".includes(only)) {
       `link/std_temporal_zoned: each of the ${judged.count} cases answers under Node's Temporal as expected.out says`,
       judged.count > 0 && judged.problems.length === 0,
       judged.problems.join("\n")
+    )
+  }
+}
+
+// The option bags' refusals (docs/wp64-temporal.md, S4): one program, built
+// once, raises each RangeError or TypeError an until, since, round, total or
+// with option bag can, picked by its first argument; each run must exit
+// nonzero with that message on stderr, so removing the guard turns the case
+// into an answer or another message. A run with no argument must answer, so
+// a build that fails every case fails this check too.
+if (!only || "std_temporal_options".includes(only)) {
+  const dir = path.join(buildDir, "temporal_options")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const entry = path.join(dir, "errors.ts")
+  fs.writeFileSync(
+    entry,
+    [
+      "import { AssignOptions, DifferenceOptions, PlainDateLike, PlainDateTimeLike, PlainTimeLike, RoundOptions, TotalOptions, durationFrom, plainDateFrom, plainDateTimeFrom, plainTimeFrom, zonedDateTimeFrom } from \"nish/temporal\"",
+      "",
+      "export const main = (): i32 => {",
+      "  const which: string = process.argv.length > 1 ? process.argv[1] : \"\"",
+      "  const date = plainDateFrom(\"2024-01-31\")",
+      "  const time = plainTimeFrom(\"12:34:56\")",
+      "  const hour = durationFrom(\"PT1H\")",
+      "  if (which === \"unit\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"fortnight\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"mode\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingMode: \"sideways\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"increment\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 0 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"exceeds\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 60 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"divide\") {",
+      "    const o: RoundOptions = { smallestUnit: \"minute\", roundingIncrement: 7 }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"largest\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"hour\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"smallest\") {",
+      "    const o: DifferenceOptions = { smallestUnit: \"hour\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"order\") {",
+      "    const o: DifferenceOptions = { largestUnit: \"day\", smallestUnit: \"year\" }",
+      "    console.log(date.until(date, o).toString())",
+      "  } else if (which === \"required\") {",
+      "    const o: RoundOptions = { roundingMode: \"ceil\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"round-unit\") {",
+      "    const o: RoundOptions = { smallestUnit: \"day\" }",
+      "    console.log(time.round(o).toString())",
+      "  } else if (which === \"empty\") {",
+      "    const f: PlainDateLike = {}",
+      "    console.log(date.with(f).toString())",
+      "  } else if (which === \"time-empty\") {",
+      "    const f: PlainTimeLike = {}",
+      "    console.log(time.with(f).toString())",
+      "  } else if (which === \"datetime-empty\") {",
+      "    const f: PlainDateTimeLike = {}",
+      "    console.log(plainDateTimeFrom(\"2024-01-31T12:34:56\").with(f).toString())",
+      "  } else if (which === \"overflow\") {",
+      "    const f: PlainDateLike = { day: 40 }",
+      "    const o: AssignOptions = { overflow: \"clamp\" }",
+      "    console.log(date.with(f, o).toString())",
+      "  } else if (which === \"reject\") {",
+      "    const f: PlainDateLike = { day: 40 }",
+      "    const o: AssignOptions = { overflow: \"reject\" }",
+      "    console.log(date.with(f, o).toString())",
+      "  } else if (which === \"zero-day\") {",
+      "    const f: PlainDateLike = { day: 0 }",
+      "    console.log(date.with(f).toString())",
+      "  } else if (which === \"time-reject\") {",
+      "    const f: PlainTimeLike = { minute: 60 }",
+      "    const o: AssignOptions = { overflow: \"reject\" }",
+      "    console.log(time.with(f, o).toString())",
+      "  } else if (which === \"total-unit\") {",
+      "    const o: TotalOptions = { unit: \"\" }",
+      "    console.log(hour.total(o))",
+      "  } else if (which === \"total-relative\") {",
+      "    const o: TotalOptions = { unit: \"month\" }",
+      "    console.log(hour.total(o))",
+      "  } else if (which === \"duration-units\") {",
+      "    const o: RoundOptions = { roundingMode: \"ceil\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"duration-relative\") {",
+      "    const o: RoundOptions = { largestUnit: \"year\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"duration-auto\") {",
+      "    const o: RoundOptions = { smallestUnit: \"auto\" }",
+      "    console.log(hour.round(o).toString())",
+      "  } else if (which === \"zones\") {",
+      "    const a = zonedDateTimeFrom(\"2024-01-01T00:00+00:00[+00:00]\")",
+      "    const b = zonedDateTimeFrom(\"2024-01-02T00:00+05:30[+05:30]\")",
+      "    const o: DifferenceOptions = { largestUnit: \"day\" }",
+      "    console.log(a.until(b, o).toString())",
+      "  } else {",
+      "    console.log(\"valid\")",
+      "  }",
+      "  return 0",
+      "}",
+      "",
+    ].join("\n")
+  )
+  const exe = path.join(dir, "app")
+  const built = spawnSync(NISH, withAllowPanics(NISH, [entry, "--link", exe]), { cwd: root, encoding: "utf8" })
+  const env = { ...process.env, TZDIR: path.join(linkDir, "std_temporal_zoned", "zoneinfo") }
+  const valid = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", env }) : null
+  check(
+    "std_temporal_options: the refusal program builds and, with no case named, answers",
+    valid !== null && valid.status === 0 && valid.stdout === "valid\n",
+    valid === null ? `exit ${built.status}\n${built.stdout}${built.stderr}` : `exit ${valid.status}\n${valid.stdout}${valid.stderr}`
+  )
+  for (const [which, message] of [
+    ["unit", "PlainDate.until: fortnight is not a unit"],
+    ["mode", "PlainTime.round: sideways is not a rounding mode"],
+    ["increment", "PlainTime.round: roundingIncrement 0 is outside 1 to 1000000000"],
+    ["divide", "PlainTime.round: roundingIncrement 7 does not divide 60"],
+    ["exceeds", "PlainTime.round: roundingIncrement 60 exceeds 59"],
+    ["largest", "PlainDate.until: largestUnit hour is not allowed here"],
+    ["smallest", "PlainDate.until: smallestUnit hour is not allowed here"],
+    ["order", "PlainDate.until: largestUnit is smaller than smallestUnit"],
+    ["required", "PlainTime.round: smallestUnit is required"],
+    ["round-unit", "PlainTime.round: smallestUnit day is not allowed here"],
+    ["empty", "TypeError: PlainDate.with: name at least one field to change"],
+    ["time-empty", "TypeError: PlainTime.with: name at least one field to change"],
+    ["datetime-empty", "TypeError: PlainDateTime.with: name at least one field to change"],
+    ["overflow", "PlainDate.with: overflow clamp is not constrain or reject"],
+    ["reject", "PlainDate: day 40 is outside 1 to 31"],
+    ["zero-day", "PlainDate.with: month and day start at 1"],
+    ["time-reject", "PlainTime: minute 60 is outside 0 to 59"],
+    ["total-unit", "Duration.total: unit is required"],
+    ["total-relative", "Duration.total: years, months or weeks need a relativeTo date"],
+    ["duration-units", "Duration.round: smallestUnit or largestUnit is required"],
+    ["duration-relative", "Duration.round: years, months or weeks need a relativeTo date"],
+    ["duration-auto", "Duration.round: smallestUnit auto is not allowed here"],
+    ["zones", "ZonedDateTime.until: a largestUnit of a day or more needs both moments in one time zone"],
+  ]) {
+    const r = built.status === 0 ? spawnSync(exe, [which], { encoding: "utf8", env }) : null
+    check(
+      `std_temporal_options: ${which} raises "${message}"`,
+      r !== null && r.status !== 0 && r.stderr.includes(message),
+      r === null ? "the program did not build" : `exit ${r.status}\n${r.stdout}${r.stderr}`
     )
   }
 }

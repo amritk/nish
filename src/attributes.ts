@@ -46,6 +46,7 @@ import { layoutClass } from "./structs"
 import {
   builtinCalleesNamed,
   checksRangesInPrologue,
+  expectTailCallees,
   identifierBuiltinCallees,
   identifierBuiltinCalleesNamed,
   isSpawnCall,
@@ -4247,7 +4248,7 @@ class FactCollector {
           this.facts.callees.add("nish_alloc_struct")
         } else if (method === "expect") {
           const tail: string[] = []
-          panicTailCallees(tail)
+          expectTailCallees(tail)
           this.addCallees(tail)
           const args = node.children[1].children
           if (this.facts.worldVia.length === 0 && (args.length === 0 || args[0].kind !== NodeKind.String)) {

@@ -126,8 +126,13 @@ export function argv() {
 // arguments; what each answers is written beside its Node body in
 // `runtime/node.mjs`.
 
+/**
+ * `readFileSync(path)`: `Ok(text)`, or `Err(errno)` with the positive errno
+ * of the host's failed read, the `Result` the native builtin answers.
+ */
 export function readFileSync(path) {
-  return host.call("readFileSync", [path]);
+  const r = host.call("readFileSync", [path]);
+  return typeof r === "number" ? Err(-r) : Ok(r);
 }
 
 export function readFileSyncOrNull(path) {
@@ -162,12 +167,19 @@ export function fileClose(fd) {
   return host.call("fileClose", [fd]);
 }
 
-export function writeFileSync(path, data) {
-  return host.call("writeFileSync", [path, data]);
+/** The `Result<void, i32>` a writer's 0 or negative errno stands for. */
+function statusResult(status) {
+  return status < 0 ? Err(-status) : Ok();
 }
 
+/** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`, as the native builtin answers. */
+export function writeFileSync(path, data) {
+  return statusResult(host.call("writeFileSync", [path, data]));
+}
+
+/** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`, as `writeFileSync`. */
 export function appendFileSync(path, data) {
-  return host.call("appendFileSync", [path, data]);
+  return statusResult(host.call("appendFileSync", [path, data]));
 }
 
 export function writeFileBytesSync(path, bytes) {

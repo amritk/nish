@@ -17,6 +17,7 @@
 // larger string is built, and in a loop that is memory every pass leaves
 // behind (the NL9011 performance warning); pushed, it is part of the report.
 
+import { writeTextFile } from "./files"
 import { FactsTable, FunctionFacts } from "./attributes"
 import { CLI } from "./branding"
 import {
@@ -896,7 +897,7 @@ export const writeCapabilityReport = (compilation: Compilation, file: string, cp
   }
   out.push("  ]\n")
   out.push("}\n")
-  writeFileSync(file, out.join(""))
+  writeTextFile(file, out.join(""))
 }
 
 /**

@@ -1,0 +1,383 @@
+{
+  "version": "0.57.0",
+  "date": "2026-12-04",
+  "tag": "v0.57.0",
+  "range": {
+    "from": "v0.56.0",
+    "to": "9c6e0b4c3"
+  },
+  "entries": [
+    {
+      "id": "add-the-gfx-raymarch-demo-2728",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx raymarch demo",
+      "body": "* feat(interop): add the gfx raymarch demo\n\nexamples/gfx/demos/raymarch.ts draws a signed-distance scene in one\nfullscreen fragment shader: one target, one 16-float uniform and one\nthree-vertex draw a frame, under dynamic resolution. Keys 1 to 4 pick a\nquality preset (march steps, shadow steps, ambient occlusion); --preset\nand --scale are refused outside their ranges with exit 2.\n\nTests: tests/gfx/checks/raymarch.js\nRefs: docs/guide/using-nish/gfx-games.md, docs/wp89-gfx.md\n\nFixes #2567\n\n* feat(interop): style the raymarch demo through the chain, ink by default\n\nThe raymarch demo now posts through chain.ts: chainSetup, chainPost and\nchainDepthInAlpha(true), so the ink style outlines the courtyard from the\nray distance the scene writes into alpha. Ink is the default, --style\npicks another and Tab steps through them. The wasm32 page still presents\nthe scene unstyled, since chain.ts imports the demo harness, which does\nnot link for a wasm-host page; its frame is matched against a new\n--style none golden.\n\nTests: tests/gfx/checks/raymarch.js\n\n* test(interop): pin the raymarch ink frame under dynamic resolution\n\nThe ink frame at --scale 0.5 must match the same run's --scale 1 frame\nwithin 24 a channel, and two mutants must miss it: the scene drawn over\nits whole target, and chain.ts's passes told their size is the scaled\npart. chain.ts needs no change: std/gfx.ts limits every gfxTargetScaled\npass's viewport to the part the scale draws, so a pass's uv already reads\nthe corner the scene drew. The guide and the S14 notes drop the\n--scale 1 caveat they had.\n\nMeasured: 0.5 vs 1 matches at 18 on lavapipe; the mutants at 124 and 140\nTests: tests/gfx/checks/raymarch.js\n\n* test(interop): set the raymarch scale check's tolerance to 20 and say why\n\nIt compares a half-resolution render against a full-resolution one in the\nsame run, not one GPU against another, so it is not the styles' 3: 18 is the\nsmallest that matches on lavapipe, and each mutant misses by 124 or more.\n\n* test(interop): print the raymarch frames' worst cell beside their checks\n\nThe ink and none frames' distance from their goldens, the half-scale ink\nframe's from the scale-1 one, and each scale mutant's, so a run on any GPU\nshows how far each sits from its tolerance.\n\n* fix(interop): measure the raymarch hooks and style its page\n\nThe raymarch demo gains --drive, a scripted run of keys, mouse drags and\ntouch drags, and --held, which prints the most arena bytes its step, scene\nand post hooks hold at their end; the checks run 600 frames under that\ninput and catch a scene hook that allocates and a frame that makes a\nsecond sprite batch. --scale and --preset refuse a missing or malformed\nvalue as well as one out of range. The style state moves out of the demo\nharness into style-state.ts, so the wasm32 page draws the scene in ink\nthrough chain.ts and is matched against the native ink golden.\n\nTests: tests/gfx/checks/raymarch.js\n\n* test(interop): prove the raymarch drive reaches every input path\n\nThe --drive script is 12 steps, so a run of few steps still reaches its\ntouch drag, and --held prints the key and mouse events, touched steps and\ndrive steps the run read, each asserted. Step and post hook allocation\nmutants join the scene one, the scale tolerance widens to 40 over a\nrecorded 18 on lavapipe, the dead demoStyled wrapper goes, and the\nrecords label the figures no check asserts.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7a496b5"
+      ],
+      "pr": 2728,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "sha-256-on-avx2-and-bmi2-where-x86",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "SHA-256 on AVX2 and BMI2 where x86-64 has no SHA-NI",
+      "body": "On x86-64 CPUs with AVX2 and BMI2 but no SHA-NI (Skylake-SP and Cascade Lake Xeons among them), SHA-256 now runs a runtime kernel instead of the Nish body: the message schedule four words at a time in an xmm register, the rounds on rorx and andn with the next sixteen rounds' schedule interleaved. The resolver picks it once per process behind the SHA-NI seam, so SHA-NI stays preferred, and AArch64, wasm32 and NISH_SHA256=soft run what they ran before. NISH_SHA256=avx2 forces it for testing. It is held constant-time by tests/ct-asm-runtime.js at the default and x86-64-v3 targets.",
+      "metrics": [
+        "forced on one Xeon @ 2.30 GHz, avx2 against soft at the default build: sha256 64 B -8.5%, 1 KiB -16.8%, 64 KiB -17.5% (instructions -35% to -37%); jwt-verify verify -5.1% to -5.8%, midstate -12.5% to -15.2%; bands in bench/sha256-block/README.md and bench/jwt-verify/README.md"
+      ],
+      "refs": [
+        "docs/security/crypto-sha256-hw.md"
+      ],
+      "tests": [
+        "tests/simd/sha256.c",
+        "tests/ct-asm-runtime.js"
+      ],
+      "commits": [
+        "355771a"
+      ],
+      "pr": 2735,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "count-a-json-feed-written-with-the-string",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "count a JSON feed written with the string scan, putDecimalI32 and putDecimalI64",
+      "body": "Adds bench/json-feed, an instructions row that writes 20 post objects per\nfeed the way a JSON feed handler does: constant fragments through\ncopyBytes, strings through jsonPutString and ids through putDecimalI32.\nIt checks one feed byte for byte against jsonEncode before it counts.\ndocs/BENCHMARKS.md records the per-object cost across the run, with the\nrows outside their own bands named as unexplained rather than cleared.",
+      "metrics": [
+        "772.9 -> 566.9 instructions per object (-26.7%), 3dede2c9 -> a70427e6, cachegrind"
+      ],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f410f4e"
+      ],
+      "pr": 2694,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "polish-the-gfx-raymarch-demo-2738",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "polish the gfx raymarch demo",
+      "body": "* feat(interop): polish the gfx raymarch demo\n\nThe raymarch scene gains a sun glow and halo, sun-lit fog with height fog,\na gilt edge glow from the march's closest approach, a split-tone grade with\na vignette and dither, and a camera that skims low through the arches,\nglides slowly over the roofs and banks into its turns. The --held input\ncounts move into the branches of raymarchInput that do the work.\n\n* test(interop): regenerate the raymarch goldens for its new look\n\nThe ink and unstyled grids move with the S14b look and camera. Ink at --scale 0.5 now differs by at most 34 from scale 1 (the far arch's thin pillars against the sun-lit sky), so SCALE_TOLERANCE moves to 60; its mutants miss by 119 and 148.\n\n* docs(interop): record the raymarch scale check's worst cell on lavapipe and Metal\n\nBoth CI lanes measured 34 at --scale 0.5, in column 8, rows 3-4, with\nevery other cell within 16, so the check's tolerance went from 40 to 60.\n\n* test(interop): count a raymarch touch where it turns the view, and break each input branch\n\nThe touch counter moves into the branch that turns the view, so the step that only sets a touch down is no longer counted. Mutants that stop the left press starting a drag and a held touch turning the view each must count 0 of their path, as the key mutant already did.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7fc4cf5"
+      ],
+      "pr": 2738,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "wake-parked-recvs-from-a-fifo-within-the",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "wake parked recvs from a FIFO within the ring's free buffers",
+      "body": "A ring recv that ends with -ENOBUFS (every provided buffer lent out) used to\nbe re-armed, with every other such recv, at the next wait. Under a burst of\nuploads past the buffers each re-arm the buffers could not cover ended with\n-ENOBUFS again, wait after wait. Now a parked recv joins its ring's FIFO, and\neach wait wakes at most as many of the oldest as the ring has buffers free,\neach with one single-shot MSG_DONTWAIT recv; the rest stay parked in order.\nByte order, the generation checks and the wake bound are kept, and a slot\nclosed and reused while parked is woken once. NISH_URING_STATS prints the\n-ENOBUFS completions and the parked queue (nobufs, parked, parked_peak,\nparked_rearms), and bench/http-server-ring takes --body and --uring-stats to\ndrive and read an overload. runtime-uring.c's .text ceiling moves from\n11,008 to 11,264 bytes with its docs/wp7-runtime.md row.\n\nMeasured: bench/http-server-ring, 4096 conns, 200k req/s offered, 192 KiB\n  POST bodies, 4 rounds of 5 s: -ENOBUFS/s 5,835-14,748 before, 1,129-3,717\n  after; CPU per request 301-465 us before, 314-402 us after; p99 1.33-1.52 s\n  before, 1.43-1.46 s after (within the spread). At 10k and 100k req/s, ring\n  srv_us 8.3-8.7 both sides (6 pairs, Mann-Whitney U=11, not significant);\n  epoll unchanged; cachegrind counts unchanged.\nTests: tests/runtime/uring-test.c parked\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9197293"
+      ],
+      "pr": 2742,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-03"
+    },
+    {
+      "id": "add-the-gfx-swarm-demo-and-its-bench",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx swarm demo and its bench",
+      "body": "* feat(interop): add the gfx swarm demo and its bench\n\nexamples/gfx/demos/swarm.ts steps a hundred thousand boids at 120 Hz on\nevery core with parallelMapInto, four lanes at a time with nish:simd, and\ndraws them as paper cut-outs through the riso chain. Every step mode answers\nthe same bits. bench/gfx-swarm times the step five ways against a C twin.\n\nWork in progress: the grid golden, the instruction count and the goldens\nfollow.\n\nFixes #2569\n\n* refactor(interop): spell the swarm demo's clamps and mode choice as if/else\n\nBiome refuses nested ternaries; the swarm demo, its simulation and its\nbench now choose the step mode and clamp a count, cell and coordinate with\nif/else, which steps the boids the same way and prints the same hash.\n\nTests: tests/gfx/checks/swarm.js\n\n* docs(interop): describe the gfx swarm demo, its bench and its bounds\n\nThe guide's gfx page gains the swarm demo's flags and hash line, the\nwp89 notes its section and stage row, bench/README.md the gfx-swarm\nprogram, and the gfx security record the --count refusal and the swarm\narena bound with the checks that fail without them.\n\nRefs: docs/wp89-gfx.md\n\n* test(interop): record the gfx swarm bench's instruction count and goldens\n\nThe gfx-swarm row is counted by bench/run.mjs --instructions --update, and\nthe checked goldens of the swarm sim and its bench are regenerated by\ntests/self/goldens.js --update.\n\n* test(interop): print and check the swarm demo's drawn count\n\nThe demo's run line ends with `drawn D`, the boids a frame drew: a stride\nsample of min(count, GFX_MAX_SPRITES) over the simulated swarm. The gfx\nchecks pin 16384 drawn of 100000 and every boid drawn at 2000.\n\nTests: tests/gfx/checks/swarm.js\n\n* fix(interop): hold the swarm's C twin to its hash and report drawn 0 under --no-draw\n\nThe swarm demo reports `drawn 0` under `--no-draw`, and its HUD shows the\ncount as `DRAWN D OF N` through a new optional `hudCount` line. With no GPU,\ntests/gfx/checks/swarm.js now builds bench/gfx-swarm/step.c as run.mjs does\nand holds it, on one thread and on pthreads, to the Nish step's hash at 2000\nand 2003 boids, holds the bench's other modes to it at 2003, and catches a\none-op edit to step.c, a SIMD lane-mask edit and a parallel-unpack edit. The\ndocs say that the hash leaves out OX and OY, and that the C twin is not a\nlike-for-like ceiling.\n\nTests: tests/gfx/checks/swarm.js\n\n* chore(interop): stamp the gfx-swarm instruction row with the main commit it grew from\n\nThe row's commit field is set by hand to 0079343097, the merge-base with\nmain, because --update stamps the branch head, which a squash merge drops.\nThe count is unchanged.\n\n* fix(interop): build the swarm's C twin with pthreads on macOS\n\nmacOS has no pthread_barrier_t, so step.c's threaded build did not compile\nthere and the gfx job's C twin checks failed on the Metal runner. The twin\nnow meets at a barrier of its own, a mutex and a condition variable with a\ngeneration count, and answers the same hash on 3 threads at 2000 and 2003\nboids.\n\n* feat(interop): ink the swarm by speed and density, with streaks and a cover camera\n\nThe swarm demo now reads its flock four ways. A boid faster than the\nflock's floor speed stretches (up to twice as long, a third thinner) and\ninks toward a deep blue. Every third fast boid trails a streak as long as\nits speed. A boid in a sparse cell of a 32 by 32 density grid fades toward\nthe paper. The camera covers the frame, so the world square fills the\nwindow's longer side.\n\nA frame draws at most 12288 bodies, three quarters of GFX_MAX_SPRITES,\nwhich leaves the rest of the cap to the streaks. A frame still allocates\nnothing (allocsPerFrame 0, drawArenaBytes 48).\n\nTests: tests/gfx/checks/swarm.js\n\n* docs(interop): say the swarm streaks every third drawn boid, and hold its cover camera\n\nThe swarm's streak guard is `k % 3 === 0 && fast > 0.0`: every third drawn\nboid trails a streak when it is moving fast, not every third fast boid. The\nguide, the WP89 design note and the demo's header now say so. A fifth\nreading mutant swaps the cover camera's Math.max for Math.min and misses the\nriso grid, so the zoom is held like the tint, stretch, streak and density.\n\nTests: tests/gfx/checks/swarm.js",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0443e09"
+      ],
+      "pr": 2733,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "add-compute-storage-and-instanced-additive-draws-to",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add compute, storage and instanced additive draws to the gfx pass API",
+      "body": "* feat(interop): wire compute dispatches and storages into the gfx pass runner\n\n* test(interop): check each compute and instanced-draw refusal natively and in the browser\n\nAdds tests/gfx/passes-compute{,-native}.ts and their grids, the page's\nreplay of dispatches, storages and instanced additive draws, and the\ngfx-games guide page.\n\n* docs(interop): record the compute and instanced-draw bounds and regenerate the gfx reference\n\ndocs/security/gfx.md gains an S15a section whose twelve bounds each cite\nthe check that failed when the guard was mutated out, and GFX-18 (Low,\nopen): a shader that compiles against bindings the fixed layout lacks\nfails as a device error at pipeline creation, which no check provokes.\nThe index row and its note move by open +1 Low. Three names the pass\nrecorder no longer reads are dropped.\n\n* test(self): regenerate the checked goldens of the gfx bench programs\n\nThe gfx-idle and gfx-sprites programs link std/gfx, whose pass recorder and replay now carry compute shaders, storages and instanced draws.\n\n* style(interop): format std/gfx.ts and say why the storage set's dispose is empty\n\n* test(self): regenerate the gfx bench goldens after formatting std/gfx.ts\n\n* fix(interop): compile the gfx compute refusal message under --number-mode f64\n\ncharCodeAt answers number, which is f64 under --number-mode f64, so masking\nit with & refused the module there. Convert it to i32 before the mask.\n\nTests: performance gate: std/gfx.ts compiles with no performance warning (--number-mode f64)\n\n* fix(runtime): refuse a pass's storages alone on a device error, and re-check workgroups on the page\n\nA storage the device refuses to make now refuses every storage, natively\nas on the page, so the compute shaders are dead and the run goes on; the\ngroups' errors are drained first so they still fail the run. The page\nre-checks each dispatch's workgroups against 65,535. New checks accept\nexactly at the instance and workgroup caps, hold the whole scene hook to\nno arena bytes, and read an additive overlap cell. The shim's\nset_bind_group_offset is documented with its reason, and GFX-19 records\nthe vertex-stage storage and the untested storage-refusal path as open.\n\nTests: tests/gfx/passes-compute.ts\n\n* fix(runtime): show a pass's storage to the fragment stage too, gated on the device's limits\n\nThe pass layout's read-only storage at binding 6 was seen by the vertex\nstage alone, so a fragment shader that read it, as a full-screen resolve\ndoes, could not build its pipeline. Natively and on the page it is now seen\nby both stages, less each one whose maxStorageBuffersInVertexStage or\nmaxStorageBuffersInFragmentStage the device reports as 0, so a\ncompatibility-mode adapter still makes the layout.\n\nTests: tests/gfx/passes-compute.ts\n\n* docs(interop): regenerate the gfx security record's line cites from the head\n\nEvery nish-gfx.c, nish-gfx.h, std/gfx.ts, std/gfx/pass.ts and\nruntime/page-gfx.mjs line the record cites is re-read from its symbol at\nthe head, so each one again names the guard it describes.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "c3ce1f3"
+      ],
+      "pr": 2734,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "opendatabase-takes-a-vfs-option-for-sqlite-s",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "openDatabase takes a vfs option for SQLite's unix VFSes",
+      "body": "openDatabase(path, flags, vfs = \"\") takes an optional third argument naming one of SQLite's built-in Unix VFSes, so a program that is its database's only process can open it on unix-excl: one exclusive process lock, the WAL index in heap memory, no -shm file and no fcntl call per transaction. \"\" keeps today's default, unix.\n\nThe C adapter accepts unix, unix-excl, unix-dotfile and unix-none; any other name, or one holding a NUL byte, answers SQLITE_MISUSE. A vfs= in a file: URI wins over the argument, as SQLite defines. While a unix-excl connection holds the file, no other process can open it, a separate checkpointer included: it gets SQLITE_BUSY. Connections of one process share the file through the one VFS. The amalgamation is untouched.",
+      "metrics": [
+        "on unix-excl, lookup -11.6% (band 142 ns), insert -8.6% (band 426 ns), insert-txn -4.2% (inside its 225 ns band); 200 lookups make 1 fcntl call instead of 426"
+      ],
+      "refs": [
+        "docs/sqlite-vfs.md",
+        "docs/security/sqlite.md (SQL-4)"
+      ],
+      "tests": [
+        "tests/link/std_sqlite_excl",
+        "tests/link/std_sqlite_excl_second",
+        "tests/link/std_sqlite_excl_thread"
+      ],
+      "commits": [
+        "a923683"
+      ],
+      "pr": 2743,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "reserve-a-ring-listener-s-rings-at-startup",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "reserve a ring listener's rings at startup with NET_RING_RESERVE",
+      "body": "* feat(runtime): reserve a ring listener's rings at startup with NET_RING_RESERVE\n\nA ring set makes its rings as connections arrive, and each new ring maps\nits queues, registers its file table and allocates 2 MiB of receive\nbuffers when the burst that needs it is under way. netSetOption(listener,\nNET_RING_RESERVE, n) makes the rings n connections need at once and\nwrites their buffers' and slot records' pages, so a server can take that\ncost at startup. A wait visits only the rings in use, so a reserved ring\ncosts memory (about 2.3 MiB at 1,024 slots, 4.1 MiB at 16,384) and no\nwait time. Without the call nothing changes.\n\nMeasured: startup 0.25-0.5 ms and 1.76 MB RSS without a reserve; 2.4-3.2 ms\nand 8.7 MB reserving 3,000 at nofile 1024 (3 rings); 12-17 ms and 39.7 MB\nreserving 16,000 at nofile 1024 (16 rings); 1.9-2.4 ms and 5.8 MB\nreserving 16,000 at nofile 16384 (1 ring). Accepting a burst: 3,000\nconnections from one client 32-73 ms either way; 16,000 0.8-1.1 s either\nway; 16,000 from 4 clients bimodal at 1 s and 2 s (SYN retransmits) with\nand without, inside noise on this host, where THP is madvise and\ncompact_stall stays 0, so the compaction stall the reserve avoids does\nnot occur here. bench/http-server-ring (ring, epoll, both copies, 3 rounds)\nwithin noise, RSS unchanged; ring-inplace, runtime-copies, jwt-verify and\nsqlite within each bench's own band; --instructions --check gives the same\ncount on every row with the base compiler and this one.\nTests: tests/link/net_ring_reserve, uring-test reserve\n\n* test(runtime): pin every NURING-61 property and write a reserved table's last page\n\nNET_RING_RESERVE's security row now cites, for each property it states, a\ncheck that fails when that property's guard is removed. uring-test.c gains a\nmadvise hook (the prefault's EINVAL is taken as done, its ENOMEM answered with\nthe rings kept), a spent --sandbox pool's -ENOSPC, and a `netreserve` mode\nthat reserves through runtime-net.c and checks every ring's buffers, slot\nrecords, parked and send lists and connection table are resident, and that a\ntable it cannot have answers -12 with the rings kept. That check found the\ntable's touch skipped the last page when calloc's pointer is not\npage-aligned; nr_reserve now writes the last byte too.\n\nThe docs give netSetOption's answer order (a slot handle first, then a\nnegative count, then a descriptor that is not a ring listener) and the\npart-way failures (-12, -24, -28) that keep the rings already made.\n\nTests: tests/runtime/uring-test.c netreserve, tests/link/net_ring_reserve\n\n* test(runtime): each failing ring reserve makes a ring before it fails\n\nThe reserve tests now make the failing call build a ring first and read the\nring count after, so \"the rings made so far are kept\" has a check that fails\nwithout it: a prefault ENOMEM after a second ring, a --sandbox pool of one\nring to a reserve wanting two more, a connection table refused after a third\nring, and a new -24 case with two descriptors left. A second reserve of the\nsame count pins that a ring's table is made once.\n\nTests: tests/runtime/uring-test.c (reserve, netreserve)\n\n* docs(runtime): quote the NURING-62 reserve check by its renumbered name\n\nThe ring-reserve row's property (9) still quoted the net_ring check with\nNURING-61 after the merge of main renumbered the finding.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "3ac9380"
+      ],
+      "pr": 2748,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "prove-setu32le-s-window-under-the-same-guard",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "prove setU32LE's window under the same guard getU32LE passes",
+      "body": "`setU32LE(b, 0, toU32(v))` behind `if (b.length >= 4)` was refused under\n`--deny-panics`, while the matching `getU32LE(b, 0)` built. The bounds prover\ncounted every call except the builtin `toI32` as one that may change any\narray's length, so the `toU32` in the value argument dropped the\n`b.length >= 4` fact before `setU32LE`'s window was judged. The builtin\n`toI32`, `toI64`, `toU32` and `toU64` are casts or one saturating conversion\nand call nothing, so the prover now treats all four that way. Their arguments\nare still walked, so `toU32(b.pop())` still drops the length, and a user\nfunction or import named `toU32` is not the builtin. `tests/downstream-report`\ndrops its `trySetU32LE` workaround. A literal length now also survives\n`toU64(buf.length)` and `toI64(4)`, so the empty-`pop` check in\n`ffi_buffer_late_load` and `panics_ffi_length_inline_pop` and `fileReadAt`'s\nwindow check in `file_size_large` are proven and go.\n\nTests: tests/link/std_bytes_write_window_proved, tests/link/std_bytes_write_window_unproven, tests/link/std_bytes_write_window_pop_unproven\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7b2c9ea"
+      ],
+      "pr": 2751,
+      "author": "Redis Stasa",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "make-readfilesync-writefilesync-and-appendfilesync-return-a-result",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": true,
+      "title": "make readFileSync, writeFileSync and appendFileSync return a Result",
+      "body": "readFileSync now returns Result<string, i32>, and writeFileSync and appendFileSync return Result<void, i32>, where the i32 is a positive errno. A failed read or write used to exit the program through the io-exit panic kind; a caller now handles it with match, isOk or orReturn, and the checker refuses a discarded result. No io-exit site is left, so --emit-panics no longer reports file reads and writes, and a --deny-panics program can read and write files.\n\nThe runtime's nish_read_file, nish_write_file and nish_append_file return 0 or an errno instead of exiting, behind one reader (nish_read_into) that answers EISDIR for a directory and EFBIG past NISH_LENGTH_MAX and never returns a partial read; the JS and wasm hosts answer the same errnos. Under the rolling freeze, src/ writes its files through writeFileBytesSync in src/files.ts until the next release ships the new shape. writeFileSyncMode is unchanged in this stage.\n\n42 nish-cmp corpus programs now compile with the candidate and are refused by the 0.53.0 reference; each is declared under this change's words.\n\nBREAKING CHANGE: readFileSync, writeFileSync and appendFileSync return a Result; code that used readFileSync's string directly, or called the writers as statements, must handle the Result.\n\nFixes #2591",
+      "metrics": [],
+      "refs": [
+        "#2597"
+      ],
+      "tests": [],
+      "commits": [
+        "d986159"
+      ],
+      "pr": 2691,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "read-a-large-ring-receive-in-place-one",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "read a large ring receive in place, one copy rather than two",
+      "body": "On an io_uring connection, a receive of at least 1,024 bytes into an empty queue now stays in the ring's provided buffer as a view, and netRead copies it once into the caller's array rather than through the connection's receive buffer. netRead's bytes and order are unchanged; small receives, the narrow ring and the epoll fallback are untouched, and the send keeps its copy. At most half a ring's buffers are kept, and pollWait spills every view before it waits (NURING-63, decided).",
+      "metrics": [],
+      "refs": [
+        "docs/security/net-uring.md"
+      ],
+      "tests": [
+        "tests/runtime/uring-test.c",
+        "bench/runtime-copies"
+      ],
+      "commits": [
+        "10ab183"
+      ],
+      "pr": 2750,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "add-the-gfx-diorama-demo-2752",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx diorama demo",
+      "body": "* feat(interop): add the gfx diorama demo\n\n* feat(interop): add the gfx diorama demo\n\nexamples/gfx/demos/diorama.ts: forty cut-out cards, each a signed-distance\nshape cut out, depth tested against a raymarched set and sorted back to\nfront each frame, under a camera that blends in one second between a\nperspective orbit with depth of field and an orthographic side view.\n\nTests: tests/gfx/checks/diorama.js\n\n* feat(interop): add the gfx diorama demo\n\nKeep a test's pinned blend through setup: the pin is stored as one more\nthan the blend, so setup's reset no longer clears a pin the flags made,\nand the blend grids no longer depend on how many steps wall time allows.\n\nTests: tests/gfx/checks/diorama.js\n\n* test(interop): time the diorama's driven run, not count its frames\n\nSteps run at 60 a second of wall time, so on a GPU drawing about 1000\nframes a second 600 frames stepped 49 times, short of --drive's 184-step\nround and a blend's 60 steps, and the Metal runner's --held checks failed.\nThe run is now 5 seconds of frames under --bench, and its checks hold the\nscene count to the frames drawn.\n\nTests: tests/gfx/checks/diorama.js\n\n* test(interop): step the diorama's driven run once a frame\n\nA wall-clocked step count fell short on a GPU drawing 1000 frames a second\nand could again on a slow or loaded runner. Under --drive the demo now\nsteps once a frame through App.update, so 600 frames step exactly 600\ntimes on any GPU, and the --held check asserts that count.\n\nTests: tests/gfx/checks/diorama.js\n\n* feat(interop): rank the diorama's cards on the GPU and draw them instanced\n\nThe diorama's forty cut-out cards were sorted back to front on the CPU\nand drawn one gfxDraw each. A compute shader now ranks them each frame\ninto a storage buffer, and one gfxDrawInstanced reads that order by\ninstance_index, so a frame is five draws and dispatches instead of 43.\nTies rank in id order, so the frame stays deterministic. The CPU sort\nand its test are gone; the grid checks' nearest-first mutant now flips\nthe WGSL ranking.\n\nMeasured: 111.5 fps median at 320x180 on lavapipe (88.9 before), CPU 0.015 ms a frame (0.034 before)\nTests: tests/gfx/checks/diorama.js\n\n* test(interop): pin the diorama ranking's tie-break by id\n\nThe cards' GPU ranking is a total order, depth then id. In the side view\ncards on one layer tie, so a build without the id tie-break gives two\ncards one place and leaves another unwritten; it now must miss the 2d\ngolden (worst cell 37 against a tolerance of 3). The design note records\nwhy the cards draw unblended and why the CPU sort was retired.\n\nTests: tests/gfx/checks/diorama.js\n\n* test(gfx): pin the diorama's GPU ranking with a --ranks paint\n\nThe cards' order lives in a storage nothing reads back, so --ranks paints\neach card one flat colour by the place the ranking gave it, and each view's\nranks frame is a golden both ranking mutants must miss by ten tolerances.\n--held counts the storages and compute shaders the run made, --drive\nrefuses a step rate at DRIVE_WAIT or more, and the --scale and --view\nrefusals each get a guard-removed mutant.\n\n* test(gfx): record the diorama's --ranks goldens on lavapipe",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "704935d"
+      ],
+      "pr": 2752,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "the-emit-panics-report-gained-the-map-seed",
+      "type": "docs",
+      "scope": "checker",
+      "breaking": false,
+      "title": "the --emit-panics report gained the map-seed kind; document every kind",
+      "body": "Since 0.55.0 the --emit-panics report can name a `map-seed` site: the\n`hashKey` call in `probeTable` (std/collections.ts) for every Map or Set\nwhose key is a string, integer, boolean or enum. It marks the constructor\nthat seeds the hash key from getentropy before `main`; when that fails, the\nprogram prints \"Map: the system's entropy source failed\" and exits 1 before\n`main` runs, so no caller can prove it away, and the default rule allows it.\nA consumer that hard-coded `oom` and `unchecked` as the allowed kinds went\nred with no change of its own.\n\ndocs/LANGUAGE.md \"Panic sites\" now lists every kind the report can contain\n(26), whether the default rule allows it (oom, unchecked, map-seed, and\nmisuse except under --deny-misuse), and why; a consumer should read each\nsite's \"allowed\" field rather than a list of kind names. docs/AI.md, the\nmaps-and-sets guide page and runtime/nish.h say the same. No compiler\nbehaviour or report field changes.\n\nTwo tests/run.js checks pin it: one fails when src/panics.ts names a kind\nthe table omits or allows a kind the table does not; one compiles\nMap<string>, Map<i32> and Map<f64> programs and asserts the map-seed sites\nare exactly probeTable<string> and probeTable<i32>, allowed, at the hashKey\nline.\n\nTests: tests/run.js \"--emit-panics: docs/LANGUAGE.md's table lists each of the 26 kinds\", \"--emit-panics: map-seed is at std/collections.ts:114:13\"\nRefs: docs/LANGUAGE.md#panic-sites\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f12573e"
+      ],
+      "pr": 2759,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "wp64-s4-option-bags-for-until-since-round",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "WP64 S4 — option bags for until, since, round, total and with",
+      "body": "Optional class fields with a literal default (`f?: T = lit`) may be left out of an object literal and take their default, which lets nish/temporal take option bags: until and since accept largestUnit, smallestUnit, roundingIncrement and roundingMode; round takes its options object; Duration.total takes a unit or an options bag; and with takes a partial field bag. std/temporal.ts reads these fields as `options.f!`, and a `!` on an expression whose type may be null is refused with its own diagnostic.\n\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "bdd9992"
+      ],
+      "pr": 2689,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "pollwaitbatchus-a-batch-window-in-microseconds-with-minevents",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "pollWaitBatchUs, a batch window in microseconds, with minEvents as min_complete",
+      "body": "A batched ring wait (`pollWaitBatch`) now asks the kernel for the events it still needs in one `io_uring_enter`, passing `minEvents` as `min_complete` (capped by the completion queue) with a timespec bound, rather than waking once per completion. The window can be given in microseconds with the new `nish:net` builtin `pollWaitBatchUs`, and `HttpServerLimits` gains `minEvents` (default 1) and `maxWaitUs` (default 0, off), so a ring HTTP server can opt in. With the defaults, every existing program does what it did before.\n\nAn idle loop is still not woken every bound, a `signalFd()` watch still ends a batch wait early, and a set of several rings still sleeps at most `UR_DIRECT_BUSY_MS` a step. A wait with requests already queued, and a server on plain descriptors, never holds. Nothing sets `min_wait_usec`, which kernel 6.8 lacks. The epoll fallback, narrow rings and wasm32 (which refuses the builtin) are unchanged.",
+      "metrics": [],
+      "refs": [
+        "docs/security/net-uring.md (NURING-64)",
+        "docs/BENCHMARKS.md",
+        "docs/guide/using-nish/http-server.md"
+      ],
+      "tests": [
+        "tests/link/net_ring_batch",
+        "tests/cases/net_poll_batch_us"
+      ],
+      "commits": [
+        "ff5c42d"
+      ],
+      "pr": 2746,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "add-the-gfx-terrain-demo-and-its-bench",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx terrain demo and its bench",
+      "body": "* feat(interop): add the gfx terrain demo and its bench\n\nexamples/gfx/demos/terrain.ts draws a landscape on the CPU, one ray a\ncolumn on every core, and presents it through the framebuffer at a scale\nchosen automatically from the median frame time. Pixel art is the default\nstyle; --style none gives full colour. bench/gfx-terrain times the render\nalone at 1080p, 1440p and 2160p against a C port that answers the same bits.\nThe figures exclude the upload, the present and the pixel-art chain.\n\nTests: tests/gfx/checks/terrain.js\n\n* test(interop): pin the terrain demo's checked goldens\n\nRegenerated with tests/self/goldens.js --update for the terrain renderer and\nits bench program.\n\n* test(interop): hold the terrain pixel-art grid within the palette's spread\n\nThe pixel-art chain snaps each pixel to an ink, so a scene colour within 3\nlands on another ink on another rasteriser: the grid recorded on lavapipe\n(LLVM 20.1.2) read 10 a channel from llvmpipe (LLVM 21.1.8) and from Metal\nin CI. The terrain-pixel comparison now allows 12, and a new check holds\nthat the --style none frame still misses the grid at that tolerance.\n\n* fix(interop): answer the terrain demo's round-1 review\n\nThe pixel golden's ink and dither checks, the --frame-cost bounds and\ntheir refusals, and the automatic scale's cases and mutants are recorded\nin docs/security/gfx.md. The bench's instruction row now counts 128\n320x180 frames of a 256-texel map, so the frames are about 73% of it and\na renderer change moves the row; the bench holds 0 arena bytes past its\nfirst frame, pinned with a mutant; and thread counts past the host's\ncores are dropped.\n\n* test(interop): compare the terrain demo's ink set by palette ink\n\nMetal reads ink 9's blue, 0.30 or 76.5 of 255, as 4d where lavapipe reads\n4c, so the set check, which compared hex keys, missed an ink the palette\ncheck already accepts within 1 a channel. The set is now summed by the\npalette ink each colour is within 1 of; drawing ink 9 as ink 10 still\nfails it.\n\nTests: tests/gfx/checks/terrain.js\n\n* fix(interop): steer the terrain demo's scale on the interval without vsync\n\nframeCpuMs reads only the loop thread; on a CPU-only host the chain, the\nupload and the present run on other threads, so a frame can be slow while\nits loop is fast. Without --vsync the scale now steers on the frame's\ninterval, and on frameCpuMs only under --vsync, where the interval is\npinned to the refresh. A hidden --frame-work flag times the work apart\nfrom the interval so both paths have deterministic cases, and a 3840x2160\ncase pins the clamp to the framebuffer cap's share before each frame.\nA frame with no time is no longer counted by the controller. The guide's\n--frame-cost text now says the drawn share is squared, and the bench row\nnames the main commit the branch grew from.\n\nTests: tests/gfx/checks/terrain.js",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "1d804fd"
+      ],
+      "pr": 2756,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "prove-or-remove-the-threads-ts-and-serve",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "prove or remove the threads.ts and serve.ts sites left from WP80",
+      "body": "`std/net/serve.ts` no longer stops a program at any site WP80 left in it. The\nseven text slices in `Request.method`, `path`, `paramText`, `query`, `header`,\n`text` and `serveType` read through one guard that proves the range and\nanswers `\"\"` for a span outside the buffer. `Response.bytes` takes its window\nas a caller contract: a window the checker sees outside the buffer is refused\nwith NL2828, one it cannot prove is refused unless the program builds with\n`--allow-panics`, and `tryBytes` answers a window from runtime data as an\n`Err`. `serve` and `serveOn` return -22 (EINVAL) as they start when\n`connections` or `inFlight` is below 1, `responseBytes` is negative, or\n`ServeLimits.server` holds a control byte, and they return the negative error\nfrom `pollCreate` or `unixSocketPair` instead of panicking.\n\n`std/threads.ts` keeps its exported signatures. The std-panics sweep now\nbuilds it as `nish/threads` through an importer, the identity under which its\natomic classes are atomic, so the root-build artifacts (`fault 2`,\n`overflow 4`, 16 of the `index` sites and the `scopeWithStack` obligation)\nleave the open-world count. The 16 atomic element-method index checks that\nremain are #2760; `dstTooShort` and `slotOutOfRange` wait for WP96.\n\nTests: tests/link/net_serve_bytes_window, tests/link/net_serve_bytes_window_unproven, tests/link/net_serve_server_panic\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "88132c3"
+      ],
+      "pr": 2765,
+      "author": "Redis Stasa",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "compare-a-kept-head-with-the-one-written",
+      "type": "fix",
+      "scope": "net",
+      "breaking": false,
+      "title": "compare a kept head with the one written just before it, and stop a stale TASKRUN making idle waits enter",
+      "body": "Four flaky runtime-net checks are fixed: a kept head is compared with the one written just before it, the arena-flat and prefork checks read what they assert, and the TLS head-timeout check waits on the server. An io_uring ring whose IORING_SQ_TASKRUN flag stays up with no task work behind it no longer enters the kernel on every idle wait: an enter that finds the flag stale holds the ring off it for the NURING-8 bound (NURING-65).",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "296830b"
+      ],
+      "pr": 2768,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    },
+    {
+      "id": "add-the-gfx-particles-demo-2739",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add the gfx particles demo",
+      "body": "* test(interop): check the particles kernels against a Nish reference\n\nThe particles demo's compute WGSL (seed, and a step of curl noise plus\norbiting attractors and a pointer attractor) lives in\nexamples/gfx/demos/particles-kernel.ts. tests/gfx/nish/particles-step.ts\nruns 60 steps of 1,024 particles on the GPU, reads them back and compares\nthem with the same step written in Nish; two one-term mutants of the WGSL\nmust miss the reference.\n\nTests: tests/gfx/checks/particles.js\n\n* test(interop): read the particles kernels' uniforms at binding 8\n\nS15a's compute layout keeps a kernel's storages at bindings 0 to 7 and its\nuniform at binding 8, so the particles kernels read theirs there.\n\nTests: tests/gfx/checks/particles.js\n\n* feat(interop): wire compute dispatches and storages into the gfx pass runner\n\n* test(interop): check each compute and instanced-draw refusal natively and in the browser\n\nAdds tests/gfx/passes-compute{,-native}.ts and their grids, the page's\nreplay of dispatches, storages and instanced additive draws, and the\ngfx-games guide page.\n\n* docs(interop): record the compute and instanced-draw bounds and regenerate the gfx reference\n\ndocs/security/gfx.md gains an S15a section whose twelve bounds each cite\nthe check that failed when the guard was mutated out, and GFX-18 (Low,\nopen): a shader that compiles against bindings the fixed layout lacks\nfails as a device error at pipeline creation, which no check provokes.\nThe index row and its note move by open +1 Low. Three names the pass\nrecorder no longer reads are dropped.\n\n* test(self): regenerate the checked goldens of the gfx bench programs\n\nThe gfx-idle and gfx-sprites programs link std/gfx, whose pass recorder and replay now carry compute shaders, storages and instanced draws.\n\n* style(interop): format std/gfx.ts and say why the storage set's dispose is empty\n\n* test(self): regenerate the gfx bench goldens after formatting std/gfx.ts\n\n* fix(interop): compile the gfx compute refusal message under --number-mode f64\n\ncharCodeAt answers number, which is f64 under --number-mode f64, so masking\nit with & refused the module there. Convert it to i32 before the mask.\n\nTests: performance gate: std/gfx.ts compiles with no performance warning (--number-mode f64)\n\n* test(interop): add the particles attractor kernel and check it step by step\n\nThe particles demo gains an attractor mode: a third entry point, `attract`,\nmaps every particle once a frame through a Clifford map whose parameters\nmorph through five presets. 1 particle in 128, picked by a hash of its index\nand the frame, respawns at random, so an orbit that collapses refills. The\njump is kept in vel for the draw to colour by.\n\nThe map is chaotic, so the check runs 8 attract steps on the GPU and compares\neach with the Nish reference mapping the GPU's own particles from the step\nbefore. Builds with the map's c term or the respawn share changed must miss.\nThe two Nish programs move to tests/gfx/, where knip reads them as entries.\n\nTests: tests/gfx/checks/particles.js\n\n* feat(interop): add the gfx particles demo\n\nexamples/gfx/demos/particles.ts simulates 2^20 particles (--count) on the\nGPU and draws them with one instanced additive draw under the neon style\nchain. The attract mode maps every particle through a morphing Clifford\nstrange attractor, which the pointer bends. The flow mode rides the curl of\na drifting noise and three orbiting attractors, with the pointer as a fourth.\n+ and - double and halve the count with no new storage.\n\nA frame writes one uniform block, records one dispatch and one draw, and\nallocates nothing. Its CPU time stays flat from 1,024 to 2^20 particles.\n\nMeasured: cpuMsMedian 0.019 ms at 1,024 and 0.038 ms at 2^20 on lavapipe, 320x180\nTests: tests/gfx/checks/particles.js\nFixes #2568\n\n* feat(interop): fit the particles demo's count to the display\n\nWith no --count, the particles demo starts at 262,144 particles and,\nevery 250 ms of frames, scales the count toward the one whose frame fits\nthe display's refresh (60 Hz when the display reports none). A GPU grows\nit to 2,097,152; a CPU rasteriser such as lavapipe brings it down to some\nthousands and stays smooth. --count N, + and - fix the count.\n\nMeasured: lavapipe 320x180, 120 frames, fpsMedian 62.1 automatic vs 7.1 at a fixed 262,144\nTests: tests/gfx/checks/particles.js\n\n* test(interop): pin the particles grids at 2^20 particles\n\nThe attract mode is a chaotic map, so a device's rounding moves its\nparticles; at 65,536 dots Metal moved a sparse grid cell past the\ntolerance. At 2^20 dots a cell's mean holds: on lavapipe, the attractor's\nsine scaled by 1.0001 moved a cell by up to 9 at 65,536 and by 2 at 2^20.\n\nTests: tests/gfx/grids/particles-attract.txt, tests/gfx/grids/particles-flow.txt\n\n* feat(interop): splat the particles demo with deterministic atomic sums\n\nThe particles demo now draws by default with a compute splat: a clear\ndispatch zeroes one u32 per channel per pixel, a splat dispatch adds each\nparticle's colour as a fixed-point integer with atomicAdd, and a full-screen\npass tone-maps the sums. Integer adds commute, so the picture does not\ndepend on the GPU's scheduling. splatScale keeps count particles on one\npixel within 2^32 - 1. The sprite draw stays behind D and --draw sprites.\n\nTests: tests/gfx/particles-step.ts, tests/gfx/checks/particles.js\n\n* test(interop): pin the particles splat and sprites grids\n\nThe splat grids at 2^20 particles replace the sprite grids, which move to particles-sprites-<mode>.txt at 2^16.\n\n* docs(interop): record the particles splat's lavapipe cost\n\nThe splat runs 2^20 particles at about 33 fps on lavapipe at 320x180,\nwhere the sprite draw runs about 2, and holds the automatic count's start\nof 2^18 at about 80 fps. The automatic count's lowering check runs under\n--draw sprites, where lavapipe cannot hold that start. The S15 stage row\nnotes that the plan's text follows in a later plan PR.\n\n* fix(interop): round the particles sprites to whole 8-bit steps\n\nA sprite's edge adds less than a step of the 8-bit scene, which Metal kept\nand lavapipe rounded away, a haze across the attract grid. The splat's\nautomatic count is checked to hold its start where the frame fits, through\na count line after the --bench line, and a failing grid names its worst cell.\n\n* test(interop): check the particles automatic count under synthetic frame times\n\nThe splat hold check ran only where a runner happened to splat 2^18\ninside the frame-rate band, so most runners skipped it. The demo now\ntakes a test-only --frame-ms, which reads every frame as that long\nagainst 60 Hz, and three runs check the controller on any device: an\nin-band frame never lowers the count, a slow one lowers it, and a fast\none raises it to the 2^21 cap and no further. A build that reads frames\nas twice as slow fails the first; one whose count never moves fails the\nthird. The measured sprites bound stays as the real-device evidence.\n\nTests: tests/gfx/checks/particles.js\n\n* test(interop): check the particles automatic count's raise on a fast device\n\nA device that runs --count 262144 above the 60 Hz band (Metal ran it at\n619 fps) used to skip the automatic count's fpsMedian bound. There, 600\nautomatic sprites frames must now end above 2^18, and the build whose\ncount never moves must fail that, so the gfx job prints no SKIP line.\n\n* fix(interop): write the particles sprites' steps inside the 8-bit step\n\nThe sprites draw rounds each fragment to whole steps of the 8-bit scene,\nbut k/255 times 255 can land just under k, which a truncating conversion\nstores as k - 1 and a rounding one as k: a step lost or kept per add,\ndrifting dense dim cells apart between devices. Each step is now written\na quarter step past k/255, where both conversions store k.\n\n* fix(interop): move the particles' automatic count by its window's median frame\n\nA window's mean took a stall's whole length: Metal's automatic run, at a\n194 fps median, fell to 1,024 particles on its few slow frames. The window\nnow keeps its frame times and moves the count by their median, so stalls\namong fast frames do not lower it while a sustained slow frame still does.\nThe test-only `--frame-stall MS/EVERY` reads every EVERY-th frame as MS,\nand 5 ms frames with a 200 ms stall every tenth must still reach the cap;\na build that takes the window's mean must fail that.\n\nTests: tests/gfx/checks/particles.js\n\n* fix(interop): link the particles demo's median window and stall flag\n\nThe --frame-stall parse used a string split, which Nish does not have,\nand the window's median and its store kept a signed subtraction and two\nindexes the prover could not bound. The flag now splits at indexOf, the\nmedian loops over the window's length and stops at its count, and the\nstore's index is taken in f64.\n\n* test(interop): print the particles' haze probes (temporary, reverted before review)\n\nDraws the sprites attract run twice more with the unstyled scene: once\nadding one step per fragment (the overlap count) and once adding the\nfalloff weight in sixteenths, and prints both grids with lavapipe's\nworst cell so the Metal job's log shows which one the haze is.\n\n* test(interop): revert the particles Metal probe\n\nThe count and weight probes answered on Metal (both within 2 steps of\nlavapipe), so the diagnostic shader, flag and goldens go.\n\n* fix(interop): colour a still particle by the base hue\n\nAttract mode respawns a particle with no velocity, and WGSL leaves\natan2(0, 0) to the device, so Metal coloured the respawned scatter\ndifferently from lavapipe. A still particle now takes the frame's base\nhue on every device, as the Nish reference's atan2 already does.\n\nTests: tests/gfx/grids/particles-sprites-attract.txt\n\n* fix(interop): hold the particles' count when a drop does not speed the frame\n\nA slow window lowers the automatic count again only when the last drop\nsped the frame up. A frame that fewer particles do not speed, such as a\nstalled runner's, otherwise walked the count down to 1,024 and emptied\nthe screen.\n\nTests: tests/gfx/checks/particles.js\n\n* test(interop): check that the particles' count rises, not where it ends\n\nOn a fast device the automatic count must rise above its start within 600\nframes. The demo's count line now also gives the most it drew, and the\ncheck reads that: a shared runner that slows after the raise lowers the\ncount again, as it must, so where the run ends says nothing about the raise.\n\nTests: tests/gfx/checks/particles.js\n\n* test(gfx): pin the particles' automatic count settling under a frame the count sets\n\nThe test-only --frame-cost MS reads each frame as MS for every 2^18\nparticles drawn, as on a machine whose only device is its CPU, so the\nchecks show that the count settles on every runner alike: at 5 ms it rises\ninto the band and holds for the last 300 of 600 frames, and at 1000 ms it\nfalls to where its frame fits and stays. The count line now ends with the\nframe the count last moved at. A build that moves the count by fixed\ndoublings and quarterings, and one that holds after a drop that helped,\nmust each fail its run.\n\nTests: tests/gfx/checks/particles.js\n\n* docs(wp89): renumber the particles section to §18\n\nThe diorama took §17 when it merged.\n\n* style(gfx): spell the particles frame-time choice as if/else\n\nBiome refuses the nested ternary.\n\n* fix(gfx): forget the particles hold once the count settles, and pin the flags\n\nThe automatic count's hold after a drop that did not speed the frame now\nends when a window lands in the band, at the floor or at the cap, so a load\nthat worsens later lowers the count again. The test-only --frame-rise\nFRAME/TIMES drives that, and a build that keeps the stale hold fails it.\nThe live automatic check now judges a landing (in a widened band, or at\nthe floor or cap) on any machine, every range refusal and a trailing flag\nwith no value exit 2 with a mutant that removes the guards, and the count\nline prints how many times the count moved. GFX-20 records the two Metal\nfixes no check here pins.\n\nTests: tests/gfx/checks/particles.js\n\n* test(gfx): keep the particles CPU-walk mutant's walk from being optimized away\n\nThe walk's sum went to a sink nothing read, so the optimizer dropped the\nloop and the mutant no longer broke the flat CPU time bound. Its sum now\nreaches an output.\n\nTests: tests/gfx/checks/particles.js\n\n* test(interop): pin every particles flag bound and expire the count's hold on a worse load\n\nEach numeric flag of the particles demo is now refused just past each edge\nand taken just inside it, and each guard has its own mutant build that must\nstop refusing. `--count \"\"` and a rise with neither `--frame-cost` nor\n`--frame-ms` are refused too.\n\nThe automatic count's hold now covers a frame within a quarter of the drop's\neither way: a load that worsens past 1.25 times the held frame lowers the\ncount again. A 40 to 75 ms step pins it, with a mutant that widens the hold\nto twice the frame. The live landing check accepts the floor only from a\nstart above the band, and a count held after a drop that did not speed the\nframe.\n\nTests: tests/gfx/checks/particles.js\n\n* docs(interop): state only what the particles flag checks prove\n\nThe flag row and the stage note no longer claim that a refusal comes\nbefore any frame or that the test-only flags never change what is drawn:\nno check fails without either property.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "9c6e0b4"
+      ],
+      "pr": 2739,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-04"
+    }
+  ]
+}

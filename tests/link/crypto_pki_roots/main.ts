@@ -287,9 +287,13 @@ const capSuite = (): i32 => {
   }
   lines.push("\n")
   const big: string = lines.join("")
-  writeFileSync("build/pki-roots-caps/big.pem", big)
+  if (writeFileSync("build/pki-roots-caps/big.pem", big).isErr()) {
+    return 1
+  }
   shape(t, "a file one byte past the cap is not parsed", pkiLoadRoots("build/pki-roots-caps/big.pem", [], []), "", "build/pki-roots-caps/big.pem", 1)
-  writeFileSync("build/pki-roots-caps/at.pem", big.slice(0, big.length - 1))
+  if (writeFileSync("build/pki-roots-caps/at.pem", big.slice(0, big.length - 1)).isErr()) {
+    return 1
+  }
   t.eqStr("a file at the cap is parsed", names(pkiLoadRoots("build/pki-roots-caps/at.pem", [], [])), "A")
 
   // A FIFO opened for reading waits for a writer that never comes, so reading
@@ -302,7 +306,9 @@ const capSuite = (): i32 => {
 
   mkdirSync("build/pki-roots-caps/many")
   for (let i: i32 = 0; i <= PKI_ROOTS_MAX_FILES; i = i + 1) {
-    writeFileSync(`build/pki-roots-caps/many/${i + 10000}.pem`, "")
+    if (writeFileSync(`build/pki-roots-caps/many/${i + 10000}.pem`, "").isErr()) {
+      return 1
+    }
   }
   const many: PkiRoots = pkiLoadRoots(null, ["build/pki-roots-caps/many"], [])
   t.eqI32("the files cap: files read", toI32(many.sources.length), PKI_ROOTS_MAX_FILES)
@@ -324,7 +330,9 @@ const capSuite = (): i32 => {
     blocks.push(derToPem(der, "CERTIFICATE"))
   }
   blocks.push(blocks[0])
-  writeFileSync("build/pki-roots-caps/roots.pem", blocks.join(""))
+  if (writeFileSync("build/pki-roots-caps/roots.pem", blocks.join("")).isErr()) {
+    return 1
+  }
   const capped: PkiRoots = pkiLoadRoots("build/pki-roots-caps/roots.pem", [], [])
   t.eqI32("the roots cap: roots kept", toI32(capped.roots.length), PKI_ROOTS_MAX_ROOTS)
   t.eqI32("the roots cap: the one past it skipped, the duplicate not", capped.skipped, 1)

@@ -87,9 +87,19 @@
  * It is the core's because both cases read the arena and its chunk list, and it took the
  * large Goose benchmarks' peak resident size from 392 to 179 MB (records), 358 to 162
  * (strlist) and 804 to 411 (words) (bench/goose/README.md).
+ *
+ * Raised by 489, to 2,587, for `nish_panic_chain` (WP67 S4,
+ * docs/wp67-error-causes.md): `expect` on an `Err` prints the error and one
+ * `caused by:` line per cause, from the stack, with its control bytes escaped, a
+ * link seen before or the 65th ending the walk. Measured 2,094 before and 2,587
+ * after on 2026-12-03 with clang 18.1.3 on linux-x64: `nish_panic_chain` 334 and
+ * `nish_write_escaped` 159. A visited test that re-walks the chain instead of
+ * keeping a 64-slot array measured 11 more, and one render for both link kinds 23
+ * more. It is the core's because a panic is: it claims the first panic and exits
+ * as `nish_panic` does, and `runtime.c` links alone.
  */
 // TEXT here is the .text section of the core runtime.c, not runtime-text.c (next).
-const RUNTIME_TEXT_BUDGET = 2098
+const RUNTIME_TEXT_BUDGET = 2587
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-text.c`:
  * strings (`nish_str_*`) and the number formatting (`nish_f64_format`, the Zmij tables'
@@ -254,8 +264,11 @@ const RUNTIME_OS_TEXT_BUDGET = 5888
  *
  * Raised by 290, to 2,300, for growing an array where it is and the reuse cap (as above),
  * measured 2,300 against 2,010 on 2026-11-17 with clang 18.1.3 on linux-x64.
+ *
+ * Raised by 504, to 2,804, for `nish_panic_chain` (as above), measured 2,804
+ * against 2,300 on 2026-12-03 with clang 18.1.3 on linux-x64.
  */
-const RUNTIME_THREADS_TEXT_BUDGET = 2300
+const RUNTIME_THREADS_TEXT_BUDGET = 2804
 /**
  * Ceilings on the sum of the `.text*` sections of `clang -Oz -DNISH_ARENA_RANGE=1 -c
  * runtime/runtime.c`, alone and with `-DNISH_THREADS=1`: the compact-class runtime of
@@ -282,9 +295,12 @@ const RUNTIME_THREADS_TEXT_BUDGET = 2300
  * and 290, and its guard that copies an array out of a range chunk instead of passing
  * the chunk to `realloc`, 53 and 56 more. Measured 2,695 and 2,917 against 2,094 and 2,300 for the
  * default build, which is byte-identical to main's.
+ *
+ * Raised to 3,188 and 3,421 (493 and 504 more) for `nish_panic_chain` (as above),
+ * measured on 2026-12-03 with clang 18.1.3 on linux-x64 against 2,695 and 2,917.
  */
-const RUNTIME_RANGE_TEXT_BUDGET = 2695
-const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 2917
+const RUNTIME_RANGE_TEXT_BUDGET = 3188
+const RUNTIME_RANGE_THREADS_TEXT_BUDGET = 3421
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c
  * runtime/runtime-parallel.c` -- the half that divides a range of work across
@@ -645,8 +661,33 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * **13,632 bytes** on 2026-12-02 with clang 18.1.3 on linux-x64, 13,638 before, once
  * `nr_decode` drops its ring-index range test, which the layout makes unreachable
  * (NURING-54): `nr_decode` -6. The budget is unchanged, leaving 192.
+ * **13,891 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,669 on `main` before
+ * (`nr_stats_print` +45 there, NURING-61), once a ring listener may reserve its rings at
+ * startup, `NET_RING_RESERVE` (NURING-62; 13,824 to 14,080): `nish_net_set_option` +222,
+ * which takes option 6 on a ring listener and inlines `nr_reserve`, the call to the ring
+ * layer and each reserved ring's connection records allocated and written a page at a
+ * time. Raised to the next 256-byte boundary, leaving 189.
+ *
+ * **15,431 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 13,891 on `main` before,
+ * once a ring receive of at least 1,024 bytes into an empty queue stays in the ring's
+ * buffer as a view that `netRead` copies from once (NURING-63; 14,080 to 15,616):
+ * `nr_view_receive` 350, `nr_read_views` 267, `nr_views_spill` 212, `nr_view_drop` 139
+ * and `nr_views_drop` 38; `nr_pump` +183, the DATA dispatch's view branch; `nr_poll_wait`
+ * +116, the spill before a wait; `nish_net_read` +66, `nish_poll_ctl` +62,
+ * `nish_net_close` +57 and `nish_net_shutdown` +44, mostly `nr_touch` inlined (its own
+ * copy -41); `nr_rbuf_take` +40; and `nr_bits` +7. The budget is
+ * the next 256-byte boundary, leaving 185.
+ *
+ * **15,704 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 15,431 on `main` before,
+ * once a batch window's step is one ring enter with the missing pairs as `min_complete`
+ * and the window runs in microseconds, `pollWaitBatchUs` (NURING-64): the batch loop
+ * +173 (a ring step before its poll(2) fallback, inlined into `nr_poll_wait_batch`),
+ * `nr_now_us` 49, the `pollWaitBatch` and `pollWaitBatchUs` entry points 15 and 8,
+ * `nr_poll_wait` +31 for the wait's bound in microseconds, 273 in all. With the read in
+ * place above merged in the unit measures 15,704, past the 15,616 ceiling: raised to
+ * 15,872, the next 256-byte boundary, leaving 168.
  */
-const NET_TEXT_BUDGET = 13824
+const NET_TEXT_BUDGET = 15872
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -712,8 +753,17 @@ const RUNTIME_AES_TEXT_BUDGET = 2816
  * that hashes carries no AES, and the rule is a new file with its own measured
  * ceiling, never a raised one. The budget is the next 256-byte boundary above the
  * measurement, as every ceiling here was set.
+ *
+ * Raised to **4,544 bytes** on 2026-12-04 with the same clang, for the AVX2 and BMI2
+ * block that x86-64 CPUs without SHA-NI run (Skylake-SP, Cascade Lake):
+ * `nish_sha256_block_avx2` 3,869 (64 rounds unrolled, as OpenSSL's and Intel's AVX2
+ * code are; the 16 rounds folded into a loop measured 2,497 bytes and 135.5 ns a
+ * block against 128), the guard and SHA-NI block 372, the resolver 211 (36 in
+ * `nish_sha256_hw` and 175 in the cold `nish_sha256_resolve` its first call takes, in
+ * `.text.unlikely`), the AVX2 CPU question 92. Only a program that hashes links the file, and only an x86-64
+ * build carries the AVX2 block.
  */
-const RUNTIME_SHA256_TEXT_BUDGET = 512
+const RUNTIME_SHA256_TEXT_BUDGET = 4608
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-chacha20.c`
  * -- ChaCha20's keystream on vectors (WP38 S10): `nish_chacha20_hw`, its CPUID and
@@ -990,8 +1040,44 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * release reads one field: `ur_service` +42, the cap computed at the accept;
  * `ur_make_ring` +10, its first value; `nish_uring_close` +4; `ur_release` -31, the cap
  * it no longer computes. Raised to the next 256-byte boundary, leaving 251.
+ * **11,164 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 10,757 before, once a
+ * recv that ends with -ENOBUFS is parked on its ring's FIFO and each wait wakes at most
+ * as many of the oldest as the ring has buffers free, with one single-shot recv each
+ * (NURING-61; 11,008 to 11,264): `nish_uring_wait` +295, the free-buffer count over the
+ * CQ, the unpark loop and the single-shot recv inlined in it; `ur_park` +95, the push onto
+ * the FIFO; `nish_uring_stats` +53, the -ENOBUFS count, the queues' lengths summed over the
+ * rings and the longest's peak; `ur_make_ring` +7; `ur_arm` -31 and `ur_service` -12, the
+ * re-arm-all path they no longer take. It stays in this unit, where the rings live. The
+ * budget is the next 256-byte boundary, leaving 100.
+ * **11,516 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,164 before, once a
+ * set may reserve its rings ahead of need (NURING-62; 11,264 to 11,520):
+ * `nish_uring_reserve` 221, which checks the count against `rings_max`, makes the rings
+ * and faults each one's buffers, slot records and parked FIFO in; `ur_prefault` 110, the
+ * `MADV_POPULATE_WRITE` over a page-aligned range; `ur_top_up` +13 and
+ * `nish_uring_open` +8, the count of rings in use kept beside the count made. Raised to
+ * the next 256-byte boundary, leaving 4.
+ * **11,770 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,516 on `main` before,
+ * once a DATA event's buffer may be kept past the next wait for `netRead` to copy from
+ * in place (NURING-63): `nish_uring_keep` 97 and `nish_uring_give` 53; `nish_uring_wait`
+ * +95, a kept buffer skipped when the lent ring is recycled and counted taken by
+ * `ur_free_bufs` (+6), inlined in it; `ur_service` +9. Raised to the next 256-byte
+ * boundary, leaving 6.
+ *
+ * **11,854 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,770 on `main` before,
+ * once `nish_uring_wait_direct` takes `min_complete` capped by the CQ and its bound in
+ * microseconds, raised to the caller's step only on a single ring with no watch and no
+ * accept back-off (NURING-64): `nish_uring_wait_direct` +84. With the keep and give
+ * above merged in the unit measures 11,854, past the 11,776 ceiling: raised to 12,032,
+ * the next 256-byte boundary, leaving 178.
+ *
+ * **12,177 bytes** on 2026-12-04 with clang 18.1.3 on linux-x64, 11,854 on `main` before,
+ * once an enter that finds IORING_SQ_TASKRUN stale holds the ring off it for the NURING-8
+ * bound (NURING-65): `nish_uring_sleep_ms` +147, the bound cut to what is left of it since
+ * the stale mark; `ur_service` +106, the mark set, cleared and counted; `ur_due` 63 and
+ * `ur_flagged` 17, the flags with a fresh stale TASKRUN dropped, now out of line;
+ * `nish_uring_wait` -10. Raised to 12,288, the next 256-byte boundary, leaving 111.
  */
-const RUNTIME_URING_TEXT_BUDGET = 11008
+const RUNTIME_URING_TEXT_BUDGET = 12288
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
@@ -1134,8 +1220,14 @@ export const SQLITE_BUILD_DEFINES = [
  * `nishsqlite_cursor_give_back` 88, which empties the window and restores them;
  * `nishsqlite_lend_code` 7; and `nishsqlite_open` +26, its refusal while a record is lent
  * (319). Raised to the next 256-byte boundary.
+ * Then **11,840 bytes** on 2026-12-02 (566,079 for the unit), over that 11,580, once a
+ * cursor call on the handle its thread used last runs one compare and one load, the slot
+ * lookup out of line in `cursor_lookup` and the cached pair cleared where a slot is given
+ * back and where the lend hides the tables (87), and an index cursor's rowid is read in
+ * place from its record's last bytes (173), in `unlocked_cursor_rowid`, which `nextRowid`
+ * and `previousRowid` read through too. Raised to the next 256-byte boundary.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 11776
+const RUNTIME_SQLITE_TEXT_BUDGET = 12032
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
@@ -1553,6 +1645,14 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * and `sumI32` answer a `Result<i32, i32>` whose `Err` arm is the overflow, so their
  * `.d.ts` and loader read the Result word, and `squares` and `sumI64` check their
  * inputs instead of panicking, so both builds of the `.wasm` change.
+ *
+ * WP67 S4 moved the `--profile wasm` digest of arrays.ts and label.ts again, by
+ * 32 bytes raw each (3116 to 3148 and 14719 to 14751; `--profile wasm-host`, the
+ * `.d.ts` and the loader are unchanged): runtime-wasm.c defines
+ * nish_panic_chain, the panic `expect` calls to print the error and its causes,
+ * and `--export-all` keeps it in every module that links runtime-wasm.c. Built
+ * from the same IR, main's runtime-wasm.c gives the old digests and this one the
+ * new.
  */
 export const WASM_PLAIN_DIGESTS = [
   {
@@ -1566,7 +1666,7 @@ export const WASM_PLAIN_DIGESTS = [
     src: "examples/arrays.ts",
     dts: "e395d58a260c322bd8aa0a0aed484d5d23a1d1d52edda43a234c8783b629a48d",
     loader: "aade9a0e4c6e1788f274c90bd1b0bf4c5c2ff5cac0e6a14f17dffa3193cfee91",
-    wasm: "b679e8a9fbf0a32220b4e5bcfb4c722dc3effaa69bf884d78c3a04e9f3999746",
+    wasm: "f0cff0c6c805e245f56c5faf6bdc75b2cbcea913197ef3f7e08e9e21d0bc9f90",
     host: "0912699b41391eb55e60e13b5fbc560b01019fa95b79ad273163d0121b5cf29d",
   },
   {
@@ -1582,7 +1682,7 @@ export const WASM_PLAIN_DIGESTS = [
     src: "examples/label.ts",
     dts: "2908a99c7f6fbfdb2f974459751e1ef424fc31651f3d90905199af43572f7458",
     loader: "8c8c983e487e7fce8d39053ce902bf0ad83851e4263f5f177de7438bb25c755b",
-    wasm: "ea55629e5d04c0ce90835fc3879b71844a78cfc5a9ca2805b813292c602da76f",
+    wasm: "710e1b0fed61c43f871b560c16e177a5f151273c35190f49ed20df0d07f12d64",
     host: "ef8d59319dfcc282e9db6017e616dc07c6c65c913f388d00bdc9e0fe83a0b65f",
   },
 ]

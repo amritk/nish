@@ -1,17 +1,17 @@
 {
-  "compiler": "nish 0.55.0",
-  "help": "e8a0b85d3eee1c44297a5bba117d636f2d6e213295d2fd98de97ddcd3e453524",
+  "compiler": "nish 0.57.0",
+  "help": "da1ec8a6b6ee96201c617dfe3a36e2a90e29d14f286aee7a61550d16d0e557e4",
   "memory": "32",
   "inputs": {
     "examples/break-web/break.mjs": "96ce2317a65e6d43577d868f96abf6a2939237b39eccc84a57b7b600ab5a83fc",
     "examples/break-web/build.mjs": "b5d82f646ea13d94fc5f595553b07a103966f9448b7957d7beda804526caa218",
     "examples/break-web/game.ts": "8d697e45a94870a139a76675df91058e117473efac457aaea4e82555fa18a58f",
-    "examples/break-web/help.ts": "b5782bfaf614d644b7345b321b65b1189cc47eefad51b8e1259c47170bf2b4eb",
+    "examples/break-web/help.ts": "804956e768aa3824f520e646f742c4eb81c0a377a5fb3f76d502a4a9e2e1b2a4",
     "examples/break-web/shell.mjs": "5873f1113a2f30741aab79e723188afdc530b6d9bb06963254d71999d28d4b06",
     "runtime/page-frame.mjs": "cb953a3a715022015671e0a1fcbf1b87eb7a34f705bf5462ab60da55de4fc174",
     "runtime/page-game.mjs": "e04a2f9298c97b0876de51794d6d912331e07b5e3d1d3e075d457c1ff987c87b",
     "runtime/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c",
-    "runtime/runtime-wasm.c": "5251049cf0387951fb4d7123779e7beb46170d0b2faeb7bfca279920a95ec37d",
+    "runtime/runtime-wasm.c": "41a763af264a12f953d9d3ef0f56169f504fecbe48f153e813777f176ed7c1b1",
     "scripts/build.sh": "57da3e337383ca3f68eeea2973d9f2caa468d168181765bcd200bb668e553b70",
     "src/break-director.ts": "ee91aeb9d4fefb8f5a3f12061bea52a46ce494e21d9a5af6797d3f95e59cbadf",
     "src/break-game.ts": "36971b080637b8c5ac82a4ef7ba4886b8646db50f5bcfe231b464172f0b11d3a",
@@ -32,10 +32,10 @@
     "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
   },
   "outputs": {
-    "game.wasm": "d21a5564ff0b7edecaed029093fa3c165a4b0755097353ccaf241b7c6d7cc9f8",
+    "game.wasm": "8b5e00648e99cf3bbf515b1a58b0174b908c9ae7705ede49251f79607dd9d5d7",
     "game.mjs": "88c49b00831090b98a28c3f5a1136515085c8b593fd1ef0cacd05624aed92789",
     "break.mjs": "30b71116a94aced439fd9b8ee25e6a17f2d848e9180bc762495a087ed09bfcba",
-    "shell.mjs": "2bb2fb7b950350816c98365191bffe45d0d4f4a8ac21380645d7b40b099ae50a",
+    "shell.mjs": "6993a8415154d166ea8b0172923c9e101c41cc917aa38f544ece5742574282e4",
     "nish/page-game.mjs": "e04a2f9298c97b0876de51794d6d912331e07b5e3d1d3e075d457c1ff987c87b",
     "nish/page-frame.mjs": "cb953a3a715022015671e0a1fcbf1b87eb7a34f705bf5462ab60da55de4fc174",
     "nish/page.mjs": "30a94f7965d6d44ad58053e4b3d42028c797c1afab5f914a20c63e433ff31d7c"

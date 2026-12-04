@@ -153,8 +153,8 @@ const fromExample = (klass: string): string => {
 
 /**
  * The refusal for a method of a bound class given an object, a string or an
- * options argument where the subset takes a `Temporal.Duration` or nothing:
- * `d.add({ days: 1 })`, `d.add("P1D")`, `a.until(b, { largestUnit: "day" })`,
+ * argument past the ones the subset takes, where it takes a `Temporal.Duration`
+ * or fewer arguments: `d.add({ days: 1 })`, `d.add("P1D")`, `a.until(b, {}, 1)`,
  * `t.toString({ smallestUnit: "minute" })`.
  */
 export const temporalMethodMessage = (method: string, what: string): string => {
@@ -165,7 +165,7 @@ export const temporalMethodMessage = (method: string, what: string): string => {
     return `\`${method}\` with ${what} ${OUTSIDE}: parse it with its class's \`from\` first, as in \`.${method}(Temporal.PlainDate.from("2024-03-01"))\` for a date`
   }
   if (method === "until" || method === "since") {
-    return `\`${method}\` with ${what} ${OUTSIDE}: write \`.${method}(other)\`, which answers in Temporal's default largest unit: days for a date or a date-time, hours for a time, seconds for an instant`
+    return `\`${method}\` with ${what} ${OUTSIDE}: write \`.${method}(other)\`, or \`.${method}(other, { largestUnit: "month" })\` with an options bag`
   }
   return `\`${method}\` with ${what} ${OUTSIDE}: write \`.${method}()\` with no arguments`
 }

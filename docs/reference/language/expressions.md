@@ -605,8 +605,10 @@ path or resize the array, and a path fact ends at:
     `push` or `pop` the array or store a new value in the field, and a `pop`
     through a second holder of the same array is a call too
     (`arr_path_callee_pop`, `arr_path_callee_string`, `arr_path_alias_shrink`).
-    `charCodeAt` and the builtin `toI32` call nothing, as they do for a
-    local; what else a call may do is its summary, below.
+    `charCodeAt` and the builtin `toI32`, `toI64`, `toU32` and `toU64` call
+    nothing, as they do for a local (`std_bytes_write_window_proved`: a
+    `toU32` argument keeps the length its window is proven by); what else a
+    call may do is its summary, below.
 
 A path is never built through a link whose **declared** type is nullable —
 the root's included — whatever a guard narrowed it to, and neither is one

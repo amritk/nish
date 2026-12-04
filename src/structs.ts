@@ -772,6 +772,31 @@ export const checkLiteralInitializer = (
   }
 }
 
+/** The sentence for an optional field whose default is not a plain literal. */
+const optionalDefaultMessage = (what: string): string =>
+  `${what}: an optional field's default must be a literal (a number, a string, a boolean or \`null\`), which every object literal that leaves the field out stores`
+
+/**
+ * Whether `init` may be an optional field's default: a number (negated or
+ * not), a string, a template with no holes, `true`, `false` or `null`.
+ */
+const optionalDefault = (init: Node): boolean => {
+  switch (init.kind) {
+    case NodeKind.Number:
+    case NodeKind.String:
+    case NodeKind.True:
+    case NodeKind.False:
+    case NodeKind.Null:
+      return true
+    case NodeKind.Template:
+      return init.children.length === 1
+    case NodeKind.Unary:
+      return init.text === "-" && init.children[0].kind === NodeKind.Number
+    default:
+      return false
+  }
+}
+
 /** One field of a class or interface, appended to `owner`. */
 const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
   const name = decl.children[0].text
@@ -809,7 +834,10 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   // A field is the member `readonly` is *legal* on, which is why there is no
   // call to `rejectMemberModifiers` here: `static` is the only modifier a field
   // cannot carry, and it is read after the marker.
-  if ((decl.flags & FLAG_OPTIONAL) !== 0) {
+  // `unit?: string = "day"` is the one optional field: a class's, with a
+  // default that fills its slot when an object literal leaves it out.
+  const optional = (decl.flags & FLAG_OPTIONAL) !== 0
+  if (optional && (owner.kind !== STRUCT_CLASS || decl.children[2].kind === NodeKind.Empty)) {
     ctx.error(decl, `${what} cannot be optional (every field has a fixed slot)`)
     return
   }
@@ -864,6 +892,7 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   const field = new FieldInfo(name, type, decl)
   field.index = owner.fields.length
   field.readonly = (decl.flags & FLAG_READONLY) !== 0
+  field.optional = optional
   field.spelling = annotationSpelling(ctx, true, decl.children[1])
   if (owned) {
     owner.owned.push(new OwnedField(name))
@@ -871,14 +900,31 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   const initializer = decl.children[2]
   if (initializer.kind !== NodeKind.Empty) {
     const notLiteral = `${what}: initializers must be literals (assign other values in the constructor)`
-    if (initializer.kind === NodeKind.Array) {
+    if (optional && !optionalDefault(initializer)) {
+      // An optional field's default is stored by every object literal that
+      // leaves the field out, and `--emit-ts` writes it into each such
+      // literal, so it is a value that reads the same anywhere: no fresh `[]`
+      // or `new`, which a constructor makes once per object, and no enum
+      // member, whose name another module may not have in scope.
+      ctx.error(initializer, optionalDefaultMessage(what))
+    } else if (initializer.kind === NodeKind.Array) {
       // `[]`: a fresh empty array per object, of the element type the field
       // declares, so a filled one would be a literal of no element type yet.
       if (type !== T_ERROR && (initializer.children.length > 0 || !ctx.table.isArray(type))) {
         ctx.error(initializer, notLiteral)
       }
     } else if (initializer.kind !== NodeKind.New) {
-      checkLiteralInitializer(ctx, field, initializer, what, notLiteral, false)
+      // An optional field's default is new and has no history of wrapping, so
+      // it is held to its type as a parameter's default is: `2.0` is no u64.
+      checkLiteralInitializer(ctx, field, initializer, what, notLiteral, optional)
+      // `--emit-ts` reads a literal's width from its recorded type, as it does
+      // a carrier's argument: an `i64` field's `1e3` is written as a bigint.
+      if (type !== T_ERROR) {
+        ctx.program.nodeTypes[initializer.id] = type
+        if (initializer.kind === NodeKind.Unary && initializer.children.length > 0) {
+          ctx.program.nodeTypes[initializer.children[0].id] = type
+        }
+      }
     }
     // A `new` waits for every constructor's signature (`resolveNewInitializers`).
     // The field keeps its initializer even when that initializer was refused.

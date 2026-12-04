@@ -19,16 +19,16 @@
               "witnesses": {
                 "env": [
                   { "function": "main", "at": "main.ts:7:33", "calls": "zonedDateTimeFrom" },
-                  { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:4280:35", "calls": "zonedDateTimeFromOrNull" },
-                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:4304:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:5897:35", "calls": "zonedDateTimeFromOrNull" },
+                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:5921:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
                   { "function": "main", "at": "main.ts:7:33", "calls": "zonedDateTimeFrom" },
-                  { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:4280:35", "calls": "zonedDateTimeFromOrNull" },
-                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:4304:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:5897:35", "calls": "zonedDateTimeFromOrNull" },
+                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:5921:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
@@ -223,7 +223,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2855:28", "callee": "Duration.negated", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4152:28", "callee": "Duration.negated", "via": "panic" }
               ]
             },
             {
@@ -232,11 +232,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2876:7", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2880:31", "callee": "TemporalSpan.plus", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2880:31", "callee": "temporalSpanOfDuration", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2880:71", "callee": "temporalSpanOfDuration", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2881:12", "callee": "temporalBalance", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4173:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4177:31", "callee": "TemporalSpan.plus", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4177:31", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4177:71", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4178:12", "callee": "temporalBalance", "via": "panic" }
               ]
             },
             {
@@ -245,19 +245,19 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2698:21", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2699:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2700:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2701:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2702:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2703:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2704:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2705:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2706:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2707:12", "callee": "temporalSignOf", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2711:7", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2729:7", "callee": "temporalCheckLength", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2738:7", "callee": "temporalRangeError", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3995:21", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3996:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3997:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3998:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3999:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4000:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4001:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4002:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4003:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4004:12", "callee": "temporalSignOf", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4008:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4026:7", "callee": "temporalCheckLength", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4035:7", "callee": "temporalRangeError", "via": "panic" }
               ]
             },
             {
@@ -266,18 +266,30 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2835:12", "callee": "Duration.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2835:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:2836:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2837:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2838:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2839:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2840:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2841:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2842:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2843:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2844:7", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2845:7", "callee": "temporalNegField", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4132:12", "callee": "Duration.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4132:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4133:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4134:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4135:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4136:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4137:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4138:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4139:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4140:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4141:7", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4142:7", "callee": "temporalNegField", "via": "panic" }
+              ]
+            },
+            {
+              "name": "Duration.round",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:4205:33", "callee": "temporalDurationSettings", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4206:32", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4207:48", "callee": "temporalRoundSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4208:12", "callee": "temporalBalance", "via": "panic" }
               ]
             },
             {
@@ -286,8 +298,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2891:12", "callee": "Duration.add", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2891:21", "callee": "Duration.negated", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4188:12", "callee": "Duration.add", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4188:21", "callee": "Duration.negated", "via": "panic" }
               ]
             },
             {
@@ -296,7 +308,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2826:12", "callee": "Duration.toString", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4123:12", "callee": "Duration.toString", "via": "panic" }
               ]
             },
             {
@@ -305,27 +317,47 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/temporal.ts:2765:23", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:2772:36", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2775:36", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2778:36", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2781:36", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2794:27", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2795:27", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2796:27", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:2797:26", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2797:50", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2797:74", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2798:31", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2799:7", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:2800:13", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2800:25", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2800:40", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2800:58", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2802:16", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2808:36", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2811:36", "callee": "temporalMagnitude", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2817:12", "callee": "temporalText", "via": "slice" }
+                { "kind": "oom", "at": "std/temporal.ts:4062:23", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4069:36", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4072:36", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4075:36", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4078:36", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4091:27", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4092:27", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4093:27", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:4094:26", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4094:50", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4094:74", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:4095:31", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4096:7", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:4097:13", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4097:25", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4097:40", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4097:58", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4099:16", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:4105:36", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4108:36", "callee": "temporalMagnitude", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4114:12", "callee": "temporalText", "via": "slice" }
+              ]
+            },
+            {
+              "name": "Duration.total",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:4222:23", "callee": "temporalParseUnit", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4224:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4224:26", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4227:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4227:26", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4230:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4230:26", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4232:32", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4234:40", "callee": "TemporalSpan.negated", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4241:26", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4242:25", "callee": "temporalFloorMod", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4245:29", "callee": "temporalIncrementNanos", "via": "panic" }
               ]
             },
             {
@@ -334,12 +366,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3435:7", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3437:32", "callee": "temporalSpanOfDuration", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3438:12", "callee": "Instant.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3438:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:3439:7", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "overflow", "at": "std/temporal.ts:3440:7", "proven": true }
+                { "kind": "call", "at": "std/temporal.ts:4834:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4836:32", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4837:12", "callee": "Instant.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4837:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4838:7", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:4839:7", "proven": true }
               ]
             },
             {
@@ -348,11 +380,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3346:17", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3346:38", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3347:15", "callee": "temporalFloorMod", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3350:7", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:3356:60", "proven": true }
+                { "kind": "call", "at": "std/temporal.ts:4745:17", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4745:38", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4746:15", "callee": "temporalFloorMod", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4749:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:4755:60", "proven": true }
               ]
             },
             {
@@ -363,13 +395,34 @@
               "panics": []
             },
             {
+              "name": "Instant.round",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:4902:5", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4903:23", "callee": "temporalParseMode", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4904:23", "callee": "temporalRoundingUnit", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4905:5", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4906:29", "callee": "temporalRoundUnsigned", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4907:7", "callee": "TemporalSpan.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4907:7", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4908:7", "callee": "temporalIncrementNanos", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4911:12", "callee": "Instant.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4911:12", "allowed": true }
+              ]
+            },
+            {
               "name": "Instant.since",
               "exported": true,
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3472:12", "callee": "temporalBalance", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3472:28", "callee": "temporalInstantSpan", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4883:14", "callee": "temporalBalance", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4883:30", "callee": "temporalInstantSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4885:12", "callee": "temporalTimeDifference", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4886:7", "callee": "temporalInstantSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4887:7", "callee": "temporalInstantSettings", "via": "panic" }
               ]
             },
             {
@@ -378,8 +431,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3451:12", "callee": "Instant.add", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3451:21", "callee": "Duration.negated", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4850:12", "callee": "Instant.add", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4850:21", "callee": "Duration.negated", "via": "panic" }
               ]
             },
             {
@@ -388,7 +441,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3401:12", "callee": "Instant.toString", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4800:12", "callee": "Instant.toString", "via": "panic" }
               ]
             },
             {
@@ -397,18 +450,18 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3366:22", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3367:30", "callee": "temporalFloorMod", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3368:24", "callee": "temporalCivilOfEpochDay", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3369:23", "allowed": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3372:7", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3372:7", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3372:13", "callee": "temporalModSmall", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:3376:34", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3383:15", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3384:9", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3385:15", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3392:12", "callee": "temporalText", "via": "slice" }
+                { "kind": "call", "at": "std/temporal.ts:4765:22", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4766:30", "callee": "temporalFloorMod", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4767:24", "callee": "temporalCivilOfEpochDay", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4768:23", "allowed": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4771:7", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4771:7", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:4771:13", "callee": "temporalModSmall", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:4775:34", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4782:15", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4783:9", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4784:15", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:4791:12", "callee": "temporalText", "via": "slice" }
               ]
             },
             {
@@ -417,23 +470,23 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "Instant.toZonedDateTimeISO", "at": "std/temporal.ts:3412:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "Instant.toZonedDateTimeISO", "at": "std/temporal.ts:4811:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "Instant.toZonedDateTimeISO", "at": "std/temporal.ts:3412:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "Instant.toZonedDateTimeISO", "at": "std/temporal.ts:4811:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3412:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3412:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:4811:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4811:12", "allowed": true }
               ]
             },
             {
@@ -442,8 +495,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3462:12", "callee": "temporalBalance", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3462:28", "callee": "temporalInstantSpan", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4863:14", "callee": "temporalBalance", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4863:30", "callee": "temporalInstantSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4865:12", "callee": "temporalTimeDifference", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4866:7", "callee": "temporalInstantSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4867:7", "callee": "temporalInstantSettings", "via": "panic" }
               ]
             },
             {
@@ -452,13 +508,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1776:21", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1776:33", "callee": "temporalMul", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1778:14", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1778:32", "callee": "TemporalSpan.truncDays", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1778:32", "callee": "temporalSpanOfDuration", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1780:27", "callee": "temporalAddToDate", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1789:12", "callee": "temporalDateOfEpochDay", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:2850:21", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2850:33", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2852:14", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2852:32", "callee": "TemporalSpan.truncDays", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2852:32", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2854:27", "callee": "temporalAddToDate", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2863:12", "callee": "temporalDateOfEpochDay", "via": "panic" }
               ]
             },
             {
@@ -467,14 +523,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1693:5", "callee": "temporalCheckDate", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1694:27", "callee": "temporalEpochDay", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1696:7", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:1702:27", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:1702:28", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:1702:28", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:1708:24", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:1711:24", "proven": true }
+                { "kind": "call", "at": "std/temporal.ts:2767:5", "callee": "temporalCheckDate", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2768:27", "callee": "temporalEpochDay", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2770:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:2776:27", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:2776:28", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:2776:28", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:2782:24", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:2785:24", "proven": true }
               ]
             },
             {
@@ -490,9 +546,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1850:12", "callee": "Duration.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1850:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:1850:34", "callee": "temporalSub", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:2933:14", "callee": "Duration.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:2933:14", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:2933:36", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2935:33", "callee": "temporalDateSettings", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2936:12", "callee": "temporalWallDifference", "via": "panic" }
               ]
             },
             {
@@ -501,8 +559,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1799:12", "callee": "PlainDate.add", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1799:21", "callee": "Duration.negated", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:2873:12", "callee": "PlainDate.add", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2873:21", "callee": "Duration.negated", "via": "panic" }
               ]
             },
             {
@@ -511,7 +569,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1752:12", "callee": "PlainDate.toString", "via": "slice" }
+                { "kind": "call", "at": "std/temporal.ts:2826:12", "callee": "PlainDate.toString", "via": "slice" }
               ]
             },
             {
@@ -520,8 +578,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1860:12", "callee": "PlainDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1860:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:2974:12", "callee": "PlainDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:2974:12", "allowed": true }
               ]
             },
             {
@@ -530,9 +588,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/temporal.ts:1738:23", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:1740:14", "callee": "temporalText", "via": "slice" },
-                { "kind": "call", "at": "std/temporal.ts:1743:12", "callee": "temporalText", "via": "slice" }
+                { "kind": "oom", "at": "std/temporal.ts:2812:23", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:2814:14", "callee": "temporalText", "via": "slice" },
+                { "kind": "call", "at": "std/temporal.ts:2817:12", "callee": "temporalText", "via": "slice" }
               ]
             },
             {
@@ -541,23 +599,23 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "PlainDate.toZonedDateTime", "at": "std/temporal.ts:1882:32", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "PlainDate.toZonedDateTime", "at": "std/temporal.ts:2996:32", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "PlainDate.toZonedDateTime", "at": "std/temporal.ts:1882:32", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "PlainDate.toZonedDateTime", "at": "std/temporal.ts:2996:32", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1882:32", "callee": "temporalZoneOf", "via": "overflow" },
-                { "kind": "call", "at": "std/temporal.ts:1883:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1883:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:1883:30", "callee": "temporalDayStart", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:2996:32", "callee": "temporalZoneOf", "via": "overflow" },
+                { "kind": "call", "at": "std/temporal.ts:2997:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:2997:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:2997:30", "callee": "temporalDayStart", "via": "panic" }
               ]
             },
             {
@@ -566,15 +624,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1812:21", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1812:33", "callee": "temporalMul", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1814:14", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1814:32", "callee": "TemporalSpan.truncDays", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1814:32", "callee": "temporalSpanOfDuration", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1816:27", "callee": "temporalMovedEpochDay", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1826:14", "allowed": true },
-                { "kind": "oom", "at": "std/temporal.ts:1828:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:1828:15", "callee": "temporalDateOfEpochDay", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:2886:21", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2886:33", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2888:14", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2888:32", "callee": "TemporalSpan.truncDays", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2888:32", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2890:27", "callee": "temporalMovedEpochDay", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:2900:14", "allowed": true },
+                { "kind": "oom", "at": "std/temporal.ts:2902:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:2902:15", "callee": "temporalDateOfEpochDay", "via": "panic" }
               ]
             },
             {
@@ -583,9 +641,22 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1840:12", "callee": "Duration.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1840:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:1840:34", "callee": "temporalSub", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:2916:14", "callee": "Duration.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:2916:14", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:2916:36", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2918:33", "callee": "temporalDateSettings", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2919:12", "callee": "temporalWallDifference", "via": "panic" }
+              ]
+            },
+            {
+              "name": "PlainDate.with",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:2956:7", "callee": "temporalNoFields", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2958:12", "callee": "temporalRegulatedDate", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:2963:7", "callee": "temporalRejects", "via": "panic" }
               ]
             },
             {
@@ -594,33 +665,33 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2481:28", "callee": "temporalDurationSeconds", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2482:26", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2482:38", "callee": "temporalDurationNanos", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2483:26", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2483:47", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2484:19", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "overflow", "at": "std/temporal.ts:2486:9", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2486:9", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2486:15", "callee": "temporalModSmall", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2486:68", "callee": "temporalModSmall", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2488:27", "callee": "temporalAddToDate", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2495:7", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2495:19", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2495:31", "callee": "temporalMul", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2497:24", "callee": "temporalCivilOfEpochDay", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:2498:29", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2499:28", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2500:12", "callee": "PlainDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2500:12", "allowed": true },
-                { "kind": "divide", "at": "std/temporal.ts:2504:13", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2505:13", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2505:19", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2506:13", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2507:13", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2508:7", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2508:13", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2509:7", "proven": true }
+                { "kind": "call", "at": "std/temporal.ts:3675:28", "callee": "temporalDurationSeconds", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3676:26", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3676:38", "callee": "temporalDurationNanos", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3677:26", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3677:47", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3678:19", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:3680:9", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3680:9", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3680:15", "callee": "temporalModSmall", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3680:68", "callee": "temporalModSmall", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3682:27", "callee": "temporalAddToDate", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3689:7", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3689:19", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3689:31", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3691:24", "callee": "temporalCivilOfEpochDay", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:3692:29", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3693:28", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3694:12", "callee": "PlainDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3694:12", "allowed": true },
+                { "kind": "divide", "at": "std/temporal.ts:3698:13", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3699:13", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3699:19", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3700:13", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3701:13", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3702:7", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3702:13", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3703:7", "proven": true }
               ]
             },
             {
@@ -629,10 +700,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2319:29", "callee": "PlainDate.constructor", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2320:5", "callee": "temporalCheckTime", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2329:28", "callee": "temporalNanoOfDay", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2331:7", "callee": "temporalRangeError", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3513:29", "callee": "PlainDate.constructor", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3514:5", "callee": "temporalCheckTime", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3523:28", "callee": "temporalNanoOfDay", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3525:7", "callee": "temporalRangeError", "via": "panic" }
               ]
             },
             {
@@ -643,13 +714,39 @@
               "panics": []
             },
             {
+              "name": "PlainDateTime.round",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:3762:5", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3763:23", "callee": "temporalParseMode", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3764:23", "callee": "temporalRoundingUnit", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3766:7", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3768:7", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3770:29", "callee": "temporalRoundUnsigned", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3771:7", "callee": "TemporalSpan.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3771:7", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3772:7", "callee": "temporalIncrementNanos", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3775:62", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3776:12", "callee": "PlainDate.toPlainDateTime", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3776:12", "callee": "temporalDateOfEpochDay", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3777:7", "callee": "temporalTimeOfNanos", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:3777:27", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3777:27", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3777:33", "callee": "temporalModSmall", "via": "panic" }
+              ]
+            },
+            {
               "name": "PlainDateTime.since",
               "exported": true,
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2541:12", "callee": "temporalBalance", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2541:28", "callee": "temporalDateTimeSpan", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3744:14", "callee": "temporalBalance", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3744:30", "callee": "temporalDateTimeSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3746:33", "callee": "temporalDateTimeSettings", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3747:12", "callee": "temporalWallDifference", "via": "panic" }
               ]
             },
             {
@@ -658,8 +755,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2520:12", "callee": "PlainDateTime.add", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2520:21", "callee": "Duration.negated", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3714:12", "callee": "PlainDateTime.add", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3714:21", "callee": "Duration.negated", "via": "panic" }
               ]
             },
             {
@@ -668,7 +765,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2400:12", "callee": "PlainDateTime.toString", "via": "slice" }
+                { "kind": "call", "at": "std/temporal.ts:3594:12", "callee": "PlainDateTime.toString", "via": "slice" }
               ]
             },
             {
@@ -677,8 +774,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2409:12", "callee": "PlainDate.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2409:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:3603:12", "callee": "PlainDate.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3603:12", "allowed": true }
               ]
             },
             {
@@ -687,8 +784,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2418:12", "callee": "PlainTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2418:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:3612:12", "callee": "PlainTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3612:12", "allowed": true }
               ]
             },
             {
@@ -697,13 +794,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/temporal.ts:2364:23", "allowed": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2367:7", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2367:7", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2367:7", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2367:43", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2380:14", "callee": "temporalText", "via": "slice" },
-                { "kind": "call", "at": "std/temporal.ts:2391:12", "callee": "temporalText", "via": "slice" }
+                { "kind": "oom", "at": "std/temporal.ts:3558:23", "allowed": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3561:7", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3561:7", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3561:7", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3561:43", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3574:14", "callee": "temporalText", "via": "slice" },
+                { "kind": "call", "at": "std/temporal.ts:3585:12", "callee": "temporalText", "via": "slice" }
               ]
             },
             {
@@ -712,27 +809,27 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "PlainDateTime.toZonedDateTime", "at": "std/temporal.ts:2448:32", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "PlainDateTime.toZonedDateTime", "at": "std/temporal.ts:3642:32", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "PlainDateTime.toZonedDateTime", "at": "std/temporal.ts:2448:32", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "PlainDateTime.toZonedDateTime", "at": "std/temporal.ts:3642:32", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2448:32", "callee": "temporalZoneOf", "via": "overflow" },
-                { "kind": "call", "at": "std/temporal.ts:2449:24", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2449:36", "callee": "temporalMul", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:2449:71", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2450:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2450:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:2451:7", "callee": "temporalResolveLocal", "via": "index" },
-                { "kind": "divide", "at": "std/temporal.ts:2452:7", "proven": true }
+                { "kind": "call", "at": "std/temporal.ts:3642:32", "callee": "temporalZoneOf", "via": "overflow" },
+                { "kind": "call", "at": "std/temporal.ts:3643:24", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3643:36", "callee": "temporalMul", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:3643:71", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3644:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3644:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3645:7", "callee": "temporalResolveLocal", "via": "index" },
+                { "kind": "divide", "at": "std/temporal.ts:3646:7", "proven": true }
               ]
             },
             {
@@ -741,8 +838,23 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2531:12", "callee": "temporalBalance", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2531:28", "callee": "temporalDateTimeSpan", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3727:14", "callee": "temporalBalance", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3727:30", "callee": "temporalDateTimeSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3729:33", "callee": "temporalDateTimeSettings", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3730:12", "callee": "temporalWallDifference", "via": "panic" }
+              ]
+            },
+            {
+              "name": "PlainDateTime.with",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:3803:7", "callee": "temporalNoFields", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3805:29", "callee": "temporalRejects", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3806:29", "callee": "temporalRegulatedDate", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3813:12", "callee": "PlainDate.toPlainDateTime", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3814:7", "callee": "PlainTime.constructor", "via": "panic" }
               ]
             },
             {
@@ -751,8 +863,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2435:12", "callee": "PlainDate.toPlainDateTime", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2435:12", "callee": "PlainDateTime.toPlainDate", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3629:12", "callee": "PlainDate.toPlainDateTime", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3629:12", "callee": "PlainDateTime.toPlainDate", "via": "panic" }
               ]
             },
             {
@@ -761,13 +873,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2080:32", "callee": "temporalSpanOfDuration", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2081:26", "callee": "temporalModSmall", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2084:21", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "overflow", "at": "std/temporal.ts:2084:33", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2084:33", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2085:12", "callee": "temporalTimeOfNanos", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2085:32", "callee": "temporalFloorMod", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3194:32", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3195:26", "callee": "temporalModSmall", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3198:21", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:3198:33", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3198:33", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3199:12", "callee": "temporalTimeOfNanos", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3199:32", "callee": "temporalFloorMod", "via": "panic" }
               ]
             },
             {
@@ -776,8 +888,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2019:5", "callee": "temporalCheckTime", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2034:22", "callee": "temporalNanoOfDay", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3133:5", "callee": "temporalCheckTime", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3148:22", "callee": "temporalNanoOfDay", "via": "panic" }
               ]
             },
             {
@@ -788,15 +900,40 @@
               "panics": []
             },
             {
+              "name": "PlainTime.round",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:3275:5", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3276:23", "callee": "temporalParseMode", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3277:23", "callee": "temporalRoundingUnit", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3278:5", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3279:29", "callee": "temporalRoundUnsigned", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3280:7", "callee": "TemporalSpan.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3280:7", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3281:7", "callee": "temporalIncrementNanos", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3284:12", "callee": "temporalTimeOfNanos", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:3284:32", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3284:32", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3284:38", "callee": "temporalModSmall", "via": "panic" }
+              ]
+            },
+            {
               "name": "PlainTime.since",
               "exported": true,
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2119:12", "callee": "temporalBalance", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2120:7", "callee": "TemporalSpan.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2120:7", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:2120:27", "callee": "temporalSub", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3248:14", "callee": "temporalBalance", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3249:9", "callee": "TemporalSpan.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3249:9", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3249:29", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3253:33", "callee": "temporalDifferenceSettings", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3262:12", "callee": "temporalTimeDifference", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3262:35", "callee": "TemporalSpan.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3262:35", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3262:55", "callee": "temporalSub", "via": "panic" }
               ]
             },
             {
@@ -805,8 +942,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2095:12", "callee": "PlainTime.add", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2095:21", "callee": "Duration.negated", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3209:12", "callee": "PlainTime.add", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3209:21", "callee": "Duration.negated", "via": "panic" }
               ]
             },
             {
@@ -815,7 +952,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2059:12", "callee": "PlainTime.toString", "via": "slice" }
+                { "kind": "call", "at": "std/temporal.ts:3173:12", "callee": "PlainTime.toString", "via": "slice" }
               ]
             },
             {
@@ -824,12 +961,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/temporal.ts:2044:23", "allowed": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2047:7", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2047:7", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2047:7", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:2047:43", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2050:12", "callee": "temporalText", "via": "slice" }
+                { "kind": "oom", "at": "std/temporal.ts:3158:23", "allowed": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3161:7", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3161:7", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3161:7", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:3161:43", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3164:12", "callee": "temporalText", "via": "slice" }
               ]
             },
             {
@@ -838,10 +975,24 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2106:12", "callee": "temporalBalance", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2107:7", "callee": "TemporalSpan.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2107:7", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:2107:27", "callee": "temporalSub", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3221:32", "callee": "TemporalSpan.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3221:32", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3221:52", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3223:14", "callee": "temporalBalance", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3225:33", "callee": "temporalDifferenceSettings", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3234:12", "callee": "temporalTimeDifference", "via": "panic" }
+              ]
+            },
+            {
+              "name": "PlainTime.with",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:3306:7", "callee": "temporalNoFields", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3308:29", "callee": "temporalRejects", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3309:12", "callee": "PlainTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3309:12", "allowed": true }
               ]
             },
             {
@@ -850,33 +1001,33 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "ZonedDateTime.add", "at": "std/temporal.ts:4073:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "ZonedDateTime.add", "at": "std/temporal.ts:5528:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "ZonedDateTime.add", "at": "std/temporal.ts:4073:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "ZonedDateTime.add", "at": "std/temporal.ts:5528:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4057:29", "callee": "temporalAddToDate", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4064:9", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4064:21", "callee": "temporalMul", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4066:26", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4067:9", "callee": "temporalMul", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:4068:15", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:4070:17", "callee": "temporalResolveLocal", "via": "index" },
-                { "kind": "call", "at": "std/temporal.ts:4072:32", "callee": "temporalSpanOfDuration", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4073:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4073:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:4074:7", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "overflow", "at": "std/temporal.ts:4075:7", "proven": true }
+                { "kind": "call", "at": "std/temporal.ts:5512:29", "callee": "temporalAddToDate", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5519:9", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5519:21", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5521:26", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5522:9", "callee": "temporalMul", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:5523:15", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:5525:17", "callee": "temporalResolveLocal", "via": "index" },
+                { "kind": "call", "at": "std/temporal.ts:5527:32", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5528:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5528:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5529:7", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:5530:7", "proven": true }
               ]
             },
             {
@@ -885,47 +1036,47 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3956:17", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3956:38", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3957:15", "callee": "temporalFloorMod", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3960:7", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3963:45", "callee": "temporalZoneOf", "via": "overflow" },
-                { "kind": "call", "at": "std/temporal.ts:3965:24", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3966:27", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3967:30", "callee": "temporalFloorMod", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3968:29", "callee": "temporalDateOfEpochDay", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3972:19", "callee": "temporalText", "via": "slice" },
-                { "kind": "call", "at": "std/temporal.ts:3972:37", "callee": "temporalPutOffset", "via": "overflow" },
-                { "kind": "overflow", "at": "std/temporal.ts:3973:30", "proven": false },
-                { "kind": "call", "at": "std/temporal.ts:3973:30", "callee": "temporalMul", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:3976:60", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3978:22", "proven": false },
-                { "kind": "overflow", "at": "std/temporal.ts:3978:22", "proven": false },
-                { "kind": "divide", "at": "std/temporal.ts:3993:32", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3994:23", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3995:25", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3996:25", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3998:30", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3999:24", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3999:30", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:4000:23", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:4004:26", "callee": "temporalDayStart", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4005:24", "callee": "temporalDayStart", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4005:44", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4006:31", "callee": "temporalSub", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5411:17", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5411:38", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5412:15", "callee": "temporalFloorMod", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5415:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5418:45", "callee": "temporalZoneOf", "via": "overflow" },
+                { "kind": "call", "at": "std/temporal.ts:5420:24", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5421:27", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5422:30", "callee": "temporalFloorMod", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5423:29", "callee": "temporalDateOfEpochDay", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5427:19", "callee": "temporalText", "via": "slice" },
+                { "kind": "call", "at": "std/temporal.ts:5427:37", "callee": "temporalPutOffset", "via": "overflow" },
+                { "kind": "overflow", "at": "std/temporal.ts:5428:30", "proven": false },
+                { "kind": "call", "at": "std/temporal.ts:5428:30", "callee": "temporalMul", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:5431:60", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5433:22", "proven": false },
+                { "kind": "overflow", "at": "std/temporal.ts:5433:22", "proven": false },
+                { "kind": "divide", "at": "std/temporal.ts:5448:32", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:5449:23", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:5450:25", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:5451:25", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:5453:30", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:5454:24", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:5454:30", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:5455:23", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:5459:26", "callee": "temporalDayStart", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5460:24", "callee": "temporalDayStart", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5460:44", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5461:31", "callee": "temporalSub", "via": "panic" }
               ]
             },
             {
@@ -941,26 +1092,79 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "ZonedDateTime.getTimeZoneTransition", "at": "std/temporal.ts:4164:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "ZonedDateTime.getTimeZoneTransition", "at": "std/temporal.ts:5681:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "ZonedDateTime.getTimeZoneTransition", "at": "std/temporal.ts:4164:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "ZonedDateTime.getTimeZoneTransition", "at": "std/temporal.ts:5681:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4144:7", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4144:26", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:4158:75", "callee": "temporalSub", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4164:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4164:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5661:7", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5661:26", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5675:75", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5681:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5681:12", "allowed": true }
+              ]
+            },
+            {
+              "name": "ZonedDateTime.round",
+              "exported": true,
+              "capabilities": ["env", "fs.read"],
+              "witnesses": {
+                "env": [
+                  { "function": "ZonedDateTime.round", "at": "std/temporal.ts:5611:14", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
+                  { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
+                ],
+                "fs.read": [
+                  { "function": "ZonedDateTime.round", "at": "std/temporal.ts:5611:14", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
+                  { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
+                ]
+              },
+              "panics": [
+                { "kind": "call", "at": "std/temporal.ts:5591:5", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5592:23", "callee": "temporalParseMode", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5593:23", "callee": "temporalRoundingUnit", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5596:7", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5597:26", "callee": "temporalDayStart", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5598:24", "callee": "temporalDayStart", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5598:52", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5601:29", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5602:9", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5602:21", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5602:33", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5605:25", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5606:9", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5606:21", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5606:33", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5611:14", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5611:14", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5613:5", "callee": "temporalCheckIncrement", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5614:29", "callee": "temporalRoundUnsigned", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5615:7", "callee": "TemporalSpan.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5615:7", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5616:7", "callee": "temporalIncrementNanos", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5619:24", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5619:36", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5620:24", "callee": "temporalResolveLocal", "via": "index" },
+                { "kind": "call", "at": "std/temporal.ts:5622:11", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5622:23", "callee": "temporalMul", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5623:19", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5626:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5626:12", "allowed": true }
               ]
             },
             {
@@ -969,8 +1173,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4109:12", "callee": "temporalBalance", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4109:28", "callee": "temporalZonedSpan", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5572:14", "callee": "temporalBalance", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5572:30", "callee": "temporalZonedSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5574:12", "callee": "temporalZonedDifference", "via": "panic" }
               ]
             },
             {
@@ -979,24 +1184,24 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "ZonedDateTime.startOfDay", "at": "std/temporal.ts:4130:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "ZonedDateTime.startOfDay", "at": "std/temporal.ts:5647:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "ZonedDateTime.startOfDay", "at": "std/temporal.ts:4130:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "ZonedDateTime.startOfDay", "at": "std/temporal.ts:5647:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4130:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4130:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:4130:30", "callee": "temporalDayStart", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5647:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5647:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5647:30", "callee": "temporalDayStart", "via": "panic" }
               ]
             },
             {
@@ -1005,25 +1210,25 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "ZonedDateTime.subtract", "at": "std/temporal.ts:4088:12", "calls": "ZonedDateTime.add" },
-                  { "function": "ZonedDateTime.add", "at": "std/temporal.ts:4073:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "ZonedDateTime.subtract", "at": "std/temporal.ts:5543:12", "calls": "ZonedDateTime.add" },
+                  { "function": "ZonedDateTime.add", "at": "std/temporal.ts:5528:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "ZonedDateTime.subtract", "at": "std/temporal.ts:4088:12", "calls": "ZonedDateTime.add" },
-                  { "function": "ZonedDateTime.add", "at": "std/temporal.ts:4073:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "ZonedDateTime.subtract", "at": "std/temporal.ts:5543:12", "calls": "ZonedDateTime.add" },
+                  { "function": "ZonedDateTime.add", "at": "std/temporal.ts:5528:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4088:12", "callee": "ZonedDateTime.add", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4088:21", "callee": "Duration.negated", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5543:12", "callee": "ZonedDateTime.add", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5543:21", "callee": "Duration.negated", "via": "panic" }
               ]
             },
             {
@@ -1032,8 +1237,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4173:12", "callee": "Instant.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4173:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5690:12", "callee": "Instant.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5690:12", "allowed": true }
               ]
             },
             {
@@ -1042,7 +1247,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4027:12", "callee": "ZonedDateTime.toString", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5482:12", "callee": "ZonedDateTime.toString", "via": "panic" }
               ]
             },
             {
@@ -1051,8 +1256,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4182:12", "callee": "PlainDate.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4182:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5699:12", "callee": "PlainDate.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5699:12", "allowed": true }
               ]
             },
             {
@@ -1061,8 +1266,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4207:12", "callee": "PlainDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4207:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5724:12", "callee": "PlainDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5724:12", "allowed": true }
               ]
             },
             {
@@ -1071,8 +1276,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4191:12", "callee": "PlainTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4191:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5708:12", "callee": "PlainTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5708:12", "allowed": true }
               ]
             },
             {
@@ -1081,12 +1286,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/temporal.ts:4018:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:4018:15", "callee": "PlainDateTime.toString", "via": "slice" },
-                { "kind": "call", "at": "std/temporal.ts:4018:15", "callee": "ZonedDateTime.toPlainDateTime", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4018:51", "callee": "temporalOffsetText", "via": "overflow" },
-                { "kind": "call", "at": "std/temporal.ts:4018:70", "callee": "temporalOffsetToMinute", "via": "overflow" },
-                { "kind": "divide", "at": "std/temporal.ts:4018:99", "proven": true }
+                { "kind": "oom", "at": "std/temporal.ts:5473:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5473:15", "callee": "PlainDateTime.toString", "via": "slice" },
+                { "kind": "call", "at": "std/temporal.ts:5473:15", "callee": "ZonedDateTime.toPlainDateTime", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5473:51", "callee": "temporalOffsetText", "via": "overflow" },
+                { "kind": "call", "at": "std/temporal.ts:5473:70", "callee": "temporalOffsetToMinute", "via": "overflow" },
+                { "kind": "divide", "at": "std/temporal.ts:5473:99", "proven": true }
               ]
             },
             {
@@ -1095,8 +1300,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4099:12", "callee": "temporalBalance", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4099:28", "callee": "temporalZonedSpan", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5556:14", "callee": "temporalBalance", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5556:30", "callee": "temporalZonedSpan", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5558:12", "callee": "temporalZonedDifference", "via": "panic" }
               ]
             },
             {
@@ -1105,23 +1311,23 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "ZonedDateTime.withTimeZone", "at": "std/temporal.ts:4120:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "ZonedDateTime.withTimeZone", "at": "std/temporal.ts:5637:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "ZonedDateTime.withTimeZone", "at": "std/temporal.ts:4120:12", "calls": "ZonedDateTime.constructor" },
-                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:3963:45", "calls": "temporalZoneOf" },
-                  { "function": "temporalZoneOf", "at": "std/temporal.ts:3788:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "ZonedDateTime.withTimeZone", "at": "std/temporal.ts:5637:12", "calls": "ZonedDateTime.constructor" },
+                  { "function": "ZonedDateTime.constructor", "at": "std/temporal.ts:5418:45", "calls": "temporalZoneOf" },
+                  { "function": "temporalZoneOf", "at": "std/temporal.ts:5243:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4120:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4120:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5637:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5637:12", "allowed": true }
               ]
             },
             {
@@ -1130,11 +1336,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3311:5", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3313:10", "callee": "TemporalSpan.plus", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3313:10", "callee": "temporalSpanOfDuration", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3313:47", "callee": "TemporalSpan.negated", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3313:47", "callee": "temporalSpanOfDuration", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4710:5", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4712:10", "callee": "TemporalSpan.plus", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4712:10", "callee": "temporalSpanOfDuration", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4712:47", "callee": "TemporalSpan.negated", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4712:47", "callee": "temporalSpanOfDuration", "via": "panic" }
               ]
             },
             {
@@ -1143,11 +1349,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3111:30", "callee": "durationFromOrNull", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3113:5", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3113:24", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:3114:12", "callee": "Duration.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3114:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:4510:30", "callee": "durationFromOrNull", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4512:5", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4512:24", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4513:12", "callee": "Duration.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4513:12", "allowed": true }
               ]
             },
             {
@@ -1156,48 +1362,48 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/temporal.ts:3168:15", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3185:5", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3201:30", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3201:30", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3202:9", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3206:9", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3206:27", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3207:14", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3209:7", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3209:25", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3210:7", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3210:25", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3210:26", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3211:7", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3211:25", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3219:52", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3220:7", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3220:19", "callee": "temporalNegField", "via": "panic" },
-                { "kind": "index", "at": "std/temporal.ts:3220:36", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3228:9", "callee": "temporalDurationProblem", "via": "panic" },
-                { "kind": "index", "at": "std/temporal.ts:3229:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3230:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3231:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3232:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3233:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3234:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3235:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3236:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3237:11", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3238:11", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3243:10", "callee": "Duration.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3243:10", "allowed": true },
-                { "kind": "index", "at": "std/temporal.ts:3244:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3245:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3246:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3247:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3248:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3249:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3250:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3251:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3252:5", "proven": true },
-                { "kind": "index", "at": "std/temporal.ts:3253:5", "proven": true }
+                { "kind": "overflow", "at": "std/temporal.ts:4567:15", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4584:5", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4600:30", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4600:30", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4601:9", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4605:9", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4605:27", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4606:14", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4608:7", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4608:25", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4609:7", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4609:25", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4609:26", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4610:7", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:4610:25", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4618:52", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4619:7", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:4619:19", "callee": "temporalNegField", "via": "panic" },
+                { "kind": "index", "at": "std/temporal.ts:4619:36", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:4627:9", "callee": "temporalDurationProblem", "via": "panic" },
+                { "kind": "index", "at": "std/temporal.ts:4628:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4629:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4630:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4631:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4632:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4633:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4634:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4635:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4636:11", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4637:11", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:4642:10", "callee": "Duration.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4642:10", "allowed": true },
+                { "kind": "index", "at": "std/temporal.ts:4643:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4644:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4645:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4646:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4647:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4648:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4649:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4650:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4651:5", "proven": true },
+                { "kind": "index", "at": "std/temporal.ts:4652:5", "proven": true }
               ]
             },
             {
@@ -1206,7 +1412,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3601:64", "callee": "temporalInstantSpan", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5056:64", "callee": "temporalInstantSpan", "via": "panic" }
               ]
             },
             {
@@ -1215,11 +1421,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3510:29", "callee": "instantFromOrNull", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3512:5", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3512:24", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:3513:12", "callee": "Instant.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3513:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:4965:29", "callee": "instantFromOrNull", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4967:5", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4967:24", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4968:12", "callee": "Instant.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4968:12", "allowed": true }
               ]
             },
             {
@@ -1228,12 +1434,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3493:5", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3496:10", "callee": "Instant.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3496:10", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:3496:22", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "overflow", "at": "std/temporal.ts:3496:53", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3496:59", "callee": "temporalModSmall", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:4948:5", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:4951:10", "callee": "Instant.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:4951:10", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:4951:22", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:4951:53", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:4951:59", "callee": "temporalModSmall", "via": "panic" }
               ]
             },
             {
@@ -1242,38 +1448,38 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/temporal.ts:3527:42", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3532:15", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3534:44", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3535:46", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3536:48", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3539:28", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3544:19", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3545:29", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3545:29", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3545:51", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3546:48", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3554:24", "callee": "temporalEpochDay", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3561:14", "callee": "Instant.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3561:14", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:3562:9", "callee": "temporalSub", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3562:21", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3562:33", "callee": "temporalMul", "via": "panic" },
-                { "kind": "divide", "at": "std/temporal.ts:3562:58", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:3563:9", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3571:20", "callee": "temporalEpochDay", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3574:24", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3575:5", "callee": "temporalMul", "via": "panic" },
-                { "kind": "overflow", "at": "std/temporal.ts:3576:5", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3576:5", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3576:5", "proven": true },
-                { "kind": "overflow", "at": "std/temporal.ts:3576:28", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:3578:22", "callee": "temporalSub", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3579:29", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3579:50", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3580:27", "callee": "temporalFloorMod", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3584:10", "callee": "Instant.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3584:10", "allowed": true }
+                { "kind": "overflow", "at": "std/temporal.ts:4982:42", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4987:15", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4989:44", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4990:46", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4991:48", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4994:28", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:4999:19", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5000:29", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5000:29", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5000:51", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5001:48", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:5009:24", "callee": "temporalEpochDay", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5016:14", "callee": "Instant.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5016:14", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5017:9", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5017:21", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5017:33", "callee": "temporalMul", "via": "panic" },
+                { "kind": "divide", "at": "std/temporal.ts:5017:58", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:5018:9", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:5026:20", "callee": "temporalEpochDay", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5029:24", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5030:5", "callee": "temporalMul", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:5031:5", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5031:5", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5031:5", "proven": true },
+                { "kind": "overflow", "at": "std/temporal.ts:5031:28", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:5033:22", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5034:29", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5034:50", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5035:27", "callee": "temporalFloorMod", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5039:10", "callee": "Instant.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5039:10", "allowed": true }
               ]
             },
             {
@@ -1282,14 +1488,14 @@
               "capabilities": ["clock"],
               "witnesses": {
                 "clock": [
-                  { "function": "nowInstant", "at": "std/temporal.ts:3610:19", "calls": "wallClockNanos" }
+                  { "function": "nowInstant", "at": "std/temporal.ts:5065:19", "calls": "wallClockNanos" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:3611:10", "callee": "Instant.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:3611:10", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:3612:5", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:3613:5", "callee": "temporalFloorMod", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5066:10", "callee": "Instant.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5066:10", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5067:5", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5068:5", "callee": "temporalFloorMod", "via": "panic" }
               ]
             },
             {
@@ -1298,25 +1504,25 @@
               "capabilities": ["clock", "env", "fs.read"],
               "witnesses": {
                 "clock": [
-                  { "function": "nowPlainDateISO", "at": "std/temporal.ts:4460:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4431:19", "calls": "wallClockNanos" }
+                  { "function": "nowPlainDateISO", "at": "std/temporal.ts:6077:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6048:19", "calls": "wallClockNanos" }
                 ],
                 "env": [
-                  { "function": "nowPlainDateISO", "at": "std/temporal.ts:4460:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4430:30", "calls": "temporalNowZone" },
-                  { "function": "temporalNowZone", "at": "std/temporal.ts:4418:21", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4374:29", "calls": "getenv" }
+                  { "function": "nowPlainDateISO", "at": "std/temporal.ts:6077:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6047:30", "calls": "temporalNowZone" },
+                  { "function": "temporalNowZone", "at": "std/temporal.ts:6035:21", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5991:29", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "nowPlainDateISO", "at": "std/temporal.ts:4460:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4430:30", "calls": "temporalNowZone" },
-                  { "function": "temporalNowZone", "at": "std/temporal.ts:4418:21", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4382:31", "calls": "realpathSync" }
+                  { "function": "nowPlainDateISO", "at": "std/temporal.ts:6077:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6047:30", "calls": "temporalNowZone" },
+                  { "function": "temporalNowZone", "at": "std/temporal.ts:6035:21", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5999:31", "calls": "realpathSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4460:3", "callee": "ZonedDateTime.toPlainDate", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4460:3", "callee": "nowZonedDateTimeISO", "via": "overflow" }
+                { "kind": "call", "at": "std/temporal.ts:6077:3", "callee": "ZonedDateTime.toPlainDate", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:6077:3", "callee": "nowZonedDateTimeISO", "via": "overflow" }
               ]
             },
             {
@@ -1325,25 +1531,25 @@
               "capabilities": ["clock", "env", "fs.read"],
               "witnesses": {
                 "clock": [
-                  { "function": "nowPlainDateTimeISO", "at": "std/temporal.ts:4449:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4431:19", "calls": "wallClockNanos" }
+                  { "function": "nowPlainDateTimeISO", "at": "std/temporal.ts:6066:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6048:19", "calls": "wallClockNanos" }
                 ],
                 "env": [
-                  { "function": "nowPlainDateTimeISO", "at": "std/temporal.ts:4449:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4430:30", "calls": "temporalNowZone" },
-                  { "function": "temporalNowZone", "at": "std/temporal.ts:4418:21", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4374:29", "calls": "getenv" }
+                  { "function": "nowPlainDateTimeISO", "at": "std/temporal.ts:6066:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6047:30", "calls": "temporalNowZone" },
+                  { "function": "temporalNowZone", "at": "std/temporal.ts:6035:21", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5991:29", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "nowPlainDateTimeISO", "at": "std/temporal.ts:4449:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4430:30", "calls": "temporalNowZone" },
-                  { "function": "temporalNowZone", "at": "std/temporal.ts:4418:21", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4382:31", "calls": "realpathSync" }
+                  { "function": "nowPlainDateTimeISO", "at": "std/temporal.ts:6066:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6047:30", "calls": "temporalNowZone" },
+                  { "function": "temporalNowZone", "at": "std/temporal.ts:6035:21", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5999:31", "calls": "realpathSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4449:3", "callee": "ZonedDateTime.toPlainDateTime", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4449:3", "callee": "nowZonedDateTimeISO", "via": "overflow" }
+                { "kind": "call", "at": "std/temporal.ts:6066:3", "callee": "ZonedDateTime.toPlainDateTime", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:6066:3", "callee": "nowZonedDateTimeISO", "via": "overflow" }
               ]
             },
             {
@@ -1352,25 +1558,25 @@
               "capabilities": ["clock", "env", "fs.read"],
               "witnesses": {
                 "clock": [
-                  { "function": "nowPlainTimeISO", "at": "std/temporal.ts:4471:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4431:19", "calls": "wallClockNanos" }
+                  { "function": "nowPlainTimeISO", "at": "std/temporal.ts:6088:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6048:19", "calls": "wallClockNanos" }
                 ],
                 "env": [
-                  { "function": "nowPlainTimeISO", "at": "std/temporal.ts:4471:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4430:30", "calls": "temporalNowZone" },
-                  { "function": "temporalNowZone", "at": "std/temporal.ts:4418:21", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4374:29", "calls": "getenv" }
+                  { "function": "nowPlainTimeISO", "at": "std/temporal.ts:6088:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6047:30", "calls": "temporalNowZone" },
+                  { "function": "temporalNowZone", "at": "std/temporal.ts:6035:21", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5991:29", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "nowPlainTimeISO", "at": "std/temporal.ts:4471:3", "calls": "nowZonedDateTimeISO" },
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4430:30", "calls": "temporalNowZone" },
-                  { "function": "temporalNowZone", "at": "std/temporal.ts:4418:21", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4382:31", "calls": "realpathSync" }
+                  { "function": "nowPlainTimeISO", "at": "std/temporal.ts:6088:3", "calls": "nowZonedDateTimeISO" },
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6047:30", "calls": "temporalNowZone" },
+                  { "function": "temporalNowZone", "at": "std/temporal.ts:6035:21", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5999:31", "calls": "realpathSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4471:3", "callee": "ZonedDateTime.toPlainTime", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4471:3", "callee": "nowZonedDateTimeISO", "via": "overflow" }
+                { "kind": "call", "at": "std/temporal.ts:6088:3", "callee": "ZonedDateTime.toPlainTime", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:6088:3", "callee": "nowZonedDateTimeISO", "via": "overflow" }
               ]
             },
             {
@@ -1379,16 +1585,16 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "nowTimeZoneId", "at": "std/temporal.ts:4414:44", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4374:29", "calls": "getenv" }
+                  { "function": "nowTimeZoneId", "at": "std/temporal.ts:6031:44", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5991:29", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "nowTimeZoneId", "at": "std/temporal.ts:4414:44", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4382:31", "calls": "realpathSync" }
+                  { "function": "nowTimeZoneId", "at": "std/temporal.ts:6031:44", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5999:31", "calls": "realpathSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4414:44", "callee": "temporalLocalZone", "via": "overflow" }
+                { "kind": "call", "at": "std/temporal.ts:6031:44", "callee": "temporalLocalZone", "via": "overflow" }
               ]
             },
             {
@@ -1397,25 +1603,25 @@
               "capabilities": ["clock", "env", "fs.read"],
               "witnesses": {
                 "clock": [
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4431:19", "calls": "wallClockNanos" }
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6048:19", "calls": "wallClockNanos" }
                 ],
                 "env": [
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4430:30", "calls": "temporalNowZone" },
-                  { "function": "temporalNowZone", "at": "std/temporal.ts:4418:21", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4374:29", "calls": "getenv" }
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6047:30", "calls": "temporalNowZone" },
+                  { "function": "temporalNowZone", "at": "std/temporal.ts:6035:21", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5991:29", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:4430:30", "calls": "temporalNowZone" },
-                  { "function": "temporalNowZone", "at": "std/temporal.ts:4418:21", "calls": "temporalLocalZone" },
-                  { "function": "temporalLocalZone", "at": "std/temporal.ts:4382:31", "calls": "realpathSync" }
+                  { "function": "nowZonedDateTimeISO", "at": "std/temporal.ts:6047:30", "calls": "temporalNowZone" },
+                  { "function": "temporalNowZone", "at": "std/temporal.ts:6035:21", "calls": "temporalLocalZone" },
+                  { "function": "temporalLocalZone", "at": "std/temporal.ts:5999:31", "calls": "realpathSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4430:30", "callee": "temporalNowZone", "via": "overflow" },
-                { "kind": "call", "at": "std/temporal.ts:4432:10", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4432:10", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:4433:5", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4434:5", "callee": "temporalFloorMod", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:6047:30", "callee": "temporalNowZone", "via": "overflow" },
+                { "kind": "call", "at": "std/temporal.ts:6049:10", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:6049:10", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:6050:5", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:6051:5", "callee": "temporalFloorMod", "via": "panic" }
               ]
             },
             {
@@ -1424,7 +1630,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1975:16", "callee": "temporalSub", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3089:16", "callee": "temporalSub", "via": "panic" }
               ]
             },
             {
@@ -1433,10 +1639,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1900:34", "callee": "plainDateFromOrNull", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1902:5", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1903:12", "callee": "PlainDate.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1903:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:3014:34", "callee": "plainDateFromOrNull", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3016:5", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3017:12", "callee": "PlainDate.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3017:12", "allowed": true }
               ]
             },
             {
@@ -1445,11 +1651,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1919:14", "callee": "PlainDate.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1919:14", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:1923:44", "callee": "temporalReadInRange", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:1926:10", "callee": "PlainDate.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1926:10", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:3033:14", "callee": "PlainDate.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3033:14", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3037:44", "callee": "temporalReadInRange", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3040:10", "callee": "PlainDate.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3040:10", "allowed": true }
               ]
             },
             {
@@ -1458,8 +1664,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2624:35", "callee": "temporalSub", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2625:45", "callee": "temporalSub", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3921:35", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3922:45", "callee": "temporalSub", "via": "panic" }
               ]
             },
             {
@@ -1468,11 +1674,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2562:36", "callee": "plainDateTimeFromOrNull", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2564:5", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2564:24", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:2565:12", "callee": "PlainDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2565:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:3859:36", "callee": "plainDateTimeFromOrNull", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3861:5", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3861:24", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3862:12", "callee": "PlainDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3862:12", "allowed": true }
               ]
             },
             {
@@ -1481,25 +1687,25 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "divide", "at": "std/temporal.ts:2583:31", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2584:30", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2585:14", "callee": "PlainDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2585:14", "allowed": true },
-                { "kind": "divide", "at": "std/temporal.ts:2589:15", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2590:9", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2590:15", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2591:9", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2592:15", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2593:9", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2593:15", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2594:9", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2599:44", "callee": "temporalReadInRange", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2602:10", "callee": "PlainDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2602:10", "allowed": true },
-                { "kind": "divide", "at": "std/temporal.ts:2609:11", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2610:5", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2610:11", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2611:5", "proven": true }
+                { "kind": "divide", "at": "std/temporal.ts:3880:31", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3881:30", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3882:14", "callee": "PlainDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3882:14", "allowed": true },
+                { "kind": "divide", "at": "std/temporal.ts:3886:15", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3887:9", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3887:15", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3888:9", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3889:15", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3890:9", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3890:15", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3891:9", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3896:44", "callee": "temporalReadInRange", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3899:10", "callee": "PlainDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3899:10", "allowed": true },
+                { "kind": "divide", "at": "std/temporal.ts:3906:11", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3907:5", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3907:11", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3908:5", "proven": true }
               ]
             },
             {
@@ -1508,7 +1714,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2236:16", "callee": "temporalSub", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:3430:16", "callee": "temporalSub", "via": "panic" }
               ]
             },
             {
@@ -1517,11 +1723,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2138:34", "callee": "plainTimeFromOrNull", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:2140:5", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2140:24", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:2141:12", "callee": "PlainTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2141:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:3332:34", "callee": "plainTimeFromOrNull", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:3334:5", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3334:24", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3335:12", "callee": "PlainTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3335:12", "allowed": true }
               ]
             },
             {
@@ -1530,18 +1736,18 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:2159:12", "callee": "PlainTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2159:12", "allowed": true },
-                { "kind": "divide", "at": "std/temporal.ts:2163:13", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2164:7", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2164:13", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2165:7", "proven": true },
-                { "kind": "call", "at": "std/temporal.ts:2183:10", "callee": "PlainTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:2183:10", "allowed": true },
-                { "kind": "divide", "at": "std/temporal.ts:2187:11", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2188:5", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2188:11", "proven": true },
-                { "kind": "divide", "at": "std/temporal.ts:2189:5", "proven": true }
+                { "kind": "call", "at": "std/temporal.ts:3353:12", "callee": "PlainTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3353:12", "allowed": true },
+                { "kind": "divide", "at": "std/temporal.ts:3357:13", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3358:7", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3358:13", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3359:7", "proven": true },
+                { "kind": "call", "at": "std/temporal.ts:3377:10", "callee": "PlainTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3377:10", "allowed": true },
+                { "kind": "divide", "at": "std/temporal.ts:3381:11", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3382:5", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3382:11", "proven": true },
+                { "kind": "divide", "at": "std/temporal.ts:3383:5", "proven": true }
               ]
             },
             {
@@ -1550,12 +1756,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/temporal.ts:1942:12", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:1944:25", "callee": "temporalEpochDay", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1946:12", "allowed": true },
-                { "kind": "oom", "at": "std/temporal.ts:1948:10", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:1948:13", "callee": "PlainDate.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1948:13", "allowed": true }
+                { "kind": "oom", "at": "std/temporal.ts:3056:12", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3058:25", "callee": "temporalEpochDay", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3060:12", "allowed": true },
+                { "kind": "oom", "at": "std/temporal.ts:3062:10", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:3062:13", "callee": "PlainDate.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3062:13", "allowed": true }
               ]
             },
             {
@@ -1564,9 +1770,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:1959:34", "callee": "plainDateFromOrNull", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:1961:12", "allowed": true },
-                { "kind": "oom", "at": "std/temporal.ts:1963:10", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:3073:34", "callee": "plainDateFromOrNull", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:3075:12", "allowed": true },
+                { "kind": "oom", "at": "std/temporal.ts:3077:10", "allowed": true }
               ]
             },
             {
@@ -1575,23 +1781,23 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "tryZonedDateTimeFrom", "at": "std/temporal.ts:4328:35", "calls": "zonedDateTimeFromOrNull" },
-                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:4304:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "tryZonedDateTimeFrom", "at": "std/temporal.ts:5945:35", "calls": "zonedDateTimeFromOrNull" },
+                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:5921:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "tryZonedDateTimeFrom", "at": "std/temporal.ts:4328:35", "calls": "zonedDateTimeFromOrNull" },
-                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:4304:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "tryZonedDateTimeFrom", "at": "std/temporal.ts:5945:35", "calls": "zonedDateTimeFromOrNull" },
+                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:5921:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4328:35", "callee": "zonedDateTimeFromOrNull", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4330:12", "allowed": true },
-                { "kind": "oom", "at": "std/temporal.ts:4330:16", "allowed": true },
-                { "kind": "oom", "at": "std/temporal.ts:4332:10", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5945:35", "callee": "zonedDateTimeFromOrNull", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5947:12", "allowed": true },
+                { "kind": "oom", "at": "std/temporal.ts:5947:16", "allowed": true },
+                { "kind": "oom", "at": "std/temporal.ts:5949:10", "allowed": true }
               ]
             },
             {
@@ -1600,7 +1806,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4344:3", "callee": "temporalZonedSpan", "via": "panic" }
+                { "kind": "call", "at": "std/temporal.ts:5961:3", "callee": "temporalZonedSpan", "via": "panic" }
               ]
             },
             {
@@ -1609,24 +1815,24 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:4280:35", "calls": "zonedDateTimeFromOrNull" },
-                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:4304:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:5897:35", "calls": "zonedDateTimeFromOrNull" },
+                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:5921:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:4280:35", "calls": "zonedDateTimeFromOrNull" },
-                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:4304:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "zonedDateTimeFrom", "at": "std/temporal.ts:5897:35", "calls": "zonedDateTimeFromOrNull" },
+                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:5921:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4280:35", "callee": "zonedDateTimeFromOrNull", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4282:5", "callee": "temporalRangeError", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4282:24", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:4283:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4283:12", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5897:35", "callee": "zonedDateTimeFromOrNull", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5899:5", "callee": "temporalRangeError", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5899:24", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5900:12", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5900:12", "allowed": true }
               ]
             },
             {
@@ -1635,32 +1841,32 @@
               "capabilities": ["env", "fs.read"],
               "witnesses": {
                 "env": [
-                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:4304:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3771:44", "calls": "tzifPathFor" },
+                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:5921:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5226:44", "calls": "tzifPathFor" },
                   { "function": "tzifPathFor", "at": "std/temporal-tzif-load.ts:72:30", "calls": "getenv" }
                 ],
                 "fs.read": [
-                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:4304:37", "calls": "temporalZoneFor" },
-                  { "function": "temporalZoneFor", "at": "std/temporal.ts:3774:34", "calls": "tzifLoad" },
+                  { "function": "zonedDateTimeFromOrNull", "at": "std/temporal.ts:5921:37", "calls": "temporalZoneFor" },
+                  { "function": "temporalZoneFor", "at": "std/temporal.ts:5229:34", "calls": "tzifLoad" },
                   { "function": "tzifLoad", "at": "std/temporal-tzif-load.ts:87:30", "calls": "readFileBytesSync" }
                 ]
               },
               "panics": [
-                { "kind": "call", "at": "std/temporal.ts:4297:49", "callee": "temporalReadInRange", "via": "panic" },
-                { "kind": "overflow", "at": "std/temporal.ts:4303:43", "proven": false },
-                { "kind": "overflow", "at": "std/temporal.ts:4303:62", "proven": false },
-                { "kind": "overflow", "at": "std/temporal.ts:4303:73", "proven": false },
-                { "kind": "call", "at": "std/temporal.ts:4304:37", "callee": "temporalZoneFor", "via": "overflow" },
-                { "kind": "oom", "at": "std/temporal.ts:4304:53", "allowed": true },
-                { "kind": "call", "at": "std/temporal.ts:4308:24", "callee": "temporalResolveRead", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4308:53", "callee": "temporalEpochDay", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4311:22", "callee": "temporalSub", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4311:41", "callee": "temporalFloorMod", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4312:29", "callee": "temporalAdd", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4312:50", "callee": "temporalFloorDiv", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4313:27", "callee": "temporalFloorMod", "via": "panic" },
-                { "kind": "call", "at": "std/temporal.ts:4317:10", "callee": "ZonedDateTime.constructor", "via": "panic" },
-                { "kind": "oom", "at": "std/temporal.ts:4317:10", "allowed": true }
+                { "kind": "call", "at": "std/temporal.ts:5914:49", "callee": "temporalReadInRange", "via": "panic" },
+                { "kind": "overflow", "at": "std/temporal.ts:5920:43", "proven": false },
+                { "kind": "overflow", "at": "std/temporal.ts:5920:62", "proven": false },
+                { "kind": "overflow", "at": "std/temporal.ts:5920:73", "proven": false },
+                { "kind": "call", "at": "std/temporal.ts:5921:37", "callee": "temporalZoneFor", "via": "overflow" },
+                { "kind": "oom", "at": "std/temporal.ts:5921:53", "allowed": true },
+                { "kind": "call", "at": "std/temporal.ts:5925:24", "callee": "temporalResolveRead", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5925:53", "callee": "temporalEpochDay", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5928:22", "callee": "temporalSub", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5928:41", "callee": "temporalFloorMod", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5929:29", "callee": "temporalAdd", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5929:50", "callee": "temporalFloorDiv", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5930:27", "callee": "temporalFloorMod", "via": "panic" },
+                { "kind": "call", "at": "std/temporal.ts:5934:10", "callee": "ZonedDateTime.constructor", "via": "panic" },
+                { "kind": "oom", "at": "std/temporal.ts:5934:10", "allowed": true }
               ]
             }
           ]

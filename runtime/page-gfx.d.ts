@@ -243,14 +243,16 @@ export declare function frameRuns(runs: ArrayLike<number>, from?: number, to?: n
 /**
  * Whether the frame's recorded passes can be drawn, as `gfxPassesDrawable`
  * answers natively: the counts in bounds, every target named declared, every
- * shader drawn built, every uniform slot in the block, and no draw sampling
- * the target its own pass draws into. A frame that cannot is marked not
- * ready in `GFX_PASS_STATE`.
+ * shader drawn and compute shader dispatched built, every uniform slot in
+ * the block, every draw's instances 1 to 4,194,304 and its storage one the
+ * page made, and no draw sampling the target its own pass draws into. A
+ * frame that cannot is marked not ready in `GFX_PASS_STATE`.
  *
- * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS` and `GFX_PASS_SHADERS`
+ * @param storage - the storage views, with `GFX_PASS_STATE`, `GFX_PASS_COMMANDS`, `GFX_PASS_SHADERS` and `GFX_PASS_COMPUTES`
+ * @param storages - how many storage buffers the page made (0 by default)
  * @returns true when the frame's passes can be drawn
  */
-export declare function passesDrawable(storage: Record<string, ArrayLike<number>>): boolean;
+export declare function passesDrawable(storage: Record<string, ArrayLike<number>>, storages?: number): boolean;
 
 /** What `createGfxPasses` takes. */
 export interface GfxPassesOptions {

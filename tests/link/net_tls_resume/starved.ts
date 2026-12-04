@@ -95,7 +95,9 @@ export async function main(): Promise<i32> {
   const clientStarved: boolean = client.failure() === TLS_TCP_NO_ENTROPY
 
   const pem: string = `${process.argv[0]}.roots.pem`
-  writeFileSync(pem, trustedRootPem)
+  if (writeFileSync(pem, trustedRootPem).isErr()) {
+    return 1
+  }
   const url: string = `https://localhost:${port}/`
   const sync: FetchSyncClient = new FetchSyncClient(optionsFor(pem))
   sync.fetch(new HttpRequest("GET", url))

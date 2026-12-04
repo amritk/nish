@@ -55,7 +55,7 @@ nothing to hand back on success returns `Result<void, E>` and succeeds with
 | `r.error` | the `E`, only where a test proved `r` is a failure |
 | `r.orReturn()` | the `T`, or else return the failure from the current function |
 | `r.unwrapOr(d)` | the `T`, or `d` if `r` is a failure |
-| `r.expect(message)` | the `T`, or else print `message` and exit with status 1; refused by default, built under `--allow-panics` |
+| `r.expect(message)` | the `T`, or else print `message`, the error and each of its causes, and exit with status 1; refused by default, built under `--allow-panics` |
 
 An `expect` can end the program and no proof removes it, so by default the
 compiler refuses it, as it does a [`panic`](#when-failure-is-not-an-option-panic).
@@ -502,6 +502,25 @@ cannot prove the program never reaches, and such a program builds only with
 `--allow-panics`; return a `Result` instead where the program should build
 under the default. No proof removes an `expect`, or a `panic` in the middle
 of a function like `daysIn` below.
+
+When an `expect` fails it prints its message, `: `, the error, and then one
+`caused by:` line for each cause the error keeps, so the reason the program
+stopped is on screen without a debugger:
+
+```text
+load config: CONFIG_INVALID: Unable to read settings (src/config.ts:12:10)
+caused by: IoError: No such file or directory
+```
+
+A `Failure` prints as `CODE: message (location)`, any other error class as
+`name: message`, and a `string` or string-enum error as its text. Control
+bytes in the error and its causes print as `\xHH`, and a chain that loops or runs past 64 links ends with
+`(cause chain truncated)`. The printing allocates nothing, so a literal
+message still reaches stderr when memory has run out; a message built with a
+template or `+` is built first, and that does allocate. An error that is
+neither text nor an error object, such as the `i32` of a `Result<T, i32>`,
+prints the message alone, and so does `expect` in a program built with
+`--emit-ts`.
 
 A few calls end the process when the system under them fails, and the default
 refuses them the same way: a `scopeWithStack` call from `nish/threads`, whose

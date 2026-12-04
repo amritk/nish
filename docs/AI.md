@@ -2807,7 +2807,8 @@ a `\u` escape `nish/json` decodes) is one unit per byte, and counts its bytes.
 `argv[0]` is the program path, one index earlier than Node),
 `process.platform`, `process.arch`.
 
-**Files and the system.** `readFileSync(path)` (exits 1 on failure),
+**Files and the system.** `readFileSync(path)` (`Result<string, i32>`: the
+contents, or `Err` of the positive errno, `2` missing, `21` a directory),
 `readFileSyncOrNull(path)` (`string | null`), `readFileBytesSync(path)`
 (`u8[] | null`, the bytes as they are on disk), and a file a window at a
 time: `fileOpen(path)` (an `i32` descriptor for a regular file, or a negative
@@ -2818,8 +2819,9 @@ end, short reads allowed so loop; the window panics like `netRead`'s),
 `fileSize(fd)` (an `i64`, which can change between calls), `fileClose(fd)`
 (never call it twice: the number may name another file by then); all four
 `fs.read`, refused on freestanding `wasm32` (NL2718) but not under
-`--profile wasi`; `writeFileSync(path, data)`,
-`appendFileSync(path, data)`, `writeFileBytesSync(path, bytes)` (a `u8[]` as
+`--profile wasi`; `writeFileSync(path, data)` and
+`appendFileSync(path, data)` (`Result<void, i32>`: `Ok()`, or `Err` of the
+positive errno; drop neither, as no `Result` may be dropped), `writeFileBytesSync(path, bytes)` (a `u8[]` as
 it is; `i32`: the length, or a negative errno), `renameSync(from, to)` (`0` or
 a negative errno; atomic on one filesystem, `-18` across two, so write the
 temporary beside the target), `unlinkSync(path)` (`0` or a negative errno; a
@@ -2935,9 +2937,11 @@ unread is reported again. Add `signalFd()` to the loop to wake on SIGTERM.
 `netSetOption(fd, option, value)` sets one socket option from a whitelist:
 `NET_TCP_NODELAY`, `NET_TCP_QUICKACK` (Linux; `-95` on Darwin),
 `NET_SO_KEEPALIVE`, `NET_SO_SNDBUF` and `NET_SO_RCVBUF`, `i32` ids exported
-beside it; any other id is `-22`. Linux drops quick-ACK mode on its own, so set
-it again after each response. The ids are not module constants: pass them
-directly. `netMss(fd)` answers a connected TCP socket's send MSS, the payload
+beside it; any other id is `-22`. `NET_RING_RESERVE` on a `NET_LISTEN_RING`
+listener makes the rings for `value` connections up front, about 2.3 MiB each
+at 1,024 slots (`-95` on any other descriptor: serve anyway). Linux drops
+quick-ACK mode on its own, so set it again after each response. The ids are
+not module constants: pass them directly. `netMss(fd)` answers a connected TCP socket's send MSS, the payload
 bytes one segment carries, and `-1` for anything else (never an errno), so size
 writes by it with a fallback. None but `netMss` exists on a wasm target (there
 it is always `-1`), and under Node each throws.
@@ -3619,7 +3623,11 @@ emitting code that cannot compile.
 
 Every module of the program's own package is held to no panic by default:
 every place it could stop with a panic is an error (NL2457) until a proof
-removes it; out of memory is the one kind allowed. `--allow-panics` relaxes
+removes it. Four kinds are allowed, because no guard removes them or the
+module opted in: `oom` (out of memory), `unchecked` (a `nish:unsafe` read),
+`misuse` (a `nish:panic` call, allowed unless `--deny-misuse` is passed) and
+`map-seed` (a `Map` or `Set` key's secret, drawn before `main`).
+`--allow-panics` relaxes
 that to the modules the root `package.json` lists in
 `"nish": { "noPanic": [...] }`, and `--deny-panics` spells the default out.
 **Fix a refusal; do not relax it.** Keep the default, add the guard the error
@@ -3648,12 +3656,13 @@ its fix, and there are five:
   `wrappingAdd`, `wrappingSub` or `wrappingMul` from `nish:unsafe`.
 - **Swap `expect` for `orReturn` or `unwrapOr`**, which hand the error on or
   supply a value instead of stopping.
-- **Swap `readFileSync` for `readFileSyncOrNull`**, which answers `null` where
-  the other exits.
 - **Read the list**: `nish file.ts --allow-panics --emit-panics panics.json`
   writes every site per function, proven or not, and the `"panics"` of
   `--emit-capabilities` the same. Pass `--allow-panics` to get it: a build the
-  default refuses writes neither file.
+  default refuses writes neither file. A tool that reads the list tells an
+  allowed site by its `"allowed": true`, not by its kind's name: the kinds
+  grow, and `misuse` is allowed in one build and not under `--deny-misuse`
+  ([the table of kinds](LANGUAGE.md#panic-sites)).
 
 <!-- nish:ok --deny-panics -->
 ```ts
@@ -3703,8 +3712,9 @@ that cannot panic. The exception is a function whose first statements are
 own parameters (a [`contract`](LANGUAGE.md#panic-sites) site): a call whose
 arguments the caller proves in range passes, as with
 `routerDecode(t, 0, toI32(t.length), out)`, when every call to it in the
-program is proven. The standard library is not yet panic-free, so `Map`,
-`Set`, `split` and the `JSON` reads are refused in the scope for now;
+program is proven. The standard library is not yet panic-free, so `split`
+and the `JSON` reads are refused in the scope for now (`Map` and `Set` are
+not: their one site, `map-seed`, is allowed);
 a program that needs them builds with `--allow-panics`, and says why where it
 is built.
 `uncheckedGet` and `uncheckedSet` are not proofs, but

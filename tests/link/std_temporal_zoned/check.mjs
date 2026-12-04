@@ -16,8 +16,26 @@ const cases = () => {
 const fields = (z) =>
   `${z.year} ${z.month} ${z.day} ${z.hour} ${z.minute} ${z.second} ${z.millisecond} ${z.microsecond} ${z.nanosecond} ${z.dayOfWeek} ${z.dayOfYear} ${z.weekOfYear} ${z.offset} ${z.offsetNanoseconds} ${z.epochMilliseconds} ${z.hoursInDay} ${z.timeZoneId}`
 
+/**
+ * The options a case spells as `key=value,key=value`, as the object `Temporal`
+ * takes: a whole-number value is a number, any other a string.
+ */
+const options = (text) =>
+  Object.fromEntries(
+    text
+      .split(",")
+      .filter((item) => item.length > 0)
+      .map((item) => {
+        const [key, value] = item.split("=")
+        return [key, /^-?[0-9]+$/.test(value) ? Number(value) : value]
+      })
+  )
+
+/** The difference options a case spells, or none when it spells none. */
+const difference = (text) => (text.length === 0 ? undefined : options(text))
+
 /** What the case answers under `Temporal`, written as main.ts writes it. */
-const answer = (T, op, a, b) => {
+const answer = (T, op, a, b, c) => {
   const zoned = (s) => T.ZonedDateTime.from(s)
   const duration = (s) => T.Duration.from(s)
   const transition = (z) => (z === null ? "null" : z.toString())
@@ -46,9 +64,9 @@ const answer = (T, op, a, b) => {
     case "zdt.subtract":
       return zoned(a).subtract(duration(b)).toString()
     case "zdt.until":
-      return zoned(a).until(zoned(b)).toString()
+      return zoned(a).until(zoned(b), difference(c)).toString()
     case "zdt.since":
-      return zoned(a).since(zoned(b)).toString()
+      return zoned(a).since(zoned(b), difference(c)).toString()
     case "zdt.compare":
       return `${T.ZonedDateTime.compare(zoned(a), zoned(b))}`
     case "zdt.equals":
@@ -65,6 +83,8 @@ const answer = (T, op, a, b) => {
       return T.PlainDate.from(a).toZonedDateTime(b).toString()
     case "datetime.zoned":
       return T.PlainDateTime.from(a).toZonedDateTime(b).toString()
+    case "zdt.round":
+      return zoned(a).round(options(b)).toString()
     default:
       return `unknown operation ${op}`
   }
@@ -101,10 +121,10 @@ export const judge = (T) => {
     }
   }
   all.forEach((c, i) => {
-    const [op, a = "", b = ""] = c.split("|")
+    const [op, a = "", b = "", opts = ""] = c.split("|")
     let got
     try {
-      got = answer(T, op, a, b)
+      got = answer(T, op, a, b, opts)
     } catch (e) {
       got = `threw ${e}`
     }

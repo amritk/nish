@@ -895,6 +895,709 @@ harness uses. Its six styles, each original WGSL:
   and Metal, with or without switching), against a build whose switch keeps a string
   in the frame, which must hold more.
 
+## 14. The raymarch demo (S14)
+
+`examples/gfx/demos/raymarch.ts` runs `examples/gfx/demos/raymarch-scene.ts`
+on the demo harness: a courtyard of pavilions over a mirrored floor, drawn
+by one WGSL fragment shader that marches a ray per pixel through one
+signed-distance function. The scene and the demo are original.
+
+- **The scene.** The architecture repeats every 8 units in x and z: an
+  arcaded wall along each axis and four rounded pillars at each crossing
+  holding a roof, a tier and a ball, each crossing's height from an integer
+  hash of its cell (no `sin` hash, so lavapipe and Metal agree). Smooth
+  minimums join the pillars and walls to the floor and the roof to its
+  pillars. A sun circling with the clock lights it with soft shadows, five
+  ambient-occlusion samples and floor reflections with a Fresnel term; alpha
+  is the ray's distance over the far plane, 1 for the sky.
+- **The look (S14b).** The sky carries a glow and a halo around the sun
+  (powers of its cosine to the ray) and a hard-edged disc. The fog is
+  inscattered: its colour runs from a cool grey away from the sun to the
+  sun's warm one toward it, and a height fog, integrated in closed form along
+  the ray over a density falling off with height, thickens it near the
+  floor. The march keeps its closest approach to the gilt balls, one `min` a
+  step, so each march's miss distance gives an edge glow with no second march.
+  `tone()` follows the filmic curve with
+  a warm/teal split by luminance, a vignette and an interleaved-gradient
+  dither of half a level; it reads only the colour, so alpha, the ink's
+  depth, is as before.
+- **A frame.** One 16-float `gfxUniform` write and one `gfxDraw(shader, 3)`
+  into `GFX_TARGET_SCENE` in the `scene` hook, presented in `post`; one
+  shader, no target of its own. Every number lives in the module's typed
+  arrays, so under scripted keys, mouse drags and touch drags (`--drive`, a
+  12-step cycle: a key press and release, a mouse press, three moves and a
+  release, a touch press, three moves and a release) the step, scene and
+  post hooks each hold 0 arena bytes at their end
+  (`--held`), a draw more than 0 and at most 48 with the HUD, and a frame
+  leaves none behind; std's `gfxReadInput` record is freed by the loop
+  each frame (1440 bytes a step in the recorded run, a printed figure no
+  check asserts).
+- **The camera and the presets.** A closed Catmull-Rom spline of 13 points:
+  from the corridor's start low over the mirrored floor through the arches
+  (2 seconds a segment), up to the roofs, slowly across them (5 seconds a
+  segment), and back down; its segments take their own seconds
+  (`SEGMENTS`). The camera banks into a turn by 0.55 of the heading's change
+  over the next 0.4 of a segment, at most 0.4 radians either way, and the
+  shader rolls its basis by that angle (`u[0].z`). `--time 2` stands at the
+  first arch, low over the floor. A mouse drag or the first touch adds yaw
+  and pitch, which ease back on release. Keys 1
+  to 4 (and `--preset`) pick 48, 80, 128 or 200 march steps with 8, 16, 24
+  or 48 shadow samples and 0, 1, 1 or 2 bounces; 3 is the default.
+- **Resolution.** The demo sets `dynamicResolution`, so S9's controller
+  picks the scale and `gfxPassPresent` stretches the scene over the window;
+  the HUD shows the scale. `--scale S` holds it, for a deterministic frame.
+- **The style chain.** `post` is `chain.ts`'s `chainPost`, after
+  `chainSetup` and `chainDepthInAlpha(true)`: the default style is ink
+  (`demoDefaultStyle("ink")`), whose outline reads the distance in alpha,
+  and `--style` or Tab picks another. The page module
+  `tests/gfx/raymarch-page.ts` draws it in ink too: the style state the
+  chain reads lives in `style-state.ts`, which imports nothing of the
+  harness, so the page asks for ink there and links `chain.ts` for
+  wasm32. Its functions are named `styleState*`: `harness.ts`'s
+  `demoStyle` and `demoTime` call them, and `chain.ts`'s `chainSetup`
+  calls `styleStateDeclare`, because an exported name is one function
+  in a whole program.
+- **A style under dynamic resolution.** `chain.ts` is unchanged and
+  needs no scale term: `std/gfx.ts` sets each pass's viewport on a
+  `gfxTargetScaled` target, as on the scene, to the top-left part the
+  frame's scale draws, while `gfxPassWidth()` reports the whole target. So
+  a pass's `p.xy / u[0].xy` runs from 0 to the scale and reads the corner
+  the scene drew. Ink at `--scale 0.5` differed from the `--scale 1` frame
+  by at most 34 a channel in the recorded runs on Linux (lavapipe) and
+  macOS (Metal) CI, in column 8, rows 3-4: the far arch's thin pillars
+  against the sun-lit sky losing their detail, with every other cell
+  within 16. The check's tolerance went from 40 to 60 for that margin; its
+  two mutants moved a cell by 119 and 148. Scaling the chain's coordinates
+  by `gfxPassScale()` would apply the scale twice; a mutant that does so
+  misses the frame.
+- **The checks.** `tests/gfx/checks/raymarch.js`: the native frame at
+  320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid of cell
+  means and matched within 3 a channel against `tests/gfx/grids/raymarch.txt`
+  (the ink style) and, with `--style none`, against
+  `tests/gfx/grids/raymarch-none.txt`, the two grids differing;
+  `--preset 1` must draw another grid; a build with the fog ten times as
+  thick must miss the golden; an out-of-range, malformed or missing `--scale` or
+  `--preset` exits 2, and a build with the preset's range check gone draws
+  at `--preset 5`; ink at `--scale 0.5` must match the run's `--scale 1`
+  ink grid within 60 (half against full resolution, not GPU against GPU,
+  so not the styles' 3), while a build with the scene's scale dropped, and
+  one whose chain passes scale their size by `gfxPassScale()`, must each
+  miss it; 600 frames with the HUD under scripted input pick a preset by
+  key, start a mouse drag and turn the view by touch, each counted by
+  `raymarchCount` in the `raymarchInput` branch that does it (a touch only
+  in the step that turns the view, not the one that sets it down; builds
+  whose keys pick no preset, whose left press starts no drag or whose held
+  touch turns nothing must read events and count 0 of that path), leave no arena
+  bytes behind, hold more than 0
+  and at most 48 a draw and 0 at the end of each hook, while a build with
+  a second `SpriteBatch` and `Camera2D` must hold more than 48 a draw and
+  builds whose step, scene or post hook makes a string list more than 0
+  there (96 and 16 in the recorded run, printed figures no check
+  asserts); and
+  `tests/gfx/raymarch-page.ts`, built for wasm32 and drawn in ink by
+  `nish/page/gfx` in headless Chromium, must match the ink golden and the
+  run's native ink grid.
+
+## 15. The swarm demo (S16)
+
+`examples/gfx/demos/swarm.ts` steps a hundred thousand boids at 120 Hz and
+draws them as paper cut-outs through the `riso` chain of §13. The
+simulation is `examples/gfx/demos/swarm-sim.ts`, which the demo and
+`bench/gfx-swarm/main.ts` share: the boids are a struct of arrays, and a
+step sorts them into cells by a counting sort, runs the neighbour kernel
+(separation, alignment and cohesion within a radius of 1), then moves
+every boid.
+
+- **The modes.** The kernel runs four lanes at a time with `nish:simd` or
+  a lane at a time (`--scalar`), on every core through `parallelMapInto`
+  or on the calling thread (`--threads 1`). Every mode answers the same
+  bits: after a run the demo prints `swarm count N steps N hash H drawn D`,
+  and the checks hold all four modes to the hash the bench prints a lane at
+  a time on one thread.
+- **The draw.** One texture, a cut-out `main` adds before the run, so one
+  `SpriteBatch` and one instanced draw, each boid at its place between the
+  last two steps, turned to its heading and inked by it among the riso
+  chain's three spot inks. A batch holds `GFX_MAX_SPRITES` sprites, so a
+  frame draws `min(count, BODY_MAX)` boids (12288) spread evenly over the
+  ids, the same boids every frame; the step moves all of them.
+- **The readings.** Speed above the flock's floor (`SWARM_VMIN`), as the
+  square root of its share of `SPEED_SPAN`, stretches a boid (up to twice
+  as long, a third thinner) and inks it toward a deep blue. Every third
+  drawn boid trails a streak behind it when it is fast, drawn before its
+  body, so streaks take at most 4096 of the cap's 16384 beside 12288 bodies. A 32 by 32
+  density grid, counted each frame from the drawn boids into module
+  storage, fades a boid in a cell under twice the mean toward the paper.
+  The camera covers the frame: the world square fills its longer side. The drawn
+  count is one constant, set in `main` after the flags are read: 0 under
+  `--no-draw`, which steps the boids and draws none. The HUD shows it as
+  `DRAWN D OF N`, a line `hudCount` adds to the HUD of a demo that calls
+  it.
+- **Allocation.** A frame allocates nothing that outlives it: the camera
+  and the batch are the frame's arena, freed when the draw returns
+  (`allocsPerFrame` 0, `drawArenaBytes` 48 on lavapipe), and one `Sprite`
+  is reused for every boid. A parallel step keeps the places and answers
+  arrays `parallelMapInto` reads and writes in an arena its `using` scope
+  frees, so a frame's net growth is 0 (`allocsPerFrame` 0).
+- **The bench.** `bench/gfx-swarm/` times a step five ways: scalar and
+  SIMD on one thread, SIMD on every core, and a C twin, a loop the bench
+  wrote, built with `-O3 -ffp-contract=off` on one thread and on pthreads.
+  `run.mjs` exits 1 when a way's hash differs from the scalar one-thread
+  run's at its size. The C twin is not a like-for-like ceiling: it skips
+  the copy of each position before the step (OX and OY), and on pthreads
+  its threads write the new velocities in place, with no answers to fill
+  and unpack, and stay alive across steps. Its instruction count is the
+  `gfx-swarm` row of `bench/instructions.json`.
+- **The checks.** `tests/gfx/checks/swarm.js`: 100000 boids at 320x180 and
+  `--time 4`, read back as a 16 by 9 grid and matched within 3 a channel
+  against `tests/gfx/grids/swarm-riso.txt`, against a build with one ink
+  changed, which must miss it, and against four builds that each remove
+  a reading (the speed tint, the stretch, the streaks, the density fade),
+  which must each miss it; the hash of 2000 boids after 120 steps in
+  each of the four modes against the bench's; the drawn count, 12288 of
+  100000 and 0 under `--no-draw`; and 300 live frames of 20000 boids, which
+  must leave no arena bytes behind and hold at most 48 a draw, against a
+  build whose frame keeps a string, which must hold more. With no GPU,
+  the bench's three other modes are held to its scalar one-thread hash at
+  2003 boids, and the C twin, built on one thread and on pthreads, at 2000
+  and 2003: "gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off
+  and stepped on one thread prints the hash bench/gfx-swarm/main.ts prints
+  a lane at a time on one thread, for 2000 boids and 120 steps" and its
+  siblings. A SIMD lane-mask edit, a parallel-unpack edit and a one-op
+  edit to step.c's `steer` must each change the hash. The hash leaves out
+  the positions before the last step (OX, OY), which step.c does not keep.
+
+Open items:
+
+- **A streak for every boid.** The cap of 16384 sprites a batch leaves
+  room for one streak to three bodies. Once S15a's instancing lifts the
+  cap, every fast boid can trail one and every boid can be drawn.
+- **The density grid's cost.** It is counted on the calling thread from
+  the drawn sample, 12288 boids a frame; at 100000 drawn it would want the
+  step's parallel pass.
+
+## 16. Compute, storage and instanced draws in the pass API (S15a)
+
+`std/gfx/pass.ts` lets a `runApp` game step a simulation on the GPU with its
+own compute shader each frame and draw it with one instanced draw, with no
+readback. As in §12, everything is made before the first frame and a frame
+allocates nothing.
+
+- **The hooks.** `App.setup` declares storage buffers (`gfxStorage(bytes)`)
+  and compute shaders (`gfxCompute(wgsl, entry)`), and a shader can blend
+  additively (`gfxShaderBlend(wgsl, format, GFX_BLEND_ADD)`). A frame's
+  hooks record dispatches (`gfxDispatch(compute, x, y, z)`), name the
+  storage the next draws read (`gfxStorageBind`) and draw it
+  (`gfxDrawInstanced(shader, vertices, instances)`).
+- **The compute layout.** Group 0: storage `i` at `@binding(i)` as
+  `var<storage, read_write>` for every storage the game declared (1 to
+  `GFX_MAX_STORAGES`, 8), and a 64-byte uniform block at `@binding(8)` read
+  at a dynamic offset. The shim builds it with
+  `nishgfx_compute_pipeline_create_storage(device, shader, entry, count)`,
+  which refuses a count outside 1 to 8. A shader reads any subset.
+- **One module, two entries.** A module's `seed` and `step` entries are two
+  `gfxCompute` ids over the same storage; dispatched in one frame they run
+  in the order recorded.
+- **The dispatches.** A dispatch is recorded before the frame's first
+  `gfxPass` and counts against `GFX_MAX_DRAWS` (64). The runner runs every
+  dispatch of the frame, in record order, in one compute pass before the
+  render passes, so a draw reads what the frame's dispatches wrote.
+- **The uniform a dispatch reads.** The `gfxUniform` set before a
+  `gfxDispatch` is the block that dispatch reads, in its own slot; a
+  compute never sees a render draw's block.
+- **The draw.** Render entry 6 is a read-only storage buffer
+  (`var<storage, read>`), seen by the vertex and the fragment stage, less
+  either one the device allows no storage buffer in (a compatibility-mode
+  adapter may allow none; natively `pass_storage_stages` reads
+  `maxStorageBuffersInVertexStage` and `maxStorageBuffersInFragmentStage`,
+  and the page `passStorageStages` the same `device.limits`). A shader reads its
+  instance's element of it by `@builtin(instance_index)`, with no vertex
+  buffer; a quad is 6 vertices an instance. A draw with no
+  `gfxStorageBind` reads a 256-byte placeholder.
+- **Additive blend.** `GFX_BLEND_ADD` (`NISHGFX_BLEND_ADD`, 2) is source
+  one, destination one, add, for colour and alpha alike.
+- **Per-frame counts.** A dispatch's workgroups and a draw's instances may
+  change from frame to frame with no allocation.
+- **The capacities.** 8 storages of 1 to 134,217,728 bytes each (inclusive:
+  WebGPU's default `maxStorageBufferBindingSize`; the cap is accepted on
+  lavapipe and in Chromium), 8 compute shaders, 65,535 workgroups an axis,
+  4,194,304 instances a draw.
+- **The refusals.** A storage of 0 bytes or past the cap, and a compute
+  with an empty source or entry or past a capacity, answer -1. A dispatch
+  after the frame's first `gfxPass`, of an unknown or dead compute shader,
+  with a count out of range, or past 64 draws and dispatches; a draw of 0
+  or more than 4,194,304 instances; and a bind of an unknown storage answer
+  false and mark the frame not ready. WGSL that does not compile marks the
+  compute dead, and `gfxComputeError` reads why, as `gfxShaderError` does.
+- **The replay.** Natively `std/gfx` replays the dispatches through the
+  shim; on a page `runtime/page-gfx.mjs` builds the computes and storages
+  directly on WebGPU and refuses the same frames (`passesDrawable`).
+  `std/gpu`'s public API is unchanged: only `std/gpu/sys.ts` is
+  regenerated for the new shim declarations.
+- **What the shim adds.** `nishgfx_compute_pipeline_create_storage`,
+  `nishgfx_compute_pass_set_bind_group_offset`, `NISHGFX_BLEND_ADD` and
+  pass-layout entry 6, with no new libc call. The offset bind is needed
+  because a compute shader's uniform block at binding 8 has a dynamic
+  offset: `nishgfx_compute_pass_set_bind_group` passes no offsets, which a
+  layout with a dynamic binding refuses, so each dispatch binds its group
+  with its one offset, its uniform slot times 256 bytes.
+  `nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 18,250 to
+  19,162 bytes (+912); the shim has no ceiling in
+  `tests/runtime-budgets.js`.
+- **The checks.** `tests/gfx/checks/passes.js` runs
+  `tests/gfx/passes-compute.ts` natively and in Chromium: each refusal, the
+  two entries' record order and the uniform each reads, a 16 by 9 grid of
+  the instanced additive draw matched under lavapipe and in Chromium
+  (`tests/gfx/grids/passes-compute-*.txt`), and 600 frames natively, their
+  counts changing each frame, that leave the arena as they found it.
+  `tests/gfx/triangle.c` checks the shim's storage counts and null
+  arguments.
+
+## 17. The diorama demo (S18)
+
+`examples/gfx/demos/diorama.ts` runs `examples/gfx/demos/diorama-scene.ts`
+on the demo harness: a paper theatre of forty cut-out cards over a
+raymarched set, its camera blending between a perspective orbit and an
+orthographic side view. The scene and the demo are original.
+
+- **The set.** One fragment shader marches a slab of ground with a
+  water-filled trench across it and a ridge of cliffs behind, lit by a low
+  sun with soft shadows and ambient occlusion; the water ripples, reflects
+  the set and the cards over it, and shows the trench floor through it.
+  Alpha is the depth along the view over the far plane.
+- **The cards.** Forty quads on vertical planes, six vertices each; their places, sizes and kinds are WGSL constant arrays.
+  Each card's art is a signed-distance shape evaluated in its fragment
+  shader, so there is no image asset. A card discards outside its shape,
+  discards where the set's depth is nearer than its own, is bevelled at its
+  cut edge, lit by the sun with the set's and the other cards' shadows on it,
+  and casts a soft shadow onto the set and the cards behind it.
+- **The order.** A compute shader ranks the cards on the GPU each frame:
+  one `gfxDispatch` of a 64-wide workgroup, where card i's place is how many
+  cards are farther along the view, or as far with a lower id, and it writes
+  i at that place in a `gfxStorage` buffer. The cards are then one
+  `gfxDrawInstanced` of six vertices and forty instances, whose vertex
+  shader reads its card's id from that buffer (`gfxStorageBind`) at its
+  `instance_index`. The GPU keeps primitive order within a draw, so the
+  cards paint back to front, the nearer over the farther, and no depth
+  buffer is needed. The rank is a total order, depth then id: cards on one
+  layer tie in the side view, which looks straight across the layers, and
+  draw in id order, so the frame is deterministic. A card is opaque, cut out
+  by `discard`, and writes the depth into alpha for the depth of field, so
+  its shader uses `GFX_BLEND_NONE`: alpha blending would weigh its colour by
+  that depth, and back to front the nearer card simply overwrites. This
+  retired the CPU sort (`diorama-sort.ts`, a stable insertion sort feeding
+  forty `gfxUniform` and `gfxDraw` pairs): it showed no S15a feature, cost
+  a draw a card (43 draws and dispatches a frame, now 5), and kept a second
+  copy of each card's place in TypeScript beside the WGSL tables the
+  shaders read.
+- **A frame.** The ranking dispatch, then three passes in the `scene` hook:
+  the set into `GFX_TARGET_SCENE`; a second scaled target with a copy of the
+  set and the cards' instanced draw over it; a
+  depth-of-field gather back into the scene target, keeping the depth in
+  alpha; then `chain.ts`'s `chainPost` (ink by default, after
+  `chainDepthInAlpha(true)`). Every number lives in the scene module's
+  typed arrays, so under scripted keys, mouse drags, touch drags, a touch
+  walk and taps (`--drive`) the step, scene and post hooks each hold 0
+  arena bytes at their end (`--held`), a draw more than 0 and at most 48
+  with the HUD, and a frame leaves none behind.
+- **The blend.** Space or a tap blends the camera in one second
+  (`BLEND_SECONDS`) between the orbit and the side view: one projection
+  matrix interpolated between perspective and orthographic, so the scene
+  flattens into a side-scroller where the arrows walk the character and the
+  layers slide in parallax. `--view` pins it at `3d`, `blend` (halfway) or
+  `2d`, for a deterministic frame.
+- **The checks.** `tests/gfx/checks/diorama.js`: each view's
+  frame at 320x180, `--time 2` and `--scale 1`, read back as a 16 by 9 grid
+  and matched within 3 a channel against `tests/gfx/grids/diorama-<view>.txt`
+  (ink) and `diorama-<view>-none.txt` (`--style none`), the three views
+  differing pairwise; builds with the cut-out test gone, the depth test
+  against the set gone, the ranking drawing the nearest card first or the
+  ranking without its tie-break by id must each miss a view's golden (worst
+  cells in the 3d, blend and 2d views 29, 45 and 74; 7, 9 and none missed in
+  2d; 4, 11 and 26; and 37 in 2d alone, the only view with ties, against a
+  tolerance of 3, in the recorded run on Linux (lavapipe), printed figures no check
+  asserts). Those last two pin the ranking only through the art, so
+  `--ranks` paints each card one flat colour by the place the ranking gave
+  it (u[3].z in the uniform block): there is no reading a storage back, as
+  `gfxStorage` lives on the GPU only. Each view's `--style none --ranks`
+  frame is matched against `diorama-<view>-ranks.txt`, and both ranking
+  mutants must miss a view's by more than ten tolerances (30): on lavapipe
+  the nearest-first build misses by 161, 126 and 163 and the tie-break build
+  by 54 in 2d (0 in the others, which have no ties). An unknown `--view`, an
+  out-of-range or malformed `--scale`, either flag with no value, or `--drive`
+  at `DRIVE_WAIT` (80) steps a second or more exits 2, and builds with the
+  scale's range check or the view's name check gone draw the bad value and
+  exit 0; 600 frames with the HUD under scripted input,
+  which steps once a frame so the run steps 600 times on any GPU, run every
+  input path, leave no arena bytes behind, hold more than 0
+  and at most 48 a draw and 0 at the end of each hook, and blend between
+  the views in one second's steps and land (60 steps and 4 landings in the
+  recorded run), while builds whose blend lasts two seconds or half a second
+  miss that (123 and 31 steps), a build with a second `SpriteBatch` and
+  `Camera2D` holds more than 48 a draw, and builds whose step, scene or post
+  hook makes a string list hold more than 0 there. The run makes one storage
+  and one compute shader in all (`--held storages`, `computes`), and a build
+  whose scene hook makes a storage makes more.
+- **Cost.** On Linux (lavapipe, llvmpipe on LLVM 20.1.2, a CPU rasterizer)
+  a 600-frame run at 320x180, five draws and dispatches a frame, drew at a
+  median 111.5 frames a second with 0.015 ms of CPU a frame (88.9 and 0.034
+  with the earlier CPU sort and a draw per card); at 640x360 34.9, and at
+  1280x720 9.5 (8.1 in the side view). These are software-rendered figures and no check asserts
+  them; a real GPU's are the owner's to record.
+
+## 18. The particles demo (S15)
+
+`examples/gfx/demos/particles.ts` is the first demo built on §16. It
+simulates up to 2^21 particles on the GPU and draws them under
+chain.ts's neon style. The WGSL and the uniform packing are in
+`examples/gfx/demos/particles-kernel.ts`.
+
+- **The particle.** Each particle is 32 bytes, two `vec4<f32>`: a position
+  with a colour layer, and a velocity. Setup makes one storage of 2^21
+  particles, or of four times `--count` when it is given, at most 2^22
+  (`GFX_MAX_STORAGE_BYTES` over 32, which is also `GFX_MAX_INSTANCES`).
+  This lets the count drawn move, down to 1,024, with no new storage.
+- **The automatic count.** With no `--count`, the count starts at 2^18 and
+  tracks the display. Every 250 ms of frames, skipping the two after a
+  move, `autoCount` compares the window's median frame time with the
+  refresh period (`frameRefreshHz`, or 60 Hz when the display reports
+  none). Inside 0.7 to 1.1 of the period it holds. Outside, it scales the
+  count by 0.85 of the period over the median, by a factor of 0.25 to 2, in
+  whole 1,024s, between 1,024 and the storage. A drop must help: while a
+  slow window's median stays within 0.75 to 1.25 times the one that made
+  the last drop, `held` keeps the count, since a frame that fewer particles do
+  not speed is not the particles' cost (a stalled device, a slow chain). The hold ends when a window lands in the band, at the floor or at
+  the cap, so a load that worsens later is judged afresh, and when a
+  window runs past 1.25 times the held frame, a worse load that lowers the
+  count again. Under `--vsync` the frame time cannot fall below
+  the period, so the count only falls. `+` doubles the count and `-` halves
+  it, and either fixes it; `--count N` fixes it from the start.
+- **Two modes.**
+  - `attract` maps every particle through a Clifford attractor each frame.
+    The map's parameters morph through presets, and the left button bends
+    them toward the pointer. A particle hashed to 1 in 128 respawns at a
+    random point each frame, so an orbit that collapses refills. The draw
+    colours each particle by its last jump.
+  - `flow` integrates the curl of a drifting two-octave gradient noise plus three
+    orbiting attractors, with the pointer as a fourth while the button is
+    held.
+- **A frame.** The default draw, the splat, does this each frame, writing
+  one uniform block before each dispatch or draw:
+  1. Dispatches a clear of the sums: one `u32` per channel per scene pixel.
+  2. Dispatches the step, `count / 256` workgroups rounded up.
+  3. Dispatches the splat, one invocation a particle. Each adds its colour,
+     times `splatScale(count)` and rounded, into its pixel's three sums with
+     `atomicAdd`. Integer adds commute, so the sums are the same whatever
+     order the invocations run in.
+  4. Draws one full-screen triangle whose fragment shader reads the sums
+     (storage binding 6), divides them by the scale, so they read in
+     particles, and tone-maps the brightest, `m`, as `1 - exp(-sqrt(m k))`.
+
+  `splatScale(count)` is `floor((2^32 - 1) / count)`, at most 2^24 - 1, so
+  `count` particles of weight at most 1 on one pixel sum to at most
+  2^32 - 1. `k` is `SPLAT_TONE` times the pixels over the count, so a pixel
+  the mean density hits keeps its light, and the picture's brightness holds
+  as `+` and `-` change the count. `D` or `--draw sprites`
+  switches to the sprite draw: the step, then one instanced draw of 6-vertex
+  quads under `GFX_BLEND_ADD`, each of intensity `EXPOSURE · w · h / count`,
+  clamped.
+- **`--time`.** Under `--time T`, every frame seeds the particles again and
+  steps them 40 times at clock T. Every frame is then the same picture,
+  which is what the grids pin.
+- **The cost on lavapipe.** At 320x180 on lavapipe (llvmpipe, LLVM 20,
+  256-bit), 30 frames a row:
+
+  | Count | splat fps | sprites fps | splat `cpuMsMedian` |
+  | --- | --- | --- | --- |
+  | 1,024 | about 180 | about 150 | 0.022 ms |
+  | 2^16 | about 117 | about 18 | |
+  | 2^18 | about 80 | about 7 | |
+  | 2^19 | about 50 | | |
+  | 2^20 | about 33 | about 2 | 0.043 ms |
+  | 2^21 | about 20 | | |
+
+  The sprites' frames are bound by the software rasteriser drawing one
+  additive quad a particle; the splat adds a particle with three atomic
+  adds and shades each pixel once. The CPU's recording stays flat in both.
+  With no `--count` the splat holds its start of 2^18 at about 78 fps, which
+  is inside the band where `autoCount` holds; under `--draw sprites` the
+  count falls from 2^18 within about a second and 120 frames run at about
+  65 fps. Figures on a real GPU are the owner's to record.
+- **The checks.** `tests/gfx/checks/particles.js` runs these checks:
+  - **The kernels against a reference.** It runs
+    `tests/gfx/particles-step.ts`, which seeds 1,024 particles, steps them
+    60 times, then takes 8 attractor steps. It compares each against
+    `tests/gfx/particles-reference.ts`, the same arithmetic in Nish. One
+    mutant of each kernel must miss: the attractors' falloff, the noise's y
+    derivative, the map's c term and the respawn share.
+  - **The splat against a reference.** The same program clears 64x48 sums
+    it first fills with `0xFFFFFFFF`, splats the 1,024 stepped particles
+    into them and compares them with the Nish splat. Then it splats 1,024
+    particles of weight 1 onto one pixel: their sums must fit a `u32`.
+    Mutants of the scale's count term, the clear and the green channel
+    must miss.
+  - **The demo's grids.** Each mode, splatted at 2^20 particles and drawn
+    as sprites at 2^16, at 320x180 and `--time 2`, matches
+    `tests/gfx/grids/particles-<mode>.txt` or
+    `tests/gfx/grids/particles-sprites-<mode>.txt`. The two modes' grids
+    differ, and so do the two draws'. A build with the draw's palette
+    changed misses both splat grids, and so does a build with no clear
+    dispatch before the splat. A sprite's fragment is rounded to whole
+    steps of the 8-bit scene: a dot's edge adds less than a step, and Metal
+    kept such adds where lavapipe rounded them away, a haze across the
+    attract grid. Each step is written a quarter step past k/255, where a
+    truncating and a rounding store both keep k. A failing grid names how
+    many cells differ and the worst.
+  - **No allocation.** 30 frames at 1,024 and at 2^20 leave no arena bytes
+    behind, and a draw holds at most the HUD's 48. A frame that keeps a
+    string in scope must hold more.
+  - **Flat CPU time.** A frame at 2^20 records in at most 4 times the CPU
+    time of one at 1,024, or 0.25 ms. A build that walks every particle on
+    the CPU each frame must fail that bound.
+  - **The automatic count.** Under `--draw sprites`, 120 frames with no
+    `--count` must end at a count that lands: at the cap of 2^21; at the
+    floor of 1,024 only when 12 fixed frames at 262,144 ran above the band,
+    so the count had to fall; at a count where 12 fixed frames run in the
+    60 Hz band widened by 1.5 each way, 7.8 to 27.5 ms (on lavapipe 262,144
+    runs at 7 fps and the automatic run at about 65); or lowered once and
+    held where fixed frames run no faster than 0.75 of 262,144's, a drop
+    that did not help, as on a device whose frame is mostly not the
+    particles. A build whose count never
+    moves must fail that; on a device where `--count 262144` already lands
+    it would not, so there that build is held to the synthetic fast run
+    below instead. On a device that runs `--count 262144` above the band
+    (Metal ran it at 619 fps), 600 automatic frames must instead raise it
+    above 2^18 at some frame, and the build whose count never moves must
+    fail that. The run may end lower: a shared runner that slows after the
+    raise lowers it again, as the count must. Both live checks name the
+    device and its rate in their output, not their name. They prove only
+    that the count follows a real device's speed; that it settles, the
+    synthetic runs below pin on every runner alike. The count is chosen
+    before the frame picks its draw, so the splat moves it the same way; on
+    lavapipe the splat already holds 2^18, so only the sprites can show the
+    fall there. The controller is checked apart from any device's speed:
+    the test-only `--frame-ms MS` reads every frame as taking MS against
+    60 Hz, and the line after the `--bench` line,
+    `count N, least M, most K, moved F, moves V` (F the frame the count
+    last moved at, V how many times it moved), must show that an in-band
+    16 ms never lowers the count from 2^18 in 120 frames, and a fast 5 ms
+    raises it to the cap of 2^21 and no further, with no move in the last
+    300 of 600 frames. A window moves the count by its median frame, not
+    its mean, so stalls among fast frames do not lower it (Metal's
+    automatic run at a 194 fps median fell to 1,024 on its slow frames
+    under the mean): 5 ms frames with `--frame-stall 200/10`, a 200 ms
+    frame every tenth, must still reach the cap in 240 without falling
+    below 2^18. A build that reads each frame as twice as slow must fail
+    the in-band run, one whose count never moves the fast run, and one
+    that takes the window's mean the stalled run. A drop that does not
+    speed the frame is not repeated: 600 frames at 40 ms must lower the
+    count once and hold it above a quarter of 2^18, with no move in the
+    last 300 (Metal's automatic run, its runner stalling, fell to 1,024 by
+    repeated drops), and a build that lowers again after such a drop must
+    fail that run. The test-only `--frame-cost MS` reads each frame as MS
+    for every 2^18 particles drawn, a frame the count sets, as on a machine
+    whose only device is its CPU, so these runs show that the count
+    settles. At 5 ms the count must rise into the 11.7 to 18.3 ms band
+    (742,400, at 14.2 ms), drawing below 2^20 on the way, in at most
+    5 moves, and not move in the last 300 of 600 frames; a build that
+    doubles or quarters the count instead of moving it toward its aim
+    overshoots the band each way and must fail that. At 1,000 ms, a
+    machine 60 times too slow for 2^18, the count must fall to where its
+    frame fits (4,096, at 15.6 ms) in at most 5 moves and stay there for
+    the last 300 of 600 frames; a build that holds after a drop that did
+    speed the frame stops at 65,536 and must fail that. The hold is
+    forgotten once a window lands in the band, so a load that worsens
+    later is judged afresh: the test-only `--frame-rise FRAME/TIMES`
+    multiplies `--frame-ms` or `--frame-cost` by TIMES from frame FRAME
+    on, and at 500 ms
+    doubled at frame 600 the count, settled at 7,168 (13.7 ms), must lower
+    again after frame 600, to where its frame fits (3,072, at 11.7 ms), and
+    not move in the last 300 of 1,200 frames. A build that keeps the last
+    drop's frame after the count settles holds 7,168 at 27.3 ms, inside
+    that drop's hold, and must fail that. A held count meets a worse load
+    too: at `--frame-ms 40` with `--frame-rise 600/1.875`, the frame held
+    at 40 ms after one drop takes 75 ms from frame 600, past 1.25 times
+    the held frame, and the count must lower a second time after frame 600
+    and not move in the last 300 of 1,200 frames. A build whose hold spans
+    up to twice the drop's frame keeps it held at 75 ms, and must fail that.
+  - **The flags.** `main` refuses, with exit status 2, a
+    `--count` that is not a whole number from 1 to 4,194,304, a
+    `--frame-ms` or `--frame-cost` not above 0 and at most 1,000, a
+    `--frame-stall MS/EVERY` whose MS is not above 0 and at most 1,000 or
+    whose EVERY is not a whole number from 2 to 1,000, a
+    `--frame-rise FRAME/TIMES` whose FRAME is not a whole number from 1 to
+    100,000 or whose TIMES is not above 1 and at most 16, a `--frame-rise`
+    with neither `--frame-cost` nor `--frame-ms`, and a flag that takes a
+    value given last with none or given an empty one. A check crosses each
+    bound just past its edge (20 runs), nine runs just inside the edges
+    must exit 0, and for each of the seven guards a build with only that
+    guard removed must exit with another status on every run it refuses.
+  - **Not pinned off Metal.** Two fixes to the draws came from Metal's
+    grids and no check here fails without them. A still particle takes
+    the base hue in the splat and the sprites (the `moving` select), because Metal's `atan2(0, 0)`
+    gave a hue no other device did; the step check's particles all move,
+    and on a device whose `atan2(0, 0)` is 0 the unguarded hue is the
+    same. Each 8-bit step is written a quarter step past k/255, so a
+    truncating store keeps k; lavapipe rounds, and the step check never
+    runs the sprites' fragment. Both are recorded open in
+    `docs/security/gfx.md` (GFX-20).
+
+## 19. The terrain demo (S17)
+
+`examples/gfx/demos/terrain.ts` draws a landscape on the CPU and presents
+it through the framebuffer of S8. The landscape is
+`examples/gfx/demos/terrain-sim.ts`, which the demo and
+`bench/gfx-terrain/main.ts` share. `terrainInit` makes a 2048 by 2048
+height and colour map once:
+
+1. ridged noise over a warped fractal base;
+2. the camera's path carved in as a river valley;
+3. each texel's band lit by a low sun, with its shadow swept over the
+   ground.
+
+`terrainRender` casts one ray a column, front to back, fogged by distance,
+with the sky and the sun's glow filling what is left. Columns go out in
+bands, one call of `parallelMapInto` each. The camera flies a closed path
+of `TERRAIN_PERIOD` (64) seconds, and holding the left button steers it.
+
+- **The render size.** A frame renders at `scale` of the window, from 1/8
+  to 1 in 64ths, capped at `GFX_FRAMEBUFFER_MAX_WIDTH` by
+  `GFX_FRAMEBUFFER_MAX_HEIGHT` (960 by 540) with the window's aspect kept,
+  and is presented stretched. Pixel art (`--style pixel`) is the default
+  chain and suits the cap; `--style none` gives full colour.
+- **The automatic scale.** Unless `--scale` fixes it, the scale starts at
+  1/2. Once a window's frames add up to 250 ms, it moves toward the
+  scale whose frame takes 0.85 of the display's period (60 Hz when
+  the display reports none, or when the frame is timed by a flag).
+  Without `--vsync` it steers on the interval between frames: on a
+  CPU-only host (lavapipe, llvmpipe) the style chain, the upload and the
+  present run on other threads, which `frameCpuMs()`, the loop thread's
+  time, leaves out, so steering on it would climb past the refresh. Under
+  `--vsync` it steers on `frameCpuMs()`, since there the interval sits at
+  the period whatever the work and would hold a fast machine at 1/2. It
+  moves by the square root
+  of the aimed time over the window's median frame, since a frame's
+  pixels grow as the scale's square, clamped to 0.5 and 1.41 a step. A
+  median inside 0.7 to 1.1 of the period holds it, and the two frames
+  after a move are not measured. The median, not the mean, keeps a few
+  stalls in a window of fast frames from lowering it. Above the cap the
+  scale changes nothing, so the controller stops at the cap's share
+  (1/2 on a 1920 by 1080 window). The hidden `--frame-ms`, `--frame-work`,
+  `--frame-stall MS/EVERY` and `--frame-cost FULL[/AT/LATER]` flags time
+  frames by a figure, so the controller's checks never depend on the
+  runner's speed; `--frame-work` times the work apart from the interval,
+  and `--frame-cost` closes the loop, a frame costing FULL ms times the
+  drawn share squared (LATER from frame AT on). `+` and `-` step the scale by
+  1/8 and turn the automatic scale off.
+- **The same bits everywhere.** Every value is an f64 computed in one
+  order. The renderer answers one hash on any thread count, and the C twin
+  `bench/gfx-terrain/frame.c`, built with `-O3 -ffp-contract=off`, answers
+  the same hash and grid on one thread and on pthreads. The demo's frame at
+  `--style none --scale 1` is the bench's frame at the same `--time`.
+- **Allocation.** A frame allocates nothing that outlives it
+  (`allocsPerFrame` 0). The bands' answers, their list, the batch and the
+  camera live in the frame's arena, which the draw frees when it returns.
+  `drawArenaBytes` is pinned at `--size 64x36 --scale 1`, where a draw
+  holds 9,800 bytes in one arena chunk. `Arena.mark()` is an address, so a
+  draw large enough to span two chunks reads as their distance, not its
+  size (12,755,408 at 320x180). `parallelMapInto` may not run inside a
+  `using` arena, so the frame's own scope frees the bands' answers.
+- **The bench.** `bench/gfx-terrain/run.mjs` draws the frame offscreen
+  with no GPU at 1920x1080, 2560x1440 and 3840x2160, on 1, 2, 4 and every
+  core, in Nish and in the C twin on pthreads; a count past the host's
+  cores is dropped, so each column names the threads it ran on. It prints megapixels and
+  frames a second, the median of three runs of 30 frames. **The figures are
+  the render alone: they exclude the upload, the present and the
+  pixel-art chain.** It exits 1 when two ways' hashes differ at a size.
+  The C twin is a port the bench wrote, not a like-for-like ceiling: its
+  threads write the frame in place, with no answers to copy, and stay
+  alive across frames. The
+  instruction count of 128 320x180 frames of a 256-texel map, maps
+  included, is the `gfx-terrain` row of `bench/instructions.json`
+  (1,942,865,835 in this container): its `n` is the frames, not the map,
+  because making the map costs about 538 million instructions and a frame
+  about 11 million, so the frames are about 73% of the count and a
+  renderer change moves the row.
+- **The checks.** `tests/gfx/checks/terrain.js`.
+  - **With no GPU:**
+    - the bench's frame at 320x180 and `--time 40`, where the camera faces
+      the sun, matched within 3 a channel against
+      `tests/gfx/grids/terrain-bench.txt`;
+    - six builds that each take out a look (the fog, the slope light, the
+      shadows, the snow, the ridges, the sun's glow), which must each miss
+      the grid;
+    - the bench's hash on one thread and on three;
+    - the arena bytes the bench holds past its first frame over 3 frames
+      of a 256-texel map at 320x180, which must be 0 ("gfx:
+      bench/gfx-terrain/main.ts holds 0 arena bytes past its first frame
+      ... (held)"), and a build whose loop makes a string each frame,
+      which must hold more (32 in the recorded run);
+    - the C twin's hash and grid, plain and on pthreads, held to the
+      bench's ("gfx: bench/gfx-terrain/frame.c built at -O3
+      -ffp-contract=off and run on one thread prints the hash
+      bench/gfx-terrain/main.ts prints, for a 256-texel map at 320x180" and
+      its siblings), and a build with the slope light's gain changed, which
+      must print another hash.
+  - **On the GPU:**
+    - the demo's frame against `terrain-pixel.txt` and, under `--style
+      none`, against the bench's golden `terrain-bench.txt` and the bench's
+      live grid. The pixel frame is held within 12 a channel, not 3: the
+      palette snap turns a scene colour within 3 into another ink on
+      another rasteriser, and the grid recorded on lavapipe (LLVM 20.1.2)
+      read 10 from llvmpipe (LLVM 21.1.8) and from Metal in CI, which read
+      9 apart. **That margin of 2 is a known risk:** a driver whose snap
+      lands 3 further out fails the grid with no change to the demo. The
+      demo's own pixel and `--style none` frames must differ by more than
+      12 in at least 100 of 144 cells (125 measured on lavapipe);
+    - the pixel frame's colours, from the `inks` line `--grid` prints:
+      every pixel one of `chain.ts`'s 16 inks within 1 a channel, with no
+      other; its colour changing along the rows within half to twice the
+      7,460 times of `tests/gfx/grids/terrain-inks.txt`; and every ink of
+      that golden on 100 pixels or more drawn, with no new ink on that
+      many. Four builds of `chain.ts` must each fail one: dither off
+      (1,208 changes; the grid misses by 47 in 82 cells), the inks shifted
+      by 0.04 (off the palette; the grid stays within 11, which is why the
+      inks are read), the snap bypassed (off the palette; the grid misses
+      by 36 in 123) and ink 9 drawn as ink 10 (`45a84c`, 144 pixels, gone;
+      the grid misses by 13 in 1 cell). Measured on lavapipe; at `--time`
+      39.5 and 40.2 inks of 144 to 272 pixels fell to 16 to 64, which is
+      why the set holds only inks of 100 or more;
+    - malformed `--scale`, `--frame-ms`, `--frame-work`, `--frame-stall` and `--frame-cost`
+      values, each bound on each side and each flag with no value, each of
+      which must exit 2;
+    - the automatic scale over 120 frames at 64x36, each case's end scale,
+      least scale and number of moves: 16 ms holds it at 32/64 (no move),
+      40 ms lowers it to 8/64 (3), 5 ms raises it to 63/64 (2), and 5 ms
+      with a 200 ms stall every 7th frame raises it to 64/64 and never
+      lowers it (3). In closed loop, a frame of 40 ms a full share settles
+      at 38/64 in one move, and one that slows to 80 ms at frame 60 settles
+      at 27/64 in two. A 1920 by 1080 run of 10 ms frames holds at the
+      cap's 32/64 and never moves, and a 3840 by 2160 run of 16 ms frames
+      starts at the cap's 16/64 and never moves. With `--frame-work`
+      timing the work apart from the interval, 40 ms intervals of 2 ms work
+      lower it to 8/64 (3) without `--vsync`, and 16 ms intervals of 5 ms
+      work raise it to 64/64 (3) under `--vsync`, which the steering reads
+      offscreen too. Builds that move it inside the band, step it the wrong
+      way, step it linearly (45/64 in 5 moves, and 23/64 in 6 after the
+      slowdown), read the window's mean, drop the window's clamp to the cap
+      (one move past the cap) or the frame's (one move down to it), steer on
+      the work without vsync or on the larger of interval and work under it
+      must each fail the case they break;
+    - 300 frames at 64x36, which must leave no arena bytes behind and
+      hold at most 10,240 a draw, and a build whose frame grows a string,
+      which must hold more (12,340).
+
+Open items:
+
+- **The 960 by 540 present cap.** The framebuffer presents at most
+  `GFX_FRAMEBUFFER_MAX_WIDTH` by `GFX_FRAMEBUFFER_MAX_HEIGHT`, so on a
+  1080p or larger window the demo renders at most 960 by 540 and stretches
+  it. The bench renders 1080p, 1440p and 2160p into its own buffer, which
+  is why its figures exclude the present. Lifting the cap is a change to
+  `std/gfx/framebuffer.ts`, outside this stage.
+- **wasm32 has one thread.** On a page, `parallelMapInto` runs every band
+  on the calling thread, so the frame takes about the cores' count times
+  as long and the automatic scale settles lower.
+
 ## Stages
 
 | Stage | What |
@@ -913,3 +1616,9 @@ harness uses. Its six styles, each original WGSL:
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
 | S13 | `examples/gfx/demos/chain.ts` and `styles.ts`: six style chains over a test scene on `std/gfx/pass.ts`, `--style`, `--cycle` and Tab, and the `style` and `chainGpuMs` fields of the `--bench` line (§13). |
+| S14 | `examples/gfx/demos/raymarch.ts`: a signed-distance scene in one fragment shader, its spline camera, presets and `--scale`, drawn natively and on a page (§14). |
+| S15a | `std/gfx/pass.ts`: storage buffers, compute shaders and their dispatches, instanced draws and additive blend, replayed natively and on a page (§16). |
+| S15 | `examples/gfx/demos/particles.ts`: up to 2^21 particles, the count fitted to the display's refresh, stepped by a compute shader and drawn in one instanced additive draw under the neon chain, in a strange-attractor mode and a curl-noise flow mode (§18). The demo shipped splatting the particles into atomic sums by default, with the instanced draw behind `--draw sprites`; the plan's stage text changes to match in a later plan PR. |
+| S16 | `examples/gfx/demos/swarm.ts` and `swarm-sim.ts`: a hundred thousand boids stepped on every core with `nish:simd`, drawn as cut-outs through the riso chain, and `bench/gfx-swarm` against a C twin (§15). |
+| S17 | `examples/gfx/demos/terrain.ts` and `terrain-sim.ts`: a landscape rendered on the CPU a column band a thread, presented at the size the automatic scale allows through the pixel-art chain, and `bench/gfx-terrain` against a C twin (§19). |
+| S18 | `examples/gfx/demos/diorama.ts`: forty cut-out cards ranked back to front on the GPU and drawn instanced over a raymarched set, depth of field, and a one-second blend between a perspective orbit and an orthographic side view (§17). |
