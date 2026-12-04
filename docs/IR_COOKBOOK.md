@@ -32519,6 +32519,16 @@ attributes #0 = { nounwind "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end builtin-net-poll-batch -->
 
+### `nish:net`: `pollWaitBatchUs`
+
+`pollWaitBatch` with the second wait's window in microseconds, one call into
+`nish_poll_wait_batch_us`. The IR is `pollWaitBatch`'s with the other symbol:
+`maxWaitUs` goes through as it is, and the runtime treats one of 0 or less as
+`pollWait` ([LANGUAGE.md](LANGUAGE.md#the-readiness-loop)).
+
+<!-- cookbook:begin builtin-net-poll-batch-us -->
+<!-- cookbook:end builtin-net-poll-batch-us -->
+
 ### `nish:term`: `readStdin`, `waitStdin` and the terminal
 
 A key-reading loop without the `net` capability: `waitStdin` is a `select` on
