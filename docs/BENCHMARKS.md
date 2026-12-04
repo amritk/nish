@@ -790,7 +790,7 @@ The two epoll-copy rows are recorded as unexplained rises and the ring row is no
 
 The rows that moved belong to programs the range does not touch, so this is the container's drift, not S2's or S3's work. The baselines were therefore not rewritten with `--update`: the rises would need `--raise`, and the falls are drift, not gains to lock in.
 
-Toolchain: x86_64 (Xeon @ 2.10GHz, 4 cores, AVX2/AVX-512), valgrind-3.22.0, Ubuntu clang/LLVM 18.1.3, node v22.23.5. Each compiler was built in a worktree of its commit; Two harnesses are not in the tree: `3dede2c9`'s side of `json-feed` (the same program with the id written by the pre-S3 digit loop) and the long-string `jsonPutString` program behind the 128 B to 8 KB table. The commands below do not reproduce those two tables. Reproduce:
+Toolchain: x86_64 (Xeon @ 2.10GHz, 4 cores, AVX2/AVX-512), valgrind-3.22.0, Ubuntu clang/LLVM 18.1.3, node v22.23.5. Each compiler was built in a worktree of its commit. Two harnesses are not in the tree: `3dede2c9`'s side of `json-feed` (the same program with the id written by the pre-S3 digit loop) and the long-string `jsonPutString` program behind the 128 B to 8 KB table. The commands below do not reproduce those two tables. Reproduce:
 
 ```sh
 node bench/run.mjs --instructions --only json-feed   # the row
